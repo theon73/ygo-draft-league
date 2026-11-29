@@ -114,26 +114,38 @@ export default function CardsPage() {
   );
 }
 
-const SHOWN_LISTS = 6;      // newest first; the rest behind "Show all"
+const SHOWN_LISTS = 6;      // the first few in the chosen order; the rest behind "Show all"
 const FILTER_FROM = 10;     // a name/year filter once there are this many lists
 
-// The official ban lists as a compact table, newest first (YGO-38: built for 20+ lists). The six
-// newest show; "Show all" reveals the rest, and with many lists a filter matches name or year.
+// The official ban lists as a compact table (YGO-38: built for 20+ lists), newest first or oldest
+// first. The first six show; "Show all" reveals the rest, and with many lists a filter matches name or year.
 function BanListTable({ lists, cutoff, banList, onBrowse }: {
   lists: BanListInfo[]; cutoff: string; banList: string; onBrowse: (b: BanListInfo) => void;
 }) {
   const [all, setAll] = useState(false);
   const [filter, setFilter] = useState("");
+  const [oldestFirst, setOldestFirst] = useState(false);
   const term = filter.trim().toLowerCase();
-  const matching = term ? lists.filter((b) => b.name.toLowerCase().includes(term) || b.effectiveDate.includes(term)) : lists;
+  // Dates are ISO strings (YYYY-MM-DD), so comparing them as text sorts chronologically.
+  const ordered = [...lists].sort((a, b) => oldestFirst
+    ? a.effectiveDate.localeCompare(b.effectiveDate)
+    : b.effectiveDate.localeCompare(a.effectiveDate));
+  const matching = term ? ordered.filter((b) => b.name.toLowerCase().includes(term) || b.effectiveDate.includes(term)) : ordered;
   const isActive = (b: BanListInfo) => String(b.id) === banList && cutoff === b.effectiveDate;
-  // Collapsed: the newest few, plus the format being browsed if it's older (it stays in its place by date).
+  // Collapsed: the first few in the chosen order, plus the format being browsed if it's further down
+  // (it stays in its place by date).
   const shown = all || term ? matching : matching.filter((b, i) => i < SHOWN_LISTS || isActive(b));
 
   return (
     <div className="banlist-table">
       <div className="lists-head">
         <h4>Official ban lists <span className="muted">{lists.length}</span></h4>
+        {lists.length > 1 && (
+          <nav className="tabs small" aria-label="Sort ban lists">
+            <button className={oldestFirst ? undefined : "active"} aria-pressed={!oldestFirst} onClick={() => setOldestFirst(false)}>Newest first</button>
+            <button className={oldestFirst ? "active" : undefined} aria-pressed={oldestFirst} onClick={() => setOldestFirst(true)}>Oldest first</button>
+          </nav>
+        )}
         {lists.length >= FILTER_FROM && (
           <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name or year"
                  aria-label="Filter ban lists" />

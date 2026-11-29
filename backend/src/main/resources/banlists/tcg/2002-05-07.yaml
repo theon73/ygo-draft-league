@@ -1,0 +1,20 @@
+# TCG May 2002 Forbidden & Limited List (Advanced Format).
+# Generated from Yugipedia by tools/yugipedia_banlists.py on 2026-11-28.
+# Card names are quoted because some contain ': ' (see OfficialBanListFile).
+name: "TCG May 2002"
+effective: 2002-05-07
+source: "https://yugipedia.com/wiki/May_2002_Lists_(TCG)"
+limited:
+  - "Exodia the Forbidden One"
+  - "Left Arm of the Forbidden One"
+  - "Left Leg of the Forbidden One"
+  - "Right Arm of the Forbidden One"
+  - "Right Leg of the Forbidden One"
+  - "Change of Heart"
+  - "Dark Hole"
+  - "Monster Reborn"
+  - "Pot of Greed"
+  - "Raigeki"
+semiLimited:
+  - "Card Destruction"
+  - "Swords of Revealing Light"

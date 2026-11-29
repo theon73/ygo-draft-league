@@ -1,0 +1,24 @@
+# TCG July 2002 Forbidden & Limited List (Advanced Format).
+# Generated from Yugipedia by tools/yugipedia_banlists.py on 2026-11-28.
+# Card names are quoted because some contain ': ' (see OfficialBanListFile).
+name: "TCG July 2002"
+effective: 2002-07-01
+source: "https://yugipedia.com/wiki/July_2002_Lists"
+limited:
+  - "Exodia the Forbidden One"
+  - "Left Arm of the Forbidden One"
+  - "Left Leg of the Forbidden One"
+  - "Right Arm of the Forbidden One"
+  - "Right Leg of the Forbidden One"
+  - "Change of Heart"
+  - "Dark Hole"
+  - "Monster Reborn"
+  - "Pot of Greed"
+  - "Raigeki"
+  - "Mirror Force"
+semiLimited:
+  - "Sangan"
+  - "Witch of the Black Forest"
+  - "Card Destruction"
+  - "Heavy Storm"
+  - "Swords of Revealing Light"
