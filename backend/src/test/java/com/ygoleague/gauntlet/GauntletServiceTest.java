@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,8 @@ import org.springframework.web.server.ResponseStatusException;
         "app.catalog.sync.scheduled=false",
         "app.banlists.import-on-startup=false",
         "app.draft.timer.enabled=false",
-        "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml"})
+        "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml",
+        "app.gauntlet.packages=classpath*:fixtures/gauntlet-packages/*.yaml"})
 @Import(PostgresTestConfig.class)
 class GauntletServiceTest {
 
@@ -279,6 +281,76 @@ class GauntletServiceTest {
         var chips = next.synergy().get(partner);
         assertEquals(SynergyIndex.ChipKind.PARTNER, chips.getFirst().kind());
         assertEquals("Goes with " + (spell ? "Knight Ritual" : "Ritual Knight"), chips.getFirst().label());
+    }
+
+    @Test
+    void offersAndDecksCarryTiersAndTheDeckScoreIsTheirAverage() {
+        // Sangan (passcode 26202165) is tier 5 in the real ratings file; the test-only cards are unrated.
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null));
+        gauntlets.offer(id, alice).orElseThrow();
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1",
+                cardIds.get("Sangan"), cardIds.get("Monster 1"), cardIds.get("Spell 1"));
+        OfferView first = gauntlets.offer(id, alice).orElseThrow();
+        assertEquals(Map.of(cardIds.get("Sangan"), 5), first.tiers());
+        gauntlets.pick(id, 1, cardIds.get("Sangan"), alice);
+        var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
+        assertEquals(5, deck.picks().getFirst().tier());
+        assertEquals(5.0, deck.score());
+        String empty = create(bob, SMALL);
+        assertNull(gauntlets.deck(empty, gauntlets.view(empty, bob).you().playerId(), bob).score(), "no picks, no score");
+    }
+
+    // ---- packages (YGO-44) ----
+
+    static final GauntletSettings SMALL_WITH_PACKAGES = new GauntletSettings(20, null, null, null, null, null, null, null, true);
+
+    @Test
+    void theDraftOpensWithThreePackagesThatFitTheFormat() {
+        String id = create(alice, SMALL_WITH_PACKAGES);
+        OfferView opening = gauntlets.offer(id, alice).orElseThrow();
+        assertNotNull(opening.packages());
+        // Left out: 5 traps don't fit a 20-card deck's 4 trap picks; a card after the cutoff;
+        // a Forbidden card; two copies of a Limited one.
+        assertEquals(Set.of("Knight Ritual", "Beatdown", "Spells"),
+                opening.packages().stream().map(GauntletService.PackageOption::name).collect(Collectors.toSet()));
+        assertEquals(3, opening.packages().stream().map(GauntletService.PackageOption::strategy).distinct().count());
+        assertEquals(opening, gauntlets.offer(id, alice).orElseThrow(), "reloading shows the same packages");
+        assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.pick(id, 1, cardIds.get("Monster 1"), alice)), "choose a package first");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.choosePackage(id, "All traps", alice)));
+    }
+
+    @Test
+    void thePackageIsTheFirstPicksAndTheRestFillTheProportions() {
+        String id = create(alice, SMALL_WITH_PACKAGES);
+        gauntlets.offer(id, alice);
+        OfferView next = gauntlets.choosePackage(id, "Knight Ritual", alice).orElseThrow();
+        assertNull(next.packages());
+        assertEquals(6, next.pickNumber());
+        assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.choosePackage(id, "Beatdown", alice)), "only once");
+
+        Map<CardKind, Integer> kinds = new HashMap<>();
+        Optional<OfferView> offer = Optional.of(next);
+        while (offer.isPresent()) {
+            OfferView o = offer.get();
+            kinds.merge(o.kind(), 1, Integer::sum);
+            assertTrue(o.cards().stream().noneMatch(c -> c.name().equals("Ritual Knight") || c.name().equals("Knight Ritual")),
+                    "exclusive cards only come in packages");
+            offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+        }
+        // The package had 3 monsters (Ritual Knight, Monster 1 and 2) and 2 spells: 11 / 5 / 4 minus those.
+        assertEquals(Map.of(CardKind.MONSTER, 8, CardKind.SPELL, 3, CardKind.TRAP, 4), kinds);
+        var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
+        assertEquals(20, deck.picks().size());
+        assertEquals("Knight Ritual", deck.packageName());
+        assertEquals(List.of("Ritual Knight", "Knight Ritual", "Monster 1", "Monster 2", "Spell 1"),
+                deck.picks().subList(0, 5).stream().map(p -> p.card().name()).toList());
+    }
+
+    @Test
+    void gauntletsWithoutPackagesStartWithCards() {
+        String id = create(alice, SMALL);
+        assertNull(gauntlets.offer(id, alice).orElseThrow().packages());
+        assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.choosePackage(id, "Beatdown", alice)));
     }
 
     @Test

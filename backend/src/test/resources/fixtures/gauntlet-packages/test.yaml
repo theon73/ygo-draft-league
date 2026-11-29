@@ -1,0 +1,31 @@
+# Test packages over GauntletServiceTest's cards.
+packages:
+  - name: "Knight Ritual"
+    strategy: "Ritual"
+    why: "The ritual pair and friends."
+    cards: ["Ritual Knight", "Knight Ritual", "Monster 1", "Monster 2", "Spell 1"]
+    exclusive: ["Ritual Knight", "Knight Ritual"]
+  - name: "Beatdown"
+    strategy: "Beatdown"
+    why: "Five monsters."
+    cards: ["Monster 3", "Monster 4", "Monster 5", "Monster 6", "Monster 6"]
+  - name: "Spells"
+    strategy: "Control"
+    why: "Five spells."
+    cards: ["Spell 2", "Spell 3", "Spell 4", "Spell 5", "Spell 6"]
+  - name: "All traps"
+    strategy: "Traps"
+    why: "Five traps: more than a 20-card deck's 4 trap picks."
+    cards: ["Trap 1", "Trap 2", "Trap 3", "Trap 4", "Trap 5"]
+  - name: "From the future"
+    strategy: "Future"
+    why: "Has a card released after the cutoff."
+    cards: ["Future Card", "Monster 1", "Monster 2", "Monster 3", "Monster 4"]
+  - name: "Forbidden"
+    strategy: "Greed"
+    why: "Has a Forbidden card."
+    cards: ["Pot of Greed", "Spell 1", "Spell 2", "Spell 3", "Spell 4"]
+  - name: "Too many Sangans"
+    strategy: "Sangan"
+    why: "Two copies of a Limited card."
+    cards: ["Sangan", "Sangan", "Monster 1", "Monster 2", "Monster 3"]

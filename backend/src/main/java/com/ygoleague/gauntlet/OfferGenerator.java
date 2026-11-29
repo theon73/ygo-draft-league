@@ -25,17 +25,42 @@ public final class OfferGenerator {
      * seed; otherwise null for every pick (any Main Deck card).
      */
     public static List<CardKind> schedule(GauntletSettings settings, long seed) {
-        List<CardKind> kinds = new ArrayList<>(settings.deckSize());
+        return schedule(settings, seed, List.of());
+    }
+
+    /**
+     * The schedule after an opening package (YGO-44): the package's cards take the first picks, in
+     * their own kinds, and the rest of the proportions are shuffled after them. For an entirely
+     * random Gauntlet the picks after the package have no kind. Use {@link #fits} first: a package
+     * with more of a kind than the proportions allow has no schedule.
+     */
+    public static List<CardKind> schedule(GauntletSettings settings, long seed, List<CardKind> packageKinds) {
+        List<CardKind> kinds = new ArrayList<>(packageKinds);
+        List<CardKind> rest = new ArrayList<>();
         if (!settings.balanced()) {
-            for (int i = 0; i < settings.deckSize(); i++) kinds.add(null);
-            return kinds;
+            for (int i = packageKinds.size(); i < settings.deckSize(); i++) rest.add(null);
+        } else {
+            GauntletSettings.Proportions p = settings.proportions();
+            int[] left = {p.monsters(), p.spells(), p.traps()};
+            for (CardKind k : packageKinds) left[k.ordinal()]--;
+            if (left[0] < 0 || left[1] < 0 || left[2] < 0) throw new IllegalArgumentException("The package doesn't fit the proportions");
+            for (int i = 0; i < left[0]; i++) rest.add(CardKind.MONSTER);
+            for (int i = 0; i < left[1]; i++) rest.add(CardKind.SPELL);
+            for (int i = 0; i < left[2]; i++) rest.add(CardKind.TRAP);
+            Collections.shuffle(rest, new java.util.Random(seed));
         }
-        GauntletSettings.Proportions p = settings.proportions();
-        for (int i = 0; i < p.monsters(); i++) kinds.add(CardKind.MONSTER);
-        for (int i = 0; i < p.spells(); i++) kinds.add(CardKind.SPELL);
-        for (int i = 0; i < p.traps(); i++) kinds.add(CardKind.TRAP);
-        Collections.shuffle(kinds, new java.util.Random(seed));
+        kinds.addAll(rest);
         return kinds;
+    }
+
+    /** Whether a package's kinds fit within the proportions (always, for an entirely random Gauntlet). */
+    public static boolean fits(GauntletSettings settings, List<CardKind> packageKinds) {
+        if (packageKinds.size() > settings.deckSize()) return false;
+        if (!settings.balanced()) return true;
+        GauntletSettings.Proportions p = settings.proportions();
+        int[] left = {p.monsters(), p.spells(), p.traps()};
+        for (CardKind k : packageKinds) if (--left[k.ordinal()] < 0) return false;
+        return true;
     }
 
     /**

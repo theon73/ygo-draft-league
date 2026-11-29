@@ -23,6 +23,7 @@ class GauntletSettingsTest {
         assertEquals(0, s.extraDeckPicks());
         assertFalse(s.picksPublic());
         assertFalse(s.synergy(), "synergy is opt-in");
+        assertFalse(s.packages(), "Gauntlets from before packages draft as they did");
         assertEquals(3, s.synergyWeight());
     }
 

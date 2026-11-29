@@ -962,6 +962,20 @@ export interface GauntletSettings {
   synergy: boolean;
   /** How many times as likely a related card is (1 to 10). */
   synergyWeight: number;
+  /** Start with a package: the first pick is a choice of 3 packages of 5 cards. */
+  packages: boolean;
+}
+
+/** A package on offer at the start of a draft (YGO-44). */
+export interface GauntletPackageOption {
+  name: string;
+  strategy: string;
+  why: string;
+  cards: CatalogCard[];
+  /** Value tier by card id; absent: unrated. */
+  tiers: Record<string, number>;
+  /** Average tier of its cards; null when none are rated. */
+  score: number | null;
 }
 
 export type SynergyChipKind = "PARTNER" | "COPY" | "ARCHETYPE" | "TYPE" | "ATTRIBUTE";
@@ -1023,6 +1037,10 @@ export interface GauntletOffer {
   texts: Record<string, string>;
   /** Why each card fits what you've drafted, by card id (absent: no link). */
   synergy: Record<string, SynergyChip[]>;
+  /** Value tier by card id, 1 (filler) to 6 (Forbidden in the format); absent: unrated. */
+  tiers: Record<string, number>;
+  /** Set when this is the opening package choice instead of a card offer (cards is then empty). */
+  packages: GauntletPackageOption[] | null;
 }
 
 export interface GauntletDeck {
@@ -1030,7 +1048,11 @@ export interface GauntletDeck {
   name: string;
   finished: boolean;
   deckSize: number;
-  picks: { pickNumber: number; card: CatalogCard }[];
+  picks: { pickNumber: number; card: CatalogCard; tier: number | null }[];
+  /** Average tier of the rated picks (a rough strength score); null when none are rated. */
+  score: number | null;
+  /** The package the deck opened with, if any. */
+  packageName: string | null;
 }
 
 export interface GauntletInvitePreview {

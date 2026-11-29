@@ -1,6 +1,7 @@
 package com.ygoleague.gauntlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,21 @@ class OfferGeneratorTest {
         assertEquals(Map.of(CardKind.MONSTER, 22L, CardKind.SPELL, 10L, CardKind.TRAP, 8L), counts);
         assertEquals(kinds, OfferGenerator.schedule(s, 42), "same seed, same schedule");
         assertNotEquals(kinds, OfferGenerator.schedule(s, 43), "another seed shuffles differently");
+    }
+
+    @Test
+    void aPackageTakesTheFirstPicksAndTheRestOfTheProportionsFollow() {
+        GauntletSettings s = GauntletSettings.defaults();
+        var pkg = List.of(CardKind.MONSTER, CardKind.MONSTER, CardKind.SPELL, CardKind.TRAP, CardKind.TRAP);
+        List<CardKind> kinds = OfferGenerator.schedule(s, 42, pkg);
+        assertEquals(40, kinds.size());
+        assertEquals(pkg, kinds.subList(0, 5));
+        Map<CardKind, Long> counts = kinds.stream().collect(Collectors.groupingBy(k -> k, Collectors.counting()));
+        assertEquals(Map.of(CardKind.MONSTER, 22L, CardKind.SPELL, 10L, CardKind.TRAP, 8L), counts, "the whole deck still fits");
+        assertEquals(OfferGenerator.schedule(s, 42), OfferGenerator.schedule(s, 42, List.of()), "no package: unchanged");
+        GauntletSettings small = new GauntletSettings(20, null, null, null, null, null);   // 11 / 5 / 4
+        assertTrue(OfferGenerator.fits(small, List.of(CardKind.TRAP, CardKind.TRAP, CardKind.TRAP, CardKind.TRAP, CardKind.SPELL)));
+        assertFalse(OfferGenerator.fits(small, List.of(CardKind.TRAP, CardKind.TRAP, CardKind.TRAP, CardKind.TRAP, CardKind.TRAP)));
     }
 
     @Test
