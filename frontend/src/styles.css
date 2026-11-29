@@ -1178,6 +1178,8 @@ ul.banlist-cards-list .card-preview-anchor { display: inline-flex; min-width: 0;
 .banlist-table .lists-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .banlist-table .lists-head h4 { margin: 0; font-size: 0.92rem; }
 .banlist-table .lists-head input { margin-left: auto; min-width: 0; flex: 0 1 14rem; }
+.banlist-table .lists-head nav.tabs.small { margin: 0; }
+.banlist-table .lists-head nav.tabs.small button { padding: 0.2rem 0.65rem; font-size: 0.8rem; }
 .banlist-table table { width: 100%; }
 .banlist-table td { vertical-align: middle; }
 .banlist-table tr.active td { background: var(--accent-wash); }
