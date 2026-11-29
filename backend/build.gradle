@@ -52,6 +52,11 @@ tasks.named('test') {
     useJUnitPlatform()
     // Never load a developer's backend/.env (real OAuth secrets) into tests.
     systemProperty 'app.env-file', 'build/tests-have-no-env-file'
+    // Each cached Spring test context holds its own Postgres container (support.PostgresTestConfig).
+    // With the default cache of 32, a dozen ran at once by the end of the suite and connecting to
+    // one failed now and then ("error setting up the SSL connection"). Closing the least recently
+    // used context beyond 8 stops its container; a context needed again is rebuilt.
+    systemProperty 'spring.test.context.cache.maxSize', '8'
 }
 
 // One-shot catalog sync from YGOPRODeck, then exit. Add -Pforce to re-import an unchanged version.

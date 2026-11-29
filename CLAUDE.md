@@ -17,6 +17,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Card images: cached on first view under `backend/data/card-images` (gitignored). Warm a format's pool as a site admin with `POST /api/admin/card-images/prefetch?tcgCutoff=YYYY-MM-DD&size=small`.
 - Frontend: `cd frontend && npm install && npm run dev`
 - Frontend typecheck/build: `npm run build`
+- CI: `.github/workflows/ci.yml` runs the backend tests and the frontend build on every PR and push to `main`.
 
 ## Conventions
 - Schema changes only via new Flyway migrations in `backend/src/main/resources/db/migration` (never edit an applied one).

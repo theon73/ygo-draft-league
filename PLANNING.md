@@ -397,7 +397,8 @@ Not league settings: site admins and the catalog sync (platform level, YGO-6), d
 - ⭐ Multi-league: "My leagues" dashboard, per-season roles, league switcher
 - Mobile-friendly
 - Members-only leagues; members who aren't playing a season follow it
-- **CI pipeline (needed at some point, at the latest before the first deploy).** GitHub Actions on every PR: backend `./gradlew test` (Testcontainers needs Docker, which GitHub's Ubuntu runners have) and frontend `npm run build`. Later it can also build the backend image and deploy on merge to `main`. Tests need no secrets: they never load `backend/.env` and use a fake Google client.
+- **CI pipeline (✓ YGO-40).** GitHub Actions (`.github/workflows/ci.yml`) on every PR and every push to `main`: backend `./gradlew test` (Testcontainers uses the runner's Docker) and frontend `npm ci && npm run build`, as two parallel jobs; a newer push to a PR cancels the older run, and a failed backend run uploads the test report. Tests need no secrets: they never load `backend/.env` and use a fake Google client. Later it can also build the backend image and deploy on merge to `main`.
+  - **Flaky repository tests fixed along the way:** each cached Spring test context starts its own Postgres container, and with the default cache (32) about a dozen ran at once by the end of the suite, so a connection now and then failed ("error setting up the SSL connection"). The test task caps the cache at 8 (`spring.test.context.cache.maxSize`), which closes unused contexts and their containers; the suite stays around 70s locally. One container shared by all contexts was tried and dropped: API tests commit data, so they broke each other.
 
 ### Other game modes (requested 2026-11-25)
 Casual modes that run on their own, without a league, or inside one without counting toward its standings.
@@ -757,6 +758,7 @@ With the league's backbone built (accounts through playoffs), the app works but 
 
 **Phase 5: Stats, polish, social**
 - Season archive, all-time stats, card stats, recaps, awards.
+- **Priority (Theo, 2026-11-28): low.** League stats matter less to him than the other game modes (Phase 6), so those come first; Phase 5 waits.
 
 **Phase 6: Deferred options + public polish**
 - The deferred options from §0: copy-based ownership, auction and pack drafts (real sets + cubes), Swiss / H2H / ladder competition.
