@@ -1,0 +1,277 @@
+# Gauntlet design
+
+A running design doc for **Gauntlet**, the pick-one-of-three deck draft (YGO-43 onwards). PLANNING.md §4 "Other game modes" has the summary; this doc holds the detail, the findings from play-testing and the open questions. Update it as decisions are made.
+
+Status (2026-11-29): Gauntlet v1 is committed as YGO-43, with card synergy as an experimental setting, off by default. Next (YGO-44): packages and card ratings for the ≤ March 2008 pool. See [Packages and ratings](#packages-and-ratings-proposal-2026-11-29) and [Open questions](#open-questions).
+
+## Contents
+
+1. [The mode](#the-mode)
+2. [Decisions so far](#decisions-so-far)
+3. [What v1 does](#what-v1-does)
+4. [Card synergy](#card-synergy)
+5. [Prior art: Hearthstone Arena](#prior-art-hearthstone-arena)
+6. [Packages and ratings (proposal)](#packages-and-ratings-proposal-2026-11-29)
+7. [Open questions](#open-questions)
+8. [Log](#log)
+
+## The mode
+
+Each player makes a set number of picks (40 by default), choosing 1 card from an offer of 3 each time. The picks are their deck. Everyone drafts on their own, at their own pace, then they play each other on Dueling Nexus. No league is needed: anyone signed in creates a Gauntlet and invites people by link.
+
+## Decisions so far
+
+Decided with Theo, 2026-11-28.
+
+| Topic | Decision |
+|---|---|
+| Name | **Gauntlet** |
+| How offers are made | A setting: **balanced deck proportions** (default: each offer is 3 cards of one kind, following a shuffled monster / spell / trap schedule, 22 / 10 / 8 for 40) or **entirely random** (any Main Deck card). |
+| Duplicates | A card can be offered again, up to the ban list's limit (3; 2 Semi-Limited; 1 Limited; never Forbidden). Never twice in one offer. |
+| Extra Deck | Left out for now. Theo wants it later: fusion support (Polymerization) is in older pools, and Synchros must be achievable in later ones. The settings keep an Extra Deck pick count (0). |
+| Offers per player | Each player gets their own sequence (a seed each). "Same offers for everyone" can be a setting later. |
+| Deck size | 40 by default, 20 to 60. |
+| Card source | A format: a TCG cutoff plus an official ban list. A league's pool or a cube later. |
+| Where it lives | Standalone, by invite link. Inside a league later. |
+| Pick visibility | A setting: **public** as made, or **private until the drafting ends** (default). |
+| When the drafting ends | Once every player has finished, or earlier when the creator ends it. Then joining closes and private picks are revealed; unfinished decks stay as they are. (My recommendation; Theo didn't pick. One method in `GauntletService` to change.) |
+| Afterwards | Export the deck as a `.ydk` for Dueling Nexus. Recording wins and losses later. |
+| UI text | Explanations go behind ⓘ tips where reasonable; the page shows what you need to act. |
+
+## What v1 does
+
+**Backend**
+
+- Migration V32: `gauntlet` (owner, name, cutoff, the ban list revision pinned at creation, `settings` JSON, join code, OPEN / ENDED), `gauntlet_player` (a random seed each, `finished_at`), `gauntlet_offer` (one row per pick: the offered cards, written when shown, and the one chosen). Offers never change once shown, and a draft can be replayed from the table.
+- `gauntlet/OfferGenerator` (no Spring): the kind schedule and each offer, reproducible from the player's seed and pick number, skipping cards at their copy limit.
+- `GauntletSettings`: every field optional; `{}` reads as the defaults.
+- `GauntletService`: only players can see a Gauntlet (others get 404); a per-player row lock stops two tabs taking the same pick.
+- API: `/api/gauntlets` (mine, create), `/{id}`, `/{id}/offer` (204 when done), `/{id}/picks`, `/{id}/end`, `/{id}/players/{playerId}/deck` and `deck.ydk`; `/api/gauntlet-invites/{code}` (preview, works signed out) and `/join`.
+
+**Frontend** (the Gauntlet tab)
+
+- The list of your Gauntlets, and New Gauntlet: choosing a ban list sets the cutoff to its date; the balanced checkbox with editable counts; private or public picks; card synergy.
+- The draft page: three cards with art and text, and Take (or keys 1–3). Your deck by kind beside it. Players' progress, refreshed every 20 s.
+- The finished view: `.ydk` download, the deck across the page, other players' decks once visible.
+- `/gauntlet-invite/:code`. Google sign-in now returns you to any remembered page, not only league invites.
+
+**Not yet:** live updates (SSE, like the draft room), Extra Deck picks, same offers for everyone, other card sources, recording results.
+
+## Card synergy
+
+### The goal
+
+Theo, 2026-11-28: cards that depend on each other (a Ritual Spell and its monster, Exodia's pieces, Thunder Dragon and its copies, Doom Dozer and Insects) should be viable to draft. In the end, **players should choose at setup how connected their decks become**, with weights for different kinds of relationship.
+
+### What's built (v1, experimental)
+
+`gauntlet/SynergyIndex` reads links from card text automatically. `SynergyIndexCache` builds it once from the catalog and rebuilds it after a sync.
+
+- **Follow-ups (guaranteed).** A card that names another in quotes, or names itself, makes that card guaranteed a place in a later offer of its kind.
+  - Backwards: every card in the format that names it, when at most 2 do. Otherwise only the first one released, and the rest are made likelier instead.
+  - Only the first copy of a card brings its partners. A partner you already have isn't owed again. Every copy of a self-referencing card brings another copy.
+- **Weighting.** Archetype links, and Type / Attribute support in either direction, make cards `weight` times as likely (a setting, 1 to 10, default 3).
+- **The cap.** At most one card per offer comes from synergy.
+- **Chips.** Each offered card shows why it fits what you've drafted ("Goes with …", "Another copy", an archetype, "Insect support", "FIRE"), with the reasons behind one ⓘ.
+
+### Findings from play-testing
+
+1. **Pairs looped.** Soitsu and Doitsu kept bringing each other back. Fixed: only the first copy brings partners.
+2. **Black Luster Ritual ×2.** The Soldier brought back the Ritual already in the deck. Fixed: a partner you have isn't owed.
+3. **The Right Leg didn't bring Exodia back.** Three cards name the leg (the head, Contract with Exodia, Exodia Necross), more than the limit of 2. Fixed: the first-released namer is guaranteed.
+4. **Partial sets feel bad** (Theo). Picking up Exodia pieces with an unrealistic chance to complete them is worse than not seeing them. Rituals, Exodia and Dark Magician supports need different handling from Type / Attribute links. *Open.*
+5. **A Legendary Ocean → Umi → Warrior of Atlantis.** Each step followed a quoted name, but none of it was a real synergy. Several misreadings:
+   - Legendary Ocean's text is "This card's name is always treated as "Umi"". That's an **alias**, not a partner; it should inherit Umi's links rather than offer Umi.
+   - 11 cards name "Umi" in the ≤2008 pool (Levia-Dragon - Daedalus, Torpedo Fish, The Legendary Fisherman, Mermaid Knight, …). Through the alias, those were what Theo wanted to see, or WATER monsters.
+   - Umi's text lists "Fish, Sea Serpent, Thunder, and Aqua monsters". The matcher only reads the last Type in a list.
+   - Warrior of Atlantis is a **searcher** for Legendary Ocean: related, but a weaker link than a dependency.
+
+### Measurements (≤ March 2008, 2,605 Main Deck cards)
+
+| Pattern | Cards |
+|---|---|
+| Special Summon a named card | 105 |
+| Conditional on a named card ("If you control …", "Equip only to …") | 36 |
+| Cards naming "Dark Magician" | 15 |
+| Ritual monsters | 23 |
+| Search a named card from the Deck | 22 |
+| Type lists ("X, Y, and Z monsters") | 8 |
+| Name aliases ("treated as") | 1 |
+
+For April 2005 (1,574 cards): 182 name another card in the pool, 33 name themselves, 34 name an archetype, 95 mention a Type, 87 an Attribute. These are regex counts, so treat them as rough sizes.
+
+### Kinds of relationship
+
+| # | Kind | Example | Without its partner |
+|---|---|---|---|
+| 1 | **Pieces**: only work as a set | Ritual Spell ↔ monster, Exodia ×5, Gate Guardian ×4 | Dead |
+| 2 | **Named support**: needs one specific card | "If you control "Dark Magician"", Umi supports, "Equip only to …" | The support is dead; the target is fine |
+| 3 | **Searchers**: fetch a named card | Warrior of Atlantis → A Legendary Ocean | Weaker, still playable |
+| 4 | **Aliases** | A Legendary Ocean = "Umi" | Merge identities |
+| 5 | **Copies** | Thunder Dragon | Playable |
+| 6 | **Archetype families** | Gravekeeper's, Dark Scorpion, Harpie | Playable |
+| 7 | **Broad support** | Type / Attribute; field spells like Umi | Playable |
+
+Kinds 1 and 2 cause the feel-bad case: cards that are dead unless something else arrives. Kinds 5–7 only shape a theme.
+
+### Options for dead-without-partner cards (kinds 1 and 2)
+
+- **a. Completion-aware chance.** Each piece you hold raises the chance of the rest, scaled by how many are missing versus picks left. A ritual pair at pick 10 is near certain; Exodia at pick 30 is a long shot. Tunable, and never a guarantee.
+- **b. Gate the entry.** Don't offer a set's first piece, or a support whose target you lack, when it can't realistically be completed. For example, no Exodia limb after pick 25, and no "If you control Dark Magician" card unless you have Dark Magician or it's still likely to come.
+- **c. Bundles.** Offer a small set as one option (Black Luster Soldier + Ritual, using 2 picks). Clean for pairs, wrong for Exodia.
+
+Leaning: **a + b** for pieces and named support; maybe **c** later for ritual pairs.
+
+### Curation
+
+Automatic matching gets most of the way, but not aliases, type lists, or whether a link is a real synergy. Proposal: **override files in the repo**, like the ban list YAMLs:
+
+- **sets** (Exodia's five pieces),
+- **aliases** (Legendary Ocean = Umi),
+- **families** (Umi + WATER / Fish / Sea Serpent / Thunder / Aqua monsters + the cards that name Umi),
+- **exclusions** (false links).
+
+To seed them: generate a **review sheet of every detected link in the ≤2008 pool**, grouped by kind, for Theo to mark keep, drop or recategorise. Staying at ≤2008 keeps the list reviewable and lets us learn the patterns before the game got more complicated.
+
+### Setup controls (the end goal)
+
+Per-relationship weights at setup, plus presets:
+
+- Pieces & named support: Off / Low / High
+- Archetypes: weight
+- Type / Attribute: weight
+- Presets "Loose", "Themed" and "Tight" set them all at once.
+
+The settings JSON already reads missing fields as defaults, so adding these stays compatible with Gauntlets created before.
+
+## Prior art: Hearthstone Arena
+
+Researched 2026-11-29. Arena is the closest successful product to Gauntlet: 30 picks of 1-of-3 cards (after choosing 1 of 3 classes), and the picks are your deck. It has run since 2014, and Blizzard has published the reasoning behind its changes. Sources are at the end of this section; dates are from Blizzard's posts and the Hearthstone wiki.
+
+### How its drafting evolved
+
+| When | Change | Why (Blizzard's words where given) |
+|---|---|---|
+| Early | The 3 cards in an offer share a rarity. | — |
+| 2016–2017 | Cards that can't work in a draft are **excluded**: C'Thun and its supports, then Quests. | Quests banned "due to their lack of sufficient synergy". |
+| Aug–Sep/Oct 2017 | **"Synergy picks":** the first two offers were "more likely to include synergy-based cards". | Removed within about two months. Press at the time reported the community disliked it (we couldn't read those articles; the wiki gives no reason). |
+| Mar 2018 (10.4) | **Buckets by power:** cards grouped by win rate and pick rate, and all 3 cards in an offer come from one bucket, of any rarity. Picks 1, 10, 20 and 30 guarantee Rare or better. | So the choice is about what fits your deck, not which card is strongest. |
+| 2018 | **Weights:** class cards, spells and weapons offered more often; each card gets a multiplier of 0.7–1.3 to balance classes' win rates. Later cut back. | Big bonuses made "Arena matches feel repetitive". Main goal: "improving variety". |
+| Oct 2019 | Buckets removed. | — |
+| 2019 onward | **Curated, rotating card pools** (a selection of sets), with bans. | Keeps the pool fresh and workable. |
+| Jun 2022 | Fewer Colossals, high-impact Legendaries and Discover effects. | "To improve deck consistency across the mode." |
+| Jun 2025 | **Legendary Groups:** the first pick is a Legendary bundled with **3 hand-picked cards** that work with it (e.g. Fyrakk + Dragon Breeder, Future Emissary, Tormented Dreadwing). Runs shortened (5 wins or 2 losses); a harder mode (12 / 3) adds **5 new picks after each loss**. | "So your pick can better guide the rest of your deck"; "a stronger foundation of four cards with solid synergy". |
+
+One rule stands out: apart from the opening group, **"Card selection is not affected by previous card selections, runs, or synergies."** Arena never adopted odds that adapt to your picks. The one experiment that nudged offers towards synergy was removed after about two months.
+
+### Lessons for Gauntlet
+
+1. **Hand-picked packages beat inferred links.** Blizzard's synergy that stuck is Legendary Groups: curated, offered once, at the start, as a whole. It's the opposite of reading links from card text and nudging odds all draft long. It supports Theo's instinct to curate (see [Curation](#curation)), and suggests an option we hadn't listed:
+   - **d. Packages.** A hand-made bundle (Exodia's five pieces; Black Luster Soldier + Ritual + tribute fodder; Umi + Levia-Dragon - Daedalus + The Legendary Fisherman) offered as one early pick, a **build-around**. It solves the feel-bad case outright: you get the whole set or none of it.
+2. **Never take the choice away.** The 2017 experiment shaped offers rather than adding options, and it was removed quickly. Our follow-ups only add one card to an offer of 3, which is milder, but that's the line not to cross.
+3. **Cards that can't work in a draft get excluded.** Arena banned C'Thun and Quests for "lack of sufficient synergy". For Gauntlet that's the dead-without-partner cards: offer them only inside a package (or with their partner), not loose.
+4. **Comparable power makes the choice about fit.** Arena's buckets made all 3 cards roughly equal in strength, so you pick for your deck. Our offers are uniformly random, so a strong card next to two weak ones is an easy pick. There's no win-rate data for old Yu-Gi-Oh cards, but there are proxies: being on that era's ban list (Limited or Semi-Limited means strong), or our own **pick rates**. `gauntlet_offer` already records every card offered and the one chosen.
+5. **Pacing with special picks.** Arena guarantees something special at picks 1, 10, 20 and 30, and opens with a build-around. Gauntlet could open with a package pick, or guarantee a strong card every so often.
+6. **Consistency is a goal.** Blizzard cut swingy cards "to improve deck consistency". Synergy weights are a consistency lever too, which is why players should set them.
+7. **Curated pools.** Arena drafts from a chosen subset of sets, with bans. Our "format" (cutoff + list) is the same idea; a curated Gauntlet pool (bans, or a cube) fits naturally later.
+8. **Later, around results:** short runs, and "redraft after a loss" (5 new picks). Relevant once Gauntlet records wins and losses.
+
+### Sources
+
+- [Developer Insights: Arena with Kris Zierhut](https://hearthstone.blizzard.com/en-us/news/21792955/developer-insights-arena-with-kris-zierhut) (Blizzard, May 2018)
+- [Developer Insights: 12.0 Arena Update](https://hearthstone.blizzard.com/en-us/news/21964711) (Blizzard, Aug 2018)
+- [Hearthstone Arena expands with new Underground mode](https://hearthstone.blizzard.com/en-us/news/24208800/hearthstone-arena-expands-with-new-underground-mode) and [32.4 patch notes](https://hearthstone.blizzard.com/en-us/news/24205006/32-4-patch-notes) (Blizzard, May–Jun 2025)
+- [Arena, Hearthstone wiki](https://hearthstone.wiki.gg/wiki/Arena) (draft history and patch changes)
+- [HSReplay: Arena Legendary Groups list](https://articles.hsreplay.net/2025/06/04/hearthstone-arena-new-legendary-groups-list/) (Jun 2025)
+- [BlizzardWatch on the 2025 revamp](https://blizzardwatch.com/2025/05/30/hearthstone-revamps-arena/)
+
+## Packages and ratings (proposal, 2026-11-29)
+
+### Decided (Theo, 2026-11-29)
+
+- **Scope:** cards up to the **March 2008** list (TCG cutoff 2008-03-01). Expand once the product is good.
+- **Packages:** the draft starts with a choice of **packages of 5 cards**, and you pick 1. My generated drafts (rituals, sets, archetypes, support clusters) are the starting point. **Leave room for fusion packages** (Polymerization + materials + fusion), which arrive with Extra Deck picks.
+- **Adaptive synergy stays as settings, default off.** The follow-up and weighting settings remain for people who want them.
+- **Dead-without-partner cards are offered only inside packages.**
+- **Ratings:** **5 tiers**, rated **within each kind** (monster, spell, trap, Extra Deck), so a tier-5 trap is among the best traps. Seeded from **the March 2008 list only**, since that's the pool and the state of the game we're rating (e.g. Sangan was Forbidden in 2004 but Limited in March 2008, so it seeds at 4). **Forbidden cards are the top tier**, since a Gauntlet with no ban list can still offer them. I generate the list; Theo goes through it. A rating page only if it's really faster than a spreadsheet.
+- **Ratings balance the packages offered.**
+- **Deck score:** a deck's **average tier**, shown **live during the draft** and on finished decks, as a rough strength score "for users to see (and cope against)". Every deck has the same size, so the average compares fairly.
+- **3 packages to choose from** (like Arena). A package's cards are **subtracted from the proportions**: a package of 3 monsters and 2 spells leaves 19 / 8 / 8 for the remaining offers.
+
+### The ratings list
+
+`backend/src/main/resources/gauntlet/ratings/tcg-2008-03.csv`: every card released by 2008-03-01 (Main Deck and fusions, 2,715 cards), sorted by kind, then seed tier, then name. Edit the **`tier`** column only; the rest is context.
+
+| Column | Meaning |
+|---|---|
+| `kind` | Monster, Spell, Trap or Extra Deck. Tiers compare cards within a kind. |
+| `tier` | 1 (weakest) to 5 (best). Pre-filled with the seed. |
+| `seed` | Why the seed was given: Forbidden (5), Limited (4) or Semi-Limited (3) on the March 2008 list; weak vanilla monster (1: Normal Monsters, Level 4 or lower under 1500 ATK, or Level 5+ under 2000); otherwise Default (2). |
+| `line`, `text` | Type, Attribute, Level, ATK/DEF and card text. |
+| `passcode` | The card's id, so renames in the catalog don't break the file. |
+
+Seed spread (tiers 5 to 1): Monsters 16 / 21 / 6 / 1,234 / 261, Spells 15 / 22 / 5 / 555 / 0, Traps 6 / 12 / 1 / 451 / 0, Extra Deck 1 / 0 / 0 / 109 / 0. Most cards start at tier 2, so that's where the review time goes. Community usage data (e.g. Goat format decklists) could pre-sort it further if available.
+
+Theo likes **packages to open the draft** (from Arena's Legendary Groups), and offered two pieces of manual work: (1) sample packages covering a variety of strategies, alongside ones I draft; (2) a 1–10 value rating for every card in the pool, to do something like rarity.
+
+### Packages
+
+- **What a package is:** 3–5 cards that make a plan together, with a name and a strategy tag (e.g. "Exodia", "Gravekeeper's", "Black Luster Soldier ritual", "Umi", "Burn"). Copies are allowed (e.g. 2× a card).
+- **Where they live:** YAML files in the repo, like the ban lists (`gauntlet/packages/*.yaml`). Import checks every name against the catalog and fails on a typo, the same way `importBanLists` does.
+- **Which formats offer a package:** worked out automatically. A package is offered only where every card is released by the cutoff and within the ban list's limits, so one file serves many formats.
+- **How they're offered:** the first pick is a choice of 3 packages. The package's cards count towards the deck size and the monster / spell / trap proportions, and the schedule shrinks to match.
+- **Less typing for Theo:** I generate a first set from the data for him to edit, not write:
+  - ritual monster + Ritual Spell pairs (23 ritual monsters ≤2008);
+  - sets (Exodia, Gate Guardian);
+  - archetype clusters (Gravekeeper's, Dark Scorpion, Harpie, Gadgets);
+  - named-support clusters (Dark Magician + supports, Umi family, Insects + Doom Dozer).
+  
+  Theo adds strategy packages that text can't find (Burn, Control, Beatdown), and prunes or fixes the rest.
+- **Variety:** tag each package with a strategy, so the 3 offered can be 3 different plans rather than 3 beatdown packages.
+
+### Ratings
+
+- **A coarser scale is faster:** 5 tiers instead of 1–10, which is still enough for Arena-style buckets. Most of the ~2,600 ≤2008 cards are filler; give them a default tier, and only rate the ones that stand out (strong, or strong in a package).
+- **Seeds, so rating starts from a draft:**
+  - the era's ban lists: a card ever Forbidden, Limited or Semi-Limited by that date is strong;
+  - community format data: classic-format sites have decklists per format, e.g. Goat 2005; worth checking for usage counts;
+  - later, Gauntlet's own pick rates: `gauntlet_offer` records every card offered and the one taken.
+- **A rating page in the app** (site admins only): card art and text, keys 1–5, filtered by format, skipping cards already rated. Much faster than a spreadsheet. Ratings are stored, and exportable to a file so they live in the repo. The same page could review synergy links later.
+- **Ratings drift with time** (power creep, new answers). One set is enough while we stay at ≤2008; per-era ratings later if needed.
+
+### What ratings make possible
+
+- **Comparable-power offers:** all 3 cards in an offer from one tier, so the choice is about fit, not obvious power (Arena 2018).
+- **Pacing:** a guaranteed higher-tier offer at fixed picks (Arena: 1, 10, 20, 30).
+- **Fair package choices:** balance the 3 packages offered by total rating, so a weak package isn't next to a bomb.
+
+### Other thoughts
+
+- **Packages may replace most adaptive synergy.** With a build-around in hand, the rest of the draft can follow Arena: plain offers, maybe of comparable power. The chips still show what goes with your package. Synergy weights stay an option for people who want more connected decks.
+- **Dead-without-partner cards** (Exodia pieces, "Equip only to …", Umi supports) are offered **only inside packages**, never loose. That's Arena's exclusion lesson, and it's also less work than tuning completion odds.
+- **Suggested order:**
+  1. Package file format + import check, and my generated drafts for ≤2008 for Theo to review.
+  2. Package-first pick in the draft.
+  3. The rating page, then ratings for the ≤2008 pool (stand-outs first).
+  4. Power-tier offers and pacing.
+
+## Open questions
+
+1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
+2. ~~Dead-without-partner cards?~~ **Decided** (2026-11-29): offered only inside packages.
+3. Will Theo review a link sheet (a few hundred rows for ≤2008) to seed the overrides?
+4. ~~Commit v1?~~ **Done** (2026-11-29): committed as YGO-43 with synergy off by default (an "Experimental" checkbox; chips kept). Packages and ratings are YGO-44.
+5. Which defaults for the per-kind weights and presets?
+6. ~~Packages?~~ **Decided** (2026-11-29): 5-card packages open the draft, 3 to choose from; their cards are subtracted from the proportions; dead-without-partner cards only in packages.
+7. From Arena: should offers aim for **comparable power** (from era ban-list status at first, later from Gauntlet pick rates), so choices are about fit?
+8. ~~Deck score?~~ **Decided** (2026-11-29): the average tier, shown live during the draft.
+
+## Log
+
+- **2026-11-28:** Mode decisions (table above). v1 built and smoke-tested in Chrome. Synergy added: follow-ups, weighting (default ×3), chips, ⓘ tips.
+- **2026-11-28:** Synergy fixes from Theo's first drafts: first copy only, partners already held aren't owed, the first-released namer is guaranteed, only in-format cards count.
+- **2026-11-29:** Theo: partial sets feel bad; the Umi chain showed aliases, type lists and searchers being misread. Kinds of relationship, options and curation drafted (this doc). Decided to plan before building more.
+- **2026-11-29:** Researched Hearthstone Arena (prior art section). Main takeaways: hand-picked packages over inferred links, never shape offers so choice is lost, exclude cards that can't work in a draft, comparable-power offers. Added option d (packages) and questions 6–7.
+- **2026-11-29:** Theo: packages to open the draft; he can hand-make sample packages and rate cards for value. Proposal written (packages and ratings section): YAML packages with generated drafts to review, 5 tiers with seeds and a rating page, packages replacing most adaptive synergy.
+- **2026-11-29:** Decided: scope ≤ March 2008; 5-card packages, pick 1; fusion packages noted for later; adaptive synergy kept as settings, default off; 5 tiers within each kind, Forbidden = top; a deck score. Generated the seeded ratings list (`gauntlet/ratings/tcg-2008-03.csv`, 2,715 cards) for Theo to review.
+- **2026-11-29:** Decided: 3 packages to choose from, package cards subtracted from the proportions, deck score = average tier shown live, seeds from the March 2008 list only (reseeded). Synergy switched to off by default. YGO-43 committed.

@@ -30,10 +30,15 @@ import SchedulePage from "./pages/leagues/SchedulePage";
 import StandingsPage from "./pages/leagues/StandingsPage";
 import PlayoffsRedirect from "./pages/leagues/PlayoffsPage";
 import InvitePage, { PendingInviteRedirect } from "./pages/InvitePage";
+import GauntletsPage from "./pages/gauntlet/GauntletsPage";
+import NewGauntletPage from "./pages/gauntlet/NewGauntletPage";
+import GauntletPage from "./pages/gauntlet/GauntletPage";
+import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
 
 const NAV = [
   { to: "/", label: "Home" },
   { to: "/leagues", label: "Leagues" },
+  { to: "/gauntlets", label: "Gauntlet" },
   { to: "/cards", label: "Cards" },
 ];
 
@@ -98,6 +103,10 @@ export default function App() {
           <Route path="/explore/cards/:id" element={<OldExploreLink />} />
           <Route path="/explore/banlists/:id" element={<OldExploreLink />} />
           <Route path="/invite/:code" element={<InvitePage />} />
+          <Route path="/gauntlets" element={<GauntletsPage />} />
+          <Route path="/gauntlets/new" element={<NewGauntletPage />} />
+          <Route path="/gauntlets/:id" element={<GauntletPage />} />
+          <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
       </main>

@@ -946,3 +946,107 @@ export interface NotificationSettings {
   webhookHint: string | null; // the end of the saved URL ("…AbCd"); the URL itself never comes back
   events: NotificationEvent[];
 }
+
+// Gauntlet (YGO-43): a standalone pick-one-of-three deck draft. See GauntletService.
+export type CardKind = "MONSTER" | "SPELL" | "TRAP";
+export type GauntletStatus = "OPEN" | "ENDED";
+
+export interface GauntletSettings {
+  deckSize: number;
+  offerSize: number;
+  balanced: boolean;
+  proportions: { monsters: number; spells: number; traps: number };
+  extraDeckPicks: number;
+  picksPublic: boolean;
+  /** Card synergy: partners and copies come back as follow-ups, related cards are likelier. */
+  synergy: boolean;
+  /** How many times as likely a related card is (1 to 10). */
+  synergyWeight: number;
+}
+
+export type SynergyChipKind = "PARTNER" | "COPY" | "ARCHETYPE" | "TYPE" | "ATTRIBUTE";
+export interface SynergyChip { kind: SynergyChipKind; label: string; detail: string }
+
+export interface GauntletFormat {
+  tcgCutoff: string;
+  banListId: number | null;
+  banList: string | null;
+}
+
+export interface GauntletSummary {
+  id: string;
+  name: string;
+  ownerName: string;
+  status: GauntletStatus;
+  format: GauntletFormat;
+  players: number;
+  deckSize: number;
+  yourPicks: number;
+  youFinished: boolean;
+  createdAt: string;
+}
+
+export interface GauntletPlayer {
+  playerId: string;
+  name: string;
+  avatarPasscode: number | null;
+  picks: number;
+  finished: boolean;
+  you: boolean;
+}
+
+export interface GauntletView {
+  id: string;
+  name: string;
+  ownerName: string;
+  youOwn: boolean;
+  status: GauntletStatus;
+  format: GauntletFormat;
+  settings: GauntletSettings;
+  /** Other players' picks can be seen now (public picks, or the Gauntlet has ended). */
+  picksVisible: boolean;
+  /** The invite link's code; null once ended. */
+  joinCode: string | null;
+  players: GauntletPlayer[];
+  you: GauntletPlayer | null;
+  createdAt: string;
+  endedAt: string | null;
+}
+
+export interface GauntletOffer {
+  pickNumber: number;
+  deckSize: number;
+  /** null: an entirely random Gauntlet (any Main Deck card). */
+  kind: CardKind | null;
+  cards: CatalogCard[];
+  /** Card text by card id. */
+  texts: Record<string, string>;
+  /** Why each card fits what you've drafted, by card id (absent: no link). */
+  synergy: Record<string, SynergyChip[]>;
+}
+
+export interface GauntletDeck {
+  playerId: string;
+  name: string;
+  finished: boolean;
+  deckSize: number;
+  picks: { pickNumber: number; card: CatalogCard }[];
+}
+
+export interface GauntletInvitePreview {
+  name: string;
+  ownerName: string;
+  status: GauntletStatus;
+  format: GauntletFormat;
+  players: number;
+  settings: GauntletSettings;
+  /** Set when you've already joined. */
+  gauntletId: string | null;
+}
+
+export interface CreateGauntletRequest {
+  name: string;
+  tcgCutoff: string;
+  banListId: number | null;
+  settings: Partial<GauntletSettings>;
+}

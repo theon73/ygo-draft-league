@@ -11,7 +11,9 @@ public enum PublicIdType {
     SEASON(2),
     LEAGUE_MEMBER(3),
     TRADE_OFFER(4),
-    MATCH(5);
+    MATCH(5),
+    GAUNTLET(6),
+    GAUNTLET_PLAYER(7);
 
     private final long tag;
 

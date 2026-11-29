@@ -1,0 +1,98 @@
+package com.ygoleague.api.gauntlet;
+
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.gauntlet.GauntletService;
+import com.ygoleague.gauntlet.GauntletService.CreateRequest;
+import com.ygoleague.gauntlet.GauntletService.DeckView;
+import com.ygoleague.gauntlet.GauntletService.GauntletSummary;
+import com.ygoleague.gauntlet.GauntletService.GauntletView;
+import com.ygoleague.gauntlet.GauntletService.InvitePreview;
+import com.ygoleague.gauntlet.GauntletService.OfferView;
+import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Gauntlet (YGO-43), a standalone pick-one-of-three deck draft. Everything is per player; see
+ * {@link GauntletService} for the rules. The invite preview works signed out (the code is the secret).
+ */
+@RestController
+public class GauntletController {
+
+    public record Created(String id) {}
+
+    /** The next offer after a pick; {@code offer} is null when the deck is complete. */
+    public record Picked(OfferView offer) {}
+
+    public record PickRequest(int pickNumber, long cardId) {}
+
+    private final GauntletService gauntlets;
+
+    public GauntletController(GauntletService gauntlets) {
+        this.gauntlets = gauntlets;
+    }
+
+    @GetMapping("/api/gauntlets")
+    public List<GauntletSummary> mine(@AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.mine(user);
+    }
+
+    @PostMapping("/api/gauntlets")
+    public Created create(@RequestBody CreateRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return new Created(gauntlets.create(body, user));
+    }
+
+    @GetMapping("/api/gauntlets/{id}")
+    public GauntletView view(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.view(id, user);
+    }
+
+    /** Your current offer; 204 when your deck is complete or the Gauntlet has ended. */
+    @GetMapping("/api/gauntlets/{id}/offer")
+    public ResponseEntity<OfferView> offer(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.offer(id, user).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PostMapping("/api/gauntlets/{id}/picks")
+    public Picked pick(@PathVariable String id, @RequestBody PickRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return new Picked(gauntlets.pick(id, body.pickNumber(), body.cardId(), user).orElse(null));
+    }
+
+    @PostMapping("/api/gauntlets/{id}/end")
+    public GauntletView end(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.end(id, user);
+    }
+
+    @GetMapping("/api/gauntlets/{id}/players/{playerId}/deck")
+    public DeckView deck(@PathVariable String id, @PathVariable String playerId, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.deck(id, playerId, user);
+    }
+
+    /** The deck as a {@code .ydk} file for Dueling Nexus (Deck Builder → Import). */
+    @GetMapping("/api/gauntlets/{id}/players/{playerId}/deck.ydk")
+    public ResponseEntity<String> ydk(@PathVariable String id, @PathVariable String playerId, @AuthenticationPrincipal CurrentUser user) {
+        DeckView deck = gauntlets.deck(id, playerId, user);
+        String file = deck.name().replaceAll("[^A-Za-z0-9 _-]", "").trim();
+        return ResponseEntity.ok()
+                .contentType(MediaType.TEXT_PLAIN)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + (file.isEmpty() ? "deck" : file) + " - Gauntlet.ydk\"")
+                .body(gauntlets.ydk(id, playerId, user));
+    }
+
+    @GetMapping("/api/gauntlet-invites/{code}")
+    public InvitePreview preview(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.preview(code, user);
+    }
+
+    @PostMapping("/api/gauntlet-invites/{code}/join")
+    public Created join(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return new Created(gauntlets.join(code, user));
+    }
+}
