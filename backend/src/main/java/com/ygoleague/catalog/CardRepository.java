@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface CardRepository extends JpaRepository<Card, Long> {
 
-    Optional<Card> findByKonamiId(int konamiId);
 
     /** The card with this passcode on any of its artworks. Uses the GIN index on passcodes. */
     @Query(value = "select * from card where passcodes @> array[cast(:passcode as bigint)]", nativeQuery = true)
