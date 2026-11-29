@@ -44,10 +44,6 @@ public final class Standings {
         public boolean draw() {
             return forfeit == null && gamesA == gamesB;
         }
-
-        public boolean involves(T p) {
-            return a.equals(p) || b.equals(p);
-        }
     }
 
     public record Row<T>(T player, int rank, int played, int wins, int losses, int draws, int gamesWon, int gamesLost) {

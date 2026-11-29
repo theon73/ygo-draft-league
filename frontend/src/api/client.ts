@@ -94,11 +94,6 @@ export interface SyncResult {
   error: string | null;
 }
 
-export interface Health {
-  status: string;
-  time: string;
-}
-
 // Explorer (temporary read-only views; see ExploreController)
 
 export interface BanListInfo {
