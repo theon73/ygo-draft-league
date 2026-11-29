@@ -1269,3 +1269,37 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .download-line .button { margin: 0; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
 .offer-head .info-tip { margin-right: auto; }
+
+/* Gauntlet card value tiers (YGO-44): a coloured border like rarity. 6 is the accent gold. */
+:root {
+  --tier-6: #d9b46a; --tier-5: #b48ee6; --tier-4: #6aa7e6; --tier-3: #7cc48a; --tier-2: #8f8a91; --tier-1: #4a4b5a;
+}
+.tier-6 { --tier: var(--tier-6); } .tier-5 { --tier: var(--tier-5); } .tier-4 { --tier: var(--tier-4); }
+.tier-3 { --tier: var(--tier-3); } .tier-2 { --tier: var(--tier-2); } .tier-1 { --tier: var(--tier-1); }
+.offer-art[class*="tier-"] { box-shadow: 0 0 0 3px var(--tier); }
+.offer-art.tier-6 { box-shadow: 0 0 0 3px var(--tier), 0 0 14px rgba(217, 180, 106, 0.35); }
+.deck-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
+.tier-label { display: inline-block; margin-left: 0.45rem; font-size: 0.7rem; font-weight: 700; padding: 0 0.4rem; border-radius: 999px;
+  border: 1px solid var(--tier); color: var(--tier); vertical-align: 0.1em; white-space: nowrap; }
+.tier-label.tier-1 { color: var(--text-3); }
+.tier-legend { display: block; margin-top: 0.4rem; }
+.tier-legend > span { display: flex; align-items: center; gap: 0.4rem; }
+.tier-dot { width: 0.6rem; height: 0.6rem; border-radius: 2px; background: var(--tier); display: inline-block; }
+.deck-score { margin-left: 0.6rem; font-size: 0.85rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
+
+/* Gauntlet packages (YGO-44): the opening choice of three 5-card packages. */
+.package-options { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.package-options > li { display: flex; flex-direction: column; gap: 0.5rem; border: 1px solid var(--border-soft); background: var(--surface);
+  border-radius: var(--radius); padding: 0.85rem; }
+.package-options > li:hover { border-color: var(--accent-line); }
+.package-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.package-name { font-weight: 700; font-size: 1.05rem; }
+.package-why { margin: 0; }
+.package-cards { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.package-cards li { display: flex; align-items: center; gap: 0.55rem; font-size: 0.88rem; min-width: 0; }
+.package-thumb { width: 2.4rem; height: auto; border-radius: 3px; display: block; flex: none; }
+.package-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
+.package-score { margin-left: 0; }
+.package-options button { margin-top: auto; }
+.deck-package { margin: 0 0 0.25rem; }
+@media (max-width: 900px) { .package-options { grid-template-columns: minmax(0, 1fr); } }

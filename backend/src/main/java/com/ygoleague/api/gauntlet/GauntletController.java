@@ -65,6 +65,14 @@ public class GauntletController {
         return new Picked(gauntlets.pick(id, body.pickNumber(), body.cardId(), user).orElse(null));
     }
 
+    public record PackageChoice(String name) {}
+
+    /** Takes one of the packages offered at the start of the draft; returns the next offer. */
+    @PostMapping("/api/gauntlets/{id}/package")
+    public Picked choosePackage(@PathVariable String id, @RequestBody PackageChoice body, @AuthenticationPrincipal CurrentUser user) {
+        return new Picked(gauntlets.choosePackage(id, body.name(), user).orElse(null));
+    }
+
     @PostMapping("/api/gauntlets/{id}/end")
     public GauntletView end(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
         return gauntlets.end(id, user);

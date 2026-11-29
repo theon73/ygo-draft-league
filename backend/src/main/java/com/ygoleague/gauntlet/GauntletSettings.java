@@ -19,17 +19,26 @@ package com.ygoleague.gauntlet;
  *                       follow-ups, and related cards are more likely (default false: experimental
  *                       until packages replace it, see docs/gauntlet-design.md)
  * @param synergyWeight  how many times as likely a related card is (1 to 10, default 3)
+ * @param packages       start with a package: the first pick is a choice of 3 packages of 5 cards
+ *                       ({@link GauntletPackages}, YGO-44). Missing reads as false, so Gauntlets
+ *                       created before packages draft as they did; the New Gauntlet form sends true.
  */
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
-                               Boolean synergy, Integer synergyWeight) {
+                               Boolean synergy, Integer synergyWeight, Boolean packages) {
 
     public static final int DEFAULT_SYNERGY_WEIGHT = 3;
 
     /** The settings without the synergy fields (their defaults). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null, null);
+    }
+
+    /** The settings without the packages field (no package). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, null);
     }
 
     public static final int DEFAULT_DECK_SIZE = 40;
@@ -71,10 +80,11 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         synergy = synergy != null && synergy;
         synergyWeight = synergyWeight == null ? DEFAULT_SYNERGY_WEIGHT : synergyWeight;
         if (synergyWeight < 1 || synergyWeight > 10) throw new IllegalArgumentException("Synergy weight must be 1 to 10");
+        packages = packages != null && packages;
     }
 
     /** All defaults. */
     public static GauntletSettings defaults() {
-        return new GauntletSettings(null, null, null, null, null, null, null, null);
+        return new GauntletSettings(null, null, null, null, null, null, null, null, null);
     }
 }

@@ -29,6 +29,7 @@ export default function NewGauntletPage() {
   const [balanced, setBalanced] = useState(true);
   const [props, setProps] = useState(defaultProportions(40));
   const [picksPublic, setPicksPublic] = useState(false);
+  const [packages, setPackages] = useState(true);
   const [synergy, setSynergy] = useState(false);   // experimental; packages will replace most of it
   const [weight, setWeight] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -58,7 +59,7 @@ export default function NewGauntletPage() {
     setError(null);
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff, banListId: banListId ? Number(banListId) : null,
-      settings: { deckSize, balanced, picksPublic, synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }) },
+      settings: { deckSize, balanced, picksPublic, packages, synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }) },
     };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
@@ -123,6 +124,17 @@ export default function NewGauntletPage() {
           <label className="check">
             <input type="radio" name="visibility" checked={picksPublic} onChange={() => setPicksPublic(true)} />
             <span>Public as they're made</span>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Opening</legend>
+          <label className="check">
+            <input type="checkbox" checked={packages} onChange={(e) => setPackages(e.target.checked)} />
+            <span>Start with a package <InfoTip>
+              The first pick is a choice of three packages of 5 cards, each a small plan to build around (a ritual, Exodia,
+              an archetype…). Cards that only work together then only come in packages. Unticked: every pick is a card offer.
+            </InfoTip></span>
           </label>
         </fieldset>
 

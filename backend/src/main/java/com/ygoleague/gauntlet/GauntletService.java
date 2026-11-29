@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -60,11 +61,25 @@ public class GauntletService {
      * card id (players read it to choose; the catalog card shape has none).
      */
     public record OfferView(int pickNumber, int deckSize, CardKind kind, List<CatalogCard> cards, Map<Long, String> texts,
-                            Map<Long, List<SynergyIndex.Chip>> synergy) {}
+                            Map<Long, List<SynergyIndex.Chip>> synergy, Map<Long, Integer> tiers, List<PackageOption> packages) {}
 
-    public record Pick(int pickNumber, CatalogCard card) {}
+    /**
+     * One package on offer at the start of a draft (YGO-44): its 5 cards (repeats for copies), their
+     * tiers, and their average tier ({@code score}, null when none are rated).
+     */
+    public record PackageOption(String name, String strategy, String why, List<CatalogCard> cards, Map<Long, Integer> tiers,
+                                Double score) {}
 
-    public record DeckView(String playerId, String name, boolean finished, int deckSize, List<Pick> picks) {}
+    /** One pick; {@code tier} is the card's value tier (1 to 6, {@link CardRatings}), null when unrated. */
+    public record Pick(int pickNumber, CatalogCard card, Integer tier) {}
+
+    /**
+     * A deck so far. {@code score} is the average tier of its rated picks (null when none are
+     * rated): a rough strength score, shown live (Theo, 2026-11-29). Every deck has the same size,
+     * so averages compare fairly.
+     */
+    public record DeckView(String playerId, String name, boolean finished, int deckSize, List<Pick> picks, Double score,
+                           String packageName) {}
 
     public record InvitePreview(String name, String ownerName, Status status, Format format, int players,
                                 GauntletSettings settings, String gauntletId) {}
@@ -79,12 +94,17 @@ public class GauntletService {
     private final ObjectMapper json;
     private final PublicIds ids;
     private final SynergyIndexCache synergy;
+    private final CardRatings ratings;
+    private final GauntletPackages packages;
 
-    public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy) {
+    public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
+                           GauntletPackages packages) {
         this.jdbc = jdbc;
         this.json = json;
         this.ids = ids;
         this.synergy = synergy;
+        this.ratings = ratings;
+        this.packages = packages;
     }
 
     // ---- Creating and joining -------------------------------------------------------------------
@@ -199,8 +219,20 @@ public class GauntletService {
                         where player_id = :p and chosen_card_id is not null order by pick_number""")
                 .param("p", pid).query((rs, n) -> new long[] {rs.getInt(1), rs.getLong(2)}).list();
         Map<Long, CatalogCard> cards = cards(picks.stream().map(x -> x[1]).distinct().toList(), g.banRevision);
-        return new DeckView(playerId, p.name(), p.finished(), g.settings.deckSize(),
-                picks.stream().map(x -> new Pick((int) x[0], cards.get(x[1]))).toList());
+        List<Pick> deck = picks.stream().map(x -> {
+            CatalogCard card = cards.get(x[1]);
+            return new Pick((int) x[0], card, ratings.tier(card.passcode()));
+        }).toList();
+        String packageName = jdbc.sql("select package_name from gauntlet_offer where player_id = :p and package_name is not null limit 1")
+                .param("p", pid).query(String.class).optional().orElse(null);
+        return new DeckView(playerId, p.name(), p.finished(), g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
+                packageName);
+    }
+
+    /** The average of the rated tiers, to one decimal; null when none are rated. */
+    private static Double average(List<Integer> tiers) {
+        var rated = tiers.stream().filter(java.util.Objects::nonNull).mapToInt(Integer::intValue).summaryStatistics();
+        return rated.getCount() == 0 ? null : Math.round(rated.getAverage() * 10) / 10.0;
     }
 
     /**
@@ -239,6 +271,7 @@ public class GauntletService {
         if (me.finishedAt != null) throw conflict("Your deck is already complete");
         lockPlayer(me.id);
         OfferView current = currentOffer(g, me);
+        if (current.packages() != null) throw conflict("Choose a package first");
         if (current.pickNumber() != pickNumber) throw conflict("That offer has already been picked from; reload");
         if (current.cards().stream().noneMatch(c -> c.cardId() == cardId)) throw bad("That card isn't in the offer");
         jdbc.sql("update gauntlet_offer set chosen_card_id = :c, picked_at = now() where player_id = :p and pick_number = :n")
@@ -248,6 +281,35 @@ public class GauntletService {
             endIfEveryoneFinished(g.id);
             return Optional.empty();
         }
+        return Optional.of(currentOffer(g, me));
+    }
+
+    /**
+     * Takes one of the packages on offer at the start of the draft: its cards become your first
+     * picks. Returns the next offer.
+     */
+    @Transactional
+    public Optional<OfferView> choosePackage(String gauntletId, String name, CurrentUser user) {
+        Row g = require(gauntletId, user);
+        if (g.status == Status.ENDED) throw conflict("This Gauntlet has ended");
+        Player me = player(g.id, user.userId());
+        lockPlayer(me.id);
+        OfferView current = currentOffer(g, me);
+        if (current.packages() == null) throw conflict("There's no package to choose; reload");
+        PackageOption chosen = current.packages().stream().filter(o -> o.name().equals(name)).findFirst()
+                .orElseThrow(() -> bad("That package isn't on offer"));
+        Map<Long, CardKind> kinds = kinds(chosen.cards().stream().map(CatalogCard::cardId).toList());
+        int n = 0;
+        for (CatalogCard card : chosen.cards()) {
+            n++;
+            jdbc.sql("""
+                            insert into gauntlet_offer (player_id, pick_number, kind, card_ids, chosen_card_id, picked_at, package_name)
+                            values (:p, :n, :k, :c, :id, now(), :name)""")
+                    .param("p", me.id).param("n", n).param("k", kinds.get(card.cardId()).name())
+                    .param("c", new Long[] {card.cardId()}).param("id", card.cardId()).param("name", name).update();
+        }
+        jdbc.sql("update gauntlet_package_offer set chosen = :c, chosen_at = now() where player_id = :p")
+                .param("c", name).param("p", me.id).update();
         return Optional.of(currentOffer(g, me));
     }
 
@@ -272,6 +334,10 @@ public class GauntletService {
 
     /** The open offer, or a new one for the next pick. Callers hold the player's row lock. */
     private OfferView currentOffer(Row g, Player me) {
+        if (g.settings.packages()) {
+            Optional<OfferView> opening = packageOffer(g, me);
+            if (opening.isPresent()) return opening.get();
+        }
         record Open(int pickNumber, CardKind kind, List<Long> cardIds) {}
         var open = jdbc.sql("""
                         select pick_number, kind, card_ids from gauntlet_offer
@@ -286,19 +352,113 @@ public class GauntletService {
         Map<Long, Integer> picked = new HashMap<>();
         drafted.forEach(id -> picked.merge(id, 1, Integer::sum));
         int pickNumber = drafted.size() + 1;
-        CardKind kind = OfferGenerator.schedule(g.settings, me.seed).get(pickNumber - 1);
+        List<CardKind> packageKinds = jdbc.sql("select kind from gauntlet_offer where player_id = :p and package_name is not null order by pick_number")
+                .param("p", me.id).query(String.class).list().stream().map(CardKind::valueOf).toList();
+        CardKind kind = OfferGenerator.schedule(g.settings, me.seed, packageKinds).get(pickNumber - 1);
         OfferGenerator.Synergy links = OfferGenerator.Synergy.NONE;
         if (g.settings.synergy() && !drafted.isEmpty()) {
             SynergyIndex index = synergy.get();
             links = new OfferGenerator.Synergy(index.due(history, g.format.tcgCutoff()), index.boosted(drafted), g.settings.synergyWeight());
         }
-        List<Long> cards = OfferGenerator.offer(me.seed, pickNumber, g.settings.offerSize(), mainDeckPool(g.format.tcgCutoff(), kind),
+        List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
+        if (g.settings.packages()) {
+            // Cards that are dead without their partners only ever come inside packages.
+            Set<Long> exclusive = packages.exclusive();
+            pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
+        }
+        List<Long> cards = OfferGenerator.offer(me.seed, pickNumber, g.settings.offerSize(), pool,
                 copyLimits(g.banRevision), DEFAULT_MAX_COPIES, picked, links);
         if (cards.isEmpty()) throw conflict("The format has no cards left to offer");
         jdbc.sql("insert into gauntlet_offer (player_id, pick_number, kind, card_ids) values (:p, :n, :k, :c)")
                 .param("p", me.id).param("n", pickNumber).param("k", kind == null ? null : kind.name(), java.sql.Types.VARCHAR)
                 .param("c", cards.toArray(Long[]::new)).update();
         return offerView(g, pickNumber, kind, cards, drafted);
+    }
+
+    /**
+     * The opening package choice while it's pending: made (and stored) on first view from the
+     * packages that fit this Gauntlet. Empty once a package is chosen, when none fit, or when the
+     * player already has picks.
+     */
+    private Optional<OfferView> packageOffer(Row g, Player me) {
+        record Stored(String options, String chosen) {}
+        Optional<Stored> stored = jdbc.sql("select options::text, chosen from gauntlet_package_offer where player_id = :p")
+                .param("p", me.id).query((rs, n) -> new Stored(rs.getString(1), rs.getString(2))).optional();
+        List<StoredOption> options;
+        if (stored.isPresent()) {
+            if (stored.get().chosen() != null) return Optional.empty();
+            options = List.of(json.readValue(stored.get().options(), StoredOption[].class));
+        } else {
+            boolean started = jdbc.sql("select exists (select 1 from gauntlet_offer where player_id = :p)").param("p", me.id)
+                    .query(Boolean.class).single();
+            if (started) return Optional.empty();
+            options = choosePackages(g, me.seed);
+            jdbc.sql("insert into gauntlet_package_offer (player_id, options) values (:p, cast(:o as jsonb))")
+                    .param("p", me.id).param("o", json.writeValueAsString(options)).update();
+        }
+        if (options.isEmpty()) return Optional.empty();
+        Map<Long, CatalogCard> cards = cards(options.stream().flatMap(o -> o.cardIds().stream()).distinct().toList(), g.banRevision);
+        List<PackageOption> views = options.stream().map(o -> {
+            List<CatalogCard> list = o.cardIds().stream().map(cards::get).toList();
+            Map<Long, Integer> tiers = new LinkedHashMap<>();
+            list.forEach(c -> { Integer t = ratings.tier(c.passcode()); if (t != null) tiers.put(c.cardId(), t); });
+            return new PackageOption(o.name(), o.strategy(), o.why(), list, tiers,
+                    average(list.stream().map(c -> ratings.tier(c.passcode())).toList()));
+        }).toList();
+        return Optional.of(new OfferView(1, g.settings.deckSize(), null, List.of(), Map.of(), Map.of(), Map.of(), views));
+    }
+
+    /** A package as offered and stored (gauntlet_package_offer.options). */
+    record StoredOption(String name, String strategy, String why, List<Long> cardIds) {}
+
+    private static final int PACKAGES_OFFERED = 3;
+
+    /**
+     * Up to 3 packages that fit this Gauntlet: every card released by the cutoff, within the ban
+     * list's copy limits, and kinds that fit the proportions. One at random, then the closest in
+     * average tier among different strategies, so the choice is between plans of similar strength.
+     */
+    private List<StoredOption> choosePackages(Row g, long seed) {
+        Map<Long, Integer> limits = copyLimits(g.banRevision);
+        List<GauntletPackages.Resolved> fitting = packages.all().stream()
+                .filter(p -> !p.latestRelease().isAfter(g.format.tcgCutoff()))
+                .filter(p -> OfferGenerator.fits(g.settings, p.kinds()))
+                .filter(p -> p.cardIds().stream().collect(java.util.stream.Collectors.groupingBy(id -> id, java.util.stream.Collectors.counting()))
+                        .entrySet().stream().allMatch(e -> e.getValue() <= limits.getOrDefault(e.getKey(), DEFAULT_MAX_COPIES)))
+                .toList();
+        if (fitting.isEmpty()) return List.of();
+        Map<Long, CatalogCard> cards = cards(fitting.stream().flatMap(p -> p.cardIds().stream()).distinct().toList(), null);
+        Map<String, Double> score = new HashMap<>();
+        for (var p : fitting) {
+            Double avg = average(p.cardIds().stream().map(id -> ratings.tier(cards.get(id).passcode())).toList());
+            score.put(p.name(), avg == null ? 2.0 : avg);
+        }
+        java.util.SplittableRandom rng = new java.util.SplittableRandom(OfferGenerator.mix(seed, 0));
+        List<GauntletPackages.Resolved> left = new ArrayList<>(fitting);
+        List<GauntletPackages.Resolved> picked = new ArrayList<>(List.of(left.remove(rng.nextInt(left.size()))));
+        double anchor = score.get(picked.getFirst().name());
+        while (picked.size() < PACKAGES_OFFERED && !left.isEmpty()) {
+            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy).collect(java.util.stream.Collectors.toSet());
+            List<GauntletPackages.Resolved> candidates = left.stream().filter(p -> !strategies.contains(p.strategy())).toList();
+            if (candidates.isEmpty()) candidates = left;
+            // Among the 3 closest in average tier, pick one at random, so offers vary.
+            List<GauntletPackages.Resolved> closest = candidates.stream()
+                    .sorted(java.util.Comparator.comparingDouble(p -> Math.abs(score.get(p.name()) - anchor)))
+                    .limit(3).toList();
+            GauntletPackages.Resolved next = closest.get(rng.nextInt(closest.size()));
+            picked.add(next);
+            left.remove(next);
+        }
+        return picked.stream().map(p -> new StoredOption(p.name(), p.strategy(), p.why(), p.cardIds())).toList();
+    }
+
+    /** Each card's kind (monster, spell or trap) by id. */
+    private Map<Long, CardKind> kinds(List<Long> cardIds) {
+        Map<Long, CardKind> out = new HashMap<>();
+        jdbc.sql("select id, frame_type from card where id in (:ids)").param("ids", cardIds)
+                .query((rs, n) -> Map.entry(rs.getLong(1), CardKind.ofFrame(rs.getString(2)))).list()
+                .forEach(e -> out.put(e.getKey(), e.getValue()));
+        return out;
     }
 
     /** The player's picks so far, in order (chosen offers only). */
@@ -325,7 +485,12 @@ public class GauntletService {
                 if (!c.isEmpty()) chips.put(id, c);
             }
         }
-        return new OfferView(pickNumber, g.settings.deckSize(), kind, cardIds.stream().map(cards::get).toList(), texts, chips);
+        Map<Long, Integer> tiers = new LinkedHashMap<>();
+        for (long id : cardIds) {
+            Integer t = ratings.tier(cards.get(id).passcode());
+            if (t != null) tiers.put(id, t);
+        }
+        return new OfferView(pickNumber, g.settings.deckSize(), kind, cardIds.stream().map(cards::get).toList(), texts, chips, tiers, null);
     }
 
     // ---- The format -----------------------------------------------------------------------------

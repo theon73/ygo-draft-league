@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletDeck, type GauntletOffer, type GauntletView, type SynergyChip,
+  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletDeck, type GauntletOffer, type GauntletPackageOption,
+  type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage from "../../components/CardImage";
@@ -16,6 +17,21 @@ import { statusLabel } from "../explore/banStatus";
 import { copyText } from "../leagues/InviteList";
 
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
+
+// Card value tiers (YGO-44), shown as coloured borders like rarity. Rated within each kind of card.
+const TIER_LABEL: Record<number, string> = {
+  6: "Forbidden in this format", 5: "Limited in this format", 4: "Semi-Limited in this format",
+  3: "Strong", 2: "Playable", 1: "Filler",
+};
+const tierClass = (tier?: number | null) => (tier ? ` tier-${tier}` : "");
+
+function TierLegend() {
+  return (
+    <span className="tier-legend">
+      {[6, 5, 4, 3, 2, 1].map((t) => <span key={t}><span className={`tier-dot tier-${t}`} />{t} {TIER_LABEL[t]}</span>)}
+    </span>
+  );
+}
 
 /** A card's kind from its catalog type ("Spell Card", "Effect Monster", ...). */
 export function kindOf(c: CatalogCard): CardKind {
@@ -77,6 +93,22 @@ export default function GauntletPage() {
     }
   };
 
+  const choosePackage = async (option: GauntletPackageOption) => {
+    if (!offer?.packages || busy) return;
+    setBusy(true);
+    try {
+      const res = await apiPost<{ offer: GauntletOffer | null }>(`/gauntlets/${id}/package`, { name: option.name });
+      setOffer(res.offer);
+      setDeckVersion((v) => v + 1);
+      view.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      loadOffer();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Other players' progress: refetch every 20 s while the tab is visible (no live push yet).
   const { reload } = view;
   useEffect(() => {
@@ -85,13 +117,17 @@ export default function GauntletPage() {
     return () => window.clearInterval(timer);
   }, [user, g?.status, reload]);
 
-  // Keys 1, 2, 3 take the first, second or third card.
+  // Keys 1, 2, 3 take the first, second or third card (or package).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!offer || busy || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= offer.cards.length) void take(offer.cards[n - 1]);
+      if (offer.packages) {
+        if (n >= 1 && n <= offer.packages.length) void choosePackage(offer.packages[n - 1]);
+      } else if (n >= 1 && n <= offer.cards.length) {
+        void take(offer.cards[n - 1]);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -145,6 +181,7 @@ export default function GauntletPage() {
           ? `${g.settings.proportions.monsters} / ${g.settings.proportions.spells} / ${g.settings.proportions.traps}`
           : "random"}</span>
         <span className="pill">{g.settings.picksPublic ? "Picks public" : "Picks private until the end"}</span>
+        {g.settings.packages && <span className="pill">Starts with a package</span>}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
@@ -159,6 +196,7 @@ export default function GauntletPage() {
         <div className="gauntlet-draft">
           {offerError ? <p className="bad">Couldn't load your offer ({offerError})</p>
             : offer === undefined ? <Loading />
+            : offer?.packages ? <PackageChoice offer={offer} busy={busy} onChoose={(o) => void choosePackage(o)} />
             : offer ? <Offer offer={offer} busy={busy} onTake={(c) => void take(c)} />
             : <Done gauntlet={g} />}
           {/* Not drafting: the deck gets the main column's width. */}
@@ -196,21 +234,70 @@ function Offer({ offer, busy, onTake }: { offer: GauntletOffer; busy: boolean; o
       <div className="offer-head">
         <h2>Pick {offer.pickNumber} <span className="muted">of {offer.deckSize}</span></h2>
         {offer.kind && <span className="pill accent">{KIND_LABEL[offer.kind]}</span>}
-        <InfoTip>Take one card; it joins your deck. Keys 1–{offer.cards.length} take the first to last card.</InfoTip>
+        <InfoTip>
+          Take one card; it joins your deck. Keys 1–{offer.cards.length} take the first to last card.
+          Borders show each card's value tier, compared with cards of the same kind: <TierLegend />
+        </InfoTip>
       </div>
       <div className="progress" aria-hidden="true"><span style={{ width: `${(100 * (offer.pickNumber - 1)) / offer.deckSize}%` }} /></div>
       <ol className="offer-cards">
         {offer.cards.map((c, i) => (
           <li key={c.cardId}>
-            <CardImage passcode={c.passcode} size="full" alt={c.name} className="offer-art" />
+            <CardImage passcode={c.passcode} size="full" alt={c.name} className={`offer-art${tierClass(offer.tiers[String(c.cardId)])}`} />
             <div className="offer-body">
-              <div className="offer-name">{c.name}</div>
+              <div className="offer-name">
+                {c.name}
+                {offer.tiers[String(c.cardId)] && (
+                  <span className={`tier-label${tierClass(offer.tiers[String(c.cardId)])}`} title={TIER_LABEL[offer.tiers[String(c.cardId)]]}>
+                    Tier {offer.tiers[String(c.cardId)]}
+                  </span>
+                )}
+              </div>
               <div className="muted small">{cardStats(c)}</div>
               {c.banStatus && <span className={`badge ban-${c.banStatus.toLowerCase()}`}>{statusLabel[c.banStatus]}</span>}
               <SynergyChips chips={offer.synergy[String(c.cardId)]} />
               <p className="offer-text">{offer.texts[String(c.cardId)]}</p>
               <button className="primary" disabled={busy} onClick={() => onTake(c)}>Take <kbd>{i + 1}</kbd></button>
             </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// The opening pick (YGO-44): three packages of 5 cards, each a different plan of similar strength.
+function PackageChoice({ offer, busy, onChoose }: { offer: GauntletOffer; busy: boolean; onChoose: (o: GauntletPackageOption) => void }) {
+  return (
+    <section className="offer">
+      <div className="offer-head">
+        <h2>Choose a package <span className="muted">picks 1–5 of {offer.deckSize}</span></h2>
+        <InfoTip>
+          Your first five cards come as a package: a small plan to build around. Cards that only work together (Exodia's
+          pieces, rituals and their spells, cards that need one specific card) only ever come in packages. Keys 1–3 choose.
+          The rest of the draft fills in around it. <TierLegend />
+        </InfoTip>
+      </div>
+      <ol className="package-options">
+        {offer.packages!.map((o, i) => (
+          <li key={o.name}>
+            <div className="package-head">
+              <span className="package-name">{o.name}</span>
+              <span className="pill">{o.strategy}</span>
+            </div>
+            <p className="muted small package-why">{o.why}</p>
+            <ul className="package-cards">
+              {o.cards.map((c, j) => (
+                <li key={j}>
+                  <CardPreview cardId={c.cardId}>
+                    <CardImage passcode={c.passcode} size="small" alt="" className={`package-thumb${tierClass(o.tiers[String(c.cardId)])}`} />
+                  </CardPreview>
+                  <span className="deck-name" title={c.name}>{c.name}</span>
+                </li>
+              ))}
+            </ul>
+            {o.score !== null && <div className="deck-score package-score">Score {o.score.toFixed(1)}</div>}
+            <button className="primary" disabled={busy} onClick={() => onChoose(o)}>Choose <kbd>{i + 1}</kbd></button>
           </li>
         ))}
       </ol>
@@ -270,12 +357,12 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
   if (!deck || deck.playerId !== playerId) return <section className="panel"><h3>{title}</h3><Loading /></section>;
 
   const groups = (["MONSTER", "SPELL", "TRAP"] as CardKind[]).map((kind) => {
-    const counts = new Map<number, { card: CatalogCard; n: number }>();
+    const counts = new Map<number, { card: CatalogCard; n: number; tier: number | null }>();
     for (const p of deck.picks) {
       if (kindOf(p.card) !== kind) continue;
       const e = counts.get(p.card.cardId);
       if (e) e.n++;
-      else counts.set(p.card.cardId, { card: p.card, n: 1 });
+      else counts.set(p.card.cardId, { card: p.card, n: 1, tier: p.tier });
     }
     const rows = [...counts.values()].sort((a, b) => a.card.name.localeCompare(b.card.name));
     return { kind, rows, total: rows.reduce((s, r) => s + r.n, 0) };
@@ -283,15 +370,24 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
 
   return (
     <section className={`panel deck-panel ${className}`}>
-      <h3>{title} <span className="muted">{deck.picks.length}/{deck.deckSize}</span></h3>
+      <h3>
+        {title} <span className="muted">{deck.picks.length}/{deck.deckSize}</span>
+        {deck.score !== null && (
+          <span className="deck-score">
+            Score {deck.score.toFixed(1)}
+            <InfoTip label="About the score">The average value tier of the cards in this deck, from 1 to 6: a rough guide to its strength. <TierLegend /></InfoTip>
+          </span>
+        )}
+      </h3>
+      {deck.packageName && <p className="muted small deck-package">Opened with {deck.packageName}</p>}
       {deck.picks.length === 0 ? <p className="muted small">No picks yet.</p> : <div className="deck-groups">{groups.filter((gr) => gr.total > 0).map((gr) => (
         <div key={gr.kind} className="deck-group">
           <h4>{KIND_LABEL[gr.kind]}s <span className="muted">{gr.total}</span></h4>
           <ul>
-            {gr.rows.map(({ card, n }) => (
+            {gr.rows.map(({ card, n, tier }) => (
               <li key={card.cardId}>
                 <CardPreview cardId={card.cardId}>
-                  <CardImage passcode={card.passcode} size="small" alt="" className="deck-thumb" />
+                  <CardImage passcode={card.passcode} size="small" alt="" className={`deck-thumb${tierClass(tier)}`} />
                 </CardPreview>
                 <span className="deck-name" title={card.name}>{card.name}</span>
                 {n > 1 && <span className="muted small">×{n}</span>}

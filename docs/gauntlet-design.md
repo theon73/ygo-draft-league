@@ -190,10 +190,11 @@ One rule stands out: apart from the opening group, **"Card selection is not affe
 ### Decided (Theo, 2026-11-29)
 
 - **Scope:** cards up to the **March 2008** list (TCG cutoff 2008-03-01). Expand once the product is good.
+- **Targets after the MVP** (Theo, 2026-11-29): once March 2008 is a good product, prioritise **Goat** (the April 2005 list) and then **Edison** (the March 2010 list), the two most-played classic formats. Each needs its own ratings and packages. Edison has Synchros, so it also needs **Extra Deck picks**.
 - **Packages:** the draft starts with a choice of **packages of 5 cards**, and you pick 1. My generated drafts (rituals, sets, archetypes, support clusters) are the starting point. **Leave room for fusion packages** (Polymerization + materials + fusion), which arrive with Extra Deck picks.
 - **Adaptive synergy stays as settings, default off.** The follow-up and weighting settings remain for people who want them.
 - **Dead-without-partner cards are offered only inside packages.**
-- **Ratings:** **5 tiers**, rated **within each kind** (monster, spell, trap, Extra Deck), so a tier-5 trap is among the best traps. Seeded from **the March 2008 list only**, since that's the pool and the state of the game we're rating (e.g. Sangan was Forbidden in 2004 but Limited in March 2008, so it seeds at 4). **Forbidden cards are the top tier**, since a Gauntlet with no ban list can still offer them. I generate the list; Theo goes through it. A rating page only if it's really faster than a spreadsheet.
+- **Ratings:** **6 tiers** (changed from 5, 2026-11-29, so unlimited cards get three tiers given how much filler there is), rated **within each kind** (monster, spell, trap, Extra Deck), so a tier-6 trap is among the best traps. 6 Forbidden, 5 Limited, 4 Semi-Limited, then 3 / 2 / 1 for strong / playable / filler. Shown as a coloured border, like rarity, on offered cards and in deck lists. Seeded from **the March 2008 list only**, since that's the pool and the state of the game we're rating (e.g. Sangan was Forbidden in 2004 but Limited in March 2008, so it seeds at 4). **Forbidden cards are the top tier**, since a Gauntlet with no ban list can still offer them. I generate the list; Theo goes through it. A rating page only if it's really faster than a spreadsheet.
 - **Ratings balance the packages offered.**
 - **Deck score:** a deck's **average tier**, shown **live during the draft** and on finished decks, as a rough strength score "for users to see (and cope against)". Every deck has the same size, so the average compares fairly.
 - **3 packages to choose from** (like Arena). A package's cards are **subtracted from the proportions**: a package of 3 monsters and 2 spells leaves 19 / 8 / 8 for the remaining offers.
@@ -205,12 +206,12 @@ One rule stands out: apart from the opening group, **"Card selection is not affe
 | Column | Meaning |
 |---|---|
 | `kind` | Monster, Spell, Trap or Extra Deck. Tiers compare cards within a kind. |
-| `tier` | 1 (weakest) to 5 (best). Pre-filled with the seed. |
-| `seed` | Why the seed was given: Forbidden (5), Limited (4) or Semi-Limited (3) on the March 2008 list; weak vanilla monster (1: Normal Monsters, Level 4 or lower under 1500 ATK, or Level 5+ under 2000); otherwise Default (2). |
+| `tier` | 1 (filler) to 6 (best). Pre-filled with the seed. |
+| `seed` | Why the seed was given: Forbidden (6), Limited (5) or Semi-Limited (4) on the March 2008 list; weak vanilla monster (1: Normal Monsters, Level 4 or lower under 1500 ATK, or Level 5+ under 2000); otherwise Default (2). |
 | `line`, `text` | Type, Attribute, Level, ATK/DEF and card text. |
 | `passcode` | The card's id, so renames in the catalog don't break the file. |
 
-Seed spread (tiers 5 to 1): Monsters 16 / 21 / 6 / 1,234 / 261, Spells 15 / 22 / 5 / 555 / 0, Traps 6 / 12 / 1 / 451 / 0, Extra Deck 1 / 0 / 0 / 109 / 0. Most cards start at tier 2, so that's where the review time goes. Community usage data (e.g. Goat format decklists) could pre-sort it further if available.
+Seed spread (tiers 6 to 1): Monsters 16 / 21 / 6 / 0 / 1,234 / 261, Spells 15 / 22 / 5 / 0 / 555 / 0, Traps 6 / 12 / 1 / 0 / 451 / 0, Extra Deck 1 / 0 / 0 / 0 / 109 / 0. Tier 3 starts empty: it's for the strong unlimited cards Theo promotes. Most cards start at tier 2, so that's where the review time goes. Community usage data (e.g. Goat format decklists) could pre-sort it further if available.
 
 Theo likes **packages to open the draft** (from Arena's Legendary Groups), and offered two pieces of manual work: (1) sample packages covering a variety of strategies, alongside ones I draft; (2) a 1–10 value rating for every card in the pool, to do something like rarity.
 
@@ -231,7 +232,7 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
 
 ### Ratings
 
-- **A coarser scale is faster:** 5 tiers instead of 1–10, which is still enough for Arena-style buckets. Most of the ~2,600 ≤2008 cards are filler; give them a default tier, and only rate the ones that stand out (strong, or strong in a package).
+- **A coarser scale is faster:** 5 tiers (now 6) instead of 1–10, which is still enough for Arena-style buckets. Most of the ~2,600 ≤2008 cards are filler; give them a default tier, and only rate the ones that stand out (strong, or strong in a package).
 - **Seeds, so rating starts from a draft:**
   - the era's ban lists: a card ever Forbidden, Limited or Semi-Limited by that date is strong;
   - community format data: classic-format sites have decklists per format, e.g. Goat 2005; worth checking for usage counts;
@@ -255,6 +256,37 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
   3. The rating page, then ratings for the ≤2008 pool (stand-outs first).
   4. Power-tier offers and pacing.
 
+## Packages: built (YGO-44, 2026-11-29)
+
+- **Setting:** "Start with a package" on the New Gauntlet form, ticked by default. In the stored settings a missing field reads as off, so Gauntlets created before packages draft as they did.
+- **The opening pick:** a choice of **3 packages** (keys 1–3). The 3 are drawn from the packages that fit this Gauntlet:
+  - every card released by the cutoff;
+  - within the ban list's copy limits;
+  - kinds that fit the proportions (e.g. no 5-trap package in a 20-card deck with 4 trap picks).
+  
+  One package is chosen at random, then the closest in average tier among different strategies. The choice is stored when shown (`gauntlet_package_offer`), so editing the YAML never changes a choice someone has seen.
+- **After choosing:** the package's 5 cards become **picks 1–5** (rows in `gauntlet_offer`, marked with `package_name`). The rest of the schedule is the proportions minus the package's kinds, so the deck still ends at 22 / 10 / 8 (checked end to end).
+- **Exclusive cards:** with packages on, cards that are dead without their partners only ever come inside packages:
+  - each package's `exclusive` list (e.g. Exodia's pieces, Thousand Knives, Toon monsters, Manju / Senju / Sonic Bird);
+  - every Ritual Monster and Ritual Spell.
+  
+  With packages off, nothing is excluded.
+- **Packages file:** `gauntlet/packages/tcg-2008-03.yaml`, 31 packages, read at startup (`GauntletPackages`); names are resolved against the catalog, and a package with an unknown card is logged and left out. Theo is editing the packages and the ratings.
+
+### Proposal: duo packs mid-draft (Theo's friend, 2026-11-29)
+
+After the opening package, a **ritual monster and its Ritual Spell** can turn up **together as one of the 3 options** in a normal offer. Taking it **counts as 2 picks**. Rituals stay playable without ever handing out half a pair. Theo wants this.
+
+Rules it needs (proposed):
+
+1. **What's a duo:** a Ritual Monster plus the Ritual Spell that names it (23 in the ≤2008 pool; End of the World serves both Demise and Ruin). Later, maybe other strict pairs; fusions would be trios once Extra Deck picks exist.
+2. **Where it appears:** in a monster or spell offer, in place of one of the 3 cards, with some chance per offer (say 1 in 8, a setting later). Only when a later pick of the other kind is still in the schedule.
+3. **Counting:** taking a duo uses this pick and the next scheduled pick of the other kind, so the deck still ends at the proportions. The progress bar jumps by 2.
+4. **Not at the end:** never offered when only 1 pick is left (or no pick of the other kind remains).
+5. **Copies and the ban list:** both cards must be within their copy limits; Ritual cards stay exclusive, so a duo is the only way they come loose.
+6. **Entirely random Gauntlets:** a duo can appear in any offer, and simply uses 2 picks.
+7. **Value:** the duo's tier is its average, shown like a card's (border on the pair).
+
 ## Open questions
 
 1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
@@ -265,6 +297,7 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
 6. ~~Packages?~~ **Decided** (2026-11-29): 5-card packages open the draft, 3 to choose from; their cards are subtracted from the proportions; dead-without-partner cards only in packages.
 7. From Arena: should offers aim for **comparable power** (from era ban-list status at first, later from Gauntlet pick rates), so choices are about fit?
 8. ~~Deck score?~~ **Decided** (2026-11-29): the average tier, shown live during the draft.
+9. **Duo packs:** do the proposed rules above work? How often should a duo appear (e.g. 1 in 8 offers)? Rituals only, or other strict pairs too?
 
 ## Log
 
@@ -275,3 +308,5 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
 - **2026-11-29:** Theo: packages to open the draft; he can hand-make sample packages and rate cards for value. Proposal written (packages and ratings section): YAML packages with generated drafts to review, 5 tiers with seeds and a rating page, packages replacing most adaptive synergy.
 - **2026-11-29:** Decided: scope ≤ March 2008; 5-card packages, pick 1; fusion packages noted for later; adaptive synergy kept as settings, default off; 5 tiers within each kind, Forbidden = top; a deck score. Generated the seeded ratings list (`gauntlet/ratings/tcg-2008-03.csv`, 2,715 cards) for Theo to review.
 - **2026-11-29:** Decided: 3 packages to choose from, package cards subtracted from the proportions, deck score = average tier shown live, seeds from the March 2008 list only (reseeded). Synergy switched to off by default. YGO-43 committed.
+- **2026-11-29:** YGO-44 started. Ratings moved to **6 tiers** (Theo: three tiers for unlimited cards, given how much filler there is): 6 Forbidden, 5 Limited, 4 Semi-Limited, then 3 / 2 / 1 for strong / playable / filler. Tiers show as coloured borders (gold, purple, blue, green, grey, dark) on offered cards and deck lists, and the deck score is their average. Drafted 31 packages (`gauntlet/packages/tcg-2008-03.yaml`), all checked against the catalog and the March 2008 list. Targets after the MVP: Goat, then Edison.
+- **2026-11-29:** Packages built: 'Start with a package' (on by default for new Gauntlets), a choice of 3 fitting packages as picks 1–5, the rest of the proportions after them, exclusive cards only in packages. Theo's friend proposed mid-draft **duo packs** for rituals (counts as 2 picks); Theo wants it. Proposed rules written; question 9.
