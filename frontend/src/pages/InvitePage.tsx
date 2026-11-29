@@ -13,6 +13,18 @@ import { Loading } from "../components/Feedback";
 // PendingInviteRedirect brings them back here after they sign in.
 const PENDING_KEY = "pendingInvite";
 
+/**
+ * Remembers a page to come back to after Google sign-in (e.g. a Gauntlet invite, YGO-43). The key
+ * holds either a league invite code (as before) or a path starting with "/".
+ */
+export function rememberPendingPath(path: string) {
+  try {
+    sessionStorage.setItem(PENDING_KEY, path);
+  } catch {
+    /* storage unavailable: they'll just need to reopen the link after signing in */
+  }
+}
+
 export function PendingInviteRedirect() {
   const { session } = useSession();
   const navigate = useNavigate();
@@ -25,7 +37,7 @@ export function PendingInviteRedirect() {
     } catch {
       /* storage unavailable: nothing to resume */
     }
-    if (code) navigate(`/invite/${code}`, { replace: true });
+    if (code) navigate(code.startsWith("/") ? code : `/invite/${code}`, { replace: true });
   }, [session?.user, navigate]);
   return null;
 }
