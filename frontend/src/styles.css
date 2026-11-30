@@ -1303,3 +1303,27 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .package-options button { margin-top: auto; }
 .deck-package { margin: 0 0 0.25rem; }
 @media (max-width: 900px) { .package-options { grid-template-columns: minmax(0, 1fr); } }
+
+/* Gauntlet rating page (YGO-46): the card large on the left, rating on the right, recent beside. */
+.ratings-filters .ratings-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.4rem; }
+.ratings-filters input[type="search"] { min-width: 14rem; }
+.rate-layout { display: grid; grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr) minmax(11rem, 14rem); gap: 1rem; align-items: start; margin-top: 1rem; }
+.rate-main { margin: 0; }
+.rate-name { margin: 0.2rem 0; }
+.rate-text { white-space: pre-line; line-height: 1.5; margin: 0.75rem 0; }
+.tier-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1rem 0 0.75rem; }
+.tier-button { border: 1px solid var(--tier); background: transparent; color: var(--text); }
+.tier-button.seed { box-shadow: inset 0 0 0 1px var(--tier); border-style: dashed; }
+.tier-button.on { background: var(--tier); color: #15151c; }
+.tier-button.on kbd { opacity: 0.9; }
+.tier-button kbd { margin: 0 0.25rem 0 0; }
+.rate-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.rate-recent { margin: 0; }
+.rate-recent h4 { margin: 0 0 0.4rem; }
+.rate-recent ul { list-style: none; padding: 0; margin: 0; }
+.rate-recent li { display: flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0; }
+.rate-recent button.link { padding: 0; text-align: left; display: inline-flex; align-items: center; gap: 0.35rem; }
+@media (max-width: 900px) {
+  .rate-layout { grid-template-columns: minmax(0, 1fr); }
+  .rate-art { max-width: 16rem; }
+}

@@ -37,6 +37,15 @@ class GauntletDataFilesTest {
     }
 
     @Test
+    void writingTheRatingsFileBackReproducesIt() throws IOException {
+        // The rating page's export rewrites this file; untouched rows must come out byte for byte, so its diffs stay small.
+        String csv = read("gauntlet/ratings/tcg-2008-03.csv").replace("\r\n", "\n");
+        StringBuilder out = new StringBuilder();
+        CardRatings.rows(csv).forEach(row -> CardRatings.writeRow(out, row));
+        assertEquals(csv, out.toString());
+    }
+
+    @Test
     void theReaderHandlesQuotesAndReportsBadRows() {
         var parsed = CardRatings.parse("""
                 kind,tier,name,passcode,text

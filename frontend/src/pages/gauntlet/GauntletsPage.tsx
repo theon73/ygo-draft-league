@@ -18,6 +18,7 @@ export default function GauntletsPage() {
     <section className="gauntlets">
       <div className="section-head page-head">
         <h1>Gauntlet</h1>
+        {user?.admin && <Link className="button ghost" to="/gauntlets/ratings">Card ratings</Link>}
         {user && <Link className="button primary" to="/gauntlets/new">New Gauntlet</Link>}
       </div>
       <p className="muted lead">
