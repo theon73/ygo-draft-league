@@ -258,7 +258,7 @@ public class GauntletService {
      */
     private Integer bundleTier(String name, List<Long> passcodes) {
         GauntletBundles.Resolved b = bundles.byName(name);
-        return b != null ? bundleRatings.tier(b.set(), name, passcodes) : (int) Math.round(bundleRatings.seed(passcodes));
+        return b != null ? bundleRatings.tier(b.set(), name, b.passcodes()) : (int) Math.round(bundleRatings.seed(passcodes));
     }
 
     /** The average of the rated tiers, to one decimal; null when none are rated. */
@@ -457,7 +457,11 @@ public class GauntletService {
             links = new OfferGenerator.Synergy(index.due(history, g.format.tcgCutoff()), index.boosted(drafted), g.settings.synergyWeight());
         }
         Map<Long, Integer> limits = copyLimits(g.banRevision);
-        GauntletBundles.Resolved bundle = g.settings.bundles() ? chooseBundle(g, me.seed, pickNumber, remaining, limits, picked) : null;
+        // Power-tier offers (YGO-49): all of the offer's cards, and its bundle (YGO-50), come from one tier group.
+        GauntletSettings.TierMix mix = g.settings.tierMix();
+        Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
+                OfferGenerator.premiumDue(mix.premiumEvery(), steps, pickNumber));
+        GauntletBundles.Resolved bundle = g.settings.bundles() ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group) : null;
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
         // Cards that are dead without their partners only ever come inside packages or bundles.
         Set<Long> exclusive = new java.util.HashSet<>();
@@ -465,11 +469,7 @@ public class GauntletService {
         if (g.settings.bundles()) exclusive.addAll(bundles.exclusive());
         if (!exclusive.isEmpty()) pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
         int size = g.settings.offerSize() - (bundle == null ? 0 : 1);
-        GauntletSettings.TierMix mix = g.settings.tierMix();
-        if (mix != null) {
-            // Power-tier offers (YGO-49): all of the offer's cards come from one tier group.
-            boolean due = OfferGenerator.premiumDue(mix.premiumEvery(), steps, pickNumber);
-            int group = OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(), due);
+        if (group != null) {
             pool = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, pool, poolTiers(g.format.tcgCutoff(), kind),
                     limits, DEFAULT_MAX_COPIES, picked);
         }
@@ -489,18 +489,29 @@ public class GauntletService {
     /**
      * The bundle for this offer, if it gets one (about 1 in {@code bundleOdds}, {@link OfferGenerator#bundleIndex}):
      * among the bundles released by the cutoff, within the copy limits given what's drafted, and
-     * fitting the picks still to come.
+     * fitting the picks still to come. With power-tier offers, only bundles whose tier is in the
+     * offer's group (no nearest match). A family the player has taken a bundle of isn't offered again
+     * (YGO-50); the draw is over families, then over the family's variants that fit, so a family with
+     * many variants is no likelier to come up.
      */
-    private GauntletBundles.Resolved chooseBundle(Row g, long seed, int pickNumber, List<CardKind> remaining,
-                                                  Map<Long, Integer> limits, Map<Long, Integer> picked) {
+    private GauntletBundles.Resolved chooseBundle(Row g, Player me, int pickNumber, List<CardKind> remaining,
+                                                  Map<Long, Integer> limits, Map<Long, Integer> picked, Integer group) {
+        Set<String> taken = jdbc.sql("select distinct chosen_bundle from gauntlet_offer where player_id = :p and chosen_bundle is not null")
+                .param("p", me.id).query(String.class).list().stream().map(bundles::familyOf).collect(Collectors.toSet());
         List<GauntletBundles.Resolved> fitting = bundles.all().stream()
+                .filter(b -> !taken.contains(b.family()))
+                .filter(b -> group == null || OfferGenerator.group(bundleRatings.tier(b.set(), b.name(), b.passcodes())) == group)
                 .filter(b -> !b.latestRelease().isAfter(g.format.tcgCutoff()))
                 .filter(b -> OfferGenerator.bundleFits(remaining, b.kinds()))
                 .filter(b -> b.cardIds().stream().collect(Collectors.groupingBy(id -> id, Collectors.counting())).entrySet().stream()
                         .allMatch(e -> picked.getOrDefault(e.getKey(), 0) + e.getValue() <= limits.getOrDefault(e.getKey(), DEFAULT_MAX_COPIES)))
                 .toList();
-        int i = OfferGenerator.bundleIndex(seed, pickNumber, g.settings.bundleOdds(), fitting.size());
-        return i < 0 ? null : fitting.get(i);
+        Map<String, List<GauntletBundles.Resolved>> families = fitting.stream()
+                .collect(Collectors.groupingBy(GauntletBundles.Resolved::family, LinkedHashMap::new, Collectors.toList()));
+        int i = OfferGenerator.bundleIndex(me.seed, pickNumber, g.settings.bundleOdds(), families.size());
+        if (i < 0) return null;
+        List<GauntletBundles.Resolved> variants = new ArrayList<>(families.values()).get(i);
+        return variants.get(OfferGenerator.variantIndex(me.seed, pickNumber, variants.size()));
     }
 
     /**

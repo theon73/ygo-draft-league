@@ -195,6 +195,12 @@ public final class OfferGenerator {
         return rng.nextInt(fitting);
     }
 
+    /** Which of a family's {@code variants} fitting variants this offer shows (YGO-50); reproducible from the seed. */
+    public static int variantIndex(long seed, int pickNumber, int variants) {
+        if (variants <= 1) return 0;
+        return new SplittableRandom(mix(seed ^ 0x3C6EF372FE94F82BL, pickNumber)).nextInt(variants);
+    }
+
     /** The bundle card that fills the offer itself: the first of the offer's kind (the first card, when offers have no kind). */
     public static int leadCard(List<CardKind> bundleKinds, CardKind offerKind) {
         if (offerKind == null) return 0;
