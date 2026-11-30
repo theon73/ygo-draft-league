@@ -11,6 +11,7 @@ docker compose up -d                       # Postgres on :5432
 
 cd backend
 ./gradlew syncCatalog                      # first time: load ~14k cards from YGOPRODeck (~10 s)
+./gradlew importBanLists                   # first time: load the official ban lists (needs the catalog)
 ./gradlew bootRun -Pdev                    # API on :8080, with dev login + test users (Windows: gradlew.bat bootRun -Pdev)
 
 cd ../frontend
@@ -19,6 +20,8 @@ npm run dev                                # UI on :5173
 ```
 
 Check: http://localhost:8080/api/health and http://localhost:5173 (use "Dev: log in as…" in the header).
+
+The dev profile also seeds demo leagues named `[Demo] …` (owned by alice), one per stage of a season: setup, draft in progress, mid-season, playoffs, complete, and a second season. They need the card catalog and ban lists, so on a fresh database run `syncCatalog` and `importBanLists` before the first `bootRun -Pdev`. If you started it without them, the log says the demos were skipped: run both commands and restart.
 
 ### Google sign-in (optional locally)
 
