@@ -237,7 +237,7 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
   - the era's ban lists: a card ever Forbidden, Limited or Semi-Limited by that date is strong;
   - community format data: classic-format sites have decklists per format, e.g. Goat 2005; worth checking for usage counts;
   - later, Gauntlet's own pick rates: `gauntlet_offer` records every card offered and the one taken.
-- **A rating page in the app** (site admins only): card art and text, keys 1–5, filtered by format, skipping cards already rated. Much faster than a spreadsheet. Ratings are stored, and exportable to a file so they live in the repo. The same page could review synergy links later.
+- **A rating page in the app** (site admins only; built in YGO-46, see below): card art and text, keys 1–5 (now 1–6), filtered by format, skipping cards already rated. Much faster than a spreadsheet. Ratings are stored, and exportable to a file so they live in the repo. The same page could review synergy links later.
 - **Ratings drift with time** (power creep, new answers). One set is enough while we stay at ≤2008; per-era ratings later if needed.
 
 ### What ratings make possible
@@ -271,7 +271,15 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
   - every Ritual Monster and Ritual Spell.
   
   With packages off, nothing is excluded.
-- **Packages file:** `gauntlet/packages/tcg-2008-03.yaml`, 31 packages, read at startup (`GauntletPackages`); names are resolved against the catalog, and a package with an unknown card is logged and left out. Theo is editing the packages and the ratings.
+- **Packages file:** `gauntlet/packages/tcg-2008-03.yaml`, 31 packages, read at startup (`GauntletPackages`); names are resolved against the catalog, and a package with an unknown card is logged and left out. Theo is editing the packages (by hand) and the ratings (on the rating page, YGO-46).
+
+## Rating page: built (YGO-46, 2026-11-29)
+
+- **Where:** Gauntlet → **Card ratings** (site admins only; `/gauntlets/ratings`). One card at a time, large, with its type line, text, seed and what the file says. Keys **1–6** rate it and move on (pressing its current tier confirms the seed), **←** goes back, **→** skips. Filters: kind, current tier, name, and "only cards not reviewed yet" (on by default). The queue is a snapshot taken when the filters change, so a card just rated stays reachable with Back; a "Just rated" list jumps back to recent ones. Progress per kind on top; the next three images are preloaded.
+- **Storage:** the committed CSV stays the source. A rating made on the page goes to `gauntlet_card_rating` (V34: set, passcode, tier, who, when) and overrides that file's row straight away, in drafts too. **Undo my rating** deletes it, back to the file.
+- **Export:** **Export CSV** downloads the file with the ratings written in: same rows, columns and order (untouched rows are byte for byte the same, so diffs are small), the `tier` column updated and a **`reviewed`** column (`yes` or blank; added after `tier` if missing). Replace `backend/src/main/resources/gauntlet/ratings/<set>.csv` with it and commit. At startup, stored ratings the file already has (same tier, reviewed) are dropped, so later hand edits aren't silently overridden; the rest stay. This is also how ratings move between machines: each machine's database is separate, the file is shared.
+- **Sets:** each ratings file is a set, named after the file (`tcg-2008-03`). With one file the page goes straight to it.
+- **API:** `GET /api/admin/card-ratings` (sets), `GET …/{set}` (every card), `PUT …/{set}/cards/{passcode}` `{tier}`, `DELETE …/{set}/cards/{passcode}`, `GET …/{set}/export.csv`.
 
 ### Proposal: duo packs mid-draft (Theo's friend, 2026-11-29)
 
@@ -310,3 +318,4 @@ Rules it needs (proposed):
 - **2026-11-29:** Decided: 3 packages to choose from, package cards subtracted from the proportions, deck score = average tier shown live, seeds from the March 2008 list only (reseeded). Synergy switched to off by default. YGO-43 committed.
 - **2026-11-29:** YGO-44 started. Ratings moved to **6 tiers** (Theo: three tiers for unlimited cards, given how much filler there is): 6 Forbidden, 5 Limited, 4 Semi-Limited, then 3 / 2 / 1 for strong / playable / filler. Tiers show as coloured borders (gold, purple, blue, green, grey, dark) on offered cards and deck lists, and the deck score is their average. Drafted 31 packages (`gauntlet/packages/tcg-2008-03.yaml`), all checked against the catalog and the March 2008 list. Targets after the MVP: Goat, then Edison.
 - **2026-11-29:** Packages built: 'Start with a package' (on by default for new Gauntlets), a choice of 3 fitting packages as picks 1–5, the rest of the proportions after them, exclusive cards only in packages. Theo's friend proposed mid-draft **duo packs** for rituals (counts as 2 picks); Theo wants it. Proposed rules written; question 9.
+- **2026-11-29:** YGO-46: the rating page (keys 1–6, stored ratings override the file, Export CSV with a `reviewed` column to commit). Theo makes the packages by hand.

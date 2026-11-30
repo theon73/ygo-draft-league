@@ -34,6 +34,7 @@ import GauntletsPage from "./pages/gauntlet/GauntletsPage";
 import NewGauntletPage from "./pages/gauntlet/NewGauntletPage";
 import GauntletPage from "./pages/gauntlet/GauntletPage";
 import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
+import RatingsPage, { RatingSetsPage } from "./pages/gauntlet/RatingsPage";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -105,6 +106,8 @@ export default function App() {
           <Route path="/invite/:code" element={<InvitePage />} />
           <Route path="/gauntlets" element={<GauntletsPage />} />
           <Route path="/gauntlets/new" element={<NewGauntletPage />} />
+          <Route path="/gauntlets/ratings" element={<RatingSetsPage />} />
+          <Route path="/gauntlets/ratings/:set" element={<RatingsPage />} />
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />

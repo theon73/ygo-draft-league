@@ -1072,3 +1072,31 @@ export interface CreateGauntletRequest {
   banListId: number | null;
   settings: Partial<GauntletSettings>;
 }
+
+// ---- Gauntlet card ratings (YGO-46, site admins) -------------------------------------------
+
+export interface RatingSetSummary {
+  name: string; // the ratings file's name, e.g. "tcg-2008-03"
+  cards: number;
+  reviewed: number;
+}
+
+export interface RatedCard {
+  passcode: number;
+  kind: string; // Monster, Spell, Trap or Extra Deck
+  name: string;
+  line: string; // type, Attribute, Level, ATK/DEF
+  text: string;
+  seed: string; // why the file's first tier was given
+  tier: number;
+  reviewed: boolean;
+  fileTier: number; // what the committed file says (what clearing goes back to)
+  fileReviewed: boolean;
+  ratedBy: string | null; // set when rated on the page and not yet in the committed file
+  ratedAt: string | null;
+}
+
+export interface RatingSetView {
+  name: string;
+  cards: RatedCard[];
+}

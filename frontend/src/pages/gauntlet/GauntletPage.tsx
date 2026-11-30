@@ -15,23 +15,9 @@ import { useApi } from "../../hooks/useApi";
 import { fmtDay } from "../explore/Explore";
 import { statusLabel } from "../explore/banStatus";
 import { copyText } from "../leagues/InviteList";
+import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
-
-// Card value tiers (YGO-44), shown as coloured borders like rarity. Rated within each kind of card.
-const TIER_LABEL: Record<number, string> = {
-  6: "Forbidden in this format", 5: "Limited in this format", 4: "Semi-Limited in this format",
-  3: "Strong", 2: "Playable", 1: "Filler",
-};
-const tierClass = (tier?: number | null) => (tier ? ` tier-${tier}` : "");
-
-function TierLegend() {
-  return (
-    <span className="tier-legend">
-      {[6, 5, 4, 3, 2, 1].map((t) => <span key={t}><span className={`tier-dot tier-${t}`} />{t} {TIER_LABEL[t]}</span>)}
-    </span>
-  );
-}
 
 /** A card's kind from its catalog type ("Spell Card", "Effect Monster", ...). */
 export function kindOf(c: CatalogCard): CardKind {
