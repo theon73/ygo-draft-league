@@ -307,6 +307,27 @@ After Theo's first full ratings pass, offers drawn from the whole pool were abou
 - **Deleting a Gauntlet** (Theo, 2026-11-30): the creator can delete it from its page (a Delete button and a confirm naming whose decks go with it); its players, offers and decks are deleted too. Other players get a 404 from then on.
 - **Later:** tuning from pick data (how often each card is taken when offered, from `gauntlet_offer`) to adjust tiers or odds.
 
+## Bundle workshop and variants (plan, 2026-11-30)
+
+Theo's first ratings pass flagged 319 cards for a package (YGO-48): 77 are already in a bundle and 6 in an opening package, leaving 237 to review; 110 of the flags are Extra Deck cards (every fusion in the pool). Some cards need several versions of their bundle: Instant Fusion with a weak fusion is a different card from Instant Fusion with Thousand-Eyes Restrict.
+
+### Decided (Theo, 2026-11-30)
+
+- **Flag review builds mid-draft bundles.** Opening packages stay hand-made for now; managing them in the admin UI is a later, separate workflow.
+- **Variants:** a bundle is a **family** with one or more **variants**, each with its own cards and tier. An offer shows a variant **only when its tier matches the offer's tier group** (no closest match). Family first, then variant, so a family with many variants isn't more likely to come up. Never two variants of one family in an offer.
+  - Follows from it (my call, to confirm in play): with power-tier offers on, **every** bundle, single-variant ones included, only comes up in offers of its own tier group; with no tier mix (whole pool), any variant at random.
+- **Extra Deck cards** come only inside bundles, go to a separate Extra Deck, and **don't use a pick**; the bundle's tier reflects their value.
+- **Once per deck:** after taking any variant of a family, the family isn't offered again.
+
+### The plan
+
+1. **Variants in the bundle format and the draft (YGO-50).** In the YAML, a family has `variants` (each a name and cards); today's bundles read as one-variant families named like the family, so their ratings and stored offers still work. Variant ratings are keyed `family / variant`. Offers store the variant's full name.
+2. **The bundle workshop (YGO-51),** for site admins under Card ratings: a queue of flagged cards no bundle covers (filters by kind and tier, a count left), each with the bundles it's already in; an editor to start a family from a card, search the catalog to add supporting cards and copies, set name, why and exclusive cards, add variants and rate each 1–6 (starting at its cards' average); live checks (released by the cutoff, copy limits, fits the proportions). A flag is resolved by putting the card in a saved bundle, or by "doesn't need one". Edits are stored and override the committed YAML; Export downloads the YAML and the ratings CSV to commit, and stored edits the committed files already have are dropped at startup (as for ratings).
+   - API under `/api/admin/bundles/{set}`: `GET /flagged`, `GET /` (families, variants, tiers, problems), `POST /`, `PUT` / `DELETE /{family}`, `PUT /{family}/variants/{variant}/tier`, `GET /export.yaml`. Card search reuses the catalog search; "doesn't need one" reuses the flag endpoint.
+3. **Extra Deck in bundles (YGO-52):** a deck's Extra Deck section in the draft, deck views and the `.ydk` export; fusion bundles (Polymerization, materials, the fusion; Instant Fusion and its targets).
+
+YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offerable.
+
 ## Open questions
 
 1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
@@ -335,3 +356,4 @@ After Theo's first full ratings pass, offers drawn from the whole pool were abou
 - **2026-11-29:** YGO-47: bundles mid-draft (61 drafted for review, a setting at 1 in 8 offers, one pick per card, never when too few picks are left) and a bundle rating page. Theo asked for redrafts at the end next.
 - **2026-11-29:** Flag for package on the card rating page (key F, a `package` column in the CSV). Packages and bundles are each a per-Gauntlet setting (New Gauntlet → Opening).
 - **2026-11-30:** Theo finished his first full ratings pass (YGO-48; tier mix bars on the rating page). YGO-49: power-tier offers (one group per offer, Balanced 15 / 45 / 30 / 10, premium guaranteed at picks 10 / 20 / 30 / 40), New Gauntlet defaults to the March 2008 list. Fixed: dropping already-committed ratings failed when the first tier lookup came from a read-only request (deck views returned 500 until the backend restarted).
+- **2026-11-30:** Planned the bundle workshop and bundle variants (section above). Theo: flag review builds bundles; a variant only shows in offers of its tier group; Extra Deck cards are free and go to an Extra Deck; one variant per family per deck.
