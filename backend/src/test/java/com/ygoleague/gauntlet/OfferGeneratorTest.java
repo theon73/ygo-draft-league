@@ -162,4 +162,72 @@ class OfferGeneratorTest {
         assertEquals(1, OfferGenerator.leadCard(List.of(M, S), S));
         assertEquals(0, OfferGenerator.leadCard(List.of(M, S), null));
     }
+    // ---- power-tier offers (YGO-49) ----
+
+    @Test
+    void tiersFallIntoFourGroups() {
+        assertEquals(OfferGenerator.FILLER, OfferGenerator.group(1));
+        assertEquals(OfferGenerator.PLAYABLE, OfferGenerator.group(2));
+        assertEquals(OfferGenerator.STRONG, OfferGenerator.group(3));
+        for (int t = 4; t <= 6; t++) assertEquals(OfferGenerator.PREMIUM, OfferGenerator.group(t));
+        assertEquals(OfferGenerator.PLAYABLE, OfferGenerator.group(null), "unrated counts as playable");
+    }
+
+    @Test
+    void premiumIsDueAtEveryTenthPick() {
+        List<OfferGenerator.Step> steps = new java.util.ArrayList<>();
+        List<Integer> due = new java.util.ArrayList<>();
+        for (int pick = 1; pick <= 40; pick++) {
+            if (OfferGenerator.premiumDue(10, steps, pick)) due.add(pick);
+            steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        }
+        assertEquals(List.of(10, 20, 30, 40), due);
+        assertFalse(OfferGenerator.premiumDue(0, List.of(), 10), "0: never");
+    }
+
+    @Test
+    void aBundleTakenAcrossTheTenthPickMakesTheNextOfferPremium() {
+        // Picks 1-8 as offers, then a 3-card bundle offered at pick 9 takes picks 9, 10 and 11.
+        List<OfferGenerator.Step> steps = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        steps.add(new OfferGenerator.Step(CardKind.SPELL, true));
+        steps.add(new OfferGenerator.Step(CardKind.TRAP, true));
+        assertTrue(OfferGenerator.premiumDue(10, steps, 12));
+        steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        assertFalse(OfferGenerator.premiumDue(10, steps, 13));
+    }
+
+    @Test
+    void groupsAreDrawnByTheirOdds() {
+        int[] weights = {15, 45, 30, 10};
+        int[] counts = new int[4];
+        for (int pick = 1; pick <= 10_000; pick++) counts[OfferGenerator.chooseGroup(7, pick, weights, false)]++;
+        for (int g = 0; g < 4; g++) assertEquals(weights[g] * 100, counts[g], 250, "group " + g + ": " + counts[g]);
+        assertEquals(OfferGenerator.PREMIUM, OfferGenerator.chooseGroup(7, 1, new int[] {100, 0, 0, 0}, true), "due beats the odds");
+        assertEquals(OfferGenerator.chooseGroup(7, 5, weights, false), OfferGenerator.chooseGroup(7, 5, weights, false), "reproducible");
+    }
+
+    @Test
+    void anOfferComesFromItsGroupAndAShortGroupIsFilledFromBelow() {
+        // Cards 1-100: 1-40 filler, 41-80 playable, 81-98 strong, 99-100 premium.
+        Map<Long, Integer> tiers = new HashMap<>();
+        for (long id = 1; id <= 100; id++) tiers.put(id, id <= 40 ? 1 : id <= 80 ? 2 : id <= 98 ? 3 : 5);
+        List<Long> pool = LongStream.rangeClosed(1, 100).boxed().toList();
+
+        List<Long> strong = OfferGenerator.groupCandidates(1, 1, OfferGenerator.STRONG, 3, pool, tiers, Map.of(), 3, Map.of());
+        assertEquals(18, strong.size());
+        assertTrue(strong.stream().allMatch(id -> tiers.get(id) == 3));
+
+        List<Long> premium = OfferGenerator.groupCandidates(1, 1, OfferGenerator.PREMIUM, 3, pool, tiers, Map.of(), 3, Map.of());
+        assertEquals(3, premium.size(), "both premium cards plus one to fill");
+        assertTrue(premium.containsAll(List.of(99L, 100L)));
+        assertEquals(3, tiers.get(premium.stream().filter(id -> id < 99).findFirst().orElseThrow()), "filled from the next group down");
+
+        // A premium card at its copy limit isn't a candidate.
+        List<Long> limited = OfferGenerator.groupCandidates(1, 1, OfferGenerator.PREMIUM, 3, pool, tiers, Map.of(99L, 1), 3, Map.of(99L, 1));
+        assertFalse(limited.contains(99L));
+        assertTrue(limited.contains(100L));
+        List<Long> offer = OfferGenerator.offer(1, 1, 3, premium, Map.of(), 3, Map.of());
+        assertEquals(new HashSet<>(premium), new HashSet<>(offer), "the offer is exactly the filled group");
+    }
 }

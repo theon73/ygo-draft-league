@@ -951,6 +951,9 @@ export interface NotificationSettings {
 export type CardKind = "MONSTER" | "SPELL" | "TRAP";
 export type GauntletStatus = "OPEN" | "ENDED";
 
+/** Odds per tier group in percent: filler is tier 1, playable 2, strong 3, premium 4-6. */
+export interface TierMix { filler: number; playable: number; strong: number; premium: number; premiumEvery: number }
+
 export interface GauntletSettings {
   deckSize: number;
   offerSize: number;
@@ -968,6 +971,12 @@ export interface GauntletSettings {
   bundles: boolean;
   /** About 1 in this many offers holds a bundle, when one fits (2 to 20). */
   bundleOdds: number;
+  /**
+   * Power-tier offers (YGO-49): every offer's cards come from one tier group, by these odds in percent
+   * (adding up to 100), with a guaranteed premium offer every `premiumEvery` picks (0 = never).
+   * null: offers come from the whole pool (Gauntlets created before it).
+   */
+  tierMix: TierMix | null;
 }
 
 /** A package on offer at the start of a draft (YGO-44). */
@@ -1001,6 +1010,8 @@ export interface GauntletSummary {
   deckSize: number;
   yourPicks: number;
   youFinished: boolean;
+  /** You created it, so you can end or delete it (YGO-49). */
+  youOwn: boolean;
   createdAt: string;
 }
 

@@ -14,10 +14,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -81,6 +83,13 @@ public class GauntletController {
     @PostMapping("/api/gauntlets/{id}/end")
     public GauntletView end(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
         return gauntlets.end(id, user);
+    }
+
+    /** The creator deletes the Gauntlet (YGO-49). */
+    @DeleteMapping("/api/gauntlets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        gauntlets.delete(id, user);
     }
 
     @GetMapping("/api/gauntlets/{id}/players/{playerId}/deck")

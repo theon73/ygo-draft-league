@@ -26,18 +26,57 @@ package com.ygoleague.gauntlet;
  *                       of 2 to 5 cards that only work together, taking one pick per card. Missing
  *                       reads as false (Gauntlets created before bundles); the New Gauntlet form sends true.
  * @param bundleOdds     about 1 in this many offers holds a bundle, when one fits (2 to 20, default 8)
+ * @param tierMix        power-tier offers ({@link TierMix}, YGO-49): each offer's cards come from one
+ *                       tier group, by these odds, with a guaranteed premium offer every so many picks.
+ *                       Missing reads as null, offers drawn from the whole pool as before (Gauntlets
+ *                       created before it); the New Gauntlet form sends one.
  */
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
                                Boolean synergy, Integer synergyWeight, Boolean packages, Boolean bundles,
-                               Integer bundleOdds) {
+                               Integer bundleOdds, TierMix tierMix) {
 
     public static final int DEFAULT_BUNDLE_ODDS = 8;
+
+    /** The settings without the tier mix (offers from the whole pool). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages,
+                            Boolean bundles, Integer bundleOdds) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, bundles, bundleOdds, null);
+    }
+
+    /**
+     * How often each tier group fills an offer, in percent (adding up to 100), by the card's value tier
+     * ({@link CardRatings}, rated within its kind): filler is tier 1, playable 2, strong 3, premium 4 to 6.
+     * Every {@code premiumEvery} picks (0 for never) the offer is premium for certain. Missing fields
+     * read as the Balanced preset: 15 / 45 / 30 / 10, premium every 10 picks.
+     */
+    public record TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery) {
+        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10);
+
+        public TierMix {
+            filler = filler == null ? BALANCED.filler : filler;
+            playable = playable == null ? BALANCED.playable : playable;
+            strong = strong == null ? BALANCED.strong : strong;
+            premium = premium == null ? BALANCED.premium : premium;
+            premiumEvery = premiumEvery == null ? BALANCED.premiumEvery : premiumEvery;
+            for (int w : new int[] {filler, playable, strong, premium}) {
+                if (w < 0 || w > 100) throw new IllegalArgumentException("Tier odds must be 0 to 100%");
+            }
+            if (filler + playable + strong + premium != 100) throw new IllegalArgumentException("Tier odds must add up to 100%");
+            if (premiumEvery != 0 && (premiumEvery < 2 || premiumEvery > MAX_DECK_SIZE)) {
+                throw new IllegalArgumentException("A guaranteed premium offer comes every 2 to " + MAX_DECK_SIZE + " picks, or never");
+            }
+        }
+
+        /** The odds by group, filler first. */
+        public int[] weights() { return new int[] {filler, playable, strong, premium}; }
+    }
 
     /** The settings without the bundle fields (no bundles). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, null, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, null, null, null);
     }
 
     public static final int DEFAULT_SYNERGY_WEIGHT = 3;
@@ -45,13 +84,13 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
     /** The settings without the synergy fields (their defaults). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null, null, null, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null, null, null, null, null);
     }
 
     /** The settings without the packages field (no package). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, null, null, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, null, null, null, null);
     }
 
     public static final int DEFAULT_DECK_SIZE = 40;
@@ -101,6 +140,6 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
 
     /** All defaults. */
     public static GauntletSettings defaults() {
-        return new GauntletSettings(null, null, null, null, null, null, null, null, null, null, null);
+        return new GauntletSettings(null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

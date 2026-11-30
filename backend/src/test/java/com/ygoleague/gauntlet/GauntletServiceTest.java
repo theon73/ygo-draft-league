@@ -428,6 +428,54 @@ class GauntletServiceTest {
 
     // ---- helpers ----
 
+    // ---- deleting (YGO-49) ----
+
+    @Test
+    void onlyTheCreatorCanDeleteAndItTakesEveryDeckWithIt() {
+        String id = create(alice, SMALL);
+        gauntlets.join(gauntlets.view(id, alice).joinCode(), bob);
+        pickOnce(id, alice);
+        pickOnce(id, bob);
+        assertTrue(gauntlets.mine(alice).getFirst().youOwn(), "the list offers the creator a Delete button");
+        assertFalse(gauntlets.mine(bob).getFirst().youOwn());
+        assertEquals(HttpStatus.FORBIDDEN, status(() -> gauntlets.delete(id, bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.delete(id, carol)), "not a player: as if it didn't exist");
+
+        gauntlets.delete(id, alice);
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, bob)));
+        assertTrue(gauntlets.mine(bob).isEmpty());
+        assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_offer", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_player", Integer.class));
+    }
+
+    // ---- power-tier offers (YGO-49) ----
+
+    @Test
+    void aGuaranteedPremiumOfferHoldsThePremiumCards() {
+        // Sangan is tier 5 (premium) in the real ratings file, and the only premium card in this pool that the
+        // ban list allows; the test-only cards are unrated, which counts as playable.
+        var mix = new GauntletSettings.TierMix(0, 100, 0, 0, 2);
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null, null, null, null, null, null, mix));
+        long sangan = cardIds.get("Sangan");
+        for (int pick = 1; pick <= 6; pick++) {
+            OfferView o = gauntlets.offer(id, alice).orElseThrow();
+            List<Long> offered = o.cards().stream().map(CatalogCard::cardId).toList();
+            assertEquals(3, offered.size());
+            assertEquals(pick % 2 == 0, offered.contains(sangan), "pick " + pick + ": " + offered);
+            gauntlets.pick(id, pick, offered.stream().filter(c -> c != sangan).findFirst().orElseThrow(), alice);
+        }
+    }
+
+    @Test
+    void gauntletsWithoutATierMixDraftFromTheWholePool() {
+        assertNull(gauntlets.view(create(alice, SMALL), alice).settings().tierMix());
+        String id = create(alice, new GauntletSettings(20, null, null, null, null, null, null, null, null, null, null,
+                GauntletSettings.TierMix.BALANCED));
+        draftAll(id, alice);
+        assertEquals(20, gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice).picks().size());
+    }
+
     private String create(CurrentUser who, GauntletSettings settings) {
         return gauntlets.create(new CreateRequest("Test Gauntlet", CUTOFF, goat, settings), who);
     }

@@ -19,7 +19,12 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -50,6 +55,11 @@ public class BundleRatings {
     private record Stored(int tier, String ratedBy, Instant ratedAt) {}
 
     private final JdbcClient jdbc;
+    /**
+     * Deleting stored ratings the committed file already has runs in its own read-write transaction:
+     * the first lookup can come from a read-only request (a deck view), where a delete would fail.
+     */
+    private final TransactionTemplate cleanup;
     private final GauntletBundles bundles;
     private final CardRatings cardRatings;
     /** File rows by set, then bundle name. */
@@ -57,9 +67,10 @@ public class BundleRatings {
     private final Map<String, Map<String, Stored>> stored = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
-    BundleRatings(JdbcClient jdbc, GauntletBundles bundles, CardRatings cardRatings,
+    BundleRatings(JdbcClient jdbc, GauntletBundles bundles, CardRatings cardRatings, PlatformTransactionManager tx,
                   @Value("${app.gauntlet.bundle-ratings:classpath*:gauntlet/bundle-ratings/*.csv}") String location) throws IOException {
         this.jdbc = jdbc;
+        this.cleanup = CardRatings.cleanupTransaction(tx);
         this.bundles = bundles;
         this.cardRatings = cardRatings;
         for (Resource file : new PathMatchingResourcePatternResolver().getResources(location)) {
@@ -221,6 +232,12 @@ public class BundleRatings {
         return stored.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
     }
 
+    /** Loads (and drops stored ratings the committed file already has) at startup, after Flyway. */
+    @EventListener(ApplicationReadyEvent.class)
+    void loadAtStartup() {
+        ensureLoaded();
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
         synchronized (this) {
@@ -236,8 +253,8 @@ public class BundleRatings {
                 FileRow f = files.getOrDefault(l.set(), Map.of()).get(l.name());
                 if (f != null && f.reviewed() && f.tier() == l.tier()) {
                     // The committed file already says this: the file is the source again.
-                    jdbc.sql("delete from gauntlet_bundle_rating where rating_set = :set and bundle_name = :n")
-                            .param("set", l.set()).param("n", l.name()).update();
+                    cleanup.executeWithoutResult(t -> jdbc.sql("delete from gauntlet_bundle_rating where rating_set = :set and bundle_name = :n")
+                            .param("set", l.set()).param("n", l.name()).update());
                 } else {
                     storedIn(l.set()).put(l.name(), new Stored(l.tier(), l.ratedBy(), l.ratedAt()));
                 }

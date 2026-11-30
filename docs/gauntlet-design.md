@@ -293,6 +293,20 @@ Grew out of the duo-pack proposal (Theo's friend): Theo wants packages that come
 - **Flag for package** (Theo, 2026-11-29): on the card rating page, a toggle (key **F**) marks a card that probably belongs with other cards, without saying which, to work out later. Separate from the tier (V36 `gauntlet_card_flag`), exported as a `package` column (`yes` or blank), with an "Only flagged" filter to review them later.
 - **Open:** a bundle can be offered again after you've taken it (up to the copy limits); "once per deck" could be a setting if that feels repetitive.
 
+### Power-tier offers: built (YGO-49, 2026-11-30)
+
+After Theo's first full ratings pass, offers drawn from the whole pool were about 85% tiers 1–2: a 40-pick draft showed about 18 tier-3 cards and 5 premium ones, scattered.
+
+- **Decided (Theo, 2026-11-30):** keep the monster / spell / trap proportions (tiers are rated within each kind, so one tier setting serves every kind); each offer's cards all come from **one tier group**, drawn by odds; a **guaranteed premium offer at picks 10, 20, 30 and 40**, with the natural premium odds cut to suit.
+- **Groups:** filler (tier 1), playable (2), strong (3), premium (4–6, one group because each tier alone is too small: traps have 1 Semi-Limited card). Unrated cards count as playable. Under a ban list, Forbidden cards still never come and Limited ones come once.
+- **Odds (a setting, New Gauntlet → Card power):** **Balanced** 15 / 45 / 30 / 10 (the default), **High power** 5 / 30 / 45 / 20, **Whole pool** (no tiers; how Gauntlets created before this draft, a missing `tierMix`), or **Custom** (adding up to 100). "Guaranteed premium offer every N picks" (default 10, 0 = never).
+- **Pacing with bundles:** the guaranteed offer is the first offer to reach the multiple of 10, so a bundle taken across pick 10 makes the next offer premium instead.
+- **Short groups:** when a group has fewer than 3 cards left to offer, all of them go in and the rest come from the next group down (then up).
+- **Checked end to end** (3 drafts on a copy of the dev DB, packages and bundles on): every offer one group, premium at 10 / 20 / 30 / 40 (or the next offer after a bundle), deck scores 2.2–2.5.
+- **New Gauntlets default to the TCG March 2008 list** (its date as the cutoff), the MVP's format.
+- **Deleting a Gauntlet** (Theo, 2026-11-30): the creator can delete it from its page (a Delete button and a confirm naming whose decks go with it); its players, offers and decks are deleted too. Other players get a 404 from then on.
+- **Later:** tuning from pick data (how often each card is taken when offered, from `gauntlet_offer`) to adjust tiers or odds.
+
 ## Open questions
 
 1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
@@ -320,3 +334,4 @@ Grew out of the duo-pack proposal (Theo's friend): Theo wants packages that come
 - **2026-11-29:** YGO-46: the rating page (keys 1–6, stored ratings override the file, Export CSV with a `reviewed` column to commit). Theo makes the packages by hand.
 - **2026-11-29:** YGO-47: bundles mid-draft (61 drafted for review, a setting at 1 in 8 offers, one pick per card, never when too few picks are left) and a bundle rating page. Theo asked for redrafts at the end next.
 - **2026-11-29:** Flag for package on the card rating page (key F, a `package` column in the CSV). Packages and bundles are each a per-Gauntlet setting (New Gauntlet → Opening).
+- **2026-11-30:** Theo finished his first full ratings pass (YGO-48; tier mix bars on the rating page). YGO-49: power-tier offers (one group per offer, Balanced 15 / 45 / 30 / 10, premium guaranteed at picks 10 / 20 / 30 / 40), New Gauntlet defaults to the March 2008 list. Fixed: dropping already-committed ratings failed when the first tier lookup came from a read-only request (deck views returned 500 until the backend restarted).

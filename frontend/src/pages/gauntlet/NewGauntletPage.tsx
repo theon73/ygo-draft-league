@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type ExploreSummary } from "../../api/client";
+import { apiPost, type CreateGauntletRequest, type ExploreSummary, type TierMix } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -12,6 +12,25 @@ function defaultProportions(size: number) {
   const spells = Math.round(size * 0.25);
   return { monsters, spells, traps: size - monsters - spells };
 }
+
+/** The format new Gauntlets start on: the MVP's ban list (its date becomes the cutoff). */
+const DEFAULT_LIST_DATE = "2008-03-01";
+
+// Power-tier offers (YGO-49): presets for how often each tier group fills an offer. "Whole pool" sends no
+// mix, so offers come from every card at once, as before tiers existed.
+const TIER_GROUPS = [
+  { key: "filler", label: "Filler", tiers: "tier 1", tier: 1 },
+  { key: "playable", label: "Playable", tiers: "tier 2", tier: 2 },
+  { key: "strong", label: "Strong", tiers: "tier 3", tier: 3 },
+  { key: "premium", label: "Premium", tiers: "tiers 4–6", tier: 5 },
+] as const;
+type Odds = Omit<TierMix, "premiumEvery">;
+const TIER_PRESETS: Record<string, { label: string; odds: Odds | null }> = {
+  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10 } },
+  high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20 } },
+  pool: { label: "Whole pool (no tiers)", odds: null },
+  custom: { label: "Custom", odds: null },
+};
 
 // Starting a Gauntlet (YGO-43): a name, a format (an official ban list, whose date becomes the
 // cutoff, or a cutoff of your own) and the settings Theo chose: deck size, balanced proportions
@@ -34,8 +53,23 @@ export default function NewGauntletPage() {
   const [bundleOdds, setBundleOdds] = useState(8);
   const [synergy, setSynergy] = useState(false);   // experimental; packages will replace most of it
   const [weight, setWeight] = useState(3);
+  const [tierPreset, setTierPreset] = useState("balanced");
+  const [customOdds, setCustomOdds] = useState<Odds>(TIER_PRESETS.balanced.odds!);
+  const [premiumEvery, setPremiumEvery] = useState(10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Start on the MVP's format once the lists arrive, unless one has been chosen already.
+  const defaulted = useRef(false);
+  useEffect(() => {
+    if (defaulted.current || lists.length === 0) return;
+    defaulted.current = true;
+    const list = lists.find((b) => b.effectiveDate === DEFAULT_LIST_DATE);
+    if (list && banListId === "" && cutoff === "") {
+      setBanListId(String(list.id));
+      setCutoff(list.effectiveDate);
+    }
+  }, [lists, banListId, cutoff]);
 
   if (!session) return <Loading />;
   if (!session.user) return <EmptyState title="New Gauntlet"><p>Sign in to start a Gauntlet.</p></EmptyState>;
@@ -55,14 +89,19 @@ export default function NewGauntletPage() {
   const propsOk = !balanced || total === deckSize;
   const weightOk = !synergy || (weight >= 1 && weight <= 10);
   const oddsOk = !bundles || (bundleOdds >= 2 && bundleOdds <= 20);
-  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk;
+  const tiered = tierPreset !== "pool";
+  const odds = tierPreset === "custom" ? customOdds : TIER_PRESETS[tierPreset].odds;
+  const oddsTotal = odds ? odds.filler + odds.playable + odds.strong + odds.premium : 100;
+  const tierOk = !tiered || (oddsTotal === 100 && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
+  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk;
 
   const create = async () => {
     setBusy(true);
     setError(null);
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff, banListId: banListId ? Number(banListId) : null,
-      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }) },
+      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }),
+        tierMix: tiered && odds ? { ...odds, premiumEvery } : null },
     };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
@@ -155,6 +194,43 @@ export default function NewGauntletPage() {
             </label>
           )}
           {!oddsOk && <p className="bad small">2 to 20.</p>}
+        </fieldset>
+
+        <fieldset>
+          <legend>Card power <InfoTip>
+            Every card has a value tier, rated against the other cards of its kind. Each offer's three cards come from one
+            tier group, so they're about as strong as each other and the pick is about what fits your deck. The odds say how
+            often each group comes up; a group that runs out is filled from the one below.
+          </InfoTip></legend>
+          <label className="inline-number"><span className="label-text">Offers</span>
+            <select value={tierPreset} onChange={(e) => setTierPreset(e.target.value)}>
+              {Object.entries(TIER_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+            </select>
+          </label>
+          {tierPreset === "pool" && <p className="muted small">Each offer is three random cards from the whole pool, whatever their tier.</p>}
+          {tiered && odds && (
+            <div className="tier-odds">
+              {TIER_GROUPS.map((g) => (
+                <label key={g.key}>
+                  <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
+                  <span className="muted small">{g.tiers}</span>
+                  {tierPreset === "custom"
+                    ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[g.key]}
+                             onChange={(e) => setCustomOdds({ ...customOdds, [g.key]: Number(e.target.value) })} />%</span>
+                    : <span className="tier-odds-value">{odds[g.key]}%</span>}
+                </label>
+              ))}
+            </div>
+          )}
+          {tierPreset === "custom" && <p className={`tier-odds-total ${oddsTotal === 100 ? "muted small" : "bad small"}`}>= {oddsTotal}% of 100%</p>}
+          {tiered && (
+            <label className="inline-number synergy-weight"><span className="label-text">Guaranteed premium offer every
+              <InfoTip>10 means picks 10, 20, 30 and 40 are always premium offers, on top of the odds. 0 turns it off.</InfoTip></span>
+              <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))} />
+              <span className="muted small">picks</span>
+            </label>
+          )}
+          {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">0 (never) or 2 to 60 picks.</p>}
         </fieldset>
 
         <fieldset>
