@@ -202,6 +202,74 @@ public final class OfferGenerator {
         return Math.max(i, 0);
     }
 
+    // ---- Power-tier offers (YGO-49) -------------------------------------------------------------
+
+    /** Tier groups for offers: filler (tier 1), playable (2), strong (3), premium (4 to 6). */
+    public static final int FILLER = 0, PLAYABLE = 1, STRONG = 2, PREMIUM = 3;
+
+    /** A card's tier group; an unrated card counts as playable. */
+    public static int group(Integer tier) {
+        if (tier == null) return PLAYABLE;
+        return tier >= 4 ? PREMIUM : Math.max(FILLER, tier - 1);
+    }
+
+    /**
+     * Whether this offer is a guaranteed premium one: it's the first offer to reach a multiple of
+     * {@code every} (picks 10, 20, 30, 40 for every 10). An offer reaches the picks since the one
+     * before it, so a bundle taken across pick 10 makes the next offer premium instead.
+     *
+     * @param steps the picks so far, in order ({@link #remaining}); bundle parts aren't offers
+     */
+    public static boolean premiumDue(int every, List<Step> steps, int pickNumber) {
+        if (every <= 0) return false;
+        int previousOffer = 0;
+        for (int i = 0; i < steps.size(); i++) if (!steps.get(i).bundlePart()) previousOffer = i + 1;
+        return pickNumber / every > previousOffer / every;
+    }
+
+    /** The tier group for this offer: premium when due, otherwise drawn by the odds. Reproducible from the seed. */
+    public static int chooseGroup(long seed, int pickNumber, int[] weights, boolean premiumDue) {
+        if (premiumDue) return PREMIUM;
+        int total = 0;
+        for (int w : weights) total += w;
+        if (total <= 0) return PLAYABLE;
+        int r = new SplittableRandom(mix(seed ^ 0x2545F4914F6CDD1DL, pickNumber)).nextInt(total);
+        for (int g = 0; g < weights.length; g++) {
+            r -= weights[g];
+            if (r < 0) return g;
+        }
+        return PLAYABLE;
+    }
+
+    /**
+     * The candidates for an offer from one tier group: every card of the group that can still be
+     * offered, when there are at least {@code size} of them. When the group runs short, all of its
+     * cards plus enough from the next group down (then up) to fill the offer, so the group's cards
+     * are always in it.
+     *
+     * @param tiers card tiers by card id; cards missing from it count as playable
+     */
+    public static List<Long> groupCandidates(long seed, int pickNumber, int group, int size, List<Long> candidates,
+                                             Map<Long, Integer> tiers, Map<Long, Integer> maxCopies, int defaultMax,
+                                             Map<Long, Integer> picked) {
+        List<List<Long>> byGroup = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        for (Long id : candidates) {
+            if (allowed(id, maxCopies, defaultMax, picked)) byGroup.get(group(tiers.get(id))).add(id);
+        }
+        if (byGroup.get(group).size() >= size) return byGroup.get(group);
+        List<Integer> order = new ArrayList<>();
+        for (int g = group; g >= FILLER; g--) order.add(g);
+        for (int g = group + 1; g <= PREMIUM; g++) order.add(g);
+        SplittableRandom rng = new SplittableRandom(mix(seed ^ 0x6A09E667F3BCC909L, pickNumber));
+        List<Long> out = new ArrayList<>();
+        for (int g : order) {
+            List<Long> cards = new ArrayList<>(byGroup.get(g));
+            while (out.size() < size && !cards.isEmpty()) out.add(cards.remove(rng.nextInt(cards.size())));
+            if (out.size() >= size) break;
+        }
+        return out;
+    }
+
     private static boolean allowed(Long id, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
         return picked.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax);
     }

@@ -44,7 +44,7 @@ public class GauntletService {
     public record Format(LocalDate tcgCutoff, Long banListId, String banList) {}
 
     public record GauntletSummary(String id, String name, String ownerName, Status status, Format format, int players,
-                                  int deckSize, int yourPicks, boolean youFinished, Instant createdAt) {}
+                                  int deckSize, int yourPicks, boolean youFinished, boolean youOwn, Instant createdAt) {}
 
     public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you) {}
 
@@ -176,7 +176,7 @@ public class GauntletService {
     @Transactional(readOnly = true)
     public List<GauntletSummary> mine(CurrentUser user) {
         return jdbc.sql("""
-                        select g.id, g.name, o.display_name as owner_name, g.status, g.tcg_cutoff, g.ban_list_revision_id,
+                        select g.id, g.name, o.display_name as owner_name, g.owner_user_id, g.status, g.tcg_cutoff, g.ban_list_revision_id,
                                g.settings::text as settings, g.created_at, me.finished_at,
                                (select count(*) from gauntlet_player p where p.gauntlet_id = g.id) as players,
                                (select count(*) from gauntlet_offer f where f.player_id = me.id and f.chosen_card_id is not null) as picks
@@ -188,7 +188,8 @@ public class GauntletService {
                         rs.getString("owner_name"), Status.valueOf(rs.getString("status")),
                         format(rs.getObject("tcg_cutoff", LocalDate.class), (Long) rs.getObject("ban_list_revision_id")),
                         rs.getInt("players"), settings(rs.getString("settings")).deckSize(), rs.getInt("picks"),
-                        rs.getTimestamp("finished_at") != null, rs.getTimestamp("created_at").toInstant()))
+                        rs.getTimestamp("finished_at") != null, rs.getLong("owner_user_id") == user.userId(),
+                        rs.getTimestamp("created_at").toInstant()))
                 .list();
     }
 
@@ -396,6 +397,17 @@ public class GauntletService {
         return view(load(g.id).orElseThrow(), user);
     }
 
+    /**
+     * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade).
+     * Other players get a 404 from then on, like a Gauntlet they were never in.
+     */
+    @Transactional
+    public void delete(String gauntletId, CurrentUser user) {
+        Row g = require(gauntletId, user);
+        if (g.ownerId != user.userId()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Gauntlet's creator can delete it");
+        jdbc.sql("delete from gauntlet where id = :g").param("g", g.id).update();
+    }
+
     private void endIfEveryoneFinished(long gauntletId) {
         jdbc.sql("""
                         update gauntlet set status = 'ENDED', ended_at = now()
@@ -453,6 +465,14 @@ public class GauntletService {
         if (g.settings.bundles()) exclusive.addAll(bundles.exclusive());
         if (!exclusive.isEmpty()) pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
         int size = g.settings.offerSize() - (bundle == null ? 0 : 1);
+        GauntletSettings.TierMix mix = g.settings.tierMix();
+        if (mix != null) {
+            // Power-tier offers (YGO-49): all of the offer's cards come from one tier group.
+            boolean due = OfferGenerator.premiumDue(mix.premiumEvery(), steps, pickNumber);
+            int group = OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(), due);
+            pool = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, pool, poolTiers(g.format.tcgCutoff(), kind),
+                    limits, DEFAULT_MAX_COPIES, picked);
+        }
         List<Long> cards = OfferGenerator.offer(me.seed, pickNumber, size, pool, limits, DEFAULT_MAX_COPIES, picked, links);
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
         jdbc.sql("""
@@ -622,14 +642,27 @@ public class GauntletService {
 
     /** Main Deck cards released by the cutoff, of one kind (or all when {@code kind} is null), in id order. */
     private List<Long> mainDeckPool(LocalDate cutoff, CardKind kind) {
-        String frames = switch (kind == null ? "ALL" : kind.name()) {
+        return jdbc.sql("select id from card where tcg_date <= :c and frame_type in " + frames(kind) + " order by id")
+                .param("c", cutoff).query(Long.class).list();
+    }
+
+    /** The Main Deck frame types of one kind (or all when {@code kind} is null), as an SQL list. */
+    private static String frames(CardKind kind) {
+        return switch (kind == null ? "ALL" : kind.name()) {
             case "MONSTER" -> "('normal', 'effect', 'ritual', 'normal_pendulum', 'effect_pendulum', 'ritual_pendulum')";
             case "SPELL" -> "('spell')";
             case "TRAP" -> "('trap')";
             default -> "('normal', 'effect', 'ritual', 'normal_pendulum', 'effect_pendulum', 'ritual_pendulum', 'spell', 'trap')";
         };
-        return jdbc.sql("select id from card where tcg_date <= :c and frame_type in " + frames + " order by id")
-                .param("c", cutoff).query(Long.class).list();
+    }
+
+    /** Value tiers ({@link CardRatings}) of the rated cards in {@link #mainDeckPool}, by card id. */
+    private Map<Long, Integer> poolTiers(LocalDate cutoff, CardKind kind) {
+        Map<Long, Integer> tiers = new HashMap<>();
+        jdbc.sql("select id, passcodes[1] from card where tcg_date <= :c and frame_type in " + frames(kind))
+                .param("c", cutoff).query((rs, n) -> Map.entry(rs.getLong(1), rs.getLong(2))).list()
+                .forEach(e -> { Integer t = ratings.tier(e.getValue()); if (t != null) tiers.put(e.getKey(), t); });
+        return tiers;
     }
 
     /** Copies allowed per listed card (0 for Forbidden); cards not listed allow 3. */

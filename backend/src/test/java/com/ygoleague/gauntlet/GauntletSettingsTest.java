@@ -45,6 +45,26 @@ class GauntletSettingsTest {
     }
 
     @Test
+    void aStoredShapeFromBeforeTierMixesStillReads() {
+        // What YGO-47 wrote: no tierMix, so offers come from the whole pool as before.
+        GauntletSettings s = MAPPER.readValue("{\"deckSize\":40,\"packages\":true,\"bundles\":true,\"bundleOdds\":8}", GauntletSettings.class);
+        assertEquals(null, s.tierMix());
+    }
+
+    @Test
+    void aTierMixFillsMissingFieldsAndChecksItsOdds() {
+        GauntletSettings s = MAPPER.readValue("{\"tierMix\":{\"filler\":5,\"playable\":35,\"strong\":40,\"premium\":20}}", GauntletSettings.class);
+        assertEquals(new GauntletSettings.TierMix(5, 35, 40, 20, 10), s.tierMix());
+        assertEquals(GauntletSettings.TierMix.BALANCED, MAPPER.readValue("{\"tierMix\":{}}", GauntletSettings.class).tierMix());
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(10, 45, 30, 10, 10), "must add up to 100");
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(-5, 60, 35, 10, 10));
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(15, 45, 30, 10, 1));
+        assertEquals(0, new GauntletSettings.TierMix(15, 45, 30, 10, 0).premiumEvery(), "0: no guaranteed premium offers");
+        GauntletSettings withMix = new GauntletSettings(40, null, null, null, null, null, null, null, true, true, 8, GauntletSettings.TierMix.BALANCED);
+        assertEquals(withMix, MAPPER.readValue(MAPPER.writeValueAsString(withMix), GauntletSettings.class));
+    }
+
+    @Test
     void storedSettingsRoundTrip() {
         GauntletSettings s = new GauntletSettings(30, 3, true, new GauntletSettings.Proportions(18, 7, 5), 0, true);
         assertEquals(s, MAPPER.readValue(MAPPER.writeValueAsString(s), GauntletSettings.class));

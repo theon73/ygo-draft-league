@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /** The rating page's storage and export (YGO-46), against Postgres, with fixture rating files. */
@@ -36,6 +38,7 @@ class CardRatingsTest {
     @Autowired CardRatings ratings;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager tx;
 
     CurrentUser alice;
 
@@ -163,5 +166,20 @@ class CardRatingsTest {
         assertFalse(ratings.flag("reviewed", MIRROR_FORCE, false, alice).flagged());
         ratings.reload();
         assertFalse(ratings.cards("reviewed").getFirst().flagged());
+    }
+
+    @Test
+    void droppingCommittedRatingsWorksFromAReadOnlyRequest() {
+        // The first tier lookup after a restart can come from a read-only request (a deck view); dropping the
+        // ratings the committed file already has used to fail there, and kept failing on every later request.
+        jdbc.update("insert into gauntlet_card_rating (rating_set, passcode, tier, rated_by) values ('reviewed', ?, 3, ?)",
+                MIRROR_FORCE, alice.userId());
+        TransactionTemplate readOnly = new TransactionTemplate(tx);
+        readOnly.setReadOnly(true);
+        assertEquals(Integer.valueOf(3), readOnly.<Integer>execute(t -> {
+            ratings.reload();
+            return ratings.tier(MIRROR_FORCE);
+        }));
+        assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_card_rating", Integer.class), "dropped");
     }
 }

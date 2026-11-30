@@ -3,6 +3,7 @@ import type { GauntletSummary } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading } from "../../components/Feedback";
 import { useApi } from "../../hooks/useApi";
+import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
 
 // Gauntlet (YGO-43): your Gauntlets, newest first, and the way to start one. A Gauntlet is a
@@ -11,6 +12,10 @@ export default function GauntletsPage() {
   const { session } = useSession();
   const user = session?.user;
   const list = useApi<GauntletSummary[]>(user ? "/gauntlets" : null, user?.identity);
+  const deleteGauntlet = useDeleteGauntlet();
+  const remove = async (g: GauntletSummary) => {
+    if (await deleteGauntlet(g)) list.reload();
+  };
 
   if (!session) return <Loading />;
 
@@ -51,6 +56,9 @@ export default function GauntletsPage() {
                   {g.status === "ENDED" ? <span className="pill status-COMPLETE">Ended</span>
                     : g.youFinished ? <span className="pill">Deck done</span>
                     : <span className="pill accent">{g.yourPicks} / {g.deckSize} picks</span>}
+                  {g.youOwn && (
+                    <button className="ghost sm danger-text" onClick={() => void remove(g)} aria-label={`Delete ${g.name}`}>Delete</button>
+                  )}
                 </div>
               </div>
               {!g.youFinished && g.status === "OPEN" && (

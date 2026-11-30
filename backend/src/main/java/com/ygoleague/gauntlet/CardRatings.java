@@ -19,7 +19,12 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -83,6 +88,11 @@ public class CardRatings {
     private record Stored(int tier, String ratedBy, Instant ratedAt) {}
 
     private final JdbcClient jdbc;
+    /**
+     * Deleting stored ratings the committed file already has runs in its own read-write transaction:
+     * the first lookup can come from a read-only request (a deck view), where a delete would fail.
+     */
+    private final TransactionTemplate cleanup;
     private final Map<String, RatingFile> files;
     /** Stored ratings by set, then passcode. Loaded on first use (after Flyway has run). */
     private final Map<String, Map<Long, Stored>> stored = new ConcurrentHashMap<>();
@@ -90,8 +100,10 @@ public class CardRatings {
     private final Map<String, Map<Long, Boolean>> flags = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
-    CardRatings(JdbcClient jdbc, @Value("${app.gauntlet.ratings:classpath*:gauntlet/ratings/*.csv}") String location) throws IOException {
+    CardRatings(JdbcClient jdbc, PlatformTransactionManager tx,
+                @Value("${app.gauntlet.ratings:classpath*:gauntlet/ratings/*.csv}") String location) throws IOException {
         this.jdbc = jdbc;
+        this.cleanup = cleanupTransaction(tx);
         Map<String, RatingFile> all = new LinkedHashMap<>();
         for (Resource file : new PathMatchingResourcePatternResolver().getResources(location)) {
             String name = file.getFilename() == null ? "ratings" : file.getFilename().replaceFirst("\\.csv$", "");
@@ -232,6 +244,12 @@ public class CardRatings {
         ensureLoaded();
     }
 
+    static TransactionTemplate cleanupTransaction(PlatformTransactionManager tx) {
+        TransactionTemplate t = new TransactionTemplate(tx);
+        t.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return t;
+    }
+
     // ---- Internals ----------------------------------------------------------------------------
 
     private RatingFile file(String set) {
@@ -262,6 +280,12 @@ public class CardRatings {
         return flags.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
     }
 
+    /** Loads (and drops stored ratings the committed file already has) at startup, after Flyway. */
+    @EventListener(ApplicationReadyEvent.class)
+    void loadAtStartup() {
+        ensureLoaded();
+    }
+
     private void ensureLoaded() {
         if (loaded) return;
         synchronized (this) {
@@ -280,8 +304,8 @@ public class CardRatings {
                 Row row = f == null ? null : f.rows().get(l.passcode());
                 if (row != null && row.reviewed() && row.tier() == l.tier()) {
                     // The committed file already says this (an export was committed): the file is the source again.
-                    jdbc.sql("delete from gauntlet_card_rating where rating_set = :set and passcode = :p")
-                            .param("set", l.set()).param("p", l.passcode()).update();
+                    cleanup.executeWithoutResult(t -> jdbc.sql("delete from gauntlet_card_rating where rating_set = :set and passcode = :p")
+                            .param("set", l.set()).param("p", l.passcode()).update());
                     dropped++;
                 } else {
                     storedIn(l.set()).put(l.passcode(), new Stored(l.tier(), l.ratedBy(), l.ratedAt()));
@@ -296,8 +320,8 @@ public class CardRatings {
                 Row row = f == null ? null : f.rows().get(fl.passcode());
                 if (row != null && row.flagged() == fl.flagged()) {
                     // The committed file already says this: the file is the source again.
-                    jdbc.sql("delete from gauntlet_card_flag where rating_set = :set and passcode = :p")
-                            .param("set", fl.set()).param("p", fl.passcode()).update();
+                    cleanup.executeWithoutResult(t -> jdbc.sql("delete from gauntlet_card_flag where rating_set = :set and passcode = :p")
+                            .param("set", fl.set()).param("p", fl.passcode()).update());
                 } else {
                     flagsIn(fl.set()).put(fl.passcode(), fl.flagged());
                 }

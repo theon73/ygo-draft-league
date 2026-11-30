@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletOffer, type GauntletPackageOption,
   type GauntletView, type SynergyChip,
@@ -12,6 +12,7 @@ import { Loading, useConfirm, useToast } from "../../components/Feedback";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
+import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
 import { statusLabel } from "../explore/banStatus";
 import { copyText } from "../leagues/InviteList";
@@ -46,6 +47,7 @@ export default function GauntletPage() {
   const [viewing, setViewing] = useState<string | null>(null);   // a player id; null: your own deck
   const [deckVersion, setDeckVersion] = useState(0);
   const confirm = useConfirm();
+  const navigate = useNavigate();
   const toast = useToast();
 
   const loadOffer = () => {
@@ -173,12 +175,22 @@ export default function GauntletPage() {
     }
   };
 
+  const deleteGauntlet = useDeleteGauntlet();
+  const remove = async () => {
+    if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length })) navigate("/gauntlets");
+  };
+
   return (
     <section className="gauntlet">
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link></p>
       <div className="section-head page-head">
         <h1>{g.name}</h1>
-        {g.youOwn && !ended && <button className="ghost" onClick={() => void end()}>End drafting</button>}
+        {g.youOwn && (
+          <div className="head-actions">
+            {!ended && <button className="ghost" onClick={() => void end()}>End drafting</button>}
+            <button className="danger" onClick={() => void remove()}>Delete</button>
+          </div>
+        )}
       </div>
       <div className="pill-row">
         <span className="pill">{g.format.banList ?? "No ban list"}</span>
@@ -189,6 +201,11 @@ export default function GauntletPage() {
         <span className="pill">{g.settings.picksPublic ? "Picks public" : "Picks private until the end"}</span>
         {g.settings.packages && <span className="pill">Starts with a package</span>}
         {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
+        {g.settings.tierMix && (
+          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, premium ${g.settings.tierMix.premium}%`}>
+            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, premium every ${g.settings.tierMix.premiumEvery} picks`}
+          </span>
+        )}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
