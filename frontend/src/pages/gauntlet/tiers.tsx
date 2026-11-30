@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 // Card value tiers (YGO-44), shown as coloured borders like rarity. Rated within each kind of card.
 // Shared by the draft (GauntletPage) and the rating page (RatingsPage).
 export const TIER_LABEL: Record<number, string> = {
@@ -17,5 +19,30 @@ export function TierLegend() {
     <span className="tier-legend">
       {[6, 5, 4, 3, 2, 1].map((t) => <span key={t}><span className={`tier-dot tier-${t}`} />{t} {TIER_LABEL[t]}</span>)}
     </span>
+  );
+}
+
+/**
+ * A segmented bar of how a group's items split across tiers (YGO-48), 1 on the left to 6 on the right, each
+ * segment as wide as its share. Hovering (or tapping) a segment shows its exact count and percentage below.
+ */
+export function TierMixBar({ tiers }: { tiers: number[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const total = tiers.length;
+  if (total === 0) return null;
+  const counts = [1, 2, 3, 4, 5, 6].map((t) => ({ t, n: tiers.filter((x) => x === t).length })).filter((c) => c.n > 0);
+  const pct = (n: number) => `${((n / total) * 100).toFixed(1)}%`;
+  const describe = (t: number, n: number) => `${t} ${TIER_SHORT[t]}: ${n} (${pct(n)})`;
+  const shown = counts.find((c) => c.t === hover);
+  return (
+    <div className="tier-mix" onMouseLeave={() => setHover(null)}>
+      <div className="tier-mix-bar" role="img" aria-label={`Tiers: ${counts.map((c) => describe(c.t, c.n)).join(", ")}`}>
+        {counts.map((c) => (
+          <span key={c.t} className={`tier-${c.t}${hover === c.t ? " on" : ""}`} style={{ flexGrow: c.n }}
+                title={describe(c.t, c.n)} onMouseEnter={() => setHover(c.t)} onClick={() => setHover(c.t)} />
+        ))}
+      </div>
+      <div className="stat-sub tier-mix-label">{shown ? describe(shown.t, shown.n) : "Tier mix (hover for %)"}</div>
+    </div>
   );
 }
