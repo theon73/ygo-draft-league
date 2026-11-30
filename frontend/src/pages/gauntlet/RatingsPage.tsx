@@ -11,7 +11,7 @@ import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import StatTile, { ProgressBar } from "../../components/StatTile";
 import { useApi } from "../../hooks/useApi";
-import { TIER_SHORT, TierLegend, tierClass } from "./tiers";
+import { TIER_SHORT, TierLegend, TierMixBar, tierClass } from "./tiers";
 import { useRatingQueue } from "./useRatingQueue";
 
 // The Gauntlet rating pages (site admins): go through a ratings file one card (YGO-46) or one bundle
@@ -187,7 +187,7 @@ export default function RatingsPage() {
     return {
       byKind: KINDS.map((k) => {
         const of = all.filter((c) => c.kind === k);
-        return { kind: k, total: of.length, reviewed: of.filter((c) => c.reviewed).length };
+        return { kind: k, total: of.length, reviewed: of.filter((c) => c.reviewed).length, tiers: of.map((c) => c.tier) };
       }).filter((s) => s.total > 0),
       unexported: all.filter((c) => c.ratedBy !== null || c.flagged !== c.fileFlagged).length,
       flagged: all.filter((c) => c.flagged).length,
@@ -232,6 +232,7 @@ export default function RatingsPage() {
                    {stats.byKind.map((s) => (
                      <StatTile key={s.kind} label={s.kind} value={`${s.reviewed} / ${s.total}`} sub="reviewed">
                        <ProgressBar done={s.reviewed} total={s.total} />
+                       <TierMixBar tiers={s.tiers} />
                      </StatTile>
                    ))}
                    <StatTile label="Flagged" value={stats.flagged} sub="for package"
@@ -310,7 +311,7 @@ export function BundleRatingsPage() {
 
   const stats = useMemo(() => {
     const all = r.byKey ? [...r.byKey.values()] : [];
-    return { total: all.length, reviewed: all.filter((b) => b.reviewed).length, unexported: all.filter((b) => b.ratedBy !== null).length };
+    return { total: all.length, reviewed: all.filter((b) => b.reviewed).length, unexported: all.filter((b) => b.ratedBy !== null).length, tiers: all.map((b) => b.tier) };
   }, [r.byKey]);
 
   if (!session) return <Loading />;
@@ -324,7 +325,7 @@ export function BundleRatingsPage() {
   return (
     <RatingFrame title="Bundle ratings" set={set} exportUrl={`/api${base}/export.csv`} unexported={stats.unexported}
                  exportPath={`backend/src/main/resources/gauntlet/bundle-ratings/${set}.csv`}
-                 tiles={<StatTile label="Bundles" value={`${stats.reviewed} / ${stats.total}`} sub="reviewed"><ProgressBar done={stats.reviewed} total={stats.total} /></StatTile>}
+                 tiles={<StatTile label="Bundles" value={`${stats.reviewed} / ${stats.total}`} sub="reviewed"><ProgressBar done={stats.reviewed} total={stats.total} /><TierMixBar tiers={stats.tiers} /></StatTile>}
                  filters={<>
                    <ChipGroup label="Tier" options={TIERS.map((t) => ({ value: String(t), label: `${t} ${TIER_SHORT[t]}` }))}
                               selected={tiers} onChange={setTiers} />
