@@ -11,6 +11,7 @@ import com.ygoleague.gauntlet.GauntletService.OfferView;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Gauntlet (YGO-43), a standalone pick-one-of-three deck draft. Everything is per player; see
@@ -31,7 +33,8 @@ public class GauntletController {
     /** The next offer after a pick; {@code offer} is null when the deck is complete. */
     public record Picked(OfferView offer) {}
 
-    public record PickRequest(int pickNumber, long cardId) {}
+    /** Takes a card ({@code cardId}) or the offer's bundle ({@code bundle}, its name; YGO-47). */
+    public record PickRequest(int pickNumber, Long cardId, String bundle) {}
 
     private final GauntletService gauntlets;
 
@@ -62,6 +65,8 @@ public class GauntletController {
 
     @PostMapping("/api/gauntlets/{id}/picks")
     public Picked pick(@PathVariable String id, @RequestBody PickRequest body, @AuthenticationPrincipal CurrentUser user) {
+        if (body.bundle() != null) return new Picked(gauntlets.pickBundle(id, body.pickNumber(), body.bundle(), user).orElse(null));
+        if (body.cardId() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a card or the bundle");
         return new Picked(gauntlets.pick(id, body.pickNumber(), body.cardId(), user).orElse(null));
     }
 

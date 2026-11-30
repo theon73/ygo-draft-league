@@ -25,6 +25,23 @@ class GauntletSettingsTest {
         assertFalse(s.synergy(), "synergy is opt-in");
         assertFalse(s.packages(), "Gauntlets from before packages draft as they did");
         assertEquals(3, s.synergyWeight());
+        assertFalse(s.bundles(), "Gauntlets from before bundles draft as they did");
+        assertEquals(8, s.bundleOdds());
+    }
+
+    @Test
+    void aStoredShapeFromBeforeBundlesStillReads() {
+        // What YGO-44 wrote: packages on, no bundle fields.
+        GauntletSettings s = MAPPER.readValue("{\"deckSize\":40,\"packages\":true,\"synergy\":false}", GauntletSettings.class);
+        assertTrue(s.packages());
+        assertFalse(s.bundles());
+    }
+
+    @Test
+    void bundleOddsHaveARange() {
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 1));
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 21));
+        assertEquals(4, new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 4).bundleOdds());
     }
 
     @Test

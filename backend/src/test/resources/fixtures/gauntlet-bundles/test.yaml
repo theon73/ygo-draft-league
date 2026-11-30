@@ -1,0 +1,16 @@
+# Test bundles over GauntletServiceTest's cards (YGO-47).
+bundles:
+  - name: "Knight Ritual"
+    why: "The ritual pair."
+    cards: ["Ritual Knight", "Knight Ritual"]
+    exclusive: ["Knight Ritual"]
+  - name: "Monster 7 x3"
+    why: "Three copies."
+    cards: ["Monster 7", "Monster 7", "Monster 7"]
+  - name: "Trap pair"
+    why: "Trap 6 needs Trap 5."
+    cards: ["Trap 5", "Trap 6"]
+    exclusive: ["Trap 6"]
+  - name: "From the future"
+    why: "Has a card released after the cutoff."
+    cards: ["Future Card", "Monster 1"]

@@ -139,6 +139,69 @@ public final class OfferGenerator {
         return List.copyOf(chosen);
     }
 
+    // ---- Bundles (YGO-47) -----------------------------------------------------------------------
+
+    /**
+     * A pick so far, for working out the kinds still to come: its kind, and whether it's one of a
+     * taken bundle's extra cards (the bundle's other cards beyond the one that filled the offer).
+     */
+    public record Step(CardKind kind, boolean bundlePart) {}
+
+    /**
+     * The kinds of the picks still to come, in order. Every offer uses the next entry of the
+     * schedule; each extra card of a taken bundle uses the first entry of its own kind still to come
+     * (any entry in an entirely random Gauntlet), so the deck still ends at the proportions. Without
+     * bundles this is simply the schedule after the picks made.
+     */
+    public static List<CardKind> remaining(List<CardKind> schedule, List<Step> steps) {
+        List<CardKind> left = new ArrayList<>(schedule);
+        for (Step s : steps) {
+            if (left.isEmpty()) break;
+            if (s.bundlePart() && left.contains(s.kind())) left.remove(s.kind());
+            else left.removeFirst();
+        }
+        return left;
+    }
+
+    /**
+     * Whether a bundle fits the next offer: it must include a card of that offer's kind, and the
+     * picks after it must still hold its other cards' kinds (just enough picks, in an entirely random
+     * Gauntlet). So a bundle never turns up when too few picks are left.
+     *
+     * @param remaining   the kinds still to come, the next offer's first ({@link #remaining})
+     * @param bundleKinds the bundle's cards' kinds
+     */
+    public static boolean bundleFits(List<CardKind> remaining, List<CardKind> bundleKinds) {
+        if (remaining.isEmpty() || bundleKinds.isEmpty() || bundleKinds.size() > remaining.size()) return false;
+        CardKind next = remaining.getFirst();
+        if (next == null) return true;   // entirely random: any picks will do
+        List<CardKind> extras = new ArrayList<>(bundleKinds);
+        if (!extras.remove(next)) return false;
+        List<CardKind> later = new ArrayList<>(remaining.subList(1, remaining.size()));
+        for (CardKind k : extras) if (!later.remove(k)) return false;
+        return true;
+    }
+
+    /**
+     * Whether this offer holds a bundle, and which: about 1 in {@code odds} offers do, when any fit.
+     * Reproducible from the seed and pick number, like the cards.
+     *
+     * @return the index of the bundle among {@code fitting} candidates, or -1 for none
+     */
+    public static int bundleIndex(long seed, int pickNumber, int odds, int fitting) {
+        if (fitting <= 0 || odds < 1) return -1;
+        SplittableRandom rng = new SplittableRandom(mix(seed ^ 0x5DEECE66DL, pickNumber));
+        if (rng.nextInt(odds) != 0) return -1;
+        return rng.nextInt(fitting);
+    }
+
+    /** The bundle card that fills the offer itself: the first of the offer's kind (the first card, when offers have no kind). */
+    public static int leadCard(List<CardKind> bundleKinds, CardKind offerKind) {
+        if (offerKind == null) return 0;
+        int i = bundleKinds.indexOf(offerKind);
+        return Math.max(i, 0);
+    }
+
     private static boolean allowed(Long id, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
         return picked.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax);
     }

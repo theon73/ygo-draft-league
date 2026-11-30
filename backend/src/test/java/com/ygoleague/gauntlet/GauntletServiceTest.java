@@ -2,6 +2,7 @@ package com.ygoleague.gauntlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,7 +41,8 @@ import org.springframework.web.server.ResponseStatusException;
         "app.banlists.import-on-startup=false",
         "app.draft.timer.enabled=false",
         "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml",
-        "app.gauntlet.packages=classpath*:fixtures/gauntlet-packages/*.yaml"})
+        "app.gauntlet.packages=classpath*:fixtures/gauntlet-packages/*.yaml",
+        "app.gauntlet.bundles=classpath*:fixtures/gauntlet-bundles/*.yaml"})
 @Import(PostgresTestConfig.class)
 class GauntletServiceTest {
 
@@ -360,6 +362,68 @@ class GauntletServiceTest {
         assertFalse(gauntlets.view(id, alice).settings().synergy());
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(20, null, null, null, null, null, true, 11),
                 "rejected while reading the request, so the API answers 400");
+    }
+
+    // ---- bundles (YGO-47) ----
+
+    /** 20 cards, bundles in about 1 in 2 offers (so a draft is all but certain to see some). */
+    static final GauntletSettings SMALL_WITH_BUNDLES = new GauntletSettings(20, null, null, null, null, null, null, null, null, true, 2);
+
+    @Test
+    void aBundleCountsAsOnePickPerCardAndTheDeckStillEndsAtTheProportions() {
+        int bundlesTaken = 0;
+        for (int attempt = 0; attempt < 5 && bundlesTaken == 0; attempt++) {
+            String id = create(alice, SMALL_WITH_BUNDLES);
+            Optional<OfferView> offer = gauntlets.offer(id, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                assertEquals(SMALL_WITH_BUNDLES.offerSize(), o.cards().size() + (o.bundle() == null ? 0 : 1), "a bundle takes one of the 3 places");
+                for (CatalogCard c : o.cards()) {
+                    assertFalse(List.of("Ritual Knight", "Knight Ritual", "Trap 6").contains(c.name()), c.name() + " only comes in bundles");
+                }
+                if (o.bundle() != null) {
+                    GauntletService.BundleOption b = o.bundle();
+                    assertNotEquals("From the future", b.name());
+                    assertTrue(b.cards().stream().anyMatch(c -> kindOf(c.name()) == o.kind()), b.name() + " fits a " + o.kind() + " offer");
+                    assertTrue(o.pickNumber() + b.picks() - 1 <= 20, "never more picks than are left");
+                    assertEquals(b.cards().size(), b.picks());
+                    offer = gauntlets.pickBundle(id, o.pickNumber(), b.name(), alice);
+                    offer.ifPresent(next -> assertEquals(o.pickNumber() + b.picks(), next.pickNumber(), "the bundle used " + b.picks() + " picks"));
+                    bundlesTaken++;
+                } else {
+                    offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+                }
+            }
+            var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
+            assertEquals(20, deck.picks().size());
+            assertTrue(deck.finished());
+            assertEquals(Map.of(CardKind.MONSTER, 11L, CardKind.SPELL, 5L, CardKind.TRAP, 4L),
+                    deck.picks().stream().collect(Collectors.groupingBy(p -> kindOf(p.card().name()), Collectors.counting())),
+                    "bundle cards use slots of their own kinds");
+            assertTrue(deck.picks().stream().filter(p -> p.bundle() != null).allMatch(p -> p.tier() != null), "bundle cards carry the bundle's tier");
+            Map<String, Long> copies = deck.picks().stream().collect(Collectors.groupingBy(p -> p.card().name(), Collectors.counting()));
+            assertTrue(copies.values().stream().allMatch(n -> n <= 3), "copy limits hold with bundles: " + copies);
+        }
+        assertTrue(bundlesTaken > 0, "at 1 in 2, some offer held a bundle");
+    }
+
+    @Test
+    void onlyTheOffersBundleCanBeTaken() {
+        String id = create(alice, SMALL_WITH_BUNDLES);
+        OfferView o = gauntlets.offer(id, alice).orElseThrow();
+        String wrong = o.bundle() != null && o.bundle().name().equals("Trap pair") ? "Knight Ritual" : "Trap pair";
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.pickBundle(id, o.pickNumber(), wrong, alice)));
+        assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.pickBundle(id, o.pickNumber() + 1, "Trap pair", alice)), "a stale offer");
+    }
+
+    @Test
+    void gauntletsWithoutBundlesNeverOfferThem() {
+        String id = create(alice, SMALL);
+        Optional<OfferView> offer = gauntlets.offer(id, alice);
+        while (offer.isPresent()) {
+            assertNull(offer.get().bundle());
+            offer = gauntlets.pick(id, offer.get().pickNumber(), offer.get().cards().getFirst().cardId(), alice);
+        }
     }
 
     // ---- helpers ----

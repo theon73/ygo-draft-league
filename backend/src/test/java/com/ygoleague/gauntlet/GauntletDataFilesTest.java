@@ -37,6 +37,23 @@ class GauntletDataFilesTest {
     }
 
     @Test
+    void everyBundleInTheCommittedFileIsKept() throws IOException {
+        // The parser logs and drops malformed bundles; the committed file must lose none of its entries.
+        String yaml = read("gauntlet/bundles/tcg-2008-03.yaml");
+        long entries = yaml.lines().filter(l -> l.trim().startsWith("- name:")).count();
+        try (InputStream in = new ClassPathResource("gauntlet/bundles/tcg-2008-03.yaml").getInputStream()) {
+            List<GauntletBundles.Definition> bundles = GauntletBundles.parse(in, "tcg-2008-03");
+            assertEquals(entries, bundles.size());
+            assertTrue(bundles.size() >= 23, "at least every ritual pair");
+            for (GauntletBundles.Definition b : bundles) {
+                assertTrue(b.cards().size() >= 2 && b.cards().size() <= 5, b.name());
+                assertTrue(b.cards().containsAll(b.exclusive()), b.name());
+                assertTrue(!b.why().isBlank(), b.name() + " says why");
+            }
+        }
+    }
+
+    @Test
     void writingTheRatingsFileBackReproducesIt() throws IOException {
         // The rating page's export rewrites this file; untouched rows must come out byte for byte, so its diffs stay small.
         String csv = read("gauntlet/ratings/tcg-2008-03.csv").replace("\r\n", "\n");

@@ -106,4 +106,60 @@ class OfferGeneratorTest {
         assertEquals(null, CardKind.ofFrame("token"));
         assertEquals(null, CardKind.ofFrame("skill"));
     }
+
+    // ---- Bundles (YGO-47) -----------------------------------------------------------------------
+
+    static final CardKind M = CardKind.MONSTER, S = CardKind.SPELL, T = CardKind.TRAP;
+
+    static OfferGenerator.Step pick(CardKind k) { return new OfferGenerator.Step(k, false); }
+
+    static OfferGenerator.Step part(CardKind k) { return new OfferGenerator.Step(k, true); }
+
+    @Test
+    void withoutBundlesTheKindsLeftAreTheRestOfTheSchedule() {
+        List<CardKind> schedule = OfferGenerator.schedule(GauntletSettings.defaults(), 42);
+        List<OfferGenerator.Step> steps = schedule.subList(0, 7).stream().map(OfferGeneratorTest::pick).toList();
+        assertEquals(schedule.subList(7, 40), OfferGenerator.remaining(schedule, steps));
+    }
+
+    @Test
+    void aBundlesExtraCardsTakeTheNextSlotsOfTheirKind() {
+        List<CardKind> schedule = List.of(S, T, M, T, M, S);
+        // Pick 1 (a spell offer) was a bundle of a Ritual Spell and its monster: the monster takes the first monster slot left.
+        assertEquals(List.of(T, T, M, S), OfferGenerator.remaining(schedule, List.of(pick(S), part(M))));
+        // In an entirely random Gauntlet the extra cards simply take the next slots.
+        List<CardKind> random = java.util.Collections.nCopies(6, (CardKind) null);
+        assertEquals(3, OfferGenerator.remaining(random, List.of(pick(null), part(M), part(M))).size());
+    }
+
+    @Test
+    void aBundleFitsOnlyWhenItsKindsAreStillToCome() {
+        assertTrue(OfferGenerator.bundleFits(List.of(S, T, M), List.of(M, S)), "a spell offer, a monster still to come");
+        assertFalse(OfferGenerator.bundleFits(List.of(S, T, T), List.of(M, S)), "no monster slot left");
+        assertFalse(OfferGenerator.bundleFits(List.of(T, M, S), List.of(M, S)), "a trap offer can't hold it");
+        assertTrue(OfferGenerator.bundleFits(List.of(M, M, M), List.of(M, M, M)), "three copies, three monster picks");
+        assertFalse(OfferGenerator.bundleFits(List.of(M, M), List.of(M, M, M)), "never when too few picks are left");
+        assertFalse(OfferGenerator.bundleFits(List.of(M), List.of(M, S)), "not on the last pick");
+        assertTrue(OfferGenerator.bundleFits(java.util.Arrays.asList(null, null), List.of(M, S)), "random: two picks are enough");
+        assertFalse(OfferGenerator.bundleFits(java.util.Arrays.asList((CardKind) null), List.of(M, S)));
+    }
+
+    @Test
+    void aboutOneInOddsOffersHoldABundleReproducibly() {
+        int hits = 0;
+        for (int pick = 1; pick <= 4000; pick++) {
+            int i = OfferGenerator.bundleIndex(7, pick, 8, 5);
+            assertEquals(i, OfferGenerator.bundleIndex(7, pick, 8, 5), "same seed and pick, same answer");
+            assertTrue(i >= -1 && i < 5);
+            if (i >= 0) hits++;
+        }
+        assertTrue(hits > 400 && hits < 600, "about 1 in 8: " + hits);
+        assertEquals(-1, OfferGenerator.bundleIndex(7, 1, 8, 0), "none fit");
+    }
+
+    @Test
+    void theLeadCardIsTheOneOfTheOffersKind() {
+        assertEquals(1, OfferGenerator.leadCard(List.of(M, S), S));
+        assertEquals(0, OfferGenerator.leadCard(List.of(M, S), null));
+    }
 }

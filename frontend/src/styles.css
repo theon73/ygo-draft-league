@@ -1327,3 +1327,22 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
   .rate-layout { grid-template-columns: minmax(0, 1fr); }
   .rate-art { max-width: 16rem; }
 }
+
+/* Gauntlet bundles (YGO-47): a bundle in an offer, and on its rating page. */
+.offer-bundle { border: 1px dashed var(--tier, var(--border-soft)); border-radius: var(--radius); padding: 0.6rem; }
+.bundle-art { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
+.bundle-thumb { width: 4.2rem; height: auto; aspect-ratio: 421 / 614; border-radius: 3px; display: block; }
+.bundle-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
+.bundle-cards summary { cursor: pointer; margin: 0.3rem 0; }
+.bundle-cards .offer-text { margin: 0.15rem 0 0.5rem; }
+.bundle-rate-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.4rem; }
+.bundle-rate-thumb { width: 100%; height: auto; aspect-ratio: 421 / 614; border-radius: var(--radius-sm); display: block; }
+.bundle-rate-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
+.bundle-frame[class*="tier-"] { border-color: var(--tier); }
+.bundle-rate-cards { margin: 0.5rem 0; }
+.bundle-rate-cards .rate-text { margin: 0.2rem 0 0.6rem; }
+
+/* Flag for package on the card rating page (YGO-47). */
+.flag-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
+.flag-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }
+.flag-button kbd { margin-left: 0.35rem; }

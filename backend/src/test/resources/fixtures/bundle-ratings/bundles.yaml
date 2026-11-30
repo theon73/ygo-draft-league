@@ -1,0 +1,8 @@
+# Test bundles for BundleRatingsTest (YGO-47).
+bundles:
+  - name: "Sangan and Pot"
+    why: "Two rated cards."
+    cards: ["Sangan", "Pot of Greed"]
+  - name: "Dark Magician x2"
+    why: "Two copies."
+    cards: ["Dark Magician", "Dark Magician"]

@@ -38,6 +38,11 @@ import org.springframework.web.server.ResponseStatusException;
  * Once the committed file says the same as a stored rating (same tier, reviewed), the stored row is
  * dropped at startup, so a later hand edit of the file isn't silently overridden.
  *
+ * <p>A card can also be <b>flagged for package</b> (YGO-47): it probably belongs with other cards, in
+ * a bundle or package, to be worked out later. The flag is separate from the tier (a card can be
+ * flagged unrated), stored in {@code gauntlet_card_flag} the same way, and exported as an optional
+ * {@code package} column ({@code yes} or blank).
+ *
  * <p>Files are edited by hand too, so a bad row is logged and skipped rather than failing startup; a
  * test checks the committed files are clean.
  */
@@ -50,7 +55,8 @@ public class CardRatings {
     private static final Logger log = LoggerFactory.getLogger(CardRatings.class);
 
     /** A row of a ratings file; {@code kind}, {@code name}, {@code line}, {@code text} and {@code seed} are context (blank if absent). */
-    public record Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed) {}
+    public record Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed,
+                      boolean flagged) {}
 
     /** A ratings file's rows by passcode (in file order), and the rows that couldn't be read. */
     public record Parsed(Map<Long, Row> rows, List<String> problems) {
@@ -67,9 +73,10 @@ public class CardRatings {
      * file's own values, so the page can show what clearing a rating goes back to.
      */
     public record RatedCard(long passcode, String kind, String name, String line, String text, String seed,
-                            int tier, boolean reviewed, int fileTier, boolean fileReviewed, String ratedBy, Instant ratedAt) {}
+                            int tier, boolean reviewed, int fileTier, boolean fileReviewed, String ratedBy, Instant ratedAt,
+                            boolean flagged, boolean fileFlagged) {}
 
-    public record SetSummary(String name, int cards, int reviewed) {}
+    public record SetSummary(String name, int cards, int reviewed, int flagged) {}
 
     private record RatingFile(String name, String csv, Map<Long, Row> rows) {}
 
@@ -79,6 +86,8 @@ public class CardRatings {
     private final Map<String, RatingFile> files;
     /** Stored ratings by set, then passcode. Loaded on first use (after Flyway has run). */
     private final Map<String, Map<Long, Stored>> stored = new ConcurrentHashMap<>();
+    /** Stored package flags by set, then passcode (true flags, false unflags what the file flags). */
+    private final Map<String, Map<Long, Boolean>> flags = new ConcurrentHashMap<>();
     private volatile boolean loaded;
 
     CardRatings(JdbcClient jdbc, @Value("${app.gauntlet.ratings:classpath*:gauntlet/ratings/*.csv}") String location) throws IOException {
@@ -119,7 +128,8 @@ public class CardRatings {
         ensureLoaded();
         return files.values().stream()
                 .map(f -> new SetSummary(f.name(), f.rows().size(),
-                        (int) f.rows().values().stream().filter(r -> card(f, r).reviewed()).count()))
+                        (int) f.rows().values().stream().filter(r -> card(f, r).reviewed()).count(),
+                        (int) f.rows().values().stream().filter(r -> card(f, r).flagged()).count()))
                 .toList();
     }
 
@@ -146,6 +156,20 @@ public class CardRatings {
                 .param("set", set).param("p", passcode).param("tier", tier).param("by", by.userId())
                 .query(Instant.class).single();
         storedIn(set).put(passcode, new Stored(tier, by.displayName(), at));
+        return card(f, row);
+    }
+
+    /** Flags (or unflags) a card for a package: it probably belongs with other cards. Doesn't touch its tier. */
+    public RatedCard flag(String set, long passcode, boolean flagged, CurrentUser by) {
+        ensureLoaded();
+        RatingFile f = file(set);
+        Row row = row(f, passcode);
+        jdbc.sql("""
+                        insert into gauntlet_card_flag (rating_set, passcode, flagged, flagged_by) values (:set, :p, :f, :by)
+                        on conflict (rating_set, passcode) do update
+                            set flagged = excluded.flagged, flagged_by = excluded.flagged_by, flagged_at = now()""")
+                .param("set", set).param("p", passcode).param("f", flagged).param("by", by.userId()).update();
+        flagsIn(set).put(passcode, flagged);
         return card(f, row);
     }
 
@@ -177,17 +201,25 @@ public class CardRatings {
             reviewedCol = tierCol + 1;
             header.add(reviewedCol, "reviewed");
         }
-        int passcodeCol = header.indexOf("passcode");   // after the insert, which may have moved it
+        int packageCol = header.indexOf("package");
+        boolean addPackage = packageCol < 0;
+        if (addPackage) {
+            packageCol = reviewedCol + 1;
+            header.add(packageCol, "package");
+        }
+        int passcodeCol = header.indexOf("passcode");   // after the inserts, which may have moved it
         StringBuilder out = new StringBuilder();
         writeRow(out, header);
         for (List<String> original : rows.subList(1, rows.size())) {
             List<String> row = new ArrayList<>(original);
             if (addReviewed) row.add(Math.min(reviewedCol, row.size()), "");
+            if (addPackage) row.add(Math.min(packageCol, row.size()), "");
             Row parsed = passcodeCol < row.size() ? f.rows().get(parseLong(row.get(passcodeCol))) : null;
             if (parsed != null) {
                 RatedCard c = card(f, parsed);
                 row.set(tierCol, String.valueOf(c.tier()));
                 row.set(reviewedCol, c.reviewed() ? "yes" : "");
+                row.set(packageCol, c.flagged() ? "yes" : "");
             }
             writeRow(out, row);
         }
@@ -216,13 +248,18 @@ public class CardRatings {
 
     private RatedCard card(RatingFile f, Row r) {
         Stored s = storedIn(f.name()).get(r.passcode());
+        Boolean flag = flagsIn(f.name()).get(r.passcode());
         return new RatedCard(r.passcode(), r.kind(), r.name(), r.line(), r.text(), r.seed(),
                 s != null ? s.tier() : r.tier(), s != null || r.reviewed(), r.tier(), r.reviewed(),
-                s == null ? null : s.ratedBy(), s == null ? null : s.ratedAt());
+                s == null ? null : s.ratedBy(), s == null ? null : s.ratedAt(), flag != null ? flag : r.flagged(), r.flagged());
     }
 
     private Map<Long, Stored> storedIn(String set) {
         return stored.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
+    }
+
+    private Map<Long, Boolean> flagsIn(String set) {
+        return flags.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
     }
 
     private void ensureLoaded() {
@@ -251,6 +288,20 @@ public class CardRatings {
                 }
             }
             if (!all.isEmpty()) log.info("Gauntlet card ratings: {} stored rating(s), {} already in the files and dropped", all.size() - dropped, dropped);
+            flags.clear();
+            record Flag(String set, long passcode, boolean flagged) {}
+            for (Flag fl : jdbc.sql("select rating_set, passcode, flagged from gauntlet_card_flag")
+                    .query((rs, n) -> new Flag(rs.getString(1), rs.getLong(2), rs.getBoolean(3))).list()) {
+                RatingFile f = files.get(fl.set());
+                Row row = f == null ? null : f.rows().get(fl.passcode());
+                if (row != null && row.flagged() == fl.flagged()) {
+                    // The committed file already says this: the file is the source again.
+                    jdbc.sql("delete from gauntlet_card_flag where rating_set = :set and passcode = :p")
+                            .param("set", fl.set()).param("p", fl.passcode()).update();
+                } else {
+                    flagsIn(fl.set()).put(fl.passcode(), fl.flagged());
+                }
+            }
             loaded = true;
         }
     }
@@ -272,7 +323,7 @@ public class CardRatings {
         List<String> header = rows.getFirst();
         int tierCol = header.indexOf("tier"), passcodeCol = header.indexOf("passcode"), nameCol = header.indexOf("name");
         int reviewedCol = header.indexOf("reviewed"), kindCol = header.indexOf("kind"), lineCol = header.indexOf("line");
-        int textCol = header.indexOf("text"), seedCol = header.indexOf("seed");
+        int textCol = header.indexOf("text"), seedCol = header.indexOf("seed"), packageCol = header.indexOf("package");
         if (tierCol < 0 || passcodeCol < 0) return new Parsed(parsed, List.of("header needs 'tier' and 'passcode' columns"));
         for (int i = 1; i < rows.size(); i++) {
             List<String> row = rows.get(i);
@@ -286,7 +337,8 @@ public class CardRatings {
                     problems.add(where + ": passcode " + passcode + " is rated twice (the first row counts)");
                 } else {
                     parsed.put(passcode, new Row(passcode, tier, !cell(row, reviewedCol).isBlank(), cell(row, kindCol),
-                            cell(row, nameCol), cell(row, lineCol), cell(row, textCol), cell(row, seedCol)));
+                            cell(row, nameCol), cell(row, lineCol), cell(row, textCol), cell(row, seedCol),
+                            !cell(row, packageCol).isBlank()));
                 }
             } catch (RuntimeException e) {
                 problems.add(where + ": can't read the tier or passcode");
