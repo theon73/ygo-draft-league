@@ -41,7 +41,7 @@ class CardRatingsTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate gauntlet_card_rating, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate gauntlet_card_rating, gauntlet_card_flag, user_identity, app_user restart identity cascade");
         ratings.reload();
         AppUser a = users.save(new AppUser("Alice"));
         alice = new CurrentUser(a.getId(), "Alice", null, "dev", "alice", true);
@@ -106,8 +106,8 @@ class CardRatingsTest {
         String csv = ratings.export("old-shape");
 
         List<List<String>> rows = CardRatings.rows(csv);
-        assertEquals(List.of("kind", "tier", "reviewed", "seed", "name", "line", "passcode", "text"), rows.getFirst());
-        assertEquals(List.of("Monster", "5", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
+        assertEquals(List.of("kind", "tier", "reviewed", "package", "seed", "name", "line", "passcode", "text"), rows.getFirst());
+        assertEquals(List.of("Monster", "5", "", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
                 "If this card is sent from the field to the GY: Add 1 monster with 1500 or less ATK from your Deck to your hand."), rows.get(1));
         assertEquals("yes", rows.get(2).get(2));
         assertEquals(List.of("3", "yes"), rows.get(3).subList(1, 3));
@@ -130,5 +130,38 @@ class CardRatingsTest {
         assertEquals(3, ratings.tier(MIRROR_FORCE));
         assertEquals(1, ratings.tier(TRAP_HOLE));
         assertTrue(ratings.cards("reviewed").getFirst().reviewed(), "the file's reviewed column counts");
+    }
+
+    @Test
+    void aFlagForPackageIsSeparateFromTheTierAndExported() {
+        CardRatings.RatedCard dm = ratings.flag("old-shape", DARK_MAGICIAN, true, alice);
+        assertTrue(dm.flagged());
+        assertFalse(dm.fileFlagged());
+        assertFalse(dm.reviewed(), "flagging isn't rating");
+        assertEquals(2, dm.tier());
+        assertEquals(1, ratings.sets().stream().filter(s -> s.name().equals("old-shape")).findFirst().orElseThrow().flagged());
+
+        ratings.reload();
+        assertTrue(ratings.cards("old-shape").get(2).flagged(), "stored, so it survives a restart");
+
+        List<List<String>> rows = CardRatings.rows(ratings.export("old-shape"));
+        assertEquals("yes", rows.get(3).get(3), "Dark Magician's package column");
+        assertEquals("", rows.get(1).get(3));
+        assertTrue(CardRatings.parse(ratings.export("old-shape")).rows().get(DARK_MAGICIAN).flagged(), "the export reads back flagged");
+
+        assertFalse(ratings.flag("old-shape", DARK_MAGICIAN, false, alice).flagged(), "unflagged");
+    }
+
+    @Test
+    void storedFlagsTheCommittedFileAlreadyHasAreDropped() {
+        assertTrue(ratings.cards("reviewed").getFirst().flagged(), "the file flags Mirror Force");
+        jdbc.update("insert into gauntlet_card_flag (rating_set, passcode, flagged) values ('reviewed', ?, true), ('reviewed', ?, true)",
+                MIRROR_FORCE, TRAP_HOLE);
+        ratings.reload();
+        assertEquals(List.of(TRAP_HOLE), jdbc.queryForList("select passcode from gauntlet_card_flag", Long.class));
+        // Unflagging a card the file flags is stored too.
+        assertFalse(ratings.flag("reviewed", MIRROR_FORCE, false, alice).flagged());
+        ratings.reload();
+        assertFalse(ratings.cards("reviewed").getFirst().flagged());
     }
 }

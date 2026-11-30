@@ -1,0 +1,240 @@
+# Gauntlet bundles for the pool up to the March 2008 list (YGO-47).
+#
+# DRAFT for Theo's review: keep, drop, swap cards, or add bundles. The first two sections are the
+# ones Theo asked for; everything under "Suggestions" is mine, to review.
+#
+# A bundle is 2 to 5 cards that only work together, offered mid-draft as ONE of the options in a
+# normal offer. Taking it counts as one pick per card: it uses this pick and later picks of its
+# cards' kinds, so the deck still ends at its proportions. It's only offered while enough picks of
+# those kinds are left, and only when every card is released by the format's cutoff and within the
+# ban list's copy limits. Bundles are separate from the opening packages (gauntlet/packages), though
+# some overlap. Each bundle has its own value tier, rated on the bundle rating page (Gauntlet > Card
+# ratings) and stored in gauntlet/bundle-ratings/<this file's name>.csv; a bundle's rating is keyed
+# by its name, so renaming one loses its rating.
+#
+# Fields: name (unique), why (one line, shown to players), cards (names as in the catalog; repeat a
+# name for copies), and optionally exclusive (cards from this bundle that are never offered on their
+# own, because they're dead without the rest). Ritual Monsters and Ritual Spells are always exclusive.
+#
+# Card names are quoted because some contain ': ' or quotes.
+
+bundles:
+
+  # ---- Rituals: each Ritual Monster with the Ritual Spell that names it --------------------------
+  # Advanced Ritual Art, Contract with the Abyss and Earth Chant name no monster, so they aren't here
+  # (and, as Ritual Spells, they're never offered loose either).
+
+  - name: "Black Luster Soldier"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Black Luster Soldier", "Black Luster Ritual"]
+  - name: "Crab Turtle"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Crab Turtle", "Turtle Oath"]
+  - name: "Cu Chulainn the Awakened"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Cu Chulainn the Awakened", "Emblem of the Awakening"]
+  - name: "Dark Master - Zorc"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Dark Master - Zorc", "Contract with the Dark Master"]
+  - name: "Demise, King of Armageddon"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Demise, King of Armageddon", "End of the World"]
+  - name: "Ruin, Queen of Oblivion"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Ruin, Queen of Oblivion", "End of the World"]
+  - name: "Dokurorider"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Dokurorider", "Revival of Dokurorider"]
+  - name: "Elemental Mistress Doriado"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Elemental Mistress Doriado", "Doriado's Blessing"]
+  - name: "Fortress Whale"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Fortress Whale", "Fortress Whale's Oath"]
+  - name: "Garma Sword"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Garma Sword", "Garma Sword Oath"]
+  - name: "Hungry Burger"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Hungry Burger", "Hamburger Recipe"]
+  - name: "Javelin Beetle"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Javelin Beetle", "Javelin Beetle Pact"]
+  - name: "Legendary Flame Lord"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Legendary Flame Lord", "Incandescent Ordeal"]
+  - name: "Lycanthrope"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Lycanthrope", "Synthesis Spell"]
+  - name: "Magician of Black Chaos"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Magician of Black Chaos", "Black Magic Ritual"]
+  - name: "Paladin of White Dragon"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Paladin of White Dragon", "White Dragon Ritual"]
+  - name: "Performance of Sword"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Performance of Sword", "Commencement Dance"]
+  - name: "Relinquished"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Relinquished", "Black Illusion Ritual"]
+  - name: "Reshef the Dark Being"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Reshef the Dark Being", "Final Ritual of the Ancients"]
+  - name: "Shinato, King of a Higher Plane"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Shinato, King of a Higher Plane", "Shinato's Ark"]
+  - name: "Skull Guardian"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Skull Guardian", "Novox's Prayer"]
+  - name: "The Masked Beast"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["The Masked Beast", "Curse of the Masked Beast"]
+  - name: "Zera the Mant"
+    why: "The ritual monster and its Ritual Spell."
+    cards: ["Zera the Mant", "Zera Ritual"]
+
+  # ---- Copies: cards that bring out more of themselves (3 of each) -------------------------------
+
+  - name: "Giant Germ x3"
+    why: "Each one destroyed brings out the others from the Deck."
+    cards: ["Giant Germ", "Giant Germ", "Giant Germ"]
+  - name: "Nimble Momonga x3"
+    why: "Each one destroyed brings out the others from the Deck."
+    cards: ["Nimble Momonga", "Nimble Momonga", "Nimble Momonga"]
+  - name: "Thunder Dragon x3"
+    why: "Discard one to add the other two to your hand."
+    cards: ["Thunder Dragon", "Thunder Dragon", "Thunder Dragon"]
+
+  # ---- Suggestions (mine, for Theo's review) ------------------------------------------------------
+
+  # More copies.
+  - name: "Hyena x3"
+    why: "Each one destroyed brings out the others from the Deck."
+    cards: ["Hyena", "Hyena", "Hyena"]
+  - name: "Troop Dragon x3"
+    why: "Each one destroyed brings out the next from the Deck."
+    cards: ["Troop Dragon", "Troop Dragon", "Troop Dragon"]
+  - name: "Bubonic Vermin x3"
+    why: "Each flip brings out the next from the Deck."
+    cards: ["Bubonic Vermin", "Bubonic Vermin", "Bubonic Vermin"]
+  - name: "Hero Kid x3"
+    why: "Special Summon one and the others follow from the Deck."
+    cards: ["Hero Kid", "Hero Kid", "Hero Kid"]
+  - name: "Hydrogeddon x3"
+    why: "Each battle win brings out the next from the Deck."
+    cards: ["Hydrogeddon", "Hydrogeddon", "Hydrogeddon"]
+  - name: "Peten the Dark Clown x3"
+    why: "Each one sent to the Graveyard can bring out the next."
+    cards: ["Peten the Dark Clown", "Peten the Dark Clown", "Peten the Dark Clown"]
+  - name: "Volcanic Shell x3"
+    why: "Adds the next copy from the Deck each turn, for discard costs and burn."
+    cards: ["Volcanic Shell", "Volcanic Shell", "Volcanic Shell"]
+  - name: "Batteryman AA x3"
+    why: "Each one gains 1000 ATK for every Batteryman AA in the same position."
+    cards: ["Batteryman AA", "Batteryman AA", "Batteryman AA"]
+  - name: "Don Turtle x3"
+    why: "Summon one and the others follow from your hand."
+    cards: ["Don Turtle", "Don Turtle", "Don Turtle"]
+  - name: "T.A.D.P.O.L.E. and Des Frog"
+    why: "T.A.D.P.O.L.E.s fetch each other; Des Frog swarms for each one in the Graveyard."
+    cards: ["T.A.D.P.O.L.E.", "T.A.D.P.O.L.E.", "Des Frog", "Des Frog"]
+  - name: "3-Hump Lacooda x3"
+    why: "Three face-up Lacoodas tribute two to draw three."
+    cards: ["3-Hump Lacooda", "3-Hump Lacooda", "3-Hump Lacooda"]
+  - name: "Grass Phantom x3"
+    why: "Each one gains 500 ATK for every Grass Phantom in the Graveyard."
+    cards: ["Grass Phantom", "Grass Phantom", "Grass Phantom"]
+  - name: "Chain Thrasher x3"
+    why: "Each one attacks again for every Chain Thrasher in the Graveyard."
+    cards: ["Chain Thrasher", "Chain Thrasher", "Chain Thrasher"]
+  - name: "Good Goblin Housekeeping x3"
+    why: "Draws more for each copy already in the Graveyard."
+    cards: ["Good Goblin Housekeeping", "Good Goblin Housekeeping", "Good Goblin Housekeeping"]
+
+  # LV monsters: the higher levels can't be summoned without the lower ones.
+  - name: "Horus the Black Flame Dragon"
+    why: "LV4 levels up to LV6, then LV8."
+    cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
+    exclusive: ["Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
+  - name: "Armed Dragon"
+    why: "LV3 levels up to LV5, then LV7."
+    cards: ["Armed Dragon LV3", "Armed Dragon LV5", "Armed Dragon LV7"]
+    exclusive: ["Armed Dragon LV7"]
+  - name: "Mystic Swordsman"
+    why: "LV2 levels up to LV4, then LV6."
+    cards: ["Mystic Swordsman LV2", "Mystic Swordsman LV4", "Mystic Swordsman LV6"]
+    exclusive: ["Mystic Swordsman LV6"]
+  - name: "Silent Swordsman"
+    why: "LV3 levels up to LV5, then LV7."
+    cards: ["Silent Swordsman LV3", "Silent Swordsman LV5", "Silent Swordsman LV7"]
+    exclusive: ["Silent Swordsman LV5", "Silent Swordsman LV7"]
+  - name: "Silent Magician"
+    why: "LV4 grows with your opponent's draws, then becomes LV8."
+    cards: ["Silent Magician LV4", "Silent Magician LV8"]
+    exclusive: ["Silent Magician LV8"]
+  - name: "Ultimate Insect"
+    why: "LV1 levels up through LV3 and LV5 to LV7."
+    cards: ["Ultimate Insect LV1", "Ultimate Insect LV3", "Ultimate Insect LV5", "Ultimate Insect LV7"]
+    exclusive: ["Ultimate Insect LV3", "Ultimate Insect LV5", "Ultimate Insect LV7"]
+  - name: "Dark Lucius"
+    why: "LV4 levels up to LV6, then LV8."
+    cards: ["Dark Lucius LV4", "Dark Lucius LV6", "Dark Lucius LV8"]
+    exclusive: ["Dark Lucius LV6", "Dark Lucius LV8"]
+  - name: "Allure Queen"
+    why: "LV3 levels up to LV5, then LV7."
+    cards: ["Allure Queen LV3", "Allure Queen LV5", "Allure Queen LV7"]
+    exclusive: ["Allure Queen LV5", "Allure Queen LV7"]
+  - name: "Dark Mimic"
+    why: "LV1 levels up to LV3."
+    cards: ["Dark Mimic LV1", "Dark Mimic LV3"]
+    exclusive: ["Dark Mimic LV3"]
+
+  # Named partners: a card that needs specific others.
+  - name: "Valkyrion the Magna Warrior"
+    why: "Alpha, Beta and Gamma, and Valkyrion that they form."
+    cards: ["Alpha The Magnet Warrior", "Beta The Magnet Warrior", "Gamma the Magnet Warrior", "Valkyrion the Magna Warrior"]
+    exclusive: ["Valkyrion the Magna Warrior"]
+  - name: "Ojama Delta Hurricane!!"
+    why: "All three Ojamas, and the spell that clears the field with them."
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Ojama Delta Hurricane!!"]
+    exclusive: ["Ojama Delta Hurricane!!"]
+  - name: "Magical Labyrinth"
+    why: "Labyrinth Wall, the equip it needs, and Wall Shadow that it summons."
+    cards: ["Labyrinth Wall", "Magical Labyrinth", "Wall Shadow"]
+    exclusive: ["Magical Labyrinth", "Wall Shadow"]
+  - name: "Winged Kuriboh LV10"
+    why: "Winged Kuriboh and Transcendent Wings to turn it into LV10."
+    cards: ["Winged Kuriboh", "Transcendent Wings", "Winged Kuriboh LV10"]
+    exclusive: ["Transcendent Wings", "Winged Kuriboh LV10"]
+  - name: "Harpie Lady Sisters"
+    why: "Harpie Lady, Elegant Egotist to bring out the Sisters, and Triangle Ecstasy Spark."
+    cards: ["Harpie Lady", "Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
+    exclusive: ["Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
+  - name: "Gearfried the Swordmaster"
+    why: "The Iron Knight, Release Restraint, and the Swordmaster it summons."
+    cards: ["Gearfried the Iron Knight", "Release Restraint", "Gearfried the Swordmaster"]
+    exclusive: ["Release Restraint", "Gearfried the Swordmaster"]
+  - name: "Dark Sage"
+    why: "Dark Magician and Time Wizard, which together bring out Dark Sage."
+    cards: ["Dark Magician", "Time Wizard", "Dark Sage"]
+    exclusive: ["Dark Sage"]
+  - name: "Thousand Knives"
+    why: "Dark Magician and the removal spell that needs him."
+    cards: ["Dark Magician", "Thousand Knives"]
+    exclusive: ["Thousand Knives"]
+  - name: "La Jinn the Mystical Genie of the Lamp"
+    why: "Ancient Lamp and the genie it summons."
+    cards: ["Ancient Lamp", "La Jinn the Mystical Genie of the Lamp"]
+  - name: "Great Moth"
+    why: "Petit Moth, Cocoon of Evolution, and the Great Moth it grows into."
+    cards: ["Petit Moth", "Cocoon of Evolution", "Great Moth"]
+    exclusive: ["Cocoon of Evolution", "Great Moth"]
+  - name: "Gate Guardian"
+    why: "Sanga, Kazejin and Suijin, and Gate Guardian that they form. (Also an opening package.)"
+    cards: ["Sanga of the Thunder", "Kazejin", "Suijin", "Gate Guardian"]
+    exclusive: ["Gate Guardian"]
+  - name: "Destiny Board"
+    why: "Destiny Board and the four Spirit Messages: spell out FINAL and win. (Also an opening package.)"
+    cards: ["Destiny Board", "Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]
+    exclusive: ["Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]

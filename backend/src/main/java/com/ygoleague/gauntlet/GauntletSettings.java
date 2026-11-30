@@ -22,23 +22,36 @@ package com.ygoleague.gauntlet;
  * @param packages       start with a package: the first pick is a choice of 3 packages of 5 cards
  *                       ({@link GauntletPackages}, YGO-44). Missing reads as false, so Gauntlets
  *                       created before packages draft as they did; the New Gauntlet form sends true.
+ * @param bundles        bundles mid-draft ({@link GauntletBundles}, YGO-47): an offer can hold a bundle
+ *                       of 2 to 5 cards that only work together, taking one pick per card. Missing
+ *                       reads as false (Gauntlets created before bundles); the New Gauntlet form sends true.
+ * @param bundleOdds     about 1 in this many offers holds a bundle, when one fits (2 to 20, default 8)
  */
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
-                               Boolean synergy, Integer synergyWeight, Boolean packages) {
+                               Boolean synergy, Integer synergyWeight, Boolean packages, Boolean bundles,
+                               Integer bundleOdds) {
+
+    public static final int DEFAULT_BUNDLE_ODDS = 8;
+
+    /** The settings without the bundle fields (no bundles). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, null, null);
+    }
 
     public static final int DEFAULT_SYNERGY_WEIGHT = 3;
 
     /** The settings without the synergy fields (their defaults). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, null, null, null, null, null);
     }
 
     /** The settings without the packages field (no package). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
                             Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight) {
-        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, null);
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, null, null, null);
     }
 
     public static final int DEFAULT_DECK_SIZE = 40;
@@ -81,10 +94,13 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         synergyWeight = synergyWeight == null ? DEFAULT_SYNERGY_WEIGHT : synergyWeight;
         if (synergyWeight < 1 || synergyWeight > 10) throw new IllegalArgumentException("Synergy weight must be 1 to 10");
         packages = packages != null && packages;
+        bundles = bundles != null && bundles;
+        bundleOdds = bundleOdds == null ? DEFAULT_BUNDLE_ODDS : bundleOdds;
+        if (bundleOdds < 2 || bundleOdds > 20) throw new IllegalArgumentException("Bundle odds must be 1 in 2 to 1 in 20");
     }
 
     /** All defaults. */
     public static GauntletSettings defaults() {
-        return new GauntletSettings(null, null, null, null, null, null, null, null, null);
+        return new GauntletSettings(null, null, null, null, null, null, null, null, null, null, null);
     }
 }

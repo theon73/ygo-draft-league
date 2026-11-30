@@ -52,6 +52,15 @@ public class AdminCardRatingsController {
         return ratings.rate(set, passcode, body == null ? null : body.tier(), admin);
     }
 
+    public record FlagRequest(Boolean flagged) {}
+
+    /** Flags a card for a package (YGO-47): it probably belongs with other cards. Separate from its tier. */
+    @PutMapping("/{set}/cards/{passcode}/flag")
+    public CardRatings.RatedCard flag(@PathVariable String set, @PathVariable long passcode, @RequestBody FlagRequest body,
+                                      @AuthenticationPrincipal CurrentUser admin) {
+        return ratings.flag(set, passcode, body != null && Boolean.TRUE.equals(body.flagged()), admin);
+    }
+
     @DeleteMapping("/{set}/cards/{passcode}")
     public CardRatings.RatedCard clear(@PathVariable String set, @PathVariable long passcode) {
         return ratings.clear(set, passcode);

@@ -964,6 +964,10 @@ export interface GauntletSettings {
   synergyWeight: number;
   /** Start with a package: the first pick is a choice of 3 packages of 5 cards. */
   packages: boolean;
+  /** Bundles mid-draft (YGO-47): an offer can hold 2-5 cards that only work together, one pick per card. */
+  bundles: boolean;
+  /** About 1 in this many offers holds a bundle, when one fits (2 to 20). */
+  bundleOdds: number;
 }
 
 /** A package on offer at the start of a draft (YGO-44). */
@@ -1041,6 +1045,20 @@ export interface GauntletOffer {
   tiers: Record<string, number>;
   /** Set when this is the opening package choice instead of a card offer (cards is then empty). */
   packages: GauntletPackageOption[] | null;
+  /** A bundle in one of the offer's places (YGO-47), beside the cards; null when none. */
+  bundle: GauntletBundleOption | null;
+}
+
+export interface GauntletBundleOption {
+  name: string;
+  why: string;
+  cards: CatalogCard[]; // repeats for copies; each card's text is in the offer's texts
+  /** Value tier by card id; absent: unrated. */
+  tiers: Record<string, number>;
+  /** The bundle's own value tier. */
+  tier: number;
+  /** Picks it uses: one per card. */
+  picks: number;
 }
 
 export interface GauntletDeck {
@@ -1048,7 +1066,8 @@ export interface GauntletDeck {
   name: string;
   finished: boolean;
   deckSize: number;
-  picks: { pickNumber: number; card: CatalogCard; tier: number | null }[];
+  /** bundle: the bundle a card was taken in (its tier is then the bundle's). */
+  picks: { pickNumber: number; card: CatalogCard; tier: number | null; bundle: string | null }[];
   /** Average tier of the rated picks (a rough strength score); null when none are rated. */
   score: number | null;
   /** The package the deck opened with, if any. */
@@ -1079,6 +1098,7 @@ export interface RatingSetSummary {
   name: string; // the ratings file's name, e.g. "tcg-2008-03"
   cards: number;
   reviewed: number;
+  flagged: number; // flagged for package (YGO-47)
 }
 
 export interface RatedCard {
@@ -1094,9 +1114,36 @@ export interface RatedCard {
   fileReviewed: boolean;
   ratedBy: string | null; // set when rated on the page and not yet in the committed file
   ratedAt: string | null;
+  /** Flagged for package (YGO-47): probably belongs with other cards, to be worked out later. */
+  flagged: boolean;
+  fileFlagged: boolean;
 }
 
 export interface RatingSetView {
   name: string;
   cards: RatedCard[];
+}
+
+export interface BundleRatingSetSummary {
+  name: string;
+  bundles: number;
+  reviewed: number;
+}
+
+export interface RatedBundle {
+  name: string;
+  why: string;
+  cards: { name: string; passcode: number; type: string; text: string; tier: number | null }[];
+  tier: number;
+  reviewed: boolean;
+  fileTier: number | null; // null: not in the committed file yet (clearing goes back to the seed)
+  fileReviewed: boolean;
+  seed: number; // its cards' average tier
+  ratedBy: string | null;
+  ratedAt: string | null;
+}
+
+export interface BundleRatingSetView {
+  name: string;
+  bundles: RatedBundle[];
 }

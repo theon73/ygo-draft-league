@@ -30,6 +30,8 @@ export default function NewGauntletPage() {
   const [props, setProps] = useState(defaultProportions(40));
   const [picksPublic, setPicksPublic] = useState(false);
   const [packages, setPackages] = useState(true);
+  const [bundles, setBundles] = useState(true);
+  const [bundleOdds, setBundleOdds] = useState(8);
   const [synergy, setSynergy] = useState(false);   // experimental; packages will replace most of it
   const [weight, setWeight] = useState(3);
   const [busy, setBusy] = useState(false);
@@ -52,14 +54,15 @@ export default function NewGauntletPage() {
   const sizeOk = deckSize >= 20 && deckSize <= 60;
   const propsOk = !balanced || total === deckSize;
   const weightOk = !synergy || (weight >= 1 && weight <= 10);
-  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk;
+  const oddsOk = !bundles || (bundleOdds >= 2 && bundleOdds <= 20);
+  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk;
 
   const create = async () => {
     setBusy(true);
     setError(null);
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff, banListId: banListId ? Number(banListId) : null,
-      settings: { deckSize, balanced, picksPublic, packages, synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }) },
+      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }) },
     };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
@@ -136,6 +139,22 @@ export default function NewGauntletPage() {
               an archetype…). Cards that only work together then only come in packages. Unticked: every pick is a card offer.
             </InfoTip></span>
           </label>
+          <label className="check">
+            <input type="checkbox" checked={bundles} onChange={(e) => setBundles(e.target.checked)} />
+            <span>Bundles mid-draft <InfoTip>
+              Now and then an offer holds a bundle in one of its places: cards that only work together (a ritual and its spell,
+              three Giant Germs, an LV chain). Taking it adds all of them, one pick each, and a bundle only turns up while there
+              are enough picks left for it. Ritual cards and the like then come in bundles instead of on their own.
+            </InfoTip></span>
+          </label>
+          {bundles && (
+            <label className="inline-number synergy-weight"><span className="label-text">About 1 in
+              <InfoTip>How often an offer holds a bundle, when one fits: 8 means about one offer in eight.</InfoTip></span>
+              <input type="number" min={2} max={20} value={bundleOdds} onChange={(e) => setBundleOdds(Number(e.target.value))} />
+              <span className="muted small">offers</span>
+            </label>
+          )}
+          {!oddsOk && <p className="bad small">2 to 20.</p>}
         </fieldset>
 
         <fieldset>

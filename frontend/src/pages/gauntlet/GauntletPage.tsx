@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
-  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletDeck, type GauntletOffer, type GauntletPackageOption,
+  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletOffer, type GauntletPackageOption,
   type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
@@ -79,6 +79,24 @@ export default function GauntletPage() {
     }
   };
 
+  // Taking the offer's bundle (YGO-47): one option, one pick per card.
+  const takeBundle = async (bundle: GauntletBundleOption) => {
+    if (!offer || busy) return;
+    setBusy(true);
+    try {
+      const res = await apiPost<{ offer: GauntletOffer | null }>(`/gauntlets/${id}/picks`, { pickNumber: offer.pickNumber, bundle: bundle.name });
+      setOffer(res.offer);
+      setDeckVersion((v) => v + 1);
+      view.reload();
+      toast(res.offer ? `${bundle.name}: ${bundle.picks} cards added.` : "Your deck is complete.");
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      loadOffer();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const choosePackage = async (option: GauntletPackageOption) => {
     if (!offer?.packages || busy) return;
     setBusy(true);
@@ -103,7 +121,7 @@ export default function GauntletPage() {
     return () => window.clearInterval(timer);
   }, [user, g?.status, reload]);
 
-  // Keys 1, 2, 3 take the first, second or third card (or package).
+  // Keys 1, 2, 3 take the first, second or third card (or package); a bundle comes after the cards.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!offer || busy || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -113,6 +131,8 @@ export default function GauntletPage() {
         if (n >= 1 && n <= offer.packages.length) void choosePackage(offer.packages[n - 1]);
       } else if (n >= 1 && n <= offer.cards.length) {
         void take(offer.cards[n - 1]);
+      } else if (offer.bundle && n === offer.cards.length + 1) {
+        void takeBundle(offer.bundle);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -168,6 +188,7 @@ export default function GauntletPage() {
           : "random"}</span>
         <span className="pill">{g.settings.picksPublic ? "Picks public" : "Picks private until the end"}</span>
         {g.settings.packages && <span className="pill">Starts with a package</span>}
+        {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
@@ -183,7 +204,7 @@ export default function GauntletPage() {
           {offerError ? <p className="bad">Couldn't load your offer ({offerError})</p>
             : offer === undefined ? <Loading />
             : offer?.packages ? <PackageChoice offer={offer} busy={busy} onChoose={(o) => void choosePackage(o)} />
-            : offer ? <Offer offer={offer} busy={busy} onTake={(c) => void take(c)} />
+            : offer ? <Offer offer={offer} busy={busy} onTake={(c) => void take(c)} onTakeBundle={(b) => void takeBundle(b)} />
             : <Done gauntlet={g} />}
           {/* Not drafting: the deck gets the main column's width. */}
           {offer === null && deckPanel("wide")}
@@ -214,14 +235,18 @@ export default function GauntletPage() {
   );
 }
 
-function Offer({ offer, busy, onTake }: { offer: GauntletOffer; busy: boolean; onTake: (c: CatalogCard) => void }) {
+function Offer({ offer, busy, onTake, onTakeBundle }: {
+  offer: GauntletOffer; busy: boolean; onTake: (c: CatalogCard) => void; onTakeBundle: (b: GauntletBundleOption) => void;
+}) {
+  const options = offer.cards.length + (offer.bundle ? 1 : 0);
   return (
     <section className="offer">
       <div className="offer-head">
         <h2>Pick {offer.pickNumber} <span className="muted">of {offer.deckSize}</span></h2>
         {offer.kind && <span className="pill accent">{KIND_LABEL[offer.kind]}</span>}
         <InfoTip>
-          Take one card; it joins your deck. Keys 1–{offer.cards.length} take the first to last card.
+          Take one card; it joins your deck. Keys 1–{options} take the first to last option.
+          {offer.bundle && <> A bundle is cards that only work together: taking it adds all of them, one pick each.</>}
           Borders show each card's value tier, compared with cards of the same kind: <TierLegend />
         </InfoTip>
       </div>
@@ -247,8 +272,46 @@ function Offer({ offer, busy, onTake }: { offer: GauntletOffer; busy: boolean; o
             </div>
           </li>
         ))}
+        {offer.bundle && <BundleTile bundle={offer.bundle} texts={offer.texts} n={options} busy={busy} onTake={onTakeBundle} />}
       </ol>
     </section>
+  );
+}
+
+// A bundle in an offer (YGO-47): its cards side by side, the bundle's tier, and each card's text on request.
+function BundleTile({ bundle, texts, n, busy, onTake }: {
+  bundle: GauntletBundleOption; texts: Record<string, string>; n: number; busy: boolean; onTake: (b: GauntletBundleOption) => void;
+}) {
+  const distinct = bundle.cards.filter((c, i) => bundle.cards.findIndex((x) => x.cardId === c.cardId) === i);
+  return (
+    <li className={`offer-bundle${tierClass(bundle.tier)}`}>
+      <div className="bundle-art">
+        {bundle.cards.map((c, i) => (
+          <CardPreview key={i} cardId={c.cardId}>
+            <CardImage passcode={c.passcode} size="small" alt={c.name} className={`bundle-thumb${tierClass(bundle.tiers[String(c.cardId)])}`} />
+          </CardPreview>
+        ))}
+      </div>
+      <div className="offer-body">
+        <div className="offer-name">
+          {bundle.name}
+          <span className={`tier-label${tierClass(bundle.tier)}`} title={TIER_LABEL[bundle.tier]}>Tier {bundle.tier}</span>
+        </div>
+        <div className="muted small">Bundle · {bundle.picks} cards, uses {bundle.picks} picks</div>
+        {bundle.why && <p className="offer-text">{bundle.why}</p>}
+        <details className="bundle-cards">
+          <summary className="small">The cards</summary>
+          {distinct.map((c) => (
+            <div key={c.cardId} className="small">
+              <strong>{c.name}</strong>{bundle.cards.filter((x) => x.cardId === c.cardId).length > 1 && ` ×${bundle.cards.filter((x) => x.cardId === c.cardId).length}`}
+              <span className="muted"> · {cardStats(c)}</span>
+              <p className="offer-text">{texts[String(c.cardId)]}</p>
+            </div>
+          ))}
+        </details>
+        <button className="primary" disabled={busy} onClick={() => onTake(bundle)}>Take bundle <kbd>{n}</kbd></button>
+      </div>
+    </li>
   );
 }
 
@@ -366,6 +429,10 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
         )}
       </h3>
       {deck.packageName && <p className="muted small deck-package">Opened with {deck.packageName}</p>}
+      {(() => {
+        const taken = [...new Set(deck.picks.map((p) => p.bundle).filter((b): b is string => !!b))];
+        return taken.length > 0 && <p className="muted small deck-package">Bundles: {taken.join(", ")}</p>;
+      })()}
       {deck.picks.length === 0 ? <p className="muted small">No picks yet.</p> : <div className="deck-groups">{groups.filter((gr) => gr.total > 0).map((gr) => (
         <div key={gr.kind} className="deck-group">
           <h4>{KIND_LABEL[gr.kind]}s <span className="muted">{gr.total}</span></h4>

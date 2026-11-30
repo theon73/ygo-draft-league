@@ -281,19 +281,17 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
 - **Sets:** each ratings file is a set, named after the file (`tcg-2008-03`). With one file the page goes straight to it.
 - **API:** `GET /api/admin/card-ratings` (sets), `GET …/{set}` (every card), `PUT …/{set}/cards/{passcode}` `{tier}`, `DELETE …/{set}/cards/{passcode}`, `GET …/{set}/export.csv`.
 
-### Proposal: duo packs mid-draft (Theo's friend, 2026-11-29)
+### Bundles mid-draft: built (YGO-47, 2026-11-29)
 
-After the opening package, a **ritual monster and its Ritual Spell** can turn up **together as one of the 3 options** in a normal offer. Taking it **counts as 2 picks**. Rituals stay playable without ever handing out half a pair. Theo wants this.
+Grew out of the duo-pack proposal (Theo's friend): Theo wants packages that come up **mid-draft** for cards that need other cards, **treated as one card**, with **their own value tier**, counting as **one pick per card**, and never offered when too few picks are left. Kept in a **separate list** from the opening packages (some overlap is fine). Called **bundles** in the code and on screen, to tell them apart from packages.
 
-Rules it needs (proposed):
-
-1. **What's a duo:** a Ritual Monster plus the Ritual Spell that names it (23 in the ≤2008 pool; End of the World serves both Demise and Ruin). Later, maybe other strict pairs; fusions would be trios once Extra Deck picks exist.
-2. **Where it appears:** in a monster or spell offer, in place of one of the 3 cards, with some chance per offer (say 1 in 8, a setting later). Only when a later pick of the other kind is still in the schedule.
-3. **Counting:** taking a duo uses this pick and the next scheduled pick of the other kind, so the deck still ends at the proportions. The progress bar jumps by 2.
-4. **Not at the end:** never offered when only 1 pick is left (or no pick of the other kind remains).
-5. **Copies and the ban list:** both cards must be within their copy limits; Ritual cards stay exclusive, so a duo is the only way they come loose.
-6. **Entirely random Gauntlets:** a duo can appear in any offer, and simply uses 2 picks.
-7. **Value:** the duo's tier is its average, shown like a card's (border on the pair).
+- **The list:** `gauntlet/bundles/tcg-2008-03.yaml` (61 bundles, all checked against the catalog and the March 2008 list): every ritual pair (23 monsters; End of the World twice, for Demise and Ruin), Theo's copies (Giant Germ, Nimble Momonga, Thunder Dragon, 3 each), and my suggestions for review: more copy cards (Hyena, Troop Dragon, Bubonic Vermin, Hero Kid, Hydrogeddon, Peten, Volcanic Shell, Batteryman AA, Don Turtle, T.A.D.P.O.L.E. + Des Frog, 3-Hump Lacooda, Grass Phantom, Chain Thrasher, Good Goblin Housekeeping), LV chains (Horus, Armed Dragon, Mystic and Silent Swordsman, Silent Magician, Ultimate Insect, Dark Lucius, Allure Queen, Dark Mimic), and named partners (Valkyrion and the Magnet Warriors, Ojama Delta Hurricane!!, Magical Labyrinth, Winged Kuriboh LV10, Harpie Lady Sisters, Gearfried the Swordmaster, Dark Sage, Thousand Knives, Ancient Lamp, Great Moth, Gate Guardian, Destiny Board). Fields: name, why, cards (2 to 5, repeats for copies), optional exclusive. Theo edits it by hand.
+- **In an offer:** a setting (**Bundles mid-draft**, on by default for new Gauntlets; off for older ones) puts a bundle in one of the offer's places in about **1 in 8** offers (a setting, 2 to 20), chosen at random among the bundles that fit. A bundle fits when it has a card of the offer's kind, the picks after it still hold its other cards' kinds (just enough picks, in an entirely random Gauntlet), every card is released by the cutoff, and taking it stays within the copy limits. Stored with the offer (`bundle_name`, `bundle_card_ids`, V35), so it never changes once shown.
+- **Taking it:** its card of the offer's kind fills this pick; each other card fills the next pick numbers and uses the next slot of its own kind still to come (`OfferGenerator.remaining`), so the deck still ends at its proportions (checked end to end: 22 / 10 / 8 with several bundles, with and without a package). Keys: the number after the cards.
+- **Exclusive:** while bundles are on, Ritual Monsters and Ritual Spells and the cards a bundle marks exclusive are never offered loose (the opening packages' exclusive cards stay as before, with packages on).
+- **Value:** each bundle has its own tier, rated on a **bundle rating page** (Gauntlet → Card ratings → Bundles) that works like the card one. Tiers live in `gauntlet/bundle-ratings/<set>.csv` (the YAML stays hand-edited), keyed by bundle name; until rated, a bundle starts at its cards' average tier, rounded. A deck counts a bundle's cards at the bundle's tier in its score.
+- **Flag for package** (Theo, 2026-11-29): on the card rating page, a toggle (key **F**) marks a card that probably belongs with other cards, without saying which, to work out later. Separate from the tier (V36 `gauntlet_card_flag`), exported as a `package` column (`yes` or blank), with an "Only flagged" filter to review them later.
+- **Open:** a bundle can be offered again after you've taken it (up to the copy limits); "once per deck" could be a setting if that feels repetitive.
 
 ## Open questions
 
@@ -305,7 +303,8 @@ Rules it needs (proposed):
 6. ~~Packages?~~ **Decided** (2026-11-29): 5-card packages open the draft, 3 to choose from; their cards are subtracted from the proportions; dead-without-partner cards only in packages.
 7. From Arena: should offers aim for **comparable power** (from era ban-list status at first, later from Gauntlet pick rates), so choices are about fit?
 8. ~~Deck score?~~ **Decided** (2026-11-29): the average tier, shown live during the draft.
-9. **Duo packs:** do the proposed rules above work? How often should a duo appear (e.g. 1 in 8 offers)? Rituals only, or other strict pairs too?
+9. ~~Duo packs?~~ **Decided** (Theo, 2026-11-29): bundles mid-draft, a separate list with their own tiers, one pick per card (built in YGO-47).
+10. **Redrafts at the end** (Theo, 2026-11-29): some cards are only good given what you've drafted, so a configurable number of picks could be redrafted at the end to retcon earlier ones. Next (YGO-48); the shape is to be agreed.
 
 ## Log
 
@@ -319,3 +318,5 @@ Rules it needs (proposed):
 - **2026-11-29:** YGO-44 started. Ratings moved to **6 tiers** (Theo: three tiers for unlimited cards, given how much filler there is): 6 Forbidden, 5 Limited, 4 Semi-Limited, then 3 / 2 / 1 for strong / playable / filler. Tiers show as coloured borders (gold, purple, blue, green, grey, dark) on offered cards and deck lists, and the deck score is their average. Drafted 31 packages (`gauntlet/packages/tcg-2008-03.yaml`), all checked against the catalog and the March 2008 list. Targets after the MVP: Goat, then Edison.
 - **2026-11-29:** Packages built: 'Start with a package' (on by default for new Gauntlets), a choice of 3 fitting packages as picks 1–5, the rest of the proportions after them, exclusive cards only in packages. Theo's friend proposed mid-draft **duo packs** for rituals (counts as 2 picks); Theo wants it. Proposed rules written; question 9.
 - **2026-11-29:** YGO-46: the rating page (keys 1–6, stored ratings override the file, Export CSV with a `reviewed` column to commit). Theo makes the packages by hand.
+- **2026-11-29:** YGO-47: bundles mid-draft (61 drafted for review, a setting at 1 in 8 offers, one pick per card, never when too few picks are left) and a bundle rating page. Theo asked for redrafts at the end next.
+- **2026-11-29:** Flag for package on the card rating page (key F, a `package` column in the CSV). Packages and bundles are each a per-Gauntlet setting (New Gauntlet → Opening).
