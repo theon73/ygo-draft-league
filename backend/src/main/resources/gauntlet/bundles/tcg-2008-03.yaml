@@ -16,6 +16,21 @@
 # name for copies), and optionally exclusive (cards from this bundle that are never offered on their
 # own, because they're dead without the rest). Ritual Monsters and Ritual Spells are always exclusive.
 #
+# Variants (YGO-50): when a card wants different partners at different strengths, give the bundle
+# `variants` instead of `cards`. Each variant has a name and its own cards (and may override why or
+# add exclusive cards); each is rated on its own as "Family / Variant" (renaming either loses the
+# rating). An offer shows a variant only when its tier matches the offer's tier group, and a deck
+# holds at most one bundle of each family. For example:
+#
+#   - name: "Instant Fusion"
+#     why: "Instant Fusion and a fusion to summon with it."
+#     exclusive: ["Instant Fusion"]
+#     variants:
+#       - name: "Flame Ghost"
+#         cards: ["Instant Fusion", "Flame Ghost"]
+#       - name: "Thousand-Eyes Restrict"
+#         cards: ["Instant Fusion", "Thousand-Eyes Restrict", "Relinquished"]
+#
 # Card names are quoted because some contain ': ' or quotes.
 
 bundles:

@@ -40,7 +40,11 @@ class GauntletDataFilesTest {
     void everyBundleInTheCommittedFileIsKept() throws IOException {
         // The parser logs and drops malformed bundles; the committed file must lose none of its entries.
         String yaml = read("gauntlet/bundles/tcg-2008-03.yaml");
-        long entries = yaml.lines().filter(l -> l.trim().startsWith("- name:")).count();
+        // One definition per bundle without variants, and one per variant (YGO-50).
+        long families = yaml.lines().filter(l -> l.startsWith("  - name:")).count();
+        long withVariants = yaml.lines().filter(l -> l.startsWith("    variants:")).count();
+        long variants = yaml.lines().filter(l -> l.startsWith("      - name:")).count();
+        long entries = families - withVariants + variants;
         try (InputStream in = new ClassPathResource("gauntlet/bundles/tcg-2008-03.yaml").getInputStream()) {
             List<GauntletBundles.Definition> bundles = GauntletBundles.parse(in, "tcg-2008-03");
             assertEquals(entries, bundles.size());

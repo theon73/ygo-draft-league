@@ -22,6 +22,8 @@ import com.ygoleague.user.AppUserRepository;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
+import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -51,6 +53,7 @@ class GauntletServiceTest {
     static final GauntletSettings SMALL = new GauntletSettings(20, null, null, null, null, null);
 
     @Autowired GauntletService gauntlets;
+    @Autowired BundleRatings bundleRatings;
     @Autowired OfficialBanListImporter importer;
     @Autowired ExploreController explore;
     @Autowired AppUserRepository users;
@@ -405,6 +408,72 @@ class GauntletServiceTest {
             assertTrue(copies.values().stream().allMatch(n -> n <= 3), "copy limits hold with bundles: " + copies);
         }
         assertTrue(bundlesTaken > 0, "at 1 in 2, some offer held a bundle");
+    }
+
+    // ---- bundle families (YGO-50) ----
+
+    @Test
+    void aDeckHoldsAtMostOneBundlePerFamily() {
+        // Take every bundle offered: each family (the two "Spell combo" variants are one) comes at most once.
+        boolean variantSeen = false;
+        for (int attempt = 0; attempt < 8; attempt++) {
+            String id = create(alice, SMALL_WITH_BUNDLES);
+            List<String> taken = new ArrayList<>();
+            Optional<OfferView> offer = gauntlets.offer(id, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                if (o.bundle() != null) {
+                    variantSeen |= o.bundle().name().startsWith("Spell combo / ");
+                    taken.add(o.bundle().name());
+                    offer = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
+                } else {
+                    offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+                }
+            }
+            List<String> families = taken.stream().map(n -> n.replaceFirst(" / .*", "")).toList();
+            assertEquals(families.stream().distinct().count(), families.size(), "once per deck: " + taken);
+        }
+        assertTrue(variantSeen, "a Spell combo variant came up");
+    }
+
+    @Test
+    void withPowerTiersABundleOnlyComesInOffersOfItsGroup() {
+        jdbc.execute("truncate gauntlet_bundle_rating");
+        // "Spell combo / Double" is premium; every other bundle is unrated, which seeds at playable here.
+        jdbc.update("insert into gauntlet_bundle_rating (rating_set, bundle_name, tier) values ('test', 'Spell combo / Double', 5)");
+        bundleRatings.reload();
+        try {
+            var playableOnly = new GauntletSettings.TierMix(0, 100, 0, 0, 0);
+            var premiumOnly = new GauntletSettings.TierMix(0, 0, 0, 100, 0);
+            Set<String> inPlayable = new HashSet<>(), inPremium = new HashSet<>();
+            for (int attempt = 0; attempt < 6; attempt++) {
+                inPlayable.addAll(bundlesOffered(new GauntletSettings(20, null, null, null, null, null, null, null, null, true, 2, playableOnly)));
+                inPremium.addAll(bundlesOffered(new GauntletSettings(20, null, null, null, null, null, null, null, null, true, 2, premiumOnly)));
+            }
+            assertFalse(inPlayable.contains("Spell combo / Double"), "a premium variant never comes in a playable offer: " + inPlayable);
+            assertTrue(inPlayable.contains("Spell combo / Pair"), "its playable sibling does: " + inPlayable);
+            assertEquals(Set.of("Spell combo / Double"), inPremium, "only the premium bundle comes in premium offers");
+        } finally {
+            jdbc.execute("truncate gauntlet_bundle_rating");
+            bundleRatings.reload();
+        }
+    }
+
+    /** Bundles offered in a whole draft that never takes one. */
+    private Set<String> bundlesOffered(GauntletSettings settings) {
+        String id = create(alice, settings);
+        Set<String> seen = new HashSet<>();
+        Optional<OfferView> offer = gauntlets.offer(id, alice);
+        while (offer.isPresent()) {
+            OfferView o = offer.get();
+            if (o.bundle() != null) seen.add(o.bundle().name());
+            if (o.cards().isEmpty()) {
+                offer = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
+            } else {
+                offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+            }
+        }
+        return seen;
     }
 
     @Test

@@ -14,3 +14,12 @@ bundles:
   - name: "From the future"
     why: "Has a card released after the cutoff."
     cards: ["Future Card", "Monster 1"]
+  # A family with variants (YGO-50): one family, so a deck holds at most one of them.
+  - name: "Spell combo"
+    why: "Spells 5 and 6 together."
+    variants:
+      - name: "Pair"
+        cards: ["Spell 5", "Spell 6"]
+      - name: "Double"
+        why: "With a second Spell 6."
+        cards: ["Spell 5", "Spell 6", "Spell 6"]

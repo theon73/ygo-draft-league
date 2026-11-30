@@ -328,6 +328,13 @@ Theo's first ratings pass flagged 319 cards for a package (YGO-48): 77 are alrea
 
 YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offerable.
 
+### Variants: built (YGO-50, 2026-11-30)
+
+- **Format:** a bundle in the YAML has either `cards` (a family of one, as before) or `variants`, each with a name and its cards (2 to 5), optionally its own `why` and `exclusive`. The family's `exclusive` cards apply to the variants that hold them. The file header has an example.
+- **Names:** each variant is a bundle named `Family / Variant`, so it's rated on its own on the bundle rating page and offers and decks store that name; renaming either part loses the rating. Bundles from before keep their names, ratings and stored offers.
+- **In the draft:** the offer's tier group is chosen first; with power-tier offers on, only bundles whose tier is in that group can join the offer (no nearest match; unrated bundles seed from their cards' average). The draw is over families, then over the family's fitting variants. Once a player takes any bundle of a family, that family isn't offered to them again; this applies to families of one too (a ritual pair comes once per deck).
+- **Checked:** unit and service tests (parsing, tier-matched variants, once per deck), and 3 drafts on a copy of the dev DB with bundles at 1 in 3: every bundle in its offer's group, no family twice; existing Gauntlets and decks still load.
+
 ## Open questions
 
 1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
@@ -357,3 +364,4 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 - **2026-11-29:** Flag for package on the card rating page (key F, a `package` column in the CSV). Packages and bundles are each a per-Gauntlet setting (New Gauntlet → Opening).
 - **2026-11-30:** Theo finished his first full ratings pass (YGO-48; tier mix bars on the rating page). YGO-49: power-tier offers (one group per offer, Balanced 15 / 45 / 30 / 10, premium guaranteed at picks 10 / 20 / 30 / 40), New Gauntlet defaults to the March 2008 list. Fixed: dropping already-committed ratings failed when the first tier lookup came from a read-only request (deck views returned 500 until the backend restarted).
 - **2026-11-30:** Planned the bundle workshop and bundle variants (section above). Theo: flag review builds bundles; a variant only shows in offers of its tier group; Extra Deck cards are free and go to an Extra Deck; one variant per family per deck.
+- **2026-11-30:** YGO-50: bundle families with variants, offered only in their tier group, once per family per deck.
