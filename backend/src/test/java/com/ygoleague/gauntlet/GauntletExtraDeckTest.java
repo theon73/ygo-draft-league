@@ -65,7 +65,7 @@ class GauntletExtraDeckTest {
         card("Future Card", 11111111L, "effect", "Effect Monster");
         jdbc.update("update card set tcg_date = '2010-01-01' where name = 'Future Card'");
         card("Thousand-Eyes Restrict", 63519819L, "fusion", "Fusion Monster");
-        card("Instant Fusion", 1641882L, "spell", "Spell Card");
+        card("Instant Fusion", 1845204L, "spell", "Spell Card");
         for (int i = 1; i <= 12; i++) card("Monster " + i, 1000 + i, "effect", "Effect Monster");
         for (int i = 1; i <= 6; i++) card("Spell " + i, 2000 + i, "spell", "Spell Card");
         for (int i = 1; i <= 6; i++) card("Trap " + i, 3000 + i, "trap", "Trap Card");
