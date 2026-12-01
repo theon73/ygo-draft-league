@@ -217,12 +217,19 @@ public final class OfferGenerator {
         return keep;
     }
 
-    /** The bundle card that fills the offer itself: the first of the offer's kind (the first card, when offers have no kind). */
+    /**
+     * The bundle card that fills the offer itself: the first of the offer's kind (the first Main Deck
+     * card, when offers have no kind). A null kind is an Extra Deck card, which never fills a pick.
+     */
     public static int leadCard(List<CardKind> bundleKinds, CardKind offerKind) {
-        if (offerKind == null) return 0;
-        int i = bundleKinds.indexOf(offerKind);
-        return Math.max(i, 0);
+        int i = offerKind == null ? -1 : bundleKinds.indexOf(offerKind);
+        if (i >= 0) return i;
+        for (int j = 0; j < bundleKinds.size(); j++) if (bundleKinds.get(j) != null) return j;
+        return 0;
     }
+
+    /** The most Extra Deck cards a deck holds (the Fusion Deck limit of the era; Theo, 2026-11-30). */
+    public static final int EXTRA_DECK_MAX = 15;
 
     // ---- Power-tier offers (YGO-49) -------------------------------------------------------------
 

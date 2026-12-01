@@ -70,7 +70,7 @@ class BundleWorkshopTest {
         var strong = workshop.save("ws", save(null, "Helper / Big", "Fusion Helper", "Big Fusion"), alice);
         assertEquals(GauntletBundles.Source.NEW, weak.source());
         assertEquals(2.5, weak.rating().seed(), "its cards' average");
-        assertEquals(List.of("Big Fusion is an Extra Deck card, which the draft can't offer yet"), strong.problems());
+        assertEquals(List.of(), strong.problems(), "Extra Deck cards come free (YGO-52)");
 
         var view = workshop.view("ws");
         assertEquals(List.of("Helper + Partner", "Helper / Big"), flagged(view, "Fusion Helper").bundles(), "every bundle the card is in");

@@ -989,6 +989,8 @@ export interface GauntletPackageOption {
   tiers: Record<string, number>;
   /** Average tier of its cards; null when none are rated. */
   score: number | null;
+  /** Its Extra Deck cards (YGO-52): free, into the Extra Deck; `cards` are the Main Deck ones. */
+  extraDeck: CatalogCard[];
 }
 
 export type SynergyChipKind = "PARTNER" | "COPY" | "ARCHETYPE" | "TYPE" | "ATTRIBUTE";
@@ -1068,8 +1070,10 @@ export interface GauntletBundleOption {
   tiers: Record<string, number>;
   /** The bundle's own value tier. */
   tier: number;
-  /** Picks it uses: one per card. */
+  /** Picks it uses: one per Main Deck card. */
   picks: number;
+  /** Its Extra Deck cards (YGO-52): free, without a pick; `cards` are the Main Deck ones. */
+  extraDeck: CatalogCard[];
 }
 
 export interface GauntletDeck {
@@ -1083,6 +1087,8 @@ export interface GauntletDeck {
   score: number | null;
   /** The package the deck opened with, if any. */
   packageName: string | null;
+  /** Extra Deck cards (YGO-52), which came free with bundles; not in the score. */
+  extraDeck: { card: CatalogCard; bundle: string; pickNumber: number }[];
 }
 
 export interface GauntletInvitePreview {

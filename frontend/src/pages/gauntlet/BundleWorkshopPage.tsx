@@ -21,7 +21,10 @@ import { TierLegend, tierClass } from "./tiers";
 // them into the bundles YAML to commit.
 
 const KINDS = ["Monster", "Spell", "Trap", "Extra Deck"];
-/** A bundle's size limits (GauntletBundles.MIN_CARDS / MAX_CARDS): each card uses a pick. A starter bundle is exactly 5. */
+/**
+ * A bundle's size limits (GauntletBundles.MIN_CARDS / MAX_CARDS), counting every card. A starter bundle
+ * has exactly 5 Main Deck cards. Extra Deck cards come free (YGO-52): no pick, into the Extra Deck.
+ */
 const MIN_CARDS = 2;
 const MAX_CARDS = 7;
 const STARTER_CARDS = 5;
@@ -339,7 +342,7 @@ function CardPage({ set, card, flagged, bundles, known, names, exclusive, strate
           <section key={l.title} className="workshop-list-section">
             <h3 className="workshop-section">
               {l.title} <span className="muted small">{mine.length}</span>
-              {l.starter && <InfoTip>Exactly {STARTER_CARDS} cards, offered only as one of the 3 choices at the start of a draft, with a strategy so the 3 are different plans.</InfoTip>}
+              {l.starter && <InfoTip>Exactly {STARTER_CARDS} Main Deck cards (Extra Deck cards come free), offered only as one of the 3 choices at the start of a draft, with a strategy so the 3 are different plans.</InfoTip>}
             </h3>
             <div className="workshop-bundles">
               {mine.length === 0 && newOnes.length === 0 && <p className="muted small">{l.none}</p>}
@@ -373,15 +376,18 @@ function freeName(card: string, names: Set<string>): string {
   return `${card} ${n}`;
 }
 
-function problemsOf(d: WorkshopBundleDef, names: Set<string>, original: string | null): string[] {
+const EXTRA_DECK = "Extra Deck";
+
+function problemsOf(d: WorkshopBundleDef, names: Set<string>, original: string | null, known: Map<string, WorkshopCard>): string[] {
   const out: string[] = [];
+  const main = d.cards.filter((n) => known.get(n)?.kind !== EXTRA_DECK).length;
   if (!d.name.trim()) out.push("It needs a name.");
   else if (d.name.trim() !== original && names.has(d.name.trim())) out.push(`There's already a bundle called "${d.name.trim()}".`);
+  if (d.cards.length < MIN_CARDS || d.cards.length > MAX_CARDS) out.push(`It needs ${MIN_CARDS} to ${MAX_CARDS} cards (has ${d.cards.length}).`);
+  if (d.cards.length > 0 && main === 0) out.push("It needs a Main Deck card: Extra Deck cards come free with one.");
   if (d.starter) {
-    if (d.cards.length !== STARTER_CARDS) out.push(`A starter bundle has exactly ${STARTER_CARDS} cards (has ${d.cards.length}).`);
+    if (main !== STARTER_CARDS) out.push(`A starter bundle has exactly ${STARTER_CARDS} Main Deck cards (has ${main}).`);
     if (!d.strategy?.trim()) out.push("A starter bundle needs a strategy.");
-  } else if (d.cards.length < MIN_CARDS || d.cards.length > MAX_CARDS) {
-    out.push(`It needs ${MIN_CARDS} to ${MAX_CARDS} cards (has ${d.cards.length}).`);
   }
   return out;
 }
@@ -411,9 +417,11 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
   // The card-wide "only in bundles" flag isn't part of the bundle's own edits (it changes at once, everywhere).
   const strip = (d: WorkshopBundleDef | null) => (d ? { ...d, exclusive: [] } : null);
   const dirty = JSON.stringify(strip(draft)) !== JSON.stringify(strip(saved));
-  const max = draft.starter ? STARTER_CARDS : MAX_CARDS;
+  const max = MAX_CARDS;
+  const extraCount = draft.cards.filter((n) => cards.get(n)?.kind === EXTRA_DECK).length;
+  const mainCount = draft.cards.length - extraCount;
   const listId = `strategies-${set}`;
-  const problems = problemsOf(draft, names, bundle?.name ?? null);
+  const problems = problemsOf(draft, names, bundle?.name ?? null, cards);
   // A card already in a saved bundle changes everywhere at once; one only in this unsaved bundle is marked when it's saved.
   const isExclusive = (n: string) => exclusive.always.has(n) || exclusive.marked.has(n)
     || (!exclusive.saved.has(n) && draft.exclusive.includes(n));
@@ -493,7 +501,7 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
       <div className="bundle-starter">
         <label className="check small">
           <input type="checkbox" checked={draft.starter} onChange={(e) => setDraft({ ...draft, starter: e.target.checked })} /> Starter bundle only
-          <InfoTip>Offered only as one of the 3 choices at the start of a draft (exactly {STARTER_CARDS} cards), never mid-draft.</InfoTip>
+          <InfoTip>Offered only as one of the 3 choices at the start of a draft (exactly {STARTER_CARDS} Main Deck cards, plus any Extra Deck cards free), never mid-draft.</InfoTip>
         </label>
         {draft.starter && (
           <>
@@ -507,8 +515,9 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
       <CardList cards={draft.cards} known={cards} isExclusive={isExclusive} always={exclusive.always} current={current} onOpenCard={dirty ? undefined : onOpenCard}
                 max={max} onToggleExclusive={toggleExclusive} onChange={(list) => setDraft({ ...draft, cards: list })} />
       <div className="muted small variant-count">
-        {draft.cards.length} of {max} cards
-        {draft.cards.length >= max && (draft.starter ? " (a starter bundle is exactly 5)" : " (the most a bundle holds, since each card uses a pick)")}
+        {draft.starter ? <>{mainCount} of {STARTER_CARDS} Main Deck cards</> : <>{mainCount} Main Deck {mainCount === 1 ? "card" : "cards"} ({mainCount} {mainCount === 1 ? "pick" : "picks"})</>}
+        {extraCount > 0 && <> · {extraCount} Extra Deck, free</>}
+        {draft.cards.length >= max && ` · ${max} cards is the most a bundle holds`}
       </div>
       {draft.cards.length < max && <CardSearch set={set} onPick={(c) => { learn(c); setDraft({ ...draft, cards: [...draft.cards, c.name] }); }} />}
       {bundle && !dirty ? (
@@ -554,7 +563,7 @@ function CardList({ cards, known, isExclusive, always, current, onOpenCard, max,
                 ? <button className="link card-link" onClick={() => onOpenCard(n)} title={`Open ${n}'s page`}><Previewed id={c?.cardId}>{n}</Previewed></button>
                 : <Previewed id={c?.cardId}>{n}</Previewed>}
             </span>
-            <span className="muted small">{c?.kind ?? ""}</span>
+            <span className="muted small">{c?.kind === EXTRA_DECK ? "Extra Deck · free" : c?.kind ?? ""}</span>
             <span className="copies">
               <button className="ghost sm" onClick={() => less(n)} aria-label={`One fewer ${n}`}>−</button>
               <span className="small">×{copies(n)}</span>

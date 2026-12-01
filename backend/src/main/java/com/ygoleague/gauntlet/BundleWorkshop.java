@@ -144,8 +144,8 @@ public class BundleWorkshop {
         GauntletBundles.Family family = new GauntletBundles.Family(name, def.why(), exclusive,
                 List.of(new GauntletBundles.Variant(name, null, cards, List.of())), true, starter, starter ? def.strategy() : null);
         String previous = req.previous() == null || req.previous().isBlank() ? null : req.previous();
-        List<String> problems = new ArrayList<>(family.problems());
         Map<String, CardRatings.RatedCard> pool = pool(set);
+        List<String> problems = new ArrayList<>(family.problems(n -> pool.containsKey(n) && EXTRA_DECK.equals(pool.get(n).kind())));
         cards.stream().distinct().filter(n -> !pool.containsKey(n)).forEach(n -> problems.add("'" + n + "' isn't in the " + set + " pool"));
         cards.stream().distinct().filter(n -> pool.containsKey(n) && pool.get(n).undraftable())
                 .forEach(n -> problems.add(n + " is marked undraftable; clear that on the card rating page first"));
@@ -249,14 +249,16 @@ public class BundleWorkshop {
         return out;
     }
 
-    /** Why the draft can't (or shouldn't) offer a bundle as is: unknown cards, Extra Deck cards, copy limits. */
+    /** The rating kind of Extra Deck cards, which a bundle carries free (YGO-52). */
+    private static final String EXTRA_DECK = "Extra Deck";
+
+    /** Why the draft can't (or shouldn't) offer a bundle as is: unknown cards, copy limits. */
     private static List<String> problems(List<Card> cards, Limits limits) {
         List<String> out = new ArrayList<>();
         Map<String, Long> copies = cards.stream().collect(Collectors.groupingBy(Card::name, LinkedHashMap::new, Collectors.counting()));
         for (Map.Entry<String, Long> e : copies.entrySet()) {
             Card c = cards.stream().filter(x -> x.name().equals(e.getKey())).findFirst().orElseThrow();
             if (c.passcode() == null) out.add(e.getKey() + " isn't in this pool");
-            else if ("Extra Deck".equals(c.kind())) out.add(e.getKey() + " is an Extra Deck card, which the draft can't offer yet");
             int max = limits.max().getOrDefault(e.getKey(), 3);
             if (e.getValue() > max) {
                 out.add(max == 0 ? e.getKey() + " is Forbidden on " + limits.banList()

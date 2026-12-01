@@ -19,4 +19,16 @@ public enum CardKind {
             default -> null;
         };
     }
+
+    /**
+     * Whether a catalog frame type is an Extra Deck card's (fusion, Synchro, Xyz, Link, and their
+     * Pendulum versions). Gauntlet offers them only inside bundles, free, into an Extra Deck (YGO-52).
+     */
+    public static boolean isExtraDeck(String frameType) {
+        if (frameType == null) return false;
+        return switch (frameType.toLowerCase(Locale.ROOT)) {
+            case "fusion", "synchro", "xyz", "link", "fusion_pendulum", "synchro_pendulum", "xyz_pendulum" -> true;
+            default -> false;
+        };
+    }
 }
