@@ -348,30 +348,45 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 - **A card's page:** its art and text, then two lists, **Bundles** (mid-draft) and **Starter bundles**, each bundle edited in place (name, why, "Starter bundle only" with its strategy, cards with copies and "Only in bundles", the tier, problems, Save / Revert / Delete), with a new one at the bottom of each list (named after the card, numbered if taken). Card names in a bundle open that card's page; all names show the card on hover. **Doesn't need a bundle** clears a flagged card's flag.
 - **Starter bundles** (Theo, 2026-11-30): the opening packages (YGO-44) are now bundles marked `starter: true` in the bundles file, moved there from `gauntlet/packages` (that file is gone). A starter bundle is exactly 5 cards with a strategy (picked from those in use, or a new one), offered only as one of the 3 opening choices, never mid-draft; its exclusive cards apply while the opening is on. It has its own tier like any bundle; the opening's "similar strength" matching uses it once rated, its cards' average until then. "Destiny Board" and "Gate Guardian" are also mid-draft bundles, so their starters are named "(starter)".
 - **"Only in bundles" belongs to the card** (Theo, 2026-11-30): ticked wherever the card appears if any bundle marks it (a conflict reads as ticked); changing it updates every bundle holding it at once; new bundles pick it up. Ritual Monsters and Spells, and fusion (and other Extra Deck) monsters, are always only in bundles (locked). In the draft, these cards never come loose while starter or mid-draft bundles are on.
-- **Undraftable** (Theo, 2026-11-30): a card flag on the card rating page (key **U**, also on a workshop card's page): the Gauntlet never offers the card, loose or in a bundle (Flame Ghost: a mediocre fusion nobody would spend picks on). A card a bundle holds can't be marked (the toggle is greyed out; take it out of its bundles first), and an undraftable card can't be added to a bundle. Stored in `gauntlet_card_undraftable` (V38), exported as an `undraftable` column in the ratings CSV; the rating page has an Undraftable tile and an "Only undraftable" filter, the central list. Undraftable flagged cards count as done in the workshop.
+- **Undraftable** (Theo, 2026-11-30): a card flag on the card rating page (key **U**, also on a workshop card's page): the Gauntlet never offers the card, loose or in a bundle (Flame Ghost: a mediocre fusion nobody would spend picks on). A card a bundle holds can't be marked (the toggle is greyed out; take it out of its bundles first), and an undraftable card can't be added to a bundle. Stored in `gauntlet_card_undraftable` (V38), exported as an `undraftable` column in the ratings CSV; the rating page has an Undraftable tile and an "Only undraftable" filter, the central list. Undraftable cards are hidden by default, flagged or not, in the workshop's Cards list and the rating page's queue ("Hide undraftable", ticked; "Only undraftable" still lists them).
 - **Checks:** cards outside the pool, fewer than 2 or more than 7 cards, and taken names block saving; Extra Deck cards, Forbidden cards and copies beyond the set month's official list (March 2008 for `tcg-2008-03`) are warnings. Renaming a bundle keeps its tier.
 - **Storage:** saved bundles are stored (`gauntlet_bundle_draft`, V37) and override the file's bundle of that name at once, in the draft too; a deletion is stored for a bundle the file has. **Export YAML** rewrites the file: edited bundles replaced where they are, deleted ones removed, new ones appended under "Added in the bundle workshop", everything else byte for byte (tested on the committed file). Stored bundles the committed file already matches are dropped at startup; **Revert** drops one by hand. Tiers export from the bundle rating page.
 - **API** (`/api/admin/bundle-workshop`): `GET /`, `GET /{set}`, `GET /{set}/cards?q=`, `PUT /{set}/bundles` (`previous`, `bundle` with `starter`, `strategy`), `DELETE /{set}/bundles?name=`, `POST /{set}/bundles/revert?name=`, `PUT /{set}/ratings` (`bundle`, `tier`, null clears), `GET /{set}/export.yaml`.
 
-## Conditional ratings (planned, not built; Theo, 2026-11-30)
+## Conditional ratings and locked cards (planned, not built; Theo, 2026-11-30)
 
-Some cards get better once the deck holds the cards they need. A card's tier today is fixed, so these sit at filler (or "only in bundles") all draft long, even after their partner is taken.
+Some cards get better once the deck holds the cards they need, and some shouldn't appear at all until then. A card's tier today is fixed, so these sit at filler all draft long: everyone sees Gladiator Beast support whether or not they have a Gladiator Beast, and Thousand Knives stays filler after Dark Magician is taken. One feature covers both: a card has a **starting state** and at most one **unlock rule** that moves it to a better state once the in-progress deck meets a condition.
 
 - **Examples (Theo):**
+  - Defensive Tactics (and the other Gladiator Beast support) shouldn't appear until the deck has Gladiator Beasts.
   - Contract with Exodia is worth more copies once the Exodia Necross bundle is taken.
   - The Legendary Ocean once Levia-Dragon - Daedalus is drafted.
   - Thousand Knives (filler) once a Dark Magician is drafted.
-  - A Gladiator Beast support spell once Gladiator Beasts are drafted.
-- **The idea:** hand-made rules (no inferred links), each naming a card, what unlocks it and what it becomes: "Thousand Knives is tier 3 once the deck holds Dark Magician".
-  - **Unlocked by:** a card, any of several cards, a bundle family (any variant), or an opening package; later perhaps "at least N cards of an archetype" (Gladiator Beasts).
-  - **Becomes:** a tier, which moves it into another tier group for offers. A card that's "only in bundles" can also start coming loose once unlocked (Contract with Exodia after Necross).
-- **Where it fits:** offers already choose a tier group first, so a card whose tier depends on the deck just joins its new group for that player. This is the curated version of the experimental synergy weighting, in line with "hand-picked packages beat inferred links" (Arena section).
-- **Storage, likely:** its own file per set (`gauntlet/conditional-ratings/<set>.yaml`), edited in the workshop like bundles (a "Unlocks" section on a card), stored and exported the same way.
-- **Decided (Theo, 2026-11-30):**
-  1. **Deck score:** during the draft, a pick counts at its tier when it was taken. When the draft ends, the score is worked out again from the whole deck, so a card whose prerequisite came later (Thousand Knives taken before Dark Magician) counts at its upgraded tier.
-  2. **An unlocked card is fully part of its new tier** for that player: offered in that tier group's offers at that group's odds, and shown with the new tier's label and border colour.
-  3. **No stacking:** one rule per card for now.
-  4. **No downgrades** for now.
+- **Starting states:**
+
+  | State | Appears | An unlock rule can |
+  |---|---|---|
+  | Undraftable | never, not even in bundles | nothing (it stays absolute) |
+  | **Locked** (new) | not at all until unlocked | let it appear, at its rating or a tier the rule names |
+  | Only in bundles | inside its bundles | let it also appear on its own (Contract with Exodia) |
+  | Tier 1–6 | normally | raise its tier (Thousand Knives 1 → 3) |
+
+  - **Locked is its own label, not "only in bundles"** (Theo): a 7-card bundle should be filled with the robust cards (the monsters), not support like Defensive Tactics, so a locked card needs no bundle. A locked card's rating means what it's worth in a deck that can use it; that's the tier it unlocks to unless the rule names one.
+- **Conditions** (one rule per card; a rule may list several options, any of which unlocks it):
+  - **A card:** any one of a list (Dark Magician → Thousand Knives; Levia-Dragon - Daedalus → The Legendary Ocean).
+  - **A bundle taken** (Exodia Necross → Contract with Exodia).
+  - **At least N monsters of an archetype**, default **N = 2**, copies counting (3 Bestiari = 3). Only **monsters whose name contains the archetype name** count: the catalog's `archetype` tag also covers the support (Defensive Tactics, Disarm and Test Tiger are all tagged Gladiator Beast), so counting tagged cards would let support unlock more support.
+  - **Later:** at least N monsters of a Type or Attribute (Zombie support; The Legendary Ocean has no archetype tag).
+  - Conditions only ever become true as a deck grows, so a card never re-locks, and the unlocked state is derived from earlier picks, so offers still replay exactly with nothing new stored.
+- **In offers:** an unlocked card joins its tier group for that player at that group's odds, with that tier's label and colour, but **at most one unlocked card per offer** (Theo), so a player who isn't pivoting into an archetype isn't crowded out. Measured on the March 2008 ratings: strong traps are only 35 cards, and 6 unlocked Gladiator Beast traps would show up in about 4 in 10 strong trap offers without the cap. Locking also takes about 25 Gladiator Beast cards out of everyone's filler.
+- **What players see:**
+  - On an offered card that would unlock something, a chip or ⓘ says so ("Unlocks Defensive Tactics, Disarm and 7 more").
+  - Locked requirements in an archetype are shown only once the player has at least one of its monsters ("1 more Gladiator Beast unlocks 9 support cards").
+  - An unlocked card's chip says what unlocked it.
+- **Deck score:** during the draft, a pick counts at its tier when it was taken. When the draft ends, the score is worked out again from the whole deck, so a card whose prerequisite came later (Thousand Knives before Dark Magician) counts at its upgraded tier.
+- **Authoring:** a workshop queue of **suggested rules** (cards whose text names an archetype or another card, from the synergy index, e.g. "Defensive Tactics: lock until 2 Gladiator Beasts?") to accept, edit or dismiss, plus adding any card by hand. Rules are edited on the card's page. Stored and exported like bundles (likely `gauntlet/unlocks/<set>.yaml`, a stored-draft table overriding it until committed).
+- **Decided (Theo, 2026-11-30):** tier when taken, rescored at the end; an unlocked card is fully in its new tier (offers, odds, label, colour), except at most one unlocked card per offer; one rule per card; no downgrades; Locked is a separate label; monsters only with copies counting, default 2; locked requirements shown once the player has one of the archetype; conditional ratings and locked cards ship together.
+- **Also decided (Theo, 2026-11-30):** a locked card can be in a bundle (the bundle offers it regardless of the lock); the rating page gets a Locked toggle on key **L**, like U for Undraftable.
 
 ## Open questions
 
@@ -406,6 +421,7 @@ Some cards get better once the deck holds the cards they need. A card's tier tod
 - **2026-11-30:** YGO-51: the bundle workshop (flagged queue, family and variant editor, ratings, YAML export). Cards in opening packages count as covered.
 - **2026-11-30:** Theo: cards that get better once their prerequisites are drafted (Contract with Exodia after Exodia Necross, The Legendary Ocean after Daedalus, Thousand Knives after Dark Magician, Gladiator Beast support). Planned as conditional ratings (section above), not built.
 - **2026-11-30:** Conditional ratings decided: tier when taken during the draft, rescored from the whole deck at the end; an unlocked card is fully in its new tier (offers, odds, label, colour); one rule per card; no downgrades.
+- **2026-11-30:** Locked cards (Theo: Gladiator Beast support shouldn't appear without Gladiator Beasts) folded into conditional ratings as one feature: a separate Locked label, unlocked by a card, a bundle or N archetype monsters (default 2, monsters by name, copies counting); at most one unlocked card per offer; requirements shown once a player has one of the archetype; a suggestion queue in the workshop.
 - **2026-11-30:** Theo dropped families from the workshop: bundles stand alone, a card's page lists every bundle it's in. Saved grouped bundles split, keeping names and tiers. Draft: each bundle once per deck; copies past the limit are left out of an offered bundle.
 - **2026-11-30:** The workshop is cards only (no bundle list); opening packages became starter bundles (exactly 5 cards, a strategy, their own tier) in the bundles file, edited on the same card pages.
 - **2026-11-30:** "Only in bundles" made a card-wide flag; fusions always only in bundles; an Undraftable card flag (key U) that keeps a card out of the Gauntlet entirely, not allowed on cards in bundles.

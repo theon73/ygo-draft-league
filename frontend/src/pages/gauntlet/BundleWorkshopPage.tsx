@@ -51,6 +51,8 @@ export default function BundleWorkshopPage() {
   const [kinds, setKinds] = useState<string[]>([]);
   const [onlyTodo, setOnlyTodo] = useState(true);
   const [onlyFlagged, setOnlyFlagged] = useState(true);
+  // Undraftable cards are decided: hidden unless asked for, flagged or not.
+  const [hideUndraftable, setHideUndraftable] = useState(true);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<"cards" | "starters">("cards");
   const newStarter = useRef(1);
@@ -91,10 +93,10 @@ export default function BundleWorkshopPage() {
 
   const cardList: WorkshopCard[] = useMemo(() => {
     const from = onlyFlagged ? (data?.flagged ?? []).map(flaggedToCard) : found;
-    return from.filter((c) => (kinds.length === 0 || kinds.includes(c.kind ?? "")) && (!onlyTodo || !done(c))
+    return from.filter((c) => (kinds.length === 0 || kinds.includes(c.kind ?? "")) && (!onlyTodo || !done(c)) && (!hideUndraftable || !c.undraftable)
       && (!q || c.name.toLowerCase().includes(q)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, found, onlyFlagged, kinds, onlyTodo, q, holders]);
+  }, [data, found, onlyFlagged, kinds, onlyTodo, hideUndraftable, q, holders]);
 
   if (!session) return <Loading />;
   if (!user?.admin) return <section><h1>Bundle workshop</h1><p>Only site admins can edit bundles.</p></section>;
@@ -216,6 +218,7 @@ export default function BundleWorkshopPage() {
               <ChipGroup label="Kind" options={KINDS.map((k) => ({ value: k, label: k }))} selected={kinds} onChange={setKinds} />
               <label className="check small"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only flagged cards</label>
               <label className="check small"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} /> Only cards in no bundle</label>
+              <label className="check small"><input type="checkbox" checked={hideUndraftable} onChange={(e) => setHideUndraftable(e.target.checked)} /> Hide undraftable cards</label>
               <ul className="workshop-list">
                 {cardList.map((c) => {
                   const n = holders.get(c.name)?.length ?? 0;

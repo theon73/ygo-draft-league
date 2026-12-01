@@ -174,6 +174,8 @@ export default function RatingsPage() {
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(true);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [onlyUndraftable, setOnlyUndraftable] = useState(false);
+  // Undraftable cards are decided: out of the queue by default (unless you ask for only them).
+  const [hideUndraftable, setHideUndraftable] = useState(true);
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
 
@@ -182,9 +184,9 @@ export default function RatingsPage() {
     keyOf: (c) => String(c.passcode),
     nameOf: (c) => c.name,
     matches: (c) => (kinds.length === 0 || kinds.includes(c.kind)) && (tiers.length === 0 || tiers.includes(String(c.tier)))
-      && (!onlyUnreviewed || !c.reviewed) && (!onlyFlagged || c.flagged) && (!onlyUndraftable || c.undraftable)
+      && (!onlyUnreviewed || !c.reviewed) && (!onlyFlagged || c.flagged) && (onlyUndraftable ? c.undraftable : !hideUndraftable || !c.undraftable)
       && (!q || c.name.toLowerCase().includes(q)),
-    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, q]),
+    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, hideUndraftable, q]),
     save: (c, tier) => apiPut<RatedCard>(`${base}/cards/${c.passcode}`, { tier }),
     remove: (c) => apiDelete(`${base}/cards/${c.passcode}`),
     cleared: (c) => ({ ...c, tier: c.fileTier, reviewed: c.fileReviewed, ratedBy: null, ratedAt: null }),
@@ -275,6 +277,7 @@ export default function RatingsPage() {
                    <div className="ratings-filter-row">
                      <label><input type="checkbox" checked={onlyUnreviewed} onChange={(e) => setOnlyUnreviewed(e.target.checked)} /> Only cards not reviewed yet</label>
                      <label><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only flagged for package</label>
+                     <label><input type="checkbox" checked={hideUndraftable} disabled={onlyUndraftable} onChange={(e) => setHideUndraftable(e.target.checked)} /> Hide undraftable</label>
                      <label><input type="checkbox" checked={onlyUndraftable} onChange={(e) => setOnlyUndraftable(e.target.checked)} /> Only undraftable</label>
                      <input type="search" placeholder="Card name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by card name" />
                    </div>
