@@ -1,4 +1,5 @@
 import BundleWorkshopPage from "./pages/gauntlet/BundleWorkshopPage";
+import CardReviewPage from "./pages/gauntlet/CardReviewPage";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
 import Placeholder from "./pages/Placeholder";
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="/gauntlets/ratings/:set" element={<RatingsPage />} />
           <Route path="/gauntlets/ratings/bundles/:set" element={<BundleRatingsPage />} />
           <Route path="/gauntlets/ratings/workshop/:set" element={<BundleWorkshopPage />} />
+          <Route path="/gauntlets/ratings/review/:set" element={<CardReviewPage />} />
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />

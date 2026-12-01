@@ -423,6 +423,18 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **Decided (Theo):** a cards condition stays "any one card" (no "at least N of these cards").
 - **Smoke test (copy of the dev DB):** existing Gauntlets, decks, workshop and rating pages load; with Defensive Tactics locked behind 2 Gladiator Beasts and Thousand Knives → tier 3 behind Dark Magician, a draft showed the "Unlocks" chips, the progress line after one Gladiator Beast, and Thousand Knives at tier 3 "Unlocked by Dark Magician".
 
+## Card review: built (YGO-55, 2026-12-01)
+
+Theo: walk the whole pool once, like the rating page, and get every card addressed, rather than working bundle-first in the workshop. Decided: queue grouped by related cards, every card in scope, a Done button (Done is only ever set by hand).
+
+- **Where:** Gauntlet → Card ratings → Card review, `/gauntlets/ratings/review/<set>`. One card at a time: art and text, tier (1–6), Only in bundles (B), Lock (L), Undraftable (U), Flag (F), then its unlock rule and every bundle it's in, edited in place with the workshop's editors. **Done, next** (Enter) marks it done and moves on; ← → go back and skip.
+- **Done** is a card mark like Locked (`gauntlet_card_done`, V41; `done` column in the ratings CSV), separate from `reviewed` (the tier review Theo already finished). Filters: not done (default), kind, card or group name, with a suggested rule, flagged.
+- **Order** (`ReviewOrder`, pure): each card joins one archetype (catalog tag, else the first archetype its text names); cards that name each other or share a mid-draft bundle join each other; two archetypes never merge (bridging cards such as Toon Summoned Skull, tagged Archfiend, chained families into a group of 315). Hub cards link nothing: in 3+ mid-draft bundles (Polymerization, Toon World, Dark Magician) or named by more than 8 cards. Starter bundles don't link (a plan's cards aren't related). Groups first by label, monsters first within one; lone cards after, in file order. On the March 2008 pool: 153 groups holding 1,020 cards (largest Elemental HERO 85, Archfiend 33; Dark Magician 25 with its support; Exodia 7 = the pieces, Necross and Contract), then 1,695 lone cards.
+- **The current card's group** is shown above it, with each card's tier and a ✓ when done; names jump to that card.
+- **Export changes** downloads one zip with the ratings CSV, bundles YAML and unlocks YAML at their paths under `backend/src/main/resources`.
+- **Guide (Theo, 2026-12-01):** the Card ratings home page has "How to rate a pool" on the left (which tool for what, the order of work, things to keep in mind), the sets on the right.
+- **Offer odds panel** on the card rating page: per kind and tier, how many cards can come loose and one card's chance per offer of its kind and per 40-card draft, under the default power tiers; it updates as you rate. Approximate (`offerOdds.ts`): ignores bundles, the opening package, synergy weighting and unlocked cards. On the March 2008 ratings it shows tier 4 as the outlier (5 Elite monsters at about 73% a draft each; 1 Elite trap at 81%) and every tier above 3 as more frequent per card than tier 3.
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.

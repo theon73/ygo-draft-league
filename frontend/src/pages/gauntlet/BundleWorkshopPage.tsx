@@ -30,7 +30,7 @@ const MAX_CARDS = 7;
 const STARTER_CARDS = 5;
 
 /** A card name that shows the card on hover (or tap), like the card pool; plain text when the catalog lacks it. */
-function Previewed({ id, children }: { id: number | null | undefined; children: string }) {
+export function Previewed({ id, children }: { id: number | null | undefined; children: string }) {
   return id ? <CardPreview cardId={id}>{children}</CardPreview> : <>{children}</>;
 }
 
@@ -38,7 +38,7 @@ function Previewed({ id, children }: { id: number | null | undefined; children: 
  * The card-wide "only in bundles" flag: cards marked by any bundle, cards always marked (rituals), cards
  * in a saved bundle (whose flag changes at once, everywhere), and how to change it.
  */
-type Exclusive = { marked: Set<string>; always: Set<string>; saved: Set<string>; set: (card: string, on: boolean) => Promise<void> };
+export type Exclusive = { marked: Set<string>; always: Set<string>; saved: Set<string>; set: (card: string, on: boolean) => Promise<void> };
 
 /** What's open on the right: a card's page (any card in the pool, by name), or nothing. */
 type Focus = { card: string } | { starter: string | null; id?: number } | null;
@@ -364,17 +364,8 @@ function CardPage({ set, card, flagged, bundles, known, names, exclusive, strate
   onUndraftable: (c: WorkshopCard, on: boolean) => void; onLocked: (c: WorkshopCard, on: boolean) => void;
   rule: WorkshopRule | null; suggestion: WorkshopSuggestion | null;
 }) {
-  // New bundles being written on this page (not saved yet), by a local id, and whether each starts as a starter bundle.
-  const [drafts, setDrafts] = useState<{ id: number; starter: boolean }[]>([]);
-  const nextId = useRef(1);
-  const addDraft = (starter: boolean) => setDrafts((d) => [...d, { id: nextId.current++, starter }]);
-  const dropDraft = (id: number) => setDrafts((d) => d.filter((x) => x.id !== id));
-  // The ones you've changed first.
-  const changedFirst = (list: WorkshopBundle[]) => [...list.filter((b) => b.source !== "FILE"), ...list.filter((b) => b.source === "FILE")];
-  const lists = [
-    { starter: false, title: "Bundles", none: "In no bundle yet.", add: "New bundle with this card" },
-    { starter: true, title: "Starter bundles", none: "In no starter bundle.", add: "New starter bundle with this card" },
-  ];
+  const drafts = useBundleDrafts();
+  const addDraft = drafts.add;
   return (
     <>
       <div className="panel workshop-card">
@@ -408,6 +399,42 @@ function CardPage({ set, card, flagged, bundles, known, names, exclusive, strate
           </div>
         </div>
       </div>
+      <CardDecisions set={set} card={card} bundles={bundles} known={known} names={names} exclusive={exclusive} strategies={strategies}
+                     onOpenCard={onOpenCard} onChanged={onChanged} rule={rule} suggestion={suggestion} drafts={drafts} />
+    </>
+  );
+}
+
+/** New bundles being written on a card's page (not saved yet), by a local id, and whether each starts as a starter bundle. */
+export function useBundleDrafts() {
+  const [list, setList] = useState<{ id: number; starter: boolean }[]>([]);
+  const nextId = useRef(1);
+  return {
+    list,
+    add: (starter: boolean) => setList((d) => [...d, { id: nextId.current++, starter }]),
+    drop: (id: number) => setList((d) => d.filter((x) => x.id !== id)),
+  };
+}
+
+/**
+ * Everything decided about a card below its own panel (shared with the card review page, YGO-55): its
+ * unlock rule, then every bundle it's in, each editable in place, in two lists (mid-draft and starter),
+ * each with a new one at the bottom.
+ */
+export function CardDecisions({ set, card, bundles, known, names, exclusive, strategies, onOpenCard, onChanged, rule, suggestion, drafts }: {
+  set: string; card: WorkshopCard; bundles: WorkshopBundle[]; known: Map<string, WorkshopCard>; names: Set<string>; exclusive: Exclusive;
+  strategies: string[]; onOpenCard: (name: string) => void; onChanged: () => void; rule: WorkshopRule | null; suggestion: WorkshopSuggestion | null;
+  drafts: ReturnType<typeof useBundleDrafts>;
+}) {
+  const addDraft = drafts.add, dropDraft = drafts.drop;
+  // The ones you've changed first.
+  const changedFirst = (list: WorkshopBundle[]) => [...list.filter((b) => b.source !== "FILE"), ...list.filter((b) => b.source === "FILE")];
+  const lists = [
+    { starter: false, title: "Bundles", none: "In no bundle yet.", add: "New bundle with this card" },
+    { starter: true, title: "Starter bundles", none: "In no starter bundle.", add: "New starter bundle with this card" },
+  ];
+  return (
+    <>
       {card.kind !== EXTRA_DECK && !card.undraftable && (
         <UnlockSection key={JSON.stringify(rule)} set={set} card={card} rule={rule} suggestion={suggestion}
                        onlyInBundles={exclusive.marked.has(card.name) || exclusive.always.has(card.name)} known={known}
@@ -415,7 +442,7 @@ function CardPage({ set, card, flagged, bundles, known, names, exclusive, strate
       )}
       {lists.map((l) => {
         const mine = changedFirst(bundles.filter((b) => b.starter === l.starter));
-        const newOnes = drafts.filter((d) => d.starter === l.starter);
+        const newOnes = drafts.list.filter((d) => d.starter === l.starter);
         return (
           <section key={l.title} className="workshop-list-section">
             <h3 className="workshop-section">

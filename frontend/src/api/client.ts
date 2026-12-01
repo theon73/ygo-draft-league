@@ -1135,6 +1135,7 @@ export interface RatingSetSummary {
   flagged: number; // flagged for package (YGO-47)
   undraftable: number; // marked undraftable (YGO-51)
   locked: number; // locked until an unlock rule is met (YGO-54)
+  done: number; // marked done on the card review page (YGO-55)
 }
 
 export interface RatedCard {
@@ -1159,13 +1160,21 @@ export interface RatedCard {
   /** Locked (YGO-54): not offered on its own until an unlock rule is met; bundles still offer it. */
   locked: boolean;
   fileLocked: boolean;
+  /** Done (YGO-55): every decision about the card made, on the card review page. */
+  done: boolean;
+  fileDone: boolean;
 }
+
+/** A card's place in the card review queue (YGO-55): related cards together; group null when it's linked to nothing. */
+export interface ReviewQueueCard { passcode: number; cardId: number | null; group: string | null; groupSize: number }
 
 export interface RatingSetView {
   name: string;
   cards: RatedCard[];
   /** Names of the cards a bundle holds: they can't be marked undraftable. */
   bundled: string[];
+  /** Names of the cards only ever offered inside bundles (rituals, Extra Deck, marked ones): not in the loose pool. */
+  onlyInBundles: string[];
 }
 
 export interface BundleRatingSetSummary {
