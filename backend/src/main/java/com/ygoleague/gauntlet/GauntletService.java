@@ -507,7 +507,7 @@ public class GauntletService {
         OfferGenerator.Synergy links = OfferGenerator.Synergy.NONE;
         if (g.settings.synergy() && !drafted.isEmpty()) {
             SynergyIndex index = synergy.get();
-            links = new OfferGenerator.Synergy(index.due(history, g.format.tcgCutoff()), index.boosted(drafted), g.settings.synergyWeight());
+            links = new OfferGenerator.Synergy(index.due(history, g.format.tcgCutoff()), index.boosted(drafted, g.settings.synergyAttributes()), g.settings.synergyWeight());
         }
         Map<Long, Integer> limits = Map.of();   // no ban list (YGO-53): up to 3 of every card
         // Power-tier offers (YGO-49): all of the offer's cards, and its bundle (YGO-50), come from one tier group.
@@ -744,7 +744,7 @@ public class GauntletService {
         if (!drafted.isEmpty()) {
             SynergyIndex index = synergy.get();
             for (long id : cardIds) {
-                List<SynergyIndex.Chip> c = index.chips(id, drafted);
+                List<SynergyIndex.Chip> c = index.chips(id, drafted, g.settings.synergyAttributes());
                 if (!c.isEmpty()) chips.put(id, c);
             }
         }

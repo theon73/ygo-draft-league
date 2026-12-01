@@ -69,7 +69,7 @@ export default function NewGauntletPage() {
   const [packages, setPackages] = useState(true);
   const [bundles, setBundles] = useState(true);
   const [bundleOdds, setBundleOdds] = useState(8);
-  const [synergy, setSynergy] = useState(false);   // experimental; packages will replace most of it
+  const [synergy, setSynergy] = useState(true);   // on by default since YGO-59 (archetype, named-card and Type links)
   const [weight, setWeight] = useState(3);
   const [tierPreset, setTierPreset] = useState("balanced");
   const [customOdds, setCustomOdds] = useState<Odds>(TIER_PRESETS.balanced.odds!);
@@ -122,7 +122,7 @@ export default function NewGauntletPage() {
     setError(null);
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff,
-      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }),
+      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), synergyAttributes: false, ...(balanced && { proportions: props }),
         tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null },
     };
     try {
@@ -285,11 +285,11 @@ export default function NewGauntletPage() {
         </fieldset>
 
         <fieldset>
-          <legend>Card synergy <span className="pill">Experimental</span> <InfoTip>
-            Cards that go together come up more often. Take a card that names another (a Ritual Spell and its monster, Exodia's
-            pieces) or itself (Thunder Dragon), and that card is guaranteed a place in a later offer of its kind. Cards tied to what
-            you've drafted by archetype, Type or Attribute (Gravekeeper's, Insect support, WATER) are more likely. Offered cards
-            show why they fit either way.
+          <legend>Card synergy <InfoTip>
+            Cards that go together come up more often. Take a card that names another, or itself (Thunder Dragon), and that card is
+            guaranteed a place in a later offer of its kind. Cards tied to what you've drafted by archetype or Type (Gravekeeper's,
+            Insect support) are more likely. Offered cards show why they fit. Attributes don't count: nearly every monster shares
+            one with something you've drafted.
           </InfoTip></legend>
           <label className="check">
             <input type="checkbox" checked={synergy} onChange={(e) => setSynergy(e.target.checked)} />

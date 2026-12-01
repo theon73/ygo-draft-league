@@ -175,6 +175,14 @@ public final class SynergyIndex {
      * they share a drafted monster's Type (that would make offers samey), only when one mentions it.
      */
     public Set<Long> boosted(Collection<Long> drafted) {
+        return boosted(drafted, true);
+    }
+
+    /**
+     * The cards made more likely by what's drafted; with {@code attributes} false, Attribute links
+     * don't count (YGO-59: by mid-draft they marked about half the monsters).
+     */
+    public Set<Long> boosted(Collection<Long> drafted, boolean attributes) {
         Set<String> archetypes = new HashSet<>(), typesWanted = new HashSet<>(), typesHeld = new HashSet<>(),
                 attrsWanted = new HashSet<>(), attrsHeld = new HashSet<>();
         Set<Long> out = new HashSet<>();
@@ -184,7 +192,7 @@ public final class SynergyIndex {
             if (c.archetype() != null) archetypes.add(c.archetype());
             archetypes.addAll(quotedArchetypes.getOrDefault(d, Set.of()));
             typesWanted.addAll(types.getOrDefault(d, Set.of()));
-            attrsWanted.addAll(attributes.getOrDefault(d, Set.of()));
+            attrsWanted.addAll(this.attributes.getOrDefault(d, Set.of()));
             if (c.monster() && c.race() != null) typesHeld.add(c.race());
             if (c.monster() && c.attribute() != null) attrsHeld.add(c.attribute());
             out.addAll(namedBy.getOrDefault(d, Set.of()));   // broad reverse partners
@@ -193,15 +201,20 @@ public final class SynergyIndex {
             if (c.archetype() != null && archetypes.contains(c.archetype())) out.add(c.id());
             if (quotedArchetypes.getOrDefault(c.id(), Set.of()).stream().anyMatch(archetypes::contains)) out.add(c.id());
             if (c.monster() && c.race() != null && typesWanted.contains(c.race())) out.add(c.id());
-            if (c.monster() && c.attribute() != null && attrsWanted.contains(c.attribute())) out.add(c.id());
+            if (attributes && c.monster() && c.attribute() != null && attrsWanted.contains(c.attribute())) out.add(c.id());
             if (types.getOrDefault(c.id(), Set.of()).stream().anyMatch(typesHeld::contains)) out.add(c.id());
-            if (attributes.getOrDefault(c.id(), Set.of()).stream().anyMatch(attrsHeld::contains)) out.add(c.id());
+            if (attributes && this.attributes.getOrDefault(c.id(), Set.of()).stream().anyMatch(attrsHeld::contains)) out.add(c.id());
         }
         return out;
     }
 
     /** Why {@code cardId} fits the drafted cards, most specific first (empty when it doesn't). */
     public List<Chip> chips(long cardId, Collection<Long> drafted) {
+        return chips(cardId, drafted, true);
+    }
+
+    /** As {@link #chips(long, Collection)}; with {@code attributes} false, no Attribute chips (YGO-59). */
+    public List<Chip> chips(long cardId, Collection<Long> drafted, boolean attributes) {
         CardInfo card = cards.get(cardId);
         if (card == null || drafted.isEmpty()) return List.of();
         List<Chip> out = new ArrayList<>();
@@ -236,12 +249,13 @@ public final class SynergyIndex {
                     .map(d -> cards.get(d).name()).toList();
             if (!fans.isEmpty()) out.add(new Chip(ChipKind.TYPE, card.race(), "Supported by your " + String.join(", ", fans) + "."));
         }
-        for (String a : attributes.getOrDefault(cardId, Set.of())) {
+        if (!attributes) return out;
+        for (String a : this.attributes.getOrDefault(cardId, Set.of())) {
             long n = held.stream().map(cards::get).filter(c -> c != null && c.monster() && a.equals(c.attribute())).count();
             if (n > 0) out.add(new Chip(ChipKind.ATTRIBUTE, a + " support", "Supports " + a + " monsters; you have " + n + "."));
         }
         if (card.monster() && card.attribute() != null) {
-            List<String> fans = held.stream().filter(d -> attributes.getOrDefault(d, Set.of()).contains(card.attribute()))
+            List<String> fans = held.stream().filter(d -> this.attributes.getOrDefault(d, Set.of()).contains(card.attribute()))
                     .map(d -> cards.get(d).name()).toList();
             if (!fans.isEmpty()) out.add(new Chip(ChipKind.ATTRIBUTE, card.attribute(), "Supported by your " + String.join(", ", fans) + "."));
         }

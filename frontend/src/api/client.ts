@@ -974,6 +974,8 @@ export interface GauntletSettings {
   picksPublic: boolean;
   /** Card synergy: partners and copies come back as follow-ups, related cards are likelier. */
   synergy: boolean;
+  /** Whether Attribute links count for synergy (YGO-59: false for new Gauntlets; true on older ones). */
+  synergyAttributes?: boolean;
   /** How many times as likely a related card is (1 to 10). */
   synergyWeight: number;
   /** Start with a package: the first pick is a choice of 3 packages of 5 cards. */
