@@ -1,0 +1,13 @@
+# Bundles with Extra Deck cards (YGO-52), over GauntletExtraDeckTest's cards.
+bundles:
+  - name: "Instant Fusion"
+    why: "Instant Fusion and its target."
+    cards: ["Instant Fusion", "Thousand-Eyes Restrict"]
+  - name: "Only fusions"
+    why: "No Main Deck card: never offered."
+    cards: ["Thousand-Eyes Restrict", "Thousand-Eyes Restrict"]
+  - name: "Fusion start"
+    starter: true
+    strategy: "Fusion"
+    why: "Five Main Deck cards and a free fusion."
+    cards: ["Instant Fusion", "Monster 1", "Monster 2", "Monster 3", "Spell 1", "Thousand-Eyes Restrict"]

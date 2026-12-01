@@ -1,7 +1,6 @@
 package com.ygoleague.gauntlet;
 
 import com.ygoleague.auth.CurrentUser;
-import com.ygoleague.banlist.BanStatus;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -12,8 +11,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,8 +25,8 @@ import org.springframework.web.server.ResponseStatusException;
  * file; tiers by {@link BundleRatings}, as on the bundle rating page.
  *
  * <p>A set here is a bundles file and the ratings file of the same name ({@code tcg-2008-03}), which
- * lists every card in the pool: card search, kinds and tiers come from it. Copy limits come from the
- * official ban list of the set's month, when there is one.
+ * lists every card in the pool: card search, kinds and tiers come from it. There are no ban-list copy
+ * limits (YGO-53): a bundle holds at most 3 of a card.
  */
 @Service
 public class BundleWorkshop {
@@ -80,7 +77,6 @@ public class BundleWorkshop {
     /** Saving a bundle: {@code previous} is its name before (null for a new one), so a rename replaces it and keeps its tier. */
     public record SaveRequest(String previous, BundleDef bundle) {}
 
-    private static final Pattern MONTHLY_SET = Pattern.compile("tcg-(\\d{4})-(\\d{2})");
 
     private final GauntletBundles bundles;
     private final BundleRatings bundleRatings;
@@ -144,8 +140,8 @@ public class BundleWorkshop {
         GauntletBundles.Family family = new GauntletBundles.Family(name, def.why(), exclusive,
                 List.of(new GauntletBundles.Variant(name, null, cards, List.of())), true, starter, starter ? def.strategy() : null);
         String previous = req.previous() == null || req.previous().isBlank() ? null : req.previous();
-        List<String> problems = new ArrayList<>(family.problems());
         Map<String, CardRatings.RatedCard> pool = pool(set);
+        List<String> problems = new ArrayList<>(family.problems(n -> pool.containsKey(n) && EXTRA_DECK.equals(pool.get(n).kind())));
         cards.stream().distinct().filter(n -> !pool.containsKey(n)).forEach(n -> problems.add("'" + n + "' isn't in the " + set + " pool"));
         cards.stream().distinct().filter(n -> pool.containsKey(n) && pool.get(n).undraftable())
                 .forEach(n -> problems.add(n + " is marked undraftable; clear that on the card rating page first"));
@@ -249,42 +245,31 @@ public class BundleWorkshop {
         return out;
     }
 
-    /** Why the draft can't (or shouldn't) offer a bundle as is: unknown cards, Extra Deck cards, copy limits. */
+    /** The rating kind of Extra Deck cards, which a bundle carries free (YGO-52). */
+    private static final String EXTRA_DECK = "Extra Deck";
+
+    /** Why the draft can't (or shouldn't) offer a bundle as is: unknown cards, copy limits. */
     private static List<String> problems(List<Card> cards, Limits limits) {
         List<String> out = new ArrayList<>();
         Map<String, Long> copies = cards.stream().collect(Collectors.groupingBy(Card::name, LinkedHashMap::new, Collectors.counting()));
         for (Map.Entry<String, Long> e : copies.entrySet()) {
             Card c = cards.stream().filter(x -> x.name().equals(e.getKey())).findFirst().orElseThrow();
             if (c.passcode() == null) out.add(e.getKey() + " isn't in this pool");
-            else if ("Extra Deck".equals(c.kind())) out.add(e.getKey() + " is an Extra Deck card, which the draft can't offer yet");
             int max = limits.max().getOrDefault(e.getKey(), 3);
             if (e.getValue() > max) {
-                out.add(max == 0 ? e.getKey() + " is Forbidden on " + limits.banList()
-                        : e.getValue() + " copies of " + e.getKey() + "; " + limits.banList() + " allows " + max);
+                out.add(e.getValue() + " copies of " + e.getKey() + "; a deck holds at most " + max);
             }
         }
         return out;
     }
 
-    private record Limits(String banList, Map<String, Integer> max) {}
+    /** Copy limits: none from a ban list since YGO-53 (Gauntlet has none), so 3 of every card. */
+    private record Limits(String banList, Map<String, Integer> max) {
+        static final Limits NONE = new Limits("no ban list (up to 3 of any card)", Map.of());
+    }
 
-    /** The copy limits of the official list from the set's month ({@code tcg-2008-03}: March 2008), if there is one. */
     private Limits limits(String set) {
-        Matcher m = MONTHLY_SET.matcher(set);
-        if (!m.matches()) return new Limits("no ban list", Map.of());
-        String keyPrefix = "tcg/" + m.group(1) + "-" + m.group(2) + "-";
-        record BanList(long revision, String name) {}
-        var list = jdbc.sql("""
-                        select r.id, l.name from ban_list l join ban_list_revision r on r.ban_list_id = l.id
-                        where l.official_key like :k order by l.official_key, r.revision desc limit 1""")
-                .param("k", keyPrefix + "%").query((rs, n) -> new BanList(rs.getLong(1), rs.getString(2))).optional();
-        if (list.isEmpty()) return new Limits("no ban list", Map.of());
-        Map<String, Integer> max = new HashMap<>();
-        jdbc.sql("select c.name, e.status from ban_list_entry e join card c on c.id = e.card_id where e.revision_id = :r")
-                .param("r", list.get().revision())
-                .query((rs, n) -> Map.entry(rs.getString(1), BanStatus.valueOf(rs.getString(2)).maxCopies()))
-                .list().forEach(e -> max.put(e.getKey(), e.getValue()));
-        return new Limits(list.get().name(), max);
+        return Limits.NONE;
     }
 
     /** The set's card pool (its ratings file) by name. */

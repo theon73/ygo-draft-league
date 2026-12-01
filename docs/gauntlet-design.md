@@ -12,8 +12,9 @@ Status (2026-11-29): Gauntlet v1 is committed as YGO-43, with card synergy as an
 4. [Card synergy](#card-synergy)
 5. [Prior art: Hearthstone Arena](#prior-art-hearthstone-arena)
 6. [Packages and ratings (proposal)](#packages-and-ratings-proposal-2026-11-29)
-7. [Open questions](#open-questions)
-8. [Log](#log)
+7. [Metrics and rating (goal)](#metrics-and-rating-goal-not-scheduled-theo-2026-11-30)
+8. [Open questions](#open-questions)
+9. [Log](#log)
 
 ## The mode
 
@@ -28,7 +29,7 @@ Decided with Theo, 2026-11-28.
 | Name | **Gauntlet** |
 | How offers are made | A setting: **balanced deck proportions** (default: each offer is 3 cards of one kind, following a shuffled monster / spell / trap schedule, 22 / 10 / 8 for 40) or **entirely random** (any Main Deck card). |
 | Duplicates | A card can be offered again, up to the ban list's limit (3; 2 Semi-Limited; 1 Limited; never Forbidden). Never twice in one offer. |
-| Extra Deck | Left out for now. Theo wants it later: fusion support (Polymerization) is in older pools, and Synchros must be achievable in later ones. The settings keep an Extra Deck pick count (0). |
+| Extra Deck | Only inside bundles, free, into a separate Extra Deck of at most 15 (YGO-52). Extra Deck picks of their own (Synchros in later pools) may come later; the settings keep a pick count (0). |
 | Offers per player | Each player gets their own sequence (a seed each). "Same offers for everyone" can be a setting later. |
 | Deck size | 40 by default, 20 to 60. |
 | Card source | A format: a TCG cutoff plus an official ban list. A league's pool or a cube later. |
@@ -353,6 +354,26 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 - **Storage:** saved bundles are stored (`gauntlet_bundle_draft`, V37) and override the file's bundle of that name at once, in the draft too; a deletion is stored for a bundle the file has. **Export YAML** rewrites the file: edited bundles replaced where they are, deleted ones removed, new ones appended under "Added in the bundle workshop", everything else byte for byte (tested on the committed file). Stored bundles the committed file already matches are dropped at startup; **Revert** drops one by hand. Tiers export from the bundle rating page.
 - **API** (`/api/admin/bundle-workshop`): `GET /`, `GET /{set}`, `GET /{set}/cards?q=`, `PUT /{set}/bundles` (`previous`, `bundle` with `starter`, `strategy`), `DELETE /{set}/bundles?name=`, `POST /{set}/bundles/revert?name=`, `PUT /{set}/ratings` (`bundle`, `tier`, null clears), `GET /{set}/export.yaml`.
 
+### Extra Deck cards in bundles: built (YGO-52, 2026-11-30)
+
+- **Free:** a bundle's Extra Deck cards (fusion, Synchro, Xyz, Link) use no pick and go to a separate **Extra Deck**; the bundle uses one pick per Main Deck card. A bundle needs at least one Main Deck card (an all-Extra-Deck bundle is never offered).
+- **Starter bundles** are exactly 5 **Main Deck** cards; Extra Deck cards ride along free (Theo).
+- **Cap (Theo):** the Extra Deck holds at most **15**, the era's Fusion Deck limit: a bundle whose Extra Deck cards would go past it isn't offered. Copy limits count Extra Deck cards too (trimmed like any card).
+- **Deck score:** Main Deck picks only (Theo); the bundle's tier on its Main Deck cards already carries the fusion's value.
+- **Storage:** `gauntlet_extra_card` (V39): player, card, the bundle that brought it and the pick it was taken at. Not in `gauntlet_offer`, whose rows are the numbered picks.
+- **Shown:** the bundle tile tags Extra Deck thumbnails "ED" and says "+N Extra Deck, free"; starter choices list them too; the deck panel has an Extra Deck group (not in the score); the `.ydk` lists them under `#extra`.
+- **Workshop:** Extra Deck cards are no longer a warning; each shows "Extra Deck · free", and the count reads "N Main Deck cards (N picks) · M Extra Deck, free". The 7-card cap counts every card.
+- **Smoke test (copy of the dev DB, March 2008):** 16 of Theo's 159 saved bundles hold Extra Deck cards; before this they were silently left out of drafts. A 40-card draft took "Ambulance Rescueroid / Premium - King of the Swamp" and "Blue-Eyes Shining Dragon" (2 picks + Blue-Eyes Ultimate Dragon): 40 Main Deck cards, 2 in the Extra Deck and the `.ydk`.
+
+### No ban list, and premium tier odds: built (YGO-53, 2026-11-30)
+
+- **No ban list (Theo):** a Gauntlet's format is just its cutoff. Up to 3 copies of any draftable card, Forbidden and Limited ones included; a card's power shows in its tier, which sets how often it comes. The New Gauntlet form's format list only sets the cutoff to that list's date. Gauntlets created before keep their stored list (`ban_list_revision_id`), but it's no longer read, and the API's ban list fields are null. The workshop checks only "more than 3 copies".
+- **Tiers 4–6 renamed** Elite / Premium / Broken (were Semi-Limited / Limited / Forbidden, from the March 2008 list they were seeded from). Theo will re-rate the upper tiers by power, since some cards were banned for one combo but are only decent alone, and move some 3s up.
+- **The tiers 4–6 offer group is called Top** in the app (Theo), so it isn't confused with tier 5, Premium; settings JSON and code keep `premium` / `premiumEvery`.
+- **Top offers (Theo: more 4s than 5s, more 5s than 6s):** each card's tier is drawn by `tierMix.tier4 / tier5 / tier6` (default **50 / 35 / 15**, editable under Custom), then a card of that tier; a tier with no card left passes its odds to the rest. A premium bundle's tier is drawn the same way. Missing odds (older Gauntlets) read as the default. Synergy weighting doesn't apply inside premium offers.
+- **Measured (copy of the dev DB, every offer premium, 12 drafts, 450 premium offers):** 44.6% Elite / 38.4% Premium / 17.0% Broken, short of 50 / 35 / 15 because tier 4 is tiny (6 monsters, 5 spells, 1 trap), so its odds pass on once those are in the offer; and those few repeat (Manticore of Darkness and Mask of Darkness in 16% of premium offers each). Expected to even out as Theo moves cards into tier 4.
+- **Next (Theo):** premium offers will probably need to come more often overall; tune `premium` and `premiumEvery` after the re-rating.
+
 ## Conditional ratings and locked cards (planned, not built; Theo, 2026-11-30)
 
 Some cards get better once the deck holds the cards they need, and some shouldn't appear at all until then. A card's tier today is fixed, so these sit at filler all draft long: everyone sees Gladiator Beast support whether or not they have a Gladiator Beast, and Thousand Knives stays filler after Dark Magician is taken. One feature covers both: a card has a **starting state** and at most one **unlock rule** that moves it to a better state once the in-progress deck meets a condition.
@@ -388,6 +409,20 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **Decided (Theo, 2026-11-30):** tier when taken, rescored at the end; an unlocked card is fully in its new tier (offers, odds, label, colour), except at most one unlocked card per offer; one rule per card; no downgrades; Locked is a separate label; monsters only with copies counting, default 2; locked requirements shown once the player has one of the archetype; conditional ratings and locked cards ship together.
 - **Also decided (Theo, 2026-11-30):** a locked card can be in a bundle (the bundle offers it regardless of the lock); the rating page gets a Locked toggle on key **L**, like U for Undraftable.
 
+## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
+
+What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
+
+- **Player rating:** an Elo-style rating from recorded results that takes **deck score** into account, so beating a stronger deck counts for more (and losing with a strong deck costs more).
+- **Card metrics:** **pick rate when shown** (taken ÷ offered) and **win rate** of decks holding it.
+- **Bundle metrics** (starter and mid-draft): the same, **pick rate when shown** and **win rate** of decks that took it.
+- **What exists today:** every offer is stored with its cards, any bundle in it and what was chosen (`gauntlet_offer`, `gauntlet_package_offer`), so pick rates can already be computed. Results aren't recorded yet, so win rates and Elo need that first.
+- **To keep in mind until then:**
+  - Deleting a Gauntlet deletes its offers (cascade). Metrics may want ended Gauntlets kept, or their offers kept apart from the Gauntlet.
+  - An offer doesn't store each card's tier when shown; tiers change as ratings are edited, and conditional ratings will change them mid-draft. Pick rate by tier, or deck score as it stood at the time, needs the tier stored with the offer.
+  - Bundles are identified by name, and names change in the workshop (`BundleRatings.rename` already follows renames for ratings); metrics need the same, or a stable id.
+  - These metrics are also how tiers could later be tuned from data (a card taken far more or less often than its tier suggests).
+
 ## Open questions
 
 1. Does the list of kinds above match how Theo thinks about them, or should they be grouped differently?
@@ -421,6 +456,9 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **2026-11-30:** YGO-51: the bundle workshop (flagged queue, family and variant editor, ratings, YAML export). Cards in opening packages count as covered.
 - **2026-11-30:** Theo: cards that get better once their prerequisites are drafted (Contract with Exodia after Exodia Necross, The Legendary Ocean after Daedalus, Thousand Knives after Dark Magician, Gladiator Beast support). Planned as conditional ratings (section above), not built.
 - **2026-11-30:** Conditional ratings decided: tier when taken during the draft, rescored from the whole deck at the end; an unlocked card is fully in its new tier (offers, odds, label, colour); one rule per card; no downgrades.
+- **2026-11-30:** YGO-52: Extra Deck cards in bundles, free, into an Extra Deck of at most 15; starters are 5 Main Deck cards plus free Extra Deck cards; the score counts Main Deck picks only.
+- **2026-11-30:** YGO-53: Gauntlet drops the ban list (3 of any card; tier sets frequency); tiers 4–6 renamed Elite / Premium / Broken; premium offers draw each card's tier 50 / 35 / 15 (configurable). Theo will re-rate the top tiers, then tune how often premium offers come.
+- **2026-11-30:** Theo: the metrics to aim for (Elo with deck score, card and bundle pick rate when shown and win rate) noted in "Metrics and rating"; not scheduled.
 - **2026-11-30:** Locked cards (Theo: Gladiator Beast support shouldn't appear without Gladiator Beasts) folded into conditional ratings as one feature: a separate Locked label, unlocked by a card, a bundle or N archetype monsters (default 2, monsters by name, copies counting); at most one unlocked card per offer; requirements shown once a player has one of the archetype; a suggestion queue in the workshop.
 - **2026-11-30:** Theo dropped families from the workshop: bundles stand alone, a card's page lists every bundle it's in. Saved grouped bundles split, keeping names and tiers. Draft: each bundle once per deck; copies past the limit are left out of an offered bundle.
 - **2026-11-30:** The workshop is cards only (no bundle list); opening packages became starter bundles (exactly 5 cards, a strategy, their own tier) in the bundles file, edited on the same card pages.

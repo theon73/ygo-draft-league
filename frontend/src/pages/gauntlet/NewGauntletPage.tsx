@@ -13,28 +13,36 @@ function defaultProportions(size: number) {
   return { monsters, spells, traps: size - monsters - spells };
 }
 
-/** The format new Gauntlets start on: the MVP's ban list (its date becomes the cutoff). */
+/** The card pool new Gauntlets start on: the MVP's, cards to March 1, 2008 (the March 2008 list's date). */
 const DEFAULT_LIST_DATE = "2008-03-01";
 
-// Power-tier offers (YGO-49): presets for how often each tier group fills an offer. "Whole pool" sends no
+// Power-tier offers (YGO-49): presets for how often each tier group fills an offer. The "top" group (tiers 4-6)
+// is `premium` in the settings JSON; it's shown as Top so it isn't confused with tier 5, Premium (YGO-53). "Whole pool" sends no
 // mix, so offers come from every card at once, as before tiers existed.
 const TIER_GROUPS = [
   { key: "filler", label: "Filler", tiers: "tier 1", tier: 1 },
   { key: "playable", label: "Playable", tiers: "tier 2", tier: 2 },
   { key: "strong", label: "Strong", tiers: "tier 3", tier: 3 },
-  { key: "premium", label: "Premium", tiers: "tiers 4–6", tier: 5 },
+  { key: "premium", label: "Top", tiers: "tiers 4–6", tier: 5 },
 ] as const;
 type Odds = Omit<TierMix, "premiumEvery">;
+// Inside a top offer (YGO-53): how likely each card is to be Elite (4), Premium (5) or Broken (6).
+const PREMIUM_TIERS = [
+  { key: "tier4", label: "Elite", tier: 4 },
+  { key: "tier5", label: "Premium", tier: 5 },
+  { key: "tier6", label: "Broken", tier: 6 },
+] as const;
+const PREMIUM_SPLIT = { tier4: 50, tier5: 35, tier6: 15 };
 const TIER_PRESETS: Record<string, { label: string; odds: Odds | null }> = {
-  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10 } },
-  high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20 } },
+  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10, ...PREMIUM_SPLIT } },
+  high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20, ...PREMIUM_SPLIT } },
   pool: { label: "Whole pool (no tiers)", odds: null },
   custom: { label: "Custom", odds: null },
 };
 
-// Starting a Gauntlet (YGO-43): a name, a format (an official ban list, whose date becomes the
-// cutoff, or a cutoff of your own) and the settings Theo chose: deck size, balanced proportions
-// or entirely random, and whether picks are public as they're made.
+// Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
+// presets, but there's no ban list since YGO-53) and the settings Theo chose: deck size, balanced
+// proportions or entirely random, and whether picks are public as they're made.
 export default function NewGauntletPage() {
   const { session } = useSession();
   const navigate = useNavigate();
@@ -42,7 +50,7 @@ export default function NewGauntletPage() {
   const lists = summary.data?.banLists ?? [];
 
   const [name, setName] = useState("");
-  const [banListId, setBanListId] = useState<string>("");
+  const [preset, setPreset] = useState<string>("");
   const [cutoff, setCutoff] = useState("");
   const [deckSize, setDeckSize] = useState(40);
   const [balanced, setBalanced] = useState(true);
@@ -59,24 +67,24 @@ export default function NewGauntletPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Start on the MVP's format once the lists arrive, unless one has been chosen already.
+  // Start on the MVP's card pool once the lists arrive, unless a date has been chosen already.
   const defaulted = useRef(false);
   useEffect(() => {
     if (defaulted.current || lists.length === 0) return;
     defaulted.current = true;
     const list = lists.find((b) => b.effectiveDate === DEFAULT_LIST_DATE);
-    if (list && banListId === "" && cutoff === "") {
-      setBanListId(String(list.id));
+    if (list && preset === "" && cutoff === "") {
+      setPreset(String(list.id));
       setCutoff(list.effectiveDate);
     }
-  }, [lists, banListId, cutoff]);
+  }, [lists, preset, cutoff]);
 
   if (!session) return <Loading />;
   if (!session.user) return <EmptyState title="New Gauntlet"><p>Sign in to start a Gauntlet.</p></EmptyState>;
 
-  // Choosing a list sets the cutoff to its date, the usual way to play a format; the cutoff can still be changed.
-  const chooseList = (id: string) => {
-    setBanListId(id);
+  // A format preset only sets the cutoff to its list's date (its ban list isn't used); the date can still be changed.
+  const choosePreset = (id: string) => {
+    setPreset(id);
     const list = lists.find((b) => String(b.id) === id);
     if (list) setCutoff(list.effectiveDate);
   };
@@ -92,14 +100,15 @@ export default function NewGauntletPage() {
   const tiered = tierPreset !== "pool";
   const odds = tierPreset === "custom" ? customOdds : TIER_PRESETS[tierPreset].odds;
   const oddsTotal = odds ? odds.filler + odds.playable + odds.strong + odds.premium : 100;
-  const tierOk = !tiered || (oddsTotal === 100 && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
+  const splitTotal = odds ? odds.tier4 + odds.tier5 + odds.tier6 : 100;
+  const tierOk = !tiered || (oddsTotal === 100 && splitTotal === 100 && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
   const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk;
 
   const create = async () => {
     setBusy(true);
     setError(null);
     const body: CreateGauntletRequest = {
-      name: name.trim(), tcgCutoff: cutoff, banListId: banListId ? Number(banListId) : null,
+      name: name.trim(), tcgCutoff: cutoff,
       settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }),
         tierMix: tiered && odds ? { ...odds, premiumEvery } : null },
     };
@@ -121,16 +130,16 @@ export default function NewGauntletPage() {
         </label>
 
         <fieldset>
-          <legend>Format <InfoTip>Only Main Deck cards released by the cutoff are offered (no Extra Deck yet). Forbidden cards are never offered, and Limited ones at most once.</InfoTip></legend>
+          <legend>Card pool <InfoTip>Cards released in the TCG by the cutoff can be offered (Extra Deck cards only inside bundles). There's no ban list: you can draft up to 3 of any card, and a card's power shows in its tier instead.</InfoTip></legend>
           <div className="format-controls">
-            <label><span className="label-text">Ban list</span>
-              <select value={banListId} onChange={(e) => chooseList(e.target.value)}>
-                <option value="">None (up to 3 of anything)</option>
-                {lists.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            <label><span className="label-text">Format <InfoTip>Sets the cutoff to that format's date. Only the date is used, not its ban list.</InfoTip></span>
+              <select value={preset} onChange={(e) => choosePreset(e.target.value)}>
+                <option value="">Any date</option>
+                {lists.map((b) => <option key={b.id} value={b.id}>{b.name.replace(/^TCG /, "")}</option>)}
               </select>
             </label>
-            <label><span className="label-text">TCG cutoff <InfoTip>Only cards released in the TCG on or before this date are offered. Choosing a list sets it to the list's date.</InfoTip></span>
-              <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
+            <label><span className="label-text">TCG cutoff</span>
+              <input type="date" value={cutoff} onChange={(e) => { setCutoff(e.target.value); setPreset(""); }} />
             </label>
           </div>
         </fieldset>
@@ -223,9 +232,30 @@ export default function NewGauntletPage() {
             </div>
           )}
           {tierPreset === "custom" && <p className={`tier-odds-total ${oddsTotal === 100 ? "muted small" : "bad small"}`}>= {oddsTotal}% of 100%</p>}
+          {tiered && odds && (
+            <>
+              <p className="label-text premium-split-head">
+                In a top offer, each card is
+                <InfoTip>A top offer's cards are tiers 4–6. Each card's tier is drawn by these odds, so you see more Elite cards than Broken ones. A tier with no card left passes its odds to the others.</InfoTip>
+              </p>
+              <div className="tier-odds">
+                {PREMIUM_TIERS.map((t) => (
+                  <label key={t.key}>
+                    <span className="label-text"><span className={`tier-dot tier-${t.tier}`} /> {t.label}</span>
+                    <span className="muted small">tier {t.tier}</span>
+                    {tierPreset === "custom"
+                      ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[t.key]}
+                               onChange={(e) => setCustomOdds({ ...customOdds, [t.key]: Number(e.target.value) })} />%</span>
+                      : <span className="tier-odds-value">{odds[t.key]}%</span>}
+                  </label>
+                ))}
+              </div>
+              {tierPreset === "custom" && <p className={`tier-odds-total ${splitTotal === 100 ? "muted small" : "bad small"}`}>= {splitTotal}% of 100%</p>}
+            </>
+          )}
           {tiered && (
-            <label className="inline-number synergy-weight"><span className="label-text">Guaranteed premium offer every
-              <InfoTip>10 means picks 10, 20, 30 and 40 are always premium offers, on top of the odds. 0 turns it off.</InfoTip></span>
+            <label className="inline-number synergy-weight"><span className="label-text">Guaranteed top offer every
+              <InfoTip>10 means picks 10, 20, 30 and 40 are always top offers, on top of the odds. 0 turns it off.</InfoTip></span>
               <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))} />
               <span className="muted small">picks</span>
             </label>

@@ -93,7 +93,23 @@ public class GauntletBundles {
      * (for its tier's seed), each card's kind, the latest release among them, and its family.
      */
     public record Resolved(String set, String name, String why, List<Long> cardIds, List<CardKind> kinds, LocalDate latestRelease,
-                           String family, List<Long> passcodes, boolean starter, String strategy) {}
+                           String family, List<Long> passcodes, boolean starter, String strategy) {
+
+        /** Whether the card at {@code i} is an Extra Deck card (YGO-52): its kind is null. Those come free, without a pick. */
+        public boolean extraDeck(int i) {
+            return kinds.get(i) == null;
+        }
+
+        /** The Main Deck cards' kinds, in order: one pick each. */
+        public List<CardKind> mainKinds() {
+            return kinds.stream().filter(java.util.Objects::nonNull).toList();
+        }
+
+        /** How many of its cards are Extra Deck cards. */
+        public int extraDeckCount() {
+            return kinds.size() - mainKinds().size();
+        }
+    }
 
     /**
      * One variant of a family. {@code why} null uses the family's; {@code exclusive} are this
@@ -150,8 +166,23 @@ public class GauntletBundles {
             return out;
         }
 
-        /** What's wrong with it as a family (empty when it's well formed); card names aren't checked here. */
+        /**
+         * What's wrong with it as a family (empty when it's well formed); card names aren't checked
+         * here, and nor is anything that depends on which cards are Extra Deck cards (see the overload;
+         * the draft checks those once it has the catalog).
+         */
         public List<String> problems() {
+            return problems(null);
+        }
+
+        /**
+         * As {@link #problems()}, knowing which cards are Extra Deck cards (YGO-52): they come free, so
+         * a bundle needs a Main Deck card to take a pick, and a starter's {@value #STARTER_CARDS} are
+         * Main Deck cards (its Extra Deck cards ride along).
+         *
+         * @param extraDeck which card names are Extra Deck cards; null when unknown (those checks are skipped)
+         */
+        public List<String> problems(java.util.function.Predicate<String> extraDeck) {
             List<String> out = new ArrayList<>();
             if (name.isBlank()) out.add("It needs a name");
             // A grouped family's bundles are named "Family / Variant", so its own name can't hold the separator; a lone bundle's can.
@@ -170,13 +201,16 @@ public class GauntletBundles {
                 if (v.cards().size() < MIN_CARDS || v.cards().size() > MAX_CARDS) {
                     out.add(label + " needs " + MIN_CARDS + " to " + MAX_CARDS + " cards");
                 }
+                if (extraDeck != null && !v.cards().isEmpty() && v.cards().stream().allMatch(extraDeck)) out.add(label + " needs a Main Deck card");
                 if (!v.cards().containsAll(v.exclusive())) out.add(label + " marks exclusive cards that aren't in it");
                 anyCard.addAll(v.cards());
             }
             if (!anyCard.containsAll(exclusive)) out.add("It marks exclusive cards that none of its cards are");
             if (starter) {
                 if (!single) out.add("A starter bundle has one set of cards");
-                else if (variants.getFirst().cards().size() != STARTER_CARDS) out.add("A starter bundle has exactly " + STARTER_CARDS + " cards");
+                else if (extraDeck != null && variants.getFirst().cards().stream().filter(extraDeck.negate()).count() != STARTER_CARDS) {
+                    out.add("A starter bundle has exactly " + STARTER_CARDS + " Main Deck cards");
+                }
                 if (strategy == null) out.add("A starter bundle needs a strategy");
             }
             return out;
@@ -658,24 +692,35 @@ public class GauntletBundles {
             List<Definition> definitions = definitions();
             Set<String> wanted = new HashSet<>();
             definitions.forEach(d -> wanted.addAll(d.cards()));
-            record Card(long id, CardKind kind, LocalDate released, long passcode) {}
+            // kind is null for an Extra Deck card (extra), which a bundle carries free (YGO-52).
+            record Card(long id, CardKind kind, boolean extra, LocalDate released, long passcode) {}
             Map<String, Card> byName = new HashMap<>();
             if (!wanted.isEmpty()) {
                 jdbc.sql("select id, name, frame_type, tcg_date, passcodes[1] as passcode from card where name in (:names)").param("names", wanted)
                         .query((rs, n) -> Map.entry(rs.getString("name"), new Card(rs.getLong("id"),
-                                CardKind.ofFrame(rs.getString("frame_type")), rs.getObject("tcg_date", LocalDate.class), rs.getLong("passcode"))))
+                                CardKind.ofFrame(rs.getString("frame_type")), CardKind.isExtraDeck(rs.getString("frame_type")),
+                                rs.getObject("tcg_date", LocalDate.class), rs.getLong("passcode"))))
                         .list().forEach(e -> byName.putIfAbsent(e.getKey(), e.getValue()));
             }
             List<Resolved> bundles = new ArrayList<>();
             Set<Long> exclusive = new HashSet<>(), starterExclusive = new HashSet<>();
             for (Definition d : definitions) {
                 List<String> missing = d.cards().stream()
-                        .filter(n -> !byName.containsKey(n) || byName.get(n).kind() == null || byName.get(n).released() == null).toList();
+                        .filter(n -> !byName.containsKey(n) || (byName.get(n).kind() == null && !byName.get(n).extra())
+                                || byName.get(n).released() == null).toList();
                 if (!missing.isEmpty()) {
-                    log.debug("Gauntlet bundle '{}' left out: not released Main Deck cards in the catalog: {}", d.name(), missing);
+                    log.debug("Gauntlet bundle '{}' left out: not released Main or Extra Deck cards in the catalog: {}", d.name(), missing);
                     continue;
                 }
                 List<Card> cards = d.cards().stream().map(byName::get).toList();
+                if (cards.stream().allMatch(Card::extra)) {
+                    log.debug("Gauntlet bundle '{}' left out: it has no Main Deck card to take a pick", d.name());
+                    continue;
+                }
+                if (d.starter() && cards.stream().filter(c -> !c.extra()).count() != STARTER_CARDS) {
+                    log.warn("Gauntlet starter bundle '{}' left out: it needs exactly {} Main Deck cards", d.name(), STARTER_CARDS);
+                    continue;
+                }
                 bundles.add(new Resolved(d.set(), d.name(), d.why(), cards.stream().map(Card::id).toList(),
                         cards.stream().map(Card::kind).toList(), cards.stream().map(Card::released).max(LocalDate::compareTo).orElseThrow(),
                         d.family(), cards.stream().map(Card::passcode).toList(), d.starter(), d.strategy()));

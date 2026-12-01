@@ -14,7 +14,6 @@ import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
-import { statusLabel } from "../explore/banStatus";
 import { copyText } from "../leagues/InviteList";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
@@ -193,7 +192,6 @@ export default function GauntletPage() {
         )}
       </div>
       <div className="pill-row">
-        <span className="pill">{g.format.banList ?? "No ban list"}</span>
         <span className="pill">Cards to {fmtDay(g.format.tcgCutoff)}</span>
         <span className="pill">{g.settings.deckSize} picks · {g.settings.balanced
           ? `${g.settings.proportions.monsters} / ${g.settings.proportions.spells} / ${g.settings.proportions.traps}`
@@ -202,8 +200,8 @@ export default function GauntletPage() {
         {g.settings.packages && <span className="pill">Starts with a package</span>}
         {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
         {g.settings.tierMix && (
-          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, premium ${g.settings.tierMix.premium}%`}>
-            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, premium every ${g.settings.tierMix.premiumEvery} picks`}
+          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, top ${g.settings.tierMix.premium}% (Elite ${g.settings.tierMix.tier4}%, Premium ${g.settings.tierMix.tier5}%, Broken ${g.settings.tierMix.tier6}%)`}>
+            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, top offer every ${g.settings.tierMix.premiumEvery} picks`}
           </span>
         )}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
@@ -263,7 +261,7 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
         {offer.kind && <span className="pill accent">{KIND_LABEL[offer.kind]}</span>}
         <InfoTip>
           Take one card; it joins your deck. Keys 1–{options} take the first to last option.
-          {offer.bundle && <> A bundle is cards that only work together: taking it adds all of them, one pick each.</>}
+          {offer.bundle && <> A bundle is cards that only work together: taking it adds all of them, one pick each (Extra Deck cards come free).</>}
           Borders show each card's value tier, compared with cards of the same kind: <TierLegend />
         </InfoTip>
       </div>
@@ -282,7 +280,6 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
                 )}
               </div>
               <div className="muted small">{cardStats(c)}</div>
-              {c.banStatus && <span className={`badge ban-${c.banStatus.toLowerCase()}`}>{statusLabel[c.banStatus]}</span>}
               <SynergyChips chips={offer.synergy[String(c.cardId)]} />
               <p className="offer-text">{offer.texts[String(c.cardId)]}</p>
               <button className="primary" disabled={busy} onClick={() => onTake(c)}>Take <kbd>{i + 1}</kbd></button>
@@ -299,13 +296,18 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
 function BundleTile({ bundle, texts, n, busy, onTake }: {
   bundle: GauntletBundleOption; texts: Record<string, string>; n: number; busy: boolean; onTake: (b: GauntletBundleOption) => void;
 }) {
-  const distinct = bundle.cards.filter((c, i) => bundle.cards.findIndex((x) => x.cardId === c.cardId) === i);
+  const all = [...bundle.cards, ...bundle.extraDeck];
+  const distinct = all.filter((c, i) => all.findIndex((x) => x.cardId === c.cardId) === i);
+  const isExtra = (c: CatalogCard) => bundle.extraDeck.some((x) => x.cardId === c.cardId);
   return (
     <li className={`offer-bundle${tierClass(bundle.tier)}`}>
       <div className="bundle-art">
-        {bundle.cards.map((c, i) => (
+        {all.map((c, i) => (
           <CardPreview key={i} cardId={c.cardId}>
-            <CardImage passcode={c.passcode} size="small" alt={c.name} className={`bundle-thumb${tierClass(bundle.tiers[String(c.cardId)])}`} />
+            <span className="bundle-thumb-wrap">
+              <CardImage passcode={c.passcode} size="small" alt={c.name} className={`bundle-thumb${tierClass(bundle.tiers[String(c.cardId)])}`} />
+              {i >= bundle.cards.length && <span className="extra-tag" title="Extra Deck: free, no pick">ED</span>}
+            </span>
           </CardPreview>
         ))}
       </div>
@@ -314,14 +316,17 @@ function BundleTile({ bundle, texts, n, busy, onTake }: {
           {bundle.name}
           <span className={`tier-label${tierClass(bundle.tier)}`} title={TIER_LABEL[bundle.tier]}>Tier {bundle.tier}</span>
         </div>
-        <div className="muted small">Bundle · {bundle.picks} cards, uses {bundle.picks} picks</div>
+        <div className="muted small">
+          Bundle · {bundle.picks} cards, uses {bundle.picks} {bundle.picks === 1 ? "pick" : "picks"}
+          {bundle.extraDeck.length > 0 && <> · +{bundle.extraDeck.length} Extra Deck, free</>}
+        </div>
         {bundle.why && <p className="offer-text">{bundle.why}</p>}
         <details className="bundle-cards">
           <summary className="small">The cards</summary>
           {distinct.map((c) => (
             <div key={c.cardId} className="small">
-              <strong>{c.name}</strong>{bundle.cards.filter((x) => x.cardId === c.cardId).length > 1 && ` ×${bundle.cards.filter((x) => x.cardId === c.cardId).length}`}
-              <span className="muted"> · {cardStats(c)}</span>
+              <strong>{c.name}</strong>{all.filter((x) => x.cardId === c.cardId).length > 1 && ` ×${all.filter((x) => x.cardId === c.cardId).length}`}
+              <span className="muted"> · {isExtra(c) ? "Extra Deck, free · " : ""}{cardStats(c)}</span>
               <p className="offer-text">{texts[String(c.cardId)]}</p>
             </div>
           ))}
@@ -353,12 +358,13 @@ function PackageChoice({ offer, busy, onChoose }: { offer: GauntletOffer; busy: 
             </div>
             <p className="muted small package-why">{o.why}</p>
             <ul className="package-cards">
-              {o.cards.map((c, j) => (
+              {[...o.cards, ...o.extraDeck].map((c, j) => (
                 <li key={j}>
                   <CardPreview cardId={c.cardId}>
                     <CardImage passcode={c.passcode} size="small" alt="" className={`package-thumb${tierClass(o.tiers[String(c.cardId)])}`} />
                   </CardPreview>
                   <span className="deck-name" title={c.name}>{c.name}</span>
+                  {j >= o.cards.length && <span className="muted small" title="Extra Deck: free, no pick">ED</span>}
                 </li>
               ))}
             </ul>
@@ -434,6 +440,15 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
     return { kind, rows, total: rows.reduce((s, r) => s + r.n, 0) };
   });
 
+  // The Extra Deck (YGO-52): cards that came free with bundles, copies counted.
+  const extra = new Map<number, { card: CatalogCard; n: number }>();
+  for (const e of deck.extraDeck ?? []) {
+    const x = extra.get(e.card.cardId);
+    if (x) x.n++;
+    else extra.set(e.card.cardId, { card: e.card, n: 1 });
+  }
+  const extraRows = [...extra.values()].sort((a, b) => a.card.name.localeCompare(b.card.name));
+
   return (
     <section className={`panel deck-panel ${className}`}>
       <h3>
@@ -465,7 +480,25 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
             ))}
           </ul>
         </div>
-      ))}</div>}
+      ))}{extraRows.length > 0 && (
+        <div className="deck-group">
+          <h4>
+            Extra Deck <span className="muted">{deck.extraDeck.length}</span>
+            <InfoTip label="About the Extra Deck">Came free with bundles, without using picks. Not counted in the score.</InfoTip>
+          </h4>
+          <ul>
+            {extraRows.map(({ card, n }) => (
+              <li key={card.cardId}>
+                <CardPreview cardId={card.cardId}>
+                  <CardImage passcode={card.passcode} size="small" alt="" className="deck-thumb" />
+                </CardPreview>
+                <span className="deck-name" title={card.name}>{card.name}</span>
+                {n > 1 && <span className="muted small">×{n}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}</div>}
     </section>
   );
 }

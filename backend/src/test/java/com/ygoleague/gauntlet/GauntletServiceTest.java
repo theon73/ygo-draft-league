@@ -94,7 +94,7 @@ class GauntletServiceTest {
         GauntletView v = gauntlets.view(id, alice);
         assertEquals(1, v.players().size());
         assertTrue(v.youOwn());
-        assertEquals("Test Goat List", v.format().banList());
+        assertNull(v.format().banList(), "no ban list in a Gauntlet (YGO-53), even when the request names one");
         assertNotNull(v.joinCode());
 
         OfferView first = gauntlets.offer(id, alice).orElseThrow();
@@ -105,32 +105,39 @@ class GauntletServiceTest {
     }
 
     @Test
-    void aFullDraftFollowsTheProportionsAndTheBanList() {
-        String id = create(alice, SMALL);
-        Map<CardKind, Integer> kinds = new HashMap<>();
-        Optional<OfferView> offer = gauntlets.offer(id, alice);
-        while (offer.isPresent()) {
-            OfferView o = offer.get();
-            assertEquals(3, o.cards().stream().map(CatalogCard::cardId).distinct().count(), "three different cards");
-            for (CatalogCard c : o.cards()) {
-                assertEquals(o.kind(), kindOf(c.name()), c.name() + " in a " + o.kind() + " offer");
-                assertFalse(List.of("Pot of Greed", "Future Card", "Thousand-Eyes Restrict").contains(c.name()));
+    void aFullDraftFollowsTheProportionsWithNoBanList() {
+        // No ban list (YGO-53): Forbidden and Limited cards come like any other, up to 3 copies.
+        // Drafts until Pot of Greed (Forbidden on the fixture list) is offered and Sangan (Limited) taken twice.
+        boolean potOffered = false;
+        long sangans = 0;
+        String id = null;
+        for (int attempt = 0; attempt < 6 && !(potOffered && sangans >= 2); attempt++) {
+            id = create(alice, SMALL);
+            Map<CardKind, Integer> kinds = new HashMap<>();
+            Optional<OfferView> offer = gauntlets.offer(id, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                assertEquals(3, o.cards().stream().map(CatalogCard::cardId).distinct().count(), "three different cards");
+                for (CatalogCard c : o.cards()) {
+                    assertEquals(o.kind(), kindOf(c.name()), c.name() + " in a " + o.kind() + " offer");
+                    assertFalse(List.of("Future Card", "Thousand-Eyes Restrict").contains(c.name()));
+                    assertNull(c.banStatus(), "no ban status shown");
+                    if (c.name().equals("Pot of Greed")) potOffered = true;
+                }
+                kinds.merge(o.kind(), 1, Integer::sum);
+                CatalogCard take = o.cards().stream().filter(c -> c.name().equals("Sangan")).findFirst().orElse(o.cards().getFirst());
+                offer = gauntlets.pick(id, o.pickNumber(), take.cardId(), alice);
             }
-            kinds.merge(o.kind(), 1, Integer::sum);
-            // Prefer the limited cards, to test that a second copy is never offered.
-            CatalogCard take = o.cards().stream().filter(c -> c.name().equals("Sangan") || c.name().equals("Dark Magician"))
-                    .findFirst().orElse(o.cards().getFirst());
-            offer = gauntlets.pick(id, o.pickNumber(), take.cardId(), alice);
+            assertEquals(Map.of(CardKind.MONSTER, 11, CardKind.SPELL, 5, CardKind.TRAP, 4), kinds);
+            var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
+            assertEquals(20, deck.picks().size());
+            assertTrue(deck.finished());
+            Map<String, Long> copies = deck.picks().stream().collect(Collectors.groupingBy(p -> p.card().name(), Collectors.counting()));
+            assertTrue(copies.values().stream().allMatch(n -> n <= 3), "never more than 3 copies: " + copies);
+            sangans = Math.max(sangans, copies.getOrDefault("Sangan", 0L));
         }
-        assertEquals(Map.of(CardKind.MONSTER, 11, CardKind.SPELL, 5, CardKind.TRAP, 4), kinds);
-
-        var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
-        assertEquals(20, deck.picks().size());
-        assertTrue(deck.finished());
-        Map<String, Long> copies = deck.picks().stream().collect(Collectors.groupingBy(p -> p.card().name(), Collectors.counting()));
-        assertTrue(copies.getOrDefault("Sangan", 0L) <= 1, "Limited: at most one copy");
-        assertTrue(copies.getOrDefault("Dark Magician", 0L) <= 1, "Limited: at most one copy");
-        assertTrue(copies.values().stream().allMatch(n -> n <= 3), "never more than 3 copies: " + copies);
+        assertTrue(potOffered, "a Forbidden card is offered");
+        assertTrue(sangans >= 2, "a Limited card can be taken more than once");
 
         // The only player finished, so the Gauntlet ended by itself.
         assertEquals(Status.ENDED, gauntlets.view(id, alice).status());
@@ -251,8 +258,9 @@ class GauntletServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.create(new CreateRequest("G", null, goat, null), alice)));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.create(new CreateRequest("G", LocalDate.of(2001, 1, 1), null, null), alice)),
                 "no cards released by then");
-        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.create(new CreateRequest("G", CUTOFF, 999L, null), alice)));
         assertEquals(List.of(), gauntlets.mine(alice), "nothing was created");
+        String id = gauntlets.create(new CreateRequest("G", CUTOFF, 999L, null), alice);
+        assertNull(gauntlets.view(id, alice).format().banList(), "a ban list in the request is ignored (YGO-53)");
     }
 
     @Test
@@ -316,10 +324,11 @@ class GauntletServiceTest {
         String id = create(alice, SMALL_WITH_PACKAGES);
         OfferView opening = gauntlets.offer(id, alice).orElseThrow();
         assertNotNull(opening.packages());
-        // Left out: 5 traps don't fit a 20-card deck's 4 trap picks; a card after the cutoff;
-        // a Forbidden card; two copies of a Limited one.
-        assertEquals(Set.of("Knight Ritual", "Beatdown", "Spells"),
-                opening.packages().stream().map(GauntletService.PackageOption::name).collect(Collectors.toSet()));
+        // Left out: 5 traps don't fit a 20-card deck's 4 trap picks; a card after the cutoff. With no ban
+        // list (YGO-53), the Forbidden card and two copies of a Limited one fit.
+        Set<String> offered = opening.packages().stream().map(GauntletService.PackageOption::name).collect(Collectors.toSet());
+        assertEquals(3, offered.size());
+        assertTrue(Set.of("Knight Ritual", "Beatdown", "Spells", "Forbidden", "Too many Sangans").containsAll(offered), offered.toString());
         assertEquals(3, opening.packages().stream().map(GauntletService.PackageOption::strategy).distinct().count());
         assertEquals(opening, gauntlets.offer(id, alice).orElseThrow(), "reloading shows the same packages");
         assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.pick(id, 1, cardIds.get("Monster 1"), alice)), "choose a package first");
@@ -328,8 +337,14 @@ class GauntletServiceTest {
 
     @Test
     void thePackageIsTheFirstPicksAndTheRestFillTheProportions() {
-        String id = create(alice, SMALL_WITH_PACKAGES);
-        gauntlets.offer(id, alice);
+        // Five starters fit (YGO-53: no ban list), three are offered: start Gauntlets until Knight Ritual is one.
+        String found = null;
+        for (int attempt = 0; attempt < 30 && found == null; attempt++) {
+            String candidate = create(alice, SMALL_WITH_PACKAGES);
+            if (gauntlets.offer(candidate, alice).orElseThrow().packages().stream().anyMatch(p -> p.name().equals("Knight Ritual"))) found = candidate;
+        }
+        assertNotNull(found, "Knight Ritual is offered in some opening");
+        String id = found;
         OfferView next = gauntlets.choosePackage(id, "Knight Ritual", alice).orElseThrow();
         assertNull(next.packages());
         assertEquals(6, next.pickNumber());

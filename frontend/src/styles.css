@@ -1333,6 +1333,10 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .bundle-art { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
 .bundle-thumb { width: 4.2rem; height: auto; aspect-ratio: 421 / 614; border-radius: 3px; display: block; }
 .bundle-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
+/* An Extra Deck card in a bundle (YGO-52): free, so tagged on its thumbnail. */
+.bundle-thumb-wrap { position: relative; display: block; }
+.extra-tag { position: absolute; right: 2px; bottom: 2px; font-size: 0.62rem; font-weight: 700; line-height: 1; padding: 2px 3px;
+  border-radius: 3px; background: var(--accent); color: var(--accent-ink); }
 .bundle-cards summary { cursor: pointer; margin: 0.3rem 0; }
 .bundle-cards .offer-text { margin: 0.15rem 0 0.5rem; }
 .bundle-rate-art { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.4rem; }
