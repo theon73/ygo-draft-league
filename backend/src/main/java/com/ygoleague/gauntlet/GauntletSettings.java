@@ -47,30 +47,51 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
 
     /**
      * How often each tier group fills an offer, in percent (adding up to 100), by the card's value tier
-     * ({@link CardRatings}, rated within its kind): filler is tier 1, playable 2, strong 3, premium 4 to 6.
+     * ({@link CardRatings}, rated within its kind): filler is tier 1, playable 2, strong 3, premium 4 to 6
+     * (shown to players as the "top" group since YGO-53, so it isn't confused with tier 5, Premium; the
+     * JSON keeps {@code premium} and {@code premiumEvery} for stored settings).
      * Every {@code premiumEvery} picks (0 for never) the offer is premium for certain. Missing fields
      * read as the Balanced preset: 15 / 45 / 30 / 10, premium every 10 picks.
+     *
+     * <p>Inside a top (premium) offer (YGO-53), each card's tier is drawn by {@code tier4} / {@code tier5} /
+     * {@code tier6} (Elite / Premium / Broken), in percent adding up to 100, so offers show more 4s than
+     * 5s than 6s (Theo, 2026-11-30). Missing reads as 50 / 35 / 15, Gauntlets created before it included.
      */
-    public record TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery) {
-        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10);
+    public record TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery,
+                          Integer tier4, Integer tier5, Integer tier6) {
+        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10, 50, 35, 15);
+
+        public TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery) {
+            this(filler, playable, strong, premium, premiumEvery, null, null, null);
+        }
 
         public TierMix {
-            filler = filler == null ? BALANCED.filler : filler;
-            playable = playable == null ? BALANCED.playable : playable;
-            strong = strong == null ? BALANCED.strong : strong;
-            premium = premium == null ? BALANCED.premium : premium;
-            premiumEvery = premiumEvery == null ? BALANCED.premiumEvery : premiumEvery;
+            filler = filler == null ? 15 : filler;
+            playable = playable == null ? 45 : playable;
+            strong = strong == null ? 30 : strong;
+            premium = premium == null ? 10 : premium;
+            premiumEvery = premiumEvery == null ? 10 : premiumEvery;
             for (int w : new int[] {filler, playable, strong, premium}) {
                 if (w < 0 || w > 100) throw new IllegalArgumentException("Tier odds must be 0 to 100%");
             }
             if (filler + playable + strong + premium != 100) throw new IllegalArgumentException("Tier odds must add up to 100%");
             if (premiumEvery != 0 && (premiumEvery < 2 || premiumEvery > MAX_DECK_SIZE)) {
-                throw new IllegalArgumentException("A guaranteed premium offer comes every 2 to " + MAX_DECK_SIZE + " picks, or never");
+                throw new IllegalArgumentException("A guaranteed top offer comes every 2 to " + MAX_DECK_SIZE + " picks, or never");
             }
+            tier4 = tier4 == null ? 50 : tier4;
+            tier5 = tier5 == null ? 35 : tier5;
+            tier6 = tier6 == null ? 15 : tier6;
+            for (int w : new int[] {tier4, tier5, tier6}) {
+                if (w < 0 || w > 100) throw new IllegalArgumentException("Top offer tier odds must be 0 to 100%");
+            }
+            if (tier4 + tier5 + tier6 != 100) throw new IllegalArgumentException("Top offer tier odds (Elite / Premium / Broken) must add up to 100%");
         }
 
         /** The odds by group, filler first. */
         public int[] weights() { return new int[] {filler, playable, strong, premium}; }
+
+        /** The odds of each tier inside a premium offer: tier 4, 5, 6. */
+        public int[] premiumShares() { return new int[] {tier4, tier5, tier6}; }
     }
 
     /** The settings without the bundle fields (no bundles). */

@@ -44,7 +44,7 @@ export default function GauntletInvitePage() {
       <h2>You're invited to a Gauntlet: {p.name}</h2>
       <p>
         {p.ownerName} started a deck draft: {s.deckSize} picks, choosing 1 of {s.offerSize} cards each time, from
-        {" "}{p.format.banList ?? "the whole catalog (no ban list)"} with cards released by {fmtDay(p.format.tcgCutoff)}.
+        {" "}cards released by {fmtDay(p.format.tcgCutoff)}.
         {" "}{p.players} {p.players === 1 ? "player has" : "players have"} joined.
       </p>
       {p.status === "ENDED" ? (

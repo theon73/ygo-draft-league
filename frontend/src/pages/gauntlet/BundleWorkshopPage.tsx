@@ -174,7 +174,7 @@ export default function BundleWorkshopPage() {
       <p className="muted lead">
         Cards you flagged for a package (key <kbd>F</kbd> on the card rating page) wait here until a bundle holds them. A card's
         page lists every bundle it's in; add another at the bottom. Each bundle has its own tier, comes up only in offers of that
-        tier group, and at most once per deck. Starter bundles are the opening choice instead. Copy limits are checked against {data.banList}.
+        tier group, and at most once per deck. Starter bundles are the opening choice instead. There's no ban list: a deck holds up to 3 of any card.
         <InfoTip label="About the tiers"><TierLegend /></InfoTip>
       </p>
       <div className="stat-tiles">

@@ -41,6 +41,7 @@ public class GauntletService {
 
     public enum Status { OPEN, ENDED }
 
+    /** The card pool: cards released by {@code tcgCutoff}. The ban list fields are always null since YGO-53 (kept for API shape). */
     public record Format(LocalDate tcgCutoff, Long banListId, String banList) {}
 
     public record GauntletSummary(String id, String name, String ownerName, Status status, Format format, int players,
@@ -103,7 +104,10 @@ public class GauntletService {
     public record InvitePreview(String name, String ownerName, Status status, Format format, int players,
                                 GauntletSettings settings, String gauntletId) {}
 
-    /** What creating a Gauntlet takes; settings fields are optional (defaults). */
+    /**
+     * What creating a Gauntlet takes; settings fields are optional (defaults). {@code banListId} is
+     * ignored since YGO-53 (no ban list), kept so older clients still work.
+     */
     public record CreateRequest(String name, LocalDate tcgCutoff, Long banListId, GauntletSettings settings) {}
 
     private static final int DEFAULT_MAX_COPIES = 3;
@@ -143,15 +147,14 @@ public class GauntletService {
         } catch (IllegalArgumentException e) {
             throw bad(e.getMessage());
         }
-        Long revision = req.banListId() == null ? null : officialRevision(req.banListId());
         if (mainDeckPool(req.tcgCutoff(), null).size() < settings.offerSize()) {
             throw bad("That format has too few cards for a Gauntlet");
         }
         long id = jdbc.sql("""
-                        insert into gauntlet (owner_user_id, name, tcg_cutoff, ban_list_revision_id, settings, join_code)
-                        values (:u, :n, :c, :r, cast(:s as jsonb), :j) returning id""")
+                        insert into gauntlet (owner_user_id, name, tcg_cutoff, settings, join_code)
+                        values (:u, :n, :c, cast(:s as jsonb), :j) returning id""")
                 .param("u", user.userId()).param("n", name).param("c", req.tcgCutoff())
-                .param("r", revision, java.sql.Types.BIGINT).param("s", json.writeValueAsString(settings))
+                .param("s", json.writeValueAsString(settings))
                 .param("j", InviteCodes.next()).query(Long.class).single();
         addPlayer(id, user.userId());
         return ids.encode(PublicIdType.GAUNTLET, id);
@@ -182,7 +185,7 @@ public class GauntletService {
     @Transactional(readOnly = true)
     public List<GauntletSummary> mine(CurrentUser user) {
         return jdbc.sql("""
-                        select g.id, g.name, o.display_name as owner_name, g.owner_user_id, g.status, g.tcg_cutoff, g.ban_list_revision_id,
+                        select g.id, g.name, o.display_name as owner_name, g.owner_user_id, g.status, g.tcg_cutoff,
                                g.settings::text as settings, g.created_at, me.finished_at,
                                (select count(*) from gauntlet_player p where p.gauntlet_id = g.id) as players,
                                (select count(*) from gauntlet_offer f where f.player_id = me.id and f.chosen_card_id is not null) as picks
@@ -192,7 +195,7 @@ public class GauntletService {
                 .param("u", user.userId())
                 .query((rs, n) -> new GauntletSummary(ids.encode(PublicIdType.GAUNTLET, rs.getLong("id")), rs.getString("name"),
                         rs.getString("owner_name"), Status.valueOf(rs.getString("status")),
-                        format(rs.getObject("tcg_cutoff", LocalDate.class), (Long) rs.getObject("ban_list_revision_id")),
+                        format(rs.getObject("tcg_cutoff", LocalDate.class)),
                         rs.getInt("players"), settings(rs.getString("settings")).deckSize(), rs.getInt("picks"),
                         rs.getTimestamp("finished_at") != null, rs.getLong("owner_user_id") == user.userId(),
                         rs.getTimestamp("created_at").toInstant()))
@@ -243,7 +246,7 @@ public class GauntletService {
                         select pick_number, chosen_card_id, chosen_bundle from gauntlet_offer
                         where player_id = :p and chosen_card_id is not null order by pick_number""")
                 .param("p", pid).query((rs, n) -> new PickRow(rs.getInt(1), rs.getLong(2), rs.getString(3))).list();
-        Map<Long, CatalogCard> cards = cards(picks.stream().map(PickRow::cardId).distinct().toList(), g.banRevision);
+        Map<Long, CatalogCard> cards = cards(picks.stream().map(PickRow::cardId).distinct().toList());
         Map<String, Integer> bundleTiers = new HashMap<>();
         List<Pick> deck = picks.stream().map(x -> {
             CatalogCard card = cards.get(x.cardId());
@@ -257,7 +260,7 @@ public class GauntletService {
         record ExtraRow(long cardId, String bundle, int pickNumber) {}
         List<ExtraRow> extras = jdbc.sql("select card_id, bundle_name, pick_number from gauntlet_extra_card where player_id = :p order by pick_number, id")
                 .param("p", pid).query((rs, n) -> new ExtraRow(rs.getLong(1), rs.getString(2), rs.getInt(3))).list();
-        Map<Long, CatalogCard> extraCards = cards(extras.stream().map(ExtraRow::cardId).distinct().toList(), g.banRevision);
+        Map<Long, CatalogCard> extraCards = cards(extras.stream().map(ExtraRow::cardId).distinct().toList());
         List<ExtraCard> extraDeck = extras.stream().map(x -> new ExtraCard(extraCards.get(x.cardId()), x.bundle(), x.pickNumber())).toList();
         return new DeckView(playerId, p.name(), p.finished(), g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
                 packageName, extraDeck);
@@ -488,7 +491,7 @@ public class GauntletService {
             SynergyIndex index = synergy.get();
             links = new OfferGenerator.Synergy(index.due(history, g.format.tcgCutoff()), index.boosted(drafted), g.settings.synergyWeight());
         }
-        Map<Long, Integer> limits = copyLimits(g.banRevision);
+        Map<Long, Integer> limits = Map.of();   // no ban list (YGO-53): up to 3 of every card
         // Power-tier offers (YGO-49): all of the offer's cards, and its bundle (YGO-50), come from one tier group.
         GauntletSettings.TierMix mix = g.settings.tierMix();
         Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
@@ -504,11 +507,17 @@ public class GauntletService {
         exclusive.addAll(undraftableIds());
         if (!exclusive.isEmpty()) pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
         int size = g.settings.offerSize() - (bundle == null ? 0 : 1);
+        List<Long> cards = null;
         if (group != null) {
-            pool = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, pool, poolTiers(g.format.tcgCutoff(), kind),
-                    limits, DEFAULT_MAX_COPIES, picked);
+            Map<Long, Integer> tiers = poolTiers(g.format.tcgCutoff(), kind);
+            pool = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, pool, tiers, limits, DEFAULT_MAX_COPIES, picked);
+            // A premium offer (YGO-53) draws each card's tier by the Elite / Premium / Broken odds, when the
+            // group has enough cards (a short group is topped up from below, and drawn as usual).
+            if (group == OfferGenerator.PREMIUM && pool.stream().allMatch(id -> OfferGenerator.group(tiers.get(id)) == OfferGenerator.PREMIUM)) {
+                cards = OfferGenerator.premiumOffer(me.seed, pickNumber, size, pool, tiers, mix.premiumShares());
+            }
         }
-        List<Long> cards = OfferGenerator.offer(me.seed, pickNumber, size, pool, limits, DEFAULT_MAX_COPIES, picked, links);
+        if (cards == null) cards = OfferGenerator.offer(me.seed, pickNumber, size, pool, limits, DEFAULT_MAX_COPIES, picked, links);
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
         jdbc.sql("""
                         insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids)
@@ -552,7 +561,13 @@ public class GauntletService {
             if (OfferGenerator.bundleFits(remaining, trimmed.mainKinds())) fitting.add(trimmed);
         }
         int i = OfferGenerator.bundleIndex(me.seed, pickNumber, g.settings.bundleOdds(), fitting.size());
-        return i < 0 ? null : fitting.get(i);
+        if (i < 0) return null;
+        // In a premium offer (YGO-53) the bundle's tier is drawn by the Elite / Premium / Broken odds too.
+        if (group != null && group == OfferGenerator.PREMIUM) {
+            List<Integer> tiers = fitting.stream().map(b -> bundleRatings.tier(b.set(), b.name(), b.passcodes())).toList();
+            i = OfferGenerator.premiumPick(me.seed, pickNumber, tiers, g.settings.tierMix().premiumShares());
+        }
+        return fitting.get(i);
     }
 
     /**
@@ -577,7 +592,7 @@ public class GauntletService {
                     .param("p", me.id).param("o", json.writeValueAsString(options)).update();
         }
         if (options.isEmpty()) return Optional.empty();
-        Map<Long, CatalogCard> cards = cards(options.stream().flatMap(o -> o.cardIds().stream()).distinct().toList(), g.banRevision);
+        Map<Long, CatalogCard> cards = cards(options.stream().flatMap(o -> o.cardIds().stream()).distinct().toList());
         Set<Long> extra = extraDeckCards(options.stream().flatMap(o -> o.cardIds().stream()).distinct().toList());
         List<PackageOption> views = options.stream().map(o -> {
             List<CatalogCard> list = o.cardIds().stream().filter(id -> !extra.contains(id)).map(cards::get).toList();
@@ -609,7 +624,7 @@ public class GauntletService {
      * tier ({@link #starterTier}) among different strategies, so the choice is between plans of similar strength.
      */
     private List<StoredOption> choosePackages(Row g, long seed) {
-        Map<Long, Integer> limits = copyLimits(g.banRevision);
+        Map<Long, Integer> limits = Map.of();   // no ban list (YGO-53): up to 3 of every card
         Set<Long> undraftable = ratings.undraftable();
         List<GauntletPackages.Resolved> fitting = packages.all().stream()
                 .filter(p -> p.passcodes().stream().noneMatch(undraftable::contains))
@@ -619,7 +634,7 @@ public class GauntletService {
                         .entrySet().stream().allMatch(e -> e.getValue() <= limits.getOrDefault(e.getKey(), DEFAULT_MAX_COPIES)))
                 .toList();
         if (fitting.isEmpty()) return List.of();
-        Map<Long, CatalogCard> cards = cards(fitting.stream().flatMap(p -> p.cardIds().stream()).distinct().toList(), null);
+        Map<Long, CatalogCard> cards = cards(fitting.stream().flatMap(p -> p.cardIds().stream()).distinct().toList());
         Map<String, Double> score = new HashMap<>();
         for (var p : fitting) {
             Double tier = starterTier(p.name(), average(java.util.stream.IntStream.range(0, p.cardIds().size()).filter(i -> p.kinds().get(i) != null)
@@ -679,7 +694,7 @@ public class GauntletService {
                                 String bundleName, List<Long> bundleCards) {
         List<Long> all = new ArrayList<>(cardIds);
         if (bundleCards != null) bundleCards.stream().filter(id -> !all.contains(id)).distinct().forEach(all::add);
-        Map<Long, CatalogCard> cards = cards(all, g.banRevision);
+        Map<Long, CatalogCard> cards = cards(all);
         Map<Long, String> texts = new LinkedHashMap<>();
         if (!all.isEmpty()) {
             jdbc.sql("select id, description from card where id in (:ids)").param("ids", all)
@@ -749,37 +764,24 @@ public class GauntletService {
         return tiers;
     }
 
-    /** Copies allowed per listed card (0 for Forbidden); cards not listed allow 3. */
-    private Map<Long, Integer> copyLimits(Long revision) {
-        if (revision == null) return Map.of();
-        return jdbc.sql("select card_id, status from ban_list_entry where revision_id = :r").param("r", revision)
-                .query((rs, n) -> Map.entry(rs.getLong(1), com.ygoleague.banlist.BanStatus.valueOf(rs.getString(2)).maxCopies()))
-                .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    /**
+     * A Gauntlet's format: its cutoff. There's no ban list (Theo, 2026-11-30, YGO-53): up to 3 copies of
+     * any draftable card, and a card's power shows in its tier instead. Gauntlets created before still
+     * have a list stored (gauntlet.ban_list_revision_id); it's no longer read, and the API's ban list
+     * fields stay null.
+     */
+    private static Format format(LocalDate cutoff) {
+        return new Format(cutoff, null, null);
     }
 
-    private Long officialRevision(long banListId) {
-        return jdbc.sql("""
-                        select r.id from ban_list l join ban_list_revision r on r.ban_list_id = l.id
-                        where l.id = :id and l.official_key is not null order by r.revision desc limit 1""")
-                .param("id", banListId).query(Long.class).optional()
-                .orElseThrow(() -> bad("Choose one of the official ban lists"));
-    }
-
-    private Format format(LocalDate cutoff, Long revision) {
-        if (revision == null) return new Format(cutoff, null, null);
-        return jdbc.sql("select l.id, l.name from ban_list_revision r join ban_list l on l.id = r.ban_list_id where r.id = :r")
-                .param("r", revision).query((rs, n) -> new Format(cutoff, rs.getLong(1), rs.getString(2))).single();
-    }
-
-    /** Catalog cards by id, in the Cards page's shape, with their status on the Gauntlet's list. */
-    private Map<Long, CatalogCard> cards(List<Long> cardIds, Long revision) {
+    /** Catalog cards by id, in the Cards page's shape (no ban status: Gauntlet has no ban list). */
+    private Map<Long, CatalogCard> cards(List<Long> cardIds) {
         if (cardIds.isEmpty()) return Map.of();
         return jdbc.sql("""
-                        select c.id, c.name, c.card_type, c.archetype, c.tcg_date, c.passcodes[1] as passcode, b.status,
+                        select c.id, c.name, c.card_type, c.archetype, c.tcg_date, c.passcodes[1] as passcode, null as status,
                                c.race, c.attribute, c.level, c.rank, c.link_rating, c.atk, c.def
-                        from card c left join ban_list_entry b on b.revision_id = :rev and b.card_id = c.id
-                        where c.id in (:ids)""")
-                .param("rev", revision, java.sql.Types.BIGINT).param("ids", cardIds)
+                        from card c where c.id in (:ids)""")
+                .param("ids", cardIds)
                 .query((rs, n) -> new CatalogCard(rs.getLong("id"), rs.getString("name"), rs.getString("card_type"),
                         rs.getString("archetype"), rs.getObject("tcg_date", LocalDate.class), rs.getLong("passcode"),
                         rs.getString("status"), rs.getString("race"), rs.getString("attribute"), (Integer) rs.getObject("level"),
@@ -790,7 +792,7 @@ public class GauntletService {
 
     // ---- Rows and access ------------------------------------------------------------------------
 
-    private record Row(long id, long ownerId, String ownerName, String name, Format format, Long banRevision,
+    private record Row(long id, long ownerId, String ownerName, String name, Format format,
                        GauntletSettings settings, String joinCode, Status status, Instant createdAt, Instant endedAt) {}
 
     private record Player(long id, long seed, Instant finishedAt) {}
@@ -810,14 +812,13 @@ public class GauntletService {
 
     private Optional<Row> load(long id) {
         return jdbc.sql("""
-                        select g.id, g.owner_user_id, o.display_name as owner_name, g.name, g.tcg_cutoff, g.ban_list_revision_id,
+                        select g.id, g.owner_user_id, o.display_name as owner_name, g.name, g.tcg_cutoff,
                                g.settings::text as settings, g.join_code, g.status, g.created_at, g.ended_at
                         from gauntlet g join app_user o on o.id = g.owner_user_id where g.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> {
-                    Long rev = (Long) rs.getObject("ban_list_revision_id");
                     return new Row(rs.getLong("id"), rs.getLong("owner_user_id"), rs.getString("owner_name"), rs.getString("name"),
-                            format(rs.getObject("tcg_cutoff", LocalDate.class), rev), rev, settings(rs.getString("settings")),
+                            format(rs.getObject("tcg_cutoff", LocalDate.class)), settings(rs.getString("settings")),
                             rs.getString("join_code"), Status.valueOf(rs.getString("status")), instant(rs, "created_at"),
                             instant(rs, "ended_at"));
                 })

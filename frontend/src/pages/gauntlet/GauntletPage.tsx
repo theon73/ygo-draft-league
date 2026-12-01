@@ -14,7 +14,6 @@ import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
-import { statusLabel } from "../explore/banStatus";
 import { copyText } from "../leagues/InviteList";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
@@ -193,7 +192,6 @@ export default function GauntletPage() {
         )}
       </div>
       <div className="pill-row">
-        <span className="pill">{g.format.banList ?? "No ban list"}</span>
         <span className="pill">Cards to {fmtDay(g.format.tcgCutoff)}</span>
         <span className="pill">{g.settings.deckSize} picks · {g.settings.balanced
           ? `${g.settings.proportions.monsters} / ${g.settings.proportions.spells} / ${g.settings.proportions.traps}`
@@ -202,8 +200,8 @@ export default function GauntletPage() {
         {g.settings.packages && <span className="pill">Starts with a package</span>}
         {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
         {g.settings.tierMix && (
-          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, premium ${g.settings.tierMix.premium}%`}>
-            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, premium every ${g.settings.tierMix.premiumEvery} picks`}
+          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, top ${g.settings.tierMix.premium}% (Elite ${g.settings.tierMix.tier4}%, Premium ${g.settings.tierMix.tier5}%, Broken ${g.settings.tierMix.tier6}%)`}>
+            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, top offer every ${g.settings.tierMix.premiumEvery} picks`}
           </span>
         )}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
@@ -282,7 +280,6 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
                 )}
               </div>
               <div className="muted small">{cardStats(c)}</div>
-              {c.banStatus && <span className={`badge ban-${c.banStatus.toLowerCase()}`}>{statusLabel[c.banStatus]}</span>}
               <SynergyChips chips={offer.synergy[String(c.cardId)]} />
               <p className="offer-text">{offer.texts[String(c.cardId)]}</p>
               <button className="primary" disabled={busy} onClick={() => onTake(c)}>Take <kbd>{i + 1}</kbd></button>

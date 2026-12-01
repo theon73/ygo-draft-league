@@ -241,4 +241,58 @@ class OfferGeneratorTest {
         assertEquals(List.of(), OfferGenerator.trim(bundle, Map.of(2L, 1), 3, Map.of(1L, 3, 2L, 1)), "nothing left");
         assertEquals(List.of(2), OfferGenerator.trim(bundle, Map.of(1L, 0), 3, Map.of()), "a Forbidden card never comes");
     }
+
+    // ---- Premium tier odds (YGO-53) ----
+
+    @Test
+    void premiumOffersShowMoreElitesThanPremiumsThanBrokenCards() {
+        // 20 cards of each premium tier, so the odds alone decide: 50 / 35 / 15 by default.
+        Map<Long, Integer> tiers = new HashMap<>();
+        for (long id = 1; id <= 60; id++) tiers.put(id, 4 + (int) ((id - 1) / 20));
+        List<Long> pool = LongStream.rangeClosed(1, 60).boxed().toList();
+        int[] seen = new int[3];
+        for (int pick = 1; pick <= 2000; pick++) {
+            List<Long> offer = OfferGenerator.premiumOffer(7, pick, 3, pool, tiers, GauntletSettings.TierMix.BALANCED.premiumShares());
+            assertEquals(3, offer.size());
+            assertEquals(3, new HashSet<>(offer).size(), "never the same card twice");
+            offer.forEach(id -> seen[tiers.get(id) - 4]++);
+        }
+        double total = seen[0] + seen[1] + seen[2];
+        assertEquals(0.50, seen[0] / total, 0.03, "Elite");
+        assertEquals(0.35, seen[1] / total, 0.03, "Premium");
+        assertEquals(0.15, seen[2] / total, 0.03, "Broken");
+        assertEquals(OfferGenerator.premiumOffer(7, 5, 3, pool, tiers, new int[] {50, 35, 15}),
+                OfferGenerator.premiumOffer(7, 5, 3, pool, tiers, new int[] {50, 35, 15}), "reproducible");
+    }
+
+    @Test
+    void aPremiumTierThatRunsOutPassesItsOddsOn() {
+        // One Elite (Royal Decree), many Broken: the Elite can come once, the other slots go to the rest.
+        Map<Long, Integer> tiers = Map.of(1L, 4, 2L, 5, 3L, 6, 4L, 6, 5L, 6);
+        List<Long> pool = List.of(1L, 2L, 3L, 4L, 5L);
+        for (int pick = 1; pick <= 200; pick++) {
+            List<Long> offer = OfferGenerator.premiumOffer(3, pick, 3, pool, tiers, new int[] {100, 0, 0});
+            assertEquals(3, offer.size(), "filled from the tiers left, even at 0%");
+            assertTrue(offer.contains(1L), "the only Elite is always in at 100%");
+        }
+        assertEquals(List.of(), OfferGenerator.premiumOffer(3, 1, 3, List.of(), tiers, new int[] {50, 35, 15}));
+    }
+
+    @Test
+    void premiumBundlesFollowTheSameOdds() {
+        List<Integer> bundleTiers = List.of(4, 5, 6, 6, 6, 6);
+        int[] seen = new int[3];
+        for (int pick = 1; pick <= 3000; pick++) seen[bundleTiers.get(OfferGenerator.premiumPick(11, pick, bundleTiers, new int[] {50, 35, 15})) - 4]++;
+        assertEquals(0.50, seen[0] / 3000.0, 0.03);
+        assertEquals(0.15, seen[2] / 3000.0, 0.03, "four Broken bundles share the Broken odds");
+        assertEquals(-1, OfferGenerator.premiumPick(11, 1, List.of(), new int[] {50, 35, 15}));
+    }
+
+    @Test
+    void premiumOddsMustAddUpAndOldTierMixesReadAsTheDefault() {
+        var old = new GauntletSettings.TierMix(15, 45, 30, 10, 10);
+        assertEquals(List.of(50, 35, 15), java.util.Arrays.stream(old.premiumShares()).boxed().toList());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new GauntletSettings.TierMix(15, 45, 30, 10, 10, 50, 50, 10));
+    }
 }

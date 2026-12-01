@@ -951,8 +951,12 @@ export interface NotificationSettings {
 export type CardKind = "MONSTER" | "SPELL" | "TRAP";
 export type GauntletStatus = "OPEN" | "ENDED";
 
-/** Odds per tier group in percent: filler is tier 1, playable 2, strong 3, premium 4-6. */
-export interface TierMix { filler: number; playable: number; strong: number; premium: number; premiumEvery: number }
+/** Odds per tier group in percent: filler is tier 1, playable 2, strong 3, top 4-6 (`premium` in the JSON, shown as "Top"). */
+export interface TierMix {
+  filler: number; playable: number; strong: number; premium: number; premiumEvery: number;
+  /** Inside a top offer (YGO-53): odds in percent that a card is tier 4 (Elite), 5 (Premium) or 6 (Broken). */
+  tier4: number; tier5: number; tier6: number;
+}
 
 export interface GauntletSettings {
   deckSize: number;
@@ -1105,7 +1109,6 @@ export interface GauntletInvitePreview {
 export interface CreateGauntletRequest {
   name: string;
   tcgCutoff: string;
-  banListId: number | null;
   settings: Partial<GauntletSettings>;
 }
 

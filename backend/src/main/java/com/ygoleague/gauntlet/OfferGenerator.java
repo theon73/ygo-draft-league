@@ -299,6 +299,67 @@ public final class OfferGenerator {
         return out;
     }
 
+    /**
+     * A premium offer's cards (YGO-53): each card's tier is drawn by {@code shares} (tier 4, 5, 6, in
+     * percent), then a card of that tier at random, so offers show more Elites than Broken cards (Theo,
+     * 2026-11-30). A tier with no card left is skipped and the rest share its odds. Tiers above 6 count
+     * as 6. Reproducible from the seed and pick number.
+     *
+     * @param candidates the premium group's cards that can still be offered
+     * @param tiers      card tiers by card id
+     */
+    public static List<Long> premiumOffer(long seed, int pickNumber, int size, List<Long> candidates, Map<Long, Integer> tiers,
+                                          int[] shares) {
+        List<List<Long>> byTier = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        for (Long id : candidates) {
+            Integer t = tiers.get(id);
+            if (t != null && t >= 4) byTier.get(Math.min(t, 6) - 4).add(id);
+        }
+        SplittableRandom rng = new SplittableRandom(mix(seed ^ 0x3C6EF372FE94F82BL, pickNumber));
+        List<Long> out = new ArrayList<>();
+        while (out.size() < size) {
+            int tier = drawTier(rng, shares, byTier.stream().map(List::size).toList());
+            if (tier < 0) break;
+            List<Long> cards = byTier.get(tier);
+            out.add(cards.remove(rng.nextInt(cards.size())));
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * Which of several premium items (bundles) to offer, by the same tier odds: a tier by
+     * {@code shares} among the tiers present, then an item of it at random. -1 when there are none.
+     *
+     * @param itemTiers each item's tier (4 to 6; higher counts as 6)
+     */
+    public static int premiumPick(long seed, int pickNumber, List<Integer> itemTiers, int[] shares) {
+        List<List<Integer>> byTier = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+        for (int i = 0; i < itemTiers.size(); i++) byTier.get(Math.clamp(itemTiers.get(i), 4, 6) - 4).add(i);
+        SplittableRandom rng = new SplittableRandom(mix(seed ^ 0x510E527FADE682D1L, pickNumber));
+        int tier = drawTier(rng, shares, byTier.stream().map(List::size).toList());
+        if (tier < 0) return -1;
+        List<Integer> items = byTier.get(tier);
+        return items.get(rng.nextInt(items.size()));
+    }
+
+    /** A tier index (0 for tier 4) drawn by {@code shares} among those with something left; any left if their shares are all 0; -1 if none. */
+    private static int drawTier(SplittableRandom rng, int[] shares, List<Integer> left) {
+        int total = 0;
+        for (int i = 0; i < 3; i++) if (left.get(i) > 0) total += shares[i];
+        if (total <= 0) {
+            List<Integer> any = new ArrayList<>();
+            for (int i = 0; i < 3; i++) if (left.get(i) > 0) any.add(i);
+            return any.isEmpty() ? -1 : any.get(rng.nextInt(any.size()));
+        }
+        int r = rng.nextInt(total);
+        for (int i = 0; i < 3; i++) {
+            if (left.get(i) == 0) continue;
+            r -= shares[i];
+            if (r < 0) return i;
+        }
+        return -1;
+    }
+
     private static boolean allowed(Long id, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
         return picked.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax);
     }

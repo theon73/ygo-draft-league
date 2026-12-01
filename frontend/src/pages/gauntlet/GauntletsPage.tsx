@@ -48,7 +48,7 @@ export default function GauntletsPage() {
                 <div className="gauntlet-main">
                   <Link to={`/gauntlets/${g.id}`} className="gauntlet-name">{g.name}</Link>
                   <div className="muted small">
-                    {g.format.banList ?? "No ban list"} · cards to {fmtDay(g.format.tcgCutoff)} · by {g.ownerName}
+                    Cards to {fmtDay(g.format.tcgCutoff)} · by {g.ownerName}
                   </div>
                 </div>
                 <div className="gauntlet-meta">

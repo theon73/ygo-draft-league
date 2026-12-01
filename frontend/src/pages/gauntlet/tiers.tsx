@@ -2,14 +2,15 @@ import { useState } from "react";
 
 // Card value tiers (YGO-44), shown as coloured borders like rarity. Rated within each kind of card.
 // Shared by the draft (GauntletPage) and the rating page (RatingsPage).
+// Tiers 4-6 were seeded from the March 2008 list's Semi-Limited / Limited / Forbidden; since Gauntlet has no
+// ban list (YGO-53) they're plain power: Elite, Premium, Broken.
 export const TIER_LABEL: Record<number, string> = {
-  6: "Forbidden in this format", 5: "Limited in this format", 4: "Semi-Limited in this format",
-  3: "Strong", 2: "Playable", 1: "Filler",
+  6: "Broken", 5: "Premium", 4: "Elite", 3: "Strong", 2: "Playable", 1: "Filler",
 };
 
 /** Short names, for the rating buttons. */
 export const TIER_SHORT: Record<number, string> = {
-  6: "Forbidden", 5: "Limited", 4: "Semi-Limited", 3: "Strong", 2: "Playable", 1: "Filler",
+  6: "Broken", 5: "Premium", 4: "Elite", 3: "Strong", 2: "Playable", 1: "Filler",
 };
 
 export const tierClass = (tier?: number | null) => (tier ? ` tier-${tier}` : "");
