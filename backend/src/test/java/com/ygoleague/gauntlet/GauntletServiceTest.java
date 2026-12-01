@@ -43,7 +43,6 @@ import org.springframework.web.server.ResponseStatusException;
         "app.banlists.import-on-startup=false",
         "app.draft.timer.enabled=false",
         "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml",
-        "app.gauntlet.packages=classpath*:fixtures/gauntlet-packages/*.yaml",
         "app.gauntlet.bundles=classpath*:fixtures/gauntlet-bundles/*.yaml"})
 @Import(PostgresTestConfig.class)
 class GauntletServiceTest {
@@ -54,6 +53,7 @@ class GauntletServiceTest {
 
     @Autowired GauntletService gauntlets;
     @Autowired BundleRatings bundleRatings;
+    @Autowired CardRatings cardRatings;
     @Autowired OfficialBanListImporter importer;
     @Autowired ExploreController explore;
     @Autowired AppUserRepository users;
@@ -65,6 +65,8 @@ class GauntletServiceTest {
 
     @BeforeEach
     void seed() {
+        jdbc.execute("truncate gauntlet_card_undraftable");
+        cardRatings.reload();
         jdbc.execute("truncate gauntlet_offer, gauntlet_player, gauntlet, ban_list_entry, ban_list_revision, ban_list, "
                 + "card_print, card_text_version, card, card_set, catalog_sync, season_rules, season_player, season, "
                 + "league_invite, league_member, league, user_identity, app_user restart identity cascade");
@@ -413,9 +415,8 @@ class GauntletServiceTest {
     // ---- bundle families (YGO-50) ----
 
     @Test
-    void aDeckHoldsAtMostOneBundlePerFamily() {
-        // Take every bundle offered: each family (the two "Spell combo" variants are one) comes at most once.
-        boolean variantSeen = false;
+    void eachBundleComesAtMostOncePerDeck() {
+        // Take every bundle offered: none comes twice, though bundles sharing cards ("Spell combo / Pair" and "/ Double") can both come.
         for (int attempt = 0; attempt < 8; attempt++) {
             String id = create(alice, SMALL_WITH_BUNDLES);
             List<String> taken = new ArrayList<>();
@@ -423,17 +424,18 @@ class GauntletServiceTest {
             while (offer.isPresent()) {
                 OfferView o = offer.get();
                 if (o.bundle() != null) {
-                    variantSeen |= o.bundle().name().startsWith("Spell combo / ");
                     taken.add(o.bundle().name());
                     offer = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
                 } else {
                     offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
                 }
             }
-            List<String> families = taken.stream().map(n -> n.replaceFirst(" / .*", "")).toList();
-            assertEquals(families.stream().distinct().count(), families.size(), "once per deck: " + taken);
+            assertEquals(taken.stream().distinct().count(), taken.size(), "once per deck: " + taken);
+            var deck = gauntlets.deck(id, gauntlets.view(id, alice).you().playerId(), alice);
+            Map<String, Long> copies = deck.picks().stream().collect(Collectors.groupingBy(p -> p.card().name(), Collectors.counting()));
+            assertTrue(copies.values().stream().allMatch(n -> n <= 3), "a bundle never takes a card past 3: " + copies);
+            assertEquals(20, deck.picks().size(), "trimmed bundles still end the deck at its size");
         }
-        assertTrue(variantSeen, "a Spell combo variant came up");
     }
 
     @Test
@@ -480,7 +482,7 @@ class GauntletServiceTest {
     void onlyTheOffersBundleCanBeTaken() {
         String id = create(alice, SMALL_WITH_BUNDLES);
         OfferView o = gauntlets.offer(id, alice).orElseThrow();
-        String wrong = o.bundle() != null && o.bundle().name().equals("Trap pair") ? "Knight Ritual" : "Trap pair";
+        String wrong = o.bundle() != null && o.bundle().name().equals("Trap pair") ? "Knight Ritual pair" : "Trap pair";
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.pickBundle(id, o.pickNumber(), wrong, alice)));
         assertEquals(HttpStatus.CONFLICT, status(() -> gauntlets.pickBundle(id, o.pickNumber() + 1, "Trap pair", alice)), "a stale offer");
     }
@@ -496,6 +498,26 @@ class GauntletServiceTest {
     }
 
     // ---- helpers ----
+
+    @Test
+    void anUndraftableCardIsNeverOffered() {
+        // Sangan is in the real ratings file; marked undraftable, a whole entirely-random draft never shows it.
+        cardRatings.markUndraftable("tcg-2008-03", 26202165L, true, alice);
+        try {
+            for (int attempt = 0; attempt < 3; attempt++) {
+                String id = create(alice, new GauntletSettings(20, null, false, null, null, null));
+                Optional<OfferView> offer = gauntlets.offer(id, alice);
+                while (offer.isPresent()) {
+                    OfferView o = offer.get();
+                    assertTrue(o.cards().stream().noneMatch(c -> c.name().equals("Sangan")), "pick " + o.pickNumber());
+                    offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+                }
+            }
+        } finally {
+            jdbc.execute("truncate gauntlet_card_undraftable");
+            cardRatings.reload();
+        }
+    }
 
     // ---- deleting (YGO-49) ----
 

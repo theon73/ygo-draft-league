@@ -23,7 +23,7 @@ package com.ygoleague.gauntlet;
  *                       ({@link GauntletPackages}, YGO-44). Missing reads as false, so Gauntlets
  *                       created before packages draft as they did; the New Gauntlet form sends true.
  * @param bundles        bundles mid-draft ({@link GauntletBundles}, YGO-47): an offer can hold a bundle
- *                       of 2 to 5 cards that only work together, taking one pick per card. Missing
+ *                       of 2 to 7 cards that only work together, taking one pick per card. Missing
  *                       reads as false (Gauntlets created before bundles); the New Gauntlet form sends true.
  * @param bundleOdds     about 1 in this many offers holds a bundle, when one fits (2 to 20, default 8)
  * @param tierMix        power-tier offers ({@link TierMix}, YGO-49): each offer's cards come from one

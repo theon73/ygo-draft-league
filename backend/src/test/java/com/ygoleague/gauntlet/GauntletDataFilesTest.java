@@ -50,7 +50,7 @@ class GauntletDataFilesTest {
             assertEquals(entries, bundles.size());
             assertTrue(bundles.size() >= 23, "at least every ritual pair");
             for (GauntletBundles.Definition b : bundles) {
-                assertTrue(b.cards().size() >= 2 && b.cards().size() <= 5, b.name());
+                assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && b.cards().size() <= GauntletBundles.MAX_CARDS, b.name());
                 assertTrue(b.cards().containsAll(b.exclusive()), b.name());
                 assertTrue(!b.why().isBlank(), b.name() + " says why");
             }
@@ -81,28 +81,18 @@ class GauntletDataFilesTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void everyPackageHasANameAStrategyAndFiveCards() throws IOException {
-        Map<String, Object> doc = new Yaml(new SafeConstructor(new LoaderOptions())).load(read("gauntlet/packages/tcg-2008-03.yaml"));
-        List<Map<String, Object>> packages = (List<Map<String, Object>>) doc.get("packages");
-        assertTrue(packages.size() >= 30, "about 30 drafted packages");
-        Set<String> names = new HashSet<>();
-        for (Map<String, Object> p : packages) {
-            String name = (String) p.get("name");
-            assertTrue(names.add(name), "duplicate package " + name);
-            assertTrue(p.get("strategy") instanceof String s && !s.isBlank(), name + " needs a strategy");
-            assertTrue(p.get("why") instanceof String s && !s.isBlank(), name + " needs a why");
-            assertEquals(5, ((List<String>) p.get("cards")).size(), name + " has 5 cards");
+    void everyStarterBundleHasAStrategyAWhyAndFiveCards() throws IOException {
+        // The opening packages (YGO-44), moved into the bundles file as starter bundles in YGO-51.
+        List<GauntletBundles.Family> starters = GauntletBundles.parseFamilies(read("gauntlet/bundles/tcg-2008-03.yaml"), "tcg-2008-03")
+                .stream().filter(GauntletBundles.Family::starter).toList();
+        assertEquals(31, starters.size(), "every package moved, none skipped as malformed");
+        for (GauntletBundles.Family f : starters) {
+            assertTrue(f.single(), f.name());
+            assertTrue(f.strategy() != null && !f.strategy().isBlank(), f.name() + " needs a strategy");
+            assertTrue(!f.why().isBlank(), f.name() + " needs a why");
+            assertEquals(GauntletBundles.STARTER_CARDS, f.variants().getFirst().cards().size(), f.name() + " has 5 cards");
         }
-    }
-
-    @Test
-    void theAppReadsEveryPackageAndTheirExclusiveCardsAreInThem() throws IOException {
-        try (InputStream in = new ClassPathResource("gauntlet/packages/tcg-2008-03.yaml").getInputStream()) {
-            var parsed = GauntletPackages.parse(in, "tcg-2008-03.yaml");
-            assertEquals(31, parsed.size(), "none skipped as malformed");
-            assertTrue(parsed.stream().anyMatch(p -> p.name().equals("Exodia") && p.exclusive().size() == 5));
-        }
+        assertTrue(starters.stream().anyMatch(f -> f.name().equals("Exodia") && f.exclusive().size() == 5));
     }
 
     private static String read(String path) throws IOException {

@@ -967,7 +967,7 @@ export interface GauntletSettings {
   synergyWeight: number;
   /** Start with a package: the first pick is a choice of 3 packages of 5 cards. */
   packages: boolean;
-  /** Bundles mid-draft (YGO-47): an offer can hold 2-5 cards that only work together, one pick per card. */
+  /** Bundles mid-draft (YGO-47): an offer can hold 2-7 cards that only work together, one pick per card. */
   bundles: boolean;
   /** About 1 in this many offers holds a bundle, when one fits (2 to 20). */
   bundleOdds: number;
@@ -1110,6 +1110,7 @@ export interface RatingSetSummary {
   cards: number;
   reviewed: number;
   flagged: number; // flagged for package (YGO-47)
+  undraftable: number; // marked undraftable (YGO-51)
 }
 
 export interface RatedCard {
@@ -1128,11 +1129,16 @@ export interface RatedCard {
   /** Flagged for package (YGO-47): probably belongs with other cards, to be worked out later. */
   flagged: boolean;
   fileFlagged: boolean;
+  /** Undraftable (YGO-51): the Gauntlet never offers it, on its own or in a bundle. */
+  undraftable: boolean;
+  fileUndraftable: boolean;
 }
 
 export interface RatingSetView {
   name: string;
   cards: RatedCard[];
+  /** Names of the cards a bundle holds: they can't be marked undraftable. */
+  bundled: string[];
 }
 
 export interface BundleRatingSetSummary {
@@ -1158,3 +1164,65 @@ export interface BundleRatingSetView {
   name: string;
   bundles: RatedBundle[];
 }
+
+// ---- Bundle workshop (YGO-51, site admins) -----------------------------------------------------
+
+/** A card in a set's pool; passcode and the rest are null for a name the pool doesn't have. */
+export interface WorkshopCard {
+  name: string;
+  passcode: number | null;
+  kind: string | null;
+  tier: number | null;
+  line: string | null;
+  text: string | null;
+  /** Catalog id, for the hover preview; null when the catalog lacks the card. */
+  cardId: number | null;
+  /** Marked undraftable on the rating page: never offered, and can't go in a bundle. */
+  undraftable: boolean;
+}
+
+/** A bundle as the editor sends it; `starter` (with a strategy) makes it an opening choice. */
+export interface WorkshopBundleDef { name: string; why: string; cards: string[]; exclusive: string[]; starter: boolean; strategy: string | null }
+
+export interface WorkshopBundle {
+  name: string;
+  why: string;
+  cards: WorkshopCard[];
+  exclusive: string[];
+  rating: { tier: number; reviewed: boolean; seed: number; stored: boolean; ratedBy: string | null };
+  /** The draft can offer it (every card resolves to a Main Deck card). */
+  offered: boolean;
+  problems: string[];
+  source: "FILE" | "EDITED" | "NEW";
+  inFile: boolean;
+  /** One of a family grouped with variants in the committed YAML: shown, but edited in the YAML. */
+  grouped: boolean;
+  /** Only offered as one of the opening choices (exactly 5 cards), with its strategy. */
+  starter: boolean;
+  strategy: string | null;
+}
+
+export interface WorkshopFlaggedCard {
+  passcode: number;
+  name: string;
+  kind: string;
+  tier: number;
+  line: string;
+  text: string;
+  /** Bundles holding it (starter ones too); in none and not undraftable, it's still to do. */
+  bundles: string[];
+  cardId: number | null;
+  undraftable: boolean;
+}
+
+export interface WorkshopSetView {
+  set: string; banList: string; bundles: WorkshopBundle[]; flagged: WorkshopFlaggedCard[]; unexported: number;
+  /** Starter strategies in use, to pick from. */
+  strategies: string[];
+  /** Cards any bundle marks "only in bundles": the flag belongs to the card. */
+  exclusiveCards: string[];
+  /** Ritual Monsters and Spells in the pool: always only in bundles. */
+  alwaysExclusive: string[];
+}
+
+export interface WorkshopSetSummary { name: string; bundles: number; flagged: number; uncovered: number; unexported: number }

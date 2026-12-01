@@ -1,0 +1,10 @@
+# Workshop test bundles (YGO-51).
+bundles:
+
+  # ---- From the file ----
+  - name: "Bundled pair"
+    why: "In the file."
+    cards: ["Bundled Monster", "Plain Spell"]
+  - name: "To delete"
+    why: "Deleted in a test."
+    cards: ["Plain Spell", "Plain Trap"]

@@ -44,7 +44,7 @@ class CardRatingsTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate gauntlet_card_rating, gauntlet_card_flag, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate gauntlet_card_rating, gauntlet_card_flag, gauntlet_card_undraftable, user_identity, app_user restart identity cascade");
         ratings.reload();
         AppUser a = users.save(new AppUser("Alice"));
         alice = new CurrentUser(a.getId(), "Alice", null, "dev", "alice", true);
@@ -109,8 +109,8 @@ class CardRatingsTest {
         String csv = ratings.export("old-shape");
 
         List<List<String>> rows = CardRatings.rows(csv);
-        assertEquals(List.of("kind", "tier", "reviewed", "package", "seed", "name", "line", "passcode", "text"), rows.getFirst());
-        assertEquals(List.of("Monster", "5", "", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
+        assertEquals(List.of("kind", "tier", "reviewed", "package", "undraftable", "seed", "name", "line", "passcode", "text"), rows.getFirst());
+        assertEquals(List.of("Monster", "5", "", "", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
                 "If this card is sent from the field to the GY: Add 1 monster with 1500 or less ATK from your Deck to your hand."), rows.get(1));
         assertEquals("yes", rows.get(2).get(2));
         assertEquals(List.of("3", "yes"), rows.get(3).subList(1, 3));
@@ -181,5 +181,19 @@ class CardRatingsTest {
             return ratings.tier(MIRROR_FORCE);
         }));
         assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_card_rating", Integer.class), "dropped");
+    }
+
+    @Test
+    void undraftableIsStoredExportedAndReadBack() {
+        assertFalse(ratings.cards("old-shape").get(2).undraftable(), "files from before it read as draftable");
+        assertTrue(ratings.undraftable().isEmpty());
+        var dm = ratings.markUndraftable("old-shape", DARK_MAGICIAN, true, alice);
+        assertTrue(dm.undraftable());
+        assertFalse(dm.fileUndraftable());
+        assertEquals(java.util.Set.of(DARK_MAGICIAN), ratings.undraftable());
+        ratings.reload();
+        assertTrue(ratings.cards("old-shape").get(2).undraftable(), "stored, so it survives a restart");
+        assertTrue(CardRatings.parse(ratings.export("old-shape")).rows().get(DARK_MAGICIAN).undraftable(), "the export reads back undraftable");
+        assertEquals(1, ratings.sets().stream().filter(s -> s.name().equals("old-shape")).findFirst().orElseThrow().undraftable());
     }
 }

@@ -195,10 +195,26 @@ public final class OfferGenerator {
         return rng.nextInt(fitting);
     }
 
-    /** Which of a family's {@code variants} fitting variants this offer shows (YGO-50); reproducible from the seed. */
-    public static int variantIndex(long seed, int pickNumber, int variants) {
-        if (variants <= 1) return 0;
-        return new SplittableRandom(mix(seed ^ 0x3C6EF372FE94F82BL, pickNumber)).nextInt(variants);
+    /**
+     * Which of a bundle's cards (by position) it can still offer: copies past a card's limit, counting
+     * what the player holds, are dropped (Theo, 2026-11-30: with 3 Toon World already, a Toon World
+     * bundle comes without it). Empty when none are left.
+     *
+     * @param cardIds   the bundle's cards in order, repeats for copies
+     * @param maxCopies per-card copy limits; cards not in it allow {@code defaultMax}
+     * @param picked    copies the player already holds, by card id
+     */
+    public static List<Integer> trim(List<Long> cardIds, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
+        Map<Long, Integer> held = new java.util.HashMap<>(picked);
+        List<Integer> keep = new ArrayList<>();
+        for (int i = 0; i < cardIds.size(); i++) {
+            Long id = cardIds.get(i);
+            if (held.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax)) {
+                keep.add(i);
+                held.merge(id, 1, Integer::sum);
+            }
+        }
+        return keep;
     }
 
     /** The bundle card that fills the offer itself: the first of the offer's kind (the first card, when offers have no kind). */

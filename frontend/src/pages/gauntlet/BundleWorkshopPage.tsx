@@ -1,0 +1,610 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  apiDelete, apiGet, apiPost, apiPut, type WorkshopBundle, type WorkshopBundleDef, type WorkshopCard, type WorkshopFlaggedCard,
+  type WorkshopSetView,
+} from "../../api/client";
+import { useSession } from "../../auth/session";
+import CardImage from "../../components/CardImage";
+import CardPreview from "../../components/CardPreview";
+import ChipGroup from "../../components/ChipGroup";
+import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
+import InfoTip from "../../components/InfoTip";
+import StatTile, { ProgressBar } from "../../components/StatTile";
+import { useApi } from "../../hooks/useApi";
+import { TierButtons } from "./RatingsPage";
+import { TierLegend, tierClass } from "./tiers";
+
+// The bundle workshop (YGO-51, site admins): go through the cards flagged for a package on the card
+// rating page and make bundles with them. A card's page lists every bundle it's in, each editable in
+// place, with "New bundle with this card" at the bottom. Changes are stored as you save; Export writes
+// them into the bundles YAML to commit.
+
+const KINDS = ["Monster", "Spell", "Trap", "Extra Deck"];
+/** A bundle's size limits (GauntletBundles.MIN_CARDS / MAX_CARDS): each card uses a pick. A starter bundle is exactly 5. */
+const MIN_CARDS = 2;
+const MAX_CARDS = 7;
+const STARTER_CARDS = 5;
+
+/** A card name that shows the card on hover (or tap), like the card pool; plain text when the catalog lacks it. */
+function Previewed({ id, children }: { id: number | null | undefined; children: string }) {
+  return id ? <CardPreview cardId={id}>{children}</CardPreview> : <>{children}</>;
+}
+
+/**
+ * The card-wide "only in bundles" flag: cards marked by any bundle, cards always marked (rituals), cards
+ * in a saved bundle (whose flag changes at once, everywhere), and how to change it.
+ */
+type Exclusive = { marked: Set<string>; always: Set<string>; saved: Set<string>; set: (card: string, on: boolean) => Promise<void> };
+
+/** What's open on the right: a card's page (any card in the pool, by name), or nothing. */
+type Focus = { card: string } | { starter: string | null; id?: number } | null;
+
+export default function BundleWorkshopPage() {
+  const { set = "" } = useParams();
+  const { session } = useSession();
+  const user = session?.user;
+  const base = `/admin/bundle-workshop/${encodeURIComponent(set)}`;
+  const view = useApi<WorkshopSetView>(user?.admin ? base : null, user?.identity);
+  const toast = useToast();
+
+  const [kinds, setKinds] = useState<string[]>([]);
+  const [onlyTodo, setOnlyTodo] = useState(true);
+  const [onlyFlagged, setOnlyFlagged] = useState(true);
+  // Undraftable cards are decided: hidden unless asked for, flagged or not.
+  const [hideUndraftable, setHideUndraftable] = useState(true);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<"cards" | "starters">("cards");
+  const newStarter = useRef(1);
+  const [focus, setFocus] = useState<Focus>(null);
+  // Cards found by searching the whole pool (not only flagged ones), and every card the page has seen, by name.
+  const [found, setFound] = useState<WorkshopCard[]>([]);
+  const [seen, setSeen] = useState<Map<string, WorkshopCard>>(new Map());
+  const q = search.trim().toLowerCase();
+
+  const data = view.data;
+  // Which bundles hold each card, so any card (flagged or not) can list them.
+  const holders = useMemo(() => {
+    const m = new Map<string, WorkshopBundle[]>();
+    for (const b of data?.bundles ?? []) {
+      for (const n of new Set(b.cards.map((c) => c.name))) m.set(n, [...(m.get(n) ?? []), b]);
+    }
+    return m;
+  }, [data]);
+  const flaggedByName = useMemo(() => new Map((data?.flagged ?? []).map((c) => [c.name, c])), [data]);
+  const done = (c: WorkshopCard) => (holders.get(c.name)?.length ?? 0) > 0 || c.undraftable;
+
+  // Searching the whole pool: 2 letters or more, after a short pause; stale answers are ignored.
+  const latest = useRef("");
+  useEffect(() => {
+    latest.current = q;
+    if (onlyFlagged || q.length < 2) { setFound([]); return; }
+    const t = setTimeout(() => {
+      apiGet<WorkshopCard[]>(`${base}/cards?q=${encodeURIComponent(q)}`)
+        .then((r) => {
+          if (latest.current !== q) return;
+          setFound(r);
+          setSeen((m) => { const next = new Map(m); r.forEach((c) => next.set(c.name, c)); return next; });
+        })
+        .catch(() => setFound([]));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q, onlyFlagged, base]);
+
+  const cardList: WorkshopCard[] = useMemo(() => {
+    const from = onlyFlagged ? (data?.flagged ?? []).map(flaggedToCard) : found;
+    return from.filter((c) => (kinds.length === 0 || kinds.includes(c.kind ?? "")) && (!onlyTodo || !done(c)) && (!hideUndraftable || !c.undraftable)
+      && (!q || c.name.toLowerCase().includes(q)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, found, onlyFlagged, kinds, onlyTodo, hideUndraftable, q, holders]);
+
+  if (!session) return <Loading />;
+  if (!user?.admin) return <section><h1>Bundle workshop</h1><p>Only site admins can edit bundles.</p></section>;
+  if (view.status === 404) return <section><h1>Bundle workshop</h1><p>There's no bundle set called {set}.</p></section>;
+  if (view.error) return <p className="bad">Couldn't load the workshop ({view.error})</p>;
+  if (!data) return <Loading />;
+
+  const todo = data.flagged.filter(isTodo).length;
+  // Card details by name: flagged cards, every card in a bundle, and search results.
+  const known = new Map<string, WorkshopCard>(seen);
+  data.bundles.forEach((b) => b.cards.forEach((c) => c.passcode && known.set(c.name, c)));
+  data.flagged.forEach((c) => known.set(c.name, flaggedToCard(c)));
+  const focusedCard = focus && "card" in focus ? known.get(focus.card) ?? null : null;
+  const starterFocus = focus && "starter" in focus ? focus : null;
+  const focusedStarter = starterFocus?.starter ? data.bundles.find((b) => b.name === starterFocus.starter) ?? null : null;
+  // The starter bundles tab: changed ones first, then the file's order; searchable by name, card or strategy.
+  const starters = data.bundles.filter((b) => b.starter && (!q || b.name.toLowerCase().includes(q)
+    || (b.strategy ?? "").toLowerCase().includes(q) || b.cards.some((c) => c.name.toLowerCase().includes(q))));
+  const starterList = [...starters.filter((b) => b.source !== "FILE"), ...starters.filter((b) => b.source === "FILE")];
+  const names = new Set(data.bundles.map((b) => b.name));
+  // "Only in bundles" belongs to the card: ticked if any bundle marks it; changing it updates every bundle holding it.
+  const exclusive: Exclusive = {
+    marked: new Set(data.exclusiveCards), always: new Set(data.alwaysExclusive), saved: new Set(holders.keys()),
+    set: async (card, on) => {
+      try {
+        await apiPut(`${base}/exclusive`, { card, exclusive: on });
+        toast(`${card}: ${on ? "only in bundles" : "can come on its own"}, in every bundle`, "good");
+        view.reload();
+      } catch (e) {
+        toast((e as Error).message, "bad");
+      }
+    },
+  };
+
+  // Undraftable lives on the card rating page; the workshop can set it too. A card in a bundle can't be undraftable.
+  const undraftable = async (c: WorkshopCard, on: boolean) => {
+    if (!c.passcode) return;
+    try {
+      await apiPut(`/admin/card-ratings/${encodeURIComponent(set)}/cards/${c.passcode}/undraftable`, { undraftable: on });
+      toast(on ? `${c.name} is undraftable: never offered` : `${c.name} can be drafted again`, "good");
+      setSeen((m) => new Map(m).set(c.name, { ...c, undraftable: on }));
+      view.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+
+  const unflag = async (c: WorkshopFlaggedCard) => {
+    try {
+      await apiPut(`/admin/card-ratings/${encodeURIComponent(set)}/cards/${c.passcode}/flag`, { flagged: false });
+      toast(`${c.name} no longer flagged`, "good");
+      setFocus(null);
+      view.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+
+  return (
+    <section className="ratings workshop">
+      <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link> / <Link to="/gauntlets/ratings">Card ratings</Link></p>
+      <div className="section-head page-head">
+        <h1>Bundle workshop <span className="muted">{set}</span></h1>
+        <a className="button" href={`/api${base}/export.yaml`} download>Export YAML{data.unexported > 0 && ` (${data.unexported} changed)`}</a>
+        <InfoTip label="About exporting">
+          Bundles save as you go, in this database only. To keep them, export the file, replace
+          {" "}<code>backend/src/main/resources/gauntlet/bundles/{set}.yaml</code> with it and commit. Untouched entries and
+          comments come out as they were. Bundle tiers are bundle ratings: export them from the
+          {" "}<Link to={`/gauntlets/ratings/bundles/${set}`}>bundle rating page</Link> too.
+        </InfoTip>
+      </div>
+      <p className="muted lead">
+        Cards you flagged for a package (key <kbd>F</kbd> on the card rating page) wait here until a bundle holds them. A card's
+        page lists every bundle it's in; add another at the bottom. Each bundle has its own tier, comes up only in offers of that
+        tier group, and at most once per deck. Starter bundles are the opening choice instead. Copy limits are checked against {data.banList}.
+        <InfoTip label="About the tiers"><TierLegend /></InfoTip>
+      </p>
+      <div className="stat-tiles">
+        <StatTile label="Flagged" value={data.flagged.length} sub="cards">
+          <ProgressBar done={data.flagged.length - todo} total={data.flagged.length} />
+        </StatTile>
+        <StatTile label="Still to do" value={todo} sub="in no bundle yet" />
+        <StatTile label="Bundles" value={data.bundles.length}
+                  sub={`${data.bundles.filter((b) => b.starter).length} starter · ${data.bundles.filter((b) => b.rating.reviewed).length} rated`} />
+        <StatTile label="Not exported" value={data.unexported} sub="bundles changed" />
+      </div>
+
+      <div className="workshop-layout">
+        <aside className="panel workshop-queue">
+          <div className="segmented" role="tablist">
+            <button role="tab" aria-selected={tab === "cards"} className={tab === "cards" ? "on" : ""} onClick={() => setTab("cards")}>
+              Cards <span className="muted small">{todo}</span>
+            </button>
+            <button role="tab" aria-selected={tab === "starters"} className={tab === "starters" ? "on" : ""} onClick={() => setTab("starters")}>
+              Starter bundles <span className="muted small">{data.bundles.filter((b) => b.starter).length}</span>
+            </button>
+          </div>
+          <input type="search" placeholder={tab === "cards" ? "Card name" : "Name, card or strategy"} value={search}
+                 onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
+          {tab === "starters" ? (
+            <>
+              <button className="sm" onClick={() => setFocus({ starter: null, id: newStarter.current++ })}>New starter bundle</button>
+              <ul className="workshop-list">
+                {starterList.map((b, i) => (
+                  <li key={b.name} className={i > 0 && b.source === "FILE" && starterList[i - 1].source !== "FILE" ? "after-changed" : undefined}>
+                    <button className={`link${focusedStarter?.name === b.name ? " on" : ""}`} onClick={() => setFocus({ starter: b.name })}>
+                      <span className={`tier-dot${tierClass(b.rating.tier)}`} /> <span className="workshop-name">{b.name}</span>
+                      <span className="muted small">{b.strategy}</span>
+                      {b.source !== "FILE" && <span className="pill accent">{b.source === "NEW" ? "New" : "Edited"}</span>}
+                      {b.problems.length > 0 && <span className="bad small" title={b.problems.join("\n")}>⚠</span>}
+                    </button>
+                  </li>
+                ))}
+                {starterList.length === 0 && <li className="muted small">No starter bundles match.</li>}
+              </ul>
+            </>
+          ) : (
+          <>
+              <ChipGroup label="Kind" options={KINDS.map((k) => ({ value: k, label: k }))} selected={kinds} onChange={setKinds} />
+              <label className="check small"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only flagged cards</label>
+              <label className="check small"><input type="checkbox" checked={onlyTodo} onChange={(e) => setOnlyTodo(e.target.checked)} /> Only cards in no bundle</label>
+              <label className="check small"><input type="checkbox" checked={hideUndraftable} onChange={(e) => setHideUndraftable(e.target.checked)} /> Hide undraftable cards</label>
+              <ul className="workshop-list">
+                {cardList.map((c) => {
+                  const n = holders.get(c.name)?.length ?? 0;
+                  return (
+                    <li key={c.name}>
+                      <button className={`link${focusedCard?.name === c.name ? " on" : ""}`} onClick={() => setFocus({ card: c.name })}>
+                        <span className={`tier-dot${tierClass(c.tier)}`} /> <span className="workshop-name"><Previewed id={c.cardId}>{c.name}</Previewed></span>
+                        <span className="muted small">{c.kind}</span>
+                        {n > 0 && <span className="pill" title={`In ${n} bundle${n === 1 ? "" : "s"}`}>{n}</span>}
+                        {c.undraftable && <span className="bad small" title="Undraftable">⊘</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+                {cardList.length === 0 && (
+                  <li className="muted small">
+                    {!onlyFlagged && q.length < 2 ? "Type 2 letters or more to search every card in the pool."
+                      : onlyTodo ? "Every card matching these filters is in a bundle." : "No cards match."}
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
+        </aside>
+
+        <div className="workshop-main">
+          {focusedCard ? (
+            <CardPage key={focusedCard.name} set={set} card={focusedCard} flagged={flaggedByName.get(focusedCard.name) ?? null}
+                      bundles={holders.get(focusedCard.name) ?? []} known={known} names={names} exclusive={exclusive} strategies={data.strategies}
+                      onOpenCard={(name) => setFocus({ card: name })} onChanged={() => view.reload()} onUnflag={(c) => void unflag(c)}
+                      onUndraftable={(c, on) => void undraftable(c, on)} />
+          ) : starterFocus && (starterFocus.starter === null || focusedStarter) ? (
+            <div className="workshop-bundles">
+              {focusedStarter
+                ? <BundleEditor key={editorKey(focusedStarter)} set={set} bundle={focusedStarter} known={known} names={names} exclusive={exclusive}
+                                strategies={data.strategies} onOpenCard={(name) => { setTab("cards"); setFocus({ card: name }); }}
+                                onSaved={(name) => { setFocus({ starter: name }); view.reload(); }}
+                                onGone={() => { setFocus(null); view.reload(); }} onRated={() => view.reload()} />
+                : <BundleEditor key={`new-starter-${starterFocus.id}`} set={set} bundle={null} seedStarter known={known} names={names} exclusive={exclusive}
+                                strategies={data.strategies} onOpenCard={(name) => { setTab("cards"); setFocus({ card: name }); }}
+                                onSaved={(name) => { setFocus({ starter: name }); view.reload(); }}
+                                onGone={() => setFocus(null)} onRated={() => view.reload()} />}
+            </div>
+          ) : starterFocus ? (
+            // Just saved: the list is reloading.
+            <Loading />
+          ) : (
+            <EmptyState title="Pick a card">
+              <p>Choose a card on the left to see the bundles it's in and add one, or a starter bundle from the Starter bundles tab.</p>
+            </EmptyState>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** A flagged card no bundle (starter or not) holds yet, and not marked undraftable. */
+const isTodo = (c: WorkshopFlaggedCard) => c.bundles.length === 0 && !c.undraftable;
+
+function flaggedToCard(c: WorkshopFlaggedCard): WorkshopCard {
+  return { name: c.name, passcode: c.passcode, kind: c.kind, tier: c.tier, line: c.line, text: c.text, cardId: c.cardId, undraftable: c.undraftable };
+}
+
+/** An editor's identity: the bundle and what's saved in it, so it starts again from the server's copy after a save. */
+const editorKey = (b: WorkshopBundle) => `${b.name}:${JSON.stringify([b.why, b.cards.map((c) => c.name), b.starter, b.strategy])}`;
+
+/**
+ * A card's page: the card, then every bundle it's in, each editable in place, in two lists (bundles
+ * offered mid-draft, and starter bundles for the opening choice), each with a new one at the bottom.
+ */
+function CardPage({ set, card, flagged, bundles, known, names, exclusive, strategies, onOpenCard, onChanged, onUnflag, onUndraftable }: {
+  set: string; card: WorkshopCard; flagged: WorkshopFlaggedCard | null; bundles: WorkshopBundle[]; known: Map<string, WorkshopCard>;
+  names: Set<string>; exclusive: Exclusive; strategies: string[]; onOpenCard: (name: string) => void; onChanged: () => void; onUnflag: (c: WorkshopFlaggedCard) => void;
+  onUndraftable: (c: WorkshopCard, on: boolean) => void;
+}) {
+  // New bundles being written on this page (not saved yet), by a local id, and whether each starts as a starter bundle.
+  const [drafts, setDrafts] = useState<{ id: number; starter: boolean }[]>([]);
+  const nextId = useRef(1);
+  const addDraft = (starter: boolean) => setDrafts((d) => [...d, { id: nextId.current++, starter }]);
+  const dropDraft = (id: number) => setDrafts((d) => d.filter((x) => x.id !== id));
+  // The ones you've changed first.
+  const changedFirst = (list: WorkshopBundle[]) => [...list.filter((b) => b.source !== "FILE"), ...list.filter((b) => b.source === "FILE")];
+  const lists = [
+    { starter: false, title: "Bundles", none: "In no bundle yet.", add: "New bundle with this card" },
+    { starter: true, title: "Starter bundles", none: "In no starter bundle.", add: "New starter bundle with this card" },
+  ];
+  return (
+    <>
+      <div className="panel workshop-card">
+        {card.passcode && <CardImage passcode={card.passcode} size="full" alt={card.name} className={`offer-art workshop-art${tierClass(card.tier)}`} />}
+        <div>
+          <h2 className="rate-name">{card.name}</h2>
+          <div className="muted">
+            {card.kind}{card.line && ` · ${card.line}`}{card.tier !== null && ` · tier ${card.tier}`}{flagged && " · flagged"}
+            {card.undraftable && <> · <span className="bad">undraftable</span></>}
+          </div>
+          <p className="rate-text">{card.text}</p>
+          <div className="form-actions start">
+            <button className="primary" onClick={() => addDraft(false)} disabled={card.undraftable}
+                    title={card.undraftable ? "It's undraftable, so it can't go in a bundle" : undefined}>New bundle with this card</button>
+            <button className={`undraftable-button${card.undraftable ? " on" : ""}`} aria-pressed={card.undraftable}
+                    disabled={!card.undraftable && bundles.length > 0} onClick={() => onUndraftable(card, !card.undraftable)}
+                    title={!card.undraftable && bundles.length > 0 ? "It's in a bundle, so it can't be undraftable; take it out of its bundles first"
+                      : "The Gauntlet never offers it, on its own or in a bundle"}>
+              {card.undraftable ? "⊘ Undraftable" : "⊘ Mark undraftable"}
+            </button>
+            {flagged && bundles.length === 0 && !card.undraftable && (
+              <button className="ghost" onClick={() => onUnflag(flagged)} title="Clears its flag on the card rating page">Doesn't need a bundle</button>
+            )}
+          </div>
+        </div>
+      </div>
+      {lists.map((l) => {
+        const mine = changedFirst(bundles.filter((b) => b.starter === l.starter));
+        const newOnes = drafts.filter((d) => d.starter === l.starter);
+        return (
+          <section key={l.title} className="workshop-list-section">
+            <h3 className="workshop-section">
+              {l.title} <span className="muted small">{mine.length}</span>
+              {l.starter && <InfoTip>Exactly {STARTER_CARDS} cards, offered only as one of the 3 choices at the start of a draft, with a strategy so the 3 are different plans.</InfoTip>}
+            </h3>
+            <div className="workshop-bundles">
+              {mine.length === 0 && newOnes.length === 0 && <p className="muted small">{l.none}</p>}
+              {mine.map((b) => (
+                <BundleEditor key={editorKey(b)} set={set} bundle={b} known={known} names={names} exclusive={exclusive} strategies={strategies} current={card.name}
+                              onOpenCard={onOpenCard} onSaved={onChanged} onGone={onChanged} onRated={onChanged} />
+              ))}
+              {newOnes.map((d) => (
+                <BundleEditor key={`new-${d.id}`} set={set} bundle={null} seed={card.name} seedStarter={d.starter} known={known} names={names} exclusive={exclusive}
+                              strategies={strategies} current={card.name} onOpenCard={onOpenCard}
+                              onSaved={() => { dropDraft(d.id); onChanged(); }} onGone={() => dropDraft(d.id)} onRated={onChanged} />
+              ))}
+            </div>
+            <div className="form-actions start"><button onClick={() => addDraft(l.starter)} disabled={card.undraftable}>{l.add}</button></div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function toDef(b: WorkshopBundle): WorkshopBundleDef {
+  return { name: b.name, why: b.why, cards: b.cards.map((c) => c.name), exclusive: b.exclusive, starter: b.starter, strategy: b.strategy };
+}
+
+/** The card's name for a new bundle, numbered when it's taken ("Armed Dragon LV7 2"). */
+function freeName(card: string, names: Set<string>): string {
+  if (!names.has(card)) return card;
+  let n = 2;
+  while (names.has(`${card} ${n}`)) n++;
+  return `${card} ${n}`;
+}
+
+function problemsOf(d: WorkshopBundleDef, names: Set<string>, original: string | null): string[] {
+  const out: string[] = [];
+  if (!d.name.trim()) out.push("It needs a name.");
+  else if (d.name.trim() !== original && names.has(d.name.trim())) out.push(`There's already a bundle called "${d.name.trim()}".`);
+  if (d.starter) {
+    if (d.cards.length !== STARTER_CARDS) out.push(`A starter bundle has exactly ${STARTER_CARDS} cards (has ${d.cards.length}).`);
+    if (!d.strategy?.trim()) out.push("A starter bundle needs a strategy.");
+  } else if (d.cards.length < MIN_CARDS || d.cards.length > MAX_CARDS) {
+    out.push(`It needs ${MIN_CARDS} to ${MAX_CARDS} cards (has ${d.cards.length}).`);
+  }
+  return out;
+}
+
+/**
+ * One bundle, edited in place: name, why, cards, its tier, and save / revert / delete. {@code bundle}
+ * null is a new one starting with {@code seed}; {@code current} is the card whose page it's on (its
+ * name isn't a link there).
+ */
+function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive, strategies, current, onOpenCard, onSaved, onGone, onRated }: {
+  set: string; bundle: WorkshopBundle | null; seed?: string; seedStarter?: boolean; known: Map<string, WorkshopCard>; names: Set<string>;
+  exclusive: Exclusive;
+  strategies: string[]; current?: string;
+  onOpenCard: (name: string) => void; onSaved: (name: string) => void; onGone: () => void; onRated: () => void;
+}) {
+  const base = `/admin/bundle-workshop/${encodeURIComponent(set)}`;
+  const toast = useToast();
+  const confirm = useConfirm();
+  const saved = bundle ? toDef(bundle) : null;
+  const [draft, setDraft] = useState<WorkshopBundleDef>(saved ?? {
+    name: seed ? freeName(seed, names) : "", why: "", cards: seed ? [seed] : [], exclusive: [], starter: !!seedStarter, strategy: null,
+  });
+  const [busy, setBusy] = useState(false);
+  const [cards, setCards] = useState(known);
+  const learn = (c: WorkshopCard) => setCards((m) => (m.has(c.name) ? m : new Map(m).set(c.name, c)));
+
+  // The card-wide "only in bundles" flag isn't part of the bundle's own edits (it changes at once, everywhere).
+  const strip = (d: WorkshopBundleDef | null) => (d ? { ...d, exclusive: [] } : null);
+  const dirty = JSON.stringify(strip(draft)) !== JSON.stringify(strip(saved));
+  const max = draft.starter ? STARTER_CARDS : MAX_CARDS;
+  const listId = `strategies-${set}`;
+  const problems = problemsOf(draft, names, bundle?.name ?? null);
+  // A card already in a saved bundle changes everywhere at once; one only in this unsaved bundle is marked when it's saved.
+  const isExclusive = (n: string) => exclusive.always.has(n) || exclusive.marked.has(n)
+    || (!exclusive.saved.has(n) && draft.exclusive.includes(n));
+  const toggleExclusive = (n: string) => {
+    if (exclusive.saved.has(n)) void exclusive.set(n, !isExclusive(n));
+    else setDraft({ ...draft, exclusive: draft.exclusive.includes(n) ? draft.exclusive.filter((x) => x !== n) : [...draft.exclusive, n] });
+  };
+
+  if (bundle?.grouped) {
+    return (
+      <div className="panel workshop-bundle">
+        <h4>{bundle.name}</h4>
+        <p className="muted small">Grouped with other bundles in the YAML, so it's edited there: {bundle.cards.map((c) => c.name).join(" + ")}.</p>
+      </div>
+    );
+  }
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const body = { ...draft, name: draft.name.trim(), exclusive: draft.exclusive.filter((n) => draft.cards.includes(n)),
+        strategy: draft.starter ? draft.strategy?.trim() || null : null };
+      const res = await apiPut<WorkshopBundle>(`${base}/bundles`, { previous: bundle?.name ?? null, bundle: body });
+      toast(`Saved ${res.name}`, "good");
+      onSaved(res.name);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!bundle) return onGone();
+    if (!(await confirm({
+      title: `Delete ${bundle.name}?`,
+      message: bundle.inFile ? "It's removed from the bundles file when you next export (Revert brings it back until then)." : "It hasn't been exported, so it's gone for good.",
+      confirmLabel: "Delete bundle", danger: true,
+    }))) return;
+    try {
+      await apiDelete(`${base}/bundles?name=${encodeURIComponent(bundle.name)}`);
+      toast(`Deleted ${bundle.name}`, "good");
+      onGone();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+  const revert = async () => {
+    if (!bundle) return;
+    try {
+      await apiPost(`${base}/bundles/revert?name=${encodeURIComponent(bundle.name)}`);
+      toast(`${bundle.name} is back to the file's`, "good");
+      onSaved(bundle.name);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+  const rate = async (tier: number | null) => {
+    if (!bundle) return;
+    try {
+      await apiPut(`${base}/ratings`, { bundle: bundle.name, tier });
+      onRated();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+
+  return (
+    <div className={`panel workshop-bundle${tierClass(bundle && !dirty ? bundle.rating.tier : null)}`}>
+      <div className="workshop-bundle-head">
+        <input className="bundle-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={80}
+               placeholder="Bundle name" aria-label="Bundle name" />
+        {!bundle && <span className="pill accent">Not saved</span>}
+        {bundle && bundle.source !== "FILE" && <span className="pill accent">{bundle.source === "NEW" ? "New" : "Edited"}</span>}
+      </div>
+      <input className="bundle-why" value={draft.why} onChange={(e) => setDraft({ ...draft, why: e.target.value })}
+             placeholder="Why, shown to players (e.g. The ritual monster and its Ritual Spell.)" aria-label="Why" />
+      <div className="bundle-starter">
+        <label className="check small">
+          <input type="checkbox" checked={draft.starter} onChange={(e) => setDraft({ ...draft, starter: e.target.checked })} /> Starter bundle only
+          <InfoTip>Offered only as one of the 3 choices at the start of a draft (exactly {STARTER_CARDS} cards), never mid-draft.</InfoTip>
+        </label>
+        {draft.starter && (
+          <>
+            {/* A text box with suggestions (datalist): pick a strategy already in use, or type a new one. */}
+            <input className="bundle-strategy" list={listId} value={draft.strategy ?? ""} placeholder="Strategy (e.g. Archetype)"
+                   aria-label="Strategy" onChange={(e) => setDraft({ ...draft, strategy: e.target.value || null })} />
+            <datalist id={listId}>{strategies.map((st) => <option key={st} value={st} />)}</datalist>
+          </>
+        )}
+      </div>
+      <CardList cards={draft.cards} known={cards} isExclusive={isExclusive} always={exclusive.always} current={current} onOpenCard={dirty ? undefined : onOpenCard}
+                max={max} onToggleExclusive={toggleExclusive} onChange={(list) => setDraft({ ...draft, cards: list })} />
+      <div className="muted small variant-count">
+        {draft.cards.length} of {max} cards
+        {draft.cards.length >= max && (draft.starter ? " (a starter bundle is exactly 5)" : " (the most a bundle holds, since each card uses a pick)")}
+      </div>
+      {draft.cards.length < max && <CardSearch set={set} onPick={(c) => { learn(c); setDraft({ ...draft, cards: [...draft.cards, c.name] }); }} />}
+      {bundle && !dirty ? (
+        <div className="workshop-rating">
+          <TierButtons tier={bundle.rating.tier} reviewed={bundle.rating.reviewed} onRate={(t) => void rate(t)} />
+          <span className="muted small">
+            Cards' average {bundle.rating.seed.toFixed(1)}
+            {bundle.rating.stored && <> · <button className="link small" onClick={() => void rate(null)}>clear rating</button></>}
+          </span>
+        </div>
+      ) : <p className="muted small">{bundle ? "Save to rate it." : "Save the bundle to rate it."}</p>}
+      {bundle && !dirty && bundle.problems.length > 0 && <ul className="workshop-problems">{bundle.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      {dirty && problems.length > 0 && <ul className="workshop-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      <div className="form-actions">
+        <button className="ghost danger-text sm" onClick={() => void remove()}>{bundle ? "Delete" : "Discard"}</button>
+        {bundle?.source === "EDITED" && <button className="ghost sm" onClick={() => void revert()} disabled={busy}>Revert to the file's</button>}
+        {bundle && dirty && <button className="ghost sm" onClick={() => setDraft(saved!)}>Undo changes</button>}
+        <button className="primary sm" disabled={busy || problems.length > 0 || !dirty} onClick={() => void save()}>Save</button>
+      </div>
+    </div>
+  );
+}
+
+/** A bundle's cards, one row per card with copies, "only in bundles" and remove; names open the card's page. */
+function CardList({ cards, known, isExclusive, always, current, onOpenCard, max, onToggleExclusive, onChange }: {
+  cards: string[]; known: Map<string, WorkshopCard>; isExclusive: (name: string) => boolean; always: Set<string>; current?: string; onOpenCard?: (name: string) => void; max: number;
+  onToggleExclusive: (name: string) => void; onChange: (cards: string[]) => void;
+}) {
+  const names = cards.filter((n, i) => cards.indexOf(n) === i);
+  if (names.length === 0) return <p className="muted small">No cards yet. Search below to add some.</p>;
+  const copies = (n: string) => cards.filter((x) => x === n).length;
+  const add = (n: string) => { const i = cards.lastIndexOf(n); onChange([...cards.slice(0, i + 1), n, ...cards.slice(i + 1)]); };
+  const less = (n: string) => { const i = cards.lastIndexOf(n); onChange(cards.filter((_, j) => j !== i)); };
+  return (
+    <ul className="workshop-cards">
+      {names.map((n) => {
+        const c = known.get(n);
+        return (
+          <li key={n}>
+            <span className={`tier-dot${tierClass(c?.tier)}`} />
+            <span className="workshop-name">
+              {onOpenCard && n !== current
+                ? <button className="link card-link" onClick={() => onOpenCard(n)} title={`Open ${n}'s page`}><Previewed id={c?.cardId}>{n}</Previewed></button>
+                : <Previewed id={c?.cardId}>{n}</Previewed>}
+            </span>
+            <span className="muted small">{c?.kind ?? ""}</span>
+            <span className="copies">
+              <button className="ghost sm" onClick={() => less(n)} aria-label={`One fewer ${n}`}>−</button>
+              <span className="small">×{copies(n)}</span>
+              <button className="ghost sm" onClick={() => add(n)} disabled={cards.length >= max} aria-label={`One more ${n}`}
+                      title={cards.length >= max ? `At most ${max} cards here` : undefined}>+</button>
+            </span>
+            <label className="check small" title={always.has(n) ? "Ritual cards only ever come in bundles"
+              : "Never offered on its own while bundles are on. It's the card's setting: it changes in every bundle holding it."}>
+              <input type="checkbox" checked={isExclusive(n)} disabled={always.has(n)} onChange={() => onToggleExclusive(n)} /> Only in bundles
+            </label>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Find a card in the set's pool by name (2 letters or more) and add it. */
+function CardSearch({ set, onPick }: { set: string; onPick: (c: WorkshopCard) => void }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<WorkshopCard[]>([]);
+  const latest = useRef("");
+  useEffect(() => {
+    const text = q.trim();
+    latest.current = text;
+    if (text.length < 2) { setResults([]); return; }
+    // A short pause so typing doesn't send a request per letter; stale answers are ignored.
+    const t = setTimeout(() => {
+      apiGet<WorkshopCard[]>(`/admin/bundle-workshop/${encodeURIComponent(set)}/cards?q=${encodeURIComponent(text)}`)
+        .then((r) => { if (latest.current === text) setResults(r); })
+        .catch(() => setResults([]));
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q, set]);
+  return (
+    <div className="card-search">
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Add a card…" aria-label="Add a card" />
+      {results.length > 0 && (
+        <ul className="card-search-results">
+          {results.map((c) => (
+            <li key={c.name}>
+              <button className="link" disabled={c.undraftable} title={c.undraftable ? "Undraftable: it can't go in a bundle" : undefined}
+                      onClick={() => { onPick(c); setQ(""); setResults([]); }}>
+                <span className={`tier-dot${tierClass(c.tier)}`} /> <Previewed id={c.cardId}>{c.name}</Previewed> <span className="muted small">{c.kind}</span>
+                {c.undraftable && <span className="bad small">undraftable</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

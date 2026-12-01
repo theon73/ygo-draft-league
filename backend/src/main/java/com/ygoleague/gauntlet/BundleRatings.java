@@ -161,8 +161,18 @@ public class BundleRatings {
     }
 
     public RatedBundle rate(String set, String name, Integer tier, CurrentUser by) {
+        requireResolved(name);
+        store(set, name, tier, by);
+        return find(set, name);
+    }
+
+    /**
+     * Stores a bundle's tier. Unlike {@link #rate} it only needs the bundle to be defined, so the
+     * workshop (YGO-51) can rate bundles the draft can't offer yet (Extra Deck cards).
+     */
+    public void store(String set, String name, Integer tier, CurrentUser by) {
         ensureLoaded();
-        requireBundle(set, name);
+        requireDefined(set, name);
         if (tier == null || tier < CardRatings.MIN_TIER || tier > CardRatings.MAX_TIER) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A tier is " + CardRatings.MIN_TIER + " to " + CardRatings.MAX_TIER);
         }
@@ -173,15 +183,48 @@ public class BundleRatings {
                         returning rated_at""")
                 .param("set", set).param("n", name).param("tier", tier).param("by", by.userId()).query(Instant.class).single();
         storedIn(set).put(name, new Stored(tier, by.displayName(), at));
-        return find(set, name);
     }
 
     public RatedBundle clear(String set, String name) {
+        requireResolved(name);
+        unstore(set, name);
+        return find(set, name);
+    }
+
+    /**
+     * Moves a stored tier to a bundle's new name (the workshop merging or renaming families, YGO-51).
+     * Nothing happens when the old name has no stored tier; a tier already stored under the new name is replaced.
+     */
+    public void rename(String set, String from, String to) {
         ensureLoaded();
-        requireBundle(set, name);
+        Stored s = storedIn(set).get(from);
+        if (s == null || from.equals(to)) return;
+        jdbc.sql("delete from gauntlet_bundle_rating where rating_set = :set and bundle_name = :to").param("set", set).param("to", to).update();
+        jdbc.sql("update gauntlet_bundle_rating set bundle_name = :to where rating_set = :set and bundle_name = :from")
+                .param("set", set).param("from", from).param("to", to).update();
+        storedIn(set).remove(from);
+        storedIn(set).put(to, s);
+    }
+
+    /** Drops a stored tier (back to the file's or the seed); like {@link #store}, the bundle only needs to be defined. */
+    public void unstore(String set, String name) {
+        ensureLoaded();
+        requireDefined(set, name);
         jdbc.sql("delete from gauntlet_bundle_rating where rating_set = :set and bundle_name = :n").param("set", set).param("n", name).update();
         storedIn(set).remove(name);
-        return find(set, name);
+    }
+
+    /** A bundle's rating, by name, for the workshop: whether the draft can offer it or not. */
+    public record Rating(int tier, boolean reviewed, double seed, boolean stored, String ratedBy) {}
+
+    /** The rating of a bundle of these cards ({@code passcodes}, for the seed), defined or not. */
+    public Rating rating(String set, String name, List<Long> passcodes) {
+        ensureLoaded();
+        Stored s = storedIn(set).get(name);
+        FileRow f = files.getOrDefault(set, Map.of()).get(name);
+        double seed = seed(passcodes);
+        int tier = s != null ? s.tier() : f != null ? f.tier() : (int) Math.round(seed);
+        return new Rating(tier, s != null || (f != null && f.reviewed()), seed, s != null, s == null ? null : s.ratedBy());
     }
 
     /** The set's ratings file: every bundle in the YAML's order, with its tier now, whether it's reviewed, the seed and the cards (context). */
@@ -209,10 +252,15 @@ public class BundleRatings {
         return defs;
     }
 
-    private void requireBundle(String set, String name) {
-        if (definitions(set).stream().noneMatch(d -> d.name().equals(name)) || bundles.byName(name) == null) {
+    private void requireDefined(String set, String name) {
+        if (definitions(set).stream().noneMatch(d -> d.name().equals(name))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No bundle " + name + " in " + set);
         }
+    }
+
+    /** The rating page lists only bundles the catalog resolves. */
+    private void requireResolved(String name) {
+        if (bundles.byName(name) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No bundle " + name);
     }
 
     private RatedBundle find(String set, String name) {
