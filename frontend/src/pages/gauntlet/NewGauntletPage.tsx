@@ -44,7 +44,7 @@ const TOP_TIERS = [
 ] as const;
 const TOP_WEIGHTS = { weight4: 6, weight5: 3, weight6: 2 };
 const TIER_PRESETS: Record<string, { label: string; odds: Odds | null }> = {
-  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10, ...TOP_WEIGHTS } },
+  balanced: { label: "Balanced", odds: { filler: 5, playable: 45, strong: 40, premium: 10, ...TOP_WEIGHTS } },
   high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20, ...TOP_WEIGHTS } },
   pool: { label: "Whole pool (no tiers)", odds: null },
   custom: { label: "Custom", odds: null },
@@ -74,6 +74,7 @@ export default function NewGauntletPage() {
   const [tierPreset, setTierPreset] = useState("balanced");
   const [customOdds, setCustomOdds] = useState<Odds>(TIER_PRESETS.balanced.odds!);
   const [premiumEvery, setPremiumEvery] = useState(10);
+  const [premiumTimes, setPremiumTimes] = useState(3);   // YGO-58: picks 10, 20 and 30 of 40, not 40
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -112,7 +113,8 @@ export default function NewGauntletPage() {
   const oddsTotal = odds ? odds.filler + odds.playable + odds.strong + odds.premium : 100;
   const topWeights = odds ? [odds.weight4, odds.weight5, odds.weight6] : [];
   const weightsOk = topWeights.every((w) => Number.isInteger(w) && w >= 0 && w <= 100) && topWeights.some((w) => w > 0);
-  const tierOk = !tiered || (oddsTotal === 100 && (!odds || weightsOk) && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
+  const tierOk = !tiered || (oddsTotal === 100 && (!odds || weightsOk) && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1
+    && (premiumEvery === 0 || (Number.isInteger(premiumTimes) && premiumTimes >= 1 && premiumTimes <= 60)));
   const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk;
 
   const create = async () => {
@@ -121,7 +123,7 @@ export default function NewGauntletPage() {
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff,
       settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), ...(balanced && { proportions: props }),
-        tierMix: tiered && odds ? { ...odds, premiumEvery } : null },
+        tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null },
     };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
@@ -268,12 +270,18 @@ export default function NewGauntletPage() {
           )}
           {tiered && (
             <label className="inline-number synergy-weight"><span className="label-text">Guaranteed top offer every
-              <InfoTip>10 means picks 10, 20, 30 and 40 are always top offers, on top of the odds. 0 turns it off.</InfoTip></span>
-              <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))} />
-              <span className="muted small">picks</span>
+              <InfoTip>Every 10 picks, up to 3 times, means picks 10, 20 and 30 are always top offers, on top of the odds. If a bundle
+                takes you past one of them, the next offer is the top one. 0 picks turns it off.</InfoTip></span>
+              <span className="top-every-row">
+                <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))} />
+                <span className="muted small">picks, up to</span>
+                <input type="number" min={1} max={60} value={premiumTimes} disabled={premiumEvery === 0}
+                       onChange={(e) => setPremiumTimes(Number(e.target.value))} aria-label="Guaranteed top offers a draft" />
+                <span className="muted small">times</span>
+              </span>
             </label>
           )}
-          {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">0 (never) or 2 to 60 picks.</p>}
+          {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">Every 0 (never) or 2 to 60 picks, up to 1 to 60 times.</p>}
         </fieldset>
 
         <fieldset>

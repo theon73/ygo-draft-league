@@ -247,13 +247,18 @@ public final class OfferGenerator {
      * {@code every} (picks 10, 20, 30, 40 for every 10). An offer reaches the picks since the one
      * before it, so a bundle taken across pick 10 makes the next offer premium instead.
      *
+     * At most {@code times} of them a draft (YGO-58): with every 10 and 3 times, picks 10, 20 and 30 (or the
+     * offers just after them), not 40.
+     *
+     * @param times the most guaranteed offers a draft, null for no limit
      * @param steps the picks so far, in order ({@link #remaining}); bundle parts aren't offers
      */
-    public static boolean premiumDue(int every, List<Step> steps, int pickNumber) {
+    public static boolean premiumDue(int every, Integer times, List<Step> steps, int pickNumber) {
         if (every <= 0) return false;
         int previousOffer = 0;
         for (int i = 0; i < steps.size(); i++) if (!steps.get(i).bundlePart()) previousOffer = i + 1;
-        return pickNumber / every > previousOffer / every;
+        int reached = pickNumber / every;
+        return reached > previousOffer / every && (times == null || reached <= times);
     }
 
     /** The tier group for this offer: premium when due, otherwise drawn by the odds. Reproducible from the seed. */

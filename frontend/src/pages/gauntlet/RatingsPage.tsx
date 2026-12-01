@@ -445,7 +445,7 @@ function OddsPanel({ cards, onlyInBundles }: { cards: Map<string, RatedCard>; on
         <strong>Offer odds</strong> <span className="muted small">how often one card of each tier comes up, by kind</span>
         <InfoTip label="About the odds">
           With the default power tiers: offers are {d.filler}% filler, {d.playable}% playable, {d.strong}% strong and {d.top}% top
-          (tiers 4–6), plus a top offer every {d.topEvery} picks. A card's chance is its group's chance shared among the group's cards, so
+          (tiers 4–6), plus a top offer for certain every {d.topEvery} picks, {d.topTimes} times a draft. A card's chance is its group's chance shared among the group's cards, so
           a small group's cards come up often. Inside a top offer, tiers 4–6 are one pool and each card is weighted
           {" "}{d.weights.join(" / ")} by tier: a Premium card is half as likely as an Elite one and a Broken card a third, whatever the
           tiers' sizes. "Per draft" is the

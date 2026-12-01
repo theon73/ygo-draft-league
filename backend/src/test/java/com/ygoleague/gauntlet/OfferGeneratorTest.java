@@ -178,11 +178,35 @@ class OfferGeneratorTest {
         List<OfferGenerator.Step> steps = new java.util.ArrayList<>();
         List<Integer> due = new java.util.ArrayList<>();
         for (int pick = 1; pick <= 40; pick++) {
-            if (OfferGenerator.premiumDue(10, steps, pick)) due.add(pick);
+            if (OfferGenerator.premiumDue(10, null, steps, pick)) due.add(pick);
             steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
         }
-        assertEquals(List.of(10, 20, 30, 40), due);
-        assertFalse(OfferGenerator.premiumDue(0, List.of(), 10), "0: never");
+        assertEquals(List.of(10, 20, 30, 40), due, "no limit, as mixes stored before YGO-58 read");
+        assertFalse(OfferGenerator.premiumDue(0, null, List.of(), 10), "0: never");
+    }
+
+    @Test
+    void threeGuaranteedTopOffersComeAtPicks10_20And30() {
+        List<OfferGenerator.Step> steps = new java.util.ArrayList<>();
+        List<Integer> due = new java.util.ArrayList<>();
+        for (int pick = 1; pick <= 40; pick++) {
+            if (OfferGenerator.premiumDue(10, 3, steps, pick)) due.add(pick);
+            steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        }
+        assertEquals(List.of(10, 20, 30), due);
+    }
+
+    @Test
+    void aBundleTakenAcrossPick30StillGetsTheThirdButNotAFourth() {
+        // Offers to 28, then a 4-card bundle at 29 takes 29-32: the offer at 33 is the third guaranteed one.
+        List<OfferGenerator.Step> steps = new java.util.ArrayList<>();
+        for (int i = 0; i < 29; i++) steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        for (int i = 0; i < 3; i++) steps.add(new OfferGenerator.Step(CardKind.SPELL, true));
+        assertTrue(OfferGenerator.premiumDue(10, 3, steps, 33));
+        // Pick 40 would be a fourth, so it isn't one.
+        List<OfferGenerator.Step> late = new java.util.ArrayList<>();
+        for (int i = 0; i < 39; i++) late.add(new OfferGenerator.Step(CardKind.MONSTER, false));
+        assertFalse(OfferGenerator.premiumDue(10, 3, late, 40));
     }
 
     @Test
@@ -192,9 +216,9 @@ class OfferGeneratorTest {
         for (int i = 0; i < 9; i++) steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
         steps.add(new OfferGenerator.Step(CardKind.SPELL, true));
         steps.add(new OfferGenerator.Step(CardKind.TRAP, true));
-        assertTrue(OfferGenerator.premiumDue(10, steps, 12));
+        assertTrue(OfferGenerator.premiumDue(10, 3, steps, 12));
         steps.add(new OfferGenerator.Step(CardKind.MONSTER, false));
-        assertFalse(OfferGenerator.premiumDue(10, steps, 13));
+        assertFalse(OfferGenerator.premiumDue(10, 3, steps, 13));
     }
 
     @Test

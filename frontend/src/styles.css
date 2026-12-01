@@ -1274,6 +1274,9 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .download-line { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; }
 .download-line .button { margin: 0; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
+/* "every [10] picks, up to [3] times" on one line (YGO-58). */
+.top-every-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.top-every-row input { width: 4.5rem; min-width: 0; }
 .offer-head .info-tip { margin-right: auto; }
 
 /* Gauntlet card value tiers (YGO-44): a coloured border like rarity. 6 is the accent gold. */
