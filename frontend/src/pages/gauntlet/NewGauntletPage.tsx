@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type ExploreSummary, type TierMix } from "../../api/client";
+import { apiPost, type CreateGauntletRequest, type ExploreSummary } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -11,6 +11,15 @@ function defaultProportions(size: number) {
   const monsters = Math.round(size * 0.55);
   const spells = Math.round(size * 0.25);
   return { monsters, spells, traps: size - monsters - spells };
+}
+
+/** A top-offer weight against the Elite one, as players read it: "1×", "½×", "⅓×", or a decimal. */
+function relative(w: number, base: number) {
+  if (base <= 0) return `${w}`;
+  const r = w / base;
+  const named: Record<string, string> = { "1": "1", "0.5": "½", "0.333": "⅓", "0.25": "¼", "0.667": "⅔", "0.75": "¾", "0": "0" };
+  const key = String(Math.round(r * 1000) / 1000);
+  return `${named[key] ?? (Math.round(r * 100) / 100)}×`;
 }
 
 /** The card pool new Gauntlets start on: the MVP's, cards to March 1, 2008 (the March 2008 list's date). */
@@ -25,17 +34,18 @@ const TIER_GROUPS = [
   { key: "strong", label: "Strong", tiers: "tier 3", tier: 3 },
   { key: "premium", label: "Top", tiers: "tiers 4–6", tier: 5 },
 ] as const;
-type Odds = Omit<TierMix, "premiumEvery">;
-// Inside a top offer (YGO-53): how likely each card is to be Elite (4), Premium (5) or Broken (6).
-const PREMIUM_TIERS = [
-  { key: "tier4", label: "Elite", tier: 4 },
-  { key: "tier5", label: "Premium", tier: 5 },
-  { key: "tier6", label: "Broken", tier: 6 },
+type Odds = { filler: number; playable: number; strong: number; premium: number; weight4: number; weight5: number; weight6: number };
+// Inside a top offer (YGO-56): tiers 4-6 are one pool and each card's weight sets how likely it is, so a tier's size doesn't
+// change how often one of its cards comes. 6 / 3 / 2 reads as 1, ½ and ⅓ (Theo, 2026-12-01).
+const TOP_TIERS = [
+  { key: "weight4", label: "Elite", tier: 4 },
+  { key: "weight5", label: "Premium", tier: 5 },
+  { key: "weight6", label: "Broken", tier: 6 },
 ] as const;
-const PREMIUM_SPLIT = { tier4: 50, tier5: 35, tier6: 15 };
+const TOP_WEIGHTS = { weight4: 6, weight5: 3, weight6: 2 };
 const TIER_PRESETS: Record<string, { label: string; odds: Odds | null }> = {
-  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10, ...PREMIUM_SPLIT } },
-  high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20, ...PREMIUM_SPLIT } },
+  balanced: { label: "Balanced", odds: { filler: 15, playable: 45, strong: 30, premium: 10, ...TOP_WEIGHTS } },
+  high: { label: "High power", odds: { filler: 5, playable: 30, strong: 45, premium: 20, ...TOP_WEIGHTS } },
   pool: { label: "Whole pool (no tiers)", odds: null },
   custom: { label: "Custom", odds: null },
 };
@@ -100,8 +110,9 @@ export default function NewGauntletPage() {
   const tiered = tierPreset !== "pool";
   const odds = tierPreset === "custom" ? customOdds : TIER_PRESETS[tierPreset].odds;
   const oddsTotal = odds ? odds.filler + odds.playable + odds.strong + odds.premium : 100;
-  const splitTotal = odds ? odds.tier4 + odds.tier5 + odds.tier6 : 100;
-  const tierOk = !tiered || (oddsTotal === 100 && splitTotal === 100 && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
+  const topWeights = odds ? [odds.weight4, odds.weight5, odds.weight6] : [];
+  const weightsOk = topWeights.every((w) => Number.isInteger(w) && w >= 0 && w <= 100) && topWeights.some((w) => w > 0);
+  const tierOk = !tiered || (oddsTotal === 100 && (!odds || weightsOk) && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1);
   const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk;
 
   const create = async () => {
@@ -235,22 +246,24 @@ export default function NewGauntletPage() {
           {tiered && odds && (
             <>
               <p className="label-text premium-split-head">
-                In a top offer, each card is
-                <InfoTip>A top offer's cards are tiers 4–6. Each card's tier is drawn by these odds, so you see more Elite cards than Broken ones. A tier with no card left passes its odds to the others.</InfoTip>
+                In a top offer, each card's chance
+                <InfoTip>A top offer's cards come from tiers 4–6 together, each card by its tier's weight. With 6 / 3 / 2, a Premium
+                  card is half as likely as an Elite one and a Broken card a third as likely, however many cards each tier has.</InfoTip>
               </p>
               <div className="tier-odds">
-                {PREMIUM_TIERS.map((t) => (
+                {TOP_TIERS.map((t) => (
                   <label key={t.key}>
                     <span className="label-text"><span className={`tier-dot tier-${t.tier}`} /> {t.label}</span>
                     <span className="muted small">tier {t.tier}</span>
                     {tierPreset === "custom"
                       ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[t.key]}
-                               onChange={(e) => setCustomOdds({ ...customOdds, [t.key]: Number(e.target.value) })} />%</span>
-                      : <span className="tier-odds-value">{odds[t.key]}%</span>}
+                               onChange={(e) => setCustomOdds({ ...customOdds, [t.key]: Number(e.target.value) })} /></span>
+                      : <span className="tier-odds-value">{relative(odds[t.key], odds.weight4)}</span>}
                   </label>
                 ))}
               </div>
-              {tierPreset === "custom" && <p className={`tier-odds-total ${splitTotal === 100 ? "muted small" : "bad small"}`}>= {splitTotal}% of 100%</p>}
+              {tierPreset === "custom" && <p className={`tier-odds-total ${weightsOk ? "muted small" : "bad small"}`}>
+                {weightsOk ? `Weights, relative to each other: ${topWeights.map((w) => relative(w, odds.weight4)).join(" / ")}` : "Whole numbers from 0 to 100, at least one above 0."}</p>}
             </>
           )}
           {tiered && (

@@ -126,7 +126,7 @@ function RatingsGuide({ set }: { set: string }) {
           {" "}4–6 (still mostly the old ban list), then tier 3 for cards to move up. Decide roughly how many Elite, Premium and Broken
           cards you want per kind first. These groups are small, so each of their cards is offered far more often than a tier 3 card.
         </li>
-        <li><strong>Tune the default offer odds</strong> (filler / playable / strong / top, the guaranteed top offer, the Elite / Premium / Broken split) to the new tier sizes.</li>
+        <li><strong>Tune the default offer odds</strong> (filler / playable / strong / top, the guaranteed top offer, the Elite / Premium / Broken weights) to the new tier sizes.</li>
         <li>
           <strong>Settle synergy weighting</strong> before writing more rules: whether it's on by default, how strong (×3 now), and whether Type and
           Attribute mentions should count or only archetypes and named cards. Try a few drafts.
@@ -445,8 +445,10 @@ function OddsPanel({ cards, onlyInBundles }: { cards: Map<string, RatedCard>; on
         <strong>Offer odds</strong> <span className="muted small">how often one card of each tier comes up, by kind</span>
         <InfoTip label="About the odds">
           With the default power tiers: offers are {d.filler}% filler, {d.playable}% playable, {d.strong}% strong and {d.top}% top
-          (tiers 4–6), plus a top offer every {d.topEvery} picks; inside a top offer, tiers 4 / 5 / 6 come {d.split.join(" / ")}%. A card's
-          chance is its group's chance shared among the group's cards, so a small group's cards come up often. "Per draft" is the
+          (tiers 4–6), plus a top offer every {d.topEvery} picks. A card's chance is its group's chance shared among the group's cards, so
+          a small group's cards come up often. Inside a top offer, tiers 4–6 are one pool and each card is weighted
+          {" "}{d.weights.join(" / ")} by tier: a Premium card is half as likely as an Elite one and a Broken card a third, whatever the
+          tiers' sizes. "Per draft" is the
           chance it's offered at least once in a 40-card draft ({d.offers.Monster} monster, {d.offers.Spell} spell and {d.offers.Trap} trap
           offers). Only cards that can come on their own count: not only-in-bundles, locked or undraftable ones. Approximate: it leaves
           out bundles, the opening package, synergy weighting and unlocked cards.

@@ -53,16 +53,33 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
      * Every {@code premiumEvery} picks (0 for never) the offer is premium for certain. Missing fields
      * read as the Balanced preset: 15 / 45 / 30 / 10, premium every 10 picks.
      *
-     * <p>Inside a top (premium) offer (YGO-53), each card's tier is drawn by {@code tier4} / {@code tier5} /
-     * {@code tier6} (Elite / Premium / Broken), in percent adding up to 100, so offers show more 4s than
-     * 5s than 6s (Theo, 2026-11-30). Missing reads as 50 / 35 / 15, Gauntlets created before it included.
+     * <p>Inside a top (premium) offer, since YGO-56 the tiers 4 to 6 are one pool and each card is drawn
+     * by its tier's weight, {@code weight4} / {@code weight5} / {@code weight6} (Elite / Premium /
+     * Broken; default 6 / 3 / 2, i.e. 1, 1/2 and 1/3): a Broken card is a third as likely as an Elite
+     * one, however many cards each tier holds (Theo, 2026-12-01).
+     *
+     * <p>Before that (YGO-53), each card's tier was drawn by {@code tier4} / {@code tier5} / {@code tier6},
+     * in percent adding up to 100. Gauntlets whose stored settings hold that split keep it; one with
+     * neither (older still, or new) gets the weights. Exactly one of the two is set after construction.
      */
     public record TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery,
-                          Integer tier4, Integer tier5, Integer tier6) {
-        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10, 50, 35, 15);
+                          Integer tier4, Integer tier5, Integer tier6, Integer weight4, Integer weight5, Integer weight6) {
+        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10);
+        /** The most a top tier's weight can be. */
+        public static final int MAX_WEIGHT = 100;
 
         public TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery) {
-            this(filler, playable, strong, premium, premiumEvery, null, null, null);
+            this(filler, playable, strong, premium, premiumEvery, null, null, null, null, null, null);
+        }
+
+        /** A mix with the YGO-53 Elite / Premium / Broken split, as Gauntlets created before YGO-56 store it. */
+        public static TierMix withSplit(int filler, int playable, int strong, int premium, int premiumEvery, int tier4, int tier5, int tier6) {
+            return new TierMix(filler, playable, strong, premium, premiumEvery, tier4, tier5, tier6, null, null, null);
+        }
+
+        /** A mix with these per-card weights for tiers 4 to 6 inside a top offer. */
+        public static TierMix withWeights(int filler, int playable, int strong, int premium, int premiumEvery, int weight4, int weight5, int weight6) {
+            return new TierMix(filler, playable, strong, premium, premiumEvery, null, null, null, weight4, weight5, weight6);
         }
 
         public TierMix {
@@ -78,20 +95,38 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
             if (premiumEvery != 0 && (premiumEvery < 2 || premiumEvery > MAX_DECK_SIZE)) {
                 throw new IllegalArgumentException("A guaranteed top offer comes every 2 to " + MAX_DECK_SIZE + " picks, or never");
             }
-            tier4 = tier4 == null ? 50 : tier4;
-            tier5 = tier5 == null ? 35 : tier5;
-            tier6 = tier6 == null ? 15 : tier6;
-            for (int w : new int[] {tier4, tier5, tier6}) {
-                if (w < 0 || w > 100) throw new IllegalArgumentException("Top offer tier odds must be 0 to 100%");
+            boolean split = weight4 == null && weight5 == null && weight6 == null && (tier4 != null || tier5 != null || tier6 != null);
+            if (split) {
+                tier4 = tier4 == null ? 50 : tier4;
+                tier5 = tier5 == null ? 35 : tier5;
+                tier6 = tier6 == null ? 15 : tier6;
+                for (int w : new int[] {tier4, tier5, tier6}) {
+                    if (w < 0 || w > 100) throw new IllegalArgumentException("Top offer tier odds must be 0 to 100%");
+                }
+                if (tier4 + tier5 + tier6 != 100) throw new IllegalArgumentException("Top offer tier odds (Elite / Premium / Broken) must add up to 100%");
+            } else {
+                tier4 = tier5 = tier6 = null;
+                weight4 = weight4 == null ? 6 : weight4;
+                weight5 = weight5 == null ? 3 : weight5;
+                weight6 = weight6 == null ? 2 : weight6;
+                for (int w : new int[] {weight4, weight5, weight6}) {
+                    if (w < 0 || w > MAX_WEIGHT) throw new IllegalArgumentException("Top offer weights must be 0 to " + MAX_WEIGHT);
+                }
+                if (weight4 + weight5 + weight6 == 0) throw new IllegalArgumentException("At least one top offer weight must be above 0");
             }
-            if (tier4 + tier5 + tier6 != 100) throw new IllegalArgumentException("Top offer tier odds (Elite / Premium / Broken) must add up to 100%");
         }
+
+        /** Whether top offers draw each card by its tier's weight (YGO-56), rather than a tier by the split (YGO-53). */
+        public boolean weighted() { return weight4 != null; }
+
+        /** The per-card weight of tiers 4, 5 and 6 in a top offer; null for a mix with the old split. */
+        public int[] topWeights() { return weighted() ? new int[] {weight4, weight5, weight6} : null; }
 
         /** The odds by group, filler first. */
         public int[] weights() { return new int[] {filler, playable, strong, premium}; }
 
-        /** The odds of each tier inside a premium offer: tier 4, 5, 6. */
-        public int[] premiumShares() { return new int[] {tier4, tier5, tier6}; }
+        /** The odds of each tier inside a premium offer (tier 4, 5, 6) for a mix with the old split; null for a weighted one. */
+        public int[] premiumShares() { return weighted() ? null : new int[] {tier4, tier5, tier6}; }
     }
 
     /** The settings without the bundle fields (no bundles). */

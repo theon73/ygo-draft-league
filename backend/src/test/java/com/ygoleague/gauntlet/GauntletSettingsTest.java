@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -62,6 +63,28 @@ class GauntletSettingsTest {
         assertEquals(0, new GauntletSettings.TierMix(15, 45, 30, 10, 0).premiumEvery(), "0: no guaranteed premium offers");
         GauntletSettings withMix = new GauntletSettings(40, null, null, null, null, null, null, null, true, true, 8, GauntletSettings.TierMix.BALANCED);
         assertEquals(withMix, MAPPER.readValue(MAPPER.writeValueAsString(withMix), GauntletSettings.class));
+    }
+
+    @Test
+    void topOffersAreWeightedByDefaultButAStoredSplitIsKept() {
+        // New mixes, and ones stored before YGO-53 with no split, draw by per-card weight (YGO-56): 6 / 3 / 2.
+        assertTrue(GauntletSettings.TierMix.BALANCED.weighted());
+        assertEquals(List.of(6, 3, 2), java.util.Arrays.stream(GauntletSettings.TierMix.BALANCED.topWeights()).boxed().toList());
+        assertTrue(MAPPER.readValue("{\"tierMix\":{\"filler\":15,\"playable\":45,\"strong\":30,\"premium\":10}}", GauntletSettings.class).tierMix().weighted());
+        // What YGO-53 to YGO-55 stored: the split, and no weights. Those Gauntlets keep drawing by the split.
+        GauntletSettings.TierMix old = MAPPER.readValue("""
+                {"tierMix":{"filler":15,"playable":45,"strong":30,"premium":10,"premiumEvery":10,"tier4":50,"tier5":35,"tier6":15}}""",
+                GauntletSettings.class).tierMix();
+        assertFalse(old.weighted());
+        assertEquals(List.of(50, 35, 15), java.util.Arrays.stream(old.premiumShares()).boxed().toList());
+        assertEquals(null, old.topWeights());
+        // Both round-trip as they are.
+        for (var mix : List.of(old, GauntletSettings.TierMix.withWeights(15, 45, 30, 10, 10, 4, 2, 1))) {
+            GauntletSettings s = new GauntletSettings(40, null, null, null, null, null, null, null, true, true, 8, mix);
+            assertEquals(s, MAPPER.readValue(MAPPER.writeValueAsString(s), GauntletSettings.class));
+        }
+        assertThrows(IllegalArgumentException.class, () -> GauntletSettings.TierMix.withWeights(15, 45, 30, 10, 10, 0, 0, 0), "one above 0");
+        assertThrows(IllegalArgumentException.class, () -> GauntletSettings.TierMix.withWeights(15, 45, 30, 10, 10, -1, 3, 2));
     }
 
     @Test
