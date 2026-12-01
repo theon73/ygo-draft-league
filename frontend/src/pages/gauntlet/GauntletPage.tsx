@@ -208,7 +208,7 @@ export default function GauntletPage() {
         {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
         {g.settings.tierMix && (
           <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, top ${g.settings.tierMix.premium}% (${topMixText(g.settings.tierMix)})`}>
-            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, top offer every ${g.settings.tierMix.premiumEvery} picks`}
+            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, top offer every ${g.settings.tierMix.premiumEvery} picks${g.settings.tierMix.premiumTimes ? ` (${g.settings.tierMix.premiumTimes}×)` : ""}`}
           </span>
         )}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}

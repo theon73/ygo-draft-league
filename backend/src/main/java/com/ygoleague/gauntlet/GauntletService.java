@@ -513,7 +513,7 @@ public class GauntletService {
         // Power-tier offers (YGO-49): all of the offer's cards, and its bundle (YGO-50), come from one tier group.
         GauntletSettings.TierMix mix = g.settings.tierMix();
         Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
-                OfferGenerator.premiumDue(mix.premiumEvery(), steps, pickNumber));
+                OfferGenerator.premiumDue(mix.premiumEvery(), mix.premiumTimes(), steps, pickNumber));
         Unlocks.Held held = held(heldRows(me.id), Integer.MAX_VALUE);
         GauntletBundles.Resolved bundle = g.settings.bundles()
                 ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group, extraDeck.size(), held) : null;

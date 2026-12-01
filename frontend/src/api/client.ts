@@ -954,6 +954,8 @@ export type GauntletStatus = "OPEN" | "ENDED";
 /** Odds per tier group in percent: filler is tier 1, playable 2, strong 3, top 4-6 (`premium` in the JSON, shown as "Top"). */
 export interface TierMix {
   filler: number; playable: number; strong: number; premium: number; premiumEvery: number;
+  /** The most guaranteed top offers a draft (YGO-58; default 3: picks 10, 20, 30). Null: no limit (Gauntlets created before it). */
+  premiumTimes?: number | null;
   /**
    * Inside a top offer (YGO-56): each card's weight by tier, 4 (Elite), 5 (Premium), 6 (Broken); default 6 / 3 / 2, so a
    * Broken card is a third as likely as an Elite one. Null on Gauntlets created before YGO-56 that stored a split instead.

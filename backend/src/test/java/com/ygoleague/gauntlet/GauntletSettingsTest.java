@@ -56,7 +56,17 @@ class GauntletSettingsTest {
     void aTierMixFillsMissingFieldsAndChecksItsOdds() {
         GauntletSettings s = MAPPER.readValue("{\"tierMix\":{\"filler\":5,\"playable\":35,\"strong\":40,\"premium\":20}}", GauntletSettings.class);
         assertEquals(new GauntletSettings.TierMix(5, 35, 40, 20, 10), s.tierMix());
-        assertEquals(GauntletSettings.TierMix.BALANCED, MAPPER.readValue("{\"tierMix\":{}}", GauntletSettings.class).tierMix());
+        GauntletSettings.TierMix empty = MAPPER.readValue("{\"tierMix\":{}}", GauntletSettings.class).tierMix();
+        assertEquals(List.of(5, 45, 40, 10), java.util.Arrays.stream(empty.weights()).boxed().toList(), "the Balanced odds (YGO-58)");
+        assertEquals(null, empty.premiumTimes(), "no limit when missing, as mixes stored before YGO-58 read");
+        assertEquals(3, GauntletSettings.TierMix.BALANCED.premiumTimes());
+        // What YGO-49 to YGO-57 stored: every field but premiumTimes. Its draft keeps the guaranteed offer at pick 40.
+        GauntletSettings.TierMix stored = MAPPER.readValue("""
+                {"tierMix":{"filler":15,"playable":45,"strong":30,"premium":10,"premiumEvery":10,"weight4":6,"weight5":3,"weight6":2}}""",
+                GauntletSettings.class).tierMix();
+        assertEquals(List.of(15, 45, 30, 10), java.util.Arrays.stream(stored.weights()).boxed().toList());
+        assertEquals(null, stored.premiumTimes());
+        assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(5, 45, 40, 10, 10, null, null, null, null, null, null, 0));
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(10, 45, 30, 10, 10), "must add up to 100");
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(-5, 60, 35, 10, 10));
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings.TierMix(15, 45, 30, 10, 1));

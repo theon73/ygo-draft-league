@@ -50,8 +50,12 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
      * ({@link CardRatings}, rated within its kind): filler is tier 1, playable 2, strong 3, premium 4 to 6
      * (shown to players as the "top" group since YGO-53, so it isn't confused with tier 5, Premium; the
      * JSON keeps {@code premium} and {@code premiumEvery} for stored settings).
-     * Every {@code premiumEvery} picks (0 for never) the offer is premium for certain. Missing fields
-     * read as the Balanced preset: 15 / 45 / 30 / 10, premium every 10 picks.
+     * Every {@code premiumEvery} picks (0 for never) the offer is premium for certain, at most
+     * {@code premiumTimes} times a draft (YGO-58: picks 10, 20 and 30 of 40, not 40; Theo, 2026-12-01). The
+     * first offer to reach a multiple gets it, so a bundle taken across pick 10 makes the next offer top.
+     * {@code premiumTimes} null means no limit, which is how mixes stored before YGO-58 read, so their
+     * drafts keep the guaranteed offer at pick 40. Other missing fields read as the Balanced preset:
+     * 5 / 45 / 40 / 10 (15 / 45 / 30 / 10 before YGO-58; stored mixes always hold their odds).
      *
      * <p>Inside a top (premium) offer, since YGO-56 the tiers 4 to 6 are one pool and each card is drawn
      * by its tier's weight, {@code weight4} / {@code weight5} / {@code weight6} (Elite / Premium /
@@ -63,29 +67,30 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
      * neither (older still, or new) gets the weights. Exactly one of the two is set after construction.
      */
     public record TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery,
-                          Integer tier4, Integer tier5, Integer tier6, Integer weight4, Integer weight5, Integer weight6) {
-        public static final TierMix BALANCED = new TierMix(15, 45, 30, 10, 10);
+                          Integer tier4, Integer tier5, Integer tier6, Integer weight4, Integer weight5, Integer weight6,
+                          Integer premiumTimes) {
+        public static final TierMix BALANCED = new TierMix(5, 45, 40, 10, 10, null, null, null, null, null, null, 3);
         /** The most a top tier's weight can be. */
         public static final int MAX_WEIGHT = 100;
 
         public TierMix(Integer filler, Integer playable, Integer strong, Integer premium, Integer premiumEvery) {
-            this(filler, playable, strong, premium, premiumEvery, null, null, null, null, null, null);
+            this(filler, playable, strong, premium, premiumEvery, null, null, null, null, null, null, null);
         }
 
         /** A mix with the YGO-53 Elite / Premium / Broken split, as Gauntlets created before YGO-56 store it. */
         public static TierMix withSplit(int filler, int playable, int strong, int premium, int premiumEvery, int tier4, int tier5, int tier6) {
-            return new TierMix(filler, playable, strong, premium, premiumEvery, tier4, tier5, tier6, null, null, null);
+            return new TierMix(filler, playable, strong, premium, premiumEvery, tier4, tier5, tier6, null, null, null, null);
         }
 
         /** A mix with these per-card weights for tiers 4 to 6 inside a top offer. */
         public static TierMix withWeights(int filler, int playable, int strong, int premium, int premiumEvery, int weight4, int weight5, int weight6) {
-            return new TierMix(filler, playable, strong, premium, premiumEvery, null, null, null, weight4, weight5, weight6);
+            return new TierMix(filler, playable, strong, premium, premiumEvery, null, null, null, weight4, weight5, weight6, null);
         }
 
         public TierMix {
-            filler = filler == null ? 15 : filler;
+            filler = filler == null ? 5 : filler;
             playable = playable == null ? 45 : playable;
-            strong = strong == null ? 30 : strong;
+            strong = strong == null ? 40 : strong;
             premium = premium == null ? 10 : premium;
             premiumEvery = premiumEvery == null ? 10 : premiumEvery;
             for (int w : new int[] {filler, playable, strong, premium}) {
@@ -94,6 +99,9 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
             if (filler + playable + strong + premium != 100) throw new IllegalArgumentException("Tier odds must add up to 100%");
             if (premiumEvery != 0 && (premiumEvery < 2 || premiumEvery > MAX_DECK_SIZE)) {
                 throw new IllegalArgumentException("A guaranteed top offer comes every 2 to " + MAX_DECK_SIZE + " picks, or never");
+            }
+            if (premiumTimes != null && (premiumTimes < 1 || premiumTimes > MAX_DECK_SIZE)) {
+                throw new IllegalArgumentException("Guaranteed top offers come 1 to " + MAX_DECK_SIZE + " times a draft");
             }
             boolean split = weight4 == null && weight5 == null && weight6 == null && (tier4 != null || tier5 != null || tier6 != null);
             if (split) {
