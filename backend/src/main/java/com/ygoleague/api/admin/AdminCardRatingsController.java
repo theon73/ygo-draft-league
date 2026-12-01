@@ -1,7 +1,11 @@
 package com.ygoleague.api.admin;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.gauntlet.BundleWorkshop;
 import com.ygoleague.gauntlet.CardRatings;
+import java.util.stream.Collectors;
+import java.util.Set;
+import com.ygoleague.gauntlet.GauntletBundles;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.http.ContentDisposition;
@@ -26,14 +30,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/card-ratings")
 public class AdminCardRatingsController {
 
-    public record SetView(String name, List<CardRatings.RatedCard> cards) {}
+    /** The set's cards, and the names of those any bundle holds (they can't be marked undraftable). */
+    public record SetView(String name, List<CardRatings.RatedCard> cards, List<String> bundled) {}
 
     public record RateRequest(Integer tier) {}
 
     private final CardRatings ratings;
+    private final GauntletBundles bundles;
+    private final BundleWorkshop workshop;
 
-    public AdminCardRatingsController(CardRatings ratings) {
+    public AdminCardRatingsController(CardRatings ratings, GauntletBundles bundles, BundleWorkshop workshop) {
         this.ratings = ratings;
+        this.bundles = bundles;
+        this.workshop = workshop;
     }
 
     @GetMapping
@@ -43,7 +52,7 @@ public class AdminCardRatingsController {
 
     @GetMapping("/{set}")
     public SetView set(@PathVariable String set) {
-        return new SetView(set, ratings.cards(set));
+        return new SetView(set, ratings.cards(set), bundled(set).stream().sorted().toList());
     }
 
     @PutMapping("/{set}/cards/{passcode}")
@@ -53,6 +62,20 @@ public class AdminCardRatingsController {
     }
 
     public record FlagRequest(Boolean flagged) {}
+
+    public record UndraftableRequest(Boolean undraftable) {}
+
+    /** Marks (or clears) a card as undraftable: the Gauntlet never offers it, on its own or in a bundle (YGO-51). */
+    @PutMapping("/{set}/cards/{passcode}/undraftable")
+    public CardRatings.RatedCard undraftable(@PathVariable String set, @PathVariable long passcode, @RequestBody UndraftableRequest body,
+                                             @AuthenticationPrincipal CurrentUser admin) {
+        return workshop.markUndraftable(set, passcode, body != null && Boolean.TRUE.equals(body.undraftable()), admin);
+    }
+
+    /** Names of the cards any bundle (starter or not) in the set holds. */
+    private Set<String> bundled(String set) {
+        return bundles.definitions().stream().filter(d -> d.set().equals(set)).flatMap(d -> d.cards().stream()).collect(Collectors.toSet());
+    }
 
     /** Flags a card for a package (YGO-47): it probably belongs with other cards. Separate from its tier. */
     @PutMapping("/{set}/cards/{passcode}/flag")

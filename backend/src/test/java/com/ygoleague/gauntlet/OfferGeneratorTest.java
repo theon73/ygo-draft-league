@@ -230,4 +230,15 @@ class OfferGeneratorTest {
         List<Long> offer = OfferGenerator.offer(1, 1, 3, premium, Map.of(), 3, Map.of());
         assertEquals(new HashSet<>(premium), new HashSet<>(offer), "the offer is exactly the filled group");
     }
+
+    @Test
+    void aBundleDropsCopiesPastTheLimit() {
+        // Toon World (1) x2 and a Toon (2); the player already has 2 Toon World, the limit is 3.
+        List<Long> bundle = List.of(1L, 1L, 2L);
+        assertEquals(List.of(0, 1, 2), OfferGenerator.trim(bundle, Map.of(), 3, Map.of()));
+        assertEquals(List.of(0, 2), OfferGenerator.trim(bundle, Map.of(), 3, Map.of(1L, 2)), "one Toon World left to take");
+        assertEquals(List.of(2), OfferGenerator.trim(bundle, Map.of(), 3, Map.of(1L, 3)), "only the Toon");
+        assertEquals(List.of(), OfferGenerator.trim(bundle, Map.of(2L, 1), 3, Map.of(1L, 3, 2L, 1)), "nothing left");
+        assertEquals(List.of(2), OfferGenerator.trim(bundle, Map.of(1L, 0), 3, Map.of()), "a Forbidden card never comes");
+    }
 }

@@ -65,7 +65,7 @@ public class GauntletService {
                             BundleOption bundle) {}
 
     /**
-     * A bundle in an offer (YGO-47), beside its cards: 2 to 5 cards that only work together, taken
+     * A bundle in an offer (YGO-47), beside its cards: 2 to 7 cards that only work together, taken
      * as one option that uses one pick per card ({@code picks}). {@code tier} is the bundle's own
      * value tier ({@link BundleRatings}); {@code tiers} are its cards' (each card's text is in the
      * offer's {@code texts}).
@@ -465,8 +465,10 @@ public class GauntletService {
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
         // Cards that are dead without their partners only ever come inside packages or bundles.
         Set<Long> exclusive = new java.util.HashSet<>();
-        if (g.settings.packages()) exclusive.addAll(packages.exclusive());
-        if (g.settings.bundles()) exclusive.addAll(bundles.exclusive());
+        // "Only in bundles" is the card's (YGO-51): whichever kind of bundle is on, those cards never come loose.
+        if (g.settings.packages() || g.settings.bundles()) exclusive.addAll(bundles.exclusive());
+        // Cards marked undraftable on the rating page (YGO-51) never come at all.
+        exclusive.addAll(undraftableIds());
         if (!exclusive.isEmpty()) pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
         int size = g.settings.offerSize() - (bundle == null ? 0 : 1);
         if (group != null) {
@@ -488,30 +490,31 @@ public class GauntletService {
 
     /**
      * The bundle for this offer, if it gets one (about 1 in {@code bundleOdds}, {@link OfferGenerator#bundleIndex}):
-     * among the bundles released by the cutoff, within the copy limits given what's drafted, and
-     * fitting the picks still to come. With power-tier offers, only bundles whose tier is in the
-     * offer's group (no nearest match). A family the player has taken a bundle of isn't offered again
-     * (YGO-50); the draw is over families, then over the family's variants that fit, so a family with
-     * many variants is no likelier to come up.
+     * among the bundles released by the cutoff and fitting the picks still to come. With power-tier
+     * offers, only bundles whose tier is in the offer's group (no nearest match). Each bundle comes at
+     * most once per deck; different bundles sharing cards can each come (Theo, 2026-11-30). A bundle
+     * that would take a card past its copy limit is offered without the extra copies, and uses picks
+     * only for the cards left ({@link OfferGenerator#trim}).
      */
     private GauntletBundles.Resolved chooseBundle(Row g, Player me, int pickNumber, List<CardKind> remaining,
                                                   Map<Long, Integer> limits, Map<Long, Integer> picked, Integer group) {
-        Set<String> taken = jdbc.sql("select distinct chosen_bundle from gauntlet_offer where player_id = :p and chosen_bundle is not null")
-                .param("p", me.id).query(String.class).list().stream().map(bundles::familyOf).collect(Collectors.toSet());
-        List<GauntletBundles.Resolved> fitting = bundles.all().stream()
-                .filter(b -> !taken.contains(b.family()))
-                .filter(b -> group == null || OfferGenerator.group(bundleRatings.tier(b.set(), b.name(), b.passcodes())) == group)
-                .filter(b -> !b.latestRelease().isAfter(g.format.tcgCutoff()))
-                .filter(b -> OfferGenerator.bundleFits(remaining, b.kinds()))
-                .filter(b -> b.cardIds().stream().collect(Collectors.groupingBy(id -> id, Collectors.counting())).entrySet().stream()
-                        .allMatch(e -> picked.getOrDefault(e.getKey(), 0) + e.getValue() <= limits.getOrDefault(e.getKey(), DEFAULT_MAX_COPIES)))
-                .toList();
-        Map<String, List<GauntletBundles.Resolved>> families = fitting.stream()
-                .collect(Collectors.groupingBy(GauntletBundles.Resolved::family, LinkedHashMap::new, Collectors.toList()));
-        int i = OfferGenerator.bundleIndex(me.seed, pickNumber, g.settings.bundleOdds(), families.size());
-        if (i < 0) return null;
-        List<GauntletBundles.Resolved> variants = new ArrayList<>(families.values()).get(i);
-        return variants.get(OfferGenerator.variantIndex(me.seed, pickNumber, variants.size()));
+        Set<String> taken = new java.util.HashSet<>(jdbc.sql("select distinct chosen_bundle from gauntlet_offer where player_id = :p and chosen_bundle is not null")
+                .param("p", me.id).query(String.class).list());
+        List<GauntletBundles.Resolved> fitting = new ArrayList<>();
+        Set<Long> undraftable = ratings.undraftable();
+        for (GauntletBundles.Resolved b : bundles.all()) {
+            if (b.starter() || taken.contains(b.name()) || b.latestRelease().isAfter(g.format.tcgCutoff())) continue;
+            if (b.passcodes().stream().anyMatch(undraftable::contains)) continue;
+            if (group != null && OfferGenerator.group(bundleRatings.tier(b.set(), b.name(), b.passcodes())) != group) continue;
+            List<Integer> keep = OfferGenerator.trim(b.cardIds(), limits, DEFAULT_MAX_COPIES, picked);
+            if (keep.isEmpty()) continue;
+            GauntletBundles.Resolved trimmed = keep.size() == b.cardIds().size() ? b : new GauntletBundles.Resolved(b.set(), b.name(), b.why(),
+                    keep.stream().map(b.cardIds()::get).toList(), keep.stream().map(b.kinds()::get).toList(), b.latestRelease(), b.family(),
+                    keep.stream().map(b.passcodes()::get).toList(), false, null);
+            if (OfferGenerator.bundleFits(remaining, trimmed.kinds())) fitting.add(trimmed);
+        }
+        int i = OfferGenerator.bundleIndex(me.seed, pickNumber, g.settings.bundleOdds(), fitting.size());
+        return i < 0 ? null : fitting.get(i);
     }
 
     /**
@@ -542,9 +545,17 @@ public class GauntletService {
             Map<Long, Integer> tiers = new LinkedHashMap<>();
             list.forEach(c -> { Integer t = ratings.tier(c.passcode()); if (t != null) tiers.put(c.cardId(), t); });
             return new PackageOption(o.name(), o.strategy(), o.why(), list, tiers,
-                    average(list.stream().map(c -> ratings.tier(c.passcode())).toList()));
+                    starterTier(o.name(), average(list.stream().map(c -> ratings.tier(c.passcode())).toList())));
         }).toList();
         return Optional.of(new OfferView(1, g.settings.deckSize(), null, List.of(), Map.of(), Map.of(), Map.of(), views, null));
+    }
+
+    /** A starter bundle's tier: its rating once it's been rated (YGO-51), else its cards' average. */
+    private Double starterTier(String name, Double average) {
+        GauntletBundles.Resolved b = bundles.byName(name);
+        if (b == null) return average;
+        BundleRatings.Rating r = bundleRatings.rating(b.set(), name, b.passcodes());
+        return r.reviewed() ? Double.valueOf(r.tier()) : average;
     }
 
     /** A package as offered and stored (gauntlet_package_offer.options). */
@@ -555,11 +566,13 @@ public class GauntletService {
     /**
      * Up to 3 packages that fit this Gauntlet: every card released by the cutoff, within the ban
      * list's copy limits, and kinds that fit the proportions. One at random, then the closest in
-     * average tier among different strategies, so the choice is between plans of similar strength.
+     * tier ({@link #starterTier}) among different strategies, so the choice is between plans of similar strength.
      */
     private List<StoredOption> choosePackages(Row g, long seed) {
         Map<Long, Integer> limits = copyLimits(g.banRevision);
+        Set<Long> undraftable = ratings.undraftable();
         List<GauntletPackages.Resolved> fitting = packages.all().stream()
+                .filter(p -> p.passcodes().stream().noneMatch(undraftable::contains))
                 .filter(p -> !p.latestRelease().isAfter(g.format.tcgCutoff()))
                 .filter(p -> OfferGenerator.fits(g.settings, p.kinds()))
                 .filter(p -> p.cardIds().stream().collect(java.util.stream.Collectors.groupingBy(id -> id, java.util.stream.Collectors.counting()))
@@ -569,8 +582,8 @@ public class GauntletService {
         Map<Long, CatalogCard> cards = cards(fitting.stream().flatMap(p -> p.cardIds().stream()).distinct().toList(), null);
         Map<String, Double> score = new HashMap<>();
         for (var p : fitting) {
-            Double avg = average(p.cardIds().stream().map(id -> ratings.tier(cards.get(id).passcode())).toList());
-            score.put(p.name(), avg == null ? 2.0 : avg);
+            Double tier = starterTier(p.name(), average(p.cardIds().stream().map(id -> ratings.tier(cards.get(id).passcode())).toList()));
+            score.put(p.name(), tier == null ? 2.0 : tier);
         }
         java.util.SplittableRandom rng = new java.util.SplittableRandom(OfferGenerator.mix(seed, 0));
         List<GauntletPackages.Resolved> left = new ArrayList<>(fitting);
@@ -665,6 +678,13 @@ public class GauntletService {
             case "TRAP" -> "('trap')";
             default -> "('normal', 'effect', 'ritual', 'normal_pendulum', 'effect_pendulum', 'ritual_pendulum', 'spell', 'trap')";
         };
+    }
+
+    /** Catalog ids of the cards marked undraftable on the rating page: never offered (YGO-51). */
+    private Set<Long> undraftableIds() {
+        Set<Long> passcodes = ratings.undraftable();
+        if (passcodes.isEmpty()) return Set.of();
+        return new java.util.HashSet<>(jdbc.sql("select id from card where passcodes[1] in (:p)").param("p", passcodes).query(Long.class).list());
     }
 
     /** Value tiers ({@link CardRatings}) of the rated cards in {@link #mainDeckPool}, by card id. */

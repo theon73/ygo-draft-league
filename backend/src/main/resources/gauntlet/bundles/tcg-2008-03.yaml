@@ -3,7 +3,7 @@
 # DRAFT for Theo's review: keep, drop, swap cards, or add bundles. The first two sections are the
 # ones Theo asked for; everything under "Suggestions" is mine, to review.
 #
-# A bundle is 2 to 5 cards that only work together, offered mid-draft as ONE of the options in a
+# A bundle is 2 to 7 cards that only work together, offered mid-draft as ONE of the options in a
 # normal offer. Taking it counts as one pick per card: it uses this pick and later picks of its
 # cards' kinds, so the deck still ends at its proportions. It's only offered while enough picks of
 # those kinds are left, and only when every card is released by the format's cutoff and within the
@@ -30,6 +30,9 @@
 #         cards: ["Instant Fusion", "Flame Ghost"]
 #       - name: "Thousand-Eyes Restrict"
 #         cards: ["Instant Fusion", "Thousand-Eyes Restrict", "Relinquished"]
+#
+# Starter bundles (YGO-51): `starter: true` with a `strategy` makes a bundle one of the opening
+# choices instead of a mid-draft one (exactly 5 cards); see the section at the end.
 #
 # Card names are quoted because some contain ': ' or quotes.
 
@@ -253,3 +256,426 @@ bundles:
     why: "Destiny Board and the four Spirit Messages: spell out FINAL and win. (Also an opening package.)"
     cards: ["Destiny Board", "Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]
     exclusive: ["Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]
+
+  # ==== Starter bundles: the opening choice ==================================================
+  # Moved from gauntlet/packages (YGO-44) in YGO-51. A starter bundle (starter: true) is exactly 5
+  # cards drafted together as the first pick, a choice of 3, and is never offered mid-draft. Its
+  # strategy keeps the 3 choices different plans; its tier (rated like any bundle) keeps them about
+  # as strong as each other. Its cards count towards the deck's monster / spell / trap proportions.
+  # Destiny Board and Gate Guardian are also mid-draft bundles above, so their starters are named
+  # "(starter)".
+
+  # ---- Sets and rituals: cards that only work together -------------------------------------
+
+  - name: "Exodia"
+    starter: true
+    strategy: "Alternate win"
+    why: "All five pieces of Exodia. Draw them all and you win."
+    cards:
+      - "Exodia the Forbidden One"
+      - "Left Arm of the Forbidden One"
+      - "Right Arm of the Forbidden One"
+      - "Left Leg of the Forbidden One"
+      - "Right Leg of the Forbidden One"
+    exclusive:
+      - "Exodia the Forbidden One"
+      - "Left Arm of the Forbidden One"
+      - "Right Arm of the Forbidden One"
+      - "Left Leg of the Forbidden One"
+      - "Right Leg of the Forbidden One"
+
+  - name: "Destiny Board (starter)"
+    starter: true
+    strategy: "Alternate win"
+    why: "Destiny Board and the four Spirit Messages: complete FINAL and you win."
+    cards:
+      - "Destiny Board"
+      - "Spirit Message \"I\""
+      - "Spirit Message \"N\""
+      - "Spirit Message \"A\""
+      - "Spirit Message \"L\""
+    exclusive:
+      - "Destiny Board"
+      - "Spirit Message \"I\""
+      - "Spirit Message \"N\""
+      - "Spirit Message \"A\""
+      - "Spirit Message \"L\""
+
+  - name: "Gate Guardian (starter)"
+    starter: true
+    strategy: "Big monster"
+    why: "Gate Guardian, its three parts, and Swords to buy time while you assemble it."
+    cards:
+      - "Gate Guardian"
+      - "Sanga of the Thunder"
+      - "Kazejin"
+      - "Suijin"
+      - "Swords of Revealing Light"
+    exclusive:
+      - "Gate Guardian"
+      - "Sanga of the Thunder"
+      - "Kazejin"
+      - "Suijin"
+
+  - name: "Black Luster Soldier ritual"
+    starter: true
+    strategy: "Ritual"
+    why: "Black Luster Soldier, its Ritual, and the hands that search for them."
+    cards:
+      - "Black Luster Soldier"
+      - "Black Luster Ritual"
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+    exclusive:
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+
+  - name: "Relinquished ritual"
+    starter: true
+    strategy: "Ritual"
+    why: "Relinquished steals your opponent's monsters; the hands and Sonic Bird find it."
+    cards:
+      - "Relinquished"
+      - "Black Illusion Ritual"
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+    exclusive:
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+
+  - name: "End of the World"
+    starter: true
+    strategy: "Ritual"
+    why: "Demise and Ruin share one Ritual Spell; Demise wipes the field."
+    cards:
+      - "Demise, King of Armageddon"
+      - "Ruin, Queen of Oblivion"
+      - "End of the World"
+      - "Manju of the Ten Thousand Hands"
+      - "Sonic Bird"
+    exclusive:
+      - "Manju of the Ten Thousand Hands"
+      - "Sonic Bird"
+
+  - name: "Magician of Black Chaos ritual"
+    starter: true
+    strategy: "Ritual"
+    why: "Magician of Black Chaos, its Ritual, and the searchers."
+    cards:
+      - "Magician of Black Chaos"
+      - "Black Magic Ritual"
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+    exclusive:
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+
+  - name: "Shinato ritual"
+    starter: true
+    strategy: "Ritual"
+    why: "Shinato burns for every monster it destroys; the hands and Sonic Bird find it."
+    cards:
+      - "Shinato, King of a Higher Plane"
+      - "Shinato's Ark"
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+
+  # ---- Archetypes ---------------------------------------------------------------------------
+    exclusive:
+      - "Manju of the Ten Thousand Hands"
+      - "Senju of the Thousand Hands"
+      - "Sonic Bird"
+
+  - name: "Gravekeeper's"
+    starter: true
+    strategy: "Archetype"
+    why: "Necrovalley and the Gravekeeper's that search and swarm."
+    cards:
+      - "Necrovalley"
+      - "Gravekeeper's Spy"
+      - "Gravekeeper's Commandant"
+      - "Gravekeeper's Chief"
+      - "Gravekeeper's Spear Soldier"
+
+  - name: "Dark Scorpions"
+    starter: true
+    strategy: "Archetype"
+    why: "Don Zaloog and the Dark Scorpions, with Mustering to bring the gang out."
+    cards:
+      - "Don Zaloog"
+      - "Dark Scorpion Burglars"
+      - "Dark Scorpion - Cliff the Trap Remover"
+      - "Mustering of the Dark Scorpions"
+      - "Dark Scorpion Combination"
+    exclusive:
+      - "Dark Scorpion Combination"
+      - "Mustering of the Dark Scorpions"
+
+  - name: "Harpies"
+    starter: true
+    strategy: "Archetype"
+    why: "Harpie Lady, her Sisters via Elegant Egotist, and the Hunting Ground."
+    cards:
+      - "Harpie Lady"
+      - "Harpie Lady Sisters"
+      - "Elegant Egotist"
+      - "Harpies' Hunting Ground"
+      - "Cyber Harpie Lady"
+    exclusive:
+      - "Harpie Lady Sisters"
+      - "Elegant Egotist"
+
+  - name: "Gadgets"
+    starter: true
+    strategy: "Archetype"
+    why: "The three Gadgets search each other, plus Stronghold and the Dynamo."
+    cards:
+      - "Green Gadget"
+      - "Red Gadget"
+      - "Yellow Gadget"
+      - "Stronghold the Moving Fortress"
+      - "Boot-Up Soldier - Dread Dynamo"
+
+  - name: "Monarchs"
+    starter: true
+    strategy: "Archetype"
+    why: "Tribute Summon a Monarch for an effect; Treeborn Frog and Soul Exchange feed them."
+    cards:
+      - "Zaborg the Thunder Monarch"
+      - "Mobius the Frost Monarch"
+      - "Raiza the Storm Monarch"
+      - "Treeborn Frog"
+      - "Soul Exchange"
+
+  - name: "Six Samurai"
+    starter: true
+    strategy: "Archetype"
+    why: "Grandmaster, Shien and United reward a board of Six Samurai."
+    cards:
+      - "Grandmaster of the Six Samurai"
+      - "Great Shogun Shien"
+      - "Six Samurai United"
+      - "The Six Samurai - Zanji"
+      - "The Six Samurai - Yaichi"
+
+  - name: "Gladiator Beasts"
+    starter: true
+    strategy: "Archetype"
+    why: "Gladiator Beasts tag out into each other after battling; Defensive Tactics protects them."
+    cards:
+      - "Gladiator Beast Bestiari"
+      - "Gladiator Beast Darius"
+      - "Gladiator Beast Laquari"
+      - "Gladiator Beast Murmillo"
+      - "Defensive Tactics"
+
+  - name: "Volcanic burn"
+    starter: true
+    strategy: "Burn"
+    why: "Volcanic Shell and Scattershot burn; the Accelerators fire them."
+    cards:
+      - "Volcanic Shell"
+      - "Volcanic Scattershot"
+      - "Volcanic Rocket"
+      - "Blaze Accelerator"
+      - "Tri-Blaze Accelerator"
+
+  - name: "Ancient Gears"
+    starter: true
+    strategy: "Archetype"
+    why: "Ancient Gear Golem and the Castle that helps summon it."
+    cards:
+      - "Ancient Gear Golem"
+      - "Ancient Gear Castle"
+      - "Ancient Gear Beast"
+      - "Ancient Gear Soldier"
+      - "Ancient Gear Workshop"
+
+  - name: "Destiny HEROes"
+    starter: true
+    strategy: "Archetype"
+    why: "Diamond Dude, Malicious and Dark City, with Destiny Draw to dig."
+    cards:
+      - "Destiny HERO - Diamond Dude"
+      - "Destiny HERO - Malicious"
+      - "Destiny HERO - Captain Tenacious"
+      - "Destiny Draw"
+      - "Dark City"
+
+  - name: "Elemental HEROes"
+    starter: true
+    strategy: "Archetype"
+    why: "Main Deck HEROes with Emergency Call and Hero Signal (fusions come later)."
+    cards:
+      - "Elemental HERO Stratos"
+      - "Elemental HERO Bubbleman"
+      - "Elemental HERO Wildheart"
+      - "E - Emergency Call"
+      - "Hero Signal"
+
+  - name: "Dark World"
+    starter: true
+    strategy: "Archetype"
+    why: "Dark World monsters that trigger when discarded, and Dealings to discard them."
+    cards:
+      - "Broww, Huntsman of Dark World"
+      - "Brron, Mad King of Dark World"
+      - "Goldd, Wu-Lord of Dark World"
+      - "Sillva, Warlord of Dark World"
+      - "Dark World Dealings"
+
+  - name: "Toons"
+    starter: true
+    strategy: "Archetype"
+    why: "Toon World, Table of Contents to find it, and Toons that attack directly."
+    cards:
+      - "Toon World"
+      - "Toon Table of Contents"
+      - "Toon Gemini Elf"
+      - "Toon Masked Sorcerer"
+      - "Manga Ryu-Ran"
+
+  # ---- Named support ------------------------------------------------------------------------
+    exclusive:
+      - "Toon Gemini Elf"
+      - "Toon Masked Sorcerer"
+      - "Manga Ryu-Ran"
+
+  - name: "Dark Magician"
+    starter: true
+    strategy: "Named support"
+    why: "Dark Magician with the cards that need it."
+    cards:
+      - "Dark Magician"
+      - "Dark Magician Girl"
+      - "Thousand Knives"
+      - "Dark Magic Attack"
+      - "Sage's Stone"
+    exclusive:
+      - "Thousand Knives"
+      - "Dark Magic Attack"
+      - "Sage's Stone"
+
+  - name: "Blue-Eyes"
+    starter: true
+    strategy: "Named support"
+    why: "Blue-Eyes White Dragon, Kaibaman to summon it, and Burst Stream to clear the field."
+    cards:
+      - "Blue-Eyes White Dragon"
+      - "Kaibaman"
+      - "Burst Stream of Destruction"
+      - "Lord of D."
+      - "The Flute of Summoning Dragon"
+    exclusive:
+      - "Burst Stream of Destruction"
+
+  - name: "Red-Eyes"
+    starter: true
+    strategy: "Named support"
+    why: "Red-Eyes Black Dragon with Black Dragon's Chick and Metalmorph."
+    cards:
+      - "Red-Eyes Black Dragon"
+      - "Black Dragon's Chick"
+      - "Red-Eyes Black Metal Dragon"
+      - "Metalmorph"
+      - "Inferno Fire Blast"
+    exclusive:
+      - "Red-Eyes Black Metal Dragon"
+      - "Inferno Fire Blast"
+
+  - name: "Umi"
+    starter: true
+    strategy: "Named support"
+    why: "Umi (or A Legendary Ocean) powers up WATER monsters and the cards that need it."
+    cards:
+      - "Umi"
+      - "A Legendary Ocean"
+      - "Levia-Dragon - Daedalus"
+      - "The Legendary Fisherman"
+      - "Warrior of Atlantis"
+    exclusive:
+      - "Levia-Dragon - Daedalus"
+
+  - name: "Insects"
+    starter: true
+    strategy: "Type support"
+    why: "Insect Queen and Doom Dozer grow with Insects; Pinch Hopper brings them out."
+    cards:
+      - "Insect Queen"
+      - "Doom Dozer"
+      - "Pinch Hopper"
+      - "Insect Barrier"
+      - "Insect Knight"
+
+  - name: "Zombies"
+    starter: true
+    strategy: "Type support"
+    why: "Pyramid Turtle and Book of Life recycle Zombies; Vampire Lord and Ryu Kokki hit hard."
+    cards:
+      - "Pyramid Turtle"
+      - "Vampire Lord"
+      - "Ryu Kokki"
+      - "Book of Life"
+      - "Zombie Master"
+
+  - name: "Warriors"
+    starter: true
+    strategy: "Type support"
+    why: "Marauding Captain and Command Knight protect each other; Reinforcement finds them."
+    cards:
+      - "Marauding Captain"
+      - "Command Knight"
+      - "Reinforcement of the Army"
+      - "D.D. Warrior Lady"
+      - "Exiled Force"
+
+  # ---- Strategies text can't find -------------------------------------------------------------
+
+  - name: "Burn"
+    starter: true
+    strategy: "Burn"
+    why: "Damage without attacking: Lava Golem, Cannon Soldier and Ojama Trio to feed it."
+    cards:
+      - "Lava Golem"
+      - "Cannon Soldier"
+      - "Wave-Motion Cannon"
+      - "Ojama Trio"
+      - "Poison of the Old Man"
+
+  - name: "Stall"
+    starter: true
+    strategy: "Control"
+    why: "Stop attacks while something else wins: Messenger of Peace, Gravity Bind, Level Limit."
+    cards:
+      - "Messenger of Peace"
+      - "Gravity Bind"
+      - "Level Limit - Area B"
+      - "Spirit Reaper"
+      - "Swords of Revealing Light"
+
+  - name: "Deck out"
+    starter: true
+    strategy: "Control"
+    why: "Run your opponent out of cards: Needle Worm, the Morphing Jars and Book of Moon."
+    cards:
+      - "Needle Worm"
+      - "Morphing Jar"
+      - "Morphing Jar #2"
+      - "Book of Moon"
+      - "Card Destruction"
+
+# ---- Later: fusion packages (with Extra Deck picks) -------------------------------------------
+# Theo, 2026-11-29: leave room for fusion packages. Once Extra Deck picks exist, a package can
+# hold a fusion with its materials and Polymerization, e.g.
+#   Flame Wingman: Elemental HERO Avian, Elemental HERO Burstinatrix, Polymerization,
+#                  Elemental HERO Flame Wingman (Extra Deck), Skyscraper
+#   Gyzarus:       Gladiator Beast Bestiari, Gladiator Beast Darius, Gladiator Beast Gyzarus (Extra)
+#   Ojama King:    Ojama Green, Ojama Yellow, Ojama Black, Polymerization, Ojama King (Extra)
+# Packages would then say which cards go to the Extra Deck, and still count 5 cards in all.

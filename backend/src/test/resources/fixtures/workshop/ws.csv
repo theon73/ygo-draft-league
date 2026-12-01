@@ -1,0 +1,7 @@
+kind,tier,reviewed,package,seed,name,line,passcode,text
+Monster,2,yes,yes,,Flame Ghost Partner,Effect Monster,90000001,"Flagged, in no bundle yet."
+Monster,1,yes,yes,,Bundled Monster,Effect Monster,90000002,"Flagged, already in a bundle."
+Spell,3,yes,yes,,Fusion Helper,Spell,90000003,"A spell that wants a fusion."
+Spell,2,yes,,,Plain Spell,Spell,90000004,"Not flagged."
+Extra Deck,5,yes,yes,,Big Fusion,Fusion Monster,90000005,"An Extra Deck card."
+Trap,2,yes,,,Plain Trap,Trap,90000006,"Not flagged."

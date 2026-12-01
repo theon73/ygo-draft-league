@@ -1,6 +1,6 @@
 # Test bundles over GauntletServiceTest's cards (YGO-47).
 bundles:
-  - name: "Knight Ritual"
+  - name: "Knight Ritual pair"
     why: "The ritual pair."
     cards: ["Ritual Knight", "Knight Ritual"]
     exclusive: ["Knight Ritual"]
@@ -23,3 +23,40 @@ bundles:
       - name: "Double"
         why: "With a second Spell 6."
         cards: ["Spell 5", "Spell 6", "Spell 6"]
+  # Starter bundles (YGO-51; were fixtures/gauntlet-packages): the opening choice.
+  - name: "Knight Ritual"
+    starter: true
+    strategy: "Ritual"
+    why: "The ritual pair and friends."
+    cards: ["Ritual Knight", "Knight Ritual", "Monster 1", "Monster 2", "Spell 1"]
+    exclusive: ["Ritual Knight", "Knight Ritual"]
+  - name: "Beatdown"
+    starter: true
+    strategy: "Beatdown"
+    why: "Five monsters."
+    cards: ["Monster 3", "Monster 4", "Monster 5", "Monster 6", "Monster 6"]
+  - name: "Spells"
+    starter: true
+    strategy: "Control"
+    why: "Five spells."
+    cards: ["Spell 2", "Spell 3", "Spell 4", "Spell 5", "Spell 6"]
+  - name: "All traps"
+    starter: true
+    strategy: "Traps"
+    why: "Five traps: more than a 20-card deck's 4 trap picks."
+    cards: ["Trap 1", "Trap 2", "Trap 3", "Trap 4", "Trap 5"]
+  - name: "From the future (starter)"
+    starter: true
+    strategy: "Future"
+    why: "Has a card released after the cutoff."
+    cards: ["Future Card", "Monster 1", "Monster 2", "Monster 3", "Monster 4"]
+  - name: "Forbidden"
+    starter: true
+    strategy: "Greed"
+    why: "Has a Forbidden card."
+    cards: ["Pot of Greed", "Spell 1", "Spell 2", "Spell 3", "Spell 4"]
+  - name: "Too many Sangans"
+    starter: true
+    strategy: "Sangan"
+    why: "Two copies of a Limited card."
+    cards: ["Sangan", "Sangan", "Monster 1", "Monster 2", "Monster 3"]

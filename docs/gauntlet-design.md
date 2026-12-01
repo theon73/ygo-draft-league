@@ -258,6 +258,8 @@ Theo likes **packages to open the draft** (from Arena's Legendary Groups), and o
 
 ## Packages: built (YGO-44, 2026-11-29)
 
+*Since YGO-51 packages are **starter bundles** in the bundles file, edited in the workshop; see "Bundle workshop" below.*
+
 - **Setting:** "Start with a package" on the New Gauntlet form, ticked by default. In the stored settings a missing field reads as off, so Gauntlets created before packages draft as they did.
 - **The opening pick:** a choice of **3 packages** (keys 1–3). The 3 are drawn from the packages that fit this Gauntlet:
   - every card released by the cutoff;
@@ -330,10 +332,46 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 
 ### Variants: built (YGO-50, 2026-11-30)
 
-- **Format:** a bundle in the YAML has either `cards` (a family of one, as before) or `variants`, each with a name and its cards (2 to 5), optionally its own `why` and `exclusive`. The family's `exclusive` cards apply to the variants that hold them. The file header has an example.
+- **Format:** a bundle in the YAML has either `cards` (a family of one, as before) or `variants`, each with a name and its cards (2 to 7; raised from 5 in YGO-51 for Exodia Necross, the five pieces and Contract with Exodia), optionally its own `why` and `exclusive`. The family's `exclusive` cards apply to the variants that hold them. The file header has an example.
+- **Superseded in the workshop (YGO-51):** bundles stand alone there, and the draft no longer groups by family (once per bundle instead). The YAML format below still reads.
 - **Names:** each variant is a bundle named `Family / Variant`, so it's rated on its own on the bundle rating page and offers and decks store that name; renaming either part loses the rating. Bundles from before keep their names, ratings and stored offers.
 - **In the draft:** the offer's tier group is chosen first; with power-tier offers on, only bundles whose tier is in that group can join the offer (no nearest match; unrated bundles seed from their cards' average). The draw is over families, then over the family's fitting variants. Once a player takes any bundle of a family, that family isn't offered to them again; this applies to families of one too (a ritual pair comes once per deck).
 - **Checked:** unit and service tests (parsing, tier-matched variants, once per deck), and 3 drafts on a copy of the dev DB with bundles at 1 in 3: every bundle in its offer's group, no family twice; existing Gauntlets and decks still load.
+
+### Bundle workshop: built (YGO-51, 2026-11-30)
+
+- **Bundles stand alone** (Theo, 2026-11-30, after trying families: "what's important is what bundles is this card in?"). The workshop has no families or variants: each bundle has a name, why, cards and its own tier. Saved families with variants were split once, at startup, into one bundle per variant keeping its name ("Toon World / Gemini Elf") and tier. The YAML's `variants` (YGO-50) still read, for a hand-written file; the workshop shows such bundles but leaves them to the YAML.
+- **Draft rules that changed with it:** each bundle comes **at most once per deck**; different bundles sharing cards can each come. A bundle that would take a card past its copy limit (3, or the ban list's) is offered **without the extra copies**, and uses picks only for the cards left (Theo: with 3 Toon World already, a Toon World bundle comes without it). The tier-group match is per bundle, as before.
+- **Where:** Gauntlet → Card ratings → Bundle workshop (site admins), `/gauntlets/ratings/workshop/<set>`. A set is a bundles file and the ratings file of the same name; the ratings file is the card pool (search, kinds, tiers).
+- **Starter bundles tab:** every starter bundle with its strategy and tier (changed first), **New starter bundle**, and each opens in an editor on the right.
+- **Cards tab** (Theo: "all I care about is viewing the bundles associated with a given card"): flagged cards by default (untick "Only flagged cards" to search the whole pool), by default only those no bundle holds.
+- **A card's page:** its art and text, then two lists, **Bundles** (mid-draft) and **Starter bundles**, each bundle edited in place (name, why, "Starter bundle only" with its strategy, cards with copies and "Only in bundles", the tier, problems, Save / Revert / Delete), with a new one at the bottom of each list (named after the card, numbered if taken). Card names in a bundle open that card's page; all names show the card on hover. **Doesn't need a bundle** clears a flagged card's flag.
+- **Starter bundles** (Theo, 2026-11-30): the opening packages (YGO-44) are now bundles marked `starter: true` in the bundles file, moved there from `gauntlet/packages` (that file is gone). A starter bundle is exactly 5 cards with a strategy (picked from those in use, or a new one), offered only as one of the 3 opening choices, never mid-draft; its exclusive cards apply while the opening is on. It has its own tier like any bundle; the opening's "similar strength" matching uses it once rated, its cards' average until then. "Destiny Board" and "Gate Guardian" are also mid-draft bundles, so their starters are named "(starter)".
+- **"Only in bundles" belongs to the card** (Theo, 2026-11-30): ticked wherever the card appears if any bundle marks it (a conflict reads as ticked); changing it updates every bundle holding it at once; new bundles pick it up. Ritual Monsters and Spells, and fusion (and other Extra Deck) monsters, are always only in bundles (locked). In the draft, these cards never come loose while starter or mid-draft bundles are on.
+- **Undraftable** (Theo, 2026-11-30): a card flag on the card rating page (key **U**, also on a workshop card's page): the Gauntlet never offers the card, loose or in a bundle (Flame Ghost: a mediocre fusion nobody would spend picks on). A card a bundle holds can't be marked (the toggle is greyed out; take it out of its bundles first), and an undraftable card can't be added to a bundle. Stored in `gauntlet_card_undraftable` (V38), exported as an `undraftable` column in the ratings CSV; the rating page has an Undraftable tile and an "Only undraftable" filter, the central list. Undraftable flagged cards count as done in the workshop.
+- **Checks:** cards outside the pool, fewer than 2 or more than 7 cards, and taken names block saving; Extra Deck cards, Forbidden cards and copies beyond the set month's official list (March 2008 for `tcg-2008-03`) are warnings. Renaming a bundle keeps its tier.
+- **Storage:** saved bundles are stored (`gauntlet_bundle_draft`, V37) and override the file's bundle of that name at once, in the draft too; a deletion is stored for a bundle the file has. **Export YAML** rewrites the file: edited bundles replaced where they are, deleted ones removed, new ones appended under "Added in the bundle workshop", everything else byte for byte (tested on the committed file). Stored bundles the committed file already matches are dropped at startup; **Revert** drops one by hand. Tiers export from the bundle rating page.
+- **API** (`/api/admin/bundle-workshop`): `GET /`, `GET /{set}`, `GET /{set}/cards?q=`, `PUT /{set}/bundles` (`previous`, `bundle` with `starter`, `strategy`), `DELETE /{set}/bundles?name=`, `POST /{set}/bundles/revert?name=`, `PUT /{set}/ratings` (`bundle`, `tier`, null clears), `GET /{set}/export.yaml`.
+
+## Conditional ratings (planned, not built; Theo, 2026-11-30)
+
+Some cards get better once the deck holds the cards they need. A card's tier today is fixed, so these sit at filler (or "only in bundles") all draft long, even after their partner is taken.
+
+- **Examples (Theo):**
+  - Contract with Exodia is worth more copies once the Exodia Necross bundle is taken.
+  - The Legendary Ocean once Levia-Dragon - Daedalus is drafted.
+  - Thousand Knives (filler) once a Dark Magician is drafted.
+  - A Gladiator Beast support spell once Gladiator Beasts are drafted.
+- **The idea:** hand-made rules (no inferred links), each naming a card, what unlocks it and what it becomes: "Thousand Knives is tier 3 once the deck holds Dark Magician".
+  - **Unlocked by:** a card, any of several cards, a bundle family (any variant), or an opening package; later perhaps "at least N cards of an archetype" (Gladiator Beasts).
+  - **Becomes:** a tier, which moves it into another tier group for offers. A card that's "only in bundles" can also start coming loose once unlocked (Contract with Exodia after Necross).
+- **Where it fits:** offers already choose a tier group first, so a card whose tier depends on the deck just joins its new group for that player. This is the curated version of the experimental synergy weighting, in line with "hand-picked packages beat inferred links" (Arena section).
+- **Storage, likely:** its own file per set (`gauntlet/conditional-ratings/<set>.yaml`), edited in the workshop like bundles (a "Unlocks" section on a card), stored and exported the same way.
+- **Decided (Theo, 2026-11-30):**
+  1. **Deck score:** during the draft, a pick counts at its tier when it was taken. When the draft ends, the score is worked out again from the whole deck, so a card whose prerequisite came later (Thousand Knives taken before Dark Magician) counts at its upgraded tier.
+  2. **An unlocked card is fully part of its new tier** for that player: offered in that tier group's offers at that group's odds, and shown with the new tier's label and border colour.
+  3. **No stacking:** one rule per card for now.
+  4. **No downgrades** for now.
 
 ## Open questions
 
@@ -365,3 +403,9 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 - **2026-11-30:** Theo finished his first full ratings pass (YGO-48; tier mix bars on the rating page). YGO-49: power-tier offers (one group per offer, Balanced 15 / 45 / 30 / 10, premium guaranteed at picks 10 / 20 / 30 / 40), New Gauntlet defaults to the March 2008 list. Fixed: dropping already-committed ratings failed when the first tier lookup came from a read-only request (deck views returned 500 until the backend restarted).
 - **2026-11-30:** Planned the bundle workshop and bundle variants (section above). Theo: flag review builds bundles; a variant only shows in offers of its tier group; Extra Deck cards are free and go to an Extra Deck; one variant per family per deck.
 - **2026-11-30:** YGO-50: bundle families with variants, offered only in their tier group, once per family per deck.
+- **2026-11-30:** YGO-51: the bundle workshop (flagged queue, family and variant editor, ratings, YAML export). Cards in opening packages count as covered.
+- **2026-11-30:** Theo: cards that get better once their prerequisites are drafted (Contract with Exodia after Exodia Necross, The Legendary Ocean after Daedalus, Thousand Knives after Dark Magician, Gladiator Beast support). Planned as conditional ratings (section above), not built.
+- **2026-11-30:** Conditional ratings decided: tier when taken during the draft, rescored from the whole deck at the end; an unlocked card is fully in its new tier (offers, odds, label, colour); one rule per card; no downgrades.
+- **2026-11-30:** Theo dropped families from the workshop: bundles stand alone, a card's page lists every bundle it's in. Saved grouped bundles split, keeping names and tiers. Draft: each bundle once per deck; copies past the limit are left out of an offered bundle.
+- **2026-11-30:** The workshop is cards only (no bundle list); opening packages became starter bundles (exactly 5 cards, a strategy, their own tier) in the bundles file, edited on the same card pages.
+- **2026-11-30:** "Only in bundles" made a card-wide flag; fusions always only in bundles; an Undraftable card flag (key U) that keeps a card out of the Gauntlet entirely, not allowed on cards in bundles.

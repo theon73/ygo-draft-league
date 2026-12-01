@@ -1,0 +1,66 @@
+package com.ygoleague.gauntlet;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+
+/** Writing the bundles file back from the workshop (YGO-51), without Spring. */
+class BundleFileTest {
+
+    static final GauntletBundles.Family FUSION = new GauntletBundles.Family("Instant Fusion", "Summon a fusion.", List.of("Instant Fusion"),
+            List.of(new GauntletBundles.Variant("Weak", null, List.of("Instant Fusion", "Flame Ghost"), List.of()),
+                    new GauntletBundles.Variant("Strong", "With \"Relinquished\".", List.of("Instant Fusion", "Thousand-Eyes Restrict", "Relinquished"),
+                            List.of("Relinquished"))), false);
+
+    static String committed() throws IOException {
+        try (InputStream in = new ClassPathResource("gauntlet/bundles/tcg-2008-03.yaml").getInputStream()) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void withoutChangesTheCommittedFileComesBackByteForByte() throws IOException {
+        String text = committed();
+        assertEquals(text, GauntletBundles.rewrite(text, Map.of()));
+    }
+
+    @Test
+    void aFamilyWritesAndReadsBackTheSame() {
+        String yaml = "bundles:\n" + GauntletBundles.yaml(FUSION);
+        assertEquals(List.of(FUSION), GauntletBundles.parseFamilies(yaml, "t"));
+        var single = new GauntletBundles.Family("Pair", "Two \\ cards.", List.of("B"),
+                List.of(new GauntletBundles.Variant("Pair", null, List.of("A", "B"), List.of())), true);
+        assertEquals(List.of(single), GauntletBundles.parseFamilies("bundles:\n" + GauntletBundles.yaml(single), "t"));
+    }
+
+    @Test
+    void editsReplaceInPlaceDeletionsGoAndNewFamiliesAreAddedAtTheEnd() throws IOException {
+        String text = committed();
+        List<GauntletBundles.Family> before = GauntletBundles.parseFamilies(text, "t");
+        GauntletBundles.Family first = before.get(0), second = before.get(1), third = before.get(2);
+        var edited = new GauntletBundles.Family(second.name(), "Edited why.", second.exclusive(), second.variants(), second.single());
+        Map<String, GauntletBundles.Family> edits = new HashMap<>();
+        edits.put(second.name(), edited);
+        edits.put(third.name(), null);
+        edits.put(FUSION.name(), FUSION);
+
+        String out = GauntletBundles.rewrite(text, edits);
+        List<GauntletBundles.Family> after = GauntletBundles.parseFamilies(out, "t");
+        assertEquals(first, after.get(0));
+        assertEquals(edited, after.get(1), "edited where it was");
+        assertFalse(after.contains(third), "deleted");
+        assertEquals(FUSION, after.getLast(), "new at the end");
+        assertEquals(before.size(), after.size(), "one deleted, one added");
+        assertTrue(out.startsWith(text.substring(0, text.indexOf("  - name:"))), "the header comments are kept");
+        assertTrue(out.contains("# ---- Added in the bundle workshop"));
+    }
+}

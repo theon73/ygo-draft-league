@@ -54,6 +54,22 @@ class GauntletBundlesTest {
     }
 
     @Test
+    void aBundleHoldsUpToSevenCards() {
+        // Exodia Necross, the five pieces and Contract with Exodia (YGO-51).
+        var defs = parse("""
+                bundles:
+                  - name: "Exodia Necross"
+                    why: "Necross with the pieces it needs in the Graveyard."
+                    cards: ["Exodia Necross", "Exodia the Forbidden One", "Left Arm of the Forbidden One", "Right Arm of the Forbidden One",
+                            "Left Leg of the Forbidden One", "Right Leg of the Forbidden One", "Contract with Exodia"]
+                  - name: "Eight"
+                    cards: ["A", "B", "C", "D", "E", "F", "G", "H"]
+                """);
+        assertEquals(List.of("Exodia Necross"), defs.stream().map(GauntletBundles.Definition::name).toList());
+        assertEquals(7, defs.getFirst().cards().size());
+    }
+
+    @Test
     void malformedFamiliesAreSkipped() {
         var defs = parse("""
                 bundles:
@@ -78,6 +94,6 @@ class GauntletBundlesTest {
                       - name: "One"
                         cards: ["A", "C"]
                 """);
-        assertEquals(List.of("Fine / One"), defs.stream().map(GauntletBundles.Definition::name).toList(), "a duplicate variant is dropped too");
+        assertEquals(List.of(), defs.stream().map(GauntletBundles.Definition::name).toList(), "two variants with one name: the family is left out");
     }
 }
