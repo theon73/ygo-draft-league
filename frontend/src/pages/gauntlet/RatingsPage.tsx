@@ -13,6 +13,7 @@ import StatTile, { ProgressBar } from "../../components/StatTile";
 import { useApi } from "../../hooks/useApi";
 import { TIER_SHORT, TierLegend, TierMixBar, tierClass } from "./tiers";
 import { useRatingQueue } from "./useRatingQueue";
+import { DEFAULT_ODDS, offerOdds, pct } from "./offerOdds";
 
 // The Gauntlet rating pages (site admins): go through a ratings file one card (YGO-46) or one bundle
 // (YGO-47) at a time and press 1-6 to set its value tier. Ratings save as you go; Export writes them
@@ -33,10 +34,14 @@ export function RatingSetsPage() {
   if (cards.error || bundles.error) return <p className="bad">Couldn't load the rating sets ({cards.error ?? bundles.error})</p>;
   if (!cards.data || !bundles.data) return <Loading />;
   if (cards.data.length === 1 && bundles.data.length === 0) return <Navigate to={`/gauntlets/ratings/${cards.data[0].name}`} replace />;
+  const set = cards.data[0]?.name ?? "";
   return (
     <section>
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link></p>
       <h1>Card ratings</h1>
+      <div className="ratings-home">
+      <RatingsGuide set={set} />
+      <div className="ratings-home-links">
       <h3>Cards</h3>
       {cards.data.length === 0 ? <p className="muted">No card rating files.</p> : (
         <ul className="gauntlet-list">
@@ -49,6 +54,16 @@ export function RatingSetsPage() {
           ))}
         </ul>
       )}
+      <h3>Card review <InfoTip>Every card, one at a time, related cards together: its tier, how it's offered, its bundles and its unlock rule on one screen, then Done.</InfoTip></h3>
+      <ul className="gauntlet-list">
+        {cards.data.map((s) => (
+          <li key={s.name} className="panel">
+            <Link to={`/gauntlets/ratings/review/${s.name}`} className="gauntlet-name">{s.name}</Link>
+            <div className="muted small">{s.done} of {s.cards} cards done</div>
+            <ProgressBar done={s.done} total={s.cards} />
+          </li>
+        ))}
+      </ul>
       <h3>Bundle workshop <InfoTip>Build bundles around the cards you've flagged for a package, with variants, and rate them.</InfoTip></h3>
       <ul className="gauntlet-list">
         {bundles.data.map((s) => (
@@ -70,7 +85,69 @@ export function RatingSetsPage() {
           ))}
         </ul>
       )}
+      </div>
+      </div>
     </section>
+  );
+}
+
+/**
+ * How to go about rating a pool (Theo, 2026-12-01): which tool is for what, and the order to work in so later
+ * decisions don't undo earlier ones. Shown on the left of the rating sets page.
+ */
+function RatingsGuide({ set }: { set: string }) {
+  const tools: [string, string, string][] = [
+    ["Tier", "How strong the card is in a typical deck. Rate power only; its tier group then decides how often it's offered.", "Mirror Force 6, Sangan 4–5"],
+    ["Synergy weighting", "Better with related cards, but fine alone or with generic support. The default for archetypes; no per-card work.", "Most Amazoness, HERO, Gravekeeper's cards"],
+    ["Only in bundles", "Dead without specific partners, so it should come with them.", "Rituals; Exodia Necross + Contract with Exodia"],
+    ["Lock + unlock rule", "Near-useless alone and would clutter offers, but doesn't belong in a bundle. Rare.", "Defensive Tactics until 2 Gladiator Beasts"],
+    ["Tier-raise rule", "One named card makes it clearly stronger. Rare, and never above tier 3.", "Thousand Knives 1 → 3 with Dark Magician"],
+    ["Undraftable", "Nobody should ever spend a pick on it.", "Flame Ghost"],
+  ];
+  return (
+    <aside className="panel ratings-guide">
+      <h2>How to rate a pool</h2>
+      <p className="muted small">If a card is playable without its partners, leave it to synergy weighting. Locks and rules are for the cases where it isn't.</p>
+
+      <h3>Which tool for what</h3>
+      <dl className="guide-tools">
+        {tools.map(([tool, when, example]) => (
+          <div key={tool}>
+            <dt>{tool}</dt>
+            <dd>{when} <span className="muted">e.g. {example}</span></dd>
+          </div>
+        ))}
+      </dl>
+
+      <h3>Order of work</h3>
+      <ol className="guide-steps">
+        <li>
+          <strong>Re-rate tiers 3–6 by power</strong> on the <Link to={`/gauntlets/ratings/${set}`}>rating page</Link>: first everything at
+          {" "}4–6 (still mostly the old ban list), then tier 3 for cards to move up. Decide roughly how many Elite, Premium and Broken
+          cards you want per kind first. These groups are small, so each of their cards is offered far more often than a tier 3 card.
+        </li>
+        <li><strong>Tune the default offer odds</strong> (filler / playable / strong / top, the guaranteed top offer, the Elite / Premium / Broken weights) to the new tier sizes.</li>
+        <li>
+          <strong>Settle synergy weighting</strong> before writing more rules: whether it's on by default, how strong (×3 now), and whether Type and
+          Attribute mentions should count or only archetypes and named cards. Try a few drafts.
+        </li>
+        <li>
+          <strong>Card review pass</strong> on the <Link to={`/gauntlets/ratings/review/${set}`}>card review page</Link>, group by group:
+          only in bundles, undraftable, bundles, and the occasional lock or rule. Most cards are just Enter. Dismiss archetype
+          suggestions unless the card is dead without them; revisit locks and rules already made against the table above.
+        </li>
+        <li><strong>Watch real drafts.</strong> Cards taken far more or less often than their tier suggests are candidates to re-rate.</li>
+      </ol>
+
+      <h3>Keep in mind</h3>
+      <ul className="guide-notes">
+        <li>Offers are per kind: tier sizes matter separately for monsters, spells and traps (one Elite trap shows up in about 1 in 5 top trap offers).</li>
+        <li>The deck score is the average tier, so raising many cards inflates scores.</li>
+        <li>Bundles have tiers too, and only come in offers of their tier group.</li>
+        <li>At most one unlocked card comes per offer.</li>
+        <li>Everything lives in this database until exported: export after each session (the card review page exports all three files in one zip).</li>
+      </ul>
+    </aside>
   );
 }
 
@@ -79,8 +156,8 @@ function NotAdmin() {
 }
 
 /** The page frame both rating pages share: header with export, the key help, progress tiles, filters, the item and recent list. */
-function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, filters, keysExtra, children }: {
-  title: string; set: string; exportUrl: string; exportPath: string; unexported: number; tiles: ReactNode; filters: ReactNode;
+function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, below, filters, keysExtra, children }: {
+  title: string; set: string; exportUrl: string; exportPath: string; unexported: number; tiles: ReactNode; below?: ReactNode; filters: ReactNode;
   keysExtra?: ReactNode; children: ReactNode;
 }) {
   return (
@@ -101,6 +178,7 @@ function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, fil
         <InfoTip label="About the tiers"><TierLegend /></InfoTip>
       </p>
       <div className="stat-tiles">{tiles}</div>
+      {below}
       <div className="panel ratings-filters">{filters}</div>
       {children}
     </section>
@@ -225,6 +303,7 @@ export default function RatingsPage() {
   };
   // Undraftable (YGO-51): never offered at all. A card a bundle holds can't be marked (take it out of its bundles first).
   const bundled = useMemo(() => new Set(view.data?.bundled ?? []), [view.data]);
+  const onlyInBundles = useMemo(() => new Set(view.data?.onlyInBundles ?? []), [view.data]);
   const lockedUndraftable = (c: RatedCard) => !c.undraftable && bundled.has(c.name);
   const toggleUndraftable = () => {
     const c = r.current;
@@ -273,6 +352,7 @@ export default function RatingsPage() {
   return (
     <RatingFrame title="Card ratings" set={set} exportUrl={`/api${base}/export.csv`} unexported={stats.unexported}
                  exportPath={`backend/src/main/resources/gauntlet/ratings/${set}.csv`}
+                 below={<OddsPanel cards={r.byKey} onlyInBundles={onlyInBundles} />}
                  keysExtra={<> <kbd>F</kbd> flags the card for a package, <kbd>U</kbd> marks it undraftable and <kbd>L</kbd> locks it (it stays on screen).</>}
                  tiles={<>
                    {stats.byKind.map((s) => (
@@ -341,6 +421,63 @@ export default function RatingsPage() {
         </div>
       )}
     </RatingFrame>
+  );
+}
+
+/**
+ * Offer odds (YGO-55): for each kind and tier, how many cards can come loose and how often one of them is offered,
+ * under the default power-tier settings. Updates as you rate, so you can see what moving a card does.
+ */
+function OddsPanel({ cards, onlyInBundles }: { cards: Map<string, RatedCard>; onlyInBundles: Set<string> }) {
+  const kinds = ["Monster", "Spell", "Trap"];
+  const odds = useMemo(() => {
+    const counts: Record<string, Record<number, number>> = { Monster: {}, Spell: {}, Trap: {} };
+    for (const c of cards.values()) {
+      if (!counts[c.kind] || c.undraftable || c.locked || onlyInBundles.has(c.name)) continue;
+      counts[c.kind][c.tier] = (counts[c.kind][c.tier] ?? 0) + 1;
+    }
+    return offerOdds(counts);
+  }, [cards, onlyInBundles]);
+  const d = DEFAULT_ODDS;
+  return (
+    <details className="panel odds-panel" open>
+      <summary>
+        <strong>Offer odds</strong> <span className="muted small">how often one card of each tier comes up, by kind</span>
+        <InfoTip label="About the odds">
+          With the default power tiers: offers are {d.filler}% filler, {d.playable}% playable, {d.strong}% strong and {d.top}% top
+          (tiers 4–6), plus a top offer every {d.topEvery} picks. A card's chance is its group's chance shared among the group's cards, so
+          a small group's cards come up often. Inside a top offer, tiers 4–6 are one pool and each card is weighted
+          {" "}{d.weights.join(" / ")} by tier: a Premium card is half as likely as an Elite one and a Broken card a third, whatever the
+          tiers' sizes. "Per draft" is the
+          chance it's offered at least once in a 40-card draft ({d.offers.Monster} monster, {d.offers.Spell} spell and {d.offers.Trap} trap
+          offers). Only cards that can come on their own count: not only-in-bundles, locked or undraftable ones. Approximate: it leaves
+          out bundles, the opening package, synergy weighting and unlocked cards.
+        </InfoTip>
+      </summary>
+      <div className="odds-table-wrap">
+        <table className="odds-table">
+          <thead>
+            <tr><th>Tier</th>{kinds.map((k) => <th key={k}>{k}s</th>)}</tr>
+          </thead>
+          <tbody>
+            {[6, 5, 4, 3, 2, 1].map((t) => (
+              <tr key={t}>
+                <th><span className={`tier-dot${tierClass(t)}`} /> {t} {TIER_SHORT[t]}</th>
+                {kinds.map((k) => {
+                  const o = odds[k][t];
+                  return (
+                    <td key={k} className={o.perDraft >= 0.5 ? "odds-high" : undefined}>
+                      <span className="odds-cards">{o.cards} {o.cards === 1 ? "card" : "cards"}</span>
+                      {o.cards > 0 && <span className="odds-values">{pct(o.perOffer)} an offer · {pct(o.perDraft)} a draft</span>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 

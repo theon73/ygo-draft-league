@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminCardRatingsController {
 
     /** The set's cards, and the names of those any bundle holds (they can't be marked undraftable). */
-    public record SetView(String name, List<CardRatings.RatedCard> cards, List<String> bundled) {}
+    public record SetView(String name, List<CardRatings.RatedCard> cards, List<String> bundled, List<String> onlyInBundles) {}
 
     public record RateRequest(Integer tier) {}
 
@@ -52,7 +52,8 @@ public class AdminCardRatingsController {
 
     @GetMapping("/{set}")
     public SetView set(@PathVariable String set) {
-        return new SetView(set, ratings.cards(set), bundled(set).stream().sorted().toList());
+        return new SetView(set, ratings.cards(set), bundled(set).stream().sorted().toList(),
+                workshop.onlyInBundles(set).stream().sorted().toList());
     }
 
     @PutMapping("/{set}/cards/{passcode}")
@@ -70,6 +71,15 @@ public class AdminCardRatingsController {
     public CardRatings.RatedCard undraftable(@PathVariable String set, @PathVariable long passcode, @RequestBody UndraftableRequest body,
                                              @AuthenticationPrincipal CurrentUser admin) {
         return workshop.markUndraftable(set, passcode, body != null && Boolean.TRUE.equals(body.undraftable()), admin);
+    }
+
+    public record DoneRequest(Boolean done) {}
+
+    /** Marks (or clears) a card as done on the card review page (YGO-55): every decision about it is made. */
+    @PutMapping("/{set}/cards/{passcode}/done")
+    public CardRatings.RatedCard done(@PathVariable String set, @PathVariable long passcode, @RequestBody DoneRequest body,
+                                      @AuthenticationPrincipal CurrentUser admin) {
+        return ratings.markDone(set, passcode, body != null && Boolean.TRUE.equals(body.done()), admin);
     }
 
     public record LockedRequest(Boolean locked) {}

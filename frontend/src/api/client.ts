@@ -954,8 +954,13 @@ export type GauntletStatus = "OPEN" | "ENDED";
 /** Odds per tier group in percent: filler is tier 1, playable 2, strong 3, top 4-6 (`premium` in the JSON, shown as "Top"). */
 export interface TierMix {
   filler: number; playable: number; strong: number; premium: number; premiumEvery: number;
-  /** Inside a top offer (YGO-53): odds in percent that a card is tier 4 (Elite), 5 (Premium) or 6 (Broken). */
-  tier4: number; tier5: number; tier6: number;
+  /**
+   * Inside a top offer (YGO-56): each card's weight by tier, 4 (Elite), 5 (Premium), 6 (Broken); default 6 / 3 / 2, so a
+   * Broken card is a third as likely as an Elite one. Null on Gauntlets created before YGO-56 that stored a split instead.
+   */
+  weight4?: number | null; weight5?: number | null; weight6?: number | null;
+  /** The YGO-53 split those older Gauntlets keep: odds in percent that a top offer's card is tier 4, 5 or 6. Null otherwise. */
+  tier4?: number | null; tier5?: number | null; tier6?: number | null;
 }
 
 export interface GauntletSettings {
@@ -1135,6 +1140,7 @@ export interface RatingSetSummary {
   flagged: number; // flagged for package (YGO-47)
   undraftable: number; // marked undraftable (YGO-51)
   locked: number; // locked until an unlock rule is met (YGO-54)
+  done: number; // marked done on the card review page (YGO-55)
 }
 
 export interface RatedCard {
@@ -1159,13 +1165,21 @@ export interface RatedCard {
   /** Locked (YGO-54): not offered on its own until an unlock rule is met; bundles still offer it. */
   locked: boolean;
   fileLocked: boolean;
+  /** Done (YGO-55): every decision about the card made, on the card review page. */
+  done: boolean;
+  fileDone: boolean;
 }
+
+/** A card's place in the card review queue (YGO-55): related cards together; group null when it's linked to nothing. */
+export interface ReviewQueueCard { passcode: number; cardId: number | null; group: string | null; groupSize: number }
 
 export interface RatingSetView {
   name: string;
   cards: RatedCard[];
   /** Names of the cards a bundle holds: they can't be marked undraftable. */
   bundled: string[];
+  /** Names of the cards only ever offered inside bundles (rituals, Extra Deck, marked ones): not in the loose pool. */
+  onlyInBundles: string[];
 }
 
 export interface BundleRatingSetSummary {

@@ -242,7 +242,7 @@ class OfferGeneratorTest {
         assertEquals(List.of(2), OfferGenerator.trim(bundle, Map.of(1L, 0), 3, Map.of()), "a Forbidden card never comes");
     }
 
-    // ---- Premium tier odds (YGO-53) ----
+    // ---- Premium tier odds (YGO-53; kept for Gauntlets that stored a split) ----
 
     @Test
     void premiumOffersShowMoreElitesThanPremiumsThanBrokenCards() {
@@ -252,7 +252,7 @@ class OfferGeneratorTest {
         List<Long> pool = LongStream.rangeClosed(1, 60).boxed().toList();
         int[] seen = new int[3];
         for (int pick = 1; pick <= 2000; pick++) {
-            List<Long> offer = OfferGenerator.premiumOffer(7, pick, 3, pool, tiers, GauntletSettings.TierMix.BALANCED.premiumShares());
+            List<Long> offer = OfferGenerator.premiumOffer(7, pick, 3, pool, tiers, new int[] {50, 35, 15});
             assertEquals(3, offer.size());
             assertEquals(3, new HashSet<>(offer).size(), "never the same card twice");
             offer.forEach(id -> seen[tiers.get(id) - 4]++);
@@ -289,10 +289,59 @@ class OfferGeneratorTest {
     }
 
     @Test
-    void premiumOddsMustAddUpAndOldTierMixesReadAsTheDefault() {
-        var old = new GauntletSettings.TierMix(15, 45, 30, 10, 10);
-        assertEquals(List.of(50, 35, 15), java.util.Arrays.stream(old.premiumShares()).boxed().toList());
+    void premiumSplitMustAddUp() {
+        var split = GauntletSettings.TierMix.withSplit(15, 45, 30, 10, 10, 50, 35, 15);
+        assertEquals(List.of(50, 35, 15), java.util.Arrays.stream(split.premiumShares()).boxed().toList());
+        assertFalse(split.weighted());
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> new GauntletSettings.TierMix(15, 45, 30, 10, 10, 50, 50, 10));
+                () -> GauntletSettings.TierMix.withSplit(15, 45, 30, 10, 10, 50, 50, 10));
+    }
+
+    // ---- Per-card top weights (YGO-56) ----
+
+    @Test
+    void topOffersDrawEachCardByItsTiersWeightWhateverTheTierSizes() {
+        // Like the monsters: many Elites, few Broken. With 6 / 3 / 2 a Broken card is a third as likely as an Elite one.
+        Map<Long, Integer> tiers = new HashMap<>();
+        for (long id = 1; id <= 80; id++) tiers.put(id, 4);
+        for (long id = 81; id <= 100; id++) tiers.put(id, 5);
+        for (long id = 101; id <= 106; id++) tiers.put(id, 6);
+        List<Long> pool = LongStream.rangeClosed(1, 106).boxed().toList();
+        int[] weights = GauntletSettings.TierMix.BALANCED.topWeights();
+        int[] seen = new int[3];
+        int draws = 30000;
+        for (int pick = 1; pick <= draws; pick++) {
+            List<Long> offer = OfferGenerator.weightedTopOffer(7, pick, 1, pool, tiers, weights);
+            seen[tiers.get(offer.getFirst()) - 4]++;
+        }
+        double elite = seen[0] / 80.0, premium = seen[1] / 20.0, broken = seen[2] / 6.0;
+        assertEquals(0.5, premium / elite, 0.06, "a Premium card is half as likely as an Elite one");
+        assertEquals(1 / 3.0, broken / elite, 0.06, "a Broken card a third as likely");
+        List<Long> three = OfferGenerator.weightedTopOffer(7, 5, 3, pool, tiers, weights);
+        assertEquals(3, new HashSet<>(three).size(), "never the same card twice");
+        assertEquals(three, OfferGenerator.weightedTopOffer(7, 5, 3, pool, tiers, weights), "reproducible");
+    }
+
+    @Test
+    void weightZeroCardsOnlyFillAnOfferWhenNothingElseIsLeft() {
+        Map<Long, Integer> tiers = Map.of(1L, 4, 2L, 6, 3L, 6, 4L, 6);
+        List<Long> pool = List.of(1L, 2L, 3L, 4L);
+        for (int pick = 1; pick <= 200; pick++) {
+            List<Long> offer = OfferGenerator.weightedTopOffer(3, pick, 3, pool, tiers, new int[] {1, 1, 0});
+            assertEquals(3, offer.size(), "filled from the weight-0 cards");
+            assertEquals(1L, offer.getFirst(), "the only weighted card comes first");
+        }
+        assertEquals(List.of(), OfferGenerator.weightedTopOffer(3, 1, 3, List.of(), tiers, new int[] {6, 3, 2}));
+    }
+
+    @Test
+    void topBundlesFollowTheSameWeights() {
+        List<Integer> bundleTiers = List.of(4, 5, 6, 6, 6, 6);
+        int[] seen = new int[6];
+        for (int pick = 1; pick <= 6000; pick++) seen[OfferGenerator.weightedTopPick(11, pick, bundleTiers, new int[] {6, 3, 2})]++;
+        // Weights 6, 3, 2, 2, 2, 2 out of 17.
+        assertEquals(6 / 17.0, seen[0] / 6000.0, 0.03);
+        assertEquals(2 / 17.0, seen[2] / 6000.0, 0.03, "each Broken bundle keeps its own weight");
+        assertEquals(-1, OfferGenerator.weightedTopPick(11, 1, List.of(), new int[] {6, 3, 2}));
     }
 }

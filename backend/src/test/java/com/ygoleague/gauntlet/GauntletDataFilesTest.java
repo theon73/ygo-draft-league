@@ -62,7 +62,8 @@ class GauntletDataFilesTest {
             for (GauntletBundles.Definition b : bundles) {
                 assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && b.cards().size() <= GauntletBundles.MAX_CARDS, b.name());
                 assertTrue(b.cards().containsAll(b.exclusive()), b.name());
-                assertTrue(!b.why().isBlank(), b.name() + " says why");
+                // A mid-draft bundle's why is optional, as in the workshop (the offer leaves the line out); starters need one.
+                if (b.starter()) assertTrue(!b.why().isBlank(), b.name() + " says why");
             }
         }
     }

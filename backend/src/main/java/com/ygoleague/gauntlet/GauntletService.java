@@ -536,10 +536,13 @@ public class GauntletService {
         java.util.function.Function<List<Long>, List<Long>> draw = candidates -> {
             if (group != null) {
                 candidates = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, candidates, tiers, limits, DEFAULT_MAX_COPIES, picked);
-                // A premium offer (YGO-53) draws each card's tier by the Elite / Premium / Broken odds, when the
-                // group has enough cards (a short group is topped up from below, and drawn as usual).
+                // A top offer draws each card by its tier's weight (YGO-56), or a tier by the old Elite / Premium /
+                // Broken split (YGO-53) for Gauntlets that stored one, when the group has enough cards (a short
+                // group is topped up from below, and drawn as usual).
                 if (group == OfferGenerator.PREMIUM && candidates.stream().allMatch(id -> OfferGenerator.group(tiers.get(id)) == OfferGenerator.PREMIUM)) {
-                    return OfferGenerator.premiumOffer(me.seed, pickNumber, size, candidates, tiers, mix.premiumShares());
+                    return mix.weighted()
+                            ? OfferGenerator.weightedTopOffer(me.seed, pickNumber, size, candidates, tiers, mix.topWeights())
+                            : OfferGenerator.premiumOffer(me.seed, pickNumber, size, candidates, tiers, mix.premiumShares());
                 }
             }
             return OfferGenerator.offer(me.seed, pickNumber, size, candidates, limits, DEFAULT_MAX_COPIES, picked, synergyLinks);
@@ -595,10 +598,13 @@ public class GauntletService {
         }
         int i = OfferGenerator.bundleIndex(me.seed, pickNumber, g.settings.bundleOdds(), fitting.size());
         if (i < 0) return null;
-        // In a premium offer (YGO-53) the bundle's tier is drawn by the Elite / Premium / Broken odds too.
+        // In a top offer the bundle is drawn the same way as the cards: by its tier's weight (YGO-56), or the old split (YGO-53).
         if (group != null && group == OfferGenerator.PREMIUM) {
             List<Integer> tiers = fitting.stream().map(b -> bundleRatings.tier(b.set(), b.name(), b.passcodes())).toList();
-            i = OfferGenerator.premiumPick(me.seed, pickNumber, tiers, g.settings.tierMix().premiumShares());
+            GauntletSettings.TierMix mix = g.settings.tierMix();
+            i = mix.weighted()
+                    ? OfferGenerator.weightedTopPick(me.seed, pickNumber, tiers, mix.topWeights())
+                    : OfferGenerator.premiumPick(me.seed, pickNumber, tiers, mix.premiumShares());
         }
         return fitting.get(i);
     }

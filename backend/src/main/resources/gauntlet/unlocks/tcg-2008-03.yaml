@@ -9,6 +9,186 @@
 # offered on its own, at `tier` (or its own rating); any other card moves up to `tier` (never down).
 # At most one unlocked card per offer. `dismissed` lists suggested rules turned down in the workshop.
 
-unlocks: []
+unlocks:
+  - card: "\"A\" Cell Breeding Device"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "\"A\" Cell Incubator"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "\"A\" Cell Scatter Burst"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Aitsu"
+    tier: 2
+    cards: ["Koitsu"]
+  - card: "Alien Grey"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Hypno"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Infiltrator"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Mars"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Mother"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Psychic"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Skull"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Alien Telepath"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Allure Queen LV3"
+    tier: 3
+    cards: ["Allure Queen LV5"]
+  - card: "Allure Queen LV5"
+    tier: 3
+    cards: ["Allure Queen LV3", "Allure Queen LV7"]
+  - card: "Allure Queen LV7"
+    cards: ["Allure Queen LV5"]
+  - card: "Amazoness Archer"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Archers"
+    tier: 2
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Blowpiper"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Chain Master"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Fighter"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Paladin"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Spellcaster"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Swords Woman"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Amazoness Tiger"
+    tier: 3
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Ancient Gear"
+    tier: 2
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Beast"
+    tier: 3
+    cards: ["Ancient Gear Castle"]
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Cannon"
+    tier: 2
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Engineer"
+    tier: 2
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Gadjiltron Chimera"
+    tier: 3
+    cards: ["Green Gadget", "Red Gadget", "Yellow Gadget"]
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Brainwashing Beam"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Cell Explosion Virus"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Corruption Cell \"A\""
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Cosmic Horror Gangi'el"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Crop Circles"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Detonator Circle \"A\""
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Dramatic Rescue"
+    tier: 2
+    archetype: "Amazoness"
+    atLeast: 2
+  - card: "Flying Saucer Muusik'i"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Interdimensional Warp"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Koitsu"
+    tier: 2
+    cards: ["Aitsu"]
+  - card: "Mass Hypnosis"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Orbital Bombardment"
+    tier: 2
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Otherworld - The \"A\" Zone"
+    tier: 3
+    archetype: "Alien"
+    atLeast: 2
+  - card: "Queen's Bodyguard"
+    tier: 3
+    archetype: "Allure Queen"
+    atLeast: 2
+  - card: "V-Tiger Jet"
+    tier: 3
+    cards: ["W-Wing Catapult"]
+  - card: "W-Wing Catapult"
+    tier: 3
+    cards: ["V-Tiger Jet"]
+  - card: "Y-Dragon Head"
+    tier: 3
+    cards: ["X-Head Cannon", "Z-Metal Tank"]
+  - card: "Z-Metal Tank"
+    tier: 3
+    cards: ["X-Head Cannon", "Y-Dragon Head"]
 
 dismissed: []

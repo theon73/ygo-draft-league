@@ -213,10 +213,6 @@ bundles:
     why: "Alpha, Beta and Gamma, and Valkyrion that they form."
     cards: ["Alpha The Magnet Warrior", "Beta The Magnet Warrior", "Gamma the Magnet Warrior", "Valkyrion the Magna Warrior"]
     exclusive: ["Valkyrion the Magna Warrior"]
-  - name: "Ojama Delta Hurricane!!"
-    why: "All three Ojamas, and the spell that clears the field with them."
-    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Ojama Delta Hurricane!!"]
-    exclusive: ["Ojama Delta Hurricane!!"]
   - name: "Magical Labyrinth"
     why: "Labyrinth Wall, the equip it needs, and Wall Shadow that it summons."
     cards: ["Labyrinth Wall", "Magical Labyrinth", "Wall Shadow"]
@@ -225,10 +221,6 @@ bundles:
     why: "Winged Kuriboh and Transcendent Wings to turn it into LV10."
     cards: ["Winged Kuriboh", "Transcendent Wings", "Winged Kuriboh LV10"]
     exclusive: ["Transcendent Wings", "Winged Kuriboh LV10"]
-  - name: "Harpie Lady Sisters"
-    why: "Harpie Lady, Elegant Egotist to bring out the Sisters, and Triangle Ecstasy Spark."
-    cards: ["Harpie Lady", "Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
-    exclusive: ["Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
   - name: "Gearfried the Swordmaster"
     why: "The Iron Knight, Release Restraint, and the Swordmaster it summons."
     cards: ["Gearfried the Iron Knight", "Release Restraint", "Gearfried the Swordmaster"]
@@ -321,71 +313,31 @@ bundles:
     starter: true
     strategy: "Ritual"
     why: "Black Luster Soldier, its Ritual, and the hands that search for them."
-    cards:
-      - "Black Luster Soldier"
-      - "Black Luster Ritual"
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
-    exclusive:
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
+    cards: ["Black Luster Soldier", "Black Luster Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "Relinquished ritual"
     starter: true
     strategy: "Ritual"
     why: "Relinquished steals your opponent's monsters; the hands and Sonic Bird find it."
-    cards:
-      - "Relinquished"
-      - "Black Illusion Ritual"
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
-    exclusive:
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
+    cards: ["Relinquished", "Black Illusion Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "End of the World"
     starter: true
     strategy: "Ritual"
     why: "Demise and Ruin share one Ritual Spell; Demise wipes the field."
-    cards:
-      - "Demise, King of Armageddon"
-      - "Ruin, Queen of Oblivion"
-      - "End of the World"
-      - "Manju of the Ten Thousand Hands"
-      - "Sonic Bird"
-    exclusive:
-      - "Manju of the Ten Thousand Hands"
-      - "Sonic Bird"
+    cards: ["Demise, King of Armageddon", "Ruin, Queen of Oblivion", "End of the World", "Manju of the Ten Thousand Hands", "Sonic Bird"]
 
   - name: "Magician of Black Chaos ritual"
     starter: true
     strategy: "Ritual"
     why: "Magician of Black Chaos, its Ritual, and the searchers."
-    cards:
-      - "Magician of Black Chaos"
-      - "Black Magic Ritual"
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
-    exclusive:
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
+    cards: ["Magician of Black Chaos", "Black Magic Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "Shinato ritual"
     starter: true
     strategy: "Ritual"
     why: "Shinato burns for every monster it destroys; the hands and Sonic Bird find it."
-    cards:
-      - "Shinato, King of a Higher Plane"
-      - "Shinato's Ark"
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
+    cards: ["Shinato, King of a Higher Plane", "Shinato's Ark", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   # ---- Archetypes ---------------------------------------------------------------------------
     exclusive:
@@ -397,12 +349,7 @@ bundles:
     starter: true
     strategy: "Archetype"
     why: "Necrovalley and the Gravekeeper's that search and swarm."
-    cards:
-      - "Necrovalley"
-      - "Gravekeeper's Spy"
-      - "Gravekeeper's Commandant"
-      - "Gravekeeper's Chief"
-      - "Gravekeeper's Spear Soldier"
+    cards: ["Necrovalley", "Gravekeeper's Spy", "Gravekeeper's Commandant", "Gravekeeper's Chief", "Gravekeeper's Guard"]
 
   - name: "Dark Scorpions"
     starter: true
@@ -679,3 +626,421 @@ bundles:
 #   Gyzarus:       Gladiator Beast Bestiari, Gladiator Beast Darius, Gladiator Beast Gyzarus (Extra)
 #   Ojama King:    Ojama Green, Ojama Yellow, Ojama Black, Polymerization, Ojama King (Extra)
 # Packages would then say which cards go to the Extra Deck, and still count 5 cards in all.
+
+  # ---- Added in the bundle workshop ---------------------------------------------------------
+
+  - name: "Aitsu + Koitsu"
+    cards: ["Koitsu", "Aitsu"]
+  - name: "Aitsu + Koitsu - Premium"
+    cards: ["Koitsu", "Aitsu", "Celestial Transformation", "Celestial Transformation"]
+  - name: "Ambulance Rescueroid / Main"
+    cards: ["Ambulance Rescueroid", "Rescueroid", "Ambulanceroid", "Polymerization"]
+  - name: "Ambulance Rescueroid / Premium - King of the Swamp"
+    cards: ["Ambulance Rescueroid", "King of the Swamp", "King of the Swamp", "Polymerization", "Rescueroid", "Ambulanceroid"]
+  - name: "Ancient Gear Gadjiltron Chimera"
+    cards: ["Ancient Gear Gadjiltron Chimera", "Red Gadget", "Green Gadget", "Yellow Gadget"]
+  - name: "Archfiend General / Main"
+    why: "Archfiend General requires Pandemonium"
+    cards: ["Archfiend General", "Pandemonium"]
+    exclusive: ["Archfiend General"]
+  - name: "Archfiend General / Premium"
+    why: "Archfiend General requires Pandemonium"
+    cards: ["Archfiend General", "Archfiend General", "Pandemonium", "Pandemonium"]
+    exclusive: ["Archfiend General"]
+  - name: "Archlord Zerato / Main"
+    cards: ["Archlord Zerato", "Zera the Mant", "The Sanctuary in the Sky"]
+    exclusive: ["Archlord Zerato"]
+  - name: "Archlord Zerato / Premium"
+    cards: ["Archlord Zerato", "Zera the Mant", "Zera the Mant", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
+    exclusive: ["Archlord Zerato"]
+  - name: "Armed Dragon LV10 / Main"
+    cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5"]
+    exclusive: ["Armed Dragon LV10", "Armed Dragon LV7"]
+  - name: "Armed Dragon LV10 / Premium"
+    cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5", "Armed Dragon LV5", "Armed Dragon LV3"]
+    exclusive: ["Armed Dragon LV10", "Armed Dragon LV7"]
+  - name: "Armed Dragon LV7"
+    cards: ["Armed Dragon LV7", "Armed Dragon LV5", "Armed Dragon LV3"]
+  - name: "Armor Exe / Main"
+    cards: ["Armor Exe", "Pitch-Black Power Stone"]
+  - name: "Armor Exe / Premium"
+    cards: ["Armor Exe", "Armor Exe", "Pitch-Black Power Stone", "Pitch-Black Power Stone"]
+  - name: "Berserk Dragon / Main"
+    cards: ["Berserk Dragon", "A Deal with Dark Ruler"]
+  - name: "Berserk Dragon / Premium"
+    cards: ["Berserk Dragon", "A Deal with Dark Ruler", "A Deal with Dark Ruler", "Cosmo Queen"]
+  - name: "Black Skull Dragon / Main"
+    cards: ["Black Skull Dragon", "Summoned Skull", "Red-Eyes Black Dragon", "Polymerization"]
+  - name: "Black Skull Dragon / Premium - Hex-Sealed Fusion"
+    cards: ["Black Skull Dragon", "The Dark - Hex-Sealed Fusion", "The Dark - Hex-Sealed Fusion", "Summoned Skull", "Summoned Skull"]
+  - name: "Black Skull Dragon / Premium - King of the Swamp"
+    cards: ["Black Skull Dragon", "King of the Swamp", "King of the Swamp", "Red-Eyes Black Dragon", "Summoned Skull", "Polymerization"]
+  - name: "Blue-Eyes Shining Dragon"
+    cards: ["Blue-Eyes Shining Dragon", "Blue-Eyes Ultimate Dragon", "Summoner of Illusions"]
+    exclusive: ["Blue-Eyes Shining Dragon"]
+  - name: "Blue-Eyes Ultimate Dragon / Main"
+    cards: ["Blue-Eyes Ultimate Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Polymerization"]
+  - name: "Blue-Eyes Ultimate Dragon / Premium - Dragon's Mirror"
+    cards: ["Blue-Eyes Ultimate Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Dragon's Mirror"]
+  - name: "Chimeratech Overdragon"
+    cards: ["Chimeratech Overdragon", "Cyber Dragon", "Proto-Cyber Dragon", "Power Bond", "Overload Fusion"]
+  - name: "Contract with the Abyss / Abyss - Demise"
+    cards: ["Contract with the Abyss", "Demise, King of Armageddon"]
+    exclusive: ["Demise, King of Armageddon"]
+  - name: "Contract with the Abyss / Abyss - Garma Sword"
+    cards: ["Contract with the Abyss", "Garma Sword"]
+    exclusive: ["Garma Sword"]
+  - name: "Contract with the Abyss / Abyss - Hungry Burger"
+    cards: ["Contract with the Abyss", "Hungry Burger"]
+    exclusive: ["Hungry Burger"]
+  - name: "Contract with the Abyss / Abyss - Magician of Black Chaos"
+    cards: ["Contract with the Abyss", "Magician of Black Chaos"]
+    exclusive: ["Magician of Black Chaos"]
+  - name: "Contract with the Abyss / Abyss - Masked Beast"
+    cards: ["Contract with the Abyss", "The Masked Beast"]
+    exclusive: ["The Masked Beast"]
+  - name: "Contract with the Abyss / Abyss - Premium"
+    cards: ["Contract with the Abyss", "Contract with the Abyss", "Contract with the Abyss", "The Masked Beast", "Demise, King of Armageddon", "Dark Master - Zorc", "Fulfillment of the Contract"]
+    exclusive: ["The Masked Beast", "Demise, King of Armageddon", "Dark Master - Zorc"]
+  - name: "Contract with the Abyss / Abyss - Zera"
+    cards: ["Contract with the Abyss", "Zera the Mant"]
+    exclusive: ["Zera the Mant"]
+  - name: "Contract with the Abyss / Abyss - Zorc"
+    cards: ["Contract with the Abyss", "Dark Master - Zorc"]
+    exclusive: ["Dark Master - Zorc"]
+  - name: "Cyber Barrier Dragon / Main"
+    cards: ["Cyber Barrier Dragon", "Attack Reflector Unit", "Proto-Cyber Dragon"]
+    exclusive: ["Cyber Barrier Dragon", "Attack Reflector Unit"]
+  - name: "Cyber Barrier Dragon / Premium"
+    cards: ["Cyber Barrier Dragon", "Attack Reflector Unit", "Cyber Dragon", "Proto-Cyber Dragon"]
+    exclusive: ["Cyber Barrier Dragon", "Attack Reflector Unit"]
+  - name: "Cyber Laser Dragon / Main"
+    cards: ["Cyber Laser Dragon", "Photon Generator Unit", "Proto-Cyber Dragon", "Proto-Cyber Dragon"]
+    exclusive: ["Cyber Laser Dragon", "Photon Generator Unit"]
+  - name: "Cyber Laser Dragon / Premium"
+    cards: ["Cyber Laser Dragon", "Photon Generator Unit", "Cyber Dragon", "Proto-Cyber Dragon", "Proto-Cyber Dragon"]
+    exclusive: ["Cyber Laser Dragon", "Photon Generator Unit"]
+  - name: "Cyber Ogre / Main"
+    cards: ["Cyber Ogre", "Cyber Ogre"]
+  - name: "Cyber Ogre / Premium"
+    cards: ["Cyber Ogre", "Cyber Ogre", "Cyber Ogre", "Byroad Sacrifice", "Byroad Sacrifice"]
+  - name: "Cyberdark Impact!"
+    cards: ["Cyberdark Impact!", "Cyberdark Dragon", "Cyberdark Edge", "Cyberdark Horn", "Cyberdark Keel"]
+  - name: "Cyclone Boomerang / Main"
+    cards: ["Cyclone Boomerang", "Elemental HERO Wildheart"]
+    exclusive: ["Cyclone Boomerang"]
+  - name: "Cyclone Boomerang / Premium"
+    cards: ["Cyclone Boomerang", "Cyclone Boomerang", "Elemental HERO Wildheart", "Elemental HERO Wildheart"]
+    exclusive: ["Cyclone Boomerang"]
+  - name: "Dark Eradicator Warlock / Main"
+    cards: ["Dark Eradicator Warlock", "Dark Magician"]
+  - name: "Dark Eradicator Warlock / Premium"
+    cards: ["Dark Eradicator Warlock", "Dark Magician", "Dark Magic Curtain", "Magical Blast"]
+  - name: "Dark Magician Knight / Main"
+    cards: ["Dark Magician Knight", "Dark Magician", "Knight's Title"]
+    exclusive: ["Dark Magician Knight", "Knight's Title"]
+  - name: "Dark Magician Knight / Premium"
+    cards: ["Dark Magician Knight", "Dark Magician", "Knight's Title", "Dark Magic Curtain"]
+    exclusive: ["Dark Magician Knight", "Knight's Title"]
+  - name: "Dedication through Light and Darkness / Main"
+    cards: ["Dedication through Light and Darkness", "Dark Magician of Chaos", "Dark Magician"]
+    exclusive: ["Dedication through Light and Darkness"]
+  - name: "Dedication through Light and Darkness / Premium"
+    cards: ["Dedication through Light and Darkness", "Dark Magician of Chaos", "Dark Magician", "Dark Magic Curtain"]
+    exclusive: ["Dedication through Light and Darkness"]
+  - name: "Des Croaking"
+    cards: ["Des Croaking", "Des Croaking", "Des Frog", "Des Frog", "Des Frog", "T.A.D.P.O.L.E.", "T.A.D.P.O.L.E."]
+  - name: "Destiny HERO - Dreadmaster / Main"
+    cards: ["Destiny HERO - Dreadmaster", "Clock Tower Prison"]
+    exclusive: ["Destiny HERO - Dreadmaster"]
+  - name: "Destiny HERO - Dreadmaster / Premium"
+    cards: ["Destiny HERO - Dreadmaster", "Clock Tower Prison", "Destiny HERO - Dasher", "Destiny HERO - Fear Monger"]
+    exclusive: ["Destiny HERO - Dreadmaster"]
+  - name: "Destiny HERO - Malicious"
+    cards: ["Destiny HERO - Malicious", "Destiny HERO - Malicious"]
+    exclusive: ["Destiny HERO - Malicious"]
+  - name: "Doitsu / Main"
+    cards: ["Doitsu", "Soitsu"]
+  - name: "Doitsu / Premium"
+    cards: ["Doitsu", "Doitsu", "Soitsu", "Frontline Base"]
+  - name: "Elemental HERO Captain Gold / Main"
+    cards: ["Elemental HERO Captain Gold", "Skyscraper"]
+  - name: "Elemental HERO Captain Gold / Premium"
+    cards: ["Elemental HERO Captain Gold", "Elemental HERO Captain Gold", "Skyscraper", "Skyscraper"]
+  - name: "Exodia Necross"
+    why: "Exodia Necross requires the Exodia set"
+    cards: ["Exodia Necross", "Contract with Exodia"]
+    exclusive: ["Exodia Necross", "Contract with Exodia"]
+    lockedUntil:
+      cards: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
+  - name: "Exodia the Forbidden One"
+    cards: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
+    exclusive: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
+  - name: "Exxod, Master of The Guard / Criosphinx"
+    cards: ["Exxod, Master of The Guard", "Criosphinx"]
+    exclusive: ["Exxod, Master of The Guard"]
+  - name: "Exxod, Master of The Guard / Guardian Sphinx"
+    cards: ["Exxod, Master of The Guard", "Guardian Sphinx"]
+    exclusive: ["Exxod, Master of The Guard"]
+  - name: "Exxod, Master of The Guard / Hieracosphinx"
+    cards: ["Exxod, Master of The Guard", "Hieracosphinx"]
+    exclusive: ["Exxod, Master of The Guard"]
+  - name: "Exxod, Master of The Guard / Premium"
+    cards: ["Exxod, Master of The Guard", "Guardian Sphinx", "Criosphinx", "Golem Sentry"]
+    exclusive: ["Exxod, Master of The Guard"]
+  - name: "Fushioh Richie / Main"
+    cards: ["Fushioh Richie", "Great Dezard"]
+  - name: "Fushioh Richie / Premium"
+    cards: ["Fushioh Richie", "Great Dezard", "Great Dezard"]
+  - name: "Gather Your Mind"
+    cards: ["Gather Your Mind", "Gather Your Mind", "Gather Your Mind"]
+    exclusive: ["Gather Your Mind"]
+  - name: "Giant Kozaky / Main"
+    cards: ["Giant Kozaky", "Kozaky"]
+  - name: "Giant Kozaky / Premium"
+    cards: ["Giant Kozaky", "Kozaky", "Skill Drain"]
+  - name: "Gradius / Main"
+    cards: ["Gradius' Option", "Gradius", "Cyclon Laser"]
+    exclusive: ["Gradius' Option", "Cyclon Laser"]
+  - name: "Guardian Baou / Main"
+    cards: ["Guardian Baou", "Wicked-Breaking Flamberge - Baou"]
+    exclusive: ["Guardian Baou"]
+  - name: "Guardian Baou / Premium"
+    cards: ["Guardian Baou", "Guardian Baou", "Wicked-Breaking Flamberge - Baou", "Wicked-Breaking Flamberge - Baou"]
+    exclusive: ["Guardian Baou"]
+  - name: "Guardian Ceal / Main"
+    cards: ["Guardian Ceal", "Shooting Star Bow - Ceal"]
+    exclusive: ["Guardian Ceal"]
+  - name: "Guardian Ceal / Premium"
+    cards: ["Guardian Ceal", "Guardian Ceal", "Shooting Star Bow - Ceal", "Shooting Star Bow - Ceal"]
+    exclusive: ["Guardian Ceal"]
+  - name: "Guardian Elma / Main"
+    cards: ["Guardian Elma", "Butterfly Dagger - Elma"]
+    exclusive: ["Guardian Elma"]
+  - name: "Guardian Elma / Premium"
+    cards: ["Guardian Elma", "Guardian Elma", "Butterfly Dagger - Elma", "Butterfly Dagger - Elma"]
+    exclusive: ["Guardian Elma"]
+  - name: "Guardian Grarl / Main"
+    cards: ["Guardian Grarl", "Gravity Axe - Grarl"]
+    exclusive: ["Guardian Grarl"]
+  - name: "Guardian Grarl / Premium"
+    cards: ["Guardian Grarl", "Guardian Grarl", "Gravity Axe - Grarl", "Gravity Axe - Grarl"]
+    exclusive: ["Guardian Grarl"]
+  - name: "Guardian Kay'est / Main"
+    cards: ["Guardian Kay'est", "Rod of Silence - Kay'est"]
+    exclusive: ["Guardian Kay'est"]
+  - name: "Guardian Kay'est / Premium"
+    cards: ["Guardian Kay'est", "Guardian Kay'est", "Rod of Silence - Kay'est", "Rod of Silence - Kay'est"]
+    exclusive: ["Guardian Kay'est"]
+  - name: "Guardian Tryce / Main"
+    cards: ["Guardian Tryce", "Twin Swords of Flashing Light - Tryce"]
+    exclusive: ["Guardian Tryce"]
+  - name: "Guardian Tryce / Premium"
+    cards: ["Guardian Tryce", "Guardian Tryce", "Twin Swords of Flashing Light - Tryce", "Twin Swords of Flashing Light - Tryce"]
+    exclusive: ["Guardian Tryce"]
+  - name: "Harpie Lady Sisters / Hysteric Party"
+    why: "Harpie Lady, Elegant Egotist to bring out the Sisters, and Triangle Ecstasy Spark."
+    cards: ["Hysteric Party", "Harpie Lady 1", "Harpie Queen", "Cyber Harpie Lady"]
+    exclusive: ["Hysteric Party"]
+  - name: "Harpie Lady Sisters / Main"
+    why: "Harpie Lady, Elegant Egotist to bring out the Sisters, and Triangle Ecstasy Spark."
+    cards: ["Harpie Lady", "Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
+    exclusive: ["Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
+  - name: "Huge Revolution"
+    cards: ["Huge Revolution", "People Running About", "People Running About", "Oppressed People", "Oppressed People", "United Resistance", "United Resistance"]
+    exclusive: ["Huge Revolution"]
+  - name: "Instant Fusion / Main"
+    cards: ["Instant Fusion", "Flame Swordsman"]
+    exclusive: ["Flame Swordsman"]
+  - name: "Instant Fusion / Premium"
+    cards: ["Instant Fusion", "Thousand-Eyes Restrict"]
+    exclusive: ["Thousand-Eyes Restrict"]
+  - name: "King of the Skull Servants / Main"
+    cards: ["King of the Skull Servants", "Skull Servant", "Skull Servant", "Skull Servant"]
+  - name: "King of the Skull Servants / Premium"
+    cards: ["King of the Skull Servants", "King of the Skull Servants", "Skull Servant", "Skull Servant", "Skull Servant"]
+  - name: "Kiryu / Main"
+    cards: ["Kiryu", "Dark Blade"]
+  - name: "Kiryu / Premium"
+    cards: ["Kiryu", "Dark Blade", "Dark Blade"]
+  - name: "Lava Battleguard"
+    cards: ["Lava Battleguard", "Swamp Battleguard"]
+  - name: "Magic Formula / Dark Magician Girl"
+    cards: ["Magic Formula", "Dark Magician Girl"]
+    exclusive: ["Magic Formula"]
+  - name: "Magic Formula / Main"
+    cards: ["Magic Formula", "Dark Magician"]
+    exclusive: ["Magic Formula"]
+  - name: "Magicians Unite"
+    cards: ["Magicians Unite", "Skilled Dark Magician"]
+  - name: "Masked Beast Des Gardius"
+    cards: ["Masked Beast Des Gardius", "Grand Tiki Elder", "Melchid the Four-Face Beast", "Melchid the Four-Face Beast", "The Mask of Remnants"]
+    exclusive: ["Masked Beast Des Gardius", "The Mask of Remnants"]
+  - name: "Mazera DeVille / Main"
+    cards: ["Mazera DeVille", "Warrior of Zera", "Pandemonium"]
+    exclusive: ["Mazera DeVille"]
+  - name: "Mazera DeVille / Premium"
+    cards: ["Mazera DeVille", "Warrior of Zera", "Warrior of Zera", "Pandemonium", "Pandemonium"]
+    exclusive: ["Mazera DeVille"]
+  - name: "Miracle Restoring / Buster Blade"
+    cards: ["Miracle Restoring", "Pitch-Black Power Stone", "Buster Blader"]
+    exclusive: ["Miracle Restoring"]
+  - name: "Miracle Restoring / Dark Magician"
+    cards: ["Miracle Restoring", "Pitch-Black Power Stone", "Dark Magician"]
+    exclusive: ["Miracle Restoring"]
+  - name: "Mirage Knight"
+    cards: ["Mirage Knight", "Dark Flare Knight", "Dark Magician", "Flame Swordsman", "Instant Fusion", "Polymerization"]
+    exclusive: ["Mirage Knight", "Dark Flare Knight"]
+  - name: "Ocean Dragon Lord - Neo-Daedalus / Main"
+    cards: ["Ocean Dragon Lord - Neo-Daedalus", "Umi", "Umi"]
+    exclusive: ["Ocean Dragon Lord - Neo-Daedalus"]
+  - name: "Ocean Dragon Lord - Neo-Daedalus / Premium"
+    cards: ["Ocean Dragon Lord - Neo-Daedalus", "A Legendary Ocean", "A Legendary Ocean", "A Legendary Ocean", "Levia-Dragon - Daedalus"]
+    exclusive: ["Ocean Dragon Lord - Neo-Daedalus"]
+  - name: "Ojama Delta Hurricane!! / Hurricane"
+    why: "All three Ojamas, and the spell that clears the field with them."
+    cards: ["Ojama Green", "Ojama Black", "Ojama Yellow", "Ojama Delta Hurricane!!"]
+    exclusive: ["Ojama Delta Hurricane!!"]
+  - name: "Ojama Delta Hurricane!! / Ojamagic"
+    why: "All three Ojamas, and the spell that clears the field with them."
+    cards: ["Ojama Green", "Ojama Black", "Ojama Yellow", "Ojamagic"]
+    exclusive: ["Ojamagic"]
+  - name: "Ojama Delta Hurricane!! / Premium"
+    why: "All three Ojamas, and the spell that clears the field with them."
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Ojama Delta Hurricane!!", "Wall of Revealing Light", "Ojamagic"]
+    exclusive: ["Ojama Delta Hurricane!!", "Ojamagic"]
+  - name: "Perfectly Ultimate Great Moth"
+    cards: ["Perfectly Ultimate Great Moth", "Petit Moth", "Petit Moth", "Cocoon of Evolution", "Cocoon of Evolution", "Great Moth"]
+    exclusive: ["Perfectly Ultimate Great Moth", "Great Moth"]
+  - name: "Pitch-Dark Dragon / Main"
+    cards: ["Pitch-Dark Dragon", "Dark Blade"]
+  - name: "Pitch-Dark Dragon / Premium"
+    cards: ["Pitch-Dark Dragon", "Pitch-Dark Dragon", "Dark Blade", "Dark Blade"]
+  - name: "Princess Curran"
+    cards: ["Princess Curran", "Trial of the Princesses", "Ebon Magician Curran", "Ebon Magician Curran"]
+    exclusive: ["Princess Curran", "Trial of the Princesses"]
+  - name: "Princess Pikeru"
+    cards: ["Princess Pikeru", "Trial of the Princesses", "White Magician Pikeru", "White Magician Pikeru"]
+    exclusive: ["Princess Pikeru", "Trial of the Princesses"]
+  - name: "Pyramid of Light"
+    cards: ["Andro Sphinx", "Pyramid of Light", "Sphinx Teleia", "Theinen the Great Sphinx"]
+    exclusive: ["Andro Sphinx", "Pyramid of Light", "Sphinx Teleia", "Theinen the Great Sphinx"]
+  - name: "Rainbow Dark Dragon / Main"
+    cards: ["Rainbow Dark Dragon", "Dark Grepher", "Armageddon Knight", "Newdoria"]
+  - name: "Rainbow Dark Dragon / Premium"
+    cards: ["Rainbow Dark Dragon", "Dark Grepher", "Armageddon Knight", "Newdoria", "Bowganian", "Big Eye"]
+  - name: "Red-Eyes Darkness Dragon / Main"
+    cards: ["Red-Eyes Darkness Dragon", "Red-Eyes Black Dragon"]
+    exclusive: ["Red-Eyes Darkness Dragon"]
+  - name: "Red-Eyes Darkness Dragon / Premium"
+    cards: ["Red-Eyes Darkness Dragon", "Red-Eyes Black Dragon", "Red-Eyes Black Dragon", "Black Dragon's Chick", "Black Dragon's Chick"]
+    exclusive: ["Red-Eyes Darkness Dragon"]
+  - name: "Revival Jam / Main"
+    cards: ["Jam Defender", "Revival Jam"]
+  - name: "Revival Jam / Premium"
+    cards: ["Jam Defender", "Jam Defender", "Revival Jam", "Revival Jam"]
+  - name: "Ritual Foregone"
+    cards: ["Ritual Foregone", "Demise, King of Armageddon"]
+    exclusive: ["Demise, King of Armageddon"]
+  - name: "Sealmaster Meisei"
+    cards: ["Talisman of Trap Sealing", "Sealmaster Meisei", "Sealmaster Meisei", "Talisman of Spell Sealing"]
+  - name: "Sorcerer of Dark Magic / Main"
+    cards: ["Sorcerer of Dark Magic", "Dark Magician", "Dark Magician Girl"]
+  - name: "Sorcerer of Dark Magic / Premium"
+    cards: ["Sorcerer of Dark Magic", "Dark Magician", "Dark Magic Curtain", "Dark Magician Girl", "Magician's Circle"]
+  - name: "Spiral Spear Strike / Alt"
+    cards: ["Spiral Spear Strike", "Swift Gaia the Fierce Knight"]
+  - name: "Spiral Spear Strike / Main"
+    cards: ["Spiral Spear Strike", "Gaia The Fierce Knight"]
+  - name: "Spiral Spear Strike / Premium"
+    cards: ["Spiral Spear Strike", "Spiral Spear Strike", "Swift Gaia the Fierce Knight", "Swift Gaia the Fierce Knight"]
+  - name: "Spirit of the Pharaoh"
+    cards: ["Spirit of the Pharaoh", "The First Sarcophagus", "The First Sarcophagus", "The Second Sarcophagus", "The Third Sarcophagus"]
+    exclusive: ["The First Sarcophagus", "The Second Sarcophagus", "The Third Sarcophagus", "Spirit of the Pharaoh"]
+  - name: "Terrorking Archfiend / Main"
+    cards: ["Terrorking Archfiend", "Archfiend Soldier"]
+  - name: "Terrorking Archfiend / Premium"
+    cards: ["Terrorking Archfiend", "Pandemonium", "Pandemonium", "Archfiend Soldier", "Desrook Archfiend", "Darkbishop Archfiend", "Skull Archfiend of Lightning"]
+  - name: "The Agent of Creation - Venus"
+    cards: ["The Agent of Creation - Venus", "Mystical Shine Ball", "Mystical Shine Ball", "Mystical Shine Ball"]
+  - name: "The Creator Incarnate"
+    cards: ["The Creator Incarnate", "The Creator"]
+  - name: "The League of Uniform Nomenclature"
+    cards: ["The League of Uniform Nomenclature", "The League of Uniform Nomenclature", "Atlantean Pikeman", "Atlantean Pikeman", "Atlantean Pikeman", "Thousand Energy", "Delta Attacker"]
+  - name: "Thousand-Eyes Jellyfish / Main"
+    cards: ["Thousand-Eyes Jellyfish", "Ocean's Keeper"]
+    exclusive: ["Thousand-Eyes Jellyfish"]
+  - name: "Thousand-Eyes Jellyfish / Premium"
+    cards: ["Thousand-Eyes Jellyfish", "Ocean's Keeper", "Ocean's Keeper", "Cranium Fish"]
+    exclusive: ["Thousand-Eyes Jellyfish"]
+  - name: "Thousand-Eyes Restrict / Main"
+    cards: ["Thousand-Eyes Restrict", "Polymerization", "Thousand-Eyes Idol", "Thousand-Eyes Idol", "Relinquished", "Relinquished", "Black Illusion Ritual"]
+  - name: "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion"
+    cards: ["Thousand-Eyes Restrict", "The Dark - Hex-Sealed Fusion", "The Dark - Hex-Sealed Fusion", "Thousand-Eyes Idol", "Thousand-Eyes Idol", "Relinquished", "Black Illusion Ritual"]
+  - name: "Thousand-Eyes Restrict / Premium - King of the Swamp"
+    cards: ["Thousand-Eyes Restrict", "Polymerization", "King of the Swamp", "King of the Swamp", "Relinquished", "Relinquished", "Black Illusion Ritual"]
+  - name: "Toon Cannon Soldier"
+    cards: ["Toon Cannon Soldier", "Toon World"]
+    exclusive: ["Toon Cannon Soldier"]
+  - name: "Toon Dark Magician Girl"
+    cards: ["Toon Dark Magician Girl", "Toon World"]
+    exclusive: ["Toon Dark Magician Girl"]
+  - name: "Toon Mermaid"
+    cards: ["Toon Mermaid", "Toon World"]
+    exclusive: ["Toon Mermaid"]
+  - name: "Toon World / Blue-Eyes White Dragon"
+    cards: ["Toon World", "Blue-Eyes Toon Dragon"]
+    exclusive: ["Blue-Eyes Toon Dragon"]
+  - name: "Toon World / Gemini Elf"
+    cards: ["Toon World", "Toon Gemini Elf"]
+    exclusive: ["Toon Gemini Elf"]
+  - name: "Toon World / Goblin Attack Force"
+    cards: ["Toon World", "Toon Goblin Attack Force"]
+    exclusive: ["Toon Goblin Attack Force"]
+  - name: "Toon World / Premium"
+    cards: ["Toon World", "Toon World", "Field Barrier", "Toon Summoned Skull", "Gemini Elf"]
+    exclusive: ["Toon Summoned Skull", "Gemini Elf"]
+  - name: "Toon World / Summoned Skull"
+    cards: ["Toon World", "Toon Summoned Skull"]
+    exclusive: ["Toon Summoned Skull"]
+  - name: "Tornado Wall / Main"
+    cards: ["Tornado Wall", "Umi", "Umi"]
+  - name: "Tornado Wall / Premium"
+    cards: ["Tornado Wall", "A Legendary Ocean", "A Legendary Ocean"]
+  - name: "Tyranno Infinity"
+    cards: ["Tyranno Infinity", "Tyranno Infinity", "Dimensional Fissure", "Dimensional Fissure", "Black Stego", "Destroyersaurus", "Oxygeddon"]
+  - name: "Vampire Genesis / Main"
+    cards: ["Vampire Genesis", "Vampire Lord"]
+    exclusive: ["Vampire Genesis"]
+  - name: "Vampire Genesis / Premium"
+    cards: ["Vampire Genesis", "Vampire Lord", "Vampire Lord", "Pyramid Turtle", "Zombie Master"]
+    exclusive: ["Vampire Genesis"]
+  - name: "Vennominaga the Deity of Poisonous Snakes / Main"
+    cards: ["Vennominaga the Deity of Poisonous Snakes", "Rise of the Snake Deity", "Vennominon the King of Poisonous Snakes", "Venom Swamp", "Venom Serpent", "Venom Serpent", "Venom Snake"]
+    exclusive: ["Vennominaga the Deity of Poisonous Snakes", "Vennominon the King of Poisonous Snakes", "Rise of the Snake Deity"]
+  - name: "Vennominaga the Deity of Poisonous Snakes / Venom Snakes - Basic"
+    cards: ["Venom Boa", "Venom Swamp", "Venom Swamp", "Venom Serpent", "Venom Serpent", "Venom Snake"]
+  - name: "Volcanic Doomfire"
+    cards: ["Volcanic Doomfire", "Tri-Blaze Accelerator", "Tri-Blaze Accelerator", "Blaze Accelerator", "Blaze Accelerator"]
+  - name: "VW-Tiger Catapult"
+    cards: ["V-Tiger Jet", "W-Wing Catapult", "VW-Tiger Catapult"]
+  - name: "Water Dragon"
+    cards: ["Water Dragon", "Bonding - H2O", "Hydrogeddon", "Hydrogeddon", "Hydrogeddon", "Oxygeddon", "Oxygeddon"]
+  - name: "X-Head Cannon"
+    cards: ["X-Head Cannon", "Y-Dragon Head", "XY-Dragon Cannon"]
+  - name: "XYZ-Full Suite"
+    cards: ["X-Head Cannon", "XYZ-Dragon Cannon", "Y-Dragon Head", "Z-Metal Tank", "XZ-Tank Cannon", "XY-Dragon Cannon", "YZ-Tank Dragon"]
+  - name: "XZ-Tank Cannon"
+    cards: ["X-Head Cannon", "Z-Metal Tank", "XZ-Tank Cannon"]
+  - name: "Yubel / Main"
+    cards: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
+    exclusive: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
+  - name: "Yubel / Premium"
+    cards: ["Yubel", "Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare", "Horn of Heaven", "Mystic Tomato", "Mystic Tomato"]
+    exclusive: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
+  - name: "YZ-Tank Dragon"
+    cards: ["Y-Dragon Head", "Z-Metal Tank", "YZ-Tank Dragon"]
+  - name: "Zeradias, Herald of Heaven / Main"
+    cards: ["Zeradias, Herald of Heaven", "The Sanctuary in the Sky"]
+  - name: "Zeradias, Herald of Heaven / Premium"
+    cards: ["Zeradias, Herald of Heaven", "Zeradias, Herald of Heaven", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]

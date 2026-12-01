@@ -1475,3 +1475,49 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .unlock-editor .workshop-bundle-head { flex-wrap: wrap; }
 .unlock-editor select { max-width: 100%; }
 .bundle-lock { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+
+/* Card review (YGO-55): one card at a time with every decision about it; its related cards above. */
+.review-layout { display: grid; grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 1rem; }
+@media (max-width: 760px) { .review-layout { grid-template-columns: minmax(0, 1fr); } .review-layout .rate-art { max-width: 16rem; } }
+.review-group { margin-top: 1rem; }
+.review-group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; margin-bottom: 0.4rem; }
+.review-group-cards { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; max-height: 9rem; overflow-y: auto; }
+.review-group-cards button.link { text-decoration: none; font-size: 0.85rem; color: var(--text-2); padding: 0.1rem 0.3rem; border-radius: var(--radius-sm); }
+.review-group-cards button.link.on { background: var(--surface-3); color: var(--text); }
+.review-done { margin-top: 0.75rem; align-items: center; }
+.review-decisions { margin-top: 1rem; }
+.bundles-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
+.bundles-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }
+.bundles-button kbd { margin-left: 0.35rem; }
+
+/* The rating sets page: the guide on the left, the sets on the right; on a phone, the sets first. */
+.ratings-home { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); gap: 1.25rem; align-items: start; }
+.ratings-home-links > h3:first-child { margin-top: 0.75rem; }
+.ratings-guide { margin-top: 0.75rem; }
+.ratings-guide h2 { margin: 0 0 0.35rem; font-size: 1.15rem; }
+.ratings-guide h3 { margin: 1.1rem 0 0.5rem; font-size: 0.95rem; }
+.guide-tools { margin: 0; display: grid; gap: 0.55rem; }
+.guide-tools div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0.75rem; }
+.guide-tools dt { font-weight: 600; color: var(--text); }
+.guide-tools dd { margin: 0; color: var(--text-2); font-size: 0.9rem; }
+.guide-steps, .guide-notes { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.5rem; color: var(--text-2); font-size: 0.9rem; }
+.guide-steps strong { color: var(--text); }
+@media (max-width: 860px) {
+  .ratings-home { grid-template-columns: minmax(0, 1fr); }
+  .ratings-home-links { order: -1; }
+  .guide-tools div { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
+}
+
+/* Rating page: offer odds by tier and kind (YGO-55). */
+.odds-panel summary { cursor: pointer; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.odds-table-wrap { overflow-x: auto; margin-top: 0.6rem; }
+.odds-table { font-size: 0.85rem; }
+.odds-table th, .odds-table td { padding: 0.35rem 0.6rem; text-align: left; border-bottom: 1px solid var(--border-soft); white-space: nowrap; }
+.odds-table tbody th { font-weight: 500; color: var(--text-2); }
+.odds-cards { display: block; color: var(--text-2); font-size: 0.78rem; }
+.odds-values { display: block; color: var(--text); }
+.odds-high .odds-values { color: var(--accent); }
+@media (max-width: 600px) {
+  .odds-table th, .odds-table td { white-space: normal; padding: 0.3rem 0.35rem; }
+  .odds-table tbody th { width: 4.5rem; }
+}

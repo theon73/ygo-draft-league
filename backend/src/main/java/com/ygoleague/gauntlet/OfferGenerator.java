@@ -342,6 +342,55 @@ public final class OfferGenerator {
         return items.get(rng.nextInt(items.size()));
     }
 
+    /**
+     * A top offer's cards by per-card weight (YGO-56): tiers 4 to 6 are one pool and each card is drawn
+     * with its tier's weight ({@code weights}, tier 4 first), without repeats, so how often one card
+     * comes doesn't depend on how many cards share its tier (Theo, 2026-12-01). When only weight-0 cards
+     * are left they fill the offer evenly. Tiers above 6 count as 6. Reproducible from the seed.
+     *
+     * @param candidates the top group's cards that can still be offered
+     */
+    public static List<Long> weightedTopOffer(long seed, int pickNumber, int size, List<Long> candidates, Map<Long, Integer> tiers,
+                                              int[] weights) {
+        List<Long> left = new ArrayList<>();
+        List<Integer> w = new ArrayList<>();
+        for (Long id : candidates) {
+            Integer t = tiers.get(id);
+            if (t != null && t >= 4) {
+                left.add(id);
+                w.add(weights[Math.min(t, 6) - 4]);
+            }
+        }
+        SplittableRandom rng = new SplittableRandom(mix(seed ^ 0x3C6EF372FE94F82BL, pickNumber));
+        List<Long> out = new ArrayList<>();
+        while (out.size() < size && !left.isEmpty()) {
+            int i = drawWeighted(rng, w);
+            out.add(left.remove(i));
+            w.remove(i);
+        }
+        return List.copyOf(out);
+    }
+
+    /** Which of several top bundles to offer, each by its tier's weight (YGO-56), as {@link #weightedTopOffer}. -1 when there are none. */
+    public static int weightedTopPick(long seed, int pickNumber, List<Integer> itemTiers, int[] weights) {
+        if (itemTiers.isEmpty()) return -1;
+        List<Integer> w = itemTiers.stream().map(t -> weights[Math.clamp(t, 4, 6) - 4]).toList();
+        return drawWeighted(new SplittableRandom(mix(seed ^ 0x510E527FADE682D1L, pickNumber)), w);
+    }
+
+    /** An index drawn by weight; evenly when the weights are all 0. The list must not be empty. */
+    private static int drawWeighted(SplittableRandom rng, List<Integer> weights) {
+        int total = 0;
+        for (int x : weights) total += x;
+        if (total <= 0) return rng.nextInt(weights.size());
+        int r = rng.nextInt(total);
+        for (int i = 0; i < weights.size(); i++) {
+            r -= weights.get(i);
+            if (r < 0) return i;
+        }
+        return weights.size() - 1;
+    }
+
     /** A tier index (0 for tier 4) drawn by {@code shares} among those with something left; any left if their shares are all 0; -1 if none. */
     private static int drawTier(SplittableRandom rng, int[] shares, List<Integer> left) {
         int total = 0;

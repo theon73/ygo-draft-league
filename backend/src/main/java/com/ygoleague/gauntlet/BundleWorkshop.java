@@ -306,6 +306,11 @@ public class BundleWorkshop {
         return unlockRules.export(set);
     }
 
+    /** Names of the set's cards the draft only offers inside bundles (for the rating page's offer odds, YGO-55). */
+    public Set<String> onlyInBundles(String set) {
+        return onlyInBundles(set, ctx(set));
+    }
+
     /** Cards that are only offered in bundles: any bundle marks them, or they're rituals and Extra Deck monsters. */
     private Set<String> onlyInBundles(String set, Ctx ctx) {
         Set<String> out = new java.util.HashSet<>(globalExclusive(set));
