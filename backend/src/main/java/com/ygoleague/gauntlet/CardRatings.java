@@ -49,6 +49,9 @@ import org.springframework.web.server.ResponseStatusException;
  * flagged unrated), stored in {@code gauntlet_card_flag} the same way, and exported as an optional
  * {@code package} column ({@code yes} or blank).
  *
+ * <p>Two more yes/no marks work the same way: <b>undraftable</b> (YGO-51, never offered) and
+ * <b>locked</b> (YGO-54, not offered on its own until an unlock rule is met), each an optional column.
+ *
  * <p>Files are edited by hand too, so a bad row is logged and skipped rather than failing startup; a
  * test checks the committed files are clean.
  */
@@ -62,9 +65,9 @@ public class CardRatings {
 
     /** A row of a ratings file; {@code kind}, {@code name}, {@code line}, {@code text} and {@code seed} are context (blank if absent). */
     public record Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed,
-                      boolean flagged, boolean undraftable) {
+                      boolean flagged, boolean undraftable, boolean locked) {
         public Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed, boolean flagged) {
-            this(passcode, tier, reviewed, kind, name, line, text, seed, flagged, false);
+            this(passcode, tier, reviewed, kind, name, line, text, seed, flagged, false, false);
         }
     }
 
@@ -84,9 +87,10 @@ public class CardRatings {
      */
     public record RatedCard(long passcode, String kind, String name, String line, String text, String seed,
                             int tier, boolean reviewed, int fileTier, boolean fileReviewed, String ratedBy, Instant ratedAt,
-                            boolean flagged, boolean fileFlagged, boolean undraftable, boolean fileUndraftable) {}
+                            boolean flagged, boolean fileFlagged, boolean undraftable, boolean fileUndraftable,
+                            boolean locked, boolean fileLocked) {}
 
-    public record SetSummary(String name, int cards, int reviewed, int flagged, int undraftable) {}
+    public record SetSummary(String name, int cards, int reviewed, int flagged, int undraftable, int locked) {}
 
     private record RatingFile(String name, String csv, Map<Long, Row> rows) {}
 
@@ -103,8 +107,9 @@ public class CardRatings {
     private final Map<String, Map<Long, Stored>> stored = new ConcurrentHashMap<>();
     /** Stored package flags by set, then passcode (true flags, false unflags what the file flags). */
     private final Map<String, Map<Long, Boolean>> flags = new ConcurrentHashMap<>();
-    /** Stored "undraftable" marks by set, then passcode (true marks, false clears what the file marks). */
-    private final Map<String, Map<Long, Boolean>> undraftable = new ConcurrentHashMap<>();
+    /** Stored "undraftable" marks (YGO-51) and "locked" marks (YGO-54), each overriding a column of the file. */
+    private final Mark undraftable = new Mark("gauntlet_card_undraftable", "undraftable", Row::undraftable);
+    private final Mark locked = new Mark("gauntlet_card_locked", "locked", Row::locked);
     private volatile boolean loaded;
 
     CardRatings(JdbcClient jdbc, PlatformTransactionManager tx,
@@ -149,7 +154,8 @@ public class CardRatings {
                 .map(f -> new SetSummary(f.name(), f.rows().size(),
                         (int) f.rows().values().stream().filter(r -> card(f, r).reviewed()).count(),
                         (int) f.rows().values().stream().filter(r -> card(f, r).flagged()).count(),
-                        (int) f.rows().values().stream().filter(r -> card(f, r).undraftable()).count()))
+                        (int) f.rows().values().stream().filter(r -> card(f, r).undraftable()).count(),
+                        (int) f.rows().values().stream().filter(r -> card(f, r).locked()).count()))
                 .toList();
     }
 
@@ -201,28 +207,91 @@ public class CardRatings {
         ensureLoaded();
         RatingFile f = file(set);
         Row row = row(f, passcode);
-        jdbc.sql("""
-                        insert into gauntlet_card_undraftable (rating_set, passcode, undraftable, marked_by) values (:set, :p, :u, :by)
-                        on conflict (rating_set, passcode) do update
-                            set undraftable = excluded.undraftable, marked_by = excluded.marked_by, marked_at = now()""")
-                .param("set", set).param("p", passcode).param("u", value).param("by", by.userId()).update();
-        undraftableIn(set).put(passcode, value);
+        undraftable.store(set, passcode, value, by);
         return card(f, row);
     }
 
     /** Passcodes of every card marked undraftable, in any set (the draft never offers them). */
     public Set<Long> undraftable() {
         ensureLoaded();
-        Set<Long> out = new java.util.HashSet<>();
-        for (RatingFile f : files.values()) {
-            for (Row r : f.rows().values()) if (isUndraftable(f, r)) out.add(r.passcode());
-        }
-        return out;
+        return undraftable.all();
     }
 
-    private boolean isUndraftable(RatingFile f, Row r) {
-        Boolean u = undraftableIn(f.name()).get(r.passcode());
-        return u != null ? u : r.undraftable();
+    /**
+     * Locks (or unlocks) a card (YGO-54): the Gauntlet doesn't offer it on its own until an unlock rule
+     * ({@link UnlockRules}) is met for the player; bundles still offer it. Doesn't touch its tier.
+     */
+    public RatedCard markLocked(String set, long passcode, boolean value, CurrentUser by) {
+        ensureLoaded();
+        RatingFile f = file(set);
+        Row row = row(f, passcode);
+        locked.store(set, passcode, value, by);
+        return card(f, row);
+    }
+
+    /** Passcodes of every locked card, in any set. */
+    public Set<Long> locked() {
+        ensureLoaded();
+        return locked.all();
+    }
+
+    /**
+     * A yes/no mark on cards, kept apart from the tier: a column of the ratings file, overridden by a
+     * stored row per card until the file is exported and committed (then the row is dropped at startup).
+     */
+    private final class Mark {
+        private final String table, column;
+        private final java.util.function.Predicate<Row> inFile;
+        private final Map<String, Map<Long, Boolean>> bySet = new ConcurrentHashMap<>();
+
+        Mark(String table, String column, java.util.function.Predicate<Row> inFile) {
+            this.table = table;
+            this.column = column;
+            this.inFile = inFile;
+        }
+
+        boolean of(RatingFile f, Row r) {
+            Boolean v = in(f.name()).get(r.passcode());
+            return v != null ? v : inFile.test(r);
+        }
+
+        Set<Long> all() {
+            Set<Long> out = new java.util.HashSet<>();
+            for (RatingFile f : files.values()) {
+                for (Row r : f.rows().values()) if (of(f, r)) out.add(r.passcode());
+            }
+            return out;
+        }
+
+        void store(String set, long passcode, boolean value, CurrentUser by) {
+            jdbc.sql("insert into " + table + " (rating_set, passcode, " + column + ", marked_by) values (:set, :p, :v, :by) "
+                            + "on conflict (rating_set, passcode) do update set " + column + " = excluded." + column
+                            + ", marked_by = excluded.marked_by, marked_at = now()")
+                    .param("set", set).param("p", passcode).param("v", value).param("by", by.userId()).update();
+            in(set).put(passcode, value);
+        }
+
+        private Map<Long, Boolean> in(String set) {
+            return bySet.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
+        }
+
+        /** Loads the stored marks, dropping those the committed file already says. */
+        void load() {
+            bySet.clear();
+            record Stored(String set, long passcode, boolean value) {}
+            for (Stored m : jdbc.sql("select rating_set, passcode, " + column + " from " + table)
+                    .query((rs, n) -> new Stored(rs.getString(1), rs.getLong(2), rs.getBoolean(3))).list()) {
+                RatingFile f = files.get(m.set());
+                Row row = f == null ? null : f.rows().get(m.passcode());
+                if (row != null && inFile.test(row) == m.value()) {
+                    // The committed file already says this: the file is the source again.
+                    cleanup.executeWithoutResult(t -> jdbc.sql("delete from " + table + " where rating_set = :set and passcode = :p")
+                            .param("set", m.set()).param("p", m.passcode()).update());
+                } else {
+                    in(m.set()).put(m.passcode(), m.value());
+                }
+            }
+        }
     }
 
     /** Forgets the stored rating, so the card goes back to what the file says. */
@@ -265,6 +334,12 @@ public class CardRatings {
             undraftableCol = packageCol + 1;
             header.add(undraftableCol, "undraftable");
         }
+        int lockedCol = header.indexOf("locked");
+        boolean addLocked = lockedCol < 0;
+        if (addLocked) {
+            lockedCol = undraftableCol + 1;
+            header.add(lockedCol, "locked");
+        }
         int passcodeCol = header.indexOf("passcode");   // after the inserts, which may have moved it
         StringBuilder out = new StringBuilder();
         writeRow(out, header);
@@ -273,6 +348,7 @@ public class CardRatings {
             if (addReviewed) row.add(Math.min(reviewedCol, row.size()), "");
             if (addPackage) row.add(Math.min(packageCol, row.size()), "");
             if (addUndraftable) row.add(Math.min(undraftableCol, row.size()), "");
+            if (addLocked) row.add(Math.min(lockedCol, row.size()), "");
             Row parsed = passcodeCol < row.size() ? f.rows().get(parseLong(row.get(passcodeCol))) : null;
             if (parsed != null) {
                 RatedCard c = card(f, parsed);
@@ -280,6 +356,7 @@ public class CardRatings {
                 row.set(reviewedCol, c.reviewed() ? "yes" : "");
                 row.set(packageCol, c.flagged() ? "yes" : "");
                 row.set(undraftableCol, c.undraftable() ? "yes" : "");
+                row.set(lockedCol, c.locked() ? "yes" : "");
             }
             writeRow(out, row);
         }
@@ -318,7 +395,7 @@ public class CardRatings {
         return new RatedCard(r.passcode(), r.kind(), r.name(), r.line(), r.text(), r.seed(),
                 s != null ? s.tier() : r.tier(), s != null || r.reviewed(), r.tier(), r.reviewed(),
                 s == null ? null : s.ratedBy(), s == null ? null : s.ratedAt(), flag != null ? flag : r.flagged(), r.flagged(),
-                isUndraftable(f, r), r.undraftable());
+                undraftable.of(f, r), r.undraftable(), locked.of(f, r), r.locked());
     }
 
     private Map<Long, Stored> storedIn(String set) {
@@ -327,10 +404,6 @@ public class CardRatings {
 
     private Map<Long, Boolean> flagsIn(String set) {
         return flags.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
-    }
-
-    private Map<Long, Boolean> undraftableIn(String set) {
-        return undraftable.computeIfAbsent(set, k -> new ConcurrentHashMap<>());
     }
 
     /** Loads (and drops stored ratings the committed file already has) at startup, after Flyway. */
@@ -379,20 +452,8 @@ public class CardRatings {
                     flagsIn(fl.set()).put(fl.passcode(), fl.flagged());
                 }
             }
-            undraftable.clear();
-            record Mark(String set, long passcode, boolean undraftable) {}
-            for (Mark m : jdbc.sql("select rating_set, passcode, undraftable from gauntlet_card_undraftable")
-                    .query((rs, n) -> new Mark(rs.getString(1), rs.getLong(2), rs.getBoolean(3))).list()) {
-                RatingFile f = files.get(m.set());
-                Row row = f == null ? null : f.rows().get(m.passcode());
-                if (row != null && row.undraftable() == m.undraftable()) {
-                    // The committed file already says this: the file is the source again.
-                    cleanup.executeWithoutResult(t -> jdbc.sql("delete from gauntlet_card_undraftable where rating_set = :set and passcode = :p")
-                            .param("set", m.set()).param("p", m.passcode()).update());
-                } else {
-                    undraftableIn(m.set()).put(m.passcode(), m.undraftable());
-                }
-            }
+            undraftable.load();
+            locked.load();
             loaded = true;
         }
     }
@@ -415,7 +476,7 @@ public class CardRatings {
         int tierCol = header.indexOf("tier"), passcodeCol = header.indexOf("passcode"), nameCol = header.indexOf("name");
         int reviewedCol = header.indexOf("reviewed"), kindCol = header.indexOf("kind"), lineCol = header.indexOf("line");
         int textCol = header.indexOf("text"), seedCol = header.indexOf("seed"), packageCol = header.indexOf("package");
-        int undraftableCol = header.indexOf("undraftable");
+        int undraftableCol = header.indexOf("undraftable"), lockedCol = header.indexOf("locked");
         if (tierCol < 0 || passcodeCol < 0) return new Parsed(parsed, List.of("header needs 'tier' and 'passcode' columns"));
         for (int i = 1; i < rows.size(); i++) {
             List<String> row = rows.get(i);
@@ -430,7 +491,7 @@ public class CardRatings {
                 } else {
                     parsed.put(passcode, new Row(passcode, tier, !cell(row, reviewedCol).isBlank(), cell(row, kindCol),
                             cell(row, nameCol), cell(row, lineCol), cell(row, textCol), cell(row, seedCol),
-                            !cell(row, packageCol).isBlank(), !cell(row, undraftableCol).isBlank()));
+                            !cell(row, packageCol).isBlank(), !cell(row, undraftableCol).isBlank(), !cell(row, lockedCol).isBlank()));
                 }
             } catch (RuntimeException e) {
                 problems.add(where + ": can't read the tier or passcode");

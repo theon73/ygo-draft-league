@@ -1064,7 +1064,16 @@ export interface GauntletOffer {
   packages: GauntletPackageOption[] | null;
   /** A bundle in one of the offer's places (YGO-47), beside the cards; null when none. */
   bundle: GauntletBundleOption | null;
+  /** Offered cards unlocked for you (YGO-54), by card id: why ("Dark Magician", "2 Gladiator Beast monsters"). */
+  unlockedBy: Record<string, string>;
+  /** What taking each offered card would unlock, by card id (absent: nothing). */
+  unlocks: Record<string, string[]>;
+  /** Locked cards waiting on an archetype you've started. */
+  locks: GauntletLockProgress[];
 }
+
+/** Locked cards waiting on an archetype (YGO-54): you have `have` of the `need` monsters. */
+export interface GauntletLockProgress { archetype: string; have: number; need: number; cards: string[] }
 
 export interface GauntletBundleOption {
   name: string;
@@ -1078,6 +1087,10 @@ export interface GauntletBundleOption {
   picks: number;
   /** Its Extra Deck cards (YGO-52): free, without a pick; `cards` are the Main Deck ones. */
   extraDeck: CatalogCard[];
+  /** What taking it would unlock (YGO-54). */
+  unlocks: string[];
+  /** Set for a locked bundle that's now unlocked: why. */
+  unlockedBy: string | null;
 }
 
 export interface GauntletDeck {
@@ -1086,7 +1099,8 @@ export interface GauntletDeck {
   finished: boolean;
   deckSize: number;
   /** bundle: the bundle a card was taken in (its tier is then the bundle's). */
-  picks: { pickNumber: number; card: CatalogCard; tier: number | null; bundle: string | null }[];
+  /** unlockedBy (YGO-54): why the card's tier is its unlocked one (picks before it while drafting; the whole deck once done). */
+  picks: { pickNumber: number; card: CatalogCard; tier: number | null; bundle: string | null; unlockedBy: string | null }[];
   /** Average tier of the rated picks (a rough strength score); null when none are rated. */
   score: number | null;
   /** The package the deck opened with, if any. */
@@ -1120,6 +1134,7 @@ export interface RatingSetSummary {
   reviewed: number;
   flagged: number; // flagged for package (YGO-47)
   undraftable: number; // marked undraftable (YGO-51)
+  locked: number; // locked until an unlock rule is met (YGO-54)
 }
 
 export interface RatedCard {
@@ -1141,6 +1156,9 @@ export interface RatedCard {
   /** Undraftable (YGO-51): the Gauntlet never offers it, on its own or in a bundle. */
   undraftable: boolean;
   fileUndraftable: boolean;
+  /** Locked (YGO-54): not offered on its own until an unlock rule is met; bundles still offer it. */
+  locked: boolean;
+  fileLocked: boolean;
 }
 
 export interface RatingSetView {
@@ -1188,10 +1206,19 @@ export interface WorkshopCard {
   cardId: number | null;
   /** Marked undraftable on the rating page: never offered, and can't go in a bundle. */
   undraftable: boolean;
+  /** Locked (YGO-54): not offered on its own until its unlock rule is met. */
+  locked: boolean;
 }
 
 /** A bundle as the editor sends it; `starter` (with a strategy) makes it an opening choice. */
-export interface WorkshopBundleDef { name: string; why: string; cards: string[]; exclusive: string[]; starter: boolean; strategy: string | null }
+export interface WorkshopBundleDef {
+  name: string; why: string; cards: string[]; exclusive: string[]; starter: boolean; strategy: string | null;
+  /** Locked until (YGO-54): not offered mid-draft until the deck meets any of these; null: not locked. */
+  lockedUntil: UnlockCondition | null;
+}
+
+/** Conditions, any one of which is enough (YGO-54). */
+export interface UnlockCondition { cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null }
 
 export interface WorkshopBundle {
   name: string;
@@ -1209,6 +1236,7 @@ export interface WorkshopBundle {
   /** Only offered as one of the opening choices (exactly 5 cards), with its strategy. */
   starter: boolean;
   strategy: string | null;
+  lockedUntil: UnlockCondition | null;
 }
 
 export interface WorkshopFlaggedCard {
@@ -1222,6 +1250,7 @@ export interface WorkshopFlaggedCard {
   bundles: string[];
   cardId: number | null;
   undraftable: boolean;
+  locked: boolean;
 }
 
 export interface WorkshopSetView {
@@ -1232,6 +1261,32 @@ export interface WorkshopSetView {
   exclusiveCards: string[];
   /** Ritual Monsters and Spells in the pool: always only in bundles. */
   alwaysExclusive: string[];
+  /** Unlock rules (YGO-54), one per card. */
+  unlocks: WorkshopRule[];
+  /** Suggested rules for cards whose text names an archetype or another card. */
+  suggestions: WorkshopSuggestion[];
+  /** Rules and dismissals changed since the rules file. */
+  unexportedUnlocks: number;
 }
+
+/**
+ * An unlock rule (YGO-54): met by any of `cards` held, any of `bundles` taken, or `atLeast` Main Deck monsters
+ * whose name contains `archetype`. `tier` null: the card's own rating.
+ */
+export interface UnlockRule {
+  card: string; tier: number | null; cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
+}
+
+export interface WorkshopRule {
+  rule: UnlockRule;
+  card: WorkshopCard;
+  /** The card's state before the rule: "Locked", "Only in bundles", "Tier 2", "Undraftable". */
+  start: string | null;
+  source: "FILE" | "EDITED" | "NEW";
+  inFile: boolean;
+  problems: string[];
+}
+
+export interface WorkshopSuggestion { card: WorkshopCard; rule: UnlockRule; why: string }
 
 export interface WorkshopSetSummary { name: string; bundles: number; flagged: number; uncovered: number; unexported: number }

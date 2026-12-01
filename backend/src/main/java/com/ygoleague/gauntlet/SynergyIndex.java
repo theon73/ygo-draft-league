@@ -104,6 +104,16 @@ public final class SynergyIndex {
         }
     }
 
+    /** The names of the other cards this card's text names in quotes (for suggested unlock rules, YGO-54). */
+    public List<String> namedCards(long cardId) {
+        return names.getOrDefault(cardId, Set.of()).stream().map(id -> cards.get(id).name()).distinct().toList();
+    }
+
+    /** The archetypes this card's text names in quotes ("Gladiator Beast"), for suggested unlock rules (YGO-54). */
+    public Set<String> namedArchetypes(long cardId) {
+        return quotedArchetypes.getOrDefault(cardId, Set.of());
+    }
+
     /** Cards that become follow-ups when {@code cardId} is taken: those it names, a few that name it, and itself if it names itself. */
     public List<Long> followUps(long cardId) {
         return followUps(cardId, null);

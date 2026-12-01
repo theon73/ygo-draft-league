@@ -1,0 +1,14 @@
+# Gauntlet unlock rules (YGO-54): cards that get better once the deck being drafted holds what they need.
+# Edited in the bundle workshop (Unlocks tab) and exported here; hand edits are fine too.
+#
+# Each rule is for one card (by name) and is met by ANY of its conditions:
+#   cards:     any of these cards held, Main or Extra Deck
+#   bundles:   any of these bundles taken (starter or mid-draft)
+#   archetype: at least `atLeast` (default 2) Main Deck monsters whose name contains it, copies counting
+# Once met, for that player: a Locked card (rating page, key L) or an "only in bundles" card is
+# offered on its own, at `tier` (or its own rating); any other card moves up to `tier` (never down).
+# At most one unlocked card per offer. `dismissed` lists suggested rules turned down in the workshop.
+
+unlocks: []
+
+dismissed: []

@@ -1,0 +1,8 @@
+# Workshop test rules (YGO-54).
+
+unlocks:
+  - card: "Plain Trap"
+    tier: 3
+    bundles: ["To delete"]
+
+dismissed: ["Plain Spell"]

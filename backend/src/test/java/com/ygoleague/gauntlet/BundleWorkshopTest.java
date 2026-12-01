@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
         "app.draft.timer.enabled=false",
         "app.gauntlet.ratings=classpath*:fixtures/workshop/*.csv",
         "app.gauntlet.bundles=classpath*:fixtures/workshop/*.yaml",
+        "app.gauntlet.unlocks=classpath*:fixtures/workshop/unlocks/*.yaml",
         "app.gauntlet.bundle-ratings=classpath*:fixtures/workshop/none/*.csv"})
 @Import(PostgresTestConfig.class)
 class BundleWorkshopTest {
@@ -34,6 +35,7 @@ class BundleWorkshopTest {
     @Autowired GauntletBundles bundles;
     @Autowired BundleRatings bundleRatings;
     @Autowired CardRatings cardRatings;
+    @Autowired UnlockRules unlockRules;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
 
@@ -45,7 +47,9 @@ class BundleWorkshopTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate gauntlet_bundle_draft, gauntlet_bundle_rating, gauntlet_card_rating, gauntlet_card_flag, gauntlet_card_undraftable, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate gauntlet_bundle_draft, gauntlet_bundle_rating, gauntlet_card_rating, gauntlet_card_flag, gauntlet_card_undraftable, "
+                + "gauntlet_card_locked, gauntlet_unlock_draft, gauntlet_unlock_dismissal, user_identity, app_user restart identity cascade");
+        unlockRules.reload();
         bundles.reload();
         bundleRatings.reload();
         cardRatings.reload();
@@ -226,6 +230,54 @@ class BundleWorkshopTest {
         assertEquals(List.of("Plain Spell", "Plain Trap"), workshop.search("ws", "plain").stream().map(BundleWorkshop.Card::name).toList());
         assertEquals(List.of("Fusion Helper", "Big Fusion"), workshop.search("ws", "fusion").stream().map(BundleWorkshop.Card::name).toList());
         assertTrue(workshop.search("ws", "p").isEmpty(), "two letters at least");
+    }
+
+    // ---- unlock rules (YGO-54) ----
+
+    @Test
+    void unlockRulesAreCheckedAgainstThePoolAndTheCardsState() {
+        var rule = workshop.view("ws").unlocks().getFirst();
+        assertEquals("Plain Trap", rule.rule().card());
+        assertEquals("Tier 2", rule.start());
+        assertEquals(UnlockRules.Source.FILE, rule.source());
+        assertEquals(List.of(), rule.problems());
+
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.saveRule("ws", UnlocksTest.byCards("Plain Trap", 2, "Plain Spell"), alice)),
+                "no downgrades: a card offered at tier 2 needs a higher tier");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.saveRule("ws", UnlocksTest.byCards("Big Fusion", 6, "Plain Spell"), alice)),
+                "Extra Deck cards only come in bundles");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.saveRule("ws", UnlocksTest.byCards("Plain Spell", 3, "Nope"), alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.saveRule("ws",
+                new Unlocks.Rule("Plain Spell", 3, null, List.of("No such bundle"), null, null), alice)));
+
+        // A locked card needs no tier: it comes at its own once unlocked.
+        long spell = workshop.search("ws", "plain spell").getFirst().passcode();
+        cardRatings.markLocked("ws", spell, true, alice);
+        var saved = workshop.saveRule("ws", new Unlocks.Rule("Plain Spell", null, null, null, "Bundled", null), alice);
+        assertEquals("Locked", saved.start());
+        assertEquals(UnlockRules.Source.NEW, saved.source());
+        assertEquals(2, saved.rule().atLeast());
+        assertTrue(workshop.search("ws", "plain spell").getFirst().locked());
+    }
+
+    @Test
+    void renamingABundleRenamesItInRulesAndTheExportHasEveryChange() {
+        workshop.save("ws", save("To delete", "Renamed", "Plain Spell", "Plain Trap"), alice);
+        var rule = workshop.view("ws").unlocks().getFirst();
+        assertEquals(List.of("Renamed"), rule.rule().bundles());
+        assertEquals(UnlockRules.Source.EDITED, rule.source());
+
+        workshop.dismiss("ws", "Plain Spell", false, alice);
+        workshop.dismiss("ws", "Fusion Helper", true, alice);
+        assertEquals(3, workshop.view("ws").unexportedUnlocks());
+        var exported = UnlockRules.parse(workshop.exportRules("ws"), "ws");
+        assertEquals(List.of(new Unlocks.Rule("Plain Trap", 3, null, List.of("Renamed"), null, null)), exported.rules());
+        assertEquals(java.util.Set.of("Fusion Helper"), exported.dismissed());
+
+        workshop.deleteRule("ws", "Plain Trap", alice);
+        assertTrue(workshop.view("ws").unlocks().isEmpty(), "a stored deletion of the file's rule");
+        workshop.revertRule("ws", "Plain Trap");
+        assertEquals(UnlockRules.Source.FILE, workshop.view("ws").unlocks().getFirst().source(), "back to the file's");
     }
 
     private List<String> names() {

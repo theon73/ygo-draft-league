@@ -360,6 +360,29 @@ public final class OfferGenerator {
         return -1;
     }
 
+    // ---- Unlocked cards (YGO-54) ----------------------------------------------------------------
+
+    /**
+     * Draws an offer with at most one unlocked card in it (Theo, 2026-11-30), so a player who isn't
+     * pivoting into an archetype isn't crowded out by its support. Draws from the whole pool; when more
+     * than one unlocked card comes up, the first stays eligible, the others are taken out of the pool,
+     * and the offer is drawn again (same seed), so the first unlocked card drawn keeps its usual odds.
+     *
+     * @param draw     makes an offer from a pool (the usual tier group, premium and synergy draws)
+     * @param unlocked the pool's cards that are in it, or in a better tier, only because a rule was met
+     */
+    public static List<Long> capUnlocked(java.util.function.Function<List<Long>, List<Long>> draw, List<Long> pool, Set<Long> unlocked) {
+        Set<Long> out = new java.util.HashSet<>();
+        List<Long> available = pool;
+        while (true) {
+            List<Long> offer = draw.apply(available);
+            List<Long> in = offer.stream().filter(unlocked::contains).toList();
+            if (in.size() <= 1) return offer;
+            out.addAll(in.subList(1, in.size()));
+            available = pool.stream().filter(id -> !out.contains(id)).toList();
+        }
+    }
+
     private static boolean allowed(Long id, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
         return picked.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax);
     }

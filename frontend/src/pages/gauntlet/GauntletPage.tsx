@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletOffer, type GauntletPackageOption,
-  type GauntletView, type SynergyChip,
+  ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletLockProgress, type GauntletOffer,
+  type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage from "../../components/CardImage";
@@ -266,6 +266,7 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
         </InfoTip>
       </div>
       <div className="progress" aria-hidden="true"><span style={{ width: `${(100 * (offer.pickNumber - 1)) / offer.deckSize}%` }} /></div>
+      <LockProgress locks={offer.locks ?? []} />
       <ol className="offer-cards">
         {offer.cards.map((c, i) => (
           <li key={c.cardId}>
@@ -281,6 +282,7 @@ function Offer({ offer, busy, onTake, onTakeBundle }: {
               </div>
               <div className="muted small">{cardStats(c)}</div>
               <SynergyChips chips={offer.synergy[String(c.cardId)]} />
+              <UnlockChips unlockedBy={offer.unlockedBy?.[String(c.cardId)]} unlocks={offer.unlocks?.[String(c.cardId)]} />
               <p className="offer-text">{offer.texts[String(c.cardId)]}</p>
               <button className="primary" disabled={busy} onClick={() => onTake(c)}>Take <kbd>{i + 1}</kbd></button>
             </div>
@@ -320,6 +322,7 @@ function BundleTile({ bundle, texts, n, busy, onTake }: {
           Bundle · {bundle.picks} cards, uses {bundle.picks} {bundle.picks === 1 ? "pick" : "picks"}
           {bundle.extraDeck.length > 0 && <> · +{bundle.extraDeck.length} Extra Deck, free</>}
         </div>
+        <UnlockChips unlockedBy={bundle.unlockedBy ?? undefined} unlocks={bundle.unlocks} />
         {bundle.why && <p className="offer-text">{bundle.why}</p>}
         <details className="bundle-cards">
           <summary className="small">The cards</summary>
@@ -388,6 +391,47 @@ function SynergyChips({ chips }: { chips?: SynergyChip[] }) {
   );
 }
 
+/** "A, B and 3 more": the first few names of a list. */
+function shortList(names: string[], shown = 2): string {
+  if (names.length <= shown + 1) return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+}
+
+// Unlock rules (YGO-54): a card unlocked by what you've drafted says why, and a card (or bundle) that would
+// unlock others says which.
+function UnlockChips({ unlockedBy, unlocks }: { unlockedBy?: string; unlocks?: string[] }) {
+  if (!unlockedBy && !unlocks?.length) return null;
+  return (
+    <div className="synergy-chips">
+      {unlockedBy && <span className="syn-chip unlock-chip" title="It's in offers, or at this tier, because of what you've drafted">Unlocked by {unlockedBy}</span>}
+      {unlocks && unlocks.length > 0 && (
+        <>
+          <span className="syn-chip unlock-next">Unlocks {shortList(unlocks)}</span>
+          {unlocks.length > 3 && <InfoTip label="What it unlocks">{unlocks.join(", ")}</InfoTip>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// Locked cards waiting on an archetype you've started: "1 more Gladiator Beast unlocks 9 cards".
+function LockProgress({ locks }: { locks: GauntletLockProgress[] }) {
+  if (locks.length === 0) return null;
+  return (
+    <ul className="unlock-progress small">
+      {locks.map((l) => {
+        const more = l.need - l.have;
+        return (
+          <li key={`${l.archetype}-${l.need}`}>
+            {more} more {l.archetype} {more === 1 ? "monster unlocks" : "monsters unlock"} {l.cards.length === 1 ? l.cards[0] : `${l.cards.length} cards`}
+            {l.cards.length > 1 && <InfoTip label="Which cards">{l.cards.join(", ")}</InfoTip>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Done({ gauntlet: g }: { gauntlet: GauntletView }) {
   const me = g.you;
   const finished = me?.finished;
@@ -429,12 +473,14 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
   if (!deck || deck.playerId !== playerId) return <section className="panel"><h3>{title}</h3><Loading /></section>;
 
   const groups = (["MONSTER", "SPELL", "TRAP"] as CardKind[]).map((kind) => {
-    const counts = new Map<number, { card: CatalogCard; n: number; tier: number | null }>();
+    const counts = new Map<number, { card: CatalogCard; n: number; tier: number | null; unlockedBy: string | null }>();
     for (const p of deck.picks) {
       if (kindOf(p.card) !== kind) continue;
       const e = counts.get(p.card.cardId);
-      if (e) e.n++;
-      else counts.set(p.card.cardId, { card: p.card, n: 1, tier: p.tier });
+      if (e) {
+        e.n++;
+        e.unlockedBy ??= p.unlockedBy;
+      } else counts.set(p.card.cardId, { card: p.card, n: 1, tier: p.tier, unlockedBy: p.unlockedBy ?? null });
     }
     const rows = [...counts.values()].sort((a, b) => a.card.name.localeCompare(b.card.name));
     return { kind, rows, total: rows.reduce((s, r) => s + r.n, 0) };
@@ -456,7 +502,7 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
         {deck.score !== null && (
           <span className="deck-score">
             Score {deck.score.toFixed(1)}
-            <InfoTip label="About the score">The average value tier of the cards in this deck, from 1 to 6: a rough guide to its strength. <TierLegend /></InfoTip>
+            <InfoTip label="About the score">The average value tier of the cards in this deck, from 1 to 6: a rough guide to its strength. A card marked ▲ is unlocked by others in the deck: while drafting it counts at its tier when taken; once the deck is done, the whole deck counts. <TierLegend /></InfoTip>
           </span>
         )}
       </h3>
@@ -469,12 +515,13 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
         <div key={gr.kind} className="deck-group">
           <h4>{KIND_LABEL[gr.kind]}s <span className="muted">{gr.total}</span></h4>
           <ul>
-            {gr.rows.map(({ card, n, tier }) => (
+            {gr.rows.map(({ card, n, tier, unlockedBy }) => (
               <li key={card.cardId}>
                 <CardPreview cardId={card.cardId}>
                   <CardImage passcode={card.passcode} size="small" alt="" className={`deck-thumb${tierClass(tier)}`} />
                 </CardPreview>
                 <span className="deck-name" title={card.name}>{card.name}</span>
+                {unlockedBy && <span className="unlock-mark" title={`Unlocked by ${unlockedBy}`} aria-label={`Unlocked by ${unlockedBy}`}>▲</span>}
                 {n > 1 && <span className="muted small">×{n}</span>}
               </li>
             ))}

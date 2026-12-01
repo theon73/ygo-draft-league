@@ -72,6 +72,15 @@ public class AdminCardRatingsController {
         return workshop.markUndraftable(set, passcode, body != null && Boolean.TRUE.equals(body.undraftable()), admin);
     }
 
+    public record LockedRequest(Boolean locked) {}
+
+    /** Locks (or unlocks) a card (YGO-54): not offered on its own until an unlock rule is met; bundles still offer it. */
+    @PutMapping("/{set}/cards/{passcode}/locked")
+    public CardRatings.RatedCard locked(@PathVariable String set, @PathVariable long passcode, @RequestBody LockedRequest body,
+                                        @AuthenticationPrincipal CurrentUser admin) {
+        return ratings.markLocked(set, passcode, body != null && Boolean.TRUE.equals(body.locked()), admin);
+    }
+
     /** Names of the cards any bundle (starter or not) in the set holds. */
     private Set<String> bundled(String set) {
         return bundles.definitions().stream().filter(d -> d.set().equals(set)).flatMap(d -> d.cards().stream()).collect(Collectors.toSet());

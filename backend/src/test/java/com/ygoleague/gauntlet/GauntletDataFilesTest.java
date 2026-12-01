@@ -37,6 +37,16 @@ class GauntletDataFilesTest {
     }
 
     @Test
+    void theUnlockRulesFileIsCleanAndExportsUnchanged() throws IOException {
+        // The workshop rewrites the whole file on export: an export with no changes must be the committed file itself.
+        String yaml = read("gauntlet/unlocks/tcg-2008-03.yaml");
+        long entries = yaml.lines().filter(l -> l.startsWith("  - card:")).count();
+        var file = UnlockRules.parse(yaml, "tcg-2008-03");
+        assertEquals(entries, file.rules().size(), "no rule left out");
+        assertEquals(yaml, UnlockRules.write(file.header(), file.rules(), file.dismissed()));
+    }
+
+    @Test
     void everyBundleInTheCommittedFileIsKept() throws IOException {
         // The parser logs and drops malformed bundles; the committed file must lose none of its entries.
         String yaml = read("gauntlet/bundles/tcg-2008-03.yaml");

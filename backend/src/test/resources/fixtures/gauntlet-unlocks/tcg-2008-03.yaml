@@ -1,0 +1,13 @@
+# Service test rules (YGO-54), against the real tcg-2008-03 ratings. Each only does something once a
+# test locks its card or adds it to the catalog.
+unlocks:
+  - card: "Sangan"
+    cards: ["Dark Magician"]
+  - card: "Thousand Knives"
+    tier: 6
+    cards: ["Dark Magician"]
+  - card: "Pot of Greed"
+    archetype: "Monster"
+    atLeast: 2
+
+dismissed: []

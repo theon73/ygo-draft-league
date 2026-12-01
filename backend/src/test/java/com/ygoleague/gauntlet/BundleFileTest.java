@@ -43,6 +43,30 @@ class BundleFileTest {
     }
 
     @Test
+    void aLockedBundleWritesAndReadsBackAndOldStoredBundlesAreUnlocked() {
+        var locked = new GauntletBundles.Family("Necross", "Contract and Necross.", List.of(),
+                List.of(new GauntletBundles.Variant("Necross", null, List.of("Exodia Necross", "Contract with Exodia"), List.of())), true, false, null,
+                new Unlocks.Condition(List.of("Left Arm of the Forbidden One"), List.of(), "Exodia", null));
+        assertEquals(2, locked.lockedUntil().atLeast());
+        String yaml = "bundles:\n" + GauntletBundles.yaml(locked);
+        assertTrue(yaml.contains("    lockedUntil:\n      cards: [\"Left Arm of the Forbidden One\"]\n"), yaml);
+        assertEquals(List.of(locked), GauntletBundles.parseFamilies(yaml, "t"));
+        assertEquals(locked.lockedUntil(), locked.definitions("t").getFirst().lockedUntil());
+
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        assertEquals(locked, json.readValue(json.writeValueAsString(locked), GauntletBundles.Family.class));
+        // A bundle stored by the workshop before YGO-54 has no lockedUntil: it reads as not locked.
+        var old = json.readValue("{\"name\":\"Pair\",\"why\":\"\",\"exclusive\":[],\"variants\":[{\"name\":\"Pair\",\"cards\":[\"A\",\"B\"]}],"
+                + "\"single\":true,\"starter\":false}", GauntletBundles.Family.class);
+        assertEquals(null, old.lockedUntil());
+        var empty = new GauntletBundles.Family("P", "", List.of(), old.variants(), true, false, null, new Unlocks.Condition(null, null, " ", null));
+        assertEquals(null, empty.lockedUntil(), "a lock with no conditions is no lock");
+
+        var starter = new GauntletBundles.Family("S", "", List.of(), old.variants(), true, true, "Plan", locked.lockedUntil());
+        assertTrue(starter.problems().contains("A starter bundle can't be locked: nothing is held yet when it's offered"));
+    }
+
+    @Test
     void editsReplaceInPlaceDeletionsGoAndNewFamiliesAreAddedAtTheEnd() throws IOException {
         String text = committed();
         List<GauntletBundles.Family> before = GauntletBundles.parseFamilies(text, "t");
