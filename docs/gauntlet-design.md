@@ -374,7 +374,7 @@ YGO-51 lets Theo work through the ~160 Main Deck flags before fusions are offera
 - **Measured (copy of the dev DB, every offer premium, 12 drafts, 450 premium offers):** 44.6% Elite / 38.4% Premium / 17.0% Broken, short of 50 / 35 / 15 because tier 4 is tiny (6 monsters, 5 spells, 1 trap), so its odds pass on once those are in the offer; and those few repeat (Manticore of Darkness and Mask of Darkness in 16% of premium offers each). Expected to even out as Theo moves cards into tier 4.
 - **Next (Theo):** premium offers will probably need to come more often overall; tune `premium` and `premiumEvery` after the re-rating.
 
-## Conditional ratings and locked cards (planned, not built; Theo, 2026-11-30)
+## Conditional ratings and locked cards (built in YGO-54; planned by Theo, 2026-11-30)
 
 Some cards get better once the deck holds the cards they need, and some shouldn't appear at all until then. A card's tier today is fixed, so these sit at filler all draft long: everyone sees Gladiator Beast support whether or not they have a Gladiator Beast, and Thousand Knives stays filler after Dark Magician is taken. One feature covers both: a card has a **starting state** and at most one **unlock rule** that moves it to a better state once the in-progress deck meets a condition.
 
@@ -409,6 +409,20 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **Decided (Theo, 2026-11-30):** tier when taken, rescored at the end; an unlocked card is fully in its new tier (offers, odds, label, colour), except at most one unlocked card per offer; one rule per card; no downgrades; Locked is a separate label; monsters only with copies counting, default 2; locked requirements shown once the player has one of the archetype; conditional ratings and locked cards ship together.
 - **Also decided (Theo, 2026-11-30):** a locked card can be in a bundle (the bundle offers it regardless of the lock); the rating page gets a Locked toggle on key **L**, like U for Undraftable.
 
+### Built (YGO-54, 2026-11-30)
+
+- **Locked:** a card mark like Undraftable: key **L** on the card rating page (Locked tile, "Only locked" filter), and a Lock button on a workshop card's page. Stored in `gauntlet_card_locked` (V40) and exported as a `locked` column of the ratings CSV. Bundles still offer a locked card.
+- **Rules:** one per card, in `gauntlet/unlocks/<set>.yaml` (`card`, optional `tier`, and any of `cards`, `bundles`, `archetype` + `atLeast`). The workshop's edits are stored (`gauntlet_unlock_draft`) and override the file at once, in drafts too, until **Export unlocks** rewrites the file (header kept, rules in order, then `dismissed`). Stored rows the committed file matches are dropped at startup. Renaming a bundle renames it in rules.
+- **Technical calls (mine):** an archetype counts **Main Deck** monsters only (a free Extra Deck fusion doesn't count); a card condition counts Main and Extra Deck cards; a bundle condition counts starter bundles too. Rules only apply to Main Deck cards released by the cutoff and not undraftable. "Only in bundles" as a starting state applies only when bundles or starters are on (otherwise the card is offered at its tier anyway).
+- **The cap:** the offer is drawn as usual; if more than one unlocked card comes up, the first stays and the others leave the pool for a redraw (`OfferGenerator.capUnlocked`). With no rule met, the draw runs once, exactly as before.
+- **Checks when saving:** the card is in the pool, isn't Extra Deck or undraftable, and a card offered normally needs a tier above its own ("lock it, or unlock it to a higher tier"); named cards must be in the pool and bundles must exist. The list shows the same problems later (e.g. a bundle deleted since).
+- **Players see:** "Unlocked by Dark Magician" (green chip) on an unlocked card; "Unlocks Defensive Tactics, Disarm and 7 more" (dashed chip) on a card or bundle that would unlock others; under the progress bar, "1 more Gladiator Beast monster unlocks 9 cards" once they hold one; ▲ beside an unlocked card in the deck. Tiers in offers and borders are the unlocked ones.
+- **Deck score:** while drafting, a pick counts at its tier given the picks before it; once the player finishes or the Gauntlet ends, from the whole deck. Nothing extra is stored; it's worked out from the picks.
+- **Suggestions:** Main Deck cards whose text names an archetype in quotes (an archetype's own monsters excepted, since they're what gets counted) or other cards in the pool, with no rule and not dismissed. Prefilled one tier up for a card offered normally, at its own tier for a locked or bundled one. 468 on the March 2008 pool, mostly cards naming another card (LV chains, Exodia pieces); the Unlocks tab has search and kind filters.
+- **Locked bundles (Theo, 2026-11-30):** a mid-draft bundle can be **locked until** the deck meets the same conditions as a card rule (cards, bundles, or N archetype monsters; any one is enough). Until then the draft doesn't offer it; after, it's offered like any bundle in its tier group. Example: Exodia Necross + Contract with Exodia, locked until any Exodia piece. Written as `lockedUntil:` under the bundle in the bundles YAML; bundles saved before it read as not locked. Starter bundles can't be locked (nothing is held when they're offered). Offered cards that would unlock it say "Unlocks the Exodia Necross bundle", the bundle says "Unlocked by …" once it comes, and archetype locks show in the progress line. Renaming a bundle renames it in other bundles' locks and in rules. Locked cards inside a bundle still don't hold the bundle back (decided earlier); the bundle's own lock does.
+- **Decided (Theo):** a cards condition stays "any one card" (no "at least N of these cards").
+- **Smoke test (copy of the dev DB):** existing Gauntlets, decks, workshop and rating pages load; with Defensive Tactics locked behind 2 Gladiator Beasts and Thousand Knives → tier 3 behind Dark Magician, a draft showed the "Unlocks" chips, the progress line after one Gladiator Beast, and Thousand Knives at tier 3 "Unlocked by Dark Magician".
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
@@ -419,7 +433,7 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **What exists today:** every offer is stored with its cards, any bundle in it and what was chosen (`gauntlet_offer`, `gauntlet_package_offer`), so pick rates can already be computed. Results aren't recorded yet, so win rates and Elo need that first.
 - **To keep in mind until then:**
   - Deleting a Gauntlet deletes its offers (cascade). Metrics may want ended Gauntlets kept, or their offers kept apart from the Gauntlet.
-  - An offer doesn't store each card's tier when shown; tiers change as ratings are edited, and conditional ratings will change them mid-draft. Pick rate by tier, or deck score as it stood at the time, needs the tier stored with the offer.
+  - An offer doesn't store each card's tier when shown; tiers change as ratings are edited, and conditional ratings (YGO-54) change them mid-draft. Pick rate by tier, or deck score as it stood at the time, needs the tier stored with the offer.
   - Bundles are identified by name, and names change in the workshop (`BundleRatings.rename` already follows renames for ratings); metrics need the same, or a stable id.
   - These metrics are also how tiers could later be tuned from data (a card taken far more or less often than its tier suggests).
 

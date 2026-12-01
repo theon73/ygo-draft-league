@@ -2,6 +2,7 @@ package com.ygoleague.api.admin;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.gauntlet.BundleWorkshop;
+import com.ygoleague.gauntlet.Unlocks;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.springframework.http.ContentDisposition;
@@ -88,6 +89,45 @@ public class AdminBundleWorkshopController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void rate(@PathVariable String set, @RequestBody RateRequest body, @AuthenticationPrincipal CurrentUser admin) {
         workshop.rate(set, body.bundle(), body.tier(), admin);
+    }
+
+    // ---- Unlock rules (YGO-54): one per card, addressed by card name ----
+
+    /** Adds or replaces a card's unlock rule. */
+    @PutMapping("/{set}/unlocks")
+    public BundleWorkshop.RuleView saveRule(@PathVariable String set, @RequestBody Unlocks.Rule rule, @AuthenticationPrincipal CurrentUser admin) {
+        return workshop.saveRule(set, rule, admin);
+    }
+
+    @DeleteMapping("/{set}/unlocks")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRule(@PathVariable String set, @RequestParam String card, @AuthenticationPrincipal CurrentUser admin) {
+        workshop.deleteRule(set, card, admin);
+    }
+
+    /** Back to the committed file's rule for a card (a new one is removed). */
+    @PostMapping("/{set}/unlocks/revert")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revertRule(@PathVariable String set, @RequestParam String card) {
+        workshop.revertRule(set, card);
+    }
+
+    public record DismissRequest(String card, Boolean dismissed) {}
+
+    /** Dismisses a suggested rule (or brings it back). */
+    @PutMapping("/{set}/unlocks/dismissed")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismiss(@PathVariable String set, @RequestBody DismissRequest body, @AuthenticationPrincipal CurrentUser admin) {
+        workshop.dismiss(set, body.card(), !Boolean.FALSE.equals(body.dismissed()), admin);
+    }
+
+    /** The rules file with the workshop's changes, to save as {@code gauntlet/unlocks/{set}.yaml}. */
+    @GetMapping(value = "/{set}/unlocks/export.yaml", produces = "application/yaml")
+    public ResponseEntity<byte[]> exportRules(@PathVariable String set) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(set + ".yaml").build().toString())
+                .contentType(new MediaType("application", "yaml", StandardCharsets.UTF_8))
+                .body(workshop.exportRules(set).getBytes(StandardCharsets.UTF_8));
     }
 
     /** The bundles file with the workshop's changes, to save as {@code gauntlet/bundles/{set}.yaml}. */

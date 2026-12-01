@@ -76,7 +76,12 @@ public class GauntletBundles {
      * {@code family}, or the whole family when it has no variants (then {@code name} equals {@code family}).
      */
     public record Definition(String set, String name, String why, List<String> cards, Set<String> exclusive, String family,
-                             boolean starter, String strategy) {
+                             boolean starter, String strategy, Unlocks.Condition lockedUntil) {
+        public Definition(String set, String name, String why, List<String> cards, Set<String> exclusive, String family,
+                          boolean starter, String strategy) {
+            this(set, name, why, cards, exclusive, family, starter, strategy, null);
+        }
+
         /** A bundle without variants: a family of one. */
         public Definition(String set, String name, String why, List<String> cards, Set<String> exclusive) {
             this(set, name, why, cards, exclusive, name);
@@ -93,7 +98,7 @@ public class GauntletBundles {
      * (for its tier's seed), each card's kind, the latest release among them, and its family.
      */
     public record Resolved(String set, String name, String why, List<Long> cardIds, List<CardKind> kinds, LocalDate latestRelease,
-                           String family, List<Long> passcodes, boolean starter, String strategy) {
+                           String family, List<Long> passcodes, boolean starter, String strategy, Unlocks.Condition lockedUntil) {
 
         /** Whether the card at {@code i} is an Extra Deck card (YGO-52): its kind is null. Those come free, without a pick. */
         public boolean extraDeck(int i) {
@@ -134,10 +139,15 @@ public class GauntletBundles {
      * Missing {@code starter} reads as false (bundles from before starters).
      */
     public record Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single, Boolean starter,
-                         String strategy) {
+                         String strategy, Unlocks.Condition lockedUntil) {
         /** A mid-draft family. */
         public Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single) {
             this(name, why, exclusive, variants, single, false, null);
+        }
+
+        /** A bundle that isn't locked. */
+        public Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single, Boolean starter, String strategy) {
+            this(name, why, exclusive, variants, single, starter, strategy, null);
         }
 
         public Family {
@@ -148,13 +158,15 @@ public class GauntletBundles {
             strategy = strategy == null || strategy.isBlank() ? null : strategy.strip();
             exclusive = exclusive == null ? List.of() : List.copyOf(exclusive);
             variants = variants == null ? List.of() : List.copyOf(variants);
+            // Locked until (YGO-54): a mid-draft bundle the draft doesn't offer until the deck meets it. Missing or empty: not locked.
+            lockedUntil = lockedUntil == null || !lockedUntil.hasAny() ? null : lockedUntil;
         }
 
         /** Its bundles, one per variant. */
         public List<Definition> definitions(String set) {
             if (single) {
                 Variant v = variants.getFirst();
-                return List.of(new Definition(set, name, why, v.cards(), new LinkedHashSet<>(exclusive), name, starter, strategy));
+                return List.of(new Definition(set, name, why, v.cards(), new LinkedHashSet<>(exclusive), name, starter, strategy, lockedUntil));
             }
             List<Definition> out = new ArrayList<>();
             for (Variant v : variants) {
@@ -212,6 +224,12 @@ public class GauntletBundles {
                     out.add("A starter bundle has exactly " + STARTER_CARDS + " Main Deck cards");
                 }
                 if (strategy == null) out.add("A starter bundle needs a strategy");
+                if (lockedUntil != null) out.add("A starter bundle can't be locked: nothing is held yet when it's offered");
+            }
+            if (lockedUntil != null) {
+                if (!single) out.add("Only a bundle on its own can be locked");
+                out.addAll(lockedUntil.problems());
+                if (lockedUntil.bundles().contains(name)) out.add("It can't be unlocked by itself");
             }
             return out;
         }
@@ -323,8 +341,14 @@ public class GauntletBundles {
             }
             return new Family(name, why, exclusive, vs, false);
         }
+        Unlocks.Condition lockedUntil = null;
+        if (b.get("lockedUntil") instanceof Map<?, ?> l) {
+            lockedUntil = new Unlocks.Condition(strings(l.get("cards")), strings(l.get("bundles")),
+                    l.get("archetype") == null ? null : String.valueOf(l.get("archetype")),
+                    l.get("atLeast") instanceof Number n ? n.intValue() : null);
+        }
         return new Family(name, why, exclusive, List.of(new Variant(name, null, strings(b.get("cards")), List.of())), true,
-                Boolean.TRUE.equals(b.get("starter")), b.get("strategy") == null ? null : String.valueOf(b.get("strategy")));
+                Boolean.TRUE.equals(b.get("starter")), b.get("strategy") == null ? null : String.valueOf(b.get("strategy")), lockedUntil);
     }
 
     @SuppressWarnings("unchecked")
@@ -556,6 +580,16 @@ public class GauntletBundles {
         if (f.single()) {
             out.append("    cards: ").append(list(f.variants().getFirst().cards())).append('\n');
             if (!f.exclusive().isEmpty()) out.append("    exclusive: ").append(list(f.exclusive())).append('\n');
+            Unlocks.Condition l = f.lockedUntil();
+            if (l != null) {
+                out.append("    lockedUntil:\n");
+                if (!l.cards().isEmpty()) out.append("      cards: ").append(list(l.cards())).append('\n');
+                if (!l.bundles().isEmpty()) out.append("      bundles: ").append(list(l.bundles())).append('\n');
+                if (l.archetype() != null) {
+                    out.append("      archetype: ").append(quote(l.archetype())).append('\n');
+                    out.append("      atLeast: ").append(l.atLeast()).append('\n');
+                }
+            }
             return out.toString();
         }
         if (!f.exclusive().isEmpty()) out.append("    exclusive: ").append(list(f.exclusive())).append('\n');
@@ -723,7 +757,7 @@ public class GauntletBundles {
                 }
                 bundles.add(new Resolved(d.set(), d.name(), d.why(), cards.stream().map(Card::id).toList(),
                         cards.stream().map(Card::kind).toList(), cards.stream().map(Card::released).max(LocalDate::compareTo).orElseThrow(),
-                        d.family(), cards.stream().map(Card::passcode).toList(), d.starter(), d.strategy()));
+                        d.family(), cards.stream().map(Card::passcode).toList(), d.starter(), d.strategy(), d.lockedUntil()));
                 // "Only in bundles" belongs to the card (Theo, 2026-11-30): marked in any bundle, starter or not, it's never offered loose.
                 d.exclusive().forEach(n -> { exclusive.add(byName.get(n).id()); starterExclusive.add(byName.get(n).id()); });
             }

@@ -63,7 +63,13 @@ public class GauntletService {
      */
     public record OfferView(int pickNumber, int deckSize, CardKind kind, List<CatalogCard> cards, Map<Long, String> texts,
                             Map<Long, List<SynergyIndex.Chip>> synergy, Map<Long, Integer> tiers, List<PackageOption> packages,
-                            BundleOption bundle) {}
+                            BundleOption bundle, Map<Long, String> unlockedBy, Map<Long, List<String>> unlocks, List<LockProgress> locks) {}
+
+    /**
+     * Locked cards waiting on an archetype (YGO-54), shown once the player has one of its monsters:
+     * {@code have} of the {@code need} monsters, and the cards they'd unlock.
+     */
+    public record LockProgress(String archetype, int have, int need, List<String> cards) {}
 
     /**
      * A bundle in an offer (YGO-47), beside its cards: 2 to 7 cards that only work together, taken
@@ -73,7 +79,7 @@ public class GauntletService {
      * Deck, without a pick; {@code cards} are the Main Deck ones.
      */
     public record BundleOption(String name, String why, List<CatalogCard> cards, Map<Long, Integer> tiers, int tier, int picks,
-                               List<CatalogCard> extraDeck) {}
+                               List<CatalogCard> extraDeck, List<String> unlocks, String unlockedBy) {}
 
     /**
      * One package on offer at the start of a draft (YGO-44): its 5 Main Deck cards (repeats for
@@ -86,9 +92,11 @@ public class GauntletService {
     /**
      * One pick; {@code tier} is the card's value tier (1 to 6, {@link CardRatings}), null when
      * unrated. A card taken in a bundle names it, and carries the bundle's tier instead (a bundle is
-     * valued as a whole, so the deck score counts it once per card at that tier).
+     * valued as a whole, so the deck score counts it once per card at that tier). A card with an unlock
+     * rule (YGO-54) carries its tier as unlocked, and {@code unlockedBy} says why: during the draft,
+     * by the picks before it; once the deck is finished (or the drafting has ended), by the whole deck.
      */
-    public record Pick(int pickNumber, CatalogCard card, Integer tier, String bundle) {}
+    public record Pick(int pickNumber, CatalogCard card, Integer tier, String bundle, String unlockedBy) {}
 
     /** An Extra Deck card (YGO-52): it came free with a bundle, so it has no pick number of its own. */
     public record ExtraCard(CatalogCard card, String bundle, int pickNumber) {}
@@ -121,9 +129,10 @@ public class GauntletService {
     private final GauntletPackages packages;
     private final GauntletBundles bundles;
     private final BundleRatings bundleRatings;
+    private final UnlockRules unlockRules;
 
     public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
-                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings) {
+                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules) {
         this.jdbc = jdbc;
         this.json = json;
         this.ids = ids;
@@ -132,6 +141,7 @@ public class GauntletService {
         this.packages = packages;
         this.bundles = bundles;
         this.bundleRatings = bundleRatings;
+        this.unlockRules = unlockRules;
     }
 
     // ---- Creating and joining -------------------------------------------------------------------
@@ -248,12 +258,20 @@ public class GauntletService {
                 .param("p", pid).query((rs, n) -> new PickRow(rs.getInt(1), rs.getLong(2), rs.getString(3))).list();
         Map<Long, CatalogCard> cards = cards(picks.stream().map(PickRow::cardId).distinct().toList());
         Map<String, Integer> bundleTiers = new HashMap<>();
+        // Unlocked tiers (YGO-54): as taken during the draft; from the whole deck once it's done.
+        Map<Long, RuleCard> rules = ruleCards(g).stream().collect(Collectors.toMap(RuleCard::cardId, r -> r, (a, b) -> a));
+        List<HeldRow> held = rules.isEmpty() ? List.of() : heldRows(pid);
+        boolean rescored = p.finished() || g.status == Status.ENDED;
         List<Pick> deck = picks.stream().map(x -> {
             CatalogCard card = cards.get(x.cardId());
-            Integer tier = x.bundle() == null ? ratings.tier(card.passcode())
-                    : bundleTiers.computeIfAbsent(x.bundle(), name -> bundleTier(name, picks.stream()
-                            .filter(r -> name.equals(r.bundle())).map(r -> cards.get(r.cardId()).passcode()).toList()));
-            return new Pick(x.pickNumber(), card, tier, x.bundle());
+            if (x.bundle() != null) {
+                return new Pick(x.pickNumber(), card, bundleTiers.computeIfAbsent(x.bundle(), name -> bundleTier(name, picks.stream()
+                        .filter(r -> name.equals(r.bundle())).map(r -> cards.get(r.cardId()).passcode()).toList())), x.bundle(), null);
+            }
+            RuleCard rule = rules.get(x.cardId());
+            Unlocked u = rule == null ? null : unlocked(rule, held(held, rescored ? Integer.MAX_VALUE : x.pickNumber()));
+            return u != null ? new Pick(x.pickNumber(), card, u.tier(), null, u.reason())
+                    : new Pick(x.pickNumber(), card, ratings.tier(card.passcode()), null, null);
         }).toList();
         String packageName = jdbc.sql("select package_name from gauntlet_offer where player_id = :p and package_name is not null limit 1")
                 .param("p", pid).query(String.class).optional().orElse(null);
@@ -467,7 +485,7 @@ public class GauntletService {
         List<Long> drafted = history.stream().map(SynergyIndex.PastOffer::chosen).toList();
         if (open.isPresent()) {
             Open o = open.get();
-            return offerView(g, o.pickNumber(), o.kind(), o.cardIds(), drafted, o.bundle(), o.bundleCards());
+            return offerView(g, me.id, o.pickNumber(), o.kind(), o.cardIds(), drafted, o.bundle(), o.bundleCards());
         }
         Map<Long, Integer> picked = new HashMap<>();
         drafted.forEach(id -> picked.merge(id, 1, Integer::sum));
@@ -496,28 +514,38 @@ public class GauntletService {
         GauntletSettings.TierMix mix = g.settings.tierMix();
         Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
                 OfferGenerator.premiumDue(mix.premiumEvery(), steps, pickNumber));
-        GauntletBundles.Resolved bundle = g.settings.bundles() ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group, extraDeck.size())
-                : null;
+        Unlocks.Held held = held(heldRows(me.id), Integer.MAX_VALUE);
+        GauntletBundles.Resolved bundle = g.settings.bundles()
+                ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group, extraDeck.size(), held) : null;
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
         // Cards that are dead without their partners only ever come inside packages or bundles.
         Set<Long> exclusive = new java.util.HashSet<>();
         // "Only in bundles" is the card's (YGO-51): whichever kind of bundle is on, those cards never come loose.
         if (g.settings.packages() || g.settings.bundles()) exclusive.addAll(bundles.exclusive());
-        // Cards marked undraftable on the rating page (YGO-51) never come at all.
+        // Locked cards (YGO-54) don't come on their own until their unlock rule is met.
+        exclusive.addAll(lockedIds());
+        // A met rule lets a locked or only-in-bundles card in, or moves a card up a tier, for this player only.
+        Map<Long, Unlocked> unlocked = unlocked(ruleCards(g), held);
+        exclusive.removeAll(unlocked.keySet());
+        // Cards marked undraftable on the rating page (YGO-51) never come at all (no rule unlocks them).
         exclusive.addAll(undraftableIds());
         if (!exclusive.isEmpty()) pool = pool.stream().filter(id -> !exclusive.contains(id)).toList();
         int size = g.settings.offerSize() - (bundle == null ? 0 : 1);
-        List<Long> cards = null;
-        if (group != null) {
-            Map<Long, Integer> tiers = poolTiers(g.format.tcgCutoff(), kind);
-            pool = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, pool, tiers, limits, DEFAULT_MAX_COPIES, picked);
-            // A premium offer (YGO-53) draws each card's tier by the Elite / Premium / Broken odds, when the
-            // group has enough cards (a short group is topped up from below, and drawn as usual).
-            if (group == OfferGenerator.PREMIUM && pool.stream().allMatch(id -> OfferGenerator.group(tiers.get(id)) == OfferGenerator.PREMIUM)) {
-                cards = OfferGenerator.premiumOffer(me.seed, pickNumber, size, pool, tiers, mix.premiumShares());
+        Map<Long, Integer> tiers = group == null ? Map.of() : withUnlocked(poolTiers(g.format.tcgCutoff(), kind), unlocked);
+        OfferGenerator.Synergy synergyLinks = links;
+        java.util.function.Function<List<Long>, List<Long>> draw = candidates -> {
+            if (group != null) {
+                candidates = OfferGenerator.groupCandidates(me.seed, pickNumber, group, size, candidates, tiers, limits, DEFAULT_MAX_COPIES, picked);
+                // A premium offer (YGO-53) draws each card's tier by the Elite / Premium / Broken odds, when the
+                // group has enough cards (a short group is topped up from below, and drawn as usual).
+                if (group == OfferGenerator.PREMIUM && candidates.stream().allMatch(id -> OfferGenerator.group(tiers.get(id)) == OfferGenerator.PREMIUM)) {
+                    return OfferGenerator.premiumOffer(me.seed, pickNumber, size, candidates, tiers, mix.premiumShares());
+                }
             }
-        }
-        if (cards == null) cards = OfferGenerator.offer(me.seed, pickNumber, size, pool, limits, DEFAULT_MAX_COPIES, picked, links);
+            return OfferGenerator.offer(me.seed, pickNumber, size, candidates, limits, DEFAULT_MAX_COPIES, picked, synergyLinks);
+        };
+        // At most one unlocked card per offer (Theo, 2026-11-30).
+        List<Long> cards = OfferGenerator.capUnlocked(draw, pool, unlocked.keySet());
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
         jdbc.sql("""
                         insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids)
@@ -527,7 +555,7 @@ public class GauntletService {
                 .param("b", bundle == null ? null : bundle.name(), java.sql.Types.VARCHAR)
                 .param("bc", bundle == null ? null : bundle.cardIds().toArray(Long[]::new))
                 .update();
-        return offerView(g, pickNumber, kind, cards, drafted, bundle == null ? null : bundle.name(), bundle == null ? null : bundle.cardIds());
+        return offerView(g, me.id, pickNumber, kind, cards, drafted, bundle == null ? null : bundle.name(), bundle == null ? null : bundle.cardIds());
     }
 
     /**
@@ -540,10 +568,14 @@ public class GauntletService {
      * but it needs a Main Deck card left to fill the offer, and isn't offered when they'd take the
      * Extra Deck past {@value OfferGenerator#EXTRA_DECK_MAX}.
      *
+     * A bundle locked until the deck holds something (YGO-54) comes only once that's met.
+     *
      * @param extraDeck how many Extra Deck cards the player holds
+     * @param held      what the player holds, for bundles' locks
      */
     private GauntletBundles.Resolved chooseBundle(Row g, Player me, int pickNumber, List<CardKind> remaining,
-                                                  Map<Long, Integer> limits, Map<Long, Integer> picked, Integer group, int extraDeck) {
+                                                  Map<Long, Integer> limits, Map<Long, Integer> picked, Integer group, int extraDeck,
+                                                  Unlocks.Held held) {
         Set<String> taken = new java.util.HashSet<>(jdbc.sql("select distinct chosen_bundle from gauntlet_offer where player_id = :p and chosen_bundle is not null")
                 .param("p", me.id).query(String.class).list());
         List<GauntletBundles.Resolved> fitting = new ArrayList<>();
@@ -551,12 +583,13 @@ public class GauntletService {
         for (GauntletBundles.Resolved b : bundles.all()) {
             if (b.starter() || taken.contains(b.name()) || b.latestRelease().isAfter(g.format.tcgCutoff())) continue;
             if (b.passcodes().stream().anyMatch(undraftable::contains)) continue;
+            if (b.lockedUntil() != null && Unlocks.reason(b.lockedUntil(), held) == null) continue;
             if (group != null && OfferGenerator.group(bundleRatings.tier(b.set(), b.name(), b.passcodes())) != group) continue;
             List<Integer> keep = OfferGenerator.trim(b.cardIds(), limits, DEFAULT_MAX_COPIES, picked);
             if (keep.isEmpty()) continue;
             GauntletBundles.Resolved trimmed = keep.size() == b.cardIds().size() ? b : new GauntletBundles.Resolved(b.set(), b.name(), b.why(),
                     keep.stream().map(b.cardIds()::get).toList(), keep.stream().map(b.kinds()::get).toList(), b.latestRelease(), b.family(),
-                    keep.stream().map(b.passcodes()::get).toList(), false, null);
+                    keep.stream().map(b.passcodes()::get).toList(), false, null, b.lockedUntil());
             if (trimmed.mainKinds().isEmpty() || extraDeck + trimmed.extraDeckCount() > OfferGenerator.EXTRA_DECK_MAX) continue;
             if (OfferGenerator.bundleFits(remaining, trimmed.mainKinds())) fitting.add(trimmed);
         }
@@ -602,7 +635,8 @@ public class GauntletService {
             return new PackageOption(o.name(), o.strategy(), o.why(), list, tiers,
                     starterTier(o.name(), average(list.stream().map(c -> ratings.tier(c.passcode())).toList())), extraDeck);
         }).toList();
-        return Optional.of(new OfferView(1, g.settings.deckSize(), null, List.of(), Map.of(), Map.of(), Map.of(), views, null));
+        return Optional.of(new OfferView(1, g.settings.deckSize(), null, List.of(), Map.of(), Map.of(), Map.of(), views, null,
+                Map.of(), Map.of(), List.of()));
     }
 
     /** A starter bundle's tier: its rating once it's been rated (YGO-51), else its cards' average. */
@@ -690,7 +724,7 @@ public class GauntletService {
     }
 
     /** Offered cards with their text and, against the cards drafted before it, why each fits (always shown). */
-    private OfferView offerView(Row g, int pickNumber, CardKind kind, List<Long> cardIds, List<Long> drafted,
+    private OfferView offerView(Row g, long playerId, int pickNumber, CardKind kind, List<Long> cardIds, List<Long> drafted,
                                 String bundleName, List<Long> bundleCards) {
         List<Long> all = new ArrayList<>(cardIds);
         if (bundleCards != null) bundleCards.stream().filter(id -> !all.contains(id)).distinct().forEach(all::add);
@@ -708,10 +742,24 @@ public class GauntletService {
                 if (!c.isEmpty()) chips.put(id, c);
             }
         }
+        // Unlock rules (YGO-54): what's unlocked for this player now, and what each option would unlock.
+        List<RuleCard> rules = ruleCards(g);
+        Unlocks.Held held = held(rules.isEmpty() ? List.of() : heldRows(playerId), Integer.MAX_VALUE);
+        Map<Long, Unlocked> unlocked = unlocked(rules, held);
+        List<GauntletBundles.Resolved> lockedBundles = lockedBundles(g);
         Map<Long, Integer> tiers = new LinkedHashMap<>();
         for (long id : all) {
-            Integer t = ratings.tier(cards.get(id).passcode());
+            Integer t = unlocked.containsKey(id) ? unlocked.get(id).tier() : ratings.tier(cards.get(id).passcode());
             if (t != null) tiers.put(id, t);
+        }
+        Map<Long, String> unlockedBy = new LinkedHashMap<>();
+        Map<Long, List<String>> unlocks = new LinkedHashMap<>();
+        for (long id : cardIds) {
+            if (unlocked.containsKey(id)) unlockedBy.put(id, unlocked.get(id).reason());
+            Unlocks.Held after = held.copy().add(cards.get(id).name(), isMainMonster(cards.get(id)));
+            List<String> u = new ArrayList<>(wouldUnlock(rules, unlocked, after, cards.get(id).name()));
+            u.addAll(wouldUnlockBundles(lockedBundles, held, after, null));
+            if (!u.isEmpty()) unlocks.put(id, u);
         }
         BundleOption bundle = null;
         if (bundleName != null && bundleCards != null) {
@@ -721,13 +769,159 @@ public class GauntletService {
             GauntletBundles.Resolved def = bundles.byName(bundleName);
             Map<Long, Integer> bundleTiers = new LinkedHashMap<>();
             bundleCards.forEach(id -> { if (tiers.containsKey(id)) bundleTiers.put(id, tiers.get(id)); });
+            Unlocks.Held withBundle = held.copy().bundle(bundleName);
+            bundleCards.forEach(id -> withBundle.add(cards.get(id).name(), isMainMonster(cards.get(id))));
+            List<String> bundleUnlocks = new ArrayList<>(wouldUnlock(rules, unlocked, withBundle, null));
+            bundleUnlocks.addAll(wouldUnlockBundles(lockedBundles, held, withBundle, bundleName));
             bundle = new BundleOption(bundleName, def == null ? "" : def.why(), list, bundleTiers,
-                    bundleTier(bundleName, bundleCards.stream().map(id -> cards.get(id).passcode()).toList()), list.size(), extraDeck);
+                    bundleTier(bundleName, bundleCards.stream().map(id -> cards.get(id).passcode()).toList()), list.size(), extraDeck,
+                    bundleUnlocks, def == null || def.lockedUntil() == null ? null : Unlocks.reason(def.lockedUntil(), held));
         }
         Map<Long, Integer> cardTiers = new LinkedHashMap<>();
         cardIds.forEach(id -> { if (tiers.containsKey(id)) cardTiers.put(id, tiers.get(id)); });
         return new OfferView(pickNumber, g.settings.deckSize(), kind, cardIds.stream().map(cards::get).toList(), texts, chips, cardTiers,
-                null, bundle);
+                null, bundle, unlockedBy, unlocks, lockProgress(rules, unlocked, lockedBundles, held));
+    }
+
+    // ---- Unlock rules (YGO-54) ------------------------------------------------------------------
+
+    /** A card with an unlock rule, as it stands in a Gauntlet: its state before the rule, and its own tier. */
+    private record RuleCard(long cardId, String name, Unlocks.Rule rule, Unlocks.Start start, Integer rating) {}
+
+    /** A card unlocked for a player: its tier for them (null: unrated) and why, as players read it. */
+    private record Unlocked(Integer tier, String reason) {}
+
+    /** Something a player holds, for checking rules: a card at a pick number, and the bundle (or starter) it came in. */
+    private record HeldRow(int pickNumber, String name, boolean mainMonster, String bundle) {}
+
+    /**
+     * The rules that can apply in this Gauntlet: their cards released by the cutoff, Main Deck ones
+     * (they're the ones offered loose), not undraftable. A card is locked if marked so, else only in
+     * bundles if a bundle marks it and bundles or starters are on, else offered at its tier.
+     */
+    private List<RuleCard> ruleCards(Row g) {
+        Map<String, Unlocks.Rule> rules = unlockRules.all();
+        if (rules.isEmpty()) return List.of();
+        Set<Long> locked = ratings.locked(), undraftable = ratings.undraftable();
+        Set<Long> exclusive = g.settings.packages() || g.settings.bundles() ? bundles.exclusive() : Set.of();
+        List<RuleCard> out = new ArrayList<>();
+        jdbc.sql("select id, name, passcodes[1] from card where name in (:n) and tcg_date <= :c and frame_type in " + frames(null))
+                .param("n", rules.keySet()).param("c", g.format.tcgCutoff())
+                .query((rs, n) -> {
+                    long id = rs.getLong(1), passcode = rs.getLong(3);
+                    if (undraftable.contains(passcode)) return null;
+                    Unlocks.Start start = locked.contains(passcode) ? Unlocks.Start.LOCKED
+                            : exclusive.contains(id) ? Unlocks.Start.BUNDLES_ONLY : Unlocks.Start.TIER;
+                    return new RuleCard(id, rs.getString(2), rules.get(rs.getString(2)), start, ratings.tier(passcode));
+                })
+                .list().stream().filter(java.util.Objects::nonNull).forEach(out::add);
+        return out;
+    }
+
+    /** Everything a player holds: picks (with the bundle or starter they came in) and Extra Deck cards. */
+    private List<HeldRow> heldRows(long playerId) {
+        return jdbc.sql("""
+                        select o.pick_number, c.name, c.frame_type, coalesce(o.chosen_bundle, o.package_name)
+                        from gauntlet_offer o join card c on c.id = o.chosen_card_id where o.player_id = :p
+                        union all
+                        select e.pick_number, c.name, c.frame_type, e.bundle_name
+                        from gauntlet_extra_card e join card c on c.id = e.card_id where e.player_id = :p""")
+                .param("p", playerId)
+                .query((rs, n) -> new HeldRow(rs.getInt(1), rs.getString(2), CardKind.ofFrame(rs.getString(3)) == CardKind.MONSTER, rs.getString(4)))
+                .list();
+    }
+
+    /** What a player held before pick {@code beforePick} (everything, for {@link Integer#MAX_VALUE}). */
+    private static Unlocks.Held held(List<HeldRow> rows, int beforePick) {
+        Unlocks.Held held = new Unlocks.Held();
+        for (HeldRow r : rows) {
+            if (r.pickNumber() >= beforePick) continue;
+            held.add(r.name(), r.mainMonster());
+            held.bundle(r.bundle());
+        }
+        return held;
+    }
+
+    /** The card as unlocked by what's held, or null when its rule isn't met or changes nothing. */
+    private static Unlocked unlocked(RuleCard rc, Unlocks.Held held) {
+        String reason = Unlocks.reason(rc.rule(), held);
+        if (reason == null) return null;
+        Unlocks.Effect effect = Unlocks.effect(rc.start(), rc.rating(), rc.rule().tier());
+        return effect == null ? null : new Unlocked(effect.tier(), reason);
+    }
+
+    private static Map<Long, Unlocked> unlocked(List<RuleCard> rules, Unlocks.Held held) {
+        Map<Long, Unlocked> out = new HashMap<>();
+        for (RuleCard rc : rules) {
+            Unlocked u = unlocked(rc, held);
+            if (u != null) out.put(rc.cardId(), u);
+        }
+        return out;
+    }
+
+    /** Names of the cards that holding {@code after} would newly unlock (not {@code self}, the card being taken). */
+    private static List<String> wouldUnlock(List<RuleCard> rules, Map<Long, Unlocked> now, Unlocks.Held after, String self) {
+        return rules.stream().filter(rc -> !now.containsKey(rc.cardId()) && !rc.name().equals(self) && unlocked(rc, after) != null)
+                .map(RuleCard::name).distinct().sorted().toList();
+    }
+
+    /**
+     * Archetype rules still to meet once the player has a monster of the archetype (Theo: shown only
+     * then), grouped by archetype and count: "1 more Gladiator Beast unlocks 9 support cards".
+     */
+    private static List<LockProgress> lockProgress(List<RuleCard> rules, Map<Long, Unlocked> now, List<GauntletBundles.Resolved> lockedBundles,
+                                                   Unlocks.Held held) {
+        Map<List<Object>, List<String>> waiting = new LinkedHashMap<>();
+        for (GauntletBundles.Resolved b : lockedBundles) {
+            Unlocks.Condition c = b.lockedUntil();
+            if (c.archetype() == null || held.took(b.name()) || Unlocks.reason(c, held) != null) continue;
+            int have = held.archetype(c.archetype());
+            if (have >= 1) waiting.computeIfAbsent(List.of(c.archetype(), have, c.atLeast()), k -> new ArrayList<>()).add("the " + b.name() + " bundle");
+        }
+        for (RuleCard rc : rules) {
+            Unlocks.Rule r = rc.rule();
+            if (r.archetype() == null || now.containsKey(rc.cardId())) continue;
+            if (Unlocks.effect(rc.start(), rc.rating(), r.tier()) == null) continue;
+            int have = held.archetype(r.archetype());
+            if (have < 1) continue;
+            waiting.computeIfAbsent(List.of(r.archetype(), have, r.atLeast()), k -> new ArrayList<>()).add(rc.name());
+        }
+        return waiting.entrySet().stream()
+                .map(e -> new LockProgress((String) e.getKey().get(0), (int) e.getKey().get(1), (int) e.getKey().get(2),
+                        e.getValue().stream().distinct().sorted().toList()))
+                .sorted(java.util.Comparator.comparing(LockProgress::archetype).thenComparingInt(LockProgress::need))
+                .toList();
+    }
+
+    /** Mid-draft bundles locked until the deck holds something (YGO-54), released by the cutoff. */
+    private List<GauntletBundles.Resolved> lockedBundles(Row g) {
+        if (!g.settings.bundles()) return List.of();
+        return bundles.all().stream()
+                .filter(b -> b.lockedUntil() != null && !b.starter() && !b.latestRelease().isAfter(g.format.tcgCutoff())).toList();
+    }
+
+    /** Locked bundles that holding {@code after} would newly unlock, as "the X bundle" (not {@code self}, the bundle being taken). */
+    private static List<String> wouldUnlockBundles(List<GauntletBundles.Resolved> locked, Unlocks.Held now, Unlocks.Held after, String self) {
+        return locked.stream()
+                .filter(b -> !b.name().equals(self) && !now.took(b.name())
+                        && Unlocks.reason(b.lockedUntil(), now) == null && Unlocks.reason(b.lockedUntil(), after) != null)
+                .map(b -> "the " + b.name() + " bundle").sorted().toList();
+    }
+
+    /** The pool's tiers with this player's unlocked cards at their unlocked tier (absent: unrated). */
+    private static Map<Long, Integer> withUnlocked(Map<Long, Integer> tiers, Map<Long, Unlocked> unlocked) {
+        Map<Long, Integer> out = new HashMap<>(tiers);
+        unlocked.forEach((id, u) -> {
+            if (u.tier() == null) out.remove(id);
+            else out.put(id, u.tier());
+        });
+        return out;
+    }
+
+    /** A Main Deck monster, from its catalog type ("Effect Monster" yes; "Fusion Monster", "XYZ Monster" no). */
+    private static boolean isMainMonster(CatalogCard c) {
+        String t = c.cardType() == null ? "" : c.cardType();
+        return t.contains("Monster") && !t.matches(".*(Fusion|Synchro|XYZ|Xyz|Link|Token).*");
     }
 
     // ---- The format -----------------------------------------------------------------------------
@@ -751,6 +945,13 @@ public class GauntletService {
     /** Catalog ids of the cards marked undraftable on the rating page: never offered (YGO-51). */
     private Set<Long> undraftableIds() {
         Set<Long> passcodes = ratings.undraftable();
+        if (passcodes.isEmpty()) return Set.of();
+        return new java.util.HashSet<>(jdbc.sql("select id from card where passcodes[1] in (:p)").param("p", passcodes).query(Long.class).list());
+    }
+
+    /** Catalog ids of the locked cards (YGO-54): not offered on their own until unlocked. */
+    private Set<Long> lockedIds() {
+        Set<Long> passcodes = ratings.locked();
         if (passcodes.isEmpty()) return Set.of();
         return new java.util.HashSet<>(jdbc.sql("select id from card where passcodes[1] in (:p)").param("p", passcodes).query(Long.class).list());
     }

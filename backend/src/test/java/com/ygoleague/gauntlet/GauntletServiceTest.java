@@ -43,7 +43,8 @@ import org.springframework.web.server.ResponseStatusException;
         "app.banlists.import-on-startup=false",
         "app.draft.timer.enabled=false",
         "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml",
-        "app.gauntlet.bundles=classpath*:fixtures/gauntlet-bundles/*.yaml"})
+        "app.gauntlet.bundles=classpath*:fixtures/gauntlet-bundles/*.yaml",
+        "app.gauntlet.unlocks=classpath*:fixtures/gauntlet-unlocks/*.yaml"})
 @Import(PostgresTestConfig.class)
 class GauntletServiceTest {
 
@@ -65,7 +66,7 @@ class GauntletServiceTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate gauntlet_card_undraftable");
+        jdbc.execute("truncate gauntlet_card_undraftable, gauntlet_card_locked");
         cardRatings.reload();
         jdbc.execute("truncate gauntlet_offer, gauntlet_player, gauntlet, ban_list_entry, ban_list_revision, ban_list, "
                 + "card_print, card_text_version, card, card_set, catalog_sync, season_rules, season_player, season, "
@@ -531,6 +532,126 @@ class GauntletServiceTest {
         } finally {
             jdbc.execute("truncate gauntlet_card_undraftable");
             cardRatings.reload();
+        }
+    }
+
+    // ---- unlock rules (YGO-54): the fixture rules unlock Sangan and Thousand Knives with Dark Magician ----
+
+    @Test
+    void aLockedCardComesOnlyOnceItsRuleIsMetAndAtMostOneUnlockedCardPerOffer() {
+        // Every offer is a top one (tiers 4-6). Top cards in this pool: Sangan (5) and Pot of Greed (6), and
+        // Thousand Knives (1) once Dark Magician moves it to 6. The group is short, so all its cards are offered.
+        card("Thousand Knives", 63391643L, "spell", "2002-06-01", "If you control \"Dark Magician\": destroy 1 monster.");
+        cardRatings.markLocked("tcg-2008-03", 26202165L, true, alice);
+        var mix = new GauntletSettings.TierMix(0, 0, 0, 100, 0);
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null, null, null, null, null, null, mix));
+        long sangan = cardIds.get("Sangan"), knives = cardIds.get("Thousand Knives"), dm = cardIds.get("Dark Magician");
+
+        OfferView first = gauntlets.offer(id, alice).orElseThrow();
+        assertTrue(first.cards().stream().anyMatch(c -> c.name().equals("Pot of Greed")), "the top card is offered");
+        assertFalse(first.cards().stream().anyMatch(c -> c.cardId() == sangan), "Sangan is locked");
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1", dm, cardIds.get("Monster 1"), knives);
+        OfferView withDm = gauntlets.offer(id, alice).orElseThrow();
+        assertEquals(List.of("Sangan", "Thousand Knives"), withDm.unlocks().get(dm), "what taking it would unlock");
+        assertEquals(1, withDm.tiers().get(knives), "still filler");
+
+        OfferView next = gauntlets.pick(id, 1, dm, alice).orElseThrow();
+        List<Long> unlocked = next.cards().stream().map(CatalogCard::cardId).filter(c -> c == sangan || c == knives).toList();
+        assertEquals(1, unlocked.size(), "exactly one unlocked card: " + next.cards());
+        long card = unlocked.getFirst();
+        assertEquals("Dark Magician", next.unlockedBy().get(card));
+        assertEquals(card == sangan ? 5 : 6, next.tiers().get(card), "at its unlocked tier");
+        assertTrue(next.cards().stream().anyMatch(c -> c.name().equals("Pot of Greed")));
+    }
+
+    @Test
+    void aPickCountsAtItsTierWhenTakenAndTheDeckIsRescoredAtTheEnd() {
+        card("Thousand Knives", 63391643L, "spell", "2002-06-01", "If you control \"Dark Magician\": destroy 1 monster.");
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null));
+        long knives = cardIds.get("Thousand Knives"), dm = cardIds.get("Dark Magician");
+        gauntlets.offer(id, alice).orElseThrow();
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1", knives, cardIds.get("Monster 1"), dm);
+        OfferView first = gauntlets.offer(id, alice).orElseThrow();
+        assertEquals(List.of("Thousand Knives"), first.unlocks().get(dm), "Sangan isn't locked, so its rule changes nothing");
+        assertNull(first.unlocks().get(knives));
+        gauntlets.pick(id, 1, knives, alice);
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 2", dm, cardIds.get("Monster 1"), knives);
+        OfferView third = gauntlets.pick(id, 2, dm, alice).orElseThrow();
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 3", knives, cardIds.get("Monster 1"), cardIds.get("Spell 1"));
+        third = gauntlets.offer(id, alice).orElseThrow();
+        assertEquals(6, third.tiers().get(knives), "unlocked: tier 6 from now on");
+        assertEquals("Dark Magician", third.unlockedBy().get(knives));
+
+        String me = gauntlets.view(id, alice).you().playerId();
+        var during = gauntlets.deck(id, me, alice).picks().getFirst();
+        assertEquals(1, during.tier(), "taken before Dark Magician: filler while drafting");
+        assertNull(during.unlockedBy());
+        gauntlets.end(id, alice);
+        var after = gauntlets.deck(id, me, alice);
+        assertEquals(6, after.picks().getFirst().tier(), "rescored from the whole deck at the end");
+        assertEquals("Dark Magician", after.picks().getFirst().unlockedBy());
+    }
+
+    @Test
+    void lockedArchetypeCardsShowOnceThePlayerHasOneOfItsMonsters() {
+        // The fixture: Pot of Greed unlocks with 2 monsters named "Monster ...".
+        cardRatings.markLocked("tcg-2008-03", 55144522L, true, alice);
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null));
+        gauntlets.offer(id, alice).orElseThrow();
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1",
+                cardIds.get("Monster 1"), cardIds.get("Monster 2"), cardIds.get("Spell 1"));
+        OfferView first = gauntlets.offer(id, alice).orElseThrow();
+        assertTrue(first.locks().isEmpty(), "nothing shown before the player has one");
+        OfferView next = gauntlets.pick(id, 1, cardIds.get("Monster 1"), alice).orElseThrow();
+        assertEquals(List.of(new GauntletService.LockProgress("Monster", 1, 2, List.of("Pot of Greed"))), next.locks());
+    }
+
+    @Test
+    void aLockedBundleComesOnlyOnceTheDeckHoldsWhatItNeeds() {
+        // The fixture's "Locked pair" waits for Dark Magician.
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String id = create(alice, SMALL_WITH_BUNDLES);
+            Optional<OfferView> offer = gauntlets.offer(id, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                assertTrue(o.bundle() == null || !o.bundle().name().equals("Locked pair"), "not before Dark Magician");
+                long take = o.cards().stream().map(CatalogCard::cardId).filter(c -> c != cardIds.get("Dark Magician")).findFirst()
+                        .orElse(o.cards().getFirst().cardId());
+                offer = gauntlets.pick(id, o.pickNumber(), take, alice);
+            }
+        }
+        boolean seen = false;
+        for (int attempt = 0; attempt < 8 && !seen; attempt++) {
+            String id = create(alice, SMALL_WITH_BUNDLES);
+            gauntlets.offer(id, alice).orElseThrow();
+            long dm = cardIds.get("Dark Magician");
+            jdbc.update("update gauntlet_offer set card_ids = array[?, ?]::bigint[] where pick_number = 1 and player_id = "
+                    + "(select max(id) from gauntlet_player)", dm, cardIds.get("Monster 1"));
+            OfferView first = gauntlets.offer(id, alice).orElseThrow();
+            assertTrue(first.unlocks().get(dm).contains("the Locked pair bundle"), "taking it would unlock the bundle");
+            Optional<OfferView> offer = gauntlets.pick(id, 1, dm, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                if (o.bundle() != null && o.bundle().name().equals("Locked pair")) {
+                    assertEquals("Dark Magician", o.bundle().unlockedBy());
+                    seen = true;
+                    break;
+                }
+                offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+            }
+        }
+        assertTrue(seen, "with Dark Magician, the locked bundle comes");
+    }
+
+    @Test
+    void withoutRulesForItsCardsADraftIsUnchanged() {
+        // No locks and no Thousand Knives in the catalog: the fixture rules change nothing, and offers carry no unlock data.
+        String id = create(alice, SMALL);
+        Optional<OfferView> offer = gauntlets.offer(id, alice);
+        while (offer.isPresent()) {
+            assertTrue(offer.get().unlockedBy().isEmpty());
+            assertTrue(offer.get().locks().isEmpty());
+            offer = gauntlets.pick(id, offer.get().pickNumber(), offer.get().cards().getFirst().cardId(), alice);
         }
     }
 

@@ -1265,6 +1265,12 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .syn-chip.syn-type, .syn-chip.syn-attribute, .syn-chip.syn-archetype { border-color: var(--border); background: var(--surface-2); color: var(--text-2); }
 .syn-detail { display: block; }
 .syn-detail + .syn-detail { margin-top: 0.3rem; }
+/* Unlock rules (YGO-54): what unlocked a card, what taking one would unlock, and locks waiting on an archetype. */
+.syn-chip.unlock-chip { border-color: var(--good-line); background: var(--good-wash); color: var(--good); }
+.syn-chip.unlock-next { border-style: dashed; }
+.unlock-progress { list-style: none; margin: 0.4rem 0 0; padding: 0; color: var(--text-2); }
+.unlock-progress li { display: flex; align-items: center; gap: 0.3rem; }
+.unlock-mark { color: var(--good); font-size: 0.7rem; flex: none; }
 .download-line { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; }
 .download-line .button { margin: 0; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
@@ -1449,4 +1455,23 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .undraftable-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
 .undraftable-button.on { border-color: var(--bad-line); background: var(--bad-wash); color: var(--bad); }
 .undraftable-button kbd { margin-left: 0.35rem; }
+.lock-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
+.lock-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }
+.lock-button kbd { margin-left: 0.35rem; }
 .card-search-results button.link:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Bundle workshop: unlock rules (YGO-54). */
+.workshop-list-head { margin: 0.75rem 0 0.25rem; font-size: 0.85rem; display: flex; align-items: center; gap: 0.35rem; }
+.unlock-editor .unlock-label { margin-top: 0.25rem; color: var(--text-2); }
+.unlock-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.unlock-row > .muted:first-child { width: 4.5rem; flex: none; }
+.unlock-row .card-search { flex: 1 1 12rem; min-width: 0; }
+.chip-removable { display: inline-flex; align-items: center; gap: 0.15rem; padding: 0 0 0 0.5rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-2); font-size: 0.85rem; }
+.chip-removable .ghost.sm { padding: 0 0.4rem; }
+.unlock-count { width: 3.5rem; }
+.unlock-archetype { flex: 1 1 10rem; min-width: 0; }
+.workshop-aside { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unlock-editor .workshop-bundle-head { flex-wrap: wrap; }
+.unlock-editor select { max-width: 100%; }
+.bundle-lock { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }

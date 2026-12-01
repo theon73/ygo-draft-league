@@ -174,6 +174,7 @@ export default function RatingsPage() {
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(true);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [onlyUndraftable, setOnlyUndraftable] = useState(false);
+  const [onlyLocked, setOnlyLocked] = useState(false);
   // Undraftable cards are decided: out of the queue by default (unless you ask for only them).
   const [hideUndraftable, setHideUndraftable] = useState(true);
   const [search, setSearch] = useState("");
@@ -185,8 +186,8 @@ export default function RatingsPage() {
     nameOf: (c) => c.name,
     matches: (c) => (kinds.length === 0 || kinds.includes(c.kind)) && (tiers.length === 0 || tiers.includes(String(c.tier)))
       && (!onlyUnreviewed || !c.reviewed) && (!onlyFlagged || c.flagged) && (onlyUndraftable ? c.undraftable : !hideUndraftable || !c.undraftable)
-      && (!q || c.name.toLowerCase().includes(q)),
-    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, hideUndraftable, q]),
+      && (!onlyLocked || c.locked) && (!q || c.name.toLowerCase().includes(q)),
+    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, hideUndraftable, onlyLocked, q]),
     save: (c, tier) => apiPut<RatedCard>(`${base}/cards/${c.passcode}`, { tier }),
     remove: (c) => apiDelete(`${base}/cards/${c.passcode}`),
     cleared: (c) => ({ ...c, tier: c.fileTier, reviewed: c.fileReviewed, ratedBy: null, ratedAt: null }),
@@ -202,9 +203,11 @@ export default function RatingsPage() {
         const of = all.filter((c) => c.kind === k);
         return { kind: k, total: of.length, reviewed: of.filter((c) => c.reviewed).length, tiers: of.map((c) => c.tier) };
       }).filter((s) => s.total > 0),
-      unexported: all.filter((c) => c.ratedBy !== null || c.flagged !== c.fileFlagged || c.undraftable !== c.fileUndraftable).length,
+      unexported: all.filter((c) => c.ratedBy !== null || c.flagged !== c.fileFlagged || c.undraftable !== c.fileUndraftable
+        || c.locked !== c.fileLocked).length,
       flagged: all.filter((c) => c.flagged).length,
       undraftable: all.filter((c) => c.undraftable).length,
+      locked: all.filter((c) => c.locked).length,
     };
   }, [r.byKey]);
 
@@ -234,13 +237,26 @@ export default function RatingsPage() {
         toast(`Couldn't change ${c.name}: ${e.message}`, "bad");
       });
   };
+  // Locked (YGO-54): not offered on its own until an unlock rule (made in the bundle workshop) is met.
+  const toggleLocked = () => {
+    const c = r.current;
+    if (!c) return;
+    r.put({ ...c, locked: !c.locked });
+    apiPut<RatedCard>(`${base}/cards/${c.passcode}/locked`, { locked: !c.locked })
+      .then(r.put)
+      .catch((e: Error) => {
+        r.put(c);
+        toast(`Couldn't change ${c.name}: ${e.message}`, "bad");
+      });
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if (e.metaKey || e.ctrlKey || e.altKey || (key !== "f" && key !== "u")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || (key !== "f" && key !== "u" && key !== "l")) return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select")) return;
       e.preventDefault();
       if (key === "f") toggleFlag();
+      else if (key === "l") toggleLocked();
       else toggleUndraftable();
     };
     window.addEventListener("keydown", onKey);
@@ -257,7 +273,7 @@ export default function RatingsPage() {
   return (
     <RatingFrame title="Card ratings" set={set} exportUrl={`/api${base}/export.csv`} unexported={stats.unexported}
                  exportPath={`backend/src/main/resources/gauntlet/ratings/${set}.csv`}
-                 keysExtra={<> <kbd>F</kbd> flags the card for a package and <kbd>U</kbd> marks it undraftable (it stays on screen).</>}
+                 keysExtra={<> <kbd>F</kbd> flags the card for a package, <kbd>U</kbd> marks it undraftable and <kbd>L</kbd> locks it (it stays on screen).</>}
                  tiles={<>
                    {stats.byKind.map((s) => (
                      <StatTile key={s.kind} label={s.kind} value={`${s.reviewed} / ${s.total}`} sub="reviewed">
@@ -269,6 +285,8 @@ export default function RatingsPage() {
                              tip="Cards you've flagged as probably belonging with other cards (a bundle or package), to work out later." />
                    <StatTile label="Undraftable" value={stats.undraftable} sub="never offered"
                              tip="Cards the Gauntlet never offers, on their own or in a bundle. Tick 'Only undraftable' below to see them all." />
+                   <StatTile label="Locked" value={stats.locked} sub="until unlocked"
+                             tip="Cards not offered on their own until the player meets the card's unlock rule (made in the bundle workshop's Unlocks tab). Bundles still offer them." />
                  </>}
                  filters={<>
                    <ChipGroup label="Kind" options={KINDS.map((k) => ({ value: k, label: k }))} selected={kinds} onChange={setKinds} />
@@ -279,6 +297,7 @@ export default function RatingsPage() {
                      <label><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> Only flagged for package</label>
                      <label><input type="checkbox" checked={hideUndraftable} disabled={onlyUndraftable} onChange={(e) => setHideUndraftable(e.target.checked)} /> Hide undraftable</label>
                      <label><input type="checkbox" checked={onlyUndraftable} onChange={(e) => setOnlyUndraftable(e.target.checked)} /> Only undraftable</label>
+                     <label><input type="checkbox" checked={onlyLocked} onChange={(e) => setOnlyLocked(e.target.checked)} /> Only locked</label>
                      <input type="search" placeholder="Card name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by card name" />
                    </div>
                  </>}>
@@ -295,6 +314,7 @@ export default function RatingsPage() {
               {current.ratedBy && <> · Rated {current.tier}{current.ratedBy !== user.displayName && ` by ${current.ratedBy}`}, not exported yet</>}
               {current.flagged !== current.fileFlagged && <> · Flag {current.flagged ? "added" : "removed"}, not exported yet</>}
               {current.undraftable !== current.fileUndraftable && <> · {current.undraftable ? "Marked" : "No longer"} undraftable, not exported yet</>}
+              {current.locked !== current.fileLocked && <> · {current.locked ? "Locked" : "No longer locked"}, not exported yet</>}
             </div>
             <TierButtons tier={current.tier} reviewed={current.reviewed} onRate={r.rate} />
             <div className="rate-nav">
@@ -307,6 +327,10 @@ export default function RatingsPage() {
                       title={lockedUndraftable(current) ? "It's in a bundle, so it can't be undraftable; take it out of its bundles first"
                         : "The Gauntlet never offers it, on its own or in a bundle"}>
                 {current.undraftable ? "⊘ Undraftable" : "⊘ Mark undraftable"} <kbd>U</kbd>
+              </button>
+              <button className={`sm lock-button${current.locked ? " on" : ""}`} aria-pressed={current.locked} onClick={toggleLocked}
+                      title="Not offered on its own until the player meets its unlock rule (bundle workshop, Unlocks tab); bundles still offer it">
+                {current.locked ? "Locked" : "Lock"} <kbd>L</kbd>
               </button>
               <button className="ghost sm" disabled={r.pos === 0} onClick={() => r.setPos(r.pos - 1)}>← Back</button>
               <button className="ghost sm" onClick={() => r.setPos(r.pos + 1)}>Skip →</button>

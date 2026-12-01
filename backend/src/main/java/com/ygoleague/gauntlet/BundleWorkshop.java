@@ -35,7 +35,8 @@ public class BundleWorkshop {
      * A card as the workshop shows it; {@code passcode} and the rest are null for a name the pool
      * doesn't have. {@code cardId} is its catalog id, for the card preview (null if the catalog lacks it).
      */
-    public record Card(String name, Long passcode, String kind, Integer tier, String line, String text, Long cardId, boolean undraftable) {}
+    public record Card(String name, Long passcode, String kind, Integer tier, String line, String text, Long cardId, boolean undraftable,
+                       boolean locked) {}
 
     /**
      * A bundle. {@code starter}: only offered as an opening choice, with its {@code strategy}.
@@ -44,14 +45,14 @@ public class BundleWorkshop {
      */
     public record BundleView(String name, String why, List<Card> cards, List<String> exclusive, BundleRatings.Rating rating,
                              boolean offered, List<String> problems, GauntletBundles.Source source, boolean inFile, boolean grouped,
-                             boolean starter, String strategy) {}
+                             boolean starter, String strategy, Unlocks.Condition lockedUntil) {}
 
     /**
      * A flagged card, with the bundles (starter ones too) that hold it; in none and not marked
      * undraftable, it's still to do.
      */
     public record FlaggedCard(long passcode, String name, String kind, int tier, String line, String text, List<String> bundles, Long cardId,
-                              boolean undraftable) {
+                              boolean undraftable, boolean locked) {
         public boolean todo() {
             return bundles.isEmpty() && !undraftable;
         }
@@ -63,14 +64,30 @@ public class BundleWorkshop {
      * Spells in the pool, which always are.
      */
     public record SetView(String set, String banList, List<BundleView> bundles, List<FlaggedCard> flagged, int unexported,
-                          List<String> strategies, List<String> exclusiveCards, List<String> alwaysExclusive) {}
+                          List<String> strategies, List<String> exclusiveCards, List<String> alwaysExclusive,
+                          List<RuleView> unlocks, List<Suggestion> suggestions, int unexportedUnlocks) {}
+
+    /**
+     * A card's unlock rule (YGO-54), with the card, its state before the rule ({@code start}: "Locked",
+     * "Only in bundles", "Tier 2"), and what's wrong with it now ({@code problems}: names that don't
+     * resolve, a tier that doesn't raise the card, ...; the draft skips what doesn't apply).
+     */
+    public record RuleView(Unlocks.Rule rule, Card card, String start, UnlockRules.Source source, boolean inFile, List<String> problems) {}
+
+    /** A suggested rule for a card whose text names another card or an archetype: accept (edit, save), or dismiss. */
+    public record Suggestion(Card card, Unlocks.Rule rule, String why) {}
 
     public record SetSummary(String name, int bundles, int flagged, int uncovered, int unexported) {}
 
     /** A bundle as the editor sends it; {@code starter} (with a {@code strategy}) makes it an opening choice. */
-    public record BundleDef(String name, String why, List<String> cards, List<String> exclusive, Boolean starter, String strategy) {
+    public record BundleDef(String name, String why, List<String> cards, List<String> exclusive, Boolean starter, String strategy,
+                            Unlocks.Condition lockedUntil) {
         public BundleDef(String name, String why, List<String> cards, List<String> exclusive) {
-            this(name, why, cards, exclusive, false, null);
+            this(name, why, cards, exclusive, false, null, null);
+        }
+
+        public BundleDef(String name, String why, List<String> cards, List<String> exclusive, Boolean starter, String strategy) {
+            this(name, why, cards, exclusive, starter, strategy, null);
         }
     }
 
@@ -82,12 +99,17 @@ public class BundleWorkshop {
     private final BundleRatings bundleRatings;
     private final CardRatings cardRatings;
     private final JdbcClient jdbc;
+    private final UnlockRules unlockRules;
+    private final SynergyIndexCache synergy;
 
-    BundleWorkshop(GauntletBundles bundles, BundleRatings bundleRatings, CardRatings cardRatings, JdbcClient jdbc) {
+    BundleWorkshop(GauntletBundles bundles, BundleRatings bundleRatings, CardRatings cardRatings, JdbcClient jdbc, UnlockRules unlockRules,
+                   SynergyIndexCache synergy) {
         this.bundles = bundles;
         this.bundleRatings = bundleRatings;
         this.cardRatings = cardRatings;
         this.jdbc = jdbc;
+        this.unlockRules = unlockRules;
+        this.synergy = synergy;
     }
 
     public List<SetSummary> sets() {
@@ -108,11 +130,18 @@ public class BundleWorkshop {
         }
         List<FlaggedCard> flagged = ctx.pool().values().stream().filter(CardRatings.RatedCard::flagged)
                 .map(c -> new FlaggedCard(c.passcode(), c.name(), c.kind(), c.tier(), c.line(), c.text(),
-                        holding.getOrDefault(c.name(), List.of()), ctx.ids().get(c.passcode()), c.undraftable()))
+                        holding.getOrDefault(c.name(), List.of()), ctx.ids().get(c.passcode()), c.undraftable(), c.locked()))
                 .toList();
         List<String> strategies = all.stream().map(BundleView::strategy).filter(Objects::nonNull).distinct().sorted().toList();
         List<String> exclusiveCards = all.stream().flatMap(b -> b.exclusive().stream()).distinct().sorted().toList();
-        return new SetView(set, ctx.limits().banList(), all, flagged, bundles.unexported(set), strategies, exclusiveCards, rituals(ctx.pool().keySet()));
+        List<String> always = rituals(ctx.pool().keySet());
+        Set<String> onlyInBundles = new java.util.HashSet<>(exclusiveCards);
+        onlyInBundles.addAll(always);
+        Set<String> bundleNames = all.stream().map(BundleView::name).collect(Collectors.toSet());
+        List<RuleView> unlocks = unlockRules.rules(set).stream()
+                .map(sr -> ruleView(set, sr, ctx, onlyInBundles, bundleNames)).toList();
+        return new SetView(set, ctx.limits().banList(), all, flagged, bundles.unexported(set), strategies, exclusiveCards, always,
+                unlocks, suggestions(set, ctx, onlyInBundles), unlockRules.unexported(set));
     }
 
     /** Cards in the set's pool whose name contains {@code q}: names starting with it first, then alphabetical; at most 20. */
@@ -138,11 +167,14 @@ public class BundleWorkshop {
         List<String> exclusive = cards.stream().filter(marked::contains).distinct().toList();
         boolean starter = Boolean.TRUE.equals(def.starter());
         GauntletBundles.Family family = new GauntletBundles.Family(name, def.why(), exclusive,
-                List.of(new GauntletBundles.Variant(name, null, cards, List.of())), true, starter, starter ? def.strategy() : null);
+                List.of(new GauntletBundles.Variant(name, null, cards, List.of())), true, starter, starter ? def.strategy() : null,
+                def.lockedUntil());
         String previous = req.previous() == null || req.previous().isBlank() ? null : req.previous();
         Map<String, CardRatings.RatedCard> pool = pool(set);
         List<String> problems = new ArrayList<>(family.problems(n -> pool.containsKey(n) && EXTRA_DECK.equals(pool.get(n).kind())));
         cards.stream().distinct().filter(n -> !pool.containsKey(n)).forEach(n -> problems.add("'" + n + "' isn't in the " + set + " pool"));
+        problems.addAll(lockProblems(family.lockedUntil(), pool, bundles.definitions().stream().filter(d -> d.set().equals(set))
+                .map(GauntletBundles.Definition::name).filter(n -> !n.equals(previous)).collect(Collectors.toSet())));
         cards.stream().distinct().filter(n -> pool.containsKey(n) && pool.get(n).undraftable())
                 .forEach(n -> problems.add(n + " is marked undraftable; clear that on the card rating page first"));
         if (!problems.isEmpty()) throw bad(String.join("; ", problems));
@@ -150,9 +182,26 @@ public class BundleWorkshop {
         boolean taken = bundles.definitions().stream().anyMatch(d -> d.name().equals(name) && !name.equals(previous));
         if (taken) throw new ResponseStatusException(HttpStatus.CONFLICT, "There's already a bundle called " + name);
         bundles.save(set, previous, family, user.userId());
-        if (previous != null) bundleRatings.rename(set, previous, name);
+        if (previous != null) {
+            bundleRatings.rename(set, previous, name);
+            unlockRules.renameBundle(set, previous, name, user.userId());
+            renameInLocks(set, previous, name, user);
+        }
         return bundles.families(set).stream().filter(sf -> sf.family().name().equals(name)).findFirst()
                 .map(sf -> bundleViews(set, sf, ctx(set)).getFirst()).orElseThrow();
+    }
+
+    /** Other bundles locked until this one is taken follow its rename. */
+    private void renameInLocks(String set, String from, String to, CurrentUser user) {
+        for (GauntletBundles.SetFamily sf : bundles.families(set)) {
+            GauntletBundles.Family f = sf.family();
+            Unlocks.Condition l = f.lockedUntil();
+            if (l == null || !l.bundles().contains(from) || !f.single()) continue;
+            Unlocks.Condition renamed = new Unlocks.Condition(l.cards(), l.bundles().stream().map(b -> b.equals(from) ? to : b).toList(),
+                    l.archetype(), l.atLeast());
+            bundles.save(set, f.name(), new GauntletBundles.Family(f.name(), f.why(), f.exclusive(), f.variants(), true, f.starter(), f.strategy(),
+                    renamed), user.userId());
+        }
     }
 
     /**
@@ -168,7 +217,8 @@ public class BundleWorkshop {
             ex.remove(card);
             if (exclusive) ex.add(card);
             if (ex.equals(f.exclusive())) continue;
-            bundles.save(set, f.name(), new GauntletBundles.Family(f.name(), f.why(), ex, f.variants(), true, f.starter(), f.strategy()), user.userId());
+            bundles.save(set, f.name(), new GauntletBundles.Family(f.name(), f.why(), ex, f.variants(), true, f.starter(), f.strategy(),
+                    f.lockedUntil()), user.userId());
         }
     }
 
@@ -221,6 +271,119 @@ public class BundleWorkshop {
         return bundles.export(set);
     }
 
+    // ---- Unlock rules (YGO-54) ------------------------------------------------------------------
+
+    /** Saves a card's unlock rule (one per card), after checking it against the pool and bundles. */
+    public RuleView saveRule(String set, Unlocks.Rule rule, CurrentUser user) {
+        if (rule == null) throw bad("Send the rule");
+        Ctx ctx = ctx(set);
+        Set<String> onlyInBundles = onlyInBundles(set, ctx);
+        Set<String> bundleNames = bundles.definitions().stream().filter(d -> d.set().equals(set)).map(GauntletBundles.Definition::name)
+                .collect(Collectors.toSet());
+        List<String> problems = ruleProblems(rule, ctx, onlyInBundles, bundleNames);
+        if (!problems.isEmpty()) throw bad(String.join("; ", problems));
+        unlockRules.save(set, rule, user.userId());
+        return unlockRules.rules(set).stream().filter(sr -> sr.rule().card().equals(rule.card())).findFirst()
+                .map(sr -> ruleView(set, sr, ctx, onlyInBundles, bundleNames)).orElseThrow();
+    }
+
+    public void deleteRule(String set, String card, CurrentUser user) {
+        pool(set);
+        unlockRules.delete(set, card, user.userId());
+    }
+
+    public void revertRule(String set, String card) {
+        unlockRules.revert(set, card);
+    }
+
+    public void dismiss(String set, String card, boolean dismissed, CurrentUser user) {
+        if (!pool(set).containsKey(card)) throw bad(card + " isn't in the " + set + " pool");
+        unlockRules.dismiss(set, card, dismissed, user.userId());
+    }
+
+    public String exportRules(String set) {
+        pool(set);
+        return unlockRules.export(set);
+    }
+
+    /** Cards that are only offered in bundles: any bundle marks them, or they're rituals and Extra Deck monsters. */
+    private Set<String> onlyInBundles(String set, Ctx ctx) {
+        Set<String> out = new java.util.HashSet<>(globalExclusive(set));
+        out.addAll(rituals(ctx.pool().keySet()));
+        return out;
+    }
+
+    private RuleView ruleView(String set, UnlockRules.SetRule sr, Ctx ctx, Set<String> onlyInBundles, Set<String> bundleNames) {
+        Unlocks.Rule r = sr.rule();
+        CardRatings.RatedCard c = ctx.pool().get(r.card());
+        Card card = c != null ? card(c, ctx.ids()) : new Card(r.card(), null, null, null, null, null, null, false, false);
+        return new RuleView(r, card, c == null ? null : start(c, onlyInBundles), sr.source(), unlockRules.inFile(set, r.card()),
+                ruleProblems(r, ctx, onlyInBundles, bundleNames));
+    }
+
+    /** A card's state before its rule, as the workshop says it. */
+    private static String start(CardRatings.RatedCard c, Set<String> onlyInBundles) {
+        if (c.undraftable()) return "Undraftable";
+        if (c.locked()) return "Locked";
+        if (onlyInBundles.contains(c.name())) return "Only in bundles";
+        return "Tier " + c.tier();
+    }
+
+    /**
+     * What's wrong with a rule: its shape, names outside the pool or bundles that don't exist, and a
+     * rule that can't change its card (undraftable, Extra Deck, or a tier that isn't higher than the
+     * card's own, for a card offered normally: no downgrades).
+     */
+    private static List<String> ruleProblems(Unlocks.Rule r, Ctx ctx, Set<String> onlyInBundles, Set<String> bundleNames) {
+        List<String> out = new ArrayList<>(r.problems());
+        CardRatings.RatedCard c = ctx.pool().get(r.card());
+        if (c == null) {
+            out.add(r.card() + " isn't in this pool");
+        } else if (EXTRA_DECK.equals(c.kind())) {
+            out.add(r.card() + " is an Extra Deck card: those only come in bundles");
+        } else if (c.undraftable()) {
+            out.add(r.card() + " is undraftable, so no rule changes it");
+        } else if (!c.locked() && !onlyInBundles.contains(c.name()) && (r.tier() == null || r.tier() <= c.tier())) {
+            out.add(r.card() + " is offered at tier " + c.tier() + ": lock it, or unlock it to a higher tier");
+        }
+        r.cards().stream().filter(n -> !ctx.pool().containsKey(n)).forEach(n -> out.add("'" + n + "' isn't in this pool"));
+        r.bundles().stream().filter(b -> !bundleNames.contains(b)).forEach(b -> out.add("There's no bundle called '" + b + "'"));
+        return out;
+    }
+
+    /**
+     * Suggested rules: Main Deck cards in the pool whose text names an archetype in quotes (lock until 2
+     * of its monsters) or other cards (unlocked by any of them), with no rule yet and not dismissed or
+     * undraftable. A card offered normally is suggested one tier up; a locked or bundled one at its own.
+     */
+    private List<Suggestion> suggestions(String set, Ctx ctx, Set<String> onlyInBundles) {
+        SynergyIndex index = synergy.get();
+        Set<String> ruled = unlockRules.rules(set).stream().map(sr -> sr.rule().card()).collect(Collectors.toSet());
+        Set<String> dismissed = unlockRules.dismissed(set);
+        List<Suggestion> out = new ArrayList<>();
+        for (CardRatings.RatedCard c : ctx.pool().values()) {
+            if (EXTRA_DECK.equals(c.kind()) || c.undraftable() || ruled.contains(c.name()) || dismissed.contains(c.name())) continue;
+            Long id = ctx.ids().get(c.passcode());
+            if (id == null) continue;
+            boolean offeredAtTier = !c.locked() && !onlyInBundles.contains(c.name());
+            Integer tier = offeredAtTier ? Math.min(CardRatings.MAX_TIER, c.tier() + 1) : null;
+            if (offeredAtTier && c.tier() >= CardRatings.MAX_TIER) continue;
+            // An archetype's own monsters (Alien Grey names "Alien") are what such rules count, not support for it.
+            String lower = c.name().toLowerCase(Locale.ROOT);
+            String archetype = index.namedArchetypes(id).stream()
+                    .filter(a -> !"Monster".equals(c.kind()) || !lower.contains(a.toLowerCase(Locale.ROOT))).findFirst().orElse(null);
+            List<String> named = index.namedCards(id).stream().filter(n -> ctx.pool().containsKey(n) && !n.equals(c.name())).toList();
+            if (archetype != null) {
+                out.add(new Suggestion(card(c, ctx.ids()), new Unlocks.Rule(c.name(), tier, List.of(), List.of(), archetype, null),
+                        "Its text names \"" + archetype + "\""));
+            } else if (!named.isEmpty()) {
+                out.add(new Suggestion(card(c, ctx.ids()), new Unlocks.Rule(c.name(), tier, named, List.of(), null, null),
+                        "Its text names " + String.join(", ", named.stream().map(n -> "\"" + n + "\"").toList())));
+            }
+        }
+        return out;
+    }
+
     // ---- Internals ----------------------------------------------------------------------------
 
     /** What a request looks up once: the pool, copy limits, catalog ids and which bundles the draft can offer. */
@@ -236,12 +399,29 @@ public class BundleWorkshop {
         List<BundleView> out = new ArrayList<>();
         for (GauntletBundles.Definition d : f.definitions(set)) {
             List<Card> cards = d.cards().stream()
-                    .map(n -> ctx.pool().containsKey(n) ? card(ctx.pool().get(n), ctx.ids()) : new Card(n, null, null, null, null, null, null, false)).toList();
+                    .map(n -> ctx.pool().containsKey(n) ? card(ctx.pool().get(n), ctx.ids())
+                            : new Card(n, null, null, null, null, null, null, false, false)).toList();
             List<Long> passcodes = cards.stream().map(Card::passcode).filter(Objects::nonNull).toList();
             out.add(new BundleView(d.name(), d.why(), cards, List.copyOf(d.exclusive()), bundleRatings.rating(set, d.name(), passcodes),
-                    ctx.offered().contains(d.name()), problems(cards, ctx.limits()), sf.source(), bundles.inFile(set, f.name()), !f.single(),
-                    d.starter(), d.strategy()));
+                    ctx.offered().contains(d.name()), withLockProblems(problems(cards, ctx.limits()), d.lockedUntil(), ctx), sf.source(), bundles.inFile(set, f.name()), !f.single(),
+                    d.starter(), d.strategy(), d.lockedUntil()));
         }
+        return out;
+    }
+
+    private List<String> withLockProblems(List<String> problems, Unlocks.Condition lock, Ctx ctx) {
+        if (lock == null) return problems;
+        List<String> out = new ArrayList<>(problems);
+        out.addAll(lockProblems(lock, ctx.pool(), bundles.definitions().stream().map(GauntletBundles.Definition::name).collect(Collectors.toSet())));
+        return out;
+    }
+
+    /** A bundle lock's names that don't resolve: cards outside the pool, bundles that don't exist. */
+    private static List<String> lockProblems(Unlocks.Condition c, Map<String, CardRatings.RatedCard> pool, Set<String> bundleNames) {
+        if (c == null) return List.of();
+        List<String> out = new ArrayList<>();
+        c.cards().stream().filter(n -> !pool.containsKey(n)).forEach(n -> out.add("Locked until: '" + n + "' isn't in this pool"));
+        c.bundles().stream().filter(b -> !bundleNames.contains(b)).forEach(b -> out.add("Locked until: there's no bundle called '" + b + "'"));
         return out;
     }
 
@@ -279,7 +459,7 @@ public class BundleWorkshop {
     }
 
     private static Card card(CardRatings.RatedCard c, Map<Long, Long> ids) {
-        return new Card(c.name(), c.passcode(), c.kind(), c.tier(), c.line(), c.text(), ids.get(c.passcode()), c.undraftable());
+        return new Card(c.name(), c.passcode(), c.kind(), c.tier(), c.line(), c.text(), ids.get(c.passcode()), c.undraftable(), c.locked());
     }
 
     private record Ids(String version, Map<Long, Long> byPasscode) {}

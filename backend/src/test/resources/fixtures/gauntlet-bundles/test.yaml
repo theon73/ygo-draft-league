@@ -14,6 +14,12 @@ bundles:
   - name: "From the future"
     why: "Has a card released after the cutoff."
     cards: ["Future Card", "Monster 1"]
+  # Locked until the deck holds Dark Magician (YGO-54).
+  - name: "Locked pair"
+    why: "Comes once you have Dark Magician."
+    cards: ["Monster 8", "Spell 4"]
+    lockedUntil:
+      cards: ["Dark Magician"]
   # A family with variants (YGO-50): one family, so a deck holds at most one of them.
   - name: "Spell combo"
     why: "Spells 5 and 6 together."
