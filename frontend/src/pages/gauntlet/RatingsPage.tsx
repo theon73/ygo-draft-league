@@ -128,8 +128,9 @@ function RatingsGuide({ set }: { set: string }) {
         </li>
         <li><strong>Tune the default offer odds</strong> (filler / playable / strong / top, the guaranteed top offer, the Elite / Premium / Broken weights) to the new tier sizes.</li>
         <li>
-          <strong>Settle synergy weighting</strong> before writing more rules: whether it's on by default, how strong (×3 now), and whether Type and
-          Attribute mentions should count or only archetypes and named cards. Try a few drafts.
+          <strong>Synergy weighting: settled</strong> (YGO-59). It's on by default at ×3, from archetypes, named cards and Type support, not
+          Attributes. Write unlock rules with that in mind: archetype cards already come up more once you hold some, so a rule should
+          mean the card got better, not just "show it more".
         </li>
         <li>
           <strong>Card review pass</strong> on the <Link to={`/gauntlets/ratings/review/${set}`}>card review page</Link>, group by group:

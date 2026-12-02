@@ -16,8 +16,9 @@ package com.ygoleague.gauntlet;
  * @param picksPublic    true: each pick is visible to the Gauntlet as it's made; false: hidden until
  *                       the drafting ends (default false)
  * @param synergy        card synergy ({@link SynergyIndex}): partners and copies come back as
- *                       follow-ups, and related cards are more likely (default false: experimental
- *                       until packages replace it, see docs/gauntlet-design.md)
+ *                       follow-ups, and related cards are more likely. Missing reads as false
+ *                       (Gauntlets created before it, or with it off); since YGO-59 the New Gauntlet
+ *                       form sends true (Theo, 2026-12-01).
  * @param synergyWeight  how many times as likely a related card is (1 to 10, default 3)
  * @param packages       start with a package: the first pick is a choice of 3 packages of 5 cards
  *                       ({@link GauntletPackages}, YGO-44). Missing reads as false, so Gauntlets
@@ -26,6 +27,10 @@ package com.ygoleague.gauntlet;
  *                       of 2 to 7 cards that only work together, taking one pick per card. Missing
  *                       reads as false (Gauntlets created before bundles); the New Gauntlet form sends true.
  * @param bundleOdds     about 1 in this many offers holds a bundle, when one fits (2 to 20, default 8)
+ * @param synergyAttributes whether Attribute links (WATER support, a WATER monster) count for synergy and
+ *                       its chips. YGO-59 turned them off for new Gauntlets: by pick 30 they marked about
+ *                       half the monsters, so they said nothing (Theo, 2026-12-01). Missing reads as true,
+ *                       so Gauntlets created before keep them; the New Gauntlet form sends false.
  * @param tierMix        power-tier offers ({@link TierMix}, YGO-49): each offer's cards come from one
  *                       tier group, by these odds, with a guaranteed premium offer every so many picks.
  *                       Missing reads as null, offers drawn from the whole pool as before (Gauntlets
@@ -34,7 +39,15 @@ package com.ygoleague.gauntlet;
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
                                Boolean synergy, Integer synergyWeight, Boolean packages, Boolean bundles,
-                               Integer bundleOdds, TierMix tierMix) {
+                               Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes) {
+
+    /** The settings without {@code synergyAttributes} (on, as before YGO-59). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages,
+                            Boolean bundles, Integer bundleOdds, TierMix tierMix) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, bundles, bundleOdds,
+                tierMix, null);
+    }
 
     public static final int DEFAULT_BUNDLE_ODDS = 8;
 
@@ -194,6 +207,7 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         if (extraDeckPicks != 0) throw new IllegalArgumentException("Extra Deck picks aren't supported yet");
         picksPublic = picksPublic != null && picksPublic;
         synergy = synergy != null && synergy;
+        synergyAttributes = synergyAttributes == null || synergyAttributes;
         synergyWeight = synergyWeight == null ? DEFAULT_SYNERGY_WEIGHT : synergyWeight;
         if (synergyWeight < 1 || synergyWeight > 10) throw new IllegalArgumentException("Synergy weight must be 1 to 10");
         packages = packages != null && packages;

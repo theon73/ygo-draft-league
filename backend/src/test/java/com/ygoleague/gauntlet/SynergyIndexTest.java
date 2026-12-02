@@ -113,6 +113,17 @@ class SynergyIndexTest {
     }
 
     @Test
+    void attributeLinksCanBeLeftOut() {
+        // YGO-59: new Gauntlets don't count Attribute links; Type and archetype links still do.
+        assertFalse(INDEX.boosted(List.of(WATER_FISH), false).contains(SALVAGE));
+        assertFalse(INDEX.boosted(List.of(SALVAGE), false).contains(WATER_FISH));
+        assertTrue(INDEX.chips(SALVAGE, List.of(WATER_FISH), false).isEmpty(), "no WATER chip");
+        assertFalse(INDEX.chips(SALVAGE, List.of(WATER_FISH)).isEmpty(), "older Gauntlets keep it");
+        assertTrue(INDEX.boosted(List.of(INSECT), false).contains(DOZER), "Type support still counts");
+        assertTrue(INDEX.boosted(List.of(SPY), false).contains(GK), "archetypes still count");
+    }
+
+    @Test
     void followUpsAreDueUntilOfferedAfterTheirTrigger() {
         // Took the Ritual at pick 1; offers 2 and 3 didn't show the Soldier: still due.
         var history = List.of(new PastOffer(1, List.of(RITUAL, 98L, 99L), RITUAL), new PastOffer(2, List.of(97L, 96L, 95L), 97L));

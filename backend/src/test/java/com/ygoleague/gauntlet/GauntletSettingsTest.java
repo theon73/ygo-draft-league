@@ -98,6 +98,16 @@ class GauntletSettingsTest {
     }
 
     @Test
+    void attributeLinksStayOnForGauntletsStoredBeforeYgo59() {
+        GauntletSettings old = MAPPER.readValue("{\"deckSize\":40,\"synergy\":true,\"synergyWeight\":3}", GauntletSettings.class);
+        assertTrue(old.synergy());
+        assertTrue(old.synergyAttributes(), "missing: Attribute links count, as before");
+        GauntletSettings now = MAPPER.readValue("{\"synergy\":true,\"synergyAttributes\":false}", GauntletSettings.class);
+        assertFalse(now.synergyAttributes());
+        assertEquals(now, MAPPER.readValue(MAPPER.writeValueAsString(now), GauntletSettings.class));
+    }
+
+    @Test
     void storedSettingsRoundTrip() {
         GauntletSettings s = new GauntletSettings(30, 3, true, new GauntletSettings.Proportions(18, 7, 5), 0, true);
         assertEquals(s, MAPPER.readValue(MAPPER.writeValueAsString(s), GauntletSettings.class));

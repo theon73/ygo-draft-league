@@ -75,6 +75,15 @@ Theo, 2026-11-28: cards that depend on each other (a Ritual Spell and its monste
 - **The cap.** At most one card per offer comes from synergy.
 - **Chips.** Each offered card shows why it fits what you've drafted ("Goes with …", "Another copy", an archetype, "Insect support", "FIRE"), with the reasons behind one ⓘ.
 
+### Defaults: decided (YGO-59, Theo 2026-12-01)
+
+Measured on the March 2008 pool (40 simulated drafts, Balanced mix, best card taken): the share of a monster offer pool that synergy marked as related was archetype 3–6%, Type about 22% and **Attribute about 48%** by pick 30 (any link: 59%). Spells and traps stayed under 22%. With Attribute links on, about 80% of monster offers carried a synergy card, so the chips said nothing.
+
+- **On by default** for new Gauntlets (the New Gauntlet form sends `synergy: true`; the checkbox stays). No longer marked Experimental.
+- **Links:** archetypes, named cards (partner and copy follow-ups) and Type support. **Attribute links don't count** and show no chips (`synergyAttributes: false`). Missing reads as true, so Gauntlets created before keep them.
+- **Weight ×3**, at most one synergy card per offer, as before. Top offers still ignore synergy.
+- Unlock rules that raise an archetype card's tier stack with archetype weighting: the rule says the card got better, the weighting says you're in the archetype.
+
 ### Findings from play-testing
 
 1. **Pairs looped.** Soitsu and Doitsu kept bringing each other back. Fixed: only the first copy brings partners.
