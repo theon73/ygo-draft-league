@@ -369,7 +369,8 @@ export default function CardReviewPage() {
             </div>
           )}
           {decision && (
-            <PassDecisionPanel key={current.passcode} decision={decision} feedback={verdicts[current.name]} onVerdict={verdictOn}
+            // Keys must differ from <Decisions>' below: siblings sharing a key leave stale DOM behind when the card changes.
+            <PassDecisionPanel key={`pass-${current.passcode}`} decision={decision} feedback={verdicts[current.name]} onVerdict={verdictOn}
                                onNote={(note) => saveFeedback(current.name, verdicts[current.name]?.verdict ?? null, note)} />
           )}
           <div className="review-layout">
@@ -422,7 +423,7 @@ export default function CardReviewPage() {
               </div>
             </div>
           </div>
-          <Decisions key={current.passcode} set={set} card={card} bundles={holders.get(current.name) ?? []} known={known} names={names}
+          <Decisions key={`decisions-${current.passcode}`} set={set} card={card} bundles={holders.get(current.name) ?? []} known={known} names={names}
                      exclusive={exclusive} strategies={data.strategies} rule={rules.get(current.name) ?? null}
                      suggestion={suggestions.get(current.name) ?? null} onChanged={() => workshop.reload()}
                      onOpenCard={(name) => jumpTo(passcodeOf(name), name)} />
