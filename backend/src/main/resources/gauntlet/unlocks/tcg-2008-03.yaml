@@ -245,7 +245,7 @@ unlocks:
     tier: 1
     cards: ["Elemental HERO Clayman"]
   - card: "Cloudian - Smoke Ball"
-    tier: 3
+    tier: 2
     cards: ["Cloudian - Turbulence"]
   - card: "Cloudian Squall"
     tier: 2
@@ -677,8 +677,8 @@ unlocks:
     tier: 1
     cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
   - card: "Imprisoned Queen Archfiend"
-    tier: 2
-    cards: ["Pandemonium", "Archfiend General"]
+    tier: 3
+    cards: ["Pandemonium"]
   - card: "Interdimensional Warp"
     tier: 2
     archetype: "Alien"
@@ -920,7 +920,7 @@ unlocks:
     cards: ["Giant Orc"]
   - card: "Shadowknight Archfiend"
     tier: 3
-    cards: ["Pandemonium", "Archfiend General"]
+    cards: ["Pandemonium"]
   - card: "Shien's Castle of Mist"
     tier: 1
     archetype: "Six Samurai"
@@ -1011,6 +1011,7 @@ unlocks:
     cards: ["Sealmaster Meisei"]
   - card: "Terrorking Archfiend"
     tier: 3
+    cards: ["Pandemonium"]
     archetype: "Archfiend"
     atLeast: 2
   - card: "Test Ape"
@@ -1153,5 +1154,60 @@ unlocks:
   - card: "Zombie Tiger"
     tier: 3
     cards: ["Decayed Commander"]
+  - card: "Bad Reaction to Simochi"
+    tier: 3
+    cards: ["Gift Card", "The Paths of Destiny"]
+  - card: "Burst Stream of Destruction"
+    tier: 2
+    cards: ["Blue-Eyes White Dragon"]
+  - card: "Cloudian - Cirrostratus"
+    tier: 3
+    cards: ["Cloudian Squall"]
+    archetype: "Cloudian"
+    atLeast: 2
+  - card: "Cloudian - Nimbusman"
+    tier: 3
+    cards: ["Cloudian Squall"]
+    archetype: "Cloudian"
+    atLeast: 2
+  - card: "Cloudian - Turbulence"
+    tier: 3
+    cards: ["Cloudian - Smoke Ball"]
+  - card: "Darkbishop Archfiend"
+    tier: 3
+    cards: ["Pandemonium"]
+  - card: "Desrook Archfiend"
+    tier: 3
+    cards: ["Pandemonium"]
+  - card: "Fires of Doomsday"
+    tier: 4
+    cards: ["Raviel, Lord of Phantasms"]
+  - card: "Infernalqueen Archfiend"
+    tier: 3
+    cards: ["Pandemonium"]
+  - card: "Levia-Dragon - Daedalus"
+    tier: 4
+    cards: ["Umi", "A Legendary Ocean"]
+  - card: "Manju of the Ten Thousand Hands"
+    tier: 4
+    monsters: "Ritual"
+    monstersAtLeast: 1
+  - card: "Ocean Dragon Lord - Neo-Daedalus"
+    tier: 3
+    cards: ["Levia-Dragon - Daedalus"]
+  - card: "Pumpking the King of Ghosts"
+    tier: 2
+    cards: ["Castle of Dark Illusions"]
+  - card: "Senju of the Thousand Hands"
+    tier: 3
+    monsters: "Ritual"
+    monstersAtLeast: 1
+  - card: "Sonic Bird"
+    tier: 3
+    monsters: "Ritual"
+    monstersAtLeast: 1
+  - card: "Vilepawn Archfiend"
+    tier: 2
+    cards: ["Pandemonium"]
 
 dismissed: []
