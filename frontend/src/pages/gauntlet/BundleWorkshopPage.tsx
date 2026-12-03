@@ -22,11 +22,13 @@ import { TIER_SHORT, TierLegend, tierClass } from "./tiers";
 
 const KINDS = ["Monster", "Spell", "Trap", "Extra Deck"];
 /**
- * A bundle's size limits (GauntletBundles.MIN_CARDS / MAX_CARDS), counting every card. A starter bundle
- * has exactly 5 Main Deck cards. Extra Deck cards come free (YGO-52): no pick, into the Extra Deck.
+ * A bundle's size limits (GauntletBundles.MIN_CARDS / MAX_CARDS): at least 2 cards, at most 7 Main Deck cards. A
+ * starter bundle has exactly 5 Main Deck cards. Extra Deck cards come free (YGO-52), as extras that don't count
+ * towards either (YGO-65), up to the draft's Extra Deck limit.
  */
 const MIN_CARDS = 2;
 const MAX_CARDS = 7;
+const EXTRA_DECK_MAX = 15;
 const STARTER_CARDS = 5;
 
 /** A card name that shows the card on hover (or tap), like the card pool; plain text when the catalog lacks it. */
@@ -489,7 +491,9 @@ function problemsOf(d: WorkshopBundleDef, names: Set<string>, original: string |
   const main = d.cards.filter((n) => known.get(n)?.kind !== EXTRA_DECK).length;
   if (!d.name.trim()) out.push("It needs a name.");
   else if (d.name.trim() !== original && names.has(d.name.trim())) out.push(`There's already a bundle called "${d.name.trim()}".`);
-  if (d.cards.length < MIN_CARDS || d.cards.length > MAX_CARDS) out.push(`It needs ${MIN_CARDS} to ${MAX_CARDS} cards (has ${d.cards.length}).`);
+  if (d.cards.length < MIN_CARDS) out.push(`It needs at least ${MIN_CARDS} cards (has ${d.cards.length}).`);
+  if (main > MAX_CARDS) out.push(`It holds at most ${MAX_CARDS} Main Deck cards (has ${main}); Extra Deck cards don't count.`);
+  if (d.cards.length - main > EXTRA_DECK_MAX) out.push(`It holds at most ${EXTRA_DECK_MAX} Extra Deck cards.`);
   if (d.cards.length > 0 && main === 0) out.push("It needs a Main Deck card: Extra Deck cards come free with one.");
   if (d.starter) {
     if (main !== STARTER_CARDS) out.push(`A starter bundle has exactly ${STARTER_CARDS} Main Deck cards (has ${main}).`);
@@ -615,7 +619,7 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
         {draft.starter && (
           <>
             {/* A text box with suggestions (datalist): pick a strategy already in use, or type a new one. */}
-            <input className="bundle-strategy" list={listId} value={draft.strategy ?? ""} placeholder="Strategy (e.g. Archetype)"
+            <input className="bundle-strategy" list={listId} value={draft.strategy ?? ""} placeholder="Strategy (e.g. Archetype, or Other)"
                    aria-label="Strategy" onChange={(e) => setDraft({ ...draft, strategy: e.target.value || null })} />
             <datalist id={listId}>{strategies.map((st) => <option key={st} value={st} />)}</datalist>
           </>
@@ -640,9 +644,9 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
       <div className="muted small variant-count">
         {draft.starter ? <>{mainCount} of {STARTER_CARDS} Main Deck cards</> : <>{mainCount} Main Deck {mainCount === 1 ? "card" : "cards"} ({mainCount} {mainCount === 1 ? "pick" : "picks"})</>}
         {extraCount > 0 && <> · {extraCount} Extra Deck, free</>}
-        {draft.cards.length >= max && ` · ${max} cards is the most a bundle holds`}
+        {mainCount >= max && ` · ${max} Main Deck cards is the most a bundle holds (Extra Deck cards can still be added)`}
       </div>
-      {draft.cards.length < max && <CardSearch set={set} onPick={(c) => { learn(c); setDraft({ ...draft, cards: [...draft.cards, c.name] }); }} />}
+      {<CardSearch set={set} onPick={(c) => { learn(c); setDraft({ ...draft, cards: [...draft.cards, c.name] }); }} />}
       {bundle && !dirty ? (
         <div className="workshop-rating">
           <TierButtons tier={bundle.rating.tier} reviewed={bundle.rating.reviewed} onRate={(t) => void rate(t)} />
@@ -672,6 +676,9 @@ function CardList({ cards, known, isExclusive, always, current, onOpenCard, max,
   const names = cards.filter((n, i) => cards.indexOf(n) === i);
   if (names.length === 0) return <p className="muted small">No cards yet. Search below to add some.</p>;
   const copies = (n: string) => cards.filter((x) => x === n).length;
+  // The limit counts Main Deck cards; Extra Deck cards are extras up to the Extra Deck's own limit (YGO-65).
+  const extra = (n: string) => known.get(n)?.kind === EXTRA_DECK;
+  const full = (n: string) => extra(n) ? cards.filter(extra).length >= EXTRA_DECK_MAX : cards.filter((x) => !extra(x)).length >= max;
   const add = (n: string) => { const i = cards.lastIndexOf(n); onChange([...cards.slice(0, i + 1), n, ...cards.slice(i + 1)]); };
   const less = (n: string) => { const i = cards.lastIndexOf(n); onChange(cards.filter((_, j) => j !== i)); };
   return (
@@ -690,8 +697,8 @@ function CardList({ cards, known, isExclusive, always, current, onOpenCard, max,
             <span className="copies">
               <button className="ghost sm" onClick={() => less(n)} aria-label={`One fewer ${n}`}>−</button>
               <span className="small">×{copies(n)}</span>
-              <button className="ghost sm" onClick={() => add(n)} disabled={cards.length >= max} aria-label={`One more ${n}`}
-                      title={cards.length >= max ? `At most ${max} cards here` : undefined}>+</button>
+              <button className="ghost sm" onClick={() => add(n)} disabled={full(n)} aria-label={`One more ${n}`}
+                      title={full(n) ? (extra(n) ? `At most ${EXTRA_DECK_MAX} Extra Deck cards` : `At most ${max} Main Deck cards here`) : undefined}>+</button>
             </span>
             <label className="check small" title={always.has(n) ? "Ritual cards only ever come in bundles"
               : "Never offered on its own while bundles are on. It's the card's setting: it changes in every bundle holding it."}>

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  apiDelete, apiPut, type BundleRatingSetSummary, type BundleRatingSetView, type RatedBundle, type RatedCard,
-  type RatingSetSummary, type RatingSetView,
+  apiDelete, apiPut, type BundlePassRow, type BundleRatingSetSummary, type BundleRatingSetView, type ClaudePass, type PassFeedback,
+  type RatedBundle, type RatedCard, type RatingSetSummary, type RatingSetView, type Verdict,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
+import CardPreview from "../../components/CardPreview";
 import ChipGroup from "../../components/ChipGroup";
 import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -14,6 +15,7 @@ import { useApi } from "../../hooks/useApi";
 import { TIER_SHORT, TierLegend, TierMixBar, tierClass } from "./tiers";
 import { useRatingQueue } from "./useRatingQueue";
 import { DEFAULT_ODDS, offerOdds, pct } from "./offerOdds";
+import { PassDecisionPanel } from "./ClaudePassPanel";
 
 // The Gauntlet rating pages (site admins): go through a ratings file one card (YGO-46) or one bundle
 // (YGO-47) at a time and press 1-6 to set its value tier. Ratings save as you go; Export writes them
@@ -157,15 +159,16 @@ function NotAdmin() {
 }
 
 /** The page frame both rating pages share: header with export, the key help, progress tiles, filters, the item and recent list. */
-function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, below, filters, keysExtra, children }: {
+function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, below, filters, keysExtra, actions, children }: {
   title: string; set: string; exportUrl: string; exportPath: string; unexported: number; tiles: ReactNode; below?: ReactNode; filters: ReactNode;
-  keysExtra?: ReactNode; children: ReactNode;
+  keysExtra?: ReactNode; /** Buttons beside the title (YGO-64: the bundle page's review switch). */ actions?: ReactNode; children: ReactNode;
 }) {
   return (
     <section className="ratings">
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link> / <Link to="/gauntlets/ratings">Card ratings</Link></p>
       <div className="section-head page-head">
         <h1>{title} <span className="muted">{set}</span></h1>
+        {actions}
         <a className="button" href={exportUrl} download>Export CSV{unexported > 0 && ` (${unexported} new)`}</a>
         <InfoTip label="About exporting">
           Ratings save as you go, in this database only. To keep them, export the file, replace
@@ -497,13 +500,52 @@ export function BundleRatingsPage() {
   const [search, setSearch] = useState("");
   const q = search.trim().toLowerCase();
 
+  // Review mode (YGO-64): every bundle, Claude's new ones first, with Claude's note and a verdict on each.
+  const [params, setParams] = useSearchParams();
+  const passMode = params.get("pass") === "1";
+  const pass = useApi<ClaudePass<BundlePassRow>>(user?.admin && passMode ? `${base}/claude-pass` : null, user?.identity);
+  const [verdicts, setVerdicts] = useState<Record<string, PassFeedback>>({});
+  useEffect(() => {
+    if (pass.data) setVerdicts(pass.data.feedback);
+  }, [pass.data]);
+  const notes = useMemo(() => new Map((pass.data?.rows ?? []).map((row, i) => [row.bundle, { row, i }])), [pass.data]);
+  const [sources, setSources] = useState<string[]>([]);
+  const [onlyNoVerdict, setOnlyNoVerdict] = useState(true);
+  const sourceGroup = (s: string) => s.startsWith("Claude (new") ? "new" : s.startsWith("Claude") ? "draft" : "yours";
+  const items = useMemo(() => {
+    const all = view.data?.bundles ?? null;
+    if (!all || !passMode) return all;
+    if (!pass.data) return null;
+    const at = (b: RatedBundle) => notes.get(b.name)?.i ?? Number.MAX_SAFE_INTEGER;
+    return [...all].sort((a, b) => at(a) - at(b));
+  }, [view.data, passMode, pass.data, notes]);
+  // The queue follows the items' order, but the hook rebuilds it in the render where the filters change, before its
+  // own copy of the items has caught up: bump the filter key one render after the items change instead.
+  const [itemsVersion, setItemsVersion] = useState(0);
+  useEffect(() => setItemsVersion((v) => v + 1), [items]);
+  const saveFeedback = (name: string, verdict: Verdict | null, note: string | null) => {
+    const before = verdicts[name];
+    setVerdicts((v) => ({ ...v, [name]: { verdict, note, at: new Date().toISOString() } }));
+    apiPut<Record<string, PassFeedback>>(`${base}/claude-pass/feedback`, { key: name, verdict, note }).then(setVerdicts).catch((e: Error) => {
+      setVerdicts((v) => {
+        const next = { ...v };
+        if (before) next[name] = before; else delete next[name];
+        return next;
+      });
+      toast(`Couldn't save your verdict on ${name}: ${e.message}`, "bad");
+    });
+  };
+
   const r = useRatingQueue<RatedBundle>({
-    items: view.data?.bundles ?? null,
+    items,
     keyOf: (b) => b.name,
     nameOf: (b) => b.name,
-    matches: (b) => (tiers.length === 0 || tiers.includes(String(b.tier))) && (!onlyUnreviewed || !b.reviewed)
+    matches: (b) => (tiers.length === 0 || tiers.includes(String(b.tier)))
+      && (passMode
+        ? (sources.length === 0 || sources.includes(sourceGroup(notes.get(b.name)?.row.source ?? ""))) && (!onlyNoVerdict || !verdicts[b.name]?.verdict)
+        : !onlyUnreviewed || !b.reviewed)
       && (!q || b.name.toLowerCase().includes(q) || b.cards.some((c) => c.name.toLowerCase().includes(q))),
-    filterKey: JSON.stringify([tiers, onlyUnreviewed, q]),
+    filterKey: JSON.stringify([passMode, tiers, onlyUnreviewed, sources, onlyNoVerdict, q, itemsVersion]),
     save: (b, tier) => apiPut<RatedBundle>(`${base}/bundles`, { name: b.name, tier }),
     remove: (b) => apiDelete(`${base}/bundles?name=${encodeURIComponent(b.name)}`),
     cleared: (b) => ({ ...b, tier: b.fileTier ?? Math.round(b.seed), reviewed: b.fileReviewed, ratedBy: null, ratedAt: null }),
@@ -517,6 +559,9 @@ export function BundleRatingsPage() {
     return { total: all.length, reviewed: all.filter((b) => b.reviewed).length, unexported: all.filter((b) => b.ratedBy !== null).length, tiers: all.map((b) => b.tier) };
   }, [r.byKey]);
 
+  const passRows = pass.data?.rows ?? [];
+  const passCount = (pred: (x: BundlePassRow) => boolean) => passRows.filter(pred).length;
+
   if (!session) return <Loading />;
   if (!user?.admin) return <NotAdmin />;
   if (view.status === 404) return <section><h1>Bundle ratings</h1><p>There's no bundle set called {set}.</p></section>;
@@ -526,22 +571,65 @@ export function BundleRatingsPage() {
   const distinct = current ? current.cards.filter((c, i) => current.cards.findIndex((x) => x.passcode === c.passcode) === i) : [];
 
   return (
-    <RatingFrame title="Bundle ratings" set={set} exportUrl={`/api${base}/export.csv`} unexported={stats.unexported}
+    <RatingFrame title={passMode ? "Review bundles" : "Bundle ratings"} set={set} exportUrl={`/api${base}/export.csv`} unexported={stats.unexported}
                  exportPath={`backend/src/main/resources/gauntlet/bundle-ratings/${set}.csv`}
-                 tiles={<StatTile label="Bundles" value={`${stats.reviewed} / ${stats.total}`} sub="reviewed"><ProgressBar done={stats.reviewed} total={stats.total} /><TierMixBar tiers={stats.tiers} /></StatTile>}
+                 actions={<button className={passMode ? "" : "ghost"} onClick={() => setParams(passMode ? {} : { pass: "1" })}>
+                   {passMode ? "Back to ratings" : "Review bundles"}</button>}
+                 tiles={passMode && pass.data ? <>
+                   <StatTile label="Reviewed" value={`${passCount((x) => !!verdicts[x.bundle]?.verdict)} / ${passRows.length}`} sub="bundles">
+                     <ProgressBar done={passCount((x) => !!verdicts[x.bundle]?.verdict)} total={passRows.length} />
+                   </StatTile>
+                   <StatTile label="Agreed" value={passCount((x) => verdicts[x.bundle]?.verdict === "agree")} sub="tier confirmed" />
+                   <StatTile label="Disagreed" value={passCount((x) => verdicts[x.bundle]?.verdict === "disagree")} sub="for Claude to fix" />
+                   <StatTile label="Questions" value={passCount((x) => verdicts[x.bundle]?.verdict === "question")} sub="for Claude to answer" />
+                 </> : <StatTile label="Bundles" value={`${stats.reviewed} / ${stats.total}`} sub="reviewed"><ProgressBar done={stats.reviewed} total={stats.total} /><TierMixBar tiers={stats.tiers} /></StatTile>}
                  filters={<>
                    <ChipGroup label="Tier" options={TIERS.map((t) => ({ value: String(t), label: `${t} ${TIER_SHORT[t]}` }))}
                               selected={tiers} onChange={setTiers} />
+                   {passMode && <ChipGroup label="Made by" options={[
+                     { value: "new", label: `Claude, new (${passCount((x) => sourceGroup(x.source) === "new")})` },
+                     { value: "draft", label: `Claude, earlier (${passCount((x) => sourceGroup(x.source) === "draft")})` },
+                     { value: "yours", label: `You (${passCount((x) => sourceGroup(x.source) === "yours")})` },
+                   ]} selected={sources} onChange={setSources} />}
                    <div className="ratings-filter-row">
-                     <label><input type="checkbox" checked={onlyUnreviewed} onChange={(e) => setOnlyUnreviewed(e.target.checked)} /> Only bundles not reviewed yet</label>
+                     {passMode
+                       ? <label><input type="checkbox" checked={onlyNoVerdict} onChange={(e) => setOnlyNoVerdict(e.target.checked)} /> Only bundles without a verdict</label>
+                       : <label><input type="checkbox" checked={onlyUnreviewed} onChange={(e) => setOnlyUnreviewed(e.target.checked)} /> Only bundles not reviewed yet</label>}
                      <input type="search" placeholder="Bundle or card name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by bundle or card name" />
                    </div>
+                   {passMode && <p className="muted small">
+                     Every bundle, Claude's new ones first. <kbd>A</kbd> agree confirms the bundle at its tier and moves on; <kbd>D</kbd> disagree
+                     and <kbd>Q</kbd> question stay, with a note for Claude. <kbd>1</kbd>–<kbd>6</kbd> still set the tier. To change a bundle's cards,
+                     use "Edit its cards". Verdicts save to <code>backend/data/review-feedback/{set}-bundles.json</code> for Claude to read back.
+                   </p>}
                  </>}>
-      {!current ? <QueueState queueLength={r.queue.length} onlyUnreviewed={onlyUnreviewed} onRestart={() => r.setPos(0)} what="bundles" /> : (
+      {passMode && pass.error ? <p className="bad">Couldn't load Claude's bundle notes ({pass.error})</p>
+        : !current ? <QueueState queueLength={r.queue.length} onlyUnreviewed={passMode ? onlyNoVerdict : onlyUnreviewed} onRestart={() => r.setPos(0)} what="bundles" /> : (
+        <>
+        {passMode && (() => {
+          const note = notes.get(current.name)?.row;
+          const isNew = sourceGroup(note?.source ?? "") === "new";
+          const verdictOn = (v: Verdict) => {
+            saveFeedback(current.name, v, verdicts[current.name]?.note ?? null);
+            if (v === "agree") r.rate(current.tier);
+          };
+          return (
+            <PassDecisionPanel key={`pass-${current.name}`} title={isNew ? "Claude's proposal" : "Claude's notes"}
+                               confidence={note?.confidence ?? "?"} badges={[note?.source ?? "not in the review file"]}
+                               call={<><strong>{isNew ? `Proposed tier ${note?.tier}` : `Tier ${current.tier}`}</strong>{note?.notes && <> · {note.notes}</>}</>}
+                               reason={note?.reason ?? ""}
+                               extra={<p className="small"><Link to={`/gauntlets/ratings/review/${encodeURIComponent(set)}?q=${encodeURIComponent(current.cards[0]?.name ?? "")}`}>
+                                 Edit its cards</Link> <span className="muted">(card review, on its first card: {current.cards[0]?.name})</span></p>}
+                               agreeTitle="Confirms the bundle at its current tier and moves on" feedback={verdicts[current.name]} onVerdict={verdictOn}
+                               onNote={(n) => saveFeedback(current.name, verdicts[current.name]?.verdict ?? null, n)} />
+          );
+        })()}
         <div className="rate-layout bundle-rate-layout">
           <div className="bundle-rate-art">
             {current.cards.map((c, i) => (
-              <CardImage key={i} passcode={c.passcode} size="small" alt={c.name} className={`bundle-rate-thumb${tierClass(c.tier)}`} />
+              <CardPreview key={i} cardId={c.cardId}>
+                <CardImage passcode={c.passcode} size="small" alt={c.name} className={`bundle-rate-thumb${tierClass(c.tier)}`} />
+              </CardPreview>
             ))}
           </div>
           <div className={`panel rate-main bundle-frame${tierClass(current.tier)}`}>
@@ -553,7 +641,7 @@ export function BundleRatingsPage() {
                 const copies = current.cards.filter((x) => x.passcode === c.passcode).length;
                 return (
                   <div key={c.passcode} className="small">
-                    <span className={`tier-dot${tierClass(c.tier)}`} /> <strong>{c.name}</strong>{copies > 1 && ` ×${copies}`}
+                    <span className={`tier-dot${tierClass(c.tier)}`} /> <strong><CardPreview cardId={c.cardId}>{c.name}</CardPreview></strong>{copies > 1 && ` ×${copies}`}
                     <span className="muted"> · {c.type}{c.tier !== null && ` · tier ${c.tier}`}</span>
                     <p className="rate-text">{c.text}</p>
                   </div>
@@ -575,6 +663,7 @@ export function BundleRatingsPage() {
           </div>
           <RecentList recent={r.recent} byKey={r.byKey} queue={r.queue} nameOf={(b) => b.name} onJump={r.setPos} />
         </div>
+        </>
       )}
     </RatingFrame>
   );

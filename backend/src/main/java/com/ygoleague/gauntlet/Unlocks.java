@@ -197,6 +197,18 @@ public final class Unlocks {
         private final Set<String> bundles = new LinkedHashSet<>();
         /** Every monster held, Main and Extra Deck, with its Type and kinds (YGO-62). */
         private final List<Monster> allMonsters = new ArrayList<>();
+        /** Custom archetypes (YGO-66), by lower-case name: the names of their cards, lower case. */
+        private final Map<String, Set<String>> customArchetypes = new HashMap<>();
+
+        /**
+         * Custom archetypes for {@link #archetype} (YGO-66): each one's name with its cards' names. An archetype condition
+         * naming one counts the held monsters on its list instead of monsters whose name contains it.
+         */
+        public Held archetypes(Map<String, Set<String>> custom) {
+            custom.forEach((name, cards) -> customArchetypes.put(name.strip().toLowerCase(Locale.ROOT),
+                    cards.stream().map(c -> c.toLowerCase(Locale.ROOT)).collect(java.util.stream.Collectors.toSet())));
+            return this;
+        }
 
         private record Monster(String name, boolean main, String type, Set<String> kinds) {}
 
@@ -239,6 +251,7 @@ public final class Unlocks {
             h.monsters.addAll(monsters);
             h.bundles.addAll(bundles);
             h.allMonsters.addAll(allMonsters);
+            h.customArchetypes.putAll(customArchetypes);
             return h;
         }
 
@@ -250,16 +263,23 @@ public final class Unlocks {
             return bundles.contains(bundle);
         }
 
-        /** Main Deck monsters whose name contains {@code archetype} (ignoring case), copies counting. */
+        /**
+         * Main Deck monsters of {@code archetype}, copies counting: those on its list for a custom archetype (YGO-66),
+         * otherwise those whose name contains it (ignoring case).
+         */
         public int archetype(String archetype) {
-            String needle = archetype.toLowerCase(Locale.ROOT);
-            return (int) monsters.stream().filter(n -> n.toLowerCase(Locale.ROOT).contains(needle)).count();
+            return (int) monsters.stream().filter(of(archetype)).count();
         }
 
         /** {@link #archetype} with each name counted once (YGO-63): "7 Crystal Beasts with different names". */
         public int archetypeNames(String archetype) {
-            String needle = archetype.toLowerCase(Locale.ROOT);
-            return (int) monsters.stream().filter(n -> n.toLowerCase(Locale.ROOT).contains(needle)).distinct().count();
+            return (int) monsters.stream().filter(of(archetype)).distinct().count();
+        }
+
+        private java.util.function.Predicate<String> of(String archetype) {
+            String needle = archetype.strip().toLowerCase(Locale.ROOT);
+            Set<String> list = customArchetypes.get(needle);
+            return list != null ? n -> list.contains(n.toLowerCase(Locale.ROOT)) : n -> n.toLowerCase(Locale.ROOT).contains(needle);
         }
     }
 

@@ -69,10 +69,20 @@ public final class SynergyIndex {
     private final Map<Long, Set<Long>> namedBy = new HashMap<>();    // card -> cards that name it
     private final Set<Long> selfRef = new HashSet<>();
     private final Map<Long, Set<String>> quotedArchetypes = new HashMap<>();
+    /** Custom archetypes (YGO-66) each card is on the list of, by card. */
+    private final Map<Long, Set<String>> customArchetypes = new HashMap<>();
     private final Map<Long, Set<String>> types = new HashMap<>();
     private final Map<Long, Set<String>> attributes = new HashMap<>();
 
     public SynergyIndex(Collection<CardInfo> catalog) {
+        this(catalog, Map.of());
+    }
+
+    /**
+     * With custom archetypes (YGO-66): each archetype's name with the names of its cards. A card on a list belongs to
+     * that archetype as it does to its catalog one: drafted, it makes the others more likely, with a chip.
+     */
+    public SynergyIndex(Collection<CardInfo> catalog, Map<String, Set<String>> custom) {
         Map<String, List<Long>> byName = new HashMap<>();
         Map<String, String> archetypes = new HashMap<>();   // lower case -> as written
         for (CardInfo c : catalog) {
@@ -102,6 +112,17 @@ public final class SynergyIndex {
             Matcher a = ATTRIBUTE_MENTION.matcher(unquoted);
             while (a.find()) attributes.computeIfAbsent(c.id(), k -> new LinkedHashSet<>()).add(a.group(1));
         }
+        custom.forEach((archetype, members) -> members.forEach(name -> byName.getOrDefault(key(name), List.of())
+                .forEach(id -> customArchetypes.computeIfAbsent(id, k -> new LinkedHashSet<>()).add(archetype))));
+    }
+
+    /** The archetypes a card belongs to: its catalog one and its custom ones (YGO-66). */
+    private Set<String> memberOf(long cardId) {
+        CardInfo c = cards.get(cardId);
+        Set<String> out = new LinkedHashSet<>();
+        if (c != null && c.archetype() != null) out.add(c.archetype());
+        out.addAll(customArchetypes.getOrDefault(cardId, Set.of()));
+        return out;
     }
 
     /** The names of the other cards this card's text names in quotes (for suggested unlock rules, YGO-54). */
@@ -189,7 +210,7 @@ public final class SynergyIndex {
         for (long d : drafted) {
             CardInfo c = cards.get(d);
             if (c == null) continue;
-            if (c.archetype() != null) archetypes.add(c.archetype());
+            archetypes.addAll(memberOf(d));
             archetypes.addAll(quotedArchetypes.getOrDefault(d, Set.of()));
             typesWanted.addAll(types.getOrDefault(d, Set.of()));
             attrsWanted.addAll(this.attributes.getOrDefault(d, Set.of()));
@@ -198,7 +219,7 @@ public final class SynergyIndex {
             out.addAll(namedBy.getOrDefault(d, Set.of()));   // broad reverse partners
         }
         for (CardInfo c : cards.values()) {
-            if (c.archetype() != null && archetypes.contains(c.archetype())) out.add(c.id());
+            if (memberOf(c.id()).stream().anyMatch(archetypes::contains)) out.add(c.id());
             if (quotedArchetypes.getOrDefault(c.id(), Set.of()).stream().anyMatch(archetypes::contains)) out.add(c.id());
             if (c.monster() && c.race() != null && typesWanted.contains(c.race())) out.add(c.id());
             if (attributes && c.monster() && c.attribute() != null && attrsWanted.contains(c.attribute())) out.add(c.id());
@@ -232,12 +253,11 @@ public final class SynergyIndex {
                                 + ", which you've drafted."));
             }
         }
-        Set<String> archetypes = new LinkedHashSet<>();
-        if (card.archetype() != null) archetypes.add(card.archetype());
+        Set<String> archetypes = new LinkedHashSet<>(memberOf(cardId));
         archetypes.addAll(quotedArchetypes.getOrDefault(cardId, Set.of()));
         for (String a : archetypes) {
             long n = held.stream().filter(d -> d != cardId && cards.containsKey(d)
-                    && (a.equals(cards.get(d).archetype()) || quotedArchetypes.getOrDefault(d, Set.of()).contains(a))).count();
+                    && (memberOf(d).contains(a) || quotedArchetypes.getOrDefault(d, Set.of()).contains(a))).count();
             if (n > 0) out.add(new Chip(ChipKind.ARCHETYPE, a, "You have " + n + " \"" + a + "\" " + (n == 1 ? "card" : "cards") + "."));
         }
         for (String t : types.getOrDefault(cardId, Set.of())) {

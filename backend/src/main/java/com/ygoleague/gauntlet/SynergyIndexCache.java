@@ -14,10 +14,12 @@ class SynergyIndexCache {
     private record Built(String version, SynergyIndex index) {}
 
     private final JdbcClient jdbc;
+    private final CustomArchetypes custom;
     private volatile Built built;
 
-    SynergyIndexCache(JdbcClient jdbc) {
+    SynergyIndexCache(JdbcClient jdbc, CustomArchetypes custom) {
         this.jdbc = jdbc;
+        this.custom = custom;
     }
 
     SynergyIndex get() {
@@ -34,7 +36,7 @@ class SynergyIndexCache {
                                 CardKind.ofFrame(rs.getString("frame_type")) == CardKind.MONSTER,
                                 rs.getObject("tcg_date", java.time.LocalDate.class)))
                         .list();
-                built = new Built(version, new SynergyIndex(cards));
+                built = new Built(version, new SynergyIndex(cards, custom.members()));   // custom archetypes (YGO-66)
             }
             return built.index();
         }

@@ -191,6 +191,21 @@ class SynergyIndexTest {
         return new CardInfo(id, name, archetype, race, attribute, text, true);
     }
 
+    @Test
+    void aCustomArchetypeLinksItsCardsLikeARealOne() {
+        // YGO-66: "Coin toss" isn't a catalog archetype; its cards come from a list.
+        var index = new SynergyIndex(List.of(
+                m(101, "Time Wizard", null, "Spellcaster", "LIGHT", "Once per turn: You can toss a coin and call it."),
+                m(102, "Barrel Dragon", null, "Machine", "DARK", "Once per turn: You can target 1 monster; toss a coin 3 times."),
+                s(103, "Second Coin Toss", null, "Once per turn, you can toss the coin(s) again."),
+                m(104, "Plain", null, "Warrior", "EARTH", "Nothing.")), Map.of("Coin toss", Set.of("Time Wizard", "Barrel Dragon", "Second Coin Toss")));
+        assertEquals(Set.of(101L, 102L, 103L), index.boosted(List.of(101L)), "the other coin-toss cards, and not Plain");
+        var chips = index.chips(103, List.of(101L, 102L));
+        assertTrue(chips.stream().anyMatch(c -> c.kind() == ChipKind.ARCHETYPE && c.label().equals("Coin toss") && c.detail().contains("2")), chips.toString());
+        assertTrue(new SynergyIndex(List.of(m(101, "Time Wizard", null, "Spellcaster", "LIGHT", "x"), m(102, "Barrel Dragon", null, "Machine", "DARK", "x")))
+                .boosted(List.of(101L)).isEmpty(), "without the list, nothing links them");
+    }
+
     private static CardInfo s(long id, String name, String archetype, String text) {
         return new CardInfo(id, name, archetype, "Normal", null, text, false);
     }

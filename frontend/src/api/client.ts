@@ -1177,15 +1177,18 @@ export interface RatedCard {
 /** A card's place in the card review queue (YGO-55): related cards together; group null when it's linked to nothing. */
 export interface ReviewQueueCard { passcode: number; cardId: number | null; group: string | null; groupSize: number }
 
-/** One of Claude's unlock-rule decisions (YGO-60), as written in docs/unlock-review.csv. */
+/** One of Claude's unlock-rule decisions (YGO-60): a row of docs/unlock-review.csv, by its column names. */
 export interface PassDecision {
   card: string; kind: string; tier: string; group: string;
-  action: string; rule: string; confidence: string; reason: string; bundleIdea: string;
+  action: string; rule: string; confidence: string; reason: string; bundle_idea: string;
+  [column: string]: string;
 }
+/** Claude's note on one bundle (YGO-64): a row of docs/bundle-review.csv. `confidence` is judgment for Claude's new ones, draft or yours otherwise. */
+export interface BundlePassRow { bundle: string; source: string; tier: string; confidence: string; reason: string; notes: string; [column: string]: string }
 export type Verdict = "agree" | "disagree" | "question";
 /** A verdict on one decision (YGO-61); a note can come without a verdict. */
 export interface PassFeedback { verdict: Verdict | null; note: string | null; at: string }
-export interface ClaudePass { rows: PassDecision[]; feedback: Record<string, PassFeedback> }
+export interface ClaudePass<Row = PassDecision> { rows: Row[]; feedback: Record<string, PassFeedback> }
 
 export interface RatingSetView {
   name: string;
@@ -1205,7 +1208,8 @@ export interface BundleRatingSetSummary {
 export interface RatedBundle {
   name: string;
   why: string;
-  cards: { name: string; passcode: number; type: string; text: string; tier: number | null }[];
+  /** `cardId` is the catalog's, for the card preview on hover (YGO-64). */
+  cards: { name: string; passcode: number; type: string; text: string; tier: number | null; cardId: number }[];
   tier: number;
   reviewed: boolean;
   fileTier: number | null; // null: not in the committed file yet (clearing goes back to the seed)

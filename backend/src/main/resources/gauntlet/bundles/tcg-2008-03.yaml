@@ -201,7 +201,7 @@ bundles:
     exclusive: ["Dark Lucius LV6", "Dark Lucius LV8"]
   - name: "Allure Queen"
     why: "LV3 levels up to LV5, then LV7."
-    cards: ["Allure Queen LV3", "Allure Queen LV5", "Allure Queen LV7"]
+    cards: ["Allure Queen LV3", "Allure Queen LV5", "Allure Queen LV7", "Creature Swap", "Griggle"]
     exclusive: ["Allure Queen LV5", "Allure Queen LV7"]
   - name: "Dark Mimic"
     why: "LV1 levels up to LV3."
@@ -293,27 +293,7 @@ bundles:
       - "Spirit Message \"A\""
       - "Spirit Message \"L\""
 
-  - name: "Gate Guardian (starter)"
-    starter: true
-    strategy: "Big monster"
-    why: "Gate Guardian, its three parts, and Swords to buy time while you assemble it."
-    cards:
-      - "Gate Guardian"
-      - "Sanga of the Thunder"
-      - "Kazejin"
-      - "Suijin"
-      - "Swords of Revealing Light"
-    exclusive:
-      - "Gate Guardian"
-      - "Sanga of the Thunder"
-      - "Kazejin"
-      - "Suijin"
 
-  - name: "Black Luster Soldier ritual"
-    starter: true
-    strategy: "Ritual"
-    why: "Black Luster Soldier, its Ritual, and the hands that search for them."
-    cards: ["Black Luster Soldier", "Black Luster Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "Relinquished ritual"
     starter: true
@@ -325,25 +305,18 @@ bundles:
     starter: true
     strategy: "Ritual"
     why: "Demise and Ruin share one Ritual Spell; Demise wipes the field."
-    cards: ["Demise, King of Armageddon", "Ruin, Queen of Oblivion", "End of the World", "Manju of the Ten Thousand Hands", "Sonic Bird"]
+    cards: ["Demise, King of Armageddon", "Ruin, Queen of Oblivion", "End of the World", "Sonic Bird", "Senju of the Thousand Hands"]
+    exclusive: ["Demise, King of Armageddon", "Sonic Bird", "Senju of the Thousand Hands"]
 
-  - name: "Magician of Black Chaos ritual"
-    starter: true
-    strategy: "Ritual"
-    why: "Magician of Black Chaos, its Ritual, and the searchers."
-    cards: ["Magician of Black Chaos", "Black Magic Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "Shinato ritual"
     starter: true
     strategy: "Ritual"
     why: "Shinato burns for every monster it destroys; the hands and Sonic Bird find it."
     cards: ["Shinato, King of a Higher Plane", "Shinato's Ark", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
+    exclusive: ["Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   # ---- Archetypes ---------------------------------------------------------------------------
-    exclusive:
-      - "Manju of the Ten Thousand Hands"
-      - "Senju of the Thousand Hands"
-      - "Sonic Bird"
 
   - name: "Gravekeeper's"
     starter: true
@@ -351,44 +324,18 @@ bundles:
     why: "Necrovalley and the Gravekeeper's that search and swarm."
     cards: ["Necrovalley", "Gravekeeper's Spy", "Gravekeeper's Commandant", "Gravekeeper's Chief", "Gravekeeper's Guard"]
 
-  - name: "Dark Scorpions"
-    starter: true
-    strategy: "Archetype"
-    why: "Don Zaloog and the Dark Scorpions, with Mustering to bring the gang out."
-    cards:
-      - "Don Zaloog"
-      - "Dark Scorpion Burglars"
-      - "Dark Scorpion - Cliff the Trap Remover"
-      - "Mustering of the Dark Scorpions"
-      - "Dark Scorpion Combination"
-    exclusive:
-      - "Dark Scorpion Combination"
-      - "Mustering of the Dark Scorpions"
 
   - name: "Harpies"
     starter: true
     strategy: "Archetype"
     why: "Harpie Lady, her Sisters via Elegant Egotist, and the Hunting Ground."
-    cards:
-      - "Harpie Lady"
-      - "Harpie Lady Sisters"
-      - "Elegant Egotist"
-      - "Harpies' Hunting Ground"
-      - "Cyber Harpie Lady"
-    exclusive:
-      - "Harpie Lady Sisters"
-      - "Elegant Egotist"
+    cards: ["Harpies' Hunting Ground", "Cyber Harpie Lady", "Harpie Queen", "Hunter Owl", "Icarus Attack"]
 
   - name: "Gadgets"
     starter: true
     strategy: "Archetype"
     why: "The three Gadgets search each other, plus Stronghold and the Dynamo."
-    cards:
-      - "Green Gadget"
-      - "Red Gadget"
-      - "Yellow Gadget"
-      - "Stronghold the Moving Fortress"
-      - "Boot-Up Soldier - Dread Dynamo"
+    cards: ["Green Gadget", "Red Gadget", "Yellow Gadget", "Stronghold the Moving Fortress", "Ancient Gear Gadjiltron Dragon"]
 
   - name: "Monarchs"
     starter: true
@@ -416,150 +363,73 @@ bundles:
     starter: true
     strategy: "Archetype"
     why: "Gladiator Beasts tag out into each other after battling; Defensive Tactics protects them."
-    cards:
-      - "Gladiator Beast Bestiari"
-      - "Gladiator Beast Darius"
-      - "Gladiator Beast Laquari"
-      - "Gladiator Beast Murmillo"
-      - "Defensive Tactics"
+    cards: ["Gladiator Beast Bestiari", "Gladiator Beast Darius", "Gladiator Beast Laquari", "Gladiator Beast Murmillo", "Defensive Tactics", "Gladiator Beast Heraklinos"]
 
   - name: "Volcanic burn"
     starter: true
     strategy: "Burn"
     why: "Volcanic Shell and Scattershot burn; the Accelerators fire them."
-    cards:
-      - "Volcanic Shell"
-      - "Volcanic Scattershot"
-      - "Volcanic Rocket"
-      - "Blaze Accelerator"
-      - "Tri-Blaze Accelerator"
+    cards: ["Volcanic Shell", "Volcanic Scattershot", "Volcanic Rocket", "Blaze Accelerator", "Volcanic Slicer"]
 
   - name: "Ancient Gears"
     starter: true
     strategy: "Archetype"
     why: "Ancient Gear Golem and the Castle that helps summon it."
-    cards:
-      - "Ancient Gear Golem"
-      - "Ancient Gear Castle"
-      - "Ancient Gear Beast"
-      - "Ancient Gear Soldier"
-      - "Ancient Gear Workshop"
+    cards: ["Ancient Gear Golem", "Ancient Gear Castle", "Ancient Gear Beast", "Ancient Gear Soldier", "Ancient Gear Gadjiltron Chimera"]
 
   - name: "Destiny HEROes"
     starter: true
     strategy: "Archetype"
     why: "Diamond Dude, Malicious and Dark City, with Destiny Draw to dig."
-    cards:
-      - "Destiny HERO - Diamond Dude"
-      - "Destiny HERO - Malicious"
-      - "Destiny HERO - Captain Tenacious"
-      - "Destiny Draw"
-      - "Dark City"
+    cards: ["Clock Tower Prison", "Destiny HERO - Defender", "Destiny HERO - Dogma", "Destiny HERO - Diamond Dude", "Destiny Draw"]
 
   - name: "Elemental HEROes"
     starter: true
     strategy: "Archetype"
-    why: "Main Deck HEROes with Emergency Call and Hero Signal (fusions come later)."
-    cards:
-      - "Elemental HERO Stratos"
-      - "Elemental HERO Bubbleman"
-      - "Elemental HERO Wildheart"
-      - "E - Emergency Call"
-      - "Hero Signal"
+    why: "Main Deck HEROes"
+    cards: ["Elemental HERO Stratos", "Elemental HERO Neos Alius", "Polymerization", "Elemental HERO Burstinatrix", "Elemental HERO Avian", "Elemental HERO Flame Wingman"]
 
   - name: "Dark World"
     starter: true
     strategy: "Archetype"
     why: "Dark World monsters that trigger when discarded, and Dealings to discard them."
-    cards:
-      - "Broww, Huntsman of Dark World"
-      - "Brron, Mad King of Dark World"
-      - "Goldd, Wu-Lord of Dark World"
-      - "Sillva, Warlord of Dark World"
-      - "Dark World Dealings"
+    cards: ["Broww, Huntsman of Dark World", "Brron, Mad King of Dark World", "Goldd, Wu-Lord of Dark World", "Sillva, Warlord of Dark World", "Dark Deal"]
 
   - name: "Toons"
     starter: true
     strategy: "Archetype"
     why: "Toon World, Table of Contents to find it, and Toons that attack directly."
-    cards:
-      - "Toon World"
-      - "Toon Table of Contents"
-      - "Toon Gemini Elf"
-      - "Toon Masked Sorcerer"
-      - "Manga Ryu-Ran"
+    cards: ["Toon World", "Toon World", "Toon Table of Contents", "Toon Gemini Elf", "Toon Goblin Attack Force"]
+    exclusive: ["Toon Gemini Elf", "Toon Goblin Attack Force"]
 
   # ---- Named support ------------------------------------------------------------------------
-    exclusive:
-      - "Toon Gemini Elf"
-      - "Toon Masked Sorcerer"
-      - "Manga Ryu-Ran"
 
   - name: "Dark Magician"
     starter: true
     strategy: "Named support"
     why: "Dark Magician with the cards that need it."
-    cards:
-      - "Dark Magician"
-      - "Dark Magician Girl"
-      - "Thousand Knives"
-      - "Dark Magic Attack"
-      - "Sage's Stone"
-    exclusive:
-      - "Thousand Knives"
-      - "Dark Magic Attack"
-      - "Sage's Stone"
+    cards: ["Dark Magician", "Dark Magician Girl", "Dark Magic Attack", "Dark Magic Curtain", "Magical Dimension"]
+    exclusive: ["Dark Magic Attack"]
 
   - name: "Blue-Eyes"
     starter: true
     strategy: "Named support"
     why: "Blue-Eyes White Dragon, Kaibaman to summon it, and Burst Stream to clear the field."
-    cards:
-      - "Blue-Eyes White Dragon"
-      - "Kaibaman"
-      - "Burst Stream of Destruction"
-      - "Lord of D."
-      - "The Flute of Summoning Dragon"
-    exclusive:
-      - "Burst Stream of Destruction"
+    cards: ["Blue-Eyes White Dragon", "Kaibaman", "Ancient Rules", "Luster Dragon #2", "Stamping Destruction"]
 
-  - name: "Red-Eyes"
-    starter: true
-    strategy: "Named support"
-    why: "Red-Eyes Black Dragon with Black Dragon's Chick and Metalmorph."
-    cards:
-      - "Red-Eyes Black Dragon"
-      - "Black Dragon's Chick"
-      - "Red-Eyes Black Metal Dragon"
-      - "Metalmorph"
-      - "Inferno Fire Blast"
-    exclusive:
-      - "Red-Eyes Black Metal Dragon"
-      - "Inferno Fire Blast"
 
   - name: "Umi"
     starter: true
     strategy: "Named support"
     why: "Umi (or A Legendary Ocean) powers up WATER monsters and the cards that need it."
-    cards:
-      - "Umi"
-      - "A Legendary Ocean"
-      - "Levia-Dragon - Daedalus"
-      - "The Legendary Fisherman"
-      - "Warrior of Atlantis"
-    exclusive:
-      - "Levia-Dragon - Daedalus"
+    cards: ["A Legendary Ocean", "Levia-Dragon - Daedalus", "The Legendary Fisherman", "Warrior of Atlantis", "Giga Gagagigo"]
+    exclusive: ["Levia-Dragon - Daedalus"]
 
   - name: "Insects"
     starter: true
     strategy: "Type support"
     why: "Insect Queen and Doom Dozer grow with Insects; Pinch Hopper brings them out."
-    cards:
-      - "Insect Queen"
-      - "Doom Dozer"
-      - "Pinch Hopper"
-      - "Insect Barrier"
-      - "Insect Knight"
+    cards: ["Doom Dozer", "Pinch Hopper", "Insect Knight", "Neo Bug", "Aztekipede, the Worm Warrior"]
 
   - name: "Zombies"
     starter: true
@@ -576,12 +446,7 @@ bundles:
     starter: true
     strategy: "Type support"
     why: "Marauding Captain and Command Knight protect each other; Reinforcement finds them."
-    cards:
-      - "Marauding Captain"
-      - "Command Knight"
-      - "Reinforcement of the Army"
-      - "D.D. Warrior Lady"
-      - "Exiled Force"
+    cards: ["Marauding Captain", "Command Knight", "Reinforcement of the Army", "D.D. Warrior Lady", "Mataza the Zapper"]
 
   # ---- Strategies text can't find -------------------------------------------------------------
 
@@ -589,23 +454,13 @@ bundles:
     starter: true
     strategy: "Burn"
     why: "Damage without attacking: Lava Golem, Cannon Soldier and Ojama Trio to feed it."
-    cards:
-      - "Lava Golem"
-      - "Cannon Soldier"
-      - "Wave-Motion Cannon"
-      - "Ojama Trio"
-      - "Poison of the Old Man"
+    cards: ["Lava Golem", "Wave-Motion Cannon", "Ojama Trio", "Poison of the Old Man", "Stealth Bird"]
 
   - name: "Stall"
     starter: true
     strategy: "Control"
     why: "Stop attacks while something else wins: Messenger of Peace, Gravity Bind, Level Limit."
-    cards:
-      - "Messenger of Peace"
-      - "Gravity Bind"
-      - "Level Limit - Area B"
-      - "Spirit Reaper"
-      - "Swords of Revealing Light"
+    cards: ["Messenger of Peace", "Gravity Bind", "Level Limit - Area B", "Spirit Reaper", "The Dark Door"]
 
   - name: "Deck out"
     starter: true
@@ -648,10 +503,10 @@ bundles:
     cards: ["Archfiend General", "Archfiend General", "Pandemonium", "Pandemonium"]
     exclusive: ["Archfiend General"]
   - name: "Archlord Zerato / Main"
-    cards: ["Archlord Zerato", "Zera the Mant", "The Sanctuary in the Sky"]
+    cards: ["Archlord Zerato", "Warrior of Zera", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Archlord Zerato / Premium"
-    cards: ["Archlord Zerato", "Zera the Mant", "Zera the Mant", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
+    cards: ["Archlord Zerato", "Warrior of Zera", "Warrior of Zera", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Armed Dragon LV10 / Main"
     cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5"]
@@ -960,7 +815,7 @@ bundles:
   - name: "Terrorking Archfiend / Main"
     cards: ["Terrorking Archfiend", "Archfiend Soldier"]
   - name: "Terrorking Archfiend / Premium"
-    cards: ["Terrorking Archfiend", "Pandemonium", "Pandemonium", "Archfiend Soldier", "Desrook Archfiend", "Darkbishop Archfiend", "Skull Archfiend of Lightning"]
+    cards: ["Terrorking Archfiend", "Pandemonium", "Pandemonium", "Desrook Archfiend", "Darkbishop Archfiend", "Skull Archfiend of Lightning"]
   - name: "The Agent of Creation - Venus"
     cards: ["The Agent of Creation - Venus", "Mystical Shine Ball", "Mystical Shine Ball", "Mystical Shine Ball"]
   - name: "The Creator Incarnate"
@@ -1044,3 +899,250 @@ bundles:
     cards: ["Zeradias, Herald of Heaven", "The Sanctuary in the Sky"]
   - name: "Zeradias, Herald of Heaven / Premium"
     cards: ["Zeradias, Herald of Heaven", "Zeradias, Herald of Heaven", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
+
+  # ---- Proposed by Claude (YGO-64), for Theo's review ----------------------------------------
+
+  - name: "Elemental HERO Flame Wingman / Main"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Flame Wingman"]
+  - name: "Elemental HERO Flame Wingman / Premium - Shining Flare Wingman"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Flame Wingman", "Elemental HERO Shining Flare Wingman"]
+  - name: "Elemental HERO Thunder Giant"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Thunder Giant"]
+  - name: "Miracle Fusion"
+    cards: ["Miracle Fusion", "Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Flame Wingman", "Elemental HERO Phoenix Enforcer", "Change of Hero - Reflector Ray"]
+    exclusive: ["Miracle Fusion", "Change of Hero - Reflector Ray"]
+  - name: "Neo Bubbleman"
+    cards: ["Elemental HERO Bubbleman", "Metamorphosis", "Elemental HERO Neo Bubbleman"]
+    exclusive: ["Elemental HERO Neo Bubbleman"]
+  - name: "H-E-R-O"
+    cards: ["Hero Flash!!", "H - Heated Heart", "E - Emergency Call", "R - Righteous Justice", "O - Oversoul", "Elemental HERO Sparkman"]
+    exclusive: ["Hero Flash!!"]
+  - name: "Evil HERO Dark Fusion"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
+    exclusive: ["Dark Calling"]
+  - name: "NEX"
+    cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Neo-Spacian Glow Moss", "Neo-Spacian Twinkle Moss"]
+    exclusive: ["NEX"]
+  - name: "Chrysalis Mole"
+    cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
+    exclusive: ["Chrysalis Mole"]
+  - name: "Chrysalis Chicky"
+    cards: ["Neo Space", "Chrysalis Chicky", "Neo-Spacian Air Hummingbird"]
+    exclusive: ["Chrysalis Chicky"]
+  - name: "Chrysalis Dolphin"
+    cards: ["Neo Space", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
+    exclusive: ["Chrysalis Dolphin"]
+  - name: "Chrysalis Larva"
+    cards: ["Neo Space", "Chrysalis Larva", "Neo-Spacian Flare Scarab"]
+    exclusive: ["Chrysalis Larva"]
+  - name: "Chrysalis Pantail"
+    cards: ["Neo Space", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
+    exclusive: ["Chrysalis Pantail"]
+  - name: "Chrysalis Pinny"
+    cards: ["Neo Space", "Chrysalis Pinny", "Neo-Spacian Glow Moss"]
+    exclusive: ["Chrysalis Pinny"]
+  - name: "Cocoon Party"
+    cards: ["Cocoon Party", "Chrysalis Dolphin", "Chrysalis Mole", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Grand Mole"]
+    exclusive: ["Cocoon Party"]
+  - name: "Cocoon Rebirth"
+    cards: ["Cocoon Rebirth", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
+    exclusive: ["Cocoon Rebirth"]
+  - name: "Cocoon Veil"
+    cards: ["Cocoon Veil", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
+    exclusive: ["Cocoon Veil"]
+  - name: "Contact"
+    cards: ["Contact", "Chrysalis Mole", "Chrysalis Pinny", "Neo-Spacian Grand Mole", "Neo-Spacian Glow Moss"]
+    exclusive: ["Contact"]
+  - name: "Super Vehicroid Jumbo Drill"
+    cards: ["Steamroid", "Drillroid", "Submarineroid", "Vehicroid Connection Zone", "Super Vehicroid Jumbo Drill"]
+    exclusive: ["Vehicroid Connection Zone"]
+  - name: "Ojama King"
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Polymerization", "Ojamuscle", "Ojama King"]
+    exclusive: ["Ojamuscle"]
+  - name: "Metalzoa"
+    cards: ["Zoa", "Metalmorph", "Metalzoa"]
+    exclusive: ["Metalzoa"]
+  - name: "Larvae Moth"
+    cards: ["Petit Moth", "Cocoon of Evolution", "Larvae Moth"]
+    exclusive: ["Larvae Moth"]
+  - name: "Elemental HERO Darkbright"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Darkbright"]
+  - name: "Elemental HERO Electrum"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Clayman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Electrum"]
+  - name: "Elemental HERO Mariner"
+    cards: ["Elemental HERO Bubbleman", "Elemental HERO Avian", "Polymerization", "Elemental HERO Mariner"]
+  - name: "Elemental HERO Mudballman"
+    cards: ["Elemental HERO Bubbleman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Mudballman"]
+  - name: "Elemental HERO Necroid Shaman"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Necroid Shaman"]
+  - name: "Elemental HERO Plasma Vice"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Plasma Vice"]
+  - name: "Elemental HERO Rampart Blaster"
+    cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Rampart Blaster"]
+  - name: "Elemental HERO Shining Phoenix Enforcer"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Phoenix Enforcer", "Elemental HERO Shining Phoenix Enforcer"]
+  - name: "Elemental HERO Steam Healer"
+    cards: ["Elemental HERO Burstinatrix", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Steam Healer"]
+  - name: "Elemental HERO Tempest"
+    cards: ["Elemental HERO Avian", "Elemental HERO Sparkman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Tempest"]
+  - name: "Elemental HERO Wildedge"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Wildedge"]
+  - name: "Elemental HERO Wild Wingman"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Avian", "Polymerization", "Elemental HERO Wild Wingman"]
+  - name: "Evil HERO Infernal Sniper"
+    cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Infernal Sniper"]
+  - name: "Evil HERO Inferno Wing"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Inferno Wing"]
+  - name: "Evil HERO Wild Cyclone"
+    cards: ["Elemental HERO Avian", "Elemental HERO Wildheart", "Dark Fusion", "Evil HERO Wild Cyclone"]
+  - name: "Evil HERO Malicious Fiend"
+    cards: ["Evil HERO Malicious Edge", "Summoned Skull", "Dark Fusion", "Evil HERO Malicious Fiend"]
+  - name: "Evil HERO Dark Gaia"
+    cards: ["Summoned Skull", "Gigantes", "Dark Fusion", "Evil HERO Dark Gaia"]
+  - name: "Rainbow Neos"
+    cards: ["Elemental HERO Neos", "Rainbow Dark Dragon", "Polymerization", "Rainbow Neos"]
+  - name: "Cyber Twin Dragon"
+    cards: ["Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber Twin Dragon"]
+  - name: "Cyber End Dragon"
+    cards: ["Cyber Dragon", "Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber End Dragon"]
+  - name: "Cyber Blader"
+    cards: ["Etoile Cyber", "Blade Skater", "Polymerization", "Cyber Blader"]
+  - name: "Cyber Ogre 2"
+    cards: ["Cyber Ogre", "Cyber Ogre", "Polymerization", "Cyber Ogre 2"]
+  - name: "D.3.S. Frog"
+    cards: ["Des Frog", "Des Frog", "Des Frog", "Polymerization", "D.3.S. Frog"]
+  - name: "Dark Balter the Terrible"
+    cards: ["Possessed Dark Soul", "Frontier Wiseman", "Polymerization", "Dark Balter the Terrible"]
+  - name: "Dark Blade the Dragon Knight"
+    cards: ["Dark Blade", "Pitch-Dark Dragon", "Polymerization", "Dark Blade the Dragon Knight"]
+  - name: "Dark Paladin"
+    cards: ["Dark Magician", "Buster Blader", "Polymerization", "Dark Paladin"]
+  - name: "Gaia the Dragon Champion"
+    cards: ["Gaia The Fierce Knight", "Curse of Dragon", "Polymerization", "Gaia the Dragon Champion"]
+  - name: "Gatling Dragon"
+    cards: ["Barrel Dragon", "Blowback Dragon", "Polymerization", "Gatling Dragon"]
+  - name: "King Dragun"
+    cards: ["Lord of D.", "Divine Dragon Ragnarok", "Polymerization", "King Dragun"]
+  - name: "Master of Oz"
+    cards: ["Big Koala", "Des Kangaroo", "Polymerization", "Master of Oz"]
+  - name: "Mokey Mokey King"
+    cards: ["Mokey Mokey", "Mokey Mokey", "Mokey Mokey", "Polymerization", "Mokey Mokey King"]
+  - name: "Ojama Knight"
+    cards: ["Ojama Green", "Ojama Yellow", "Polymerization", "Ojama Knight"]
+  - name: "Reaper on the Nightmare"
+    cards: ["Spirit Reaper", "Nightmare Horse", "Polymerization", "Reaper on the Nightmare"]
+  - name: "Ryu Senshi"
+    cards: ["Warrior Dai Grepher", "Spirit Ryu", "Polymerization", "Ryu Senshi"]
+  - name: "Steam Gyroid"
+    cards: ["Gyroid", "Steamroid", "Polymerization", "Steam Gyroid"]
+  - name: "Superalloy Beast Raptinus"
+    cards: ["Elemental HERO Neos Alius", "Blazewing Butterfly", "Polymerization", "Superalloy Beast Raptinus"]
+  - name: "Super Vehicroid - Stealth Union"
+    cards: ["Truckroid", "Expressroid", "Drillroid", "Stealthroid", "Vehicroid Connection Zone", "Super Vehicroid - Stealth Union"]
+  - name: "The Last Warrior from Another Planet"
+    cards: ["Zombyra the Dark", "Maryokutai", "Polymerization", "The Last Warrior from Another Planet"]
+  - name: "Twin-Headed Thunder Dragon"
+    cards: ["Thunder Dragon", "Thunder Dragon", "Polymerization", "Twin-Headed Thunder Dragon"]
+  - name: "UFOroid Fighter"
+    cards: ["UFOroid", "Celtic Guardian", "Polymerization", "UFOroid Fighter"]
+  - name: "Gladiator Beast Gaiodiaz"
+    cards: ["Gladiator Beast Spartacus", "Gladiator Beast Hoplomus", "Gladiator Beast Gaiodiaz"]
+  - name: "Gladiator Beast Heraklinos"
+    cards: ["Gladiator Beast Laquari", "Gladiator Beast Bestiari", "Gladiator Beast Darius", "Gladiator Beast Heraklinos"]
+  - name: "Dragon Master Knight"
+    cards: ["Black Luster Soldier", "Black Luster Ritual", "Polymerization", "Dragon Master Knight"]
+    lockedUntil:
+      bundles: ["Blue-Eyes Ultimate Dragon / Main", "Blue-Eyes Ultimate Dragon / Premium - Dragon's Mirror"]
+  - name: "Five-Headed Dragon"
+    cards: ["Five-Headed Dragon", "Polymerization", "Masked Dragon", "Masked Dragon"]
+    lockedUntil:
+      monsters: "Dragon"
+      monstersAtLeast: 3
+
+  # ---- Added in the bundle workshop ---------------------------------------------------------
+
+  - name: "Bad Reaction to Simochi"
+    cards: ["Bad Reaction to Simochi", "Gift Card", "Gift Card"]
+  - name: "Bad Reaction to Simochi - Premium"
+    cards: ["Bad Reaction to Simochi", "Bad Reaction to Simochi", "Gift Card", "The Paths of Destiny", "The Paths of Destiny"]
+  - name: "Coin Flip"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Second Coin Toss", "Blowback Dragon", "Sasuke Samurai #4", "Fairy Box", "Gatling Dragon", "Time Wizard"]
+  - name: "Crystal Beast"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Crystal Beast Sapphire Pegasus", "Crystal Beast Topaz Tiger", "Crystal Beast Amber Mammoth", "Crystal Beast Ruby Carbuncle", "Ancient City - Rainbow Ruins"]
+  - name: "Cyber Dragon"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Cyber Dragon", "Proto-Cyber Dragon", "Cyber Twin Dragon", "Overload Fusion", "Limiter Removal", "Chimeratech Overdragon", "Polymerization"]
+  - name: "Cyber-Stein"
+    cards: ["Cyber-Stein", "Blue-Eyes Ultimate Dragon"]
+  - name: "Dark Armed Dragon"
+    starter: true
+    strategy: "Type support"
+    cards: ["Dark Armed Dragon", "Dark Grepher", "Armageddon Knight", "Necro Gardna", "Phantom of Chaos"]
+  - name: "Dinosaur"
+    starter: true
+    strategy: "Type support"
+    cards: ["Super Conductor Tyranno", "Destroyersaurus", "Black Stego", "Dark Driceratops", "Ultimate Tyranno"]
+  - name: "Earth Chant"
+    cards: ["Earth Chant", "Black Luster Soldier"]
+  - name: "FHD"
+    starter: true
+    strategy: "Type support"
+    cards: ["Five-Headed Dragon", "Dragon's Mirror", "Masked Dragon", "Luster Dragon", "Exploder Dragon", "Cave Dragon"]
+  - name: "Flip Flop"
+    starter: true
+    strategy: "Type support"
+    cards: ["Stumbling", "Stumbling", "Guardian Sphinx", "Golem Sentry", "Swarm of Scarabs"]
+  - name: "Green Baboon"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Green Baboon, Defender of the Forest", "Foolish Burial", "Berserk Gorilla", "Wild Nature's Release", "Card Trooper"]
+  - name: "Horus"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
+    exclusive: ["Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
+  - name: "Magical Scientist"
+    cards: ["Magical Scientist", "Thousand-Eyes Restrict"]
+    exclusive: ["Thousand-Eyes Restrict"]
+  - name: "Phantom of Chaos"
+    cards: ["Phantom of Chaos", "Sky Scourge Norleras", "Armageddon Knight"]
+  - name: "Reckless Greed"
+    cards: ["Reckless Greed", "Reckless Greed"]
+  - name: "Reckless Greed - Premium"
+    cards: ["Reckless Greed", "Reckless Greed", "Reckless Greed"]
+  - name: "Red-Eyes / Armed Dragon"
+    starter: true
+    strategy: "Named support"
+    why: "Red-Eyes Black Dragon with Armed Dragon Support"
+    cards: ["Red-Eyes Black Dragon", "Black Dragon's Chick", "Armed Dragon LV3", "Armed Dragon LV5", "Armed Dragon LV7"]
+    exclusive: ["Armed Dragon LV7"]
+  - name: "Reverse Burn"
+    starter: true
+    strategy: "Burn"
+    cards: ["Bad Reaction to Simochi", "Bad Reaction to Simochi", "Darklord Nurse Reficule", "Gift Card", "The Paths of Destiny"]
+  - name: "Skill Drain"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Skill Drain", "Skill Drain", "Goblin Attack Force", "Indomitable Fighter Lei Lei", "Chainsaw Insect"]
+  - name: "Sphinx"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Exxod, Master of The Guard", "Guardian Sphinx", "Criosphinx", "Golem Sentry", "Ordeal of a Traveler"]
+    exclusive: ["Exxod, Master of The Guard"]
+  - name: "Tribute Fodder"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Treeborn Frog", "Marshmallon", "Giant Germ", "Giant Germ", "Giant Germ"]
+  - name: "Uria and Trap Monsters"
+    starter: true
+    strategy: "Archetype"
+    cards: ["Uria, Lord of Searing Flames", "Zoma the Spirit", "Zoma the Spirit", "Metal Reflect Slime", "Embodiment of Apophis"]
+  - name: "XYZ"
+    starter: true
+    strategy: "Archetype"
+    cards: ["X-Head Cannon", "Y-Dragon Head", "Z-Metal Tank", "XY-Dragon Cannon", "Frontline Base", "XZ-Tank Cannon", "Limiter Removal"]

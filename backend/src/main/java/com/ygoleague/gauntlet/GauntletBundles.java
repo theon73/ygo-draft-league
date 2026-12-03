@@ -58,7 +58,11 @@ import tools.jackson.databind.ObjectMapper;
 public class GauntletBundles {
 
     public static final int MIN_CARDS = 2;
-    /** 7 fits Exodia Necross with the five pieces and Contract with Exodia (raised from 5 in YGO-51). */
+    /**
+     * At most 7 Main Deck cards: fits Exodia Necross with the five pieces and Contract with Exodia (raised from 5 in
+     * YGO-51). Extra Deck cards don't count (YGO-65): they come free, as extras, up to the draft's Extra Deck limit
+     * ({@link OfferGenerator#EXTRA_DECK_MAX}).
+     */
     public static final int MAX_CARDS = 7;
 
     /**
@@ -130,6 +134,11 @@ public class GauntletBundles {
 
     /** A starter bundle's size: it fills the draft's first picks, so every opening choice costs the same. */
     public static final int STARTER_CARDS = 5;
+    /**
+     * A starter's catch-all strategy (YGO-67): always offered in the workshop, and two "Other" starters can be on
+     * offer together, since they aren't the same plan.
+     */
+    public static final String OTHER_STRATEGY = "Other";
 
     /**
      * A family as written: {@code single} means it's written with {@code cards} (no variants), as one
@@ -210,9 +219,18 @@ public class GauntletBundles {
                     else if (v.name().contains(VARIANT_SEPARATOR.strip())) out.add("A name can't contain '" + VARIANT_SEPARATOR.strip() + "'");
                     else if (!names.add(v.name())) out.add("Two variants are called '" + v.name() + "'");
                 }
-                if (v.cards().size() < MIN_CARDS || v.cards().size() > MAX_CARDS) {
-                    out.add(label + " needs " + MIN_CARDS + " to " + MAX_CARDS + " cards");
+                // Extra Deck cards are extras (YGO-65): the maximum counts Main Deck cards only (all cards when unknown).
+                // Not knowing which cards are Extra Deck cards (the file on its own), only the outer bound is checked;
+                // the Main Deck count is checked once the bundle is resolved against the catalog.
+                long main = extraDeck == null ? 0 : v.cards().stream().filter(extraDeck.negate()).count();
+                long extra = extraDeck == null ? 0 : v.cards().size() - main;
+                if (extraDeck == null && v.cards().size() > MAX_CARDS + OfferGenerator.EXTRA_DECK_MAX) {
+                    out.add(label + " has more than " + (MAX_CARDS + OfferGenerator.EXTRA_DECK_MAX) + " cards");
                 }
+                if (v.cards().size() < MIN_CARDS || main > MAX_CARDS) {
+                    out.add(label + " needs " + MIN_CARDS + " to " + MAX_CARDS + " cards (Extra Deck cards don't count towards the " + MAX_CARDS + ")");
+                }
+                if (extra > OfferGenerator.EXTRA_DECK_MAX) out.add(label + " has more than " + OfferGenerator.EXTRA_DECK_MAX + " Extra Deck cards");
                 if (extraDeck != null && !v.cards().isEmpty() && v.cards().stream().allMatch(extraDeck)) out.add(label + " needs a Main Deck card");
                 if (!v.cards().containsAll(v.exclusive())) out.add(label + " marks exclusive cards that aren't in it");
                 anyCard.addAll(v.cards());
@@ -545,7 +563,15 @@ public class GauntletBundles {
                 continue;
             }
             int end = i + 1;
-            while (end < lines.size() && lines.get(end).startsWith("    ")) end++;
+            while (true) {
+                while (end < lines.size() && lines.get(end).startsWith("    ")) end++;
+                // A comment (or blank) line followed by more of this entry's keys is inside the entry: without this,
+                // replacing the entry left the keys after the comment behind, attached to it as duplicates (YGO-67).
+                int next = end;
+                while (next < lines.size() && (lines.get(next).isBlank() || lines.get(next).stripLeading().startsWith("#"))) next++;
+                if (next > end && next < lines.size() && lines.get(next).startsWith("    ")) end = next;
+                else break;
+            }
             List<String> block = lines.subList(i, end);
             Family f = family(blockItem(block));
             String name = f == null ? null : f.name();
@@ -553,6 +579,8 @@ public class GauntletBundles {
                 written.add(name);
                 Family edit = edits.get(name);
                 if (edit != null) out.append(yaml(edit));
+                // Comments that were inside the entry (a section heading) are kept, after it.
+                block.stream().filter(l -> l.stripLeading().startsWith("#")).forEach(l -> out.append(l).append('\n'));
             } else {
                 block.forEach(l -> out.append(l).append('\n'));
             }
@@ -757,6 +785,10 @@ public class GauntletBundles {
                 List<Card> cards = d.cards().stream().map(byName::get).toList();
                 if (cards.stream().allMatch(Card::extra)) {
                     log.debug("Gauntlet bundle '{}' left out: it has no Main Deck card to take a pick", d.name());
+                    continue;
+                }
+                if (cards.stream().filter(c -> !c.extra()).count() > MAX_CARDS) {
+                    log.warn("Gauntlet bundle '{}' left out: more than {} Main Deck cards", d.name(), MAX_CARDS);
                     continue;
                 }
                 if (d.starter() && cards.stream().filter(c -> !c.extra()).count() != STARTER_CARDS) {

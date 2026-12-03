@@ -44,7 +44,8 @@ public class BundleRatings {
     private static final Logger log = LoggerFactory.getLogger(BundleRatings.class);
 
     /** One card of a bundle as the rating page shows it. */
-    public record BundleCard(String name, long passcode, String type, String text, Integer tier) {}
+    /** A card in a bundle; {@code cardId} is the catalog's, for the card preview on hover (YGO-64). */
+    public record BundleCard(String name, long passcode, String type, String text, Integer tier, long cardId) {}
 
     /** A bundle as the rating page shows it. {@code seed} is its cards' average tier, which a missing file row falls back to. */
     public record RatedBundle(String name, String why, List<BundleCard> cards, int tier, boolean reviewed, Integer fileTier,
@@ -153,8 +154,10 @@ public class BundleRatings {
         for (GauntletBundles.Definition d : defs) {
             GauntletBundles.Resolved b = resolved.get(d.name());
             if (b == null) continue;
-            List<BundleCard> list = b.cardIds().stream().map(cards::get)
-                    .map(c -> new BundleCard(c.name(), c.passcode(), c.type(), c.text(), cardRatings.tier(c.passcode()))).toList();
+            List<BundleCard> list = b.cardIds().stream().map(id -> {
+                Card c = cards.get(id);
+                return new BundleCard(c.name(), c.passcode(), c.type(), c.text(), cardRatings.tier(c.passcode()), id);
+            }).toList();
             out.add(rated(set, d, list));
         }
         return out;

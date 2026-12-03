@@ -130,9 +130,11 @@ public class GauntletService {
     private final GauntletBundles bundles;
     private final BundleRatings bundleRatings;
     private final UnlockRules unlockRules;
+    private final CustomArchetypes customArchetypes;
 
     public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
-                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules) {
+                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules,
+                           CustomArchetypes customArchetypes) {
         this.jdbc = jdbc;
         this.json = json;
         this.ids = ids;
@@ -142,6 +144,7 @@ public class GauntletService {
         this.bundles = bundles;
         this.bundleRatings = bundleRatings;
         this.unlockRules = unlockRules;
+        this.customArchetypes = customArchetypes;
     }
 
     // ---- Creating and joining -------------------------------------------------------------------
@@ -691,7 +694,9 @@ public class GauntletService {
         List<GauntletPackages.Resolved> picked = new ArrayList<>(List.of(left.remove(rng.nextInt(left.size()))));
         double anchor = score.get(picked.getFirst().name());
         while (picked.size() < PACKAGES_OFFERED && !left.isEmpty()) {
-            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy).collect(java.util.stream.Collectors.toSet());
+            // Three different plans, except that "Other" isn't a plan: two of those can come together (YGO-67).
+            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy)
+                    .filter(s -> s != null && !s.equalsIgnoreCase(GauntletBundles.OTHER_STRATEGY)).collect(java.util.stream.Collectors.toSet());
             List<GauntletPackages.Resolved> candidates = left.stream().filter(p -> !strategies.contains(p.strategy())).toList();
             if (candidates.isEmpty()) candidates = left;
             // Among the 3 closest in average tier, pick one at random, so offers vary.
@@ -877,8 +882,9 @@ public class GauntletService {
     }
 
     /** What a player held before pick {@code beforePick} (everything, for {@link Integer#MAX_VALUE}). */
-    private static Unlocks.Held held(List<HeldRow> rows, int beforePick) {
-        Unlocks.Held held = new Unlocks.Held();
+    private Unlocks.Held held(List<HeldRow> rows, int beforePick) {
+        // Custom archetypes (YGO-66): "Coin toss" counts the monsters on its list.
+        Unlocks.Held held = new Unlocks.Held().archetypes(customArchetypes.members());
         for (HeldRow r : rows) {
             if (r.pickNumber() >= beforePick) continue;
             held.add(r.name(), r.mainMonster(), r.extraMonster(), r.race(), r.kinds());

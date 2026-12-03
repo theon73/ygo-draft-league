@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,32 +26,32 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Walking Claude's unlock-rule pass (YGO-61): the decisions in {@code docs/unlock-review.csv} (YGO-60), and the
- * reviewer's verdict on each one (agree, disagree or question, with an optional note).
+ * Reviewing Claude's passes (YGO-61, generalized in YGO-64): a pass is a review file of Claude's decisions (one CSV
+ * row each, keyed by its first column) and the reviewer's verdict on each one (agree, disagree or question, with an
+ * optional note). Two passes: {@code unlocks} ({@code docs/unlock-review.csv}, one row per card) and {@code bundles}
+ * ({@code docs/bundle-review.csv}, one row per bundle).
  *
  * <p>Deliberately not in the database: the verdicts are throwaway review state for one person on one machine, kept
- * as one JSON file per set under {@code app.gauntlet.review-feedback-dir} (gitignored, beside the card image
- * cache), where Claude reads them back once the review is done. Fixes themselves still go through the rating and
- * workshop endpoints like any other edit.
+ * as one JSON file per set and pass under {@code app.gauntlet.review-feedback-dir} (gitignored, beside the card
+ * image cache), where Claude reads them back once the review is done. Fixes themselves still go through the rating
+ * and workshop endpoints like any other edit.
  */
 @Component
-public class UnlockReviewFeedback {
+public class ClaudeReviews {
 
+    public static final String UNLOCKS = "unlocks";
+    public static final String BUNDLES = "bundles";
     public static final Set<String> VERDICTS = Set.of("agree", "disagree", "question");
     private static final Pattern SET_NAME = Pattern.compile("[A-Za-z0-9._-]+");
     private static final int MAX_NOTE = 2000;
 
-    /** One decision from the review file, as written (tier as text, empty cells as ""). */
-    public record Row(String card, String kind, String tier, String group, String action, String rule,
-                      String confidence, String reason, String bundleIdea) {}
-
-    /** A verdict on one card; {@code at} is when it was last changed (ISO-8601). */
+    /** A verdict on one decision; {@code at} is when it was last changed (ISO-8601). */
     public record Feedback(String verdict, String note, String at) {}
 
-    /** Every decision, in the file's order, and the verdicts so far by card name. */
-    public record Pass(List<Row> rows, Map<String, Feedback> feedback) {}
+    /** Every decision, in the file's order, as column → cell (the first column is the key), and the verdicts so far by key. */
+    public record Pass(List<Map<String, String>> rows, Map<String, Feedback> feedback) {}
 
-    private final Path reviewFile;
+    private final Map<String, Path> reviewFiles;
     private final Path feedbackDir;
     private final Clock clock;
     private final ObjectMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
@@ -61,42 +62,51 @@ public class UnlockReviewFeedback {
      * directory ({@code backend/}).
      */
     @Autowired
-    public UnlockReviewFeedback(@Value("${app.gauntlet.unlock-review-file}") String reviewFile,
-                                @Value("${app.gauntlet.review-feedback-dir}") String feedbackDir) {
-        this(Path.of(reviewFile), Path.of(feedbackDir), Clock.systemUTC());
+    public ClaudeReviews(@Value("${app.gauntlet.unlock-review-file}") String unlockReviewFile,
+                         @Value("${app.gauntlet.bundle-review-file}") String bundleReviewFile,
+                         @Value("${app.gauntlet.review-feedback-dir}") String feedbackDir) {
+        this(Map.of(UNLOCKS, Path.of(unlockReviewFile), BUNDLES, Path.of(bundleReviewFile)), Path.of(feedbackDir), Clock.systemUTC());
     }
 
-    UnlockReviewFeedback(Path reviewFile, Path feedbackDir, Clock clock) {
-        this.reviewFile = reviewFile;
+    ClaudeReviews(Map<String, Path> reviewFiles, Path feedbackDir, Clock clock) {
+        this.reviewFiles = Map.copyOf(reviewFiles);
         this.feedbackDir = feedbackDir;
         this.clock = clock;
     }
 
-    /** The decisions and the verdicts for {@code set}. 404 when there's no review file. */
-    public Pass pass(String set) {
-        return new Pass(rows(), load(feedbackFile(set)));
+    /** The decisions and the verdicts for {@code set} in pass {@code kind}. 404 for an unknown pass or a missing review file. */
+    public Pass pass(String kind, String set) {
+        return new Pass(rows(kind), load(feedbackFile(kind, set)));
     }
 
     /**
-     * Records (or, with no verdict and no note, clears) the verdict on {@code card}, and returns every verdict.
-     * The card must be one of the review file's decisions.
+     * Records (or, with no verdict and no note, clears) the verdict on the decision keyed {@code key}, and returns
+     * every verdict. The key must be one of the review file's.
      */
-    public synchronized Map<String, Feedback> save(String set, String card, String verdict, String note) {
-        Path file = feedbackFile(set);
+    public synchronized Map<String, Feedback> save(String kind, String set, String key, String verdict, String note) {
+        Path file = feedbackFile(kind, set);
         String v = verdict == null || verdict.isBlank() ? null : verdict.strip().toLowerCase();
         String n = note == null || note.isBlank() ? null : note.strip();
         if (v != null && !VERDICTS.contains(v)) throw bad("A verdict is agree, disagree or question");
         if (n != null && n.length() > MAX_NOTE) throw bad("A note is at most " + MAX_NOTE + " characters");
-        if (card == null || rows().stream().noneMatch(r -> r.card().equals(card))) throw bad("There's no decision about " + card);
+        List<Map<String, String>> rows = rows(kind);
+        if (key == null || rows.stream().noneMatch(r -> key.equals(r.values().iterator().next()))) throw bad("There's no decision about " + key);
         Map<String, Feedback> all = load(file);
-        if (v == null && n == null) all.remove(card);
-        else all.put(card, new Feedback(v, n, Instant.now(clock).toString()));
+        if (v == null && n == null) all.remove(key);
+        else all.put(key, new Feedback(v, n, Instant.now(clock).toString()));
         write(file, all);
         return all;
     }
 
-    private List<Row> rows() {
-        if (!Files.isRegularFile(reviewFile)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There's no unlock review file");
+    private Path reviewFile(String kind) {
+        Path p = reviewFiles.get(kind);
+        if (p == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No review called " + kind);
+        return p;
+    }
+
+    private List<Map<String, String>> rows(String kind) {
+        Path reviewFile = reviewFile(kind);
+        if (!Files.isRegularFile(reviewFile)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "There's no " + kind + " review file");
         List<List<String>> rows;
         try {
             rows = CardRatings.rows(Files.readString(reviewFile, StandardCharsets.UTF_8));
@@ -105,23 +115,20 @@ public class UnlockReviewFeedback {
         }
         if (rows.isEmpty()) return List.of();
         List<String> header = rows.getFirst();
-        List<Row> out = new ArrayList<>();
+        List<Map<String, String>> out = new ArrayList<>();
         for (List<String> r : rows.subList(1, rows.size())) {
-            out.add(new Row(cell(header, r, "card"), cell(header, r, "kind"), cell(header, r, "tier"), cell(header, r, "group"),
-                    cell(header, r, "action"), cell(header, r, "rule"), cell(header, r, "confidence"), cell(header, r, "reason"),
-                    cell(header, r, "bundle_idea")));
+            Map<String, String> row = new LinkedHashMap<>();
+            for (int i = 0; i < header.size(); i++) row.put(header.get(i), i < r.size() ? r.get(i) : "");
+            out.add(row);
         }
         return out;
     }
 
-    private static String cell(List<String> header, List<String> row, String column) {
-        int i = header.indexOf(column);
-        return i >= 0 && i < row.size() ? row.get(i) : "";
-    }
-
-    private Path feedbackFile(String set) {
+    /** One file per set and pass; the unlock pass keeps YGO-61's name ({@code <set>.json}) so earlier verdicts still read. */
+    private Path feedbackFile(String kind, String set) {
+        reviewFile(kind);
         if (set == null || !SET_NAME.matcher(set).matches()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No rating set " + set);
-        return feedbackDir.resolve(set + ".json");
+        return feedbackDir.resolve(kind.equals(UNLOCKS) ? set + ".json" : set + "-" + kind + ".json");
     }
 
     private Map<String, Feedback> load(Path file) {
