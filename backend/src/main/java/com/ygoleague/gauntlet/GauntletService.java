@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,8 +96,10 @@ public class GauntletService {
      * valued as a whole, so the deck score counts it once per card at that tier). A card with an unlock
      * rule (YGO-54) carries its tier as unlocked, and {@code unlockedBy} says why: during the draft,
      * by the picks before it; once the deck is finished (or the drafting has ended), by the whole deck.
+     * {@code tributes} (YGO-69) is how many monsters it takes to summon, null when it's no Tribute
+     * Summon ({@link Tributes}).
      */
-    public record Pick(int pickNumber, CatalogCard card, Integer tier, String bundle, String unlockedBy) {}
+    public record Pick(int pickNumber, CatalogCard card, Integer tier, String bundle, String unlockedBy, Integer tributes) {}
 
     /** An Extra Deck card (YGO-52): it came free with a bundle, so it has no pick number of its own. */
     public record ExtraCard(CatalogCard card, String bundle, int pickNumber) {}
@@ -265,16 +268,18 @@ public class GauntletService {
         Map<Long, RuleCard> rules = ruleCards(g).stream().collect(Collectors.toMap(RuleCard::cardId, r -> r, (a, b) -> a));
         List<HeldRow> held = rules.isEmpty() ? List.of() : heldRows(pid);
         boolean rescored = p.finished() || g.status == Status.ENDED;
+        Map<Long, Integer> tributes = tributes(cards.values());
         List<Pick> deck = picks.stream().map(x -> {
             CatalogCard card = cards.get(x.cardId());
+            Integer t = tributes.get(x.cardId());
             if (x.bundle() != null) {
                 return new Pick(x.pickNumber(), card, bundleTiers.computeIfAbsent(x.bundle(), name -> bundleTier(name, picks.stream()
-                        .filter(r -> name.equals(r.bundle())).map(r -> cards.get(r.cardId()).passcode()).toList())), x.bundle(), null);
+                        .filter(r -> name.equals(r.bundle())).map(r -> cards.get(r.cardId()).passcode()).toList())), x.bundle(), null, t);
             }
             RuleCard rule = rules.get(x.cardId());
             Unlocked u = rule == null ? null : unlocked(rule, held(held, rescored ? Integer.MAX_VALUE : x.pickNumber()));
-            return u != null ? new Pick(x.pickNumber(), card, u.tier(), null, u.reason())
-                    : new Pick(x.pickNumber(), card, ratings.tier(card.passcode()), null, null);
+            return u != null ? new Pick(x.pickNumber(), card, u.tier(), null, u.reason(), t)
+                    : new Pick(x.pickNumber(), card, ratings.tier(card.passcode()), null, null, t);
         }).toList();
         String packageName = jdbc.sql("select package_name from gauntlet_offer where player_id = :p and package_name is not null limit 1")
                 .param("p", pid).query(String.class).optional().orElse(null);
@@ -285,6 +290,21 @@ public class GauntletService {
         List<ExtraCard> extraDeck = extras.stream().map(x -> new ExtraCard(extraCards.get(x.cardId()), x.bundle(), x.pickNumber())).toList();
         return new DeckView(playerId, p.name(), p.finished(), g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
                 packageName, extraDeck);
+    }
+
+    /** Tributes needed per card (YGO-69), for the cards that are Tribute Summoned; others are absent. */
+    private Map<Long, Integer> tributes(Collection<CatalogCard> cards) {
+        List<Long> ids = cards.stream().filter(c -> c.level() != null && c.level() >= 5).map(CatalogCard::cardId).toList();
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, CatalogCard> byId = cards.stream().collect(Collectors.toMap(CatalogCard::cardId, c -> c, (a, b) -> a));
+        Map<Long, Integer> out = new HashMap<>();
+        jdbc.sql("select id, description from card where id in (:ids)").param("ids", ids)
+                .query((rs, n) -> Map.entry(rs.getLong(1), rs.getString(2))).list().forEach(e -> {
+                    CatalogCard c = byId.get(e.getKey());
+                    Integer t = Tributes.of(c.cardType(), c.level(), e.getValue());
+                    if (t != null) out.put(e.getKey(), t);
+                });
+        return out;
     }
 
     /**

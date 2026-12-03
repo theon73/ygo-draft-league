@@ -1109,7 +1109,8 @@ export interface GauntletDeck {
   deckSize: number;
   /** bundle: the bundle a card was taken in (its tier is then the bundle's). */
   /** unlockedBy (YGO-54): why the card's tier is its unlocked one (picks before it while drafting; the whole deck once done). */
-  picks: { pickNumber: number; card: CatalogCard; tier: number | null; bundle: string | null; unlockedBy: string | null }[];
+  /** tributes (YGO-69): how many monsters it takes to summon; null for no Tribute Summon (missing on older servers). */
+  picks: { pickNumber: number; card: CatalogCard; tier: number | null; bundle: string | null; unlockedBy: string | null; tributes?: number | null }[];
   /** Average tier of the rated picks (a rough strength score); null when none are rated. */
   score: number | null;
   /** The package the deck opened with, if any. */

@@ -480,17 +480,19 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
   if (!deck || deck.playerId !== playerId) return <section className="panel"><h3>{title}</h3><Loading /></section>;
 
   const groups = (["MONSTER", "SPELL", "TRAP"] as CardKind[]).map((kind) => {
-    const counts = new Map<number, { card: CatalogCard; n: number; tier: number | null; unlockedBy: string | null }>();
+    const counts = new Map<number, { card: CatalogCard; n: number; tier: number | null; unlockedBy: string | null; tributes: number | null }>();
     for (const p of deck.picks) {
       if (kindOf(p.card) !== kind) continue;
       const e = counts.get(p.card.cardId);
       if (e) {
         e.n++;
         e.unlockedBy ??= p.unlockedBy;
-      } else counts.set(p.card.cardId, { card: p.card, n: 1, tier: p.tier, unlockedBy: p.unlockedBy ?? null });
+      } else counts.set(p.card.cardId, { card: p.card, n: 1, tier: p.tier, unlockedBy: p.unlockedBy ?? null, tributes: p.tributes ?? null });
     }
     const rows = [...counts.values()].sort((a, b) => a.card.name.localeCompare(b.card.name));
-    return { kind, rows, total: rows.reduce((s, r) => s + r.n, 0) };
+    // Copies needing 1, 2 and 3 Tributes (YGO-69), for the heading's tally.
+    const tributes = [1, 2, 3].map((t) => ({ t, n: rows.filter((r) => r.tributes === t).reduce((s, r) => s + r.n, 0) })).filter((x) => x.n > 0);
+    return { kind, rows, total: rows.reduce((s, r) => s + r.n, 0), tributes };
   });
 
   // The Extra Deck (YGO-52): cards that came free with bundles, copies counted.
@@ -520,14 +522,22 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
       })()}
       {deck.picks.length === 0 ? <p className="muted small">No picks yet.</p> : <div className="deck-groups">{groups.filter((gr) => gr.total > 0).map((gr) => (
         <div key={gr.kind} className="deck-group">
-          <h4>{KIND_LABEL[gr.kind]}s <span className="muted">{gr.total}</span></h4>
+          <h4>
+            {KIND_LABEL[gr.kind]}s <span className="muted">{gr.total}</span>
+            {gr.tributes.length > 0 && (
+              <span className="tribute-tally" title="Monsters needing 1, 2 or 3 Tributes, copies counted">
+                {gr.tributes.map(({ t, n }) => <span key={t}><TributeMark n={t} />×{n}</span>)}
+              </span>
+            )}
+          </h4>
           <ul>
-            {gr.rows.map(({ card, n, tier, unlockedBy }) => (
+            {gr.rows.map(({ card, n, tier, unlockedBy, tributes }) => (
               <li key={card.cardId}>
                 <CardPreview cardId={card.cardId}>
                   <CardImage passcode={card.passcode} size="small" alt="" className={`deck-thumb${tierClass(tier)}`} />
                 </CardPreview>
                 <span className="deck-name" title={card.name}>{card.name}</span>
+                {tributes && <TributeMark n={tributes} />}
                 {unlockedBy && <span className="unlock-mark" title={`Unlocked by ${unlockedBy}`} aria-label={`Unlocked by ${unlockedBy}`}>▲</span>}
                 {n > 1 && <span className="muted small">×{n}</span>}
               </li>
@@ -555,4 +565,10 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
       )}</div>}
     </section>
   );
+}
+
+// A circled 1, 2 or 3 (YGO-69): how many Tributes a monster needs, so a deck heavy on big monsters shows.
+function TributeMark({ n }: { n: number }) {
+  const label = `Needs ${n} Tribute${n > 1 ? "s" : ""}`;
+  return <span className={`tribute-mark t${n}`} title={label} aria-label={label}>{n}</span>;
 }

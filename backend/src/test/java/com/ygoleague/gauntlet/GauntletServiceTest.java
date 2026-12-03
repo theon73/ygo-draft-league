@@ -137,6 +137,12 @@ class GauntletServiceTest {
             assertTrue(copies.values().stream().allMatch(n -> n <= 3), "never more than 3 copies: " + copies);
             sangans = Math.max(sangans, copies.getOrDefault("Sangan", 0L));
         }
+        // Tribute marks (YGO-69): fixture cards have no Level, so none; give Sangan Level 6 and it needs 1.
+        String alicePlayer = gauntlets.view(id, alice).you().playerId();
+        assertTrue(gauntlets.deck(id, alicePlayer, alice).picks().stream().allMatch(p -> p.tributes() == null));
+        jdbc.update("update card set level = 6 where id = ?", cardIds.get("Sangan"));
+        gauntlets.deck(id, alicePlayer, alice).picks()
+                .forEach(p -> assertEquals(p.card().name().equals("Sangan") ? 1 : null, p.tributes(), p.card().name()));
         assertTrue(potOffered, "a Forbidden card is offered");
         assertTrue(sangans >= 2, "a Limited card can be taken more than once");
 
