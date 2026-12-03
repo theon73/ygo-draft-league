@@ -132,7 +132,9 @@ public class BundleWorkshop {
                 .map(c -> new FlaggedCard(c.passcode(), c.name(), c.kind(), c.tier(), c.line(), c.text(),
                         holding.getOrDefault(c.name(), List.of()), ctx.ids().get(c.passcode()), c.undraftable(), c.locked()))
                 .toList();
-        List<String> strategies = all.stream().map(BundleView::strategy).filter(Objects::nonNull).distinct().sorted().toList();
+        // The strategies in use, and always "Other" (YGO-67), to pick from when making a starter.
+        List<String> strategies = java.util.stream.Stream.concat(all.stream().map(BundleView::strategy).filter(Objects::nonNull),
+                java.util.stream.Stream.of(GauntletBundles.OTHER_STRATEGY)).distinct().sorted().toList();
         List<String> exclusiveCards = all.stream().flatMap(b -> b.exclusive().stream()).distinct().sorted().toList();
         List<String> always = rituals(ctx.pool().keySet());
         Set<String> onlyInBundles = new java.util.HashSet<>(exclusiveCards);

@@ -177,7 +177,7 @@ class BundleWorkshopTest {
         assertTrue(saved.starter());
         assertEquals("Beatdown", saved.strategy());
         var view = workshop.view("ws");
-        assertEquals(List.of("Beatdown"), view.strategies());
+        assertEquals(List.of("Beatdown", "Other"), view.strategies(), "\"Other\" is always on offer (YGO-67)");
         assertEquals(List.of("Opening"), flagged(view, "Flame Ghost Partner").bundles(), "a starter bundle covers its cards");
         var exported = GauntletBundles.parseFamilies(workshop.export("ws"), "ws").getLast();
         assertTrue(exported.starter());

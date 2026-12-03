@@ -694,7 +694,9 @@ public class GauntletService {
         List<GauntletPackages.Resolved> picked = new ArrayList<>(List.of(left.remove(rng.nextInt(left.size()))));
         double anchor = score.get(picked.getFirst().name());
         while (picked.size() < PACKAGES_OFFERED && !left.isEmpty()) {
-            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy).collect(java.util.stream.Collectors.toSet());
+            // Three different plans, except that "Other" isn't a plan: two of those can come together (YGO-67).
+            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy)
+                    .filter(s -> s != null && !s.equalsIgnoreCase(GauntletBundles.OTHER_STRATEGY)).collect(java.util.stream.Collectors.toSet());
             List<GauntletPackages.Resolved> candidates = left.stream().filter(p -> !strategies.contains(p.strategy())).toList();
             if (candidates.isEmpty()) candidates = left;
             // Among the 3 closest in average tier, pick one at random, so offers vary.

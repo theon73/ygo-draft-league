@@ -619,7 +619,7 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
         {draft.starter && (
           <>
             {/* A text box with suggestions (datalist): pick a strategy already in use, or type a new one. */}
-            <input className="bundle-strategy" list={listId} value={draft.strategy ?? ""} placeholder="Strategy (e.g. Archetype)"
+            <input className="bundle-strategy" list={listId} value={draft.strategy ?? ""} placeholder="Strategy (e.g. Archetype, or Other)"
                    aria-label="Strategy" onChange={(e) => setDraft({ ...draft, strategy: e.target.value || null })} />
             <datalist id={listId}>{strategies.map((st) => <option key={st} value={st} />)}</datalist>
           </>

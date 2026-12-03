@@ -134,6 +134,11 @@ public class GauntletBundles {
 
     /** A starter bundle's size: it fills the draft's first picks, so every opening choice costs the same. */
     public static final int STARTER_CARDS = 5;
+    /**
+     * A starter's catch-all strategy (YGO-67): always offered in the workshop, and two "Other" starters can be on
+     * offer together, since they aren't the same plan.
+     */
+    public static final String OTHER_STRATEGY = "Other";
 
     /**
      * A family as written: {@code single} means it's written with {@code cards} (no variants), as one
