@@ -43,12 +43,25 @@ package com.ygoleague.gauntlet;
  * @param starterTierMax  the highest starter tier offered (1 to 6), or null for no upper bound (YGO-72)
  * @param starterOdds     a fair Gauntlet's odds of drawing each starter tier group ({@link StarterOdds}); null reads as
  *                       {@link StarterOdds#STANDARD} (YGO-72)
+ * @param unlocks         unlock rules ({@link UnlockRules}, YGO-54): picks unlock locked cards, raise tiers and guarantee
+ *                       cards. Missing reads as true, so every Gauntlet created before YGO-73 keeps them; the Pure random
+ *                       preset turns them off (Theo, 2026-12-03), and then locked cards stay out for the whole draft.
  */
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
                                Boolean synergy, Integer synergyWeight, Boolean packages, Boolean bundles,
                                Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes,
-                               Boolean starterFairness, Integer starterTierMin, Integer starterTierMax, StarterOdds starterOdds) {
+                               Boolean starterFairness, Integer starterTierMin, Integer starterTierMax, StarterOdds starterOdds,
+                               Boolean unlocks) {
+
+    /** The settings without the unlocks switch (on). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages,
+                            Boolean bundles, Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes,
+                            Boolean starterFairness, Integer starterTierMin, Integer starterTierMax, StarterOdds starterOdds) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, bundles, bundleOdds,
+                tierMix, synergyAttributes, starterFairness, starterTierMin, starterTierMax, starterOdds, null);
+    }
 
     /** The settings without custom starter odds (the standard ones). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
@@ -268,6 +281,7 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         bundleOdds = bundleOdds == null ? DEFAULT_BUNDLE_ODDS : bundleOdds;
         if (bundleOdds < 2 || bundleOdds > 20) throw new IllegalArgumentException("Bundle odds must be 1 in 2 to 1 in 20");
         starterFairness = starterFairness != null && starterFairness;
+        unlocks = unlocks == null || unlocks;
         for (Integer t : new Integer[] {starterTierMin, starterTierMax}) {
             if (t != null && (t < StarterChoice.MIN_TIER || t > StarterChoice.MAX_TIER)) {
                 throw new IllegalArgumentException("Starter tiers are " + StarterChoice.MIN_TIER + " to " + StarterChoice.MAX_TIER);
@@ -276,6 +290,12 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         if (starterTierMin != null && starterTierMax != null && starterTierMin > starterTierMax) {
             throw new IllegalArgumentException("The lowest starter tier can't be above the highest");
         }
+    }
+
+    /** These settings with unlock rules off (YGO-73). */
+    public GauntletSettings withoutUnlocks() {
+        return new GauntletSettings(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages,
+                bundles, bundleOdds, tierMix, synergyAttributes, starterFairness, starterTierMin, starterTierMax, starterOdds, false);
     }
 
     /** Whether starters are limited to a range of tiers (YGO-72). */

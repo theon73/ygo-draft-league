@@ -997,6 +997,8 @@ export interface GauntletSettings {
   starterTierMax?: number | null;
   /** A fair Gauntlet's odds of each starter tier group, in percent adding up to 100 (YGO-72); missing or null: 5 / 25 / 40 / 20 / 10. */
   starterOdds?: StarterOdds | null;
+  /** Unlock rules (YGO-54) on; false since YGO-73 for Pure random. Missing: on. */
+  unlocks?: boolean;
 }
 
 /** Odds of a fair Gauntlet's shared starter tier: tiers 1 to 4, and `top` for 5 and 6 together (YGO-72). */
@@ -1138,6 +1140,14 @@ export interface GauntletInvitePreview {
   settings: GauntletSettings;
   /** Set when you've already joined. */
   gauntletId: string | null;
+}
+
+/**
+ * A Gauntlet preset (YGO-73): a built-in one (id a fixed key like "standard", with a summary; it keeps the chosen card pool)
+ * or one of the player's own (an encoded id, with its card pool).
+ */
+export interface GauntletPreset {
+  id: string; name: string; summary: string | null; builtIn: boolean; tcgCutoff: string | null; settings: GauntletSettings;
 }
 
 export interface CreateGauntletRequest {

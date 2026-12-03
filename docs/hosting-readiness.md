@@ -9,12 +9,14 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 1 | [Theo's primary account as a site admin](#1-theos-primary-account-as-a-site-admin) | Yes | (config, no ticket) | Not started |
 | 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-71 | Done |
 | 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Done |
-| 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Not started |
+| 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Done |
+| 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Not started |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Not started |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Not started |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
+| 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -57,18 +59,27 @@ Past Gauntlets keep the bundle names they were offered under. An unfinished Gaun
 
 ## 4. Gauntlet presets
 
-A preset is a named set of `GauntletSettings` (and pool rules). Define them in one place on the backend (e.g. `GauntletPresets`, a list served by `GET /api/gauntlets/presets`) so the quick start page, the config menu and tests use the same definitions, rather than duplicating them in the form.
+**Done in YGO-73** (Theo, 2026-12-03: a fixed list, and players can save their own; Quick dropped, since a Yu-Gi-Oh! deck is 40 cards at least; No packages also turns synergy off; Core pool is its own item, 4b):
 
-Proposed presets:
-- [ ] **Standard**: today's New Gauntlet defaults (starters, bundles, tier mix Balanced, synergy on, unlocks).
-- [ ] **Pure random**: no starters, no bundles, no synergy, offers from the whole pool with no tier mix. Locked and bundle-only cards stay out, since they'd be dead.
-- [ ] **No packages**: Standard without starters or mid-draft bundles; tier mix and synergy stay.
-- [ ] **Core pool** (slim pool): a smaller card pool without archetype-specific cards, so synergy and bundles aren't needed and a pure random draft still makes decks that work. Needs a pool filter (below).
-- [ ] Possibly **Quick** (smaller deck, e.g. 20 picks) for a fast test draft.
+| Preset | Deck | Opening | Bundles | Card power | Synergy |
+|---|---|---|---|---|---|
+| **Standard** | 40 (22 / 10 / 8) | Package, same tier for everyone | 1 in 8 | Balanced, top offer at 10, 20, 30 | ×3 |
+| **High power** | 40 | Package, same tier, tiers 3 and up | 1 in 6 | High power (5 / 30 / 45 / 20) | ×3 |
+| **No packages** | 40 | None | Off | Balanced | Off |
+| **Pure random** | 40, or any kind in any offer (a switch on the page) | None | Off | Whole pool, no tiers | Off |
 
-**Core pool:** the cleanest way is a pool flag per card (like `undraftable` / `locked`), e.g. `core: false` for cards excluded from the slim pool, set by a pass over the ratings: cards that are locked, bundle-only, or archetype / named support start excluded, then Theo reviews in the card review page. The Gauntlet stores which pool it uses (`pool: "full" | "core"`, missing reads as `full`).
+- [x] Built-ins are defined once on the backend (`gauntlet/GauntletPresets`) and served with the player's own by `GET /api/gauntlet-presets`. Built-ins keep the card pool the player chose; saved presets include it.
+- [x] Saved presets (`gauntlet_preset`, V43): name (unique per player, ignoring case, not a built-in's), card pool and settings; save, rename, save changes and delete from the New Gauntlet page. Private to their owner; up to 50 each.
+- [x] New Gauntlet page: preset cards at the top (Standard chosen), a name to start from (`Theo - 4821`), the card pool, and everything else under **Customize**. Changing a setting shows "Changed from …" with Save changes (your own presets), Save as my preset and Undo changes.
+- [x] Bundle-only cards (Ritual Spells, Gate Guardian pieces and the like) no longer come loose when packages and bundles are off: they'd be dead cards. Locked cards already never did.
 
-**To decide:** final preset list and names; whether presets are fixed or can later be saved by users ("my presets").
+## 4b. Core pool
+
+A smaller card pool for simpler drafts (Theo, 2026-12-03): a pure random draft from it should still make decks that work, without synergy or bundles.
+
+- [ ] A per-card **core** flag (like `undraftable` / `locked`), **starting from an empty list**: Theo opts cards in on the card review page (a key and a filter), exported with the ratings CSV.
+- [ ] A Gauntlet setting for the pool it draws from (`pool: "full" | "core"`, missing reads as `full`), and a **Core pool** preset.
+- [ ] The New Gauntlet page says how many cards the core pool has for the chosen cutoff, and refuses one too small for the deck.
 
 ## 5. Configuration menu cleanup
 
@@ -86,7 +97,7 @@ What `/gauntlets` opens on, for players who just want to draft.
 
 - [ ] One main button: **Start a Gauntlet** with the Standard preset and a generated name, `<display name> - <number>` (e.g. `Theo - 4821`; the number from a per-user counter or a short random id). One click creates it and opens the first offer.
 - [ ] Rename from the Gauntlet page once it's created (owner only; new `PATCH` endpoint).
-- [ ] A row of preset buttons (Pure random, No packages, Core pool, ...), each one click.
+- [ ] A row of preset buttons (the built-ins and the player's own, from `GET /api/gauntlet-presets`), each one click.
 - [ ] **Custom...** opens the full configuration menu (item 5).
 - [ ] The existing list of the player's Gauntlets (open and ended) below.
 - [ ] After creating, a clear "Invite" action (link today; friends once item 8 lands).
@@ -139,6 +150,18 @@ Agreed earlier (gauntlet-design.md, open question 10), not needed before hosting
 - [ ] Bundles: a bundle pick is redrafted as a whole or not at all; unlocked cards whose unlock is redrafted away keep their pick but are rescored (conditional ratings already rescore at the end).
 - [ ] Stored as new events, so the original picks stay visible in history and stats count both.
 - [ ] Existing Gauntlets get no redrafts (setting missing reads as 0).
+
+## 10. Play Gauntlet without an account
+
+Theo (2026-12-03): someone should be able to try Gauntlet mode as an anonymous player, without signing in. Noted for before launch; not started.
+
+**Today:** every API call except the invite preview needs a Google sign-in (`SecurityConfig`), and a Gauntlet's owner and players are `app_user` rows, so nothing works signed out.
+
+**To work out when it starts:**
+- [ ] A guest session: a server-made `app_user` marked as a guest (no identity), kept in a cookie, so Gauntlets, players and picks need no new shape.
+- [ ] What a guest can do: start and play their own Gauntlets, and join one by invite link. Likely not leagues, saved presets or rating pages.
+- [ ] Signing in later keeps the guest's Gauntlets (merge the guest user into the real one).
+- [ ] Limits and cleanup: how long guest data lives, and rate limits on creating Gauntlets, since guests are free to make.
 
 ## Not on this list, but needed to host
 

@@ -283,13 +283,16 @@ class GauntletServiceTest {
     }
 
     @Test
-    void takingHalfARitualPairBringsTheOtherHalfInItsNextOffer() {
+    void takingHalfAPairBringsTheOtherHalfInItsNextOffer() {
+        // A pair that names each other but isn't bundle-only: since YGO-73 a Ritual pair never comes loose at all.
+        card("Oath Knight", 4101, "effect", "2002-06-01", "If you control \"Knight's Oath\", this card gains 1000 ATK.");
+        card("Knight's Oath", 4102, "spell", "2002-06-01", "Equip only to \"Oath Knight\". It cannot be destroyed by battle.");
         String id = create(alice, new GauntletSettings(20, null, null, null, null, null, true, null));
         OfferView first = gauntlets.offer(id, alice).orElseThrow();
         // Put the half of the pair that fits this offer's kind on the table, and take it.
         boolean spell = first.kind() == CardKind.SPELL;
-        long taken = cardIds.get(spell ? "Knight Ritual" : "Ritual Knight");
-        long partner = cardIds.get(spell ? "Ritual Knight" : "Knight Ritual");
+        long taken = cardIds.get(spell ? "Knight's Oath" : "Oath Knight");
+        long partner = cardIds.get(spell ? "Oath Knight" : "Knight's Oath");
         CardKind partnerKind = spell ? CardKind.MONSTER : CardKind.SPELL;
         jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1",
                 taken, cardIds.get("Monster 1"), cardIds.get("Spell 1"));
@@ -302,7 +305,7 @@ class GauntletServiceTest {
         assertTrue(next.cards().stream().anyMatch(c -> c.cardId() == partner), "the partner is in the next " + partnerKind + " offer");
         var chips = next.synergy().get(partner);
         assertEquals(SynergyIndex.ChipKind.PARTNER, chips.getFirst().kind());
-        assertEquals("Goes with " + (spell ? "Knight Ritual" : "Ritual Knight"), chips.getFirst().label());
+        assertEquals("Goes with " + (spell ? "Knight's Oath" : "Oath Knight"), chips.getFirst().label());
     }
 
     @Test
@@ -416,6 +419,18 @@ class GauntletServiceTest {
                     .allMatch(p -> Math.round(p.score() == null ? 2.0 : p.score()) >= top));
         } catch (org.springframework.web.server.ResponseStatusException e) {
             assertTrue(e.getReason().startsWith("Only "), e.getReason());
+        }
+    }
+
+    @Test
+    void bundleOnlyCardsNeverComeLooseEvenWithPackagesAndBundlesOff() {
+        // Ritual Knight and Knight Ritual only work together: without packages or bundles they'd be dead (YGO-73).
+        String id = create(alice, SMALL);
+        Optional<OfferView> offer = gauntlets.offer(id, alice);
+        while (offer.isPresent()) {
+            OfferView o = offer.get();
+            assertTrue(o.cards().stream().noneMatch(c -> c.name().equals("Ritual Knight") || c.name().equals("Knight Ritual")), o.cards().toString());
+            offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
         }
     }
 
@@ -612,6 +627,28 @@ class GauntletServiceTest {
         assertEquals("Dark Magician", next.unlockedBy().get(card));
         assertEquals(card == sangan ? 5 : 6, next.tiers().get(card), "at its unlocked tier");
         assertTrue(next.cards().stream().anyMatch(c -> c.name().equals("Pot of Greed")));
+    }
+
+    @Test
+    void withUnlockRulesOffNothingUnlocksAndNoChipSaysSo() {
+        // As aLockedCardComes…, but with unlock rules off (YGO-73, Pure random): Dark Magician unlocks nothing.
+        card("Thousand Knives", 63391643L, "spell", "2002-06-01", "If you control \"Dark Magician\": destroy 1 monster.");
+        cardRatings.markLocked("tcg-2008-03", 26202165L, true, alice);
+        var mix = new GauntletSettings.TierMix(0, 0, 0, 100, 0);
+        String id = create(alice, new GauntletSettings(20, null, false, null, null, null, null, null, null, null, null, mix).withoutUnlocks());
+        long sangan = cardIds.get("Sangan"), knives = cardIds.get("Thousand Knives"), dm = cardIds.get("Dark Magician");
+        gauntlets.offer(id, alice).orElseThrow();   // makes the first offer, to put Dark Magician in
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1", dm, cardIds.get("Monster 1"), knives);
+        OfferView withDm = gauntlets.offer(id, alice).orElseThrow();
+        assertTrue(withDm.unlocks().isEmpty(), "no unlock chips: " + withDm.unlocks());
+        assertTrue(withDm.locks().isEmpty());
+        Optional<OfferView> offer = gauntlets.pick(id, 1, dm, alice);
+        while (offer.isPresent()) {
+            OfferView o = offer.get();
+            assertTrue(o.unlockedBy().isEmpty() && o.unlocks().isEmpty());
+            assertFalse(o.cards().stream().anyMatch(c -> c.cardId() == sangan), "Sangan stays locked");
+            offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
+        }
     }
 
     @Test
