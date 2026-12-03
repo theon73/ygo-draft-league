@@ -1212,6 +1212,11 @@ nav.banlist-nav { display: flex; justify-content: space-between; align-items: ce
 .new-gauntlet .nested { margin-left: 1.45rem; }   /* as .synergy-weight */
 .inline-number .range-row { display: inline-flex; align-items: center; gap: 0.5rem; }
 .inline-number .range-row select { min-width: 0; width: 5.5rem; }
+.inline-number .range-row { flex-wrap: wrap; }
+.inline-number .range-row select.wide { width: auto; min-width: max-content; }
+/* A number inside a sentence: "About 1 offer in [8] holds a bundle" (YGO-74). */
+.inline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.inline-row input { min-width: 0; width: 4.5rem; }
 /* Presets (YGO-73): a card per preset at the top of New Gauntlet; the rest of the form folds under Customize. */
 .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; margin-top: 0.35rem; }
 .preset-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px;

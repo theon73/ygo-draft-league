@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletLockProgress, type GauntletOffer,
-  type GauntletPackageOption, type GauntletView, type SynergyChip, type TierMix,
+  type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage from "../../components/CardImage";
@@ -15,6 +15,7 @@ import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
 import { copyText } from "../leagues/InviteList";
+import { ruleParts } from "./settingsSummary";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
@@ -33,12 +34,6 @@ export const gauntletInviteLink = (code: string) => `${window.location.origin}/g
 // column has the players (progress always, cards when picks are visible) and the deck you're
 // looking at: yours by default, or another player's.
 /** Inside a top offer: per-card weights (YGO-56), or the old Elite / Premium / Broken split a pre-YGO-56 Gauntlet keeps. */
-function topMixText(m: TierMix) {
-  return m.weight4 != null
-    ? `each card weighted Elite ${m.weight4}, Premium ${m.weight5}, Broken ${m.weight6}`
-    : `Elite ${m.tier4}%, Premium ${m.tier5}%, Broken ${m.tier6}%`;
-}
-
 export default function GauntletPage() {
   const { id = "" } = useParams();
   const { session } = useSession();
@@ -200,20 +195,7 @@ export default function GauntletPage() {
       </div>
       <div className="pill-row">
         <span className="pill">Cards to {fmtDay(g.format.tcgCutoff)}</span>
-        <span className="pill">{g.settings.deckSize} picks · {g.settings.balanced
-          ? `${g.settings.proportions.monsters} / ${g.settings.proportions.spells} / ${g.settings.proportions.traps}`
-          : "random"}</span>
-        <span className="pill">{g.settings.picksPublic ? "Picks public" : "Picks private until the end"}</span>
-        {g.settings.packages && <span className="pill">Starts with a package{g.settings.starterFairness && `, same tier for everyone${g.settings.starterOdds ? " (custom odds)" : ""}`}
-          {(g.settings.starterTierMin != null || g.settings.starterTierMax != null) && `, tiers ${g.settings.starterTierMin ?? 1}–${g.settings.starterTierMax ?? 6}`}</span>}
-        {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
-        {g.settings.tierMix && (
-          <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, top ${g.settings.tierMix.premium}% (${topMixText(g.settings.tierMix)})`}>
-            Power tiers{g.settings.tierMix.premiumEvery > 0 && `, top offer every ${g.settings.tierMix.premiumEvery} picks${g.settings.tierMix.premiumTimes ? ` (${g.settings.tierMix.premiumTimes}×)` : ""}`}
-          </span>
-        )}
-        {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
-        {g.settings.unlocks === false && <span className="pill">No unlocks</span>}
+        {ruleParts(g.settings).map((part) => <span key={part} className="pill">{part.charAt(0).toUpperCase() + part.slice(1)}</span>)}
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
 
