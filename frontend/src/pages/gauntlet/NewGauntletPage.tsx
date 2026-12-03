@@ -6,6 +6,7 @@ import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
+import { rulesSentence } from "./settingsSummary";
 
 /** About 55% monsters, 25% spells, the rest traps (the backend's GauntletSettings.Proportions.defaultFor). */
 function defaultProportions(size: number) {
@@ -62,21 +63,13 @@ const STARTER_GROUPS = [
 ] as const;
 const STANDARD_STARTER_ODDS: StarterOdds = { tier1: 5, tier2: 25, tier3: 40, tier4: 20, top: 10 };
 
+// A Yu-Gi-Oh! deck is 40 to 60 cards (Theo, 2026-12-03); the backend still takes 20 for tests and older Gauntlets.
+const MIN_DECK = 40;
+const MAX_DECK = 60;
+
 // Built-in preset ids (the backend's GauntletPresets).
 const STANDARD_PRESET = "standard";
 const PURE_RANDOM_PRESET = "pure-random";
-
-/** A one-line summary of a saved preset, like the built-in ones' descriptions. */
-function describeSettings(s: GauntletSettings, pool: string) {
-  const parts = [
-    `${s.deckSize} picks${s.balanced ? "" : ", mixed offers"}`,
-    s.packages ? (s.starterFairness ? "package, same tier for everyone" : "package") : "no package",
-    s.bundles ? `bundles 1 in ${s.bundleOdds}` : "no bundles",
-    s.tierMix ? "card power tiers" : "whole pool",
-    s.synergy ? `synergy ×${s.synergyWeight}` : "no synergy",
-  ];
-  return (pool ? `${pool}: ` : "") + parts.join(", ") + ".";
-}
 
 // Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
 // presets, but there's no ban list since YGO-53) and the settings Theo chose: deck size, balanced
@@ -117,7 +110,6 @@ export default function NewGauntletPage() {
   const presetsApi = useApi<GauntletPreset[]>(session?.user ? "/gauntlet-presets" : null, session?.user?.identity);
   const presets = presetsApi.data ?? [];
   const [selected, setSelected] = useState<string | null>(null);
-  const [mixKinds, setMixKinds] = useState(false);   // Pure random's switch: any kind in any offer (balanced off)
   const [baseline, setBaseline] = useState<string | null>(null);
   const [rebase, setRebase] = useState(0);
   const [saving, setSaving] = useState<{ mode: "new" | "rename"; id?: string; name: string } | null>(null);
@@ -146,10 +138,10 @@ export default function NewGauntletPage() {
   };
   const chooseSize = (n: number) => {
     setDeckSize(n);
-    if (n >= 20 && n <= 60) setProps(defaultProportions(n));
+    if (n >= MIN_DECK && n <= MAX_DECK) setProps(defaultProportions(n));
   };
   const total = props.monsters + props.spells + props.traps;
-  const sizeOk = deckSize >= 20 && deckSize <= 60;
+  const sizeOk = deckSize >= MIN_DECK && deckSize <= MAX_DECK;
   const propsOk = !balanced || total === deckSize;
   const weightOk = !synergy || (weight >= 1 && weight <= 10);
   const oddsOk = !bundles || (bundleOdds >= 2 && bundleOdds <= 20);
@@ -161,7 +153,6 @@ export default function NewGauntletPage() {
   const tierOk = !tiered || (oddsTotal === 100 && (!odds || weightsOk) && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1
     && (premiumEvery === 0 || (Number.isInteger(premiumTimes) && premiumTimes >= 1 && premiumTimes <= 60)));
   const rangeOk = tierMin === null || tierMax === null || tierMin <= tierMax;
-  const shownStarterOdds = customStarters ? starterOdds : STANDARD_STARTER_ODDS;
   const starterTotal = Object.values(starterOdds).reduce((a, b) => a + b, 0);
   const starterOddsOk = !fairStarters || !customStarters
     || (starterTotal === 100 && Object.values(starterOdds).every((v) => Number.isInteger(v) && v >= 0 && v <= 100));
@@ -222,7 +213,6 @@ export default function NewGauntletPage() {
       setFormat(list ? String(list.id) : "");
     }
     setSelected(p.id);
-    setMixKinds(false);
     setSaving(null);
     setRebase((n) => n + 1);
   };
@@ -329,7 +319,7 @@ export default function NewGauntletPage() {
               <div key={p.id} className={`preset-card${selected === p.id ? " on" : ""}`}>
                 <button type="button" className="preset-choose" role="radio" aria-checked={selected === p.id} onClick={() => choose(p)}>
                   <span className="preset-name">{p.name}{!p.builtIn && <span className="pill">Yours</span>}</span>
-                  <span className="muted small">{p.summary ?? describeSettings(p.settings, cutoffLabel(p.tcgCutoff))}</span>
+                  <span className="muted small">{p.summary ?? `${cutoffLabel(p.tcgCutoff)}: ${rulesSentence(p.settings)}`}</span>
                 </button>
                 {!p.builtIn && (
                   <span className="preset-actions">
@@ -342,12 +332,9 @@ export default function NewGauntletPage() {
           </div>
           {selected === PURE_RANDOM_PRESET && (
             <label className="check">
-              <input type="checkbox" checked={mixKinds}
-                     onChange={(e) => { setMixKinds(e.target.checked); setBalanced(!e.target.checked); setRebase((n) => n + 1); }} />
-              <span>Mix monsters, spells and traps in one offer <InfoTip>
-                Every offer is three random Main Deck cards of any kind, so the deck's monster, spell and trap counts are left to
-                chance. Unticked: each offer is one kind, and the deck ends up 22 / 10 / 8.
-              </InfoTip></span>
+              <input type="checkbox" checked={!balanced}
+                     onChange={(e) => { setBalanced(!e.target.checked); setRebase((n) => n + 1); }} />
+              <span>Mix monsters, spells and traps in one offer</span>
             </label>
           )}
           {saving ? (
@@ -379,228 +366,231 @@ export default function NewGauntletPage() {
         </label>
 
         <fieldset>
-          <legend>Card pool <InfoTip>Cards released in the TCG by the cutoff can be offered (Extra Deck cards only inside bundles). There's no ban list: you can draft up to 3 of any card, and a card's power shows in its tier instead.</InfoTip></legend>
+          <legend>Card pool <InfoTip>
+            Cards released in the TCG by this date can come up; the dates are the official ban lists', but only the date is
+            used. There's no ban list: you can draft up to 3 of any card, and a card's power shows in its tier instead.
+          </InfoTip></legend>
           <div className="format-controls">
-            <label><span className="label-text">Format <InfoTip>Sets the cutoff to that format's date. Only the date is used, not its ban list.</InfoTip></span>
+            <label><span className="label-text">Cards released up to</span>
               <select value={format} onChange={(e) => chooseFormat(e.target.value)}>
-                <option value="">Any date</option>
                 {lists.map((b) => <option key={b.id} value={b.id}>{b.name.replace(/^TCG /, "")}</option>)}
+                <option value="">Another date…</option>
               </select>
             </label>
-            <label><span className="label-text">TCG cutoff</span>
-              <input type="date" value={cutoff} onChange={(e) => { setCutoff(e.target.value); setFormat(""); }} />
-            </label>
+            {format === "" && (
+              <label><span className="label-text">Date</span>
+                <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
+              </label>
+            )}
           </div>
         </fieldset>
 
         <details className="customize" open={customizeOpen} onToggle={(e) => setCustomizeOpen(e.currentTarget.open)}>
-          <summary>Customize <span className="muted small">deck, picks, opening, card power and synergy</span></summary>
+          <summary>Customize <span className="muted small">deck, opening, card power, bundles and synergy, picks</span></summary>
           <div className="form-stack">
-        <fieldset>
-          <legend>Deck</legend>
-          <label className="inline-number"><span className="label-text">Picks (deck size)</span>
-            <input type="number" min={20} max={60} value={deckSize} onChange={(e) => chooseSize(Number(e.target.value))} />
-          </label>
-          {!sizeOk && <p className="bad small">20 to 60 cards.</p>}
-          <label className="check">
-            <input type="checkbox" checked={balanced} onChange={(e) => setBalanced(e.target.checked)} />
-            <span>Balanced deck proportions <InfoTip>Each offer is 3 cards of one kind (monster, spell or trap), so the deck ends up with these numbers. Unticked: every offer is 3 random Main Deck cards.</InfoTip></span>
-          </label>
-          {balanced && (
-            <div className="proportions">
-              {(["monsters", "spells", "traps"] as const).map((k) => (
-                <label key={k} className="inline-number"><span className="label-text">{k[0].toUpperCase() + k.slice(1)}</span>
-                  <input type="number" min={0} max={deckSize} value={props[k]} onChange={(e) => setProps({ ...props, [k]: Number(e.target.value) })} />
+            <fieldset>
+              <legend>Deck <InfoTip>
+                Picks is the deck's size: 40 to 60, as for any Yu-Gi-Oh! deck. One kind per offer: each offer is three monsters,
+                three spells or three traps, so the deck ends with exactly these counts. Any kind: each offer is three random
+                Main Deck cards, and the counts are left to chance.
+              </InfoTip></legend>
+              <label className="inline-number"><span className="label-text">Picks</span>
+                <input type="number" min={MIN_DECK} max={MAX_DECK} value={deckSize} onChange={(e) => chooseSize(Number(e.target.value))} />
+              </label>
+              {!sizeOk && <p className="bad small">{MIN_DECK} to {MAX_DECK} cards.</p>}
+              <label className="check">
+                <input type="radio" name="kinds" checked={balanced} onChange={() => setBalanced(true)} />
+                <span>One kind per offer</span>
+              </label>
+              {balanced && (
+                <div className="proportions">
+                  {(["monsters", "spells", "traps"] as const).map((k) => (
+                    <label key={k} className="inline-number"><span className="label-text">{k[0].toUpperCase() + k.slice(1)}</span>
+                      <input type="number" min={0} max={deckSize} value={props[k]} onChange={(e) => setProps({ ...props, [k]: Number(e.target.value) })} />
+                    </label>
+                  ))}
+                  <span className={propsOk ? "muted small" : "bad small"}>= {total} of {deckSize}</span>
+                </div>
+              )}
+              <label className="check">
+                <input type="radio" name="kinds" checked={!balanced} onChange={() => setBalanced(false)} />
+                <span>Any kind in any offer</span>
+              </label>
+            </fieldset>
+
+            <fieldset>
+              <legend>Opening <InfoTip>
+                A package is 5 cards with a plan to build around (a ritual, Exodia, an archetype…), and the first pick is a choice
+                of three. Same strength for everyone: the Gauntlet picks one package tier for all its players, and each gets at
+                least one package at it and the rest within a tier of it; players still get different packages. Package tiers:
+                only packages rated in this range come up, and if too few fit the card pool you're told when you create it.
+              </InfoTip></legend>
+              <label className="check">
+                <input type="checkbox" checked={packages} onChange={(e) => setPackages(e.target.checked)} />
+                <span>Start with a choice of three packages</span>
+              </label>
+              {packages && <>
+                <label className="check nested">
+                  <input type="checkbox" checked={fairStarters} onChange={(e) => setFairStarters(e.target.checked)} />
+                  <span>Same starting strength for everyone</span>
                 </label>
-              ))}
-              <span className={propsOk ? "muted small" : "bad small"}>= {total} of {deckSize}</span>
-            </div>
-          )}
-        </fieldset>
+                {fairStarters && <>
+                  <div className="inline-number nested">
+                    <span className="label-text">Starting tier</span>
+                    <span className="range-row">
+                      <select className="wide" value={customStarters ? "custom" : "standard"}
+                              onChange={(e) => setCustomStarters(e.target.value === "custom")} aria-label="Starting tier odds">
+                        <option value="standard">Standard odds</option>
+                        <option value="custom">Custom odds</option>
+                      </select>
+                      {!customStarters && <span className="muted small">usually tier 3, sometimes 2 or 4, rarely 1 or 5–6</span>}
+                    </span>
+                  </div>
+                  {customStarters && <>
+                    <div className="tier-odds starter-odds">
+                      {STARTER_GROUPS.map((g) => (
+                        <label key={g.key}>
+                          <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
+                          <span className="tier-odds-input"><input type="number" min={0} max={100} value={starterOdds[g.key]}
+                                 onChange={(e) => setStarterOdds({ ...starterOdds, [g.key]: Number(e.target.value) })} />%</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className={`tier-odds-total ${starterOddsOk ? "muted small" : "bad small"}`}>= {starterTotal}% of 100%</p>
+                  </>}
+                </>}
+                <div className="inline-number nested">
+                  <span className="label-text">Package tiers</span>
+                  <span className="range-row">
+                    <select value={tierMin ?? ""} onChange={(e) => setTierMin(e.target.value === "" ? null : Number(e.target.value))} aria-label="Lowest package tier">
+                      <option value="">Any</option>
+                      {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                    <span className="muted small">to</span>
+                    <select value={tierMax ?? ""} onChange={(e) => setTierMax(e.target.value === "" ? null : Number(e.target.value))} aria-label="Highest package tier">
+                      <option value="">Any</option>
+                      {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </span>
+                </div>
+                {!rangeOk && <p className="bad small">The lowest tier can't be above the highest.</p>}
+              </>}
+            </fieldset>
 
-        <fieldset>
-          <legend>Picks <InfoTip>The drafting ends when everyone has finished, or when you end it. Then everyone's decks can be seen.</InfoTip></legend>
-          <label className="check">
-            <input type="radio" name="visibility" checked={!picksPublic} onChange={() => setPicksPublic(false)} />
-            <span>Private until the drafting ends <InfoTip>Everyone sees how far along each player is, but not their cards.</InfoTip></span>
-          </label>
-          <label className="check">
-            <input type="radio" name="visibility" checked={picksPublic} onChange={() => setPicksPublic(true)} />
-            <span>Public as they're made</span>
-          </label>
-        </fieldset>
-
-        <fieldset>
-          <legend>Opening</legend>
-          <label className="check">
-            <input type="checkbox" checked={packages} onChange={(e) => setPackages(e.target.checked)} />
-            <span>Start with a package <InfoTip>
-              The first pick is a choice of three packages of 5 cards, each a small plan to build around (a ritual, Exodia,
-              an archetype…). Cards that only work together then only come in packages. Unticked: every pick is a card offer.
-            </InfoTip></span>
-          </label>
-          {packages && <>
-            <label className="check nested">
-              <input type="checkbox" checked={fairStarters} onChange={(e) => setFairStarters(e.target.checked)} />
-              <span>Same starting strength for everyone <InfoTip>
-                The Gauntlet picks one package tier for everyone, by the odds below. Each player gets at least one package at
-                that tier and the rest at it or one tier either side, so nobody starts far ahead. Players still get different
-                packages. Unticked: each player's three are close to each other, but two players can start at very different tiers.
-              </InfoTip></span>
-            </label>
-            {fairStarters && <>
-              <label className="inline-number nested"><span className="label-text">Starting tier odds <InfoTip>
-                How likely the Gauntlet is to start everyone at each tier. Tiers outside the package tier range below are left
-                out, and the others' odds scaled up to make up for them.
-              </InfoTip></span>
-                <select value={customStarters ? "custom" : "standard"} onChange={(e) => setCustomStarters(e.target.value === "custom")}>
-                  <option value="standard">Standard</option>
-                  <option value="custom">Custom</option>
+            <fieldset>
+              <legend>Card power <InfoTip>
+                Every card has a tier, rated against the other cards of its kind. Each offer's cards come from one tier group, so
+                they're about as strong as each other and the pick is about what fits your deck; the odds say how often each group
+                comes up, and a group that runs out is filled from the one below. A top offer draws from tiers 4–6 together, each
+                card weighted by its tier (Custom lets you set the weights). Guaranteed top offers come on top of the odds: every 10
+                picks, up to 3 times, means picks 10, 20 and 30. Unlock rules: some picks unlock held-back cards (a ritual bundle
+                unlocks Advanced Ritual Art), raise a card's tier, or make sure a card comes up (Rainbow Dragon after seven
+                different Crystal Beasts); unticked, none of that, and held-back cards never come up.
+              </InfoTip></legend>
+              <label className="inline-number"><span className="label-text">Offers</span>
+                <select value={tierPreset} onChange={(e) => setTierPreset(e.target.value)}>
+                  {Object.entries(TIER_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
                 </select>
               </label>
-              <div className="tier-odds starter-odds">
-                {STARTER_GROUPS.map((g) => (
-                  <label key={g.key}>
-                    <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
-                    {customStarters
-                      ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={starterOdds[g.key]}
-                               onChange={(e) => setStarterOdds({ ...starterOdds, [g.key]: Number(e.target.value) })} />%</span>
-                      : <span className="tier-odds-value">{shownStarterOdds[g.key]}%</span>}
-                  </label>
-                ))}
-              </div>
-              {customStarters && <p className={`tier-odds-total ${starterOddsOk ? "muted small" : "bad small"}`}>= {starterTotal}% of 100%</p>}
-            </>}
-            <div className="inline-number nested">
-              <span className="label-text">Package tiers <InfoTip>
-                Only offer packages rated in this range. If too few fit the card pool, you're told when you create the
-                Gauntlet.
-              </InfoTip></span>
-              <span className="range-row">
-                <select value={tierMin ?? ""} onChange={(e) => setTierMin(e.target.value === "" ? null : Number(e.target.value))} aria-label="Lowest package tier">
-                  <option value="">Any</option>
-                  {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-                <span className="muted small">to</span>
-                <select value={tierMax ?? ""} onChange={(e) => setTierMax(e.target.value === "" ? null : Number(e.target.value))} aria-label="Highest package tier">
-                  <option value="">Any</option>
-                  {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </span>
-            </div>
-            {!rangeOk && <p className="bad small">The lowest tier can't be above the highest.</p>}
-          </>}
-          <label className="check">
-            <input type="checkbox" checked={bundles} onChange={(e) => setBundles(e.target.checked)} />
-            <span>Bundles mid-draft <InfoTip>
-              Now and then an offer holds a bundle in one of its places: cards that only work together (a ritual and its spell,
-              three Giant Germs, an LV chain). Taking it adds all of them, one pick each, and a bundle only turns up while there
-              are enough picks left for it. Ritual cards and the like then come in bundles instead of on their own.
-            </InfoTip></span>
-          </label>
-          {bundles && (
-            <label className="inline-number synergy-weight"><span className="label-text">About 1 in
-              <InfoTip>How often an offer holds a bundle, when one fits: 8 means about one offer in eight.</InfoTip></span>
-              <input type="number" min={2} max={20} value={bundleOdds} onChange={(e) => setBundleOdds(Number(e.target.value))} />
-              <span className="muted small">offers</span>
-            </label>
-          )}
-          {!oddsOk && <p className="bad small">2 to 20.</p>}
-        </fieldset>
-
-        <fieldset>
-          <legend>Card power <InfoTip>
-            Every card has a value tier, rated against the other cards of its kind. Each offer's three cards come from one
-            tier group, so they're about as strong as each other and the pick is about what fits your deck. The odds say how
-            often each group comes up; a group that runs out is filled from the one below.
-          </InfoTip></legend>
-          <label className="inline-number"><span className="label-text">Offers</span>
-            <select value={tierPreset} onChange={(e) => setTierPreset(e.target.value)}>
-              {Object.entries(TIER_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
-            </select>
-          </label>
-          {tierPreset === "pool" && <p className="muted small">Each offer is three random cards from the whole pool, whatever their tier.</p>}
-          {tiered && odds && (
-            <div className="tier-odds">
-              {TIER_GROUPS.map((g) => (
-                <label key={g.key}>
-                  <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
-                  <span className="muted small">{g.tiers}</span>
-                  {tierPreset === "custom"
-                    ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[g.key]}
-                             onChange={(e) => setCustomOdds({ ...customOdds, [g.key]: Number(e.target.value) })} />%</span>
-                    : <span className="tier-odds-value">{odds[g.key]}%</span>}
-                </label>
-              ))}
-            </div>
-          )}
-          {tierPreset === "custom" && <p className={`tier-odds-total ${oddsTotal === 100 ? "muted small" : "bad small"}`}>= {oddsTotal}% of 100%</p>}
-          {tiered && odds && (
-            <>
-              <p className="label-text premium-split-head">
-                In a top offer, each card's chance
-                <InfoTip>A top offer's cards come from tiers 4–6 together, each card by its tier's weight. With 6 / 3 / 2, a Premium
-                  card is half as likely as an Elite one and a Broken card a third as likely, however many cards each tier has.</InfoTip>
-              </p>
-              <div className="tier-odds">
-                {TOP_TIERS.map((t) => (
-                  <label key={t.key}>
-                    <span className="label-text"><span className={`tier-dot tier-${t.tier}`} /> {t.label}</span>
-                    <span className="muted small">tier {t.tier}</span>
-                    {tierPreset === "custom"
-                      ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[t.key]}
+              {tierPreset === "pool" && <p className="muted small">Each offer is three random cards from the whole pool, whatever their tier.</p>}
+              {tiered && odds && (
+                <div className="tier-odds">
+                  {TIER_GROUPS.map((g) => (
+                    <label key={g.key}>
+                      <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
+                      <span className="muted small">{g.tiers}</span>
+                      {tierPreset === "custom"
+                        ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[g.key]}
+                                 onChange={(e) => setCustomOdds({ ...customOdds, [g.key]: Number(e.target.value) })} />%</span>
+                        : <span className="tier-odds-value">{odds[g.key]}%</span>}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {tierPreset === "custom" && <p className={`tier-odds-total ${oddsTotal === 100 ? "muted small" : "bad small"}`}>= {oddsTotal}% of 100%</p>}
+              {tierPreset === "custom" && odds && (
+                <>
+                  <p className="label-text premium-split-head">In a top offer, each card's weight</p>
+                  <div className="tier-odds">
+                    {TOP_TIERS.map((t) => (
+                      <label key={t.key}>
+                        <span className="label-text"><span className={`tier-dot tier-${t.tier}`} /> {t.label}</span>
+                        <span className="muted small">tier {t.tier}</span>
+                        <span className="tier-odds-input"><input type="number" min={0} max={100} value={customOdds[t.key]}
                                onChange={(e) => setCustomOdds({ ...customOdds, [t.key]: Number(e.target.value) })} /></span>
-                      : <span className="tier-odds-value">{relative(odds[t.key], odds.weight4)}</span>}
-                  </label>
-                ))}
-              </div>
-              {tierPreset === "custom" && <p className={`tier-odds-total ${weightsOk ? "muted small" : "bad small"}`}>
-                {weightsOk ? `Weights, relative to each other: ${topWeights.map((w) => relative(w, odds.weight4)).join(" / ")}` : "Whole numbers from 0 to 100, at least one above 0."}</p>}
-            </>
-          )}
-          {tiered && (
-            <label className="inline-number synergy-weight"><span className="label-text">Guaranteed top offer every
-              <InfoTip>Every 10 picks, up to 3 times, means picks 10, 20 and 30 are always top offers, on top of the odds. If a bundle
-                takes you past one of them, the next offer is the top one. 0 picks turns it off.</InfoTip></span>
-              <span className="top-every-row">
-                <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))} />
-                <span className="muted small">picks, up to</span>
-                <input type="number" min={1} max={60} value={premiumTimes} disabled={premiumEvery === 0}
-                       onChange={(e) => setPremiumTimes(Number(e.target.value))} aria-label="Guaranteed top offers a draft" />
-                <span className="muted small">times</span>
-              </span>
-            </label>
-          )}
-          {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">Every 0 (never) or 2 to 60 picks, up to 1 to 60 times.</p>}
-          <label className="check">
-            <input type="checkbox" checked={unlocksOn} onChange={(e) => setUnlocksOn(e.target.checked)} />
-            <span>Unlock rules <InfoTip>
-              Some picks unlock cards that are otherwise held back (a ritual bundle unlocks Advanced Ritual Art), raise a card's
-              tier, or make sure a card comes up (Rainbow Dragon once you have seven different Crystal Beasts). Offers show what
-              each card would unlock. Unticked: none of that, and the held-back cards never come up.
-            </InfoTip></span>
-          </label>
-        </fieldset>
+                      </label>
+                    ))}
+                  </div>
+                  <p className={`tier-odds-total ${weightsOk ? "muted small" : "bad small"}`}>
+                    {weightsOk ? `Relative to each other: ${topWeights.map((w) => relative(w, odds.weight4)).join(" / ")}` : "Whole numbers from 0 to 100, at least one above 0."}</p>
+                </>
+              )}
+              {tiered && (
+                <div className="inline-number synergy-weight"><span className="label-text">Guaranteed top offer</span>
+                  <span className="top-every-row">
+                    <span className="muted small">every</span>
+                    <input type="number" min={0} max={60} value={premiumEvery} onChange={(e) => setPremiumEvery(Number(e.target.value))}
+                           aria-label="Guaranteed top offer every so many picks" />
+                    <span className="muted small">picks, up to</span>
+                    <input type="number" min={1} max={60} value={premiumTimes} disabled={premiumEvery === 0}
+                           onChange={(e) => setPremiumTimes(Number(e.target.value))} aria-label="Guaranteed top offers a draft" />
+                    <span className="muted small">times (0 picks: never)</span>
+                  </span>
+                </div>
+              )}
+              {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">Every 0 (never) or 2 to 60 picks, up to 1 to 60 times.</p>}
+              <label className="check">
+                <input type="checkbox" checked={unlocksOn} onChange={(e) => setUnlocksOn(e.target.checked)} />
+                <span>Unlock rules</span>
+              </label>
+            </fieldset>
 
-        <fieldset>
-          <legend>Card synergy <InfoTip>
-            Cards that go together come up more often. Take a card that names another, or itself (Thunder Dragon), and that card is
-            guaranteed a place in a later offer of its kind. Cards tied to what you've drafted by archetype or Type (Gravekeeper's,
-            Insect support) are more likely. Offered cards show why they fit. Attributes don't count: nearly every monster shares
-            one with something you've drafted.
-          </InfoTip></legend>
-          <label className="check">
-            <input type="checkbox" checked={synergy} onChange={(e) => setSynergy(e.target.checked)} />
-            <span>Bring back partners and favour related cards</span>
-          </label>
-          {synergy && (
-            <label className="inline-number synergy-weight"><span className="label-text">Related-card weight
-              <InfoTip>3 makes a related card three times as likely to be offered; 1 turns the extra chance off (partners still come back). At most one card per offer comes from synergy, so offers stay varied.</InfoTip></span>
-              <input type="number" min={1} max={10} value={weight} onChange={(e) => setWeight(Number(e.target.value))} />
-            </label>
-          )}
-          {!weightOk && <p className="bad small">1 to 10.</p>}
-        </fieldset>
+            <fieldset>
+              <legend>Bundles and synergy <InfoTip>
+                Bundles: now and then an offer holds cards that only work together (a ritual and its spell, three Giant Germs, an LV
+                chain) in one of its places; taking it adds all of them, one pick each. Synergy: take a card that names another, or
+                itself (Thunder Dragon), and that card is sure to come up in a later offer of its kind, and cards tied to your deck
+                by archetype or Type are more likely, ×3 meaning three times as likely (1 turns that off; partners still come back).
+                Offered cards show why they fit.
+              </InfoTip></legend>
+              <label className="check">
+                <input type="checkbox" checked={bundles} onChange={(e) => setBundles(e.target.checked)} />
+                <span>Bundles mid-draft</span>
+              </label>
+              {bundles && (
+                <label className="inline-row nested"><span>About 1 offer in</span>
+                  <input type="number" min={2} max={20} value={bundleOdds} onChange={(e) => setBundleOdds(Number(e.target.value))} />
+                  <span className="muted small">holds a bundle</span>
+                </label>
+              )}
+              {!oddsOk && <p className="bad small">2 to 20.</p>}
+              <label className="check">
+                <input type="checkbox" checked={synergy} onChange={(e) => setSynergy(e.target.checked)} />
+                <span>Bring back partners and favour related cards</span>
+              </label>
+              {synergy && (
+                <label className="inline-row nested"><span>Related cards</span>
+                  <input type="number" min={1} max={10} value={weight} onChange={(e) => setWeight(Number(e.target.value))} />
+                  <span className="muted small">times as likely</span>
+                </label>
+              )}
+              {!weightOk && <p className="bad small">1 to 10.</p>}
+            </fieldset>
+
+            <fieldset>
+              <legend>Picks <InfoTip>
+                The drafting ends when everyone has finished, or when you end it; then everyone's decks can be seen. Private:
+                players see how far along each other is, but not their cards.
+              </InfoTip></legend>
+              <label className="check">
+                <input type="radio" name="visibility" checked={!picksPublic} onChange={() => setPicksPublic(false)} />
+                <span>Private until the drafting ends</span>
+              </label>
+              <label className="check">
+                <input type="radio" name="visibility" checked={picksPublic} onChange={() => setPicksPublic(true)} />
+                <span>Public as they're made</span>
+              </label>
+            </fieldset>
           </div>
         </details>
         {!settingsOk && !customizeOpen && cutoff !== "" && <p className="bad small">Some settings under Customize need fixing.</p>}

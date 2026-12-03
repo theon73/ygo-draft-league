@@ -11,7 +11,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Done |
 | 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Done |
 | 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
-| 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Not started |
+| 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Not started |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Not started |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
@@ -85,11 +85,12 @@ A smaller card pool for simpler drafts (Theo, 2026-12-03): a pure random draft f
 
 The New Gauntlet page (`NewGauntletPage.tsx`) has grown a section per ticket: Card pool, Deck, Picks, Opening, Card power, Card synergy.
 
-- [ ] Start from a preset (dropdown at the top), and only show the sections a preset doesn't settle under an "Advanced" expander.
-- [ ] Remove or hide what isn't used: the format dropdown that only sets a date (keep the cutoff, label it by era), `extraDeckPicks` (never offered), synergy Attributes (always sent as false since YGO-59), per-tier weights unless "Custom" is chosen.
-- [ ] Plain-language labels and one ⓘ per section, not per field.
-- [ ] Group settings by what a player cares about: *pool*, *deck shape*, *opening*, *power*, *synergy*, *visibility*.
-- [ ] A one-line summary of the chosen settings on the Gauntlet page, so players who joined can see the rules.
+**Done in YGO-74** (with YGO-73's presets):
+- [x] Start from a preset: preset cards at the top (YGO-73), everything else folded under **Customize**.
+- [x] Removed what isn't used: the separate format dropdown and date became one **Cards released up to** list (the official lists' dates, or "Another date…"); `extraDeckPicks` and synergy Attributes were never on the form; the Elite / Premium / Broken weights and the starting tier odds only show for Custom.
+- [x] Plain labels and one ⓘ per section, each explaining the whole section.
+- [x] Sections by what a player cares about: **Card pool**, **Deck** (40 to 60 picks, one kind per offer or any kind), **Opening**, **Card power** (with unlock rules), **Bundles and synergy**, **Picks**.
+- [x] The rules in short phrases from one helper (`settingsSummary.ts`): pills on the Gauntlet page, a sentence on the invite page, and saved presets' cards.
 
 ## 6. Quick start page
 

@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { apiPost, type GauntletInvitePreview } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { Loading } from "../../components/Feedback";
+import { rulesSentence } from "./settingsSummary";
 import { useApi } from "../../hooks/useApi";
 import { fmtDay } from "../explore/Explore";
 import { rememberPendingPath } from "../InvitePage";
@@ -47,6 +48,7 @@ export default function GauntletInvitePage() {
         {" "}cards released by {fmtDay(p.format.tcgCutoff)}.
         {" "}{p.players} {p.players === 1 ? "player has" : "players have"} joined.
       </p>
+      <p className="muted">{rulesSentence(s)}</p>
       {p.status === "ENDED" ? (
         <p className="bad">This Gauntlet has ended, so it can't be joined any more.</p>
       ) : !user ? (
