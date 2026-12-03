@@ -204,7 +204,8 @@ export default function GauntletPage() {
           ? `${g.settings.proportions.monsters} / ${g.settings.proportions.spells} / ${g.settings.proportions.traps}`
           : "random"}</span>
         <span className="pill">{g.settings.picksPublic ? "Picks public" : "Picks private until the end"}</span>
-        {g.settings.packages && <span className="pill">Starts with a package</span>}
+        {g.settings.packages && <span className="pill">Starts with a package{g.settings.starterFairness && `, same tier for everyone${g.settings.starterOdds ? " (custom odds)" : ""}`}
+          {(g.settings.starterTierMin != null || g.settings.starterTierMax != null) && `, tiers ${g.settings.starterTierMin ?? 1}–${g.settings.starterTierMax ?? 6}`}</span>}
         {g.settings.bundles && <span className="pill">Bundles mid-draft</span>}
         {g.settings.tierMix && (
           <span className="pill" title={`Offer odds: filler ${g.settings.tierMix.filler}%, playable ${g.settings.tierMix.playable}%, strong ${g.settings.tierMix.strong}%, top ${g.settings.tierMix.premium}% (${topMixText(g.settings.tierMix)})`}>

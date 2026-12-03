@@ -990,7 +990,17 @@ export interface GauntletSettings {
    * null: offers come from the whole pool (Gauntlets created before it).
    */
   tierMix: TierMix | null;
+  /** Fair starters (YGO-72): one starter tier drawn for the whole Gauntlet; every player gets one at it, the rest near it. Missing: off. */
+  starterFairness?: boolean;
+  /** Starter tier range (YGO-72), 1 to 6; null for no bound. */
+  starterTierMin?: number | null;
+  starterTierMax?: number | null;
+  /** A fair Gauntlet's odds of each starter tier group, in percent adding up to 100 (YGO-72); missing or null: 5 / 25 / 40 / 20 / 10. */
+  starterOdds?: StarterOdds | null;
 }
+
+/** Odds of a fair Gauntlet's shared starter tier: tiers 1 to 4, and `top` for 5 and 6 together (YGO-72). */
+export interface StarterOdds { tier1: number; tier2: number; tier3: number; tier4: number; top: number }
 
 /** A package on offer at the start of a draft (YGO-44). */
 export interface GauntletPackageOption {

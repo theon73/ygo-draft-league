@@ -1,6 +1,7 @@
 package com.ygoleague.gauntlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +37,39 @@ class GauntletSettingsTest {
         GauntletSettings s = MAPPER.readValue("{\"deckSize\":40,\"packages\":true,\"synergy\":false}", GauntletSettings.class);
         assertTrue(s.packages());
         assertFalse(s.bundles());
+    }
+
+    @Test
+    void aStoredShapeFromBeforeFairStartersStillReads() {
+        // What YGO-71 wrote: no starter fields, so each player's starters follow their own first one, from any tier.
+        GauntletSettings s = MAPPER.readValue("{\"deckSize\":40,\"packages\":true,\"bundles\":true,\"synergyAttributes\":false}",
+                GauntletSettings.class);
+        assertFalse(s.starterFairness());
+        assertEquals(null, s.starterTierMin());
+        assertEquals(null, s.starterTierMax());
+        assertFalse(s.starterRange());
+    }
+
+    @Test
+    void starterTiersAreOneToSixAndInOrder() {
+        GauntletSettings s = MAPPER.readValue("{\"starterFairness\":true,\"starterTierMin\":2,\"starterTierMax\":4}", GauntletSettings.class);
+        assertTrue(s.starterFairness());
+        assertTrue(s.starterRange());
+        assertEquals(2, s.starterTierMin());
+        assertTrue(MAPPER.readValue("{\"starterTierMax\":3}", GauntletSettings.class).starterRange(), "one bound is a range");
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"starterTierMin\":0}", GauntletSettings.class));
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"starterTierMax\":7}", GauntletSettings.class));
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"starterTierMin\":4,\"starterTierMax\":3}", GauntletSettings.class));
+    }
+
+    @Test
+    void starterOddsDefaultToTheStandardOnesAndMustAddUpTo100() {
+        assertNull(MAPPER.readValue("{}", GauntletSettings.class).starterOdds(), "missing: the standard odds");
+        assertEquals(List.of(5, 25, 40, 20, 10), java.util.Arrays.stream(MAPPER.readValue("{}", GauntletSettings.class).starterWeights()).boxed().toList());
+        GauntletSettings custom = MAPPER.readValue("{\"starterOdds\":{\"tier1\":0,\"tier2\":30,\"tier3\":40,\"tier4\":30,\"top\":0}}", GauntletSettings.class);
+        assertEquals(List.of(0, 30, 40, 30, 0), java.util.Arrays.stream(custom.starterWeights()).boxed().toList());
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"starterOdds\":{\"tier1\":50}}", GauntletSettings.class), "5 + 25 + 40 + 20 + 50");
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"starterOdds\":{\"tier1\":-5,\"tier2\":35}}", GauntletSettings.class));
     }
 
     @Test

@@ -166,11 +166,19 @@ public class GauntletService {
         if (mainDeckPool(req.tcgCutoff(), null).size() < settings.offerSize()) {
             throw bad("That format has too few cards for a Gauntlet");
         }
+        if (settings.packages() && (settings.starterRange() || settings.starterFairness())) {
+            // A range that leaves fewer than three starters would open with a short choice, and odds of 0% for every tier
+            // that has one couldn't draw a tier at all (YGO-72): say so now.
+            List<StarterChoice.Starter> eligible = eligibleStarters(req.tcgCutoff(), settings);
+            String problem = settings.starterRange() ? StarterChoice.problem(eligible, settings.starterTierMin(), settings.starterTierMax()) : null;
+            if (problem == null && settings.starterFairness()) problem = StarterChoice.oddsProblem(eligible, settings.starterWeights());
+            if (problem != null) throw bad(problem);
+        }
         long id = jdbc.sql("""
-                        insert into gauntlet (owner_user_id, name, tcg_cutoff, settings, join_code)
-                        values (:u, :n, :c, cast(:s as jsonb), :j) returning id""")
+                        insert into gauntlet (owner_user_id, name, tcg_cutoff, settings, join_code, seed)
+                        values (:u, :n, :c, cast(:s as jsonb), :j, :seed) returning id""")
                 .param("u", user.userId()).param("n", name).param("c", req.tcgCutoff())
-                .param("s", json.writeValueAsString(settings))
+                .param("s", json.writeValueAsString(settings)).param("seed", SEEDS.nextLong())
                 .param("j", InviteCodes.next()).query(Long.class).single();
         addPlayer(id, user.userId());
         return ids.encode(PublicIdType.GAUNTLET, id);
@@ -687,47 +695,45 @@ public class GauntletService {
     private static final int PACKAGES_OFFERED = 3;
 
     /**
-     * Up to 3 packages that fit this Gauntlet: every card released by the cutoff, within the ban
-     * list's copy limits, and kinds that fit the proportions. One at random, then the closest in
-     * tier ({@link #starterTier}) among different strategies, so the choice is between plans of similar strength.
+     * Up to 3 starters for this player ({@link StarterChoice}): per player, or, with {@code starterFairness}, near the
+     * tier group the Gauntlet drew from its own seed, so every player starts at about the same strength (YGO-72).
      */
     private List<StoredOption> choosePackages(Row g, long seed) {
+        List<StarterChoice.Starter> eligible = eligibleStarters(g.format.tcgCutoff(), g.settings);
+        if (eligible.isEmpty()) return List.of();
+        List<StarterChoice.Starter> chosen = g.settings.starterFairness()
+                // Every Gauntlet created since YGO-72 has a seed; the id stands in for one that somehow hasn't.
+                ? StarterChoice.fair(eligible, seed, StarterChoice.anchorGroup(eligible, g.seed != null ? g.seed : g.id, g.settings.starterWeights()))
+                : StarterChoice.perPlayer(eligible, seed);
+        Map<String, GauntletPackages.Resolved> byName = packages.all().stream()
+                .collect(Collectors.toMap(GauntletPackages.Resolved::name, Function.identity(), (a, b) -> a));
+        return chosen.stream().map(c -> byName.get(c.name()))
+                .map(p -> new StoredOption(p.name(), p.strategy(), p.why(), p.cardIds())).toList();
+    }
+
+    /**
+     * The starters that fit a Gauntlet with this cutoff and these settings, with their tiers: every card released by the
+     * cutoff and draftable, kinds that fit the proportions, within the copy limits, and inside the starter tier range.
+     */
+    private List<StarterChoice.Starter> eligibleStarters(LocalDate cutoff, GauntletSettings settings) {
         Map<Long, Integer> limits = Map.of();   // no ban list (YGO-53): up to 3 of every card
         Set<Long> undraftable = ratings.undraftable();
         List<GauntletPackages.Resolved> fitting = packages.all().stream()
                 .filter(p -> p.passcodes().stream().noneMatch(undraftable::contains))
-                .filter(p -> !p.latestRelease().isAfter(g.format.tcgCutoff()))
-                .filter(p -> OfferGenerator.fits(g.settings, p.kinds().stream().filter(java.util.Objects::nonNull).toList()))
-                .filter(p -> p.cardIds().stream().collect(java.util.stream.Collectors.groupingBy(id -> id, java.util.stream.Collectors.counting()))
+                .filter(p -> !p.latestRelease().isAfter(cutoff))
+                .filter(p -> OfferGenerator.fits(settings, p.kinds().stream().filter(java.util.Objects::nonNull).toList()))
+                .filter(p -> p.cardIds().stream().collect(Collectors.groupingBy(id -> id, Collectors.counting()))
                         .entrySet().stream().allMatch(e -> e.getValue() <= limits.getOrDefault(e.getKey(), DEFAULT_MAX_COPIES)))
                 .toList();
         if (fitting.isEmpty()) return List.of();
         Map<Long, CatalogCard> cards = cards(fitting.stream().flatMap(p -> p.cardIds().stream()).distinct().toList());
-        Map<String, Double> score = new HashMap<>();
+        List<StarterChoice.Starter> out = new ArrayList<>();
         for (var p : fitting) {
             Double tier = starterTier(p.name(), average(java.util.stream.IntStream.range(0, p.cardIds().size()).filter(i -> p.kinds().get(i) != null)
                     .mapToObj(i -> ratings.tier(cards.get(p.cardIds().get(i)).passcode())).toList()));
-            score.put(p.name(), tier == null ? 2.0 : tier);
+            out.add(new StarterChoice.Starter(p.name(), p.strategy(), tier == null ? 2.0 : tier));
         }
-        java.util.SplittableRandom rng = new java.util.SplittableRandom(OfferGenerator.mix(seed, 0));
-        List<GauntletPackages.Resolved> left = new ArrayList<>(fitting);
-        List<GauntletPackages.Resolved> picked = new ArrayList<>(List.of(left.remove(rng.nextInt(left.size()))));
-        double anchor = score.get(picked.getFirst().name());
-        while (picked.size() < PACKAGES_OFFERED && !left.isEmpty()) {
-            // Three different plans, except that "Other" isn't a plan: two of those can come together (YGO-67).
-            Set<String> strategies = picked.stream().map(GauntletPackages.Resolved::strategy)
-                    .filter(s -> s != null && !s.equalsIgnoreCase(GauntletBundles.OTHER_STRATEGY)).collect(java.util.stream.Collectors.toSet());
-            List<GauntletPackages.Resolved> candidates = left.stream().filter(p -> !strategies.contains(p.strategy())).toList();
-            if (candidates.isEmpty()) candidates = left;
-            // Among the 3 closest in average tier, pick one at random, so offers vary.
-            List<GauntletPackages.Resolved> closest = candidates.stream()
-                    .sorted(java.util.Comparator.comparingDouble(p -> Math.abs(score.get(p.name()) - anchor)))
-                    .limit(3).toList();
-            GauntletPackages.Resolved next = closest.get(rng.nextInt(closest.size()));
-            picked.add(next);
-            left.remove(next);
-        }
-        return picked.stream().map(p -> new StoredOption(p.name(), p.strategy(), p.why(), p.cardIds())).toList();
+        return StarterChoice.inRange(out, settings.starterTierMin(), settings.starterTierMax());
     }
 
     /** Which of these cards are Extra Deck cards (YGO-52). */
@@ -1075,8 +1081,9 @@ public class GauntletService {
 
     // ---- Rows and access ------------------------------------------------------------------------
 
+    /** {@code seed}: the Gauntlet's own, for draws shared by its players (fair starters, YGO-72); null before V42. */
     private record Row(long id, long ownerId, String ownerName, String name, Format format,
-                       GauntletSettings settings, String joinCode, Status status, Instant createdAt, Instant endedAt) {}
+                       GauntletSettings settings, String joinCode, Status status, Instant createdAt, Instant endedAt, Long seed) {}
 
     private record Player(long id, long seed, Instant finishedAt) {}
 
@@ -1096,14 +1103,14 @@ public class GauntletService {
     private Optional<Row> load(long id) {
         return jdbc.sql("""
                         select g.id, g.owner_user_id, o.display_name as owner_name, g.name, g.tcg_cutoff,
-                               g.settings::text as settings, g.join_code, g.status, g.created_at, g.ended_at
+                               g.settings::text as settings, g.join_code, g.status, g.created_at, g.ended_at, g.seed
                         from gauntlet g join app_user o on o.id = g.owner_user_id where g.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> {
                     return new Row(rs.getLong("id"), rs.getLong("owner_user_id"), rs.getString("owner_name"), rs.getString("name"),
                             format(rs.getObject("tcg_cutoff", LocalDate.class)), settings(rs.getString("settings")),
                             rs.getString("join_code"), Status.valueOf(rs.getString("status")), instant(rs, "created_at"),
-                            instant(rs, "ended_at"));
+                            instant(rs, "ended_at"), (Long) rs.getObject("seed"));
                 })
                 .optional();
     }
