@@ -1,0 +1,27 @@
+# Gauntlet custom archetypes (YGO-66): themes the catalog doesn't tag, as a curated list of cards each.
+# A custom archetype works like a real one: drafting a member makes the others more likely (synergy, with a chip),
+# and an unlock rule or bundle lock with `archetype: "<name>"` counts the held Main Deck monsters on its list.
+# Names are the catalog's; a card can be in several archetypes. Hand edits only (no editor yet).
+
+archetypes:
+  - name: "Coin toss"
+    why: "Cards whose effect tosses a coin (Dark Sage only mentions Time Wizard's, so it isn't one)."
+    cards:
+      - "Abare Ushioni"
+      - "Barrel Dragon"
+      - "B.E.S. Covered Core"
+      - "Blowback Dragon"
+      - "Gambler of Legend"
+      - "Goddess of Whim"
+      - "Jirai Gumo"
+      - "Kryuel"
+      - "Sand Gambler"
+      - "Sasuke Samurai #4"
+      - "Time Wizard"
+      - "Second Coin Toss"
+      - "Fairy Box"
+      - "Fiend Comedian"
+      - "Gamble"
+      - "Prepare to Strike Back"
+      - "The Paths of Destiny"
+      - "Gatling Dragon"

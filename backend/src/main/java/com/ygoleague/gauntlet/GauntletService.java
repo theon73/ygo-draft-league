@@ -130,9 +130,11 @@ public class GauntletService {
     private final GauntletBundles bundles;
     private final BundleRatings bundleRatings;
     private final UnlockRules unlockRules;
+    private final CustomArchetypes customArchetypes;
 
     public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
-                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules) {
+                           GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules,
+                           CustomArchetypes customArchetypes) {
         this.jdbc = jdbc;
         this.json = json;
         this.ids = ids;
@@ -142,6 +144,7 @@ public class GauntletService {
         this.bundles = bundles;
         this.bundleRatings = bundleRatings;
         this.unlockRules = unlockRules;
+        this.customArchetypes = customArchetypes;
     }
 
     // ---- Creating and joining -------------------------------------------------------------------
@@ -877,8 +880,9 @@ public class GauntletService {
     }
 
     /** What a player held before pick {@code beforePick} (everything, for {@link Integer#MAX_VALUE}). */
-    private static Unlocks.Held held(List<HeldRow> rows, int beforePick) {
-        Unlocks.Held held = new Unlocks.Held();
+    private Unlocks.Held held(List<HeldRow> rows, int beforePick) {
+        // Custom archetypes (YGO-66): "Coin toss" counts the monsters on its list.
+        Unlocks.Held held = new Unlocks.Held().archetypes(customArchetypes.members());
         for (HeldRow r : rows) {
             if (r.pickNumber() >= beforePick) continue;
             held.add(r.name(), r.mainMonster(), r.extraMonster(), r.race(), r.kinds());

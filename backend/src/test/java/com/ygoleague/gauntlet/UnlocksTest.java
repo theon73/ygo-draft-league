@@ -250,4 +250,19 @@ class UnlocksTest {
         var mapper = JsonMapper.builder().build();
         assertEquals(RAINBOW, mapper.readValue(mapper.writeValueAsString(RAINBOW), Unlocks.Rule.class), "stored drafts keep both options");
     }
+
+    // ---- Custom archetypes (YGO-66) ------------------------------------------------------------
+
+    @Test
+    void aCustomArchetypeCountsTheMonstersOnItsList() {
+        var coin = java.util.Map.of("Coin toss", Set.of("Time Wizard", "Barrel Dragon", "Second Coin Toss"));
+        Unlocks.Held held = new Unlocks.Held().archetypes(coin).add("Time Wizard", true).add("Coin Collector", true).add("Second Coin Toss", false);
+        assertEquals(1, held.archetype("coin toss"), "Time Wizard: on the list and a monster; Coin Collector's name isn't enough, the spell isn't a monster");
+        held.add("Barrel Dragon", true).add("Barrel Dragon", true);
+        assertEquals(3, held.archetype("Coin toss"), "copies count");
+        assertEquals(2, held.archetypeNames("Coin toss"));
+        assertEquals("2 Coin toss monsters", Unlocks.reason(new Unlocks.Rule("Second Coin Toss", 3, null, null, "Coin toss", 2), held));
+        assertEquals(1, new Unlocks.Held().add("Coin Collector", true).archetype("Coin"), "other archetypes still match by name");
+        assertEquals(3, held.copy().archetype("Coin toss"), "a copy keeps the lists");
+    }
 }

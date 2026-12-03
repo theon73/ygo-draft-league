@@ -1,6 +1,7 @@
 package com.ygoleague.gauntlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -103,13 +104,34 @@ class GauntletDataFilesTest {
         List<GauntletBundles.Family> starters = GauntletBundles.parseFamilies(read("gauntlet/bundles/tcg-2008-03.yaml"), "tcg-2008-03")
                 .stream().filter(GauntletBundles.Family::starter).toList();
         assertEquals(31, starters.size(), "every package moved, none skipped as malformed");
+        java.util.Set<String> extra = extraDeck();
         for (GauntletBundles.Family f : starters) {
             assertTrue(f.single(), f.name());
             assertTrue(f.strategy() != null && !f.strategy().isBlank(), f.name() + " needs a strategy");
             assertTrue(!f.why().isBlank(), f.name() + " needs a why");
-            assertEquals(GauntletBundles.STARTER_CARDS, f.variants().getFirst().cards().size(), f.name() + " has 5 cards");
+            assertEquals(GauntletBundles.STARTER_CARDS, f.variants().getFirst().cards().stream().filter(c -> !extra.contains(c)).count(),
+                    f.name() + " has 5 Main Deck cards (Extra Deck cards are extras, YGO-65)");
         }
         assertTrue(starters.stream().anyMatch(f -> f.name().equals("Exodia") && f.exclusive().size() == 5));
+    }
+
+    /** The ratings file's Extra Deck cards, by name. */
+    private static java.util.Set<String> extraDeck() throws IOException {
+        List<List<String>> rows = CardRatings.rows(read("gauntlet/ratings/tcg-2008-03.csv"));
+        int kind = rows.getFirst().indexOf("kind"), name = rows.getFirst().indexOf("name");
+        return rows.stream().skip(1).filter(r -> r.get(kind).equals("Extra Deck")).map(r -> r.get(name)).collect(java.util.stream.Collectors.toSet());
+    }
+
+    @Test
+    void everyCustomArchetypeCardIsInThePool() throws IOException {
+        List<List<String>> rows = CardRatings.rows(read("gauntlet/ratings/tcg-2008-03.csv"));
+        int name = rows.getFirst().indexOf("name");
+        java.util.Set<String> pool = rows.stream().skip(1).map(r -> r.get(name)).collect(java.util.stream.Collectors.toSet());
+        var archetypes = CustomArchetypes.parse(read("gauntlet/archetypes/tcg-2008-03.yaml"), "tcg-2008-03.yaml");
+        assertTrue(archetypes.stream().anyMatch(a -> a.name().equals("Coin toss")));
+        for (var a : archetypes) for (String c : a.cards()) assertTrue(pool.contains(c), a.name() + ": " + c + " isn't in the pool");
+        var coin = archetypes.stream().filter(a -> a.name().equals("Coin toss")).findFirst().orElseThrow();
+        assertFalse(coin.cards().contains("Dark Sage"), "Dark Sage only mentions Time Wizard's coin toss (Theo)");
     }
 
     private static String read(String path) throws IOException {
