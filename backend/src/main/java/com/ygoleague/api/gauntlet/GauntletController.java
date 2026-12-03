@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -101,6 +102,15 @@ public class GauntletController {
     }
 
     public record PackageChoice(String name) {}
+
+    /** Renaming a Gauntlet (YGO-75). */
+    public record Rename(String name) {}
+
+    @PatchMapping("/api/gauntlets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rename(@PathVariable String id, @RequestBody Rename body, @AuthenticationPrincipal CurrentUser user) {
+        gauntlets.rename(id, body.name(), user);
+    }
 
     /** Takes one of the packages offered at the start of the draft; returns the next offer. */
     @PostMapping("/api/gauntlets/{id}/package")

@@ -1580,3 +1580,20 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
   .odds-table th, .odds-table td { white-space: normal; padding: 0.3rem 0.35rem; }
   .odds-table tbody th { width: 4.5rem; }
 }
+
+/* Quick start (YGO-75): the Gauntlet page's one-click start, other presets, and the admin tools at the bottom. */
+.quick-start { margin: 0.75rem 0 1.25rem; }
+.quick-start .quick-main { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.quick-start h2 { margin: 0 0 0.25rem; }
+.quick-start .quick-main p { margin: 0; max-width: 34rem; }
+.quick-start .quick-go { font-size: 1.05rem; padding: 0.7rem 1.4rem; }
+.quick-start .quick-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem;
+  padding-top: 0.8rem; border-top: 1px solid var(--border-soft); }
+.quick-list-head { margin: 0.5rem 0 0.6rem; font-size: 1.1rem; }
+.admin-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 2rem; padding-top: 0.9rem;
+  border-top: 1px solid var(--border-soft); }
+.invite-callout { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 1rem;
+  border-color: var(--accent-line); background: var(--accent-wash); }
+.invite-callout p { margin: 0.2rem 0 0; }
+.rename-row { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
+.rename-row input { flex: 1; min-width: 0; max-width: 28rem; font-size: 1.2rem; }

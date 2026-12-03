@@ -12,7 +12,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Done |
 | 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
-| 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Not started |
+| 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Not started |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
@@ -94,14 +94,14 @@ The New Gauntlet page (`NewGauntletPage.tsx`) has grown a section per ticket: Ca
 
 ## 6. Quick start page
 
-What `/gauntlets` opens on, for players who just want to draft.
+What `/gauntlets` opens on, for players who just want to draft. **Done in YGO-75:**
 
-- [ ] One main button: **Start a Gauntlet** with the Standard preset and a generated name, `<display name> - <number>` (e.g. `Theo - 4821`; the number from a per-user counter or a short random id). One click creates it and opens the first offer.
-- [ ] Rename from the Gauntlet page once it's created (owner only; new `PATCH` endpoint).
-- [ ] A row of preset buttons (the built-ins and the player's own, from `GET /api/gauntlet-presets`), each one click.
-- [ ] **Custom...** opens the full configuration menu (item 5).
-- [ ] The existing list of the player's Gauntlets (open and ended) below.
-- [ ] After creating, a clear "Invite" action (link today; friends once item 8 lands).
+- [x] One main button, **Start a Gauntlet**: the Standard preset, cards up to March 2008, and a name like `Theo - 4821` (a short random number). One click creates it and opens the first offer.
+- [x] **Rename** on the Gauntlet page, for its creator (`PATCH /api/gauntlets/{id}`).
+- [x] **Or start with** the other built-in presets and the player's own (with their card pool), each one click; **Custom…** opens the full form.
+- [x] **Your Gauntlets** below, as before.
+- [x] After creating, while nobody else has joined, an **Invite players** prompt with the link at the top of the Gauntlet page (friends once item 8 lands).
+- [x] The admins' **Card ratings** link moved from the page header to an "Admin" row at the bottom, shown to site admins only (Theo, 2026-12-03).
 
 ## 7. Results, stats and an Elo ladder
 

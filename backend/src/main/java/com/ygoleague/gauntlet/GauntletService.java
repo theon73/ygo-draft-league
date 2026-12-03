@@ -478,6 +478,16 @@ public class GauntletService {
         return view(load(g.id).orElseThrow(), user);
     }
 
+    /** Renames the Gauntlet (YGO-75): its creator only, 1 to 80 characters, as when creating it. */
+    @Transactional
+    public void rename(String gauntletId, String name, CurrentUser user) {
+        Row g = require(gauntletId, user);
+        if (g.ownerId != user.userId()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Gauntlet's creator can rename it");
+        String n = name == null ? "" : name.trim();
+        if (n.isEmpty() || n.length() > 80) throw bad("A name of 1 to 80 characters is needed");
+        jdbc.sql("update gauntlet set name = :n where id = :g").param("n", n).param("g", g.id).update();
+    }
+
     /**
      * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade).
      * Other players get a 404 from then on, like a Gauntlet they were never in.

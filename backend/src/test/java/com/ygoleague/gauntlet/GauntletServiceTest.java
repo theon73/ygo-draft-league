@@ -271,6 +271,18 @@ class GauntletServiceTest {
     }
 
     @Test
+    void onlyTheCreatorRenamesAGauntlet() {
+        String id = create(alice, SMALL);
+        gauntlets.join(gauntlets.view(id, alice).joinCode(), bob);
+        gauntlets.rename(id, "  Friday draft ", alice);
+        assertEquals("Friday draft", gauntlets.view(id, bob).name());
+        assertEquals(HttpStatus.FORBIDDEN, status(() -> gauntlets.rename(id, "Mine now", bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.rename(id, "Not a player", carol)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.rename(id, " ", alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.rename(id, "x".repeat(81), alice)));
+    }
+
+    @Test
     void myGauntletsListsTheOnesIPlayIn() {
         String id = create(alice, null);   // all defaults
         pickOnce(id, alice);
