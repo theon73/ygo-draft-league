@@ -1271,6 +1271,14 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .unlock-progress { list-style: none; margin: 0.4rem 0 0; padding: 0; color: var(--text-2); }
 .unlock-progress li { display: flex; align-items: center; gap: 0.3rem; }
 .unlock-mark { color: var(--good); font-size: 0.7rem; flex: none; }
+/* Tribute marks (YGO-69): a circled count, sized like the ⓘ buttons; bronze, silver, gold for 1, 2, 3. */
+.tribute-mark { display: inline-grid; place-items: center; width: 1.05rem; height: 1.05rem; flex: none; border-radius: 50%;
+  border: 1px solid currentColor; font-size: 0.66rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tribute-mark.t1 { color: #c8895a; background: rgba(200, 137, 90, 0.1); }
+.tribute-mark.t2 { color: #c9ced6; background: rgba(201, 206, 214, 0.1); }
+.tribute-mark.t3 { color: var(--accent); background: var(--accent-wash); }
+.tribute-tally { display: inline-flex; gap: 0.5rem; margin-left: 0.5rem; font-weight: 400; vertical-align: 0.05em; }
+.tribute-tally > span { display: inline-flex; align-items: center; gap: 0.15rem; }
 .download-line { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; }
 .download-line .button { margin: 0; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
