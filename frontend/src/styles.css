@@ -1212,6 +1212,24 @@ nav.banlist-nav { display: flex; justify-content: space-between; align-items: ce
 .new-gauntlet .nested { margin-left: 1.45rem; }   /* as .synergy-weight */
 .inline-number .range-row { display: inline-flex; align-items: center; gap: 0.5rem; }
 .inline-number .range-row select { min-width: 0; width: 5.5rem; }
+/* Presets (YGO-73): a card per preset at the top of New Gauntlet; the rest of the form folds under Customize. */
+.preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; margin-top: 0.35rem; }
+.preset-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface-2); transition: border-color 0.12s, background 0.12s; }
+.preset-card:hover { border-color: var(--accent-line); }
+.preset-card.on { border-color: var(--accent); background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.preset-card .preset-choose { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.3rem; padding: 0.7rem 0.8rem;
+  cursor: pointer; text-align: left; flex: 1; border-radius: 10px; }
+.preset-card .preset-choose:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.preset-card .preset-name { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; color: var(--text); }
+.preset-card.on .preset-name { color: var(--accent-strong); }
+.preset-card .preset-actions { display: flex; gap: 0.25rem; padding: 0 0.45rem 0.45rem; }
+.preset-status, .preset-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.preset-save input { min-width: 0; width: 16rem; max-width: 100%; }
+details.customize { margin: 0.25rem 0 0; border-top: 1px solid var(--border-soft); padding-top: 0.75rem; }
+details.customize > summary { font-weight: 600; color: var(--text); }
+details.customize > summary .muted { font-weight: 400; margin-left: 0.4rem; }
+details.customize > .form-stack { margin-top: 0.75rem; }
 .tier-odds.starter-odds { grid-template-columns: repeat(5, minmax(0, 6rem)); margin-left: 2.9rem; }   /* under the nested options */
 .starter-odds + .tier-odds-total { margin-left: 2.9rem; }
 @media (max-width: 480px) {

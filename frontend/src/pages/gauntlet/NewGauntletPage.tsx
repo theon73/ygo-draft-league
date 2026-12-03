@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type ExploreSummary, type StarterOdds } from "../../api/client";
+import { apiDelete, apiPost, apiPut, type CreateGauntletRequest, type ExploreSummary, type GauntletPreset, type GauntletSettings,
+  type StarterOdds } from "../../api/client";
 import { useSession } from "../../auth/session";
-import { EmptyState, Loading } from "../../components/Feedback";
+import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
 
@@ -61,6 +62,22 @@ const STARTER_GROUPS = [
 ] as const;
 const STANDARD_STARTER_ODDS: StarterOdds = { tier1: 5, tier2: 25, tier3: 40, tier4: 20, top: 10 };
 
+// Built-in preset ids (the backend's GauntletPresets).
+const STANDARD_PRESET = "standard";
+const PURE_RANDOM_PRESET = "pure-random";
+
+/** A one-line summary of a saved preset, like the built-in ones' descriptions. */
+function describeSettings(s: GauntletSettings, pool: string) {
+  const parts = [
+    `${s.deckSize} picks${s.balanced ? "" : ", mixed offers"}`,
+    s.packages ? (s.starterFairness ? "package, same tier for everyone" : "package") : "no package",
+    s.bundles ? `bundles 1 in ${s.bundleOdds}` : "no bundles",
+    s.tierMix ? "card power tiers" : "whole pool",
+    s.synergy ? `synergy ×${s.synergyWeight}` : "no synergy",
+  ];
+  return (pool ? `${pool}: ` : "") + parts.join(", ") + ".";
+}
+
 // Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
 // presets, but there's no ban list since YGO-53) and the settings Theo chose: deck size, balanced
 // proportions or entirely random, and whether picks are public as they're made.
@@ -71,7 +88,7 @@ export default function NewGauntletPage() {
   const lists = summary.data?.banLists ?? [];
 
   const [name, setName] = useState("");
-  const [preset, setPreset] = useState<string>("");
+  const [format, setFormat] = useState<string>("");   // the format dropdown: a list id, or "" for any date
   const [cutoff, setCutoff] = useState("");
   const [deckSize, setDeckSize] = useState(40);
   const [balanced, setBalanced] = useState(true);
@@ -91,8 +108,23 @@ export default function NewGauntletPage() {
   const [customOdds, setCustomOdds] = useState<Odds>(TIER_PRESETS.balanced.odds!);
   const [premiumEvery, setPremiumEvery] = useState(10);
   const [premiumTimes, setPremiumTimes] = useState(3);   // YGO-58: picks 10, 20 and 30 of 40, not 40
+  const [unlocksOn, setUnlocksOn] = useState(true);   // YGO-73: Pure random turns them off
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Presets (YGO-73): the built-in ones, then the player's own. Choosing one fills every setting below; changing any
+  // of them afterwards shows "Changed from …" with ways to save, measured against a snapshot taken after choosing.
+  const presetsApi = useApi<GauntletPreset[]>(session?.user ? "/gauntlet-presets" : null, session?.user?.identity);
+  const presets = presetsApi.data ?? [];
+  const [selected, setSelected] = useState<string | null>(null);
+  const [mixKinds, setMixKinds] = useState(false);   // Pure random's switch: any kind in any offer (balanced off)
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const [rebase, setRebase] = useState(0);
+  const [saving, setSaving] = useState<{ mode: "new" | "rename"; id?: string; name: string } | null>(null);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const toast = useToast();
+  const confirm = useConfirm();
 
   // Start on the MVP's card pool once the lists arrive, unless a date has been chosen already.
   const defaulted = useRef(false);
@@ -100,18 +132,15 @@ export default function NewGauntletPage() {
     if (defaulted.current || lists.length === 0) return;
     defaulted.current = true;
     const list = lists.find((b) => b.effectiveDate === DEFAULT_LIST_DATE);
-    if (list && preset === "" && cutoff === "") {
-      setPreset(String(list.id));
+    if (list && format === "" && cutoff === "") {
+      setFormat(String(list.id));
       setCutoff(list.effectiveDate);
     }
-  }, [lists, preset, cutoff]);
+  }, [lists, format, cutoff]);
 
-  if (!session) return <Loading />;
-  if (!session.user) return <EmptyState title="New Gauntlet"><p>Sign in to start a Gauntlet.</p></EmptyState>;
-
-  // A format preset only sets the cutoff to its list's date (its ban list isn't used); the date can still be changed.
-  const choosePreset = (id: string) => {
-    setPreset(id);
+  // A format only sets the cutoff to its list's date (its ban list isn't used); the date can still be changed.
+  const chooseFormat = (id: string) => {
+    setFormat(id);
     const list = lists.find((b) => String(b.id) === id);
     if (list) setCutoff(list.effectiveDate);
   };
@@ -136,18 +165,145 @@ export default function NewGauntletPage() {
   const starterTotal = Object.values(starterOdds).reduce((a, b) => a + b, 0);
   const starterOddsOk = !fairStarters || !customStarters
     || (starterTotal === 100 && Object.values(starterOdds).every((v) => Number.isInteger(v) && v >= 0 && v <= 100));
-  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk && (!packages || (rangeOk && starterOddsOk));
+  const settingsOk = cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk && (!packages || (rangeOk && starterOddsOk));
+  const ready = name.trim() !== "" && settingsOk;
+
+  /** The settings as the form stands, as they're sent to create a Gauntlet or save a preset. */
+  const settingsBody = (): Partial<GauntletSettings> => ({
+    deckSize, balanced, picksPublic, packages,
+    ...(packages && { starterFairness: fairStarters, starterTierMin: tierMin, starterTierMax: tierMax,
+      starterOdds: fairStarters && customStarters ? starterOdds : null }),
+    bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), synergyAttributes: false,
+    ...(balanced && { proportions: props }),
+    tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null,
+    unlocks: unlocksOn,
+  });
+  const selectedPreset = presets.find((p) => p.id === selected) ?? null;
+  // A built-in preset leaves the card pool alone, so only a saved one counts it as a change.
+  const snapshot = () => JSON.stringify({ s: settingsBody(), c: selectedPreset && !selectedPreset.builtIn ? cutoff : null });
+  const changed = selectedPreset !== null && baseline !== null && snapshot() !== baseline;
+
+  /** Fills the form from stored settings (a preset's), the reverse of settingsBody. */
+  const applySettings = (s: GauntletSettings) => {
+    setDeckSize(s.deckSize);
+    setBalanced(s.balanced);
+    setProps(s.proportions ?? defaultProportions(s.deckSize));
+    setPicksPublic(s.picksPublic);
+    setPackages(s.packages);
+    setFairStarters(s.packages ? !!s.starterFairness : true);   // ticking packages later starts fair, as on a new form
+    setTierMin(s.starterTierMin ?? null);
+    setTierMax(s.starterTierMax ?? null);
+    setCustomStarters(!!s.starterOdds);
+    setStarterOdds(s.starterOdds ?? STANDARD_STARTER_ODDS);
+    setBundles(s.bundles);
+    setBundleOdds(s.bundleOdds ?? 8);
+    setSynergy(s.synergy);
+    setWeight(s.synergyWeight ?? 3);
+    setUnlocksOn(s.unlocks ?? true);
+    const mix = s.tierMix;
+    if (!mix) {
+      setTierPreset("pool");
+    } else {
+      const o: Odds = { filler: mix.filler, playable: mix.playable, strong: mix.strong, premium: mix.premium,
+        weight4: mix.weight4 ?? 6, weight5: mix.weight5 ?? 3, weight6: mix.weight6 ?? 2 };
+      const named = (["balanced", "high"] as const).find((k) => JSON.stringify(TIER_PRESETS[k].odds) === JSON.stringify(o));
+      setTierPreset(named ?? "custom");
+      if (!named) setCustomOdds(o);
+      setPremiumEvery(mix.premiumEvery);
+      setPremiumTimes(mix.premiumTimes ?? 3);
+    }
+  };
+
+  const choose = (p: GauntletPreset) => {
+    applySettings(p.settings);
+    if (p.tcgCutoff) {
+      setCutoff(p.tcgCutoff);
+      const list = lists.find((b) => b.effectiveDate === p.tcgCutoff);
+      setFormat(list ? String(list.id) : "");
+    }
+    setSelected(p.id);
+    setMixKinds(false);
+    setSaving(null);
+    setRebase((n) => n + 1);
+  };
+
+  // The snapshot is taken once the chosen preset's settings have reached the form, and again once a just-saved preset
+  // is in the reloaded list (until then it isn't known to be a saved one, whose card pool counts).
+  useEffect(() => {
+    if (rebase > 0) setBaseline(snapshot());
+  }, [rebase, selectedPreset?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // Standard, once the presets arrive.
+  useEffect(() => {
+    if (selected !== null) return;
+    const standard = presets.find((p) => p.id === STANDARD_PRESET);
+    if (standard) choose(standard);
+  }, [presets]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // A name to start from: "Theo - 4821". Typing replaces it.
+  useEffect(() => {
+    if (!nameTouched && session?.user && name === "") setName(`${session.user.displayName} - ${1000 + Math.floor(Math.random() * 9000)}`);
+  }, [session?.user]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const savePreset = async () => {
+    if (!saving) return;
+    const presetName = saving.name.trim();
+    try {
+      let saved: GauntletPreset;
+      if (saving.mode === "rename") {
+        const target = presets.find((p) => p.id === saving.id)!;
+        saved = await apiPut<GauntletPreset>(`/gauntlet-presets/${saving.id}`,
+          { name: presetName, tcgCutoff: target.tcgCutoff, settings: target.settings });
+      } else {
+        saved = await apiPost<GauntletPreset>("/gauntlet-presets", { name: presetName, tcgCutoff: cutoff, settings: settingsBody() });
+        setSelected(saved.id);
+        setRebase((n) => n + 1);
+      }
+      toast(saving.mode === "rename" ? `Renamed to ${saved.name}` : `Saved ${saved.name}`, "good");
+      setSaving(null);
+      presetsApi.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+  const updateSelected = async () => {
+    if (!selectedPreset || selectedPreset.builtIn) return;
+    try {
+      await apiPut<GauntletPreset>(`/gauntlet-presets/${selectedPreset.id}`,
+        { name: selectedPreset.name, tcgCutoff: cutoff, settings: settingsBody() });
+      toast(`Saved changes to ${selectedPreset.name}`, "good");
+      setRebase((n) => n + 1);
+      presetsApi.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+  const removePreset = async (p: GauntletPreset) => {
+    if (!(await confirm({ title: `Delete ${p.name}?`, message: "Only the preset goes; Gauntlets made with it stay as they are.",
+      confirmLabel: "Delete preset", danger: true }))) return;
+    try {
+      await apiDelete(`/gauntlet-presets/${p.id}`);
+      toast(`Deleted ${p.name}`, "good");
+      if (selected === p.id) {
+        const standard = presets.find((x) => x.id === STANDARD_PRESET);
+        if (standard) choose(standard);
+      }
+      presetsApi.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+  const cutoffLabel = (date: string | null) => {
+    if (!date) return "";
+    const list = lists.find((b) => b.effectiveDate === date);
+    return list ? list.name.replace(/^TCG /, "") : date;
+  };
+
+  if (!session) return <Loading />;
+  if (!session.user) return <EmptyState title="New Gauntlet"><p>Sign in to start a Gauntlet.</p></EmptyState>;
 
   const create = async () => {
     setBusy(true);
     setError(null);
-    const body: CreateGauntletRequest = {
-      name: name.trim(), tcgCutoff: cutoff,
-      settings: { deckSize, balanced, picksPublic, packages,
-        ...(packages && { starterFairness: fairStarters, starterTierMin: tierMin, starterTierMax: tierMax,
-          starterOdds: fairStarters && customStarters ? starterOdds : null }), bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), synergyAttributes: false, ...(balanced && { proportions: props }),
-        tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null },
-    };
+    const body: CreateGauntletRequest = { name: name.trim(), tcgCutoff: cutoff, settings: settingsBody() };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
       navigate(`/gauntlets/${id}`);
@@ -161,25 +317,85 @@ export default function NewGauntletPage() {
     <section className="new-gauntlet">
       <h1>New Gauntlet</h1>
       <div className="panel form-stack">
+        <fieldset className="preset-picker">
+          <legend>Preset <InfoTip>
+            A preset fills in every setting under Customize. Change any of them and you can save the result as your own preset,
+            with the card pool; your presets are only shown to you.
+          </InfoTip></legend>
+          {presetsApi.error && <p className="bad small">Couldn't load the presets ({presetsApi.error})</p>}
+          {presetsApi.loading && <p className="muted small">Loading presets…</p>}
+          <div className="preset-grid" role="radiogroup" aria-label="Preset">
+            {presets.map((p) => (
+              <div key={p.id} className={`preset-card${selected === p.id ? " on" : ""}`}>
+                <button type="button" className="preset-choose" role="radio" aria-checked={selected === p.id} onClick={() => choose(p)}>
+                  <span className="preset-name">{p.name}{!p.builtIn && <span className="pill">Yours</span>}</span>
+                  <span className="muted small">{p.summary ?? describeSettings(p.settings, cutoffLabel(p.tcgCutoff))}</span>
+                </button>
+                {!p.builtIn && (
+                  <span className="preset-actions">
+                    <button type="button" className="link small" onClick={() => setSaving({ mode: "rename", id: p.id, name: p.name })}>Rename</button>
+                    <button type="button" className="link small" onClick={() => void removePreset(p)}>Delete</button>
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+          {selected === PURE_RANDOM_PRESET && (
+            <label className="check">
+              <input type="checkbox" checked={mixKinds}
+                     onChange={(e) => { setMixKinds(e.target.checked); setBalanced(!e.target.checked); setRebase((n) => n + 1); }} />
+              <span>Mix monsters, spells and traps in one offer <InfoTip>
+                Every offer is three random Main Deck cards of any kind, so the deck's monster, spell and trap counts are left to
+                chance. Unticked: each offer is one kind, and the deck ends up 22 / 10 / 8.
+              </InfoTip></span>
+            </label>
+          )}
+          {saving ? (
+            <div className="preset-save">
+              <input value={saving.name} maxLength={40} placeholder="Preset name" aria-label="Preset name" autoFocus
+                     onChange={(e) => setSaving({ ...saving, name: e.target.value })}
+                     onKeyDown={(e) => { if (e.key === "Enter" && saving.name.trim()) void savePreset(); if (e.key === "Escape") setSaving(null); }} />
+              <button type="button" className="primary sm" disabled={!saving.name.trim()} onClick={() => void savePreset()}>
+                {saving.mode === "rename" ? "Rename" : "Save preset"}</button>
+              <button type="button" className="ghost sm" onClick={() => setSaving(null)}>Cancel</button>
+              {saving.mode === "new" && <span className="muted small">Saves the settings and the card pool.</span>}
+            </div>
+          ) : selectedPreset && (
+            <div className="preset-status small">
+              {changed && <span>Changed from <strong>{selectedPreset.name}</strong>.</span>}
+              {changed && !selectedPreset.builtIn && (
+                <button type="button" className="sm" disabled={!settingsOk} onClick={() => void updateSelected()}>Save changes to {selectedPreset.name}</button>
+              )}
+              <button type="button" className={changed ? "sm" : "link small"} disabled={!settingsOk}
+                      onClick={() => setSaving({ mode: "new", name: "" })}>Save as my preset</button>
+              {changed && <button type="button" className="ghost sm" onClick={() => choose(selectedPreset)}>Undo changes</button>}
+            </div>
+          )}
+        </fieldset>
+
         <label><span className="label-text">Name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="e.g. Friday Goat Gauntlet" autoFocus />
+          <input value={name} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} maxLength={80}
+                 placeholder="e.g. Friday Goat Gauntlet" />
         </label>
 
         <fieldset>
           <legend>Card pool <InfoTip>Cards released in the TCG by the cutoff can be offered (Extra Deck cards only inside bundles). There's no ban list: you can draft up to 3 of any card, and a card's power shows in its tier instead.</InfoTip></legend>
           <div className="format-controls">
             <label><span className="label-text">Format <InfoTip>Sets the cutoff to that format's date. Only the date is used, not its ban list.</InfoTip></span>
-              <select value={preset} onChange={(e) => choosePreset(e.target.value)}>
+              <select value={format} onChange={(e) => chooseFormat(e.target.value)}>
                 <option value="">Any date</option>
                 {lists.map((b) => <option key={b.id} value={b.id}>{b.name.replace(/^TCG /, "")}</option>)}
               </select>
             </label>
             <label><span className="label-text">TCG cutoff</span>
-              <input type="date" value={cutoff} onChange={(e) => { setCutoff(e.target.value); setPreset(""); }} />
+              <input type="date" value={cutoff} onChange={(e) => { setCutoff(e.target.value); setFormat(""); }} />
             </label>
           </div>
         </fieldset>
 
+        <details className="customize" open={customizeOpen} onToggle={(e) => setCustomizeOpen(e.currentTarget.open)}>
+          <summary>Customize <span className="muted small">deck, picks, opening, card power and synergy</span></summary>
+          <div className="form-stack">
         <fieldset>
           <legend>Deck</legend>
           <label className="inline-number"><span className="label-text">Picks (deck size)</span>
@@ -356,6 +572,14 @@ export default function NewGauntletPage() {
             </label>
           )}
           {tiered && !tierOk && oddsTotal === 100 && <p className="bad small">Every 0 (never) or 2 to 60 picks, up to 1 to 60 times.</p>}
+          <label className="check">
+            <input type="checkbox" checked={unlocksOn} onChange={(e) => setUnlocksOn(e.target.checked)} />
+            <span>Unlock rules <InfoTip>
+              Some picks unlock cards that are otherwise held back (a ritual bundle unlocks Advanced Ritual Art), raise a card's
+              tier, or make sure a card comes up (Rainbow Dragon once you have seven different Crystal Beasts). Offers show what
+              each card would unlock. Unticked: none of that, and the held-back cards never come up.
+            </InfoTip></span>
+          </label>
         </fieldset>
 
         <fieldset>
@@ -377,6 +601,9 @@ export default function NewGauntletPage() {
           )}
           {!weightOk && <p className="bad small">1 to 10.</p>}
         </fieldset>
+          </div>
+        </details>
+        {!settingsOk && !customizeOpen && cutoff !== "" && <p className="bad small">Some settings under Customize need fixing.</p>}
 
         {error && <p className="bad">{error}</p>}
         <div className="form-actions">

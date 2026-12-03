@@ -1,6 +1,7 @@
 package com.ygoleague.api.gauntlet;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.gauntlet.GauntletPresets;
 import com.ygoleague.gauntlet.GauntletService;
 import com.ygoleague.gauntlet.GauntletService.CreateRequest;
 import com.ygoleague.gauntlet.GauntletService.DeckView;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -39,9 +41,35 @@ public class GauntletController {
     public record PickRequest(int pickNumber, Long cardId, String bundle) {}
 
     private final GauntletService gauntlets;
+    private final GauntletPresets presets;
 
-    public GauntletController(GauntletService gauntlets) {
+    public GauntletController(GauntletService gauntlets, GauntletPresets presets) {
         this.gauntlets = gauntlets;
+        this.presets = presets;
+    }
+
+    // ---- Presets (YGO-73): the built-in ones, then the player's own -------------------------------------------------
+
+    @GetMapping("/api/gauntlet-presets")
+    public List<GauntletPresets.Preset> presets(@AuthenticationPrincipal CurrentUser user) {
+        return presets.list(user);
+    }
+
+    @PostMapping("/api/gauntlet-presets")
+    public GauntletPresets.Preset savePreset(@RequestBody GauntletPresets.SaveRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return presets.save(body, user);
+    }
+
+    @PutMapping("/api/gauntlet-presets/{id}")
+    public GauntletPresets.Preset updatePreset(@PathVariable String id, @RequestBody GauntletPresets.SaveRequest body,
+                                               @AuthenticationPrincipal CurrentUser user) {
+        return presets.update(id, body, user);
+    }
+
+    @DeleteMapping("/api/gauntlet-presets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePreset(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        presets.delete(id, user);
     }
 
     @GetMapping("/api/gauntlets")

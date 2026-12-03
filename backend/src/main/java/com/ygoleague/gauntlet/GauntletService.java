@@ -552,8 +552,9 @@ public class GauntletService {
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
         // Cards that are dead without their partners only ever come inside packages or bundles.
         Set<Long> exclusive = new java.util.HashSet<>();
-        // "Only in bundles" is the card's (YGO-51): whichever kind of bundle is on, those cards never come loose.
-        if (g.settings.packages() || g.settings.bundles()) exclusive.addAll(bundles.exclusive());
+        // "Only in bundles" is the card's (YGO-51): they never come loose, even with packages and bundles off (YGO-73),
+        // where they'd be dead cards; only an unlock rule lets one in.
+        exclusive.addAll(bundles.exclusive());
         // Locked cards (YGO-54) don't come on their own until their unlock rule is met.
         exclusive.addAll(lockedIds());
         // A met rule lets a locked or only-in-bundles card in, or moves a card up a tier, for this player only.
@@ -870,10 +871,12 @@ public class GauntletService {
      * bundles if a bundle marks it and bundles or starters are on, else offered at its tier.
      */
     private List<RuleCard> ruleCards(Row g) {
+        // With unlock rules off (YGO-73, Pure random), nothing unlocks, rises a tier or is guaranteed, and no chip says so.
+        if (!g.settings.unlocks()) return List.of();
         Map<String, Unlocks.Rule> rules = unlockRules.all();
         if (rules.isEmpty()) return List.of();
         Set<Long> locked = ratings.locked(), undraftable = ratings.undraftable();
-        Set<Long> exclusive = g.settings.packages() || g.settings.bundles() ? bundles.exclusive() : Set.of();
+        Set<Long> exclusive = bundles.exclusive();
         List<RuleCard> out = new ArrayList<>();
         jdbc.sql("select id, name, passcodes[1] from card where name in (:n) and tcg_date <= :c and frame_type in " + frames(null))
                 .param("n", rules.keySet()).param("c", g.format.tcgCutoff())

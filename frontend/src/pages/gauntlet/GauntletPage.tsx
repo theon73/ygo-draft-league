@@ -213,6 +213,7 @@ export default function GauntletPage() {
           </span>
         )}
         {g.settings.synergy && <span className="pill">Synergy ×{g.settings.synergyWeight}</span>}
+        {g.settings.unlocks === false && <span className="pill">No unlocks</span>}
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
 

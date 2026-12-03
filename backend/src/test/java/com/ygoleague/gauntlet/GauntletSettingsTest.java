@@ -73,6 +73,14 @@ class GauntletSettingsTest {
     }
 
     @Test
+    void unlockRulesAreOnUnlessTurnedOff() {
+        // Every Gauntlet before YGO-73 has no "unlocks" field: its unlock rules stay on.
+        assertTrue(MAPPER.readValue("{\"deckSize\":40,\"packages\":true}", GauntletSettings.class).unlocks());
+        assertFalse(MAPPER.readValue("{\"unlocks\":false}", GauntletSettings.class).unlocks());
+        assertFalse(GauntletSettings.defaults().withoutUnlocks().unlocks());
+    }
+
+    @Test
     void bundleOddsHaveARange() {
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 1));
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 21));

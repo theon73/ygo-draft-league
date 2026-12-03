@@ -13,7 +13,8 @@ public enum PublicIdType {
     TRADE_OFFER(4),
     MATCH(5),
     GAUNTLET(6),
-    GAUNTLET_PLAYER(7);
+    GAUNTLET_PLAYER(7),
+    GAUNTLET_PRESET(8);
 
     private final long tag;
 
