@@ -527,13 +527,18 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
 
 ### Results (full pass, 2026-12-02)
 
-- **886 cards decided** (every candidate except the cards Theo marked Done): 221 locked, 54 raised, 601 left with no rule (mostly bundle-only cards, rituals, and cards that only mention another card), plus the first pass's 7 removals and 2 changes. 663 `sure`, 214 `judgment`, 9 `unsure`. The unlocks file holds 268 rules.
+- **886 cards decided in the main pass** (every candidate except the cards Theo marked Done): 221 locked, 54 raised, 601 left with no rule (mostly bundle-only cards, rituals, and cards that only mention another card), plus the first pass's 7 removals and 2 changes. 663 `sure`, 214 `judgment`, 9 `unsure`. The unlocks file holds 268 rules.
 - **The cap barely binds.** For a player who meets an archetype's rules, the chance a 3-card offer from one tier group holds 2+ unlocked cards is under 1% everywhere (worst: Six Samurai filler traps, 6 unlocked in a pool of 112, 0.7%), a few percent at most with synergy weighting. The cap is a safety net, not a constraint.
 - **What the rule format couldn't express** (all `unsure`, all left without a rule):
   - **Type conditions:** Lost Guardian (banished Rocks); the Type support that works alone was left to synergy.
   - **Gemini and "LV" conditions:** Gemini Trap Hole; Level Up!, Level Down!?, Level Modulation, The Graveyard in the Fourth Dimension. An `archetype: "LV"` condition would also match names like Silver Fang, because matching ignores case and the needle is stripped of spaces.
   - **Two conditions at once:** D - Time (an Elemental HERO leaving and Destiny HEROes to search).
-- **For Theo:** Future Fusion is rated tier 5 but needs an Extra Deck fusion, which only bundles give; Tyler the Great Warrior is a Make-A-Wish promo rated tier 4 (Undraftable, like Get Your Game On!?).
+- **For Theo:** Future Fusion is rated tier 5 but needs an Extra Deck fusion, which only bundles give. Tyler the Great Warrior stays draftable (Theo).
+- **Type and mechanic sweep** (the last part of the pass): the 322 remaining cards whose text supports a Type, an Attribute, Gemini, Spirit, Union, Spell Counters or Ritual Monsters, without naming a card. All get no rule: 294 work alone (synergy's Type weighting covers them), and 22 are `unsure` because they're dead without a whole Type or mechanic and no short card list covers it:
+  - **A Type or Attribute in play or in the GY:** Cave Dragon, Goblin King, Megarock Dragon, Freya, Ultimate Baseball Kid, Big Evolution Pill, Sky Scourge Enrise and Norleras.
+  - **Gemini, Spirit or Union:** Super Double Summon, Unleash Your Power!, Spiritual Energy Settle Machine, Spirit's Invitation, Formation Union, Roll Out!, Combination Attack, Frontline Base.
+  - **Generic ritual support:** Advanced Ritual Art (rated tier 5), Contract with the Abyss, Earth Chant, Ritual Weapon, Ritual Foregone, Fulfillment of the Contract. Ritual Monsters only come in bundles, so these could already unlock on "any ritual bundle taken" with a long `bundles` list.
+- **Totals:** 1,208 cards decided: 221 locked, 54 raised, 923 no rule, plus the first pass's 7 removals, 2 changes and 1 Undraftable. 958 `sure`, 220 `judgment`, 30 `unsure`.
 - **16 bundle ideas** in `docs/bundle-ideas.yaml`: HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
 
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
@@ -593,3 +598,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-60: Theo had Claude do a first unlock pass (Alien and Amazoness support locked, rules dropped from Amazoness and Ancient Gear monsters whose effects ignore the archetype, Ancient Gear spells locked) and asked for a pass over the whole pool. Criteria drafted for his review ("Unlock rule criteria").
 - **2026-12-02:** Theo approved the checkpoint batch (Gladiator Beast, Dark Magician, HEROes, Neo-Spacians, Gravekeeper's): 163 cards, 86 locked, 11 raised; locked-with-no-rule added to the criteria for cards that need an Extra Deck fusion or two cards at once. Get Your Game On! made Undraftable. Bundle ideas go in `docs/bundle-ideas.yaml` (12 so far: HERO fusions, Neos contact fusions, H-E-R-O).
 - **2026-12-02:** YGO-60 full pass: every remaining candidate (Archfiend through the untagged named partners) decided by the criteria, 886 cards in all; the one-unlocked-per-offer cap measured at under 1%. Open: Type, Gemini and "LV" conditions; Future Fusion and Tyler the Great Warrior for Theo.
+- **2026-12-02:** YGO-60 Type and mechanic sweep: the last 322 candidates, all left without a rule (22 flagged as needing a Type, Gemini, Spirit, Union or Ritual condition). The pass is complete: 1,208 cards. Theo keeps Tyler the Great Warrior draftable.
