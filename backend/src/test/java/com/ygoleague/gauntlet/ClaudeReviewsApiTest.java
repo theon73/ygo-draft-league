@@ -25,17 +25,18 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
-/** The review mode's endpoints (YGO-61): site admins only, verdicts round-trip through the file. */
+/** The review modes' endpoints (YGO-61, YGO-64): site admins only, verdicts round-trip through the files. */
 @SpringBootTest(properties = {"app.catalog.sync.scheduled=false", "app.banlists.import-on-startup=false"})
 @AutoConfigureMockMvc
 @Import(PostgresTestConfig.class)
-class UnlockReviewApiTest {
+class ClaudeReviewsApiTest {
 
     @TempDir static Path dir;
 
     @DynamicPropertySource
     static void files(DynamicPropertyRegistry registry) {
         registry.add("app.gauntlet.unlock-review-file", () -> dir.resolve("unlock-review.csv").toString());
+        registry.add("app.gauntlet.bundle-review-file", () -> dir.resolve("bundle-review.csv").toString());
         registry.add("app.gauntlet.review-feedback-dir", () -> dir.resolve("feedback").toString());
     }
 
@@ -45,6 +46,10 @@ class UnlockReviewApiTest {
                 card,kind,tier,group,action,rule,confidence,reason,bundle_idea
                 Thousand Knives,Spell,1,Dark Magician,raise,any of Dark Magician -> tier 3,sure,Theo's example,
                 """);
+        Files.writeString(dir.resolve("bundle-review.csv"), """
+                bundle,source,tier,confidence,reason
+                Neo Bubbleman,Claude (new),1,judgment,Bubbleman and Metamorphosis
+                """);
     }
 
     @Autowired MockMvc mvc;
@@ -53,14 +58,14 @@ class UnlockReviewApiTest {
     void onlySiteAdminsCanReadOrWrite() throws Exception {
         mvc.perform(get("/api/admin/card-review/tcg-2008-03/claude-pass").with(as(false))).andExpect(status().isForbidden());
         mvc.perform(put("/api/admin/card-review/tcg-2008-03/claude-pass/feedback").with(csrf()).with(as(false))
-                .contentType(MediaType.APPLICATION_JSON).content("{\"card\":\"Thousand Knives\",\"verdict\":\"agree\"}"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"Thousand Knives\",\"verdict\":\"agree\"}"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void verdictsRoundTrip() throws Exception {
         mvc.perform(put("/api/admin/card-review/tcg-2008-03/claude-pass/feedback").with(csrf()).with(as(true))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"card\":\"Thousand Knives\",\"verdict\":\"disagree\",\"note\":\"should be 2\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"Thousand Knives\",\"verdict\":\"disagree\",\"note\":\"should be 2\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$['Thousand Knives'].verdict").value("disagree"));
         mvc.perform(get("/api/admin/card-review/tcg-2008-03/claude-pass").with(as(true)))
@@ -71,9 +76,21 @@ class UnlockReviewApiTest {
     }
 
     @Test
+    void bundleVerdictsRoundTripOnTheBundleRatingEndpoints() throws Exception {
+        mvc.perform(put("/api/admin/bundle-ratings/tcg-2008-03/claude-pass/feedback").with(csrf()).with(as(true))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"Neo Bubbleman\",\"verdict\":\"agree\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/admin/bundle-ratings/tcg-2008-03/claude-pass").with(as(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0].bundle").value("Neo Bubbleman"))
+                .andExpect(jsonPath("$.feedback['Neo Bubbleman'].verdict").value("agree"));
+        mvc.perform(get("/api/admin/bundle-ratings/tcg-2008-03/claude-pass").with(as(false))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void anUnknownVerdictIsABadRequest() throws Exception {
         mvc.perform(put("/api/admin/card-review/tcg-2008-03/claude-pass/feedback").with(csrf()).with(as(true))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"card\":\"Thousand Knives\",\"verdict\":\"maybe\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"key\":\"Thousand Knives\",\"verdict\":\"maybe\"}"))
                 .andExpect(status().isBadRequest());
     }
 

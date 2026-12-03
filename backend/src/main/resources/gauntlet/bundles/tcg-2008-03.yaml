@@ -1044,3 +1044,80 @@ bundles:
     cards: ["Zeradias, Herald of Heaven", "The Sanctuary in the Sky"]
   - name: "Zeradias, Herald of Heaven / Premium"
     cards: ["Zeradias, Herald of Heaven", "Zeradias, Herald of Heaven", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
+
+  # ---- Proposed by Claude (YGO-64), for Theo's review ----------------------------------------
+
+  - name: "Elemental HERO Flame Wingman / Main"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Flame Wingman"]
+  - name: "Elemental HERO Flame Wingman / Premium - Shining Flare Wingman"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Flame Wingman", "Elemental HERO Shining Flare Wingman"]
+  - name: "Elemental HERO Thunder Giant"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Thunder Giant"]
+  - name: "Miracle Fusion"
+    cards: ["Miracle Fusion", "Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Flame Wingman", "Elemental HERO Phoenix Enforcer", "Change of Hero - Reflector Ray"]
+    exclusive: ["Miracle Fusion", "Change of Hero - Reflector Ray"]
+  - name: "Neo Bubbleman"
+    cards: ["Elemental HERO Bubbleman", "Metamorphosis", "Elemental HERO Neo Bubbleman"]
+    exclusive: ["Elemental HERO Neo Bubbleman"]
+  - name: "H-E-R-O"
+    cards: ["Hero Flash!!", "H - Heated Heart", "E - Emergency Call", "R - Righteous Justice", "O - Oversoul", "Elemental HERO Sparkman"]
+    exclusive: ["Hero Flash!!"]
+  - name: "Evil HERO Dark Fusion"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
+    exclusive: ["Dark Calling"]
+  - name: "Elemental HERO Grand Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Elemental HERO Grand Neos"]
+  - name: "Elemental HERO Dark Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Dark Panther", "Elemental HERO Dark Neos"]
+  - name: "Elemental HERO Flare Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Flare Scarab", "Elemental HERO Flare Neos"]
+  - name: "Elemental HERO Aqua Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Aqua Dolphin", "Elemental HERO Aqua Neos"]
+  - name: "Neos / Neo Space"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Neo Space", "Instant Neo Space", "Contact Out", "Reverse of Neos", "Elemental HERO Grand Neos"]
+    exclusive: ["Instant Neo Space", "Contact Out", "Reverse of Neos"]
+  - name: "NEX"
+    cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin"]
+    exclusive: ["NEX"]
+  - name: "Chrysalis Mole"
+    cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
+    exclusive: ["Chrysalis Mole"]
+  - name: "Chrysalis Chicky"
+    cards: ["Neo Space", "Chrysalis Chicky", "Neo-Spacian Air Hummingbird"]
+    exclusive: ["Chrysalis Chicky"]
+  - name: "Chrysalis Dolphin"
+    cards: ["Neo Space", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
+    exclusive: ["Chrysalis Dolphin"]
+  - name: "Chrysalis Larva"
+    cards: ["Neo Space", "Chrysalis Larva", "Neo-Spacian Flare Scarab"]
+    exclusive: ["Chrysalis Larva"]
+  - name: "Chrysalis Pantail"
+    cards: ["Neo Space", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
+    exclusive: ["Chrysalis Pantail"]
+  - name: "Chrysalis Pinny"
+    cards: ["Neo Space", "Chrysalis Pinny", "Neo-Spacian Glow Moss"]
+    exclusive: ["Chrysalis Pinny"]
+  - name: "Cocoon Party"
+    cards: ["Cocoon Party", "Chrysalis Dolphin", "Chrysalis Mole", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Grand Mole"]
+    exclusive: ["Cocoon Party"]
+  - name: "Cocoon Rebirth"
+    cards: ["Cocoon Rebirth", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
+    exclusive: ["Cocoon Rebirth"]
+  - name: "Cocoon Veil"
+    cards: ["Cocoon Veil", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
+    exclusive: ["Cocoon Veil"]
+  - name: "Contact"
+    cards: ["Contact", "Chrysalis Mole", "Chrysalis Pinny", "Neo-Spacian Grand Mole", "Neo-Spacian Glow Moss"]
+    exclusive: ["Contact"]
+  - name: "Super Vehicroid Jumbo Drill"
+    cards: ["Steamroid", "Drillroid", "Submarineroid", "Vehicroid Connection Zone", "Super Vehicroid Jumbo Drill"]
+    exclusive: ["Vehicroid Connection Zone"]
+  - name: "Ojama King"
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Polymerization", "Ojamuscle", "Ojama King"]
+    exclusive: ["Ojamuscle"]
+  - name: "Metalzoa"
+    cards: ["Zoa", "Metalmorph", "Metalzoa"]
+    exclusive: ["Metalzoa"]
+  - name: "Larvae Moth"
+    cards: ["Petit Moth", "Cocoon of Evolution", "Larvae Moth"]
+    exclusive: ["Larvae Moth"]

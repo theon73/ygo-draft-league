@@ -1,7 +1,7 @@
 package com.ygoleague.api.admin;
 
 import com.ygoleague.gauntlet.CardReview;
-import com.ygoleague.gauntlet.UnlockReviewFeedback;
+import com.ygoleague.gauntlet.ClaudeReviews;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ContentDisposition;
@@ -21,25 +21,26 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminCardReviewController {
 
     private final CardReview review;
-    private final UnlockReviewFeedback pass;
+    private final ClaudeReviews reviews;
 
-    public AdminCardReviewController(CardReview review, UnlockReviewFeedback pass) {
+    public AdminCardReviewController(CardReview review, ClaudeReviews reviews) {
         this.review = review;
-        this.pass = pass;
+        this.reviews = reviews;
     }
 
     /** Claude's unlock-rule decisions (YGO-60) and the verdicts on them so far (YGO-61). */
     @GetMapping("/{set}/claude-pass")
-    public UnlockReviewFeedback.Pass claudePass(@PathVariable String set) {
-        return pass.pass(set);
+    public ClaudeReviews.Pass claudePass(@PathVariable String set) {
+        return reviews.pass(ClaudeReviews.UNLOCKS, set);
     }
 
-    public record FeedbackRequest(String card, String verdict, String note) {}
+    /** A verdict on one decision: {@code key} is its card (the review file's first column). */
+    public record FeedbackRequest(String key, String verdict, String note) {}
 
     /** Records a verdict (agree, disagree or question) and/or a note on one decision; neither clears it. Returns every verdict. */
     @PutMapping("/{set}/claude-pass/feedback")
-    public Map<String, UnlockReviewFeedback.Feedback> feedback(@PathVariable String set, @RequestBody FeedbackRequest body) {
-        return pass.save(set, body.card(), body.verdict(), body.note());
+    public Map<String, ClaudeReviews.Feedback> feedback(@PathVariable String set, @RequestBody FeedbackRequest body) {
+        return reviews.save(ClaudeReviews.UNLOCKS, set, body.key(), body.verdict(), body.note());
     }
 
     /** Every card in the set in queue order: related cards together. */

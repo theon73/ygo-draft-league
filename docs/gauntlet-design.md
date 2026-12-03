@@ -508,7 +508,7 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
 - **Cards Theo marked Done** on the card review page are his decisions: left as they are; anything that looks off is listed for him instead.
 - **His existing rules** are checked against these criteria; any change is listed, not made silently.
 - **Workshop drafts in the DB** override the files, so the pass checks for them first.
-- **Bundles and bundle locks** are Theo's to make. The pass only suggests them, in `docs/bundle-ideas.yaml` (the bundles file's format, not loaded by the app), built up as it goes.
+- **Bundles and bundle locks** were Theo's to make; the pass suggested them in `docs/bundle-ideas.yaml`, and YGO-64 turned every suggestion into a real bundle for his review (the file is gone; `docs/bundle-review.csv` has them).
 
 ### The review file
 
@@ -522,7 +522,7 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
 | `rule` | The rule as written (condition → tier) |
 | `confidence` | `sure` (decided by the card's text), `judgment` (a tier, or whether a raise is worth it), `unsure` (Claude doesn't know the card's play well, or the rule format can't express it) |
 | `reason` | One line |
-| `bundle_idea` | The bundle idea behind the card, by its name in `docs/bundle-ideas.yaml` |
+| `bundle_idea` | The bundle behind the card (since YGO-64, `bundle: <name>` for a real bundle) |
 
 **In scope:** the workshop's suggestion queue (cards whose text names an archetype or another card), every monster of an archetype that gets rules, and the existing rules.
 
@@ -547,7 +547,7 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
   - **Gemini, Spirit or Union:** Super Double Summon, Unleash Your Power!, Spiritual Energy Settle Machine, Spirit's Invitation, Formation Union, Roll Out!, Combination Attack, Frontline Base.
   - **Generic ritual support:** Advanced Ritual Art (rated tier 5), Contract with the Abyss, Earth Chant, Ritual Weapon, Ritual Foregone, Fulfillment of the Contract. Ritual Monsters only come in bundles, so these could already unlock on "any ritual bundle taken" with a long `bundles` list.
 - **Totals:** 1,208 cards decided: 221 locked, 54 raised, 923 no rule, plus the first pass's 7 removals, 2 changes and 1 Undraftable. 958 `sure`, 220 `judgment`, 30 `unsure`.
-- **16 bundle ideas** in `docs/bundle-ideas.yaml`: HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
+- **16 bundle ideas** (made real bundles in YGO-64): HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
 
 ### Theo's review and kinds of monster (YGO-62, 2026-12-02)
 
@@ -565,6 +565,15 @@ Theo: Rainbow Dragon should be a guaranteed card reward, only once its prerequis
 - **`differentNames: true`** on an archetype condition (rules and bundle locks): each monster name counts once, as Rainbow Dragon's own summoning condition needs ("7 Crystal Beast cards with different names"). The progress line reads "1 more different Crystal Beast monster unlocks Rainbow Dragon".
 - **Rainbow Dragon** was Undraftable (and an undraftable card can't be unlocked), so it's now Locked, with `archetype: "Crystal Beast"`, `atLeast: 7`, `differentNames`, `guaranteed`, unlocking at its own tier. The March 2008 pool has exactly 7 Crystal Beasts, so it needs every one of them.
 - Both options read as false when missing, round-trip through the files and stored drafts, and are edited in the workshop (a "Guaranteed" box on the rule, "with different names" on the archetype row).
+
+### Every locked card reachable, and reviewing bundles (YGO-64, 2026-12-02)
+
+Theo noticed locked cards with no way to unlock them (the Neo Space cards). A reachability check (obtainable cards as a fixed point: loose cards, cards in bundles that can be offered, and locked cards whose rule can be met with obtainable cards; archetype counts at 3 copies each, or distinct names) found **26 locked cards that could never reach a deck**, all locked with no rule and in no bundle: support for fusions no bundle held (63 of 76 Extra Deck cards were in no bundle), the Chrysalis / Cocoon line, NEX, and Larvae Moth (wrongly marked as handled by the Great Moth bundles).
+
+- **27 new bundles** (Claude's, following Theo's conventions: "X / Main" and "X / Premium", dead-alone pieces exclusive, fusions with their materials): the 16 ideas from the pass, a bundle per Chrysalis, the Cocoon cards and Contact, NEX and Larvae Moth; Reverse of Neos joined the Neos bundle ("Neos / Neo Space"). Each has a proposed tier in the bundle ratings file, not reviewed. Extra Deck cards in a bundle: 25 of 76.
+- **Fusion Sage, Fusion Recovery and Revoke Fusion** unlock on a Fusion monster held (like Future Fusion).
+- **Result:** 0 locked cards unreachable; all 275 bundles can be offered.
+- **Reviewing bundles:** the bundle rating page has a **Review bundles** mode (`?pass=1`): every bundle, Claude's new ones first, then Claude's earlier drafts, then Theo's (workshop and starters), from `docs/bundle-review.csv` (source, tier, Claude's reason, and notes such as a tier far from its cards' average). Agree (A) confirms the bundle at its tier and moves on; disagree (D) and question (Q) stay with a note; 1–6 still rate; "Edit its cards" opens the card review page on the bundle's first card (`?q=`). Verdicts go to `backend/data/review-feedback/<set>-bundles.json`. The review store (`ClaudeReviews`) now serves both reviews (`unlocks`, `bundles`); the unlock verdict file keeps its name.
 
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
@@ -627,3 +636,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-61: Review Claude's pass on the card review page (agree / disagree / question with notes, saved to a gitignored file for Claude to read back).
 - **2026-12-02:** YGO-62: kinds of monster (Type, Gemini/Spirit/Union/Fusion..., LV) as an unlock condition; Theo's 60 review verdicts applied.
 - **2026-12-02:** YGO-63: guaranteed unlocks and different-names archetype counts; Rainbow Dragon guaranteed once 7 different Crystal Beasts are held.
+- **2026-12-02:** YGO-64: every locked card reachable (27 new bundles, 3 Fusion-support rules); Review bundles mode on the bundle rating page.

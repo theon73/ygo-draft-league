@@ -2,8 +2,10 @@ package com.ygoleague.api.admin;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.gauntlet.BundleRatings;
+import com.ygoleague.gauntlet.ClaudeReviews;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,9 +33,26 @@ public class AdminBundleRatingsController {
     public record RateRequest(String name, Integer tier) {}
 
     private final BundleRatings ratings;
+    private final ClaudeReviews reviews;
 
-    public AdminBundleRatingsController(BundleRatings ratings) {
+    public AdminBundleRatingsController(BundleRatings ratings, ClaudeReviews reviews) {
         this.ratings = ratings;
+        this.reviews = reviews;
+    }
+
+    /** Claude's bundle proposals and notes on every bundle (YGO-64), and the verdicts on them so far. */
+    @GetMapping("/{set}/claude-pass")
+    public ClaudeReviews.Pass claudePass(@PathVariable String set) {
+        return reviews.pass(ClaudeReviews.BUNDLES, set);
+    }
+
+    /** A verdict on one bundle: {@code key} is its name (the review file's first column). */
+    public record FeedbackRequest(String key, String verdict, String note) {}
+
+    /** Records a verdict (agree, disagree or question) and/or a note on one bundle; neither clears it. Returns every verdict. */
+    @PutMapping("/{set}/claude-pass/feedback")
+    public Map<String, ClaudeReviews.Feedback> feedback(@PathVariable String set, @RequestBody FeedbackRequest body) {
+        return reviews.save(ClaudeReviews.BUNDLES, set, body.key(), body.verdict(), body.note());
     }
 
     @GetMapping

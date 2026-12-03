@@ -57,7 +57,7 @@ export default function CardReviewPage() {
   const saveFeedback = (card: string, verdict: Verdict | null, note: string | null) => {
     const before = verdicts[card];
     setVerdicts((v) => ({ ...v, [card]: { verdict, note, at: new Date().toISOString() } }));
-    apiPut<Record<string, PassFeedback>>(`${passBase}/feedback`, { card, verdict, note }).then(setVerdicts).catch((e: Error) => {
+    apiPut<Record<string, PassFeedback>>(`${passBase}/feedback`, { key: card, verdict, note }).then(setVerdicts).catch((e: Error) => {
       setVerdicts((v) => {
         const next = { ...v };
         if (before) next[card] = before; else delete next[card];
@@ -74,11 +74,13 @@ export default function CardReviewPage() {
   }, [ratings.data]);
   const put = (c: RatedCard) => setCards((m) => (m ? new Map(m).set(c.passcode, c) : m));
 
-  const [onlyNotDone, setOnlyNotDone] = useState(true);
+  // ?q= opens the page on a card or group (YGO-64: the bundle review links here to edit a bundle's cards).
+  const initialQ = new URLSearchParams(window.location.search).get("q") ?? "";
+  const [onlyNotDone, setOnlyNotDone] = useState(!initialQ);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [onlySuggested, setOnlySuggested] = useState(false);
   const [kinds, setKinds] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialQ);
   const q = search.trim().toLowerCase();
 
   const data = workshop.data;
@@ -370,7 +372,10 @@ export default function CardReviewPage() {
           )}
           {decision && (
             // Keys must differ from <Decisions>' below: siblings sharing a key leave stale DOM behind when the card changes.
-            <PassDecisionPanel key={`pass-${current.passcode}`} decision={decision} feedback={verdicts[current.name]} onVerdict={verdictOn}
+<PassDecisionPanel key={`pass-${current.passcode}`} confidence={decision.confidence} badges={[decision.group]}
+                               call={<><strong>{ACTION_LABEL[decision.action] ?? decision.action}</strong>{decision.rule && <> · <code>{decision.rule}</code></>}</>}
+                               reason={decision.reason} extra={decision.bundle_idea ? <p className="muted small">Bundle: {decision.bundle_idea}</p> : null}
+                               agreeTitle="Marks the card done and moves on" feedback={verdicts[current.name]} onVerdict={verdictOn}
                                onNote={(note) => saveFeedback(current.name, verdicts[current.name]?.verdict ?? null, note)} />
           )}
           <div className="review-layout">
