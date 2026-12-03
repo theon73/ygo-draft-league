@@ -1077,7 +1077,7 @@ bundles:
     cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Neo Space", "Instant Neo Space", "Contact Out", "Reverse of Neos", "Elemental HERO Grand Neos"]
     exclusive: ["Instant Neo Space", "Contact Out", "Reverse of Neos"]
   - name: "NEX"
-    cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin"]
+    cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Neo-Spacian Glow Moss", "Neo-Spacian Twinkle Moss"]
     exclusive: ["NEX"]
   - name: "Chrysalis Mole"
     cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
@@ -1121,3 +1121,109 @@ bundles:
   - name: "Larvae Moth"
     cards: ["Petit Moth", "Cocoon of Evolution", "Larvae Moth"]
     exclusive: ["Larvae Moth"]
+  - name: "Elemental HERO Darkbright"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Darkbright"]
+  - name: "Elemental HERO Electrum"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Clayman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Electrum"]
+  - name: "Elemental HERO Mariner"
+    cards: ["Elemental HERO Bubbleman", "Elemental HERO Avian", "Polymerization", "Elemental HERO Mariner"]
+  - name: "Elemental HERO Mudballman"
+    cards: ["Elemental HERO Bubbleman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Mudballman"]
+  - name: "Elemental HERO Necroid Shaman"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Necroid Shaman"]
+  - name: "Elemental HERO Plasma Vice"
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Plasma Vice"]
+  - name: "Elemental HERO Rampart Blaster"
+    cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Rampart Blaster"]
+  - name: "Elemental HERO Shining Phoenix Enforcer"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Phoenix Enforcer", "Elemental HERO Shining Phoenix Enforcer"]
+  - name: "Elemental HERO Steam Healer"
+    cards: ["Elemental HERO Burstinatrix", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Steam Healer"]
+  - name: "Elemental HERO Tempest"
+    cards: ["Elemental HERO Avian", "Elemental HERO Sparkman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Tempest"]
+  - name: "Elemental HERO Wildedge"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Wildedge"]
+  - name: "Elemental HERO Wild Wingman"
+    cards: ["Elemental HERO Wildheart", "Elemental HERO Avian", "Polymerization", "Elemental HERO Wild Wingman"]
+  - name: "Evil HERO Infernal Sniper"
+    cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Infernal Sniper"]
+  - name: "Evil HERO Inferno Wing"
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Inferno Wing"]
+  - name: "Evil HERO Wild Cyclone"
+    cards: ["Elemental HERO Avian", "Elemental HERO Wildheart", "Dark Fusion", "Evil HERO Wild Cyclone"]
+  - name: "Evil HERO Malicious Fiend"
+    cards: ["Evil HERO Malicious Edge", "Summoned Skull", "Dark Fusion", "Evil HERO Malicious Fiend"]
+  - name: "Evil HERO Dark Gaia"
+    cards: ["Summoned Skull", "Gigantes", "Dark Fusion", "Evil HERO Dark Gaia"]
+  - name: "Elemental HERO Air Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Air Hummingbird", "Elemental HERO Air Neos"]
+  - name: "Elemental HERO Glow Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Glow Moss", "Elemental HERO Glow Neos"]
+  - name: "Elemental HERO Chaos Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Dark Panther", "Neo-Spacian Glow Moss", "Elemental HERO Chaos Neos"]
+  - name: "Elemental HERO Magma Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Flare Scarab", "Neo-Spacian Grand Mole", "Elemental HERO Magma Neos"]
+  - name: "Elemental HERO Storm Neos"
+    cards: ["Elemental HERO Neos", "Neo-Spacian Air Hummingbird", "Neo-Spacian Aqua Dolphin", "Elemental HERO Storm Neos"]
+  - name: "Elemental HERO Marine Neos"
+    cards: ["Elemental HERO Neos", "NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Elemental HERO Marine Neos"]
+    exclusive: ["NEX"]
+  - name: "Rainbow Neos"
+    cards: ["Elemental HERO Neos", "Rainbow Dark Dragon", "Polymerization", "Rainbow Neos"]
+  - name: "Cyber Twin Dragon"
+    cards: ["Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber Twin Dragon"]
+  - name: "Cyber End Dragon"
+    cards: ["Cyber Dragon", "Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber End Dragon"]
+  - name: "Cyber Blader"
+    cards: ["Etoile Cyber", "Blade Skater", "Polymerization", "Cyber Blader"]
+  - name: "Cyber Ogre 2"
+    cards: ["Cyber Ogre", "Cyber Ogre", "Polymerization", "Cyber Ogre 2"]
+  - name: "D.3.S. Frog"
+    cards: ["Des Frog", "Des Frog", "Des Frog", "Polymerization", "D.3.S. Frog"]
+  - name: "Dark Balter the Terrible"
+    cards: ["Possessed Dark Soul", "Frontier Wiseman", "Polymerization", "Dark Balter the Terrible"]
+  - name: "Dark Blade the Dragon Knight"
+    cards: ["Dark Blade", "Pitch-Dark Dragon", "Polymerization", "Dark Blade the Dragon Knight"]
+  - name: "Dark Paladin"
+    cards: ["Dark Magician", "Buster Blader", "Polymerization", "Dark Paladin"]
+  - name: "Gaia the Dragon Champion"
+    cards: ["Gaia The Fierce Knight", "Curse of Dragon", "Polymerization", "Gaia the Dragon Champion"]
+  - name: "Gatling Dragon"
+    cards: ["Barrel Dragon", "Blowback Dragon", "Polymerization", "Gatling Dragon"]
+  - name: "King Dragun"
+    cards: ["Lord of D.", "Divine Dragon Ragnarok", "Polymerization", "King Dragun"]
+  - name: "Master of Oz"
+    cards: ["Big Koala", "Des Kangaroo", "Polymerization", "Master of Oz"]
+  - name: "Mokey Mokey King"
+    cards: ["Mokey Mokey", "Mokey Mokey", "Mokey Mokey", "Polymerization", "Mokey Mokey King"]
+  - name: "Ojama Knight"
+    cards: ["Ojama Green", "Ojama Yellow", "Polymerization", "Ojama Knight"]
+  - name: "Reaper on the Nightmare"
+    cards: ["Spirit Reaper", "Nightmare Horse", "Polymerization", "Reaper on the Nightmare"]
+  - name: "Ryu Senshi"
+    cards: ["Warrior Dai Grepher", "Spirit Ryu", "Polymerization", "Ryu Senshi"]
+  - name: "Steam Gyroid"
+    cards: ["Gyroid", "Steamroid", "Polymerization", "Steam Gyroid"]
+  - name: "Superalloy Beast Raptinus"
+    cards: ["Elemental HERO Neos Alius", "Blazewing Butterfly", "Polymerization", "Superalloy Beast Raptinus"]
+  - name: "Super Vehicroid - Stealth Union"
+    cards: ["Truckroid", "Expressroid", "Drillroid", "Stealthroid", "Vehicroid Connection Zone", "Super Vehicroid - Stealth Union"]
+  - name: "The Last Warrior from Another Planet"
+    cards: ["Zombyra the Dark", "Maryokutai", "Polymerization", "The Last Warrior from Another Planet"]
+  - name: "Twin-Headed Thunder Dragon"
+    cards: ["Thunder Dragon", "Thunder Dragon", "Polymerization", "Twin-Headed Thunder Dragon"]
+  - name: "UFOroid Fighter"
+    cards: ["UFOroid", "Celtic Guardian", "Polymerization", "UFOroid Fighter"]
+  - name: "Gladiator Beast Gaiodiaz"
+    cards: ["Gladiator Beast Spartacus", "Gladiator Beast Hoplomus", "Gladiator Beast Gaiodiaz"]
+  - name: "Gladiator Beast Heraklinos"
+    cards: ["Gladiator Beast Laquari", "Gladiator Beast Bestiari", "Gladiator Beast Darius", "Gladiator Beast Heraklinos"]
+  - name: "Dragon Master Knight"
+    cards: ["Black Luster Soldier", "Black Luster Ritual", "Polymerization", "Dragon Master Knight"]
+    lockedUntil:
+      bundles: ["Blue-Eyes Ultimate Dragon / Main", "Blue-Eyes Ultimate Dragon / Premium - Dragon's Mirror"]
+  - name: "Five-Headed Dragon"
+    cards: ["Five-Headed Dragon", "Polymerization", "Masked Dragon", "Masked Dragon"]
+    lockedUntil:
+      monsters: "Dragon"
+      monstersAtLeast: 3

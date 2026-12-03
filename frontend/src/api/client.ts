@@ -1208,7 +1208,8 @@ export interface BundleRatingSetSummary {
 export interface RatedBundle {
   name: string;
   why: string;
-  cards: { name: string; passcode: number; type: string; text: string; tier: number | null }[];
+  /** `cardId` is the catalog's, for the card preview on hover (YGO-64). */
+  cards: { name: string; passcode: number; type: string; text: string; tier: number | null; cardId: number }[];
   tier: number;
   reviewed: boolean;
   fileTier: number | null; // null: not in the committed file yet (clearing goes back to the seed)

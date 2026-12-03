@@ -6,6 +6,7 @@ import {
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
+import CardPreview from "../../components/CardPreview";
 import ChipGroup from "../../components/ChipGroup";
 import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -626,7 +627,9 @@ export function BundleRatingsPage() {
         <div className="rate-layout bundle-rate-layout">
           <div className="bundle-rate-art">
             {current.cards.map((c, i) => (
-              <CardImage key={i} passcode={c.passcode} size="small" alt={c.name} className={`bundle-rate-thumb${tierClass(c.tier)}`} />
+              <CardPreview key={i} cardId={c.cardId}>
+                <CardImage passcode={c.passcode} size="small" alt={c.name} className={`bundle-rate-thumb${tierClass(c.tier)}`} />
+              </CardPreview>
             ))}
           </div>
           <div className={`panel rate-main bundle-frame${tierClass(current.tier)}`}>
@@ -638,7 +641,7 @@ export function BundleRatingsPage() {
                 const copies = current.cards.filter((x) => x.passcode === c.passcode).length;
                 return (
                   <div key={c.passcode} className="small">
-                    <span className={`tier-dot${tierClass(c.tier)}`} /> <strong>{c.name}</strong>{copies > 1 && ` ×${copies}`}
+                    <span className={`tier-dot${tierClass(c.tier)}`} /> <strong><CardPreview cardId={c.cardId}>{c.name}</CardPreview></strong>{copies > 1 && ` ×${copies}`}
                     <span className="muted"> · {c.type}{c.tier !== null && ` · tier ${c.tier}`}</span>
                     <p className="rate-text">{c.text}</p>
                   </div>

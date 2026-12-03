@@ -259,7 +259,7 @@ Elemental HERO Dark Neos,2,,1.7,Elemental HERO Neos + Neo-Spacian Dark Panther +
 Elemental HERO Flare Neos,2,,1.7,Elemental HERO Neos + Neo-Spacian Flare Scarab + Elemental HERO Flare Neos
 Elemental HERO Aqua Neos,2,,1.7,Elemental HERO Neos + Neo-Spacian Aqua Dolphin + Elemental HERO Aqua Neos
 Neos / Neo Space,3,,1.9,Elemental HERO Neos + Neo-Spacian Grand Mole + Neo Space + Instant Neo Space + Contact Out + Reverse of Neos + Elemental HERO Grand Neos
-NEX,1,,1.0,NEX + Neo-Spacian Aqua Dolphin + Neo-Spacian Marine Dolphin
+NEX,1,,1.0,NEX + Neo-Spacian Aqua Dolphin + Neo-Spacian Marine Dolphin + Neo-Spacian Glow Moss + Neo-Spacian Twinkle Moss
 Chrysalis Mole,2,,2.3,Neo Space + Chrysalis Mole + Neo-Spacian Grand Mole
 Chrysalis Chicky,1,,1.0,Neo Space + Chrysalis Chicky + Neo-Spacian Air Hummingbird
 Chrysalis Dolphin,1,,1.0,Neo Space + Chrysalis Dolphin + Neo-Spacian Aqua Dolphin
@@ -274,3 +274,53 @@ Super Vehicroid Jumbo Drill,2,,2.4,Steamroid + Drillroid + Submarineroid + Vehic
 Ojama King,1,,1.3,Ojama Green + Ojama Yellow + Ojama Black + Polymerization + Ojamuscle + Ojama King
 Metalzoa,2,,1.7,Zoa + Metalmorph + Metalzoa
 Larvae Moth,1,,1.3,Petit Moth + Cocoon of Evolution + Larvae Moth
+Elemental HERO Darkbright,2,,1.8,Elemental HERO Sparkman + Elemental HERO Necroshade + Polymerization + Elemental HERO Darkbright
+Elemental HERO Electrum,3,,1.8,Elemental HERO Avian + Elemental HERO Burstinatrix + Elemental HERO Clayman + Elemental HERO Bubbleman + Polymerization + Elemental HERO Electrum
+Elemental HERO Mariner,2,,1.8,Elemental HERO Bubbleman + Elemental HERO Avian + Polymerization + Elemental HERO Mariner
+Elemental HERO Mudballman,1,,1.8,Elemental HERO Bubbleman + Elemental HERO Clayman + Polymerization + Elemental HERO Mudballman
+Elemental HERO Necroid Shaman,2,,1.8,Elemental HERO Wildheart + Elemental HERO Necroshade + Polymerization + Elemental HERO Necroid Shaman
+Elemental HERO Plasma Vice,3,,2.8,Elemental HERO Sparkman + Elemental HERO Bladedge + Polymerization + Elemental HERO Plasma Vice
+Elemental HERO Rampart Blaster,2,,1.8,Elemental HERO Clayman + Elemental HERO Burstinatrix + Polymerization + Elemental HERO Rampart Blaster
+Elemental HERO Shining Phoenix Enforcer,3,,2.0,Elemental HERO Avian + Elemental HERO Burstinatrix + Elemental HERO Sparkman + Polymerization + Polymerization + Elemental HERO Phoenix Enforcer + Elemental HERO Shining Phoenix Enforcer
+Elemental HERO Steam Healer,2,,1.8,Elemental HERO Burstinatrix + Elemental HERO Bubbleman + Polymerization + Elemental HERO Steam Healer
+Elemental HERO Tempest,3,,2.0,Elemental HERO Avian + Elemental HERO Sparkman + Elemental HERO Bubbleman + Polymerization + Elemental HERO Tempest
+Elemental HERO Wildedge,3,,2.8,Elemental HERO Wildheart + Elemental HERO Bladedge + Polymerization + Elemental HERO Wildedge
+Elemental HERO Wild Wingman,2,,1.8,Elemental HERO Wildheart + Elemental HERO Avian + Polymerization + Elemental HERO Wild Wingman
+Evil HERO Infernal Sniper,3,,2.0,Elemental HERO Clayman + Elemental HERO Burstinatrix + Dark Fusion + Evil HERO Infernal Sniper
+Evil HERO Inferno Wing,3,,2.0,Elemental HERO Avian + Elemental HERO Burstinatrix + Dark Fusion + Evil HERO Inferno Wing
+Evil HERO Wild Cyclone,2,,2.3,Elemental HERO Avian + Elemental HERO Wildheart + Dark Fusion + Evil HERO Wild Cyclone
+Evil HERO Malicious Fiend,3,,3.5,Evil HERO Malicious Edge + Summoned Skull + Dark Fusion + Evil HERO Malicious Fiend
+Evil HERO Dark Gaia,3,,3.0,Summoned Skull + Gigantes + Dark Fusion + Evil HERO Dark Gaia
+Elemental HERO Air Neos,2,,1.7,Elemental HERO Neos + Neo-Spacian Air Hummingbird + Elemental HERO Air Neos
+Elemental HERO Glow Neos,2,,1.7,Elemental HERO Neos + Neo-Spacian Glow Moss + Elemental HERO Glow Neos
+Elemental HERO Chaos Neos,2,,1.5,Elemental HERO Neos + Neo-Spacian Dark Panther + Neo-Spacian Glow Moss + Elemental HERO Chaos Neos
+Elemental HERO Magma Neos,3,,2.5,Elemental HERO Neos + Neo-Spacian Flare Scarab + Neo-Spacian Grand Mole + Elemental HERO Magma Neos
+Elemental HERO Storm Neos,3,,1.5,Elemental HERO Neos + Neo-Spacian Air Hummingbird + Neo-Spacian Aqua Dolphin + Elemental HERO Storm Neos
+Elemental HERO Marine Neos,2,,1.4,Elemental HERO Neos + NEX + Neo-Spacian Aqua Dolphin + Neo-Spacian Marine Dolphin + Elemental HERO Marine Neos
+Rainbow Neos,3,,2.0,Elemental HERO Neos + Rainbow Dark Dragon + Polymerization + Rainbow Neos
+Cyber Twin Dragon,3,,2.5,Cyber Dragon + Proto-Cyber Dragon + Polymerization + Cyber Twin Dragon
+Cyber End Dragon,4,,2.8,Cyber Dragon + Cyber Dragon + Proto-Cyber Dragon + Polymerization + Cyber End Dragon
+Cyber Blader,2,,1.8,Etoile Cyber + Blade Skater + Polymerization + Cyber Blader
+Cyber Ogre 2,2,,2.3,Cyber Ogre + Cyber Ogre + Polymerization + Cyber Ogre 2
+D.3.S. Frog,2,,1.4,Des Frog + Des Frog + Des Frog + Polymerization + D.3.S. Frog
+Dark Balter the Terrible,2,,2.0,Possessed Dark Soul + Frontier Wiseman + Polymerization + Dark Balter the Terrible
+Dark Blade the Dragon Knight,2,,2.0,Dark Blade + Pitch-Dark Dragon + Polymerization + Dark Blade the Dragon Knight
+Dark Paladin,3,,2.3,Dark Magician + Buster Blader + Polymerization + Dark Paladin
+Gaia the Dragon Champion,2,,1.5,Gaia The Fierce Knight + Curse of Dragon + Polymerization + Gaia the Dragon Champion
+Gatling Dragon,3,,2.8,Barrel Dragon + Blowback Dragon + Polymerization + Gatling Dragon
+King Dragun,3,,2.3,Lord of D. + Divine Dragon Ragnarok + Polymerization + King Dragun
+Master of Oz,2,,2.3,Big Koala + Des Kangaroo + Polymerization + Master of Oz
+Mokey Mokey King,1,,1.2,Mokey Mokey + Mokey Mokey + Mokey Mokey + Polymerization + Mokey Mokey King
+Ojama Knight,1,,1.5,Ojama Green + Ojama Yellow + Polymerization + Ojama Knight
+Reaper on the Nightmare,2,,2.8,Spirit Reaper + Nightmare Horse + Polymerization + Reaper on the Nightmare
+Ryu Senshi,2,,2.0,Warrior Dai Grepher + Spirit Ryu + Polymerization + Ryu Senshi
+Steam Gyroid,2,,2.3,Gyroid + Steamroid + Polymerization + Steam Gyroid
+Superalloy Beast Raptinus,2,,2.3,Elemental HERO Neos Alius + Blazewing Butterfly + Polymerization + Superalloy Beast Raptinus
+Super Vehicroid - Stealth Union,3,,1.7,Truckroid + Expressroid + Drillroid + Stealthroid + Vehicroid Connection Zone + Super Vehicroid - Stealth Union
+The Last Warrior from Another Planet,3,,2.8,Zombyra the Dark + Maryokutai + Polymerization + The Last Warrior from Another Planet
+Twin-Headed Thunder Dragon,2,,1.5,Thunder Dragon + Thunder Dragon + Polymerization + Twin-Headed Thunder Dragon
+UFOroid Fighter,2,,1.5,UFOroid + Celtic Guardian + Polymerization + UFOroid Fighter
+Gladiator Beast Gaiodiaz,3,,2.3,Gladiator Beast Spartacus + Gladiator Beast Hoplomus + Gladiator Beast Gaiodiaz
+Gladiator Beast Heraklinos,3,,2.5,Gladiator Beast Laquari + Gladiator Beast Bestiari + Gladiator Beast Darius + Gladiator Beast Heraklinos
+Dragon Master Knight,3,,2.3,Black Luster Soldier + Black Luster Ritual + Polymerization + Dragon Master Knight
+Five-Headed Dragon,2,,2.3,Five-Headed Dragon + Polymerization + Masked Dragon + Masked Dragon
