@@ -1488,6 +1488,21 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .review-group-cards button.link { text-decoration: none; font-size: 0.85rem; color: var(--text-2); padding: 0.1rem 0.3rem; border-radius: var(--radius-sm); }
 .review-group-cards button.link.on { background: var(--surface-3); color: var(--text); }
 .review-done { margin-top: 0.75rem; align-items: center; }
+
+/* Reviewing Claude's unlock-rule pass on the card review page (YGO-61). */
+.pass-decision { margin-top: 1rem; border-color: var(--accent-line); }
+.pass-decision-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem; }
+.pass-decision-head .badge:first-of-type { margin-left: 0.5rem; }
+.pass-decision-call { margin: 0.5rem 0 0.25rem; }
+.pass-decision-reason { margin: 0 0 0.5rem; color: var(--text-2); }
+.verdict-buttons { margin: 0.5rem 0; }
+.verdict-buttons button.verdict-agree.on { background: var(--good-wash); border-color: var(--good); color: var(--good); }
+.verdict-buttons button.verdict-disagree.on { background: var(--bad-wash); border-color: var(--bad); color: var(--bad); }
+.verdict-buttons button.verdict-question.on { background: var(--warn-wash); border-color: var(--warn); color: var(--warn); }
+.badge.verdict-agree { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
+.badge.verdict-disagree { background: var(--bad-wash); color: var(--bad); border-color: var(--bad-line); }
+.badge.verdict-question { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-line); }
+.pass-note { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .review-decisions { margin-top: 1rem; }
 .bundles-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
 .bundles-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }

@@ -435,6 +435,14 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **Decided (Theo):** a cards condition stays "any one card" (no "at least N of these cards").
 - **Smoke test (copy of the dev DB):** existing Gauntlets, decks, workshop and rating pages load; with Defensive Tactics locked behind 2 Gladiator Beasts and Thousand Knives → tier 3 behind Dark Magician, a draft showed the "Unlocks" chips, the progress line after one Gladiator Beast, and Thousand Knives at tier 3 "Unlocked by Dark Magician".
 
+### Reviewing Claude's pass: built (YGO-61, 2026-12-02)
+
+Theo asked for a way to walk the YGO-60 decisions visually and give feedback on the site, without a database change.
+
+- **Where:** Card review → **Review Claude's pass** (`?pass=1`). The queue is the rows of `docs/unlock-review.csv`, riskiest first (unsure, judgment, sure), then in file order; filters by confidence, decision, verdict and name.
+- **Each card** shows Claude's call above it: the decision, the rule, the confidence, the reason and any bundle idea. **Agree** (A) saves the verdict, marks the card Done and moves on. **Disagree** (D) and **Question** (Q) stay on the card with a note box and leave it not done, so Claude can still change it (Done cards are off-limits to Claude). Enter / → move on without a verdict; the usual editors are still below the card.
+- **Storage:** verdicts and notes go to `backend/data/review-feedback/<set>.json` (`app.gauntlet.review-feedback-dir`), gitignored like the image cache: throwaway review state for one person, not data. The review file is read from `app.gauntlet.unlock-review-file` (default `../docs/unlock-review.csv`, relative to `backend/`). Endpoints: `GET /api/admin/card-review/{set}/claude-pass`, `PUT …/claude-pass/feedback` (`UnlockReviewFeedback`).
+
 ## Card review: built (YGO-55, 2026-12-01)
 
 Theo: walk the whole pool once, like the rating page, and get every card addressed, rather than working bundle-first in the workshop. Decided: queue grouped by related cards, every card in scope, a Done button (Done is only ever set by hand).
@@ -599,3 +607,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** Theo approved the checkpoint batch (Gladiator Beast, Dark Magician, HEROes, Neo-Spacians, Gravekeeper's): 163 cards, 86 locked, 11 raised; locked-with-no-rule added to the criteria for cards that need an Extra Deck fusion or two cards at once. Get Your Game On! made Undraftable. Bundle ideas go in `docs/bundle-ideas.yaml` (12 so far: HERO fusions, Neos contact fusions, H-E-R-O).
 - **2026-12-02:** YGO-60 full pass: every remaining candidate (Archfiend through the untagged named partners) decided by the criteria, 886 cards in all; the one-unlocked-per-offer cap measured at under 1%. Open: Type, Gemini and "LV" conditions; Future Fusion and Tyler the Great Warrior for Theo.
 - **2026-12-02:** YGO-60 Type and mechanic sweep: the last 322 candidates, all left without a rule (22 flagged as needing a Type, Gemini, Spirit, Union or Ritual condition). The pass is complete: 1,208 cards. Theo keeps Tyler the Great Warrior draftable.
+- **2026-12-02:** YGO-61: Review Claude's pass on the card review page (agree / disagree / question with notes, saved to a gitignored file for Claude to read back).
