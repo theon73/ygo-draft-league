@@ -1,19 +1,19 @@
 # Ready to host: Gauntlet tracking plan
 
-Theo's list (2026-12-03) of what to finish before the site is hosted for other people. Card ratings, bundles, synergy and unlock rules have had a first full pass (YGO-43 to YGO-67, see [gauntlet-design.md](gauntlet-design.md)); this is the work around them. Each item gets its own `YGO-<n>` ticket when it starts; the numbers below are proposed, in the suggested order.
+Theo's list (2026-12-03) of what to finish before the site is hosted for other people. Card ratings, bundles, synergy and unlock rules have had a first full pass (YGO-43 to YGO-67, see [gauntlet-design.md](gauntlet-design.md)); this is the work around them. Each item gets its own `YGO-<n>` ticket when it starts; the numbers below are proposed, in the suggested order (moved up by two on 2026-12-03, when YGO-69 and YGO-70 went to tribute marks and a data export).
 
 ## Status
 
 | # | Item | Before hosting? | Ticket | Status |
 |---|------|-----------------|--------|--------|
 | 1 | [Theo's primary account as a site admin](#1-theos-primary-account-as-a-site-admin) | Yes | (config, no ticket) | Not started |
-| 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-69 | Not started |
-| 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-70 | Not started |
-| 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-71 | Not started |
-| 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-72 | Not started |
-| 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-73 | Not started |
-| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-74 to 76 | Not started |
-| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-77 to 78 | Not started |
+| 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-71 | Done |
+| 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Not started |
+| 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Not started |
+| 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Not started |
+| 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Not started |
+| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Not started |
+| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
@@ -34,18 +34,15 @@ The email address is kept out of the repo on purpose; the subject id is what the
 
 Where things stand (`gauntlet/bundles/tcg-2008-03.yaml`): 333 bundles, 44 of them starters, and only 95 with a `why`. Starter strategies are mostly `Archetype` (21), then `Type support` (7), `Named support` (4), `Ritual`, `Burn` (3 each), `Control`, `Alternate win` (2 each), and 2 with none. Nothing uses `Other` yet (added in YGO-67), and 15 of Theo's newer starters have no `why`.
 
-**Starters**
-- [ ] Review each starter's strategy; move the ones that aren't really a plan of their own to `Other` (it doesn't count toward the 3-different-plans rule).
-- [ ] Decide whether the strategy list itself is right (e.g. is `Named support` different enough from `Archetype` to keep apart?).
-- [ ] A `why` for every starter: one or two lines a new player can act on (what the deck does, what to look for later in the draft).
-- [ ] Names that say what the deck is, not workshop shorthand.
+**Done in YGO-71** (Theo chose plain suffixes for bigger versions, more strategies rather than fewer, and no review pass):
+- [x] Every starter's strategy reviewed. Named support stays apart from Archetype. New strategies: **Attribute support** (Dark Armed Dragon), **Beatdown** (Skill Drain), **Flip** (Face-Down Flips, Sphinx Rocks), **Gimmick** (Coin Toss, Uria and Trap Monsters) and **Deck out** (Needle Worm Deck-Out). Tribute Fodder moved to **Other**, since it fits beside any plan.
+- [x] A `why` for every starter: what the deck does, then "Look for ..." for later in the draft.
+- [x] Starter names say what the deck is: FHD is now Dragons, Flip Flop is Face-Down Flips, Green Baboon is Beasts, Burn is Lava Golem Burn, and so on.
+- [x] A `why` for every mid-draft bundle: one line on what the cards do together.
+- [x] 145 renames. `X / Main` became `X`, `X / Premium` became `X (plus)` (or `(plus <card>)` when there are several), and named alternatives became plain names (`Contract with the Abyss: Demise`, `Toon Gemini Elf`, `Gatling Dragon (Hex-Sealed Fusion)`). The bundle ratings CSV, the unlock rules and `lockedUntil` follow the renames.
+- [x] Tests: every bundle has a non-empty `why`, a unique name and no `/ Main` or `/ Premium` workshop name; every starter has a strategy. The workshop won't save a bundle without a `why`.
 
-**Mid-draft bundles**
-- [ ] A `why` for every bundle (about 240 missing): one line on what the cards do together.
-- [ ] Rename bundles with placeholder or unclear names. Ratings are keyed by name, so renames go through the bundle workshop (which follows them, `BundleRatings.rename`) or the rating CSV is updated in the same commit.
-- [ ] A check (test) that every bundle has a non-empty `why` and every starter a strategy, so new ones can't slip in without.
-
-**How:** Claude drafts names and `why` text for the whole file into a review CSV (like `docs/bundle-review.csv`), Theo accepts or edits in the existing Review bundles mode, then the verdicts are applied. Theo's DB edits get exported first so nothing is overwritten.
+Past Gauntlets keep the bundle names they were offered under. An unfinished Gauntlet that took a renamed bundle no longer counts it toward unlock rules that name the bundle (dev data only, before hosting).
 
 ## 3. Starter fairness and a rating range
 
@@ -100,12 +97,12 @@ What `/gauntlets` opens on, for players who just want to draft.
 
 The goals are already written down in [gauntlet-design.md, "Metrics and rating"](gauntlet-design.md#metrics-and-rating-goal-not-scheduled-theo-2026-11-30). Pick rates can be computed today; win rates and Elo need results first.
 
-**7a. Recording results (YGO-74)**
+**7a. Recording results (YGO-76)**
 - [ ] After the drafting ends, players in a Gauntlet record matches: opponent, games won each (best of 3 by default), as append-only events (CLAUDE.md conventions). One player reports, the other confirms or disputes; the owner can correct.
 - [ ] Store each deck's score with the result as it stood (tiers change as ratings are edited).
 - [ ] Stop deleting history: deleting a Gauntlet with results archives it (hidden from lists) instead of cascading its offers and results away.
 
-**7b. Stats (YGO-75)**
+**7b. Stats (YGO-77)**
 - [ ] Store each offered card's tier and each bundle's id with the offer from now on, so pick rate by tier is exact. Older offers count with the tier they have now.
 - [ ] A stable bundle id (bundles are keyed by name today).
 - [ ] **Cards:** pick rate when shown (taken ÷ offered), win rate of decks holding it, number of decks.
@@ -114,7 +111,7 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 - [ ] A stats page (admin first, then public), with a minimum sample size before a rate is shown.
 - [ ] Later: flag cards whose pick rate is far from their tier, as input to re-rating.
 
-**7c. Elo ladder (YGO-76)**
+**7c. Elo ladder (YGO-78)**
 - [ ] Every player starts at 1500. After each match, the expected result is the usual Elo expectation, with each side's rating adjusted by its deck score: `effective = elo + D × (deckScore − opponentDeckScore)`. Winning with the weaker deck gains more, losing with the stronger deck costs more. Starting values: K = 32, D = 100 points per tier of deck score, to tune once there are results.
 - [ ] Ratings are derived from the result events (replayable if K or D change), not stored as truth.
 - [ ] Ladder page: everyone, or friends only (item 8), with rank, rating, matches played, and a provisional mark under ~5 matches.
@@ -123,12 +120,12 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 
 There's a league-level notification system today (Discord webhooks per league, `notify/`), but nothing per user, and no friends.
 
-**8a. Friends (YGO-77)**
+**8a. Friends (YGO-79)**
 - [ ] Friend requests by display name or a personal friend link; accept / decline / remove. A `friendship` table (requester, addressee, status, timestamps).
 - [ ] A friends list page.
 - [ ] The Elo ladder's "friends only" filter, and friends shown first when inviting to a Gauntlet or league.
 
-**8b. In-site notifications and invites (YGO-78)**
+**8b. In-site notifications and invites (YGO-80)**
 - [ ] A per-user notification inbox (bell in the header, unread count): friend requests, Gauntlet invites, league invites, "your opponent recorded a result", "it's your turn" for league drafts.
 - [ ] Invite a friend to a Gauntlet or league from the site; the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
 - [ ] Optional email for notifications later (needs a mail provider when hosted).

@@ -16,7 +16,7 @@ import org.springframework.core.io.ClassPathResource;
 /** Writing the bundles file back from the workshop (YGO-51), without Spring. */
 class BundleFileTest {
 
-    static final GauntletBundles.Family FUSION = new GauntletBundles.Family("Instant Fusion", "Summon a fusion.", List.of("Instant Fusion"),
+    static final GauntletBundles.Family FUSION = new GauntletBundles.Family("Instant Fusion family", "Summon a fusion.", List.of("Instant Fusion"),
             List.of(new GauntletBundles.Variant("Weak", null, List.of("Instant Fusion", "Flame Ghost"), List.of()),
                     new GauntletBundles.Variant("Strong", "With \"Relinquished\".", List.of("Instant Fusion", "Thousand-Eyes Restrict", "Relinquished"),
                             List.of("Relinquished"))), false);

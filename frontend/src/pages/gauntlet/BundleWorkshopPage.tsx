@@ -491,6 +491,9 @@ function problemsOf(d: WorkshopBundleDef, names: Set<string>, original: string |
   const main = d.cards.filter((n) => known.get(n)?.kind !== EXTRA_DECK).length;
   if (!d.name.trim()) out.push("It needs a name.");
   else if (d.name.trim() !== original && names.has(d.name.trim())) out.push(`There's already a bundle called "${d.name.trim()}".`);
+  // Players read the why on every offer (YGO-71); the committed file is tested for one, so ask for it here rather than at export.
+  if (!d.why.trim()) out.push(d.starter ? "It needs a why: what the deck does and what to look for later in the draft."
+    : "It needs a why: one line on what the cards do together.");
   if (d.cards.length < MIN_CARDS) out.push(`It needs at least ${MIN_CARDS} cards (has ${d.cards.length}).`);
   if (main > MAX_CARDS) out.push(`It holds at most ${MAX_CARDS} Main Deck cards (has ${main}); Extra Deck cards don't count.`);
   if (d.cards.length - main > EXTRA_DECK_MAX) out.push(`It holds at most ${EXTRA_DECK_MAX} Extra Deck cards.`);
@@ -610,7 +613,7 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
         {bundle && bundle.source !== "FILE" && <span className="pill accent">{bundle.source === "NEW" ? "New" : "Edited"}</span>}
       </div>
       <input className="bundle-why" value={draft.why} onChange={(e) => setDraft({ ...draft, why: e.target.value })}
-             placeholder="Why, shown to players (e.g. The ritual monster and its Ritual Spell.)" aria-label="Why" />
+             placeholder="Why, shown to players (e.g. Each one destroyed brings out the others from the Deck.)" aria-label="Why" />
       <div className="bundle-starter">
         <label className="check small">
           <input type="checkbox" checked={draft.starter} onChange={(e) => setDraft({ ...draft, starter: e.target.checked })} /> Starter bundle only
