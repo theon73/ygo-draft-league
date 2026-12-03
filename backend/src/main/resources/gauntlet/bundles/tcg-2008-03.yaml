@@ -648,10 +648,10 @@ bundles:
     cards: ["Archfiend General", "Archfiend General", "Pandemonium", "Pandemonium"]
     exclusive: ["Archfiend General"]
   - name: "Archlord Zerato / Main"
-    cards: ["Archlord Zerato", "Zera the Mant", "The Sanctuary in the Sky"]
+    cards: ["Archlord Zerato", "Warrior of Zera", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Archlord Zerato / Premium"
-    cards: ["Archlord Zerato", "Zera the Mant", "Zera the Mant", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
+    cards: ["Archlord Zerato", "Warrior of Zera", "Warrior of Zera", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Armed Dragon LV10 / Main"
     cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5"]

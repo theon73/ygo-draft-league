@@ -641,3 +641,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-63: guaranteed unlocks and different-names archetype counts; Rainbow Dragon guaranteed once 7 different Crystal Beasts are held.
 - **2026-12-02:** YGO-64: every locked card reachable (27 new bundles, 3 Fusion-support rules); Review bundles mode on the bundle rating page.
 - **2026-12-02:** YGO-64: Theo dropped the Neos contact fusions (Undraftable, bundles removed).
+- **2026-12-03:** YGO-64: Archlord Zerato's two bundles held Zera the Mant instead of Warrior of Zera (its tribute); fixed, and they left the ritual support cards' "any ritual bundle" conditions (now 40 ritual bundles, 24 with a DARK ritual).
