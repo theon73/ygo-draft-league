@@ -306,7 +306,7 @@ bundles:
     strategy: "Ritual"
     why: "Demise and Ruin share one Ritual Spell; Demise wipes the field."
     cards: ["Demise, King of Armageddon", "Ruin, Queen of Oblivion", "End of the World", "Sonic Bird", "Senju of the Thousand Hands"]
-    exclusive: ["Demise, King of Armageddon", "Sonic Bird", "Senju of the Thousand Hands"]
+    exclusive: ["Demise, King of Armageddon"]
 
 
   - name: "Shinato ritual"
@@ -314,7 +314,6 @@ bundles:
     strategy: "Ritual"
     why: "Shinato burns for every monster it destroys; the hands and Sonic Bird find it."
     cards: ["Shinato, King of a Higher Plane", "Shinato's Ark", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
-    exclusive: ["Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   # ---- Archetypes ---------------------------------------------------------------------------
 
@@ -423,7 +422,6 @@ bundles:
     strategy: "Named support"
     why: "Umi (or A Legendary Ocean) powers up WATER monsters and the cards that need it."
     cards: ["A Legendary Ocean", "Levia-Dragon - Daedalus", "The Legendary Fisherman", "Warrior of Atlantis", "Giga Gagagigo"]
-    exclusive: ["Levia-Dragon - Daedalus"]
 
   - name: "Insects"
     starter: true
@@ -1146,3 +1144,11 @@ bundles:
     starter: true
     strategy: "Archetype"
     cards: ["X-Head Cannon", "Y-Dragon Head", "Z-Metal Tank", "XY-Dragon Cannon", "Frontline Base", "XZ-Tank Cannon", "Limiter Removal"]
+
+  # ---- Added in the bundle workshop ---------------------------------------------------------
+
+  - name: "Fusion Guard"
+    cards: ["Fusion Guard", "Amphibious Bugroth MK-3"]
+    exclusive: ["Amphibious Bugroth MK-3", "Fusion Guard"]
+  - name: "Gatling Dragon 2"
+    cards: ["Gatling Dragon", "Blowback Dragon", "The Dark - Hex-Sealed Fusion"]

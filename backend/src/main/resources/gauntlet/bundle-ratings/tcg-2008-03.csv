@@ -60,9 +60,9 @@ Gate Guardian,1,yes,1.0,Sanga of the Thunder + Kazejin + Suijin + Gate Guardian
 Destiny Board,1,yes,1.0,"Destiny Board + Spirit Message ""I"" + Spirit Message ""N"" + Spirit Message ""A"" + Spirit Message ""L"""
 Exodia,5,yes,5.0,Exodia the Forbidden One + Left Arm of the Forbidden One + Right Arm of the Forbidden One + Left Leg of the Forbidden One + Right Leg of the Forbidden One
 Destiny Board (starter),1,yes,1.0,"Destiny Board + Spirit Message ""I"" + Spirit Message ""N"" + Spirit Message ""A"" + Spirit Message ""L"""
-Relinquished ritual,5,yes,2.0,Relinquished + Black Illusion Ritual + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird
+Relinquished ritual,5,yes,1.8,Relinquished + Black Illusion Ritual + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird
 End of the World,5,yes,2.2,"Demise, King of Armageddon + Ruin, Queen of Oblivion + End of the World + Sonic Bird + Senju of the Thousand Hands"
-Shinato ritual,5,yes,2.0,"Shinato, King of a Higher Plane + Shinato's Ark + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird"
+Shinato ritual,5,yes,1.8,"Shinato, King of a Higher Plane + Shinato's Ark + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird"
 Gravekeeper's,4,yes,2.0,Necrovalley + Gravekeeper's Spy + Gravekeeper's Commandant + Gravekeeper's Chief + Gravekeeper's Guard
 Harpies,3,yes,3.0,Harpies' Hunting Ground + Cyber Harpie Lady + Harpie Queen + Hunter Owl + Icarus Attack
 Gadgets,3,yes,2.6,Green Gadget + Red Gadget + Yellow Gadget + Stronghold the Moving Fortress + Ancient Gear Gadjiltron Dragon
@@ -332,3 +332,5 @@ Sphinx,3,yes,3.2,"Exxod, Master of The Guard + Guardian Sphinx + Criosphinx + Go
 Tribute Fodder,2,yes,2.6,Treeborn Frog + Marshmallon + Giant Germ + Giant Germ + Giant Germ
 Uria and Trap Monsters,2,yes,3.6,"Uria, Lord of Searing Flames + Zoma the Spirit + Zoma the Spirit + Metal Reflect Slime + Embodiment of Apophis"
 XYZ,3,yes,2.7,X-Head Cannon + Y-Dragon Head + Z-Metal Tank + XY-Dragon Cannon + Frontline Base + XZ-Tank Cannon + Limiter Removal
+Fusion Guard,2,yes,2.0,Fusion Guard + Amphibious Bugroth MK-3
+Gatling Dragon 2,3,,2.7,Gatling Dragon + Blowback Dragon + The Dark - Hex-Sealed Fusion
