@@ -1065,17 +1065,6 @@ bundles:
   - name: "Evil HERO Dark Fusion"
     cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
     exclusive: ["Dark Calling"]
-  - name: "Elemental HERO Grand Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Elemental HERO Grand Neos"]
-  - name: "Elemental HERO Dark Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Dark Panther", "Elemental HERO Dark Neos"]
-  - name: "Elemental HERO Flare Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Flare Scarab", "Elemental HERO Flare Neos"]
-  - name: "Elemental HERO Aqua Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Aqua Dolphin", "Elemental HERO Aqua Neos"]
-  - name: "Neos / Neo Space"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Neo Space", "Instant Neo Space", "Contact Out", "Reverse of Neos", "Elemental HERO Grand Neos"]
-    exclusive: ["Instant Neo Space", "Contact Out", "Reverse of Neos"]
   - name: "NEX"
     cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Neo-Spacian Glow Moss", "Neo-Spacian Twinkle Moss"]
     exclusive: ["NEX"]
@@ -1155,19 +1144,6 @@ bundles:
     cards: ["Evil HERO Malicious Edge", "Summoned Skull", "Dark Fusion", "Evil HERO Malicious Fiend"]
   - name: "Evil HERO Dark Gaia"
     cards: ["Summoned Skull", "Gigantes", "Dark Fusion", "Evil HERO Dark Gaia"]
-  - name: "Elemental HERO Air Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Air Hummingbird", "Elemental HERO Air Neos"]
-  - name: "Elemental HERO Glow Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Glow Moss", "Elemental HERO Glow Neos"]
-  - name: "Elemental HERO Chaos Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Dark Panther", "Neo-Spacian Glow Moss", "Elemental HERO Chaos Neos"]
-  - name: "Elemental HERO Magma Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Flare Scarab", "Neo-Spacian Grand Mole", "Elemental HERO Magma Neos"]
-  - name: "Elemental HERO Storm Neos"
-    cards: ["Elemental HERO Neos", "Neo-Spacian Air Hummingbird", "Neo-Spacian Aqua Dolphin", "Elemental HERO Storm Neos"]
-  - name: "Elemental HERO Marine Neos"
-    cards: ["Elemental HERO Neos", "NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Elemental HERO Marine Neos"]
-    exclusive: ["NEX"]
   - name: "Rainbow Neos"
     cards: ["Elemental HERO Neos", "Rainbow Dark Dragon", "Polymerization", "Rainbow Neos"]
   - name: "Cyber Twin Dragon"
