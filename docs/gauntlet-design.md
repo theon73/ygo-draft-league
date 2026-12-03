@@ -642,3 +642,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-64: every locked card reachable (27 new bundles, 3 Fusion-support rules); Review bundles mode on the bundle rating page.
 - **2026-12-02:** YGO-64: Theo dropped the Neos contact fusions (Undraftable, bundles removed).
 - **2026-12-03:** YGO-64: Archlord Zerato's two bundles held Zera the Mant instead of Warrior of Zera (its tribute); fixed, and they left the ritual support cards' "any ritual bundle" conditions (now 40 ritual bundles, 24 with a DARK ritual).
+- **2026-12-03:** YGO-65 (Theo): fusions are extras in bundles. Starters already took 5 Main Deck cards plus free Extra Deck cards (YGO-52), but the 7-card bundle limit counted Extra Deck cards, so a starter could hold only 2 fusions. The limit now counts Main Deck cards only; Extra Deck cards are free up to 15.

@@ -65,8 +65,13 @@ class GauntletBundlesTest {
                   - name: "Eight"
                     cards: ["A", "B", "C", "D", "E", "F", "G", "H"]
                 """);
-        assertEquals(List.of("Exodia Necross"), defs.stream().map(GauntletBundles.Definition::name).toList());
+        // The file on its own can't tell Extra Deck cards apart (YGO-65: they don't count towards the 7), so "Eight" parses;
+        // knowing all 8 are Main Deck cards, it's a problem, and the catalog check leaves it out when bundles are resolved.
+        assertEquals(List.of("Exodia Necross", "Eight"), defs.stream().map(GauntletBundles.Definition::name).toList());
         assertEquals(7, defs.getFirst().cards().size());
+        var eight = new GauntletBundles.Family("Eight", "", List.of(),
+                List.of(new GauntletBundles.Variant("Eight", null, defs.get(1).cards(), List.of())), true);
+        assertEquals(List.of("It needs 2 to 7 cards (Extra Deck cards don't count towards the 7)"), eight.problems(n -> false));
     }
 
     @Test

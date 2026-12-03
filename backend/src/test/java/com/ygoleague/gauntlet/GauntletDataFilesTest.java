@@ -59,8 +59,14 @@ class GauntletDataFilesTest {
             List<GauntletBundles.Definition> bundles = GauntletBundles.parse(in, "tcg-2008-03");
             assertEquals(entries, bundles.size());
             assertTrue(bundles.size() >= 23, "at least every ritual pair");
+            // Extra Deck cards are extras (YGO-65): at most MAX_CARDS Main Deck cards, the kinds from the ratings file.
+            List<List<String>> ratingRows = CardRatings.rows(read("gauntlet/ratings/tcg-2008-03.csv"));
+            int kind = ratingRows.getFirst().indexOf("kind"), name = ratingRows.getFirst().indexOf("name");
+            java.util.Set<String> extraDeck = ratingRows.stream().skip(1).filter(r -> r.get(kind).equals("Extra Deck")).map(r -> r.get(name))
+                    .collect(java.util.stream.Collectors.toSet());
             for (GauntletBundles.Definition b : bundles) {
-                assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && b.cards().size() <= GauntletBundles.MAX_CARDS, b.name());
+                long main = b.cards().stream().filter(c -> !extraDeck.contains(c)).count();
+                assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && main <= GauntletBundles.MAX_CARDS, b.name());
                 assertTrue(b.cards().containsAll(b.exclusive()), b.name());
                 // A mid-draft bundle's why is optional, as in the workshop (the offer leaves the line out); starters need one.
                 if (b.starter()) assertTrue(!b.why().isBlank(), b.name() + " says why");

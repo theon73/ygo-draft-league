@@ -87,4 +87,35 @@ class BundleFileTest {
         assertTrue(out.startsWith(text.substring(0, text.indexOf("  - name:"))), "the header comments are kept");
         assertTrue(out.contains("# ---- Added in the bundle workshop"));
     }
+
+    // ---- Extra Deck cards are extras (YGO-65) -------------------------------------------------
+
+    static GauntletBundles.Family bundle(boolean starter, List<String> cards) {
+        return new GauntletBundles.Family("B", "Why.", List.of(), List.of(new GauntletBundles.Variant("B", null, cards, List.of())), true,
+                starter, starter ? "Archetype" : null);
+    }
+
+    static List<String> cards(int main, int extra) {
+        List<String> out = new java.util.ArrayList<>();
+        for (int i = 0; i < main; i++) out.add("Main " + i);
+        for (int i = 0; i < extra; i++) out.add("Fusion " + i);
+        return out;
+    }
+
+    static final java.util.function.Predicate<String> FUSIONS = n -> n.startsWith("Fusion");
+
+    @Test
+    void extraDeckCardsDontCountTowardsTheSevenCardLimit() {
+        assertEquals(List.of(), bundle(false, cards(7, 2)).problems(FUSIONS), "7 Main Deck cards and 2 fusions");
+        assertEquals(List.of("It needs 2 to 7 cards (Extra Deck cards don't count towards the 7)"), bundle(false, cards(8, 0)).problems(FUSIONS));
+        assertEquals(List.of(), bundle(true, cards(5, 3)).problems(FUSIONS), "a starter: 5 Main Deck cards and 3 fusions as extras");
+        assertEquals(List.of("A starter bundle has exactly 5 Main Deck cards"), bundle(true, cards(4, 3)).problems(FUSIONS));
+        assertEquals(List.of("It has more than 15 Extra Deck cards"), bundle(false, cards(1, 16)).problems(FUSIONS));
+    }
+
+    @Test
+    void withoutTheCatalogOnlyTheOuterBoundIsChecked() {
+        assertEquals(List.of(), bundle(false, cards(7, 2)).problems(), "the file on its own can't tell the 2 fusions apart");
+        assertEquals(List.of("It has more than 22 cards"), bundle(false, cards(23, 0)).problems());
+    }
 }
