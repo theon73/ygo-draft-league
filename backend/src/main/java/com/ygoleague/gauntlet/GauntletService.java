@@ -514,7 +514,8 @@ public class GauntletService {
         GauntletSettings.TierMix mix = g.settings.tierMix();
         Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
                 OfferGenerator.premiumDue(mix.premiumEvery(), mix.premiumTimes(), steps, pickNumber));
-        Unlocks.Held held = held(heldRows(me.id), Integer.MAX_VALUE);
+        List<HeldRow> heldRows = heldRows(me.id);
+        Unlocks.Held held = held(heldRows, Integer.MAX_VALUE);
         GauntletBundles.Resolved bundle = g.settings.bundles()
                 ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group, extraDeck.size(), held) : null;
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
@@ -525,7 +526,8 @@ public class GauntletService {
         // Locked cards (YGO-54) don't come on their own until their unlock rule is met.
         exclusive.addAll(lockedIds());
         // A met rule lets a locked or only-in-bundles card in, or moves a card up a tier, for this player only.
-        Map<Long, Unlocked> unlocked = unlocked(ruleCards(g), held);
+        List<RuleCard> ruleCards = ruleCards(g);
+        Map<Long, Unlocked> unlocked = unlocked(ruleCards, held);
         exclusive.removeAll(unlocked.keySet());
         // Cards marked undraftable on the rating page (YGO-51) never come at all (no rule unlocks them).
         exclusive.addAll(undraftableIds());
@@ -549,6 +551,9 @@ public class GauntletService {
         };
         // At most one unlocked card per offer (Theo, 2026-11-30).
         List<Long> cards = OfferGenerator.capUnlocked(draw, pool, unlocked.keySet());
+        // A guaranteed rule (YGO-63): once met, its card comes in the next offer of its kind until it's been offered.
+        Long guaranteed = guaranteedOwed(me.id, ruleCards, heldRows, pool, picked, pickNumber);
+        if (guaranteed != null) cards = OfferGenerator.withGuaranteed(cards, guaranteed, unlocked.keySet(), size);
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
         jdbc.sql("""
                         insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids)
@@ -719,6 +724,33 @@ public class GauntletService {
         return out;
     }
 
+    /**
+     * The card a guaranteed rule (YGO-63) owes this offer, or null: its rule is met, it's in this offer's pool (so of
+     * this offer's kind, released, not undraftable), the player can take another copy, and it hasn't appeared in any
+     * offer since the rule was met (taking a bundle instead still counts as offered). The first such rule wins.
+     */
+    private Long guaranteedOwed(long playerId, List<RuleCard> rules, List<HeldRow> heldRows, List<Long> pool, Map<Long, Integer> picked,
+                                int pickNumber) {
+        List<RuleCard> candidates = rules.stream().filter(rc -> rc.rule().guaranteed()).toList();
+        if (candidates.isEmpty()) return null;
+        Set<Long> inPool = new java.util.HashSet<>(pool);
+        List<SynergyIndex.PastOffer> offers = null;
+        for (RuleCard rc : candidates) {
+            if (!inPool.contains(rc.cardId()) || picked.getOrDefault(rc.cardId(), 0) >= DEFAULT_MAX_COPIES) continue;
+            Integer from = Unlocks.metFrom(rc.rule(), p -> held(heldRows, p), pickNumber);
+            if (from == null) continue;
+            if (offers == null) {
+                offers = jdbc.sql("select pick_number, card_ids from gauntlet_offer where player_id = :p")
+                        .param("p", playerId)
+                        .query((rs, n) -> new SynergyIndex.PastOffer(rs.getInt(1), longs(rs.getArray(2)), null))
+                        .list();
+            }
+            boolean offered = offers.stream().anyMatch(o -> o.pickNumber() >= from && o.offered().contains(rc.cardId()));
+            if (!offered) return rc.cardId();
+        }
+        return null;
+    }
+
     /** The player's picks so far, in order (chosen offers only). */
     private List<SynergyIndex.PastOffer> history(long playerId) {
         return jdbc.sql("""
@@ -762,7 +794,7 @@ public class GauntletService {
         Map<Long, List<String>> unlocks = new LinkedHashMap<>();
         for (long id : cardIds) {
             if (unlocked.containsKey(id)) unlockedBy.put(id, unlocked.get(id).reason());
-            Unlocks.Held after = held.copy().add(cards.get(id).name(), isMainMonster(cards.get(id)));
+            Unlocks.Held after = add(held.copy(), cards.get(id));
             List<String> u = new ArrayList<>(wouldUnlock(rules, unlocked, after, cards.get(id).name()));
             u.addAll(wouldUnlockBundles(lockedBundles, held, after, null));
             if (!u.isEmpty()) unlocks.put(id, u);
@@ -776,7 +808,7 @@ public class GauntletService {
             Map<Long, Integer> bundleTiers = new LinkedHashMap<>();
             bundleCards.forEach(id -> { if (tiers.containsKey(id)) bundleTiers.put(id, tiers.get(id)); });
             Unlocks.Held withBundle = held.copy().bundle(bundleName);
-            bundleCards.forEach(id -> withBundle.add(cards.get(id).name(), isMainMonster(cards.get(id))));
+            bundleCards.forEach(id -> add(withBundle, cards.get(id)));
             List<String> bundleUnlocks = new ArrayList<>(wouldUnlock(rules, unlocked, withBundle, null));
             bundleUnlocks.addAll(wouldUnlockBundles(lockedBundles, held, withBundle, bundleName));
             bundle = new BundleOption(bundleName, def == null ? "" : def.why(), list, bundleTiers,
@@ -798,7 +830,8 @@ public class GauntletService {
     private record Unlocked(Integer tier, String reason) {}
 
     /** Something a player holds, for checking rules: a card at a pick number, and the bundle (or starter) it came in. */
-    private record HeldRow(int pickNumber, String name, boolean mainMonster, String bundle) {}
+    /** A card a player holds, with what unlock conditions count: Main Deck monster, Extra Deck monster, Type and kinds (YGO-62). */
+    private record HeldRow(int pickNumber, String name, boolean mainMonster, String bundle, boolean extraMonster, String race, Set<String> kinds) {}
 
     /**
      * The rules that can apply in this Gauntlet: their cards released by the cutoff, Main Deck ones
@@ -827,13 +860,19 @@ public class GauntletService {
     /** Everything a player holds: picks (with the bundle or starter they came in) and Extra Deck cards. */
     private List<HeldRow> heldRows(long playerId) {
         return jdbc.sql("""
-                        select o.pick_number, c.name, c.frame_type, coalesce(o.chosen_bundle, o.package_name)
+                        select o.pick_number, c.name, c.frame_type, coalesce(o.chosen_bundle, o.package_name), c.race, c.monster_tags
                         from gauntlet_offer o join card c on c.id = o.chosen_card_id where o.player_id = :p
                         union all
-                        select e.pick_number, c.name, c.frame_type, e.bundle_name
+                        select e.pick_number, c.name, c.frame_type, e.bundle_name, c.race, c.monster_tags
                         from gauntlet_extra_card e join card c on c.id = e.card_id where e.player_id = :p""")
                 .param("p", playerId)
-                .query((rs, n) -> new HeldRow(rs.getInt(1), rs.getString(2), CardKind.ofFrame(rs.getString(3)) == CardKind.MONSTER, rs.getString(4)))
+                .query((rs, n) -> {
+                    String frame = rs.getString(3);
+                    java.sql.Array tags = rs.getArray(6);
+                    Set<String> kinds = tags == null ? Set.of() : Set.of((String[]) tags.getArray());
+                    return new HeldRow(rs.getInt(1), rs.getString(2), CardKind.ofFrame(frame) == CardKind.MONSTER, rs.getString(4),
+                            CardKind.isExtraDeck(frame), rs.getString(5), kinds);
+                })
                 .list();
     }
 
@@ -842,7 +881,7 @@ public class GauntletService {
         Unlocks.Held held = new Unlocks.Held();
         for (HeldRow r : rows) {
             if (r.pickNumber() >= beforePick) continue;
-            held.add(r.name(), r.mainMonster());
+            held.add(r.name(), r.mainMonster(), r.extraMonster(), r.race(), r.kinds());
             held.bundle(r.bundle());
         }
         return held;
@@ -881,16 +920,19 @@ public class GauntletService {
         for (GauntletBundles.Resolved b : lockedBundles) {
             Unlocks.Condition c = b.lockedUntil();
             if (c.archetype() == null || held.took(b.name()) || Unlocks.reason(c, held) != null) continue;
-            int have = held.archetype(c.archetype());
-            if (have >= 1) waiting.computeIfAbsent(List.of(c.archetype(), have, c.atLeast()), k -> new ArrayList<>()).add("the " + b.name() + " bundle");
+            int have = c.differentNames() ? held.archetypeNames(c.archetype()) : held.archetype(c.archetype());
+            String label = c.differentNames() ? "different " + c.archetype() : c.archetype();
+            if (have >= 1) waiting.computeIfAbsent(List.of(label, have, c.atLeast()), k -> new ArrayList<>()).add("the " + b.name() + " bundle");
         }
         for (RuleCard rc : rules) {
             Unlocks.Rule r = rc.rule();
             if (r.archetype() == null || now.containsKey(rc.cardId())) continue;
             if (Unlocks.effect(rc.start(), rc.rating(), r.tier()) == null) continue;
-            int have = held.archetype(r.archetype());
+            // Different names (YGO-63): "1 more different Crystal Beast monster unlocks Rainbow Dragon".
+            int have = r.differentNames() ? held.archetypeNames(r.archetype()) : held.archetype(r.archetype());
             if (have < 1) continue;
-            waiting.computeIfAbsent(List.of(r.archetype(), have, r.atLeast()), k -> new ArrayList<>()).add(rc.name());
+            String label = r.differentNames() ? "different " + r.archetype() : r.archetype();
+            waiting.computeIfAbsent(List.of(label, have, r.atLeast()), k -> new ArrayList<>()).add(rc.name());
         }
         return waiting.entrySet().stream()
                 .map(e -> new LockProgress((String) e.getKey().get(0), (int) e.getKey().get(1), (int) e.getKey().get(2),
@@ -928,6 +970,14 @@ public class GauntletService {
     private static boolean isMainMonster(CatalogCard c) {
         String t = c.cardType() == null ? "" : c.cardType();
         return t.contains("Monster") && !t.matches(".*(Fusion|Synchro|XYZ|Xyz|Link|Token).*");
+    }
+
+    /** {@code held} with {@code c} added as unlock conditions count it: archetype, Type and kinds of monster (YGO-62). */
+    private static Unlocks.Held add(Unlocks.Held held, CatalogCard c) {
+        String t = c.cardType() == null ? "" : c.cardType();
+        boolean extra = t.contains("Monster") && t.matches(".*(Fusion|Synchro|XYZ|Xyz|Link).*");
+        Set<String> kinds = Unlocks.MonsterKinds.KINDS.stream().filter(t::contains).collect(Collectors.toSet());
+        return held.add(c.name(), isMainMonster(c), extra, c.race(), kinds);
     }
 
     // ---- The format -----------------------------------------------------------------------------

@@ -1,0 +1,72 @@
+# Bundle ideas from the YGO-60 unlock pass, for Theo. NOT loaded by the app.
+#
+# Same format as backend/src/main/resources/gauntlet/bundles/<set>.yaml, so an idea can be copied
+# into it (or rebuilt in the bundle workshop) as is, then rated. Claude adds to this file as the pass
+# goes; docs/unlock-review.csv names the idea behind each locked card in its `bundle_idea` column.
+# Extra Deck cards listed in `cards` come free with the bundle (YGO-52).
+
+set: tcg-2008-03
+
+bundles:
+  # ---- Elemental HERO fusions (no HERO fusion reaches a Gauntlet deck without a bundle) ----------
+  - name: "Elemental HERO Flame Wingman"
+    why: "Avian and Burstinatrix fuse into Flame Wingman."
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Flame Wingman"]
+  - name: "Elemental HERO Shining Flare Wingman"
+    why: "Flame Wingman, then Sparkman on top of it for Shining Flare Wingman."
+    cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Flame Wingman", "Elemental HERO Shining Flare Wingman"]
+  - name: "Elemental HERO Thunder Giant"
+    why: "Sparkman and Clayman fuse into Thunder Giant."
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Thunder Giant"]
+  - name: "Miracle Fusion"
+    why: "Miracle Fusion fuses Elemental HEROes from the field or the Graveyard."
+    cards: ["Miracle Fusion", "Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Flame Wingman", "Elemental HERO Phoenix Enforcer", "Change of Hero - Reflector Ray"]
+    exclusive: ["Miracle Fusion", "Change of Hero - Reflector Ray"]
+  - name: "Neo Bubbleman"
+    why: "Bubbleman and Metamorphosis bring out Neo Bubbleman."
+    cards: ["Elemental HERO Bubbleman", "Metamorphosis", "Elemental HERO Neo Bubbleman"]
+    exclusive: ["Elemental HERO Neo Bubbleman"]
+  - name: "H-E-R-O"
+    why: "Hero Flash!! once H, E, R and O are in the Graveyard, with a Normal Elemental HERO to summon."
+    cards: ["Hero Flash!!", "H - Heated Heart", "E - Emergency Call", "R - Righteous Justice", "O - Oversoul", "Elemental HERO Sparkman"]
+    exclusive: ["Hero Flash!!"]
+
+  # ---- Neos contact fusions -------------------------------------------------------------------
+  - name: "Elemental HERO Grand Neos"
+    why: "Neos and Grand Mole contact fuse into Grand Neos."
+    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Elemental HERO Grand Neos"]
+  - name: "Elemental HERO Dark Neos"
+    why: "Neos and Dark Panther contact fuse into Dark Neos."
+    cards: ["Elemental HERO Neos", "Neo-Spacian Dark Panther", "Elemental HERO Dark Neos"]
+  - name: "Elemental HERO Flare Neos"
+    why: "Neos and Flare Scarab contact fuse into Flare Neos."
+    cards: ["Elemental HERO Neos", "Neo-Spacian Flare Scarab", "Elemental HERO Flare Neos"]
+  - name: "Elemental HERO Aqua Neos"
+    why: "Neos and Aqua Dolphin contact fuse into Aqua Neos."
+    cards: ["Elemental HERO Neos", "Neo-Spacian Aqua Dolphin", "Elemental HERO Aqua Neos"]
+  - name: "Neos toolkit"
+    why: "A contact fusion that stays, comes back, and brings Neos back when it goes."
+    cards: ["Elemental HERO Neos", "Neo-Spacian Grand Mole", "Neo Space", "Instant Neo Space", "Contact Out", "Elemental HERO Grand Neos"]
+    exclusive: ["Instant Neo Space", "Contact Out"]
+  - name: "Chrysalis Mole"
+    why: "Chrysalis Mole tributes on Neo Space for Grand Mole."
+    cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
+    exclusive: ["Chrysalis Mole"]
+
+  # ---- Other fusions and set pieces (full pass) ------------------------------------------------
+  - name: "Evil HERO Dark Fusion"
+    why: "Sparkman and Clayman go into Lightning Golem with Dark Fusion, or Dark Calling from the Graveyard."
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
+    exclusive: ["Dark Calling"]
+  - name: "Super Vehicroid Jumbo Drill"
+    why: "Steamroid, Drillroid and Submarineroid fuse with Vehicroid Connection Zone."
+    cards: ["Steamroid", "Drillroid", "Submarineroid", "Vehicroid Connection Zone", "Super Vehicroid Jumbo Drill"]
+    exclusive: ["Vehicroid Connection Zone"]
+  - name: "Ojama King"
+    why: "The Ojama Trio fuse into Ojama King, and Ojamuscle powers it up."
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Polymerization", "Ojamuscle", "Ojama King"]
+    exclusive: ["Ojamuscle"]
+  - name: "Metalzoa"
+    why: "Zoa equipped with Metalmorph becomes Metalzoa."
+    cards: ["Zoa", "Metalmorph", "Metalzoa"]
+    exclusive: ["Metalzoa"]

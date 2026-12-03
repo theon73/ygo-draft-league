@@ -565,6 +565,28 @@ class GauntletServiceTest {
     }
 
     @Test
+    void aGuaranteedCardComesInTheNextOfferOfItsKindOnceItsRuleIsMet() {
+        // The fixture: Rainbow Dragon (locked here) is guaranteed once Dark Magician is held (YGO-63).
+        card("Rainbow Dragon", 79856792L, "effect");
+        cardRatings.markUndraftable("tcg-2008-03", 79856792L, false, alice);
+        cardRatings.markLocked("tcg-2008-03", 79856792L, true, alice);
+        String id = create(alice, SMALL);   // balanced: offers have a kind, and Rainbow Dragon is a Monster
+        long rainbow = cardIds.get("Rainbow Dragon"), dm = cardIds.get("Dark Magician");
+
+        OfferView first = gauntlets.offer(id, alice).orElseThrow();
+        assertFalse(first.cards().stream().anyMatch(c -> c.cardId() == rainbow), "locked until its rule is met");
+        jdbc.update("update gauntlet_offer set card_ids = array[?, ?, ?]::bigint[] where pick_number = 1", dm, cardIds.get("Monster 1"), cardIds.get("Monster 2"));
+        OfferView next = gauntlets.pick(id, 1, dm, alice).orElseThrow();
+        while (next.kind() != CardKind.MONSTER) {
+            assertFalse(next.cards().stream().anyMatch(c -> c.cardId() == rainbow), "only offers of its kind");
+            next = gauntlets.pick(id, next.pickNumber(), next.cards().getFirst().cardId(), alice).orElseThrow();
+        }
+        OfferView monsters = next;
+        assertTrue(monsters.cards().stream().anyMatch(c -> c.cardId() == rainbow), "guaranteed in the next Monster offer: " + monsters.cards());
+        assertEquals("Dark Magician", monsters.unlockedBy().get(rainbow));
+    }
+
+    @Test
     void aPickCountsAtItsTierWhenTakenAndTheDeckIsRescoredAtTheEnd() {
         card("Thousand Knives", 63391643L, "spell", "2002-06-01", "If you control \"Dark Magician\": destroy 1 monster.");
         String id = create(alice, new GauntletSettings(20, null, false, null, null, null));

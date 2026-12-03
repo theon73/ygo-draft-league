@@ -12,9 +12,10 @@ Status (2026-11-29): Gauntlet v1 is committed as YGO-43, with card synergy as an
 4. [Card synergy](#card-synergy)
 5. [Prior art: Hearthstone Arena](#prior-art-hearthstone-arena)
 6. [Packages and ratings (proposal)](#packages-and-ratings-proposal-2026-11-29)
-7. [Metrics and rating (goal)](#metrics-and-rating-goal-not-scheduled-theo-2026-11-30)
-8. [Open questions](#open-questions)
-9. [Log](#log)
+7. [Unlock rule criteria (YGO-60)](#unlock-rule-criteria-ygo-60-draft-for-theos-review-2026-12-02)
+8. [Metrics and rating (goal)](#metrics-and-rating-goal-not-scheduled-theo-2026-11-30)
+9. [Open questions](#open-questions)
+10. [Log](#log)
 
 ## The mode
 
@@ -434,6 +435,14 @@ Some cards get better once the deck holds the cards they need, and some shouldn'
 - **Decided (Theo):** a cards condition stays "any one card" (no "at least N of these cards").
 - **Smoke test (copy of the dev DB):** existing Gauntlets, decks, workshop and rating pages load; with Defensive Tactics locked behind 2 Gladiator Beasts and Thousand Knives → tier 3 behind Dark Magician, a draft showed the "Unlocks" chips, the progress line after one Gladiator Beast, and Thousand Knives at tier 3 "Unlocked by Dark Magician".
 
+### Reviewing Claude's pass: built (YGO-61, 2026-12-02)
+
+Theo asked for a way to walk the YGO-60 decisions visually and give feedback on the site, without a database change.
+
+- **Where:** Card review → **Review Claude's pass** (`?pass=1`). The queue is the rows of `docs/unlock-review.csv`, riskiest first (unsure, judgment, sure), then in file order; filters by confidence, decision, verdict and name.
+- **Each card** shows Claude's call above it: the decision, the rule, the confidence, the reason and any bundle idea. **Agree** (A) saves the verdict, marks the card Done and moves on. **Disagree** (D) and **Question** (Q) stay on the card with a note box and leave it not done, so Claude can still change it (Done cards are off-limits to Claude). Enter / → move on without a verdict; the usual editors are still below the card.
+- **Storage:** verdicts and notes go to `backend/data/review-feedback/<set>.json` (`app.gauntlet.review-feedback-dir`), gitignored like the image cache: throwaway review state for one person, not data. The review file is read from `app.gauntlet.unlock-review-file` (default `../docs/unlock-review.csv`, relative to `backend/`). Endpoints: `GET /api/admin/card-review/{set}/claude-pass`, `PUT …/claude-pass/feedback` (`UnlockReviewFeedback`).
+
 ## Card review: built (YGO-55, 2026-12-01)
 
 Theo: walk the whole pool once, like the rating page, and get every card addressed, rather than working bundle-first in the workshop. Decided: queue grouped by related cards, every card in scope, a Done button (Done is only ever set by hand).
@@ -445,6 +454,117 @@ Theo: walk the whole pool once, like the rating page, and get every card address
 - **Export changes** downloads one zip with the ratings CSV, bundles YAML and unlocks YAML at their paths under `backend/src/main/resources`.
 - **Guide (Theo, 2026-12-01):** the Card ratings home page has "How to rate a pool" on the left (which tool for what, the order of work, things to keep in mind), the sets on the right.
 - **Offer odds panel** on the card rating page: per kind and tier, how many cards can come loose and one card's chance per offer of its kind and per 40-card draft, under the default power tiers; it updates as you rate. Approximate (`offerOdds.ts`): ignores bundles, the opening package, synergy weighting and unlocked cards. On the March 2008 ratings it shows tier 4 as the outlier (5 Elite monsters at about 73% a draft each; 1 Elite trap at 81%) and every tier above 3 as more frequent per card than tier 3.
+
+## Unlock rule criteria (YGO-60, draft for Theo's review, 2026-12-02)
+
+Theo asked Claude to write unlock rules and locks for the whole March 2008 pool, for consistency, flagging judgment calls for a closer review. These are the criteria the pass follows. Theo corrects them before they're applied at scale.
+
+### Why rules matter: what synergy can't do
+
+- **An offer picks its tier group first** (Balanced 5 / 45 / 40 / 10), then draws inside it. Synergy (archetype ×3, named follow-ups) only weights cards **inside the group already drawn**, and top offers ignore it. It never moves a card between groups.
+- **So a tier 1 card is almost invisible**, synergy or not. Filler is 5% of offers and holds 574 monsters. A tier 1 archetype monster with ×3 comes up in roughly 1 draft in 60; at tier 2 with ×3, roughly 1 in 10. **A raise rule is the only way to move a card into a busier group for the players who can use it.**
+- **At most one unlocked card per offer.** A rule on a card that doesn't need one competes with the ones that do: an unlocked Amazoness Fighter can push an unlocked Amazoness Tiger out of the same offer.
+- **Locking** takes a card out of everyone else's offers. For a tier 1 card that changes little (filler is 5%), but it keeps the filler pool honest, matters under mixes that give filler more weight, and makes the card's rating mean its worth in a deck that can use it.
+
+### The test, per card, in order
+
+1. **Undraftable, an Extra Deck card or not in the pool:** skip (rules can't apply).
+2. **Dead without its partners → Lock + rule.** The text needs a named card, an archetype's monster, or a mechanic only an archetype supplies ("Select 1 'Alien' monster", "Equip only to …", "If you control 'Dark Magician'", cards that use A-Counters), so in a deck without them it's a blank. The rule names the tier it unlocks to, always explicitly (see Tiers).
+3. **Gets better itself, by at least a tier → raise rule.** The question: *in a deck that meets the condition, would I take this over a typical card of the next tier up?* Examples: Amazoness Tiger (+400 per Amazoness), Koitsu with Aitsu, union pairs.
+4. **Otherwise → no rule; synergy handles it.** This includes:
+   - archetype members whose effect has nothing to do with the archetype (Amazoness Fighter, Blowpiper);
+   - cards that make **other** cards better rather than themselves (tribute fodder, cards that count towards a condition, counter placers whose own effect doesn't grow);
+   - broad Type / Attribute support that's playable alone.
+
+### Special cases
+
+- **Enablers vs payoffs.** An enabler (a monster that counts towards "2 Gladiator Beasts", a counter placer) gets a rule only if its own effect also improves; the payoffs it turns on carry the rules.
+- **Searchers.** If the search is most of the card's value and the body is weak, treat it as support (tests 2–3, condition on the targets). If the body stands on its own, no rule (Elemental HERO Stratos is already rated high).
+- **Sets and pieces** (rituals, Exodia, union fusions, LV chains) belong in bundles first; a rule only adds loose copies once the set is held. Because a `cards` condition is "any one of", a card that needs **a whole set** uses a `bundles` condition (X-Head Cannon → the XYZ-Full Suite bundle), not a card list.
+- **Only-in-bundles cards** get a rule only when loose extra copies are worth having once the bundle is taken (Allure Queen LV5 / LV7).
+- **Locked with no rule** (found in the checkpoint batch): a card dead without something a player can't draft loose (an Extra Deck fusion; Extra Deck cards only come in bundles), or without two things at once (Neo Bubbleman needs Bubbleman *and* Metamorphosis). It never comes loose; a bundle can still offer it, and the review file suggests one.
+- **Locked cards in bundles** still come in their bundles. Starter bundles holding locked support are fine (Ancient Gear Workshop in the Ancient Gears starter).
+- **Rules that reach tier 4+** put the card in top offers, where synergy doesn't apply and per-card weights do. Only for cards that genuinely become Elite, and always flagged.
+
+### Conditions: the narrowest one that captures the dependency
+
+- **The text names a card →** `cards`, listing every card that satisfies the text (aliases included: Proto-Cyber Dragon counts as "Cyber Dragon").
+- **The text says "'X' monster(s)" →** `archetype` with the default `atLeast: 2` (Theo's default, so a player is pivoting, not dabbling). Anything else is flagged.
+- **The card needs a set →** `bundles`.
+- **Archetype names match by substring, ignoring case**, on Main Deck monster names. Check every needle against the pool:
+  - **Too broad:** "Cyber" also matches Cyber Jar, Cyber-Stein and the Cyberdarks (use "Cyber Dragon"); "HERO" matches Elemental and Destiny HEROes (use the one the text means); "Dark Magician" also matches Dark Magician Girl, Toon Dark Magician Girl and Skilled Dark Magician (when the text means the card named "Dark Magician", use `cards`); "Roid" catches Dark Jeroid; "Mask" is meaningless.
+  - **Too narrow:** Exodia's limbs don't contain "Exodia" (use "Forbidden One"); Cosmic Horror Gangi'el and Flying Saucer Muusik'i don't count as Aliens.
+  - A needle that only lets in a stray card or two, which doesn't matter in practice, is accepted with a note; otherwise use `cards`.
+- **Type / Attribute support:** there's no Type condition yet. Playable alone → no rule (synergy's Type weighting covers it). Dead alone → a `cards` list of the main enablers if that's at most about 10 cards, otherwise no rule, flagged "needs a Type condition" (evidence for building that).
+
+### Tiers
+
+- **CSV tiers aren't touched.** The pass changes only the `locked` column and the unlock rules.
+- **A locked card's rule always names its tier.** Its CSV tier was mostly rated stand-alone (usually 1), not as its worth in a deck that can use it. The unlocked tier is a judgment call, so it's flagged. (The six Ancient Gear spells locked earlier in YGO-60 unlock at their own tier; the pass revisits them.)
+- **A raise is a judgment call** and is flagged unless it follows directly from the card (a stat that grows with the archetype).
+
+### What the pass respects
+
+- **Cards Theo marked Done** on the card review page are his decisions: left as they are; anything that looks off is listed for him instead.
+- **His existing rules** are checked against these criteria; any change is listed, not made silently.
+- **Workshop drafts in the DB** override the files, so the pass checks for them first.
+- **Bundles and bundle locks** are Theo's to make. The pass only suggests them, in `docs/bundle-ideas.yaml` (the bundles file's format, not loaded by the app), built up as it goes.
+
+### The review file
+
+`docs/unlock-review.csv`, committed with the changes: one row per card the pass considered, whether it changed it or deliberately left it alone. Columns:
+
+| Column | Meaning |
+|---|---|
+| `card`, `kind`, `tier` | The card and its CSV tier |
+| `group` | Its card review group (`ReviewOrder`), so the file follows the review page |
+| `action` | `lock`, `raise`, `none`, `change` (an existing rule edited) or `remove` |
+| `rule` | The rule as written (condition → tier) |
+| `confidence` | `sure` (decided by the card's text), `judgment` (a tier, or whether a raise is worth it), `unsure` (Claude doesn't know the card's play well, or the rule format can't express it) |
+| `reason` | One line |
+| `bundle_idea` | The bundle idea behind the card, by its name in `docs/bundle-ideas.yaml` |
+
+**In scope:** the workshop's suggestion queue (cards whose text names an archetype or another card), every monster of an archetype that gets rules, and the existing rules.
+
+### Order of work
+
+1. These criteria (Theo reviews them).
+2. A checkpoint batch: Gladiator Beast, Dark Magician, the HEROes (Elemental, Destiny, Neo-Spacian), Gravekeeper's. Theo reviews it.
+3. The rest, by card review group, on one branch, as file diffs.
+4. Afterwards, measure how often the one-unlocked-card-per-offer cap binds for the biggest archetypes.
+
+### Results (full pass, 2026-12-02)
+
+- **886 cards decided in the main pass** (every candidate except the cards Theo marked Done): 221 locked, 54 raised, 601 left with no rule (mostly bundle-only cards, rituals, and cards that only mention another card), plus the first pass's 7 removals and 2 changes. 663 `sure`, 214 `judgment`, 9 `unsure`. The unlocks file holds 268 rules.
+- **The cap barely binds.** For a player who meets an archetype's rules, the chance a 3-card offer from one tier group holds 2+ unlocked cards is under 1% everywhere (worst: Six Samurai filler traps, 6 unlocked in a pool of 112, 0.7%), a few percent at most with synergy weighting. The cap is a safety net, not a constraint.
+- **What the rule format couldn't express** (all `unsure`, all left without a rule):
+  - **Type conditions:** Lost Guardian (banished Rocks); the Type support that works alone was left to synergy.
+  - **Gemini and "LV" conditions:** Gemini Trap Hole; Level Up!, Level Down!?, Level Modulation, The Graveyard in the Fourth Dimension. An `archetype: "LV"` condition would also match names like Silver Fang, because matching ignores case and the needle is stripped of spaces.
+  - **Two conditions at once:** D - Time (an Elemental HERO leaving and Destiny HEROes to search).
+- **For Theo:** Future Fusion is rated tier 5 but needs an Extra Deck fusion, which only bundles give. Tyler the Great Warrior stays draftable (Theo).
+- **Type and mechanic sweep** (the last part of the pass): the 322 remaining cards whose text supports a Type, an Attribute, Gemini, Spirit, Union, Spell Counters or Ritual Monsters, without naming a card. All get no rule: 294 work alone (synergy's Type weighting covers them), and 22 are `unsure` because they're dead without a whole Type or mechanic and no short card list covers it:
+  - **A Type or Attribute in play or in the GY:** Cave Dragon, Goblin King, Megarock Dragon, Freya, Ultimate Baseball Kid, Big Evolution Pill, Sky Scourge Enrise and Norleras.
+  - **Gemini, Spirit or Union:** Super Double Summon, Unleash Your Power!, Spiritual Energy Settle Machine, Spirit's Invitation, Formation Union, Roll Out!, Combination Attack, Frontline Base.
+  - **Generic ritual support:** Advanced Ritual Art (rated tier 5), Contract with the Abyss, Earth Chant, Ritual Weapon, Ritual Foregone, Fulfillment of the Contract. Ritual Monsters only come in bundles, so these could already unlock on "any ritual bundle taken" with a long `bundles` list.
+- **Totals:** 1,208 cards decided: 221 locked, 54 raised, 923 no rule, plus the first pass's 7 removals, 2 changes and 1 Undraftable. 958 `sure`, 220 `judgment`, 30 `unsure`.
+- **16 bundle ideas** in `docs/bundle-ideas.yaml`: HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
+
+### Theo's review and kinds of monster (YGO-62, 2026-12-02)
+
+Theo reviewed all 30 `unsure` decisions and some `judgment` ones on the review page (60 verdicts: 32 agree, 23 disagree, 5 notes), recorded in the review file's `theo_verdict` / `theo_note` columns.
+
+- **New condition: kinds of monster.** `monsters: "<kind>"` with `monstersAtLeast` (default 1) counts held monsters of a **Type** ("Dinosaur", Main Deck only, like archetypes), a **kind** of monster card (Gemini, Spirit, Union, Toon, Flip, Tuner, Ritual, Fusion; either deck, so Fusion counts the Extra Deck) or **"LV"** (a level in the name as a word and a number: Armed Dragon LV5 counts, Silver Fang doesn't). Works for card rules and bundle locks, round-trips through both files and the workshop editor; rules and locks written before read as before. Players see "Unlocked by 2 Dinosaur monsters".
+- **Applied:** Gladiator Beast Dimacari, Hoplomus, Octavius and Spartacus raised to 3 with 2 Gladiator Beasts; Double Tag Team and Gladiator Proving Ground unlock at 3, Respite at 2. Ritual support (Advanced Ritual Art, Ritual Foregone, Fulfillment of the Contract) unlocks on any of the 42 bundles holding a Ritual Monster; Contract with the Abyss on the 26 with a DARK one, Earth Chant on the 5 with an EARTH one, Ritual Weapon on the 13 with one of Level 6 or lower (Claude's narrowing, as each card can only use those). Locked behind the new condition: Big Evolution Pill (2 Dinosaur, tier 2), Megarock Dragon (2 Rock, 3), the LV spells (2 LV, or 1 for Level Modulation, tier 2), Gemini, Spirit and Union support (1, tier 2), Future Fusion (a Fusion, own tier). Raised instead of locked where Theo said "can move": Lost Guardian (2 Rock), Gemini Trap Hole (a Gemini).
+- **Read as Union:** Theo's notes on Formation Union and Roll Out! said "gemini monster"; both cards are Union support, so they need a Union monster.
+
+### Guaranteed unlocks (YGO-63, 2026-12-02)
+
+Theo: Rainbow Dragon should be a guaranteed card reward, only once its prerequisite 7 Crystal Beasts are held.
+
+- **`guaranteed: true`** on a rule: once the rule is met, the card is put into the next offer of its kind (Monster, Spell or Trap, or any offer when offers have no kind), whatever the offer's tier group. It takes another unlocked card's place if the offer drew one (so the one-unlocked-card cap still holds), otherwise the last card's. It's owed until it has appeared in an offer made after the rule was met, the same "delivered once offered" rule as synergy follow-ups: a player who passes on it isn't shown it again by force. Not when the player already holds 3 copies.
+- **`differentNames: true`** on an archetype condition (rules and bundle locks): each monster name counts once, as Rainbow Dragon's own summoning condition needs ("7 Crystal Beast cards with different names"). The progress line reads "1 more different Crystal Beast monster unlocks Rainbow Dragon".
+- **Rainbow Dragon** was Undraftable (and an undraftable card can't be unlocked), so it's now Locked, with `archetype: "Crystal Beast"`, `atLeast: 7`, `differentNames`, `guaranteed`, unlocking at its own tier. The March 2008 pool has exactly 7 Crystal Beasts, so it needs every one of them.
+- Both options read as false when missing, round-trip through the files and stored drafts, and are edited in the workshop (a "Guaranteed" box on the rule, "with different names" on the archetype row).
 
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
@@ -500,3 +620,10 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-11-30:** Theo dropped families from the workshop: bundles stand alone, a card's page lists every bundle it's in. Saved grouped bundles split, keeping names and tiers. Draft: each bundle once per deck; copies past the limit are left out of an offered bundle.
 - **2026-11-30:** The workshop is cards only (no bundle list); opening packages became starter bundles (exactly 5 cards, a strategy, their own tier) in the bundles file, edited on the same card pages.
 - **2026-11-30:** "Only in bundles" made a card-wide flag; fusions always only in bundles; an Undraftable card flag (key U) that keeps a card out of the Gauntlet entirely, not allowed on cards in bundles.
+- **2026-12-02:** YGO-60: Theo had Claude do a first unlock pass (Alien and Amazoness support locked, rules dropped from Amazoness and Ancient Gear monsters whose effects ignore the archetype, Ancient Gear spells locked) and asked for a pass over the whole pool. Criteria drafted for his review ("Unlock rule criteria").
+- **2026-12-02:** Theo approved the checkpoint batch (Gladiator Beast, Dark Magician, HEROes, Neo-Spacians, Gravekeeper's): 163 cards, 86 locked, 11 raised; locked-with-no-rule added to the criteria for cards that need an Extra Deck fusion or two cards at once. Get Your Game On! made Undraftable. Bundle ideas go in `docs/bundle-ideas.yaml` (12 so far: HERO fusions, Neos contact fusions, H-E-R-O).
+- **2026-12-02:** YGO-60 full pass: every remaining candidate (Archfiend through the untagged named partners) decided by the criteria, 886 cards in all; the one-unlocked-per-offer cap measured at under 1%. Open: Type, Gemini and "LV" conditions; Future Fusion and Tyler the Great Warrior for Theo.
+- **2026-12-02:** YGO-60 Type and mechanic sweep: the last 322 candidates, all left without a rule (22 flagged as needing a Type, Gemini, Spirit, Union or Ritual condition). The pass is complete: 1,208 cards. Theo keeps Tyler the Great Warrior draftable.
+- **2026-12-02:** YGO-61: Review Claude's pass on the card review page (agree / disagree / question with notes, saved to a gitignored file for Claude to read back).
+- **2026-12-02:** YGO-62: kinds of monster (Type, Gemini/Spirit/Union/Fusion..., LV) as an unlock condition; Theo's 60 review verdicts applied.
+- **2026-12-02:** YGO-63: guaranteed unlocks and different-names archetype counts; Rainbow Dragon guaranteed once 7 different Crystal Beasts are held.

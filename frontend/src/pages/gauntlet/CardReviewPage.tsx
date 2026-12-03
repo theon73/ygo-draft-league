@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
-  apiPut, type RatedCard, type RatingSetView, type ReviewQueueCard, type WorkshopBundle, type WorkshopCard, type WorkshopSetView,
+  apiPut, type ClaudePass, type PassDecision, type PassFeedback, type RatedCard, type RatingSetView, type ReviewQueueCard, type Verdict,
+  type WorkshopBundle, type WorkshopCard, type WorkshopSetView,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
@@ -11,6 +12,7 @@ import InfoTip from "../../components/InfoTip";
 import StatTile, { ProgressBar } from "../../components/StatTile";
 import { useApi } from "../../hooks/useApi";
 import { CardDecisions, type Exclusive, Previewed, useBundleDrafts } from "./BundleWorkshopPage";
+import { ACTION_LABEL, CONFIDENCES, confidenceRank, PassDecisionPanel } from "./ClaudePassPanel";
 import { TierButtons } from "./RatingsPage";
 import { TierLegend, tierClass } from "./tiers";
 
@@ -38,6 +40,32 @@ export default function CardReviewPage() {
   const ratings = useApi<RatingSetView>(user?.admin ? ratingsBase : null, user?.identity);
   const workshop = useApi<WorkshopSetView>(user?.admin ? workshopBase : null, user?.identity);
   const order = useApi<ReviewQueueCard[]>(user?.admin ? `/admin/card-review/${enc}/order` : null, user?.identity);
+
+  // Review mode (YGO-61): walk only the cards in Claude's unlock-rule pass, with its decision and a verdict on each.
+  const [params, setParams] = useSearchParams();
+  const passMode = params.get("pass") === "1";
+  const passBase = `/admin/card-review/${enc}/claude-pass`;
+  const pass = useApi<ClaudePass>(user?.admin && passMode ? passBase : null, user?.identity);
+  const [verdicts, setVerdicts] = useState<Record<string, PassFeedback>>({});
+  useEffect(() => {
+    if (pass.data) setVerdicts(pass.data.feedback);
+  }, [pass.data]);
+  const decisions = useMemo(() => new Map((pass.data?.rows ?? []).map((r) => [r.card, r])), [pass.data]);
+  const [passConfidence, setPassConfidence] = useState<string[]>([]);
+  const [passActions, setPassActions] = useState<string[]>([]);
+  const [onlyNoVerdict, setOnlyNoVerdict] = useState(true);
+  const saveFeedback = (card: string, verdict: Verdict | null, note: string | null) => {
+    const before = verdicts[card];
+    setVerdicts((v) => ({ ...v, [card]: { verdict, note, at: new Date().toISOString() } }));
+    apiPut<Record<string, PassFeedback>>(`${passBase}/feedback`, { card, verdict, note }).then(setVerdicts).catch((e: Error) => {
+      setVerdicts((v) => {
+        const next = { ...v };
+        if (before) next[card] = before; else delete next[card];
+        return next;
+      });
+      toast(`Couldn't save your verdict on ${card}: ${e.message}`, "bad");
+    });
+  };
 
   // Cards by passcode, changed in place as you edit (saves are optimistic: a failed one puts the card back).
   const [cards, setCards] = useState<Map<number, RatedCard> | null>(null);
@@ -82,12 +110,27 @@ export default function CardReviewPage() {
   };
   const matchesRef = useRef(matches);
   matchesRef.current = matches;
-  const filterKey = JSON.stringify([onlyNotDone, onlyFlagged, onlySuggested, kinds, q]);
+  const matchesPass = (r: PassDecision) =>
+    (passConfidence.length === 0 || passConfidence.includes(r.confidence)) && (passActions.length === 0 || passActions.includes(r.action))
+    && (!onlyNoVerdict || !verdicts[r.card]?.verdict) && (!q || r.card.toLowerCase().includes(q) || r.group.toLowerCase().includes(q));
+  const matchesPassRef = useRef(matchesPass);
+  matchesPassRef.current = matchesPass;
+  const filterKey = JSON.stringify(passMode ? [true, passConfidence, passActions, onlyNoVerdict, q] : [onlyNotDone, onlyFlagged, onlySuggested, kinds, q]);
+  const passLoaded = !!pass.data;
   useEffect(() => {
     if (!loaded) return;
-    setQueue(order.data!.map((e) => e.passcode).filter((p) => { const c = cards!.get(p); return !!c && matchesRef.current(c); }));
+    if (passMode) {
+      if (!pass.data) return;
+      // Riskiest first (unsure, judgment, sure), then in the file's order, which follows the review groups.
+      const passcodes = new Map([...cards!.values()].map((c) => [c.name, c.passcode]));
+      setQueue(pass.data.rows.map((r, i) => ({ r, i })).filter(({ r }) => matchesPassRef.current(r))
+        .sort((a, b) => confidenceRank(a.r.confidence) - confidenceRank(b.r.confidence) || a.i - b.i)
+        .map(({ r }) => passcodes.get(r.card)).filter((p): p is number => p !== undefined));
+    } else {
+      setQueue(order.data!.map((e) => e.passcode).filter((p) => { const c = cards!.get(p); return !!c && matchesRef.current(c); }));
+    }
     setPos(0);
-  }, [loaded, filterKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loaded, filterKey, passLoaded]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const current = cards && pos < queue.length ? cards.get(queue[pos]) ?? null : null;
   const entry = current ? byPasscode.get(current.passcode) : undefined;
@@ -142,6 +185,14 @@ export default function CardReviewPage() {
     if (!current.done) void toggle("done", true);
     setPos((p) => Math.min(queue.length, p + 1));
   };
+  // In review mode only Agree marks a card done: a card you disagree with stays open, so Claude may still fix it.
+  const next = () => setPos((p) => Math.min(queue.length, p + 1));
+  const decision = current && passMode ? decisions.get(current.name) ?? null : null;
+  const verdictOn = (v: Verdict) => {
+    if (!current) return;
+    saveFeedback(current.name, v, verdicts[current.name]?.note ?? null);
+    if (v === "agree") done();
+  };
 
   // "Only in bundles" belongs to the card and lives in its bundles: it needs a bundle, and rituals and Extra Deck cards always are.
   const exclusive: Exclusive | null = data ? {
@@ -175,7 +226,7 @@ export default function CardReviewPage() {
       else if (key === "l" && current.kind !== EXTRA_DECK) void toggle("locked");
       else if (key === "u" && (current.undraftable || !inBundles)) void toggle("undraftable");
       else if (key === "b") toggleBundlesOnly();
-      else if (e.key === "Enter" && !t?.closest("button, a")) done();
+      else if (e.key === "Enter" && !t?.closest("button, a")) { if (passMode) next(); else done(); }
       else if (e.key === "ArrowLeft") setPos((p) => Math.max(0, p - 1));
       else if (e.key === "ArrowRight") setPos((p) => Math.min(queue.length, p + 1));
       else return;
@@ -191,6 +242,11 @@ export default function CardReviewPage() {
   const error = ratings.error ?? workshop.error ?? order.error;
   if (error) return <p className="bad">Couldn't load the review ({error})</p>;
   if (!cards || !data || !order.data || !exclusive) return <Loading />;
+  if (passMode && !pass.data && !pass.error) return <Loading />;
+  const setMode = (on: boolean) => setParams(on ? { pass: "1" } : {});
+  const passRows = pass.data?.rows ?? [];
+  const count = (pred: (r: PassDecision) => boolean) => passRows.filter(pred).length;
+  const verdictOf = (r: PassDecision) => verdicts[r.card]?.verdict ?? null;
 
   const all = [...cards.values()];
   const doneCount = all.filter((c) => c.done).length;
@@ -205,7 +261,10 @@ export default function CardReviewPage() {
     <section className="ratings review">
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link> / <Link to="/gauntlets/ratings">Card ratings</Link></p>
       <div className="section-head page-head">
-        <h1>Card review <span className="muted">{set}</span></h1>
+        <h1>{passMode ? "Review Claude's pass" : "Card review"} <span className="muted">{set}</span></h1>
+        <button className={passMode ? "" : "ghost"} onClick={() => setMode(!passMode)}>
+          {passMode ? "Back to all cards" : "Review Claude's pass"}
+        </button>
         <a className="button" href={`/api/admin/card-review/${enc}/export.zip`} download>Export changes{unexported > 0 && ` (${unexported})`}</a>
         <InfoTip label="About exporting">
           Everything saves as you go, in this database only. Export downloads one zip with the three files a review
@@ -215,6 +274,44 @@ export default function CardReviewPage() {
           change{data.unexportedUnlocks === 1 ? "" : "s"} aren't exported yet.
         </InfoTip>
       </div>
+      {passMode ? (
+        <>
+          <p className="muted lead">
+            Claude's unlock-rule decisions, riskiest first (unsure, then judgment, then sure). <kbd>A</kbd> agree marks the card
+            done and moves on; <kbd>D</kbd> disagree and <kbd>Q</kbd> question stay, with a note box, and leave the card open so
+            Claude can fix it. You can still fix a card yourself below. <kbd>Enter</kbd> or <kbd>→</kbd> moves on without a verdict.
+            <InfoTip label="Where verdicts go">
+              Verdicts and notes save as you go to <code>backend/data/review-feedback/{set}.json</code> (gitignored, not the
+              database). When you're done, tell Claude: it reads that file, applies your disagreements, and answers your questions.
+            </InfoTip>
+          </p>
+          {pass.error ? <p className="bad">Couldn't load Claude's pass ({pass.error})</p> : (
+            <>
+              <div className="stat-tiles">
+                <StatTile label="Reviewed" value={`${count((r) => !!verdictOf(r))} / ${passRows.length}`} sub="decisions">
+                  <ProgressBar done={count((r) => !!verdictOf(r))} total={passRows.length} />
+                </StatTile>
+                <StatTile label="Agreed" value={count((r) => verdictOf(r) === "agree")} sub="marked done" />
+                <StatTile label="Disagreed" value={count((r) => verdictOf(r) === "disagree")} sub="for Claude to fix" />
+                <StatTile label="Questions" value={count((r) => verdictOf(r) === "question")} sub="for Claude to answer" />
+                <StatTile label="Left" value={`${count((r) => r.confidence === "unsure" && !verdictOf(r))} · ${count((r) => r.confidence === "judgment" && !verdictOf(r))}`}
+                          sub="unsure · judgment" tip="Decisions without a verdict yet, among the riskiest two kinds." />
+              </div>
+              <div className="panel ratings-filters">
+                <ChipGroup label="Confidence" options={CONFIDENCES.map((c) => ({ value: c, label: `${c} (${count((r) => r.confidence === c)})` }))}
+                           selected={passConfidence} onChange={setPassConfidence} />
+                <ChipGroup label="Decision" options={Object.keys(ACTION_LABEL).filter((a) => count((r) => r.action === a) > 0)
+                  .map((a) => ({ value: a, label: `${ACTION_LABEL[a]} (${count((r) => r.action === a)})` }))}
+                           selected={passActions} onChange={setPassActions} />
+                <div className="ratings-filter-row">
+                  <label><input type="checkbox" checked={onlyNoVerdict} onChange={(e) => setOnlyNoVerdict(e.target.checked)} /> Only without a verdict</label>
+                  <input type="search" placeholder="Card or group name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by card or group" />
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      ) : (<>
       <p className="muted lead">
         Every card, related ones together. <kbd>1</kbd>–<kbd>6</kbd> set the tier, <kbd>B</kbd> only in bundles, <kbd>L</kbd> locked,
         {" "}<kbd>U</kbd> undraftable, <kbd>F</kbd> flag; bundles and the unlock rule are below the card. <kbd>Enter</kbd> marks it
@@ -236,10 +333,13 @@ export default function CardReviewPage() {
           <input type="search" placeholder="Card or group name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by card or group" />
         </div>
       </div>
+      </>)}
 
-      {!current || !card ? (
+      {passMode && pass.error ? null : !current || !card ? (
         queue.length === 0
-          ? <EmptyState title="No cards match"><p>{onlyNotDone ? "Every card matching these filters is done." : "Try different filters."}</p></EmptyState>
+          ? <EmptyState title="No cards match"><p>{passMode
+              ? (onlyNoVerdict ? "Every decision matching these filters has a verdict." : "Try different filters.")
+              : onlyNotDone ? "Every card matching these filters is done." : "Try different filters."}</p></EmptyState>
           : <EmptyState title="That's all of them" actions={<button onClick={() => setPos(0)}>Back to the first</button>}>
               <p>You've been through all {queue.length} cards matching these filters.</p>
             </EmptyState>
@@ -267,6 +367,11 @@ export default function CardReviewPage() {
                 })}
               </ul>
             </div>
+          )}
+          {decision && (
+            // Keys must differ from <Decisions>' below: siblings sharing a key leave stale DOM behind when the card changes.
+            <PassDecisionPanel key={`pass-${current.passcode}`} decision={decision} feedback={verdicts[current.name]} onVerdict={verdictOn}
+                               onNote={(note) => saveFeedback(current.name, verdicts[current.name]?.verdict ?? null, note)} />
           )}
           <div className="review-layout">
             <CardImage passcode={current.passcode} size="full" alt={current.name} className={`offer-art rate-art${tierClass(current.tier)}`} />
@@ -309,14 +414,16 @@ export default function CardReviewPage() {
                 </button>
               </div>
               <div className="rate-nav review-done">
-                <button className="primary" onClick={done}>{current.done ? "Next" : "Done, next"} <kbd>Enter</kbd></button>
+                {passMode
+                  ? <button className="primary" onClick={next}>Next <kbd>Enter</kbd></button>
+                  : <button className="primary" onClick={done}>{current.done ? "Next" : "Done, next"} <kbd>Enter</kbd></button>}
                 {current.done && <button className="ghost sm" onClick={() => void toggle("done", false)}>Not done</button>}
                 <button className="ghost sm" disabled={pos === 0} onClick={() => setPos(pos - 1)}>← Back</button>
                 <button className="ghost sm" onClick={() => setPos(pos + 1)}>Skip →</button>
               </div>
             </div>
           </div>
-          <Decisions key={current.passcode} set={set} card={card} bundles={holders.get(current.name) ?? []} known={known} names={names}
+          <Decisions key={`decisions-${current.passcode}`} set={set} card={card} bundles={holders.get(current.name) ?? []} known={known} names={names}
                      exclusive={exclusive} strategies={data.strategies} rule={rules.get(current.name) ?? null}
                      suggestion={suggestions.get(current.name) ?? null} onChanged={() => workshop.reload()}
                      onOpenCard={(name) => jumpTo(passcodeOf(name), name)} />

@@ -1177,6 +1177,16 @@ export interface RatedCard {
 /** A card's place in the card review queue (YGO-55): related cards together; group null when it's linked to nothing. */
 export interface ReviewQueueCard { passcode: number; cardId: number | null; group: string | null; groupSize: number }
 
+/** One of Claude's unlock-rule decisions (YGO-60), as written in docs/unlock-review.csv. */
+export interface PassDecision {
+  card: string; kind: string; tier: string; group: string;
+  action: string; rule: string; confidence: string; reason: string; bundleIdea: string;
+}
+export type Verdict = "agree" | "disagree" | "question";
+/** A verdict on one decision (YGO-61); a note can come without a verdict. */
+export interface PassFeedback { verdict: Verdict | null; note: string | null; at: string }
+export interface ClaudePass { rows: PassDecision[]; feedback: Record<string, PassFeedback> }
+
 export interface RatingSetView {
   name: string;
   cards: RatedCard[];
@@ -1236,7 +1246,13 @@ export interface WorkshopBundleDef {
 }
 
 /** Conditions, any one of which is enough (YGO-54). */
-export interface UnlockCondition { cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null }
+export interface UnlockCondition {
+  cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
+  /** YGO-62: at least `monstersAtLeast` monsters of a Type ("Dinosaur"), a kind ("Gemini", "Fusion") or "LV". Missing before YGO-62. */
+  monsters?: string | null; monstersAtLeast?: number | null;
+  /** YGO-63: the archetype's monsters must have different names. Missing before YGO-63. */
+  differentNames?: boolean;
+}
 
 export interface WorkshopBundle {
   name: string;
@@ -1293,6 +1309,10 @@ export interface WorkshopSetView {
  */
 export interface UnlockRule {
   card: string; tier: number | null; cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
+  /** YGO-62: see {@link UnlockCondition}. */
+  monsters?: string | null; monstersAtLeast?: number | null;
+  /** YGO-63: see {@link UnlockCondition}; `guaranteed`: once met, the card comes in the next offer of its kind. */
+  differentNames?: boolean; guaranteed?: boolean;
 }
 
 export interface WorkshopRule {

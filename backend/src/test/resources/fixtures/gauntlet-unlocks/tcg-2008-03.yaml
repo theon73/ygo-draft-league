@@ -9,5 +9,8 @@ unlocks:
   - card: "Pot of Greed"
     archetype: "Monster"
     atLeast: 2
+  - card: "Rainbow Dragon"
+    cards: ["Dark Magician"]
+    guaranteed: true
 
 dismissed: []
