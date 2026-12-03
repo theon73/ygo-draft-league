@@ -35,11 +35,64 @@ package com.ygoleague.gauntlet;
  *                       tier group, by these odds, with a guaranteed premium offer every so many picks.
  *                       Missing reads as null, offers drawn from the whole pool as before (Gauntlets
  *                       created before it); the New Gauntlet form sends one.
+ * @param starterFairness fair starters ({@link StarterChoice}, YGO-72): the Gauntlet draws one starter tier for
+ *                       everyone, and each player's three starters come from it (at least one at it, the rest from
+ *                       it or the tiers either side). Missing reads as false: each player's starters follow their
+ *                       own first one, as before; the New Gauntlet form sends true (Theo, 2026-12-03).
+ * @param starterTierMin  the lowest starter tier offered (1 to 6), or null for no lower bound (YGO-72)
+ * @param starterTierMax  the highest starter tier offered (1 to 6), or null for no upper bound (YGO-72)
+ * @param starterOdds     a fair Gauntlet's odds of drawing each starter tier group ({@link StarterOdds}); null reads as
+ *                       {@link StarterOdds#STANDARD} (YGO-72)
  */
 public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced,
                                Proportions proportions, Integer extraDeckPicks, Boolean picksPublic,
                                Boolean synergy, Integer synergyWeight, Boolean packages, Boolean bundles,
-                               Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes) {
+                               Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes,
+                               Boolean starterFairness, Integer starterTierMin, Integer starterTierMax, StarterOdds starterOdds) {
+
+    /** The settings without custom starter odds (the standard ones). */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages,
+                            Boolean bundles, Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes,
+                            Boolean starterFairness, Integer starterTierMin, Integer starterTierMax) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, bundles, bundleOdds,
+                tierMix, synergyAttributes, starterFairness, starterTierMin, starterTierMax, null);
+    }
+
+    /**
+     * How likely a fair Gauntlet is to draw each starter tier group, in percent adding up to 100 (YGO-72): tiers 1, 2, 3
+     * and 4, and {@code top} for tiers 5 and 6 together. Fixed per Gauntlet rather than following how many starters each
+     * tier has, so adding bundles doesn't shift them (Theo, 2026-12-03). Missing fields read as {@link #STANDARD}'s.
+     */
+    public record StarterOdds(Integer tier1, Integer tier2, Integer tier3, Integer tier4, Integer top) {
+        public static final StarterOdds STANDARD = new StarterOdds(5, 25, 40, 20, 10);
+
+        public StarterOdds {
+            tier1 = tier1 == null ? 5 : tier1;
+            tier2 = tier2 == null ? 25 : tier2;
+            tier3 = tier3 == null ? 40 : tier3;
+            tier4 = tier4 == null ? 20 : tier4;
+            top = top == null ? 10 : top;
+            for (int w : new int[] {tier1, tier2, tier3, tier4, top}) {
+                if (w < 0 || w > 100) throw new IllegalArgumentException("Starter tier odds must be 0 to 100%");
+            }
+            if (tier1 + tier2 + tier3 + tier4 + top != 100) throw new IllegalArgumentException("Starter tier odds must add up to 100%");
+        }
+
+        /** The odds by group: tier 1, 2, 3, 4, then 5-6. */
+        public int[] weights() { return new int[] {tier1, tier2, tier3, tier4, top}; }
+    }
+
+    /** A fair Gauntlet's starter odds by group, the standard ones unless it set its own. */
+    public int[] starterWeights() { return (starterOdds == null ? StarterOdds.STANDARD : starterOdds).weights(); }
+
+    /** The settings without the starter fields (YGO-72): per-player starters, any tier. */
+    public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
+                            Integer extraDeckPicks, Boolean picksPublic, Boolean synergy, Integer synergyWeight, Boolean packages,
+                            Boolean bundles, Integer bundleOdds, TierMix tierMix, Boolean synergyAttributes) {
+        this(deckSize, offerSize, balanced, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages, bundles, bundleOdds,
+                tierMix, synergyAttributes, null, null, null, null);
+    }
 
     /** The settings without {@code synergyAttributes} (on, as before YGO-59). */
     public GauntletSettings(Integer deckSize, Integer offerSize, Boolean balanced, Proportions proportions,
@@ -214,7 +267,19 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
         bundles = bundles != null && bundles;
         bundleOdds = bundleOdds == null ? DEFAULT_BUNDLE_ODDS : bundleOdds;
         if (bundleOdds < 2 || bundleOdds > 20) throw new IllegalArgumentException("Bundle odds must be 1 in 2 to 1 in 20");
+        starterFairness = starterFairness != null && starterFairness;
+        for (Integer t : new Integer[] {starterTierMin, starterTierMax}) {
+            if (t != null && (t < StarterChoice.MIN_TIER || t > StarterChoice.MAX_TIER)) {
+                throw new IllegalArgumentException("Starter tiers are " + StarterChoice.MIN_TIER + " to " + StarterChoice.MAX_TIER);
+            }
+        }
+        if (starterTierMin != null && starterTierMax != null && starterTierMin > starterTierMax) {
+            throw new IllegalArgumentException("The lowest starter tier can't be above the highest");
+        }
     }
+
+    /** Whether starters are limited to a range of tiers (YGO-72). */
+    public boolean starterRange() { return starterTierMin != null || starterTierMax != null; }
 
     /** All defaults. */
     public static GauntletSettings defaults() {

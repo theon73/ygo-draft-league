@@ -1208,6 +1208,16 @@ nav.banlist-nav { display: flex; justify-content: space-between; align-items: ce
 .form-stack .format-controls { margin-bottom: 0.4rem; }
 .inline-number { display: inline-flex; flex-direction: column; gap: 0.25rem; margin-right: 0.75rem; }
 .inline-number input { width: 5.5rem; }
+/* Fair starters (YGO-72): the package options sit under "Start with a package", indented as its sub-settings. */
+.new-gauntlet .nested { margin-left: 1.45rem; }   /* as .synergy-weight */
+.inline-number .range-row { display: inline-flex; align-items: center; gap: 0.5rem; }
+.inline-number .range-row select { min-width: 0; width: 5.5rem; }
+.tier-odds.starter-odds { grid-template-columns: repeat(5, minmax(0, 6rem)); margin-left: 2.9rem; }   /* under the nested options */
+.starter-odds + .tier-odds-total { margin-left: 2.9rem; }
+@media (max-width: 480px) {
+  .tier-odds.starter-odds { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-left: 1.45rem; }
+  .starter-odds + .tier-odds-total { margin-left: 1.45rem; }
+}
 .proportions { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0.5rem 0; margin: 0.25rem 0 0 1.45rem; }
 .proportions > span { padding-bottom: 0.5rem; }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type ExploreSummary } from "../../api/client";
+import { apiPost, type CreateGauntletRequest, type ExploreSummary, type StarterOdds } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -50,6 +50,17 @@ const TIER_PRESETS: Record<string, { label: string; odds: Odds | null }> = {
   custom: { label: "Custom", odds: null },
 };
 
+// Fair starters (YGO-72): the odds of the tier the whole Gauntlet starts at. Standard is the backend's StarterOdds.STANDARD;
+// a Gauntlet that sends none gets it too, so only Custom sends odds.
+const STARTER_GROUPS = [
+  { key: "tier1", label: "Tier 1", tier: 1 },
+  { key: "tier2", label: "Tier 2", tier: 2 },
+  { key: "tier3", label: "Tier 3", tier: 3 },
+  { key: "tier4", label: "Tier 4", tier: 4 },
+  { key: "top", label: "Tiers 5–6", tier: 5 },
+] as const;
+const STANDARD_STARTER_ODDS: StarterOdds = { tier1: 5, tier2: 25, tier3: 40, tier4: 20, top: 10 };
+
 // Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
 // presets, but there's no ban list since YGO-53) and the settings Theo chose: deck size, balanced
 // proportions or entirely random, and whether picks are public as they're made.
@@ -67,6 +78,11 @@ export default function NewGauntletPage() {
   const [props, setProps] = useState(defaultProportions(40));
   const [picksPublic, setPicksPublic] = useState(false);
   const [packages, setPackages] = useState(true);
+  const [fairStarters, setFairStarters] = useState(true);   // on by default (YGO-72, Theo)
+  const [tierMin, setTierMin] = useState<number | null>(null);
+  const [tierMax, setTierMax] = useState<number | null>(null);
+  const [customStarters, setCustomStarters] = useState(false);
+  const [starterOdds, setStarterOdds] = useState<StarterOdds>(STANDARD_STARTER_ODDS);
   const [bundles, setBundles] = useState(true);
   const [bundleOdds, setBundleOdds] = useState(8);
   const [synergy, setSynergy] = useState(true);   // on by default since YGO-59 (archetype, named-card and Type links)
@@ -115,14 +131,21 @@ export default function NewGauntletPage() {
   const weightsOk = topWeights.every((w) => Number.isInteger(w) && w >= 0 && w <= 100) && topWeights.some((w) => w > 0);
   const tierOk = !tiered || (oddsTotal === 100 && (!odds || weightsOk) && premiumEvery >= 0 && premiumEvery <= 60 && premiumEvery !== 1
     && (premiumEvery === 0 || (Number.isInteger(premiumTimes) && premiumTimes >= 1 && premiumTimes <= 60)));
-  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk;
+  const rangeOk = tierMin === null || tierMax === null || tierMin <= tierMax;
+  const shownStarterOdds = customStarters ? starterOdds : STANDARD_STARTER_ODDS;
+  const starterTotal = Object.values(starterOdds).reduce((a, b) => a + b, 0);
+  const starterOddsOk = !fairStarters || !customStarters
+    || (starterTotal === 100 && Object.values(starterOdds).every((v) => Number.isInteger(v) && v >= 0 && v <= 100));
+  const ready = name.trim() !== "" && cutoff !== "" && sizeOk && propsOk && weightOk && oddsOk && tierOk && (!packages || (rangeOk && starterOddsOk));
 
   const create = async () => {
     setBusy(true);
     setError(null);
     const body: CreateGauntletRequest = {
       name: name.trim(), tcgCutoff: cutoff,
-      settings: { deckSize, balanced, picksPublic, packages, bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), synergyAttributes: false, ...(balanced && { proportions: props }),
+      settings: { deckSize, balanced, picksPublic, packages,
+        ...(packages && { starterFairness: fairStarters, starterTierMin: tierMin, starterTierMax: tierMax,
+          starterOdds: fairStarters && customStarters ? starterOdds : null }), bundles, ...(bundles && { bundleOdds }), synergy, ...(synergy && { synergyWeight: weight }), synergyAttributes: false, ...(balanced && { proportions: props }),
         tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null },
     };
     try {
@@ -200,6 +223,57 @@ export default function NewGauntletPage() {
               an archetype…). Cards that only work together then only come in packages. Unticked: every pick is a card offer.
             </InfoTip></span>
           </label>
+          {packages && <>
+            <label className="check nested">
+              <input type="checkbox" checked={fairStarters} onChange={(e) => setFairStarters(e.target.checked)} />
+              <span>Same starting strength for everyone <InfoTip>
+                The Gauntlet picks one package tier for everyone, by the odds below. Each player gets at least one package at
+                that tier and the rest at it or one tier either side, so nobody starts far ahead. Players still get different
+                packages. Unticked: each player's three are close to each other, but two players can start at very different tiers.
+              </InfoTip></span>
+            </label>
+            {fairStarters && <>
+              <label className="inline-number nested"><span className="label-text">Starting tier odds <InfoTip>
+                How likely the Gauntlet is to start everyone at each tier. Tiers outside the package tier range below are left
+                out, and the others' odds scaled up to make up for them.
+              </InfoTip></span>
+                <select value={customStarters ? "custom" : "standard"} onChange={(e) => setCustomStarters(e.target.value === "custom")}>
+                  <option value="standard">Standard</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+              <div className="tier-odds starter-odds">
+                {STARTER_GROUPS.map((g) => (
+                  <label key={g.key}>
+                    <span className="label-text"><span className={`tier-dot tier-${g.tier}`} /> {g.label}</span>
+                    {customStarters
+                      ? <span className="tier-odds-input"><input type="number" min={0} max={100} value={starterOdds[g.key]}
+                               onChange={(e) => setStarterOdds({ ...starterOdds, [g.key]: Number(e.target.value) })} />%</span>
+                      : <span className="tier-odds-value">{shownStarterOdds[g.key]}%</span>}
+                  </label>
+                ))}
+              </div>
+              {customStarters && <p className={`tier-odds-total ${starterOddsOk ? "muted small" : "bad small"}`}>= {starterTotal}% of 100%</p>}
+            </>}
+            <div className="inline-number nested">
+              <span className="label-text">Package tiers <InfoTip>
+                Only offer packages rated in this range. If too few fit the card pool, you're told when you create the
+                Gauntlet.
+              </InfoTip></span>
+              <span className="range-row">
+                <select value={tierMin ?? ""} onChange={(e) => setTierMin(e.target.value === "" ? null : Number(e.target.value))} aria-label="Lowest package tier">
+                  <option value="">Any</option>
+                  {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <span className="muted small">to</span>
+                <select value={tierMax ?? ""} onChange={(e) => setTierMax(e.target.value === "" ? null : Number(e.target.value))} aria-label="Highest package tier">
+                  <option value="">Any</option>
+                  {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </span>
+            </div>
+            {!rangeOk && <p className="bad small">The lowest tier can't be above the highest.</p>}
+          </>}
           <label className="check">
             <input type="checkbox" checked={bundles} onChange={(e) => setBundles(e.target.checked)} />
             <span>Bundles mid-draft <InfoTip>

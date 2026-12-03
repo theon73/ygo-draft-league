@@ -375,6 +375,50 @@ class GauntletServiceTest {
                 deck.picks().subList(0, 5).stream().map(p -> p.card().name()).toList());
     }
 
+    // ---- fair starters and a tier range (YGO-72) ----
+
+    static GauntletSettings startersWith(Boolean fair, Integer min, Integer max) {
+        return new GauntletSettings(20, null, null, null, null, null, null, null, true, null, null, null, null, fair, min, max);
+    }
+
+    @Test
+    void inAFairGauntletEveryPlayerHasAStarterAtTheSameTier() {
+        String id = create(alice, startersWith(true, null, null));
+        String code = gauntlets.view(id, alice).joinCode();
+        gauntlets.join(code, bob);
+        gauntlets.join(code, carol);
+        List<Set<Integer>> groups = new ArrayList<>();
+        for (CurrentUser u : List.of(alice, bob, carol)) {
+            List<GauntletService.PackageOption> opening = gauntlets.offer(id, u).orElseThrow().packages();
+            assertEquals(3, opening.size());
+            groups.add(opening.stream().map(p -> StarterChoice.Starter.group(p.score() == null ? 2.0 : p.score())).collect(Collectors.toSet()));
+        }
+        Set<Integer> shared = new java.util.HashSet<>(groups.getFirst());
+        groups.forEach(shared::retainAll);
+        assertFalse(shared.isEmpty(), "a tier every player has a starter of: " + groups);
+    }
+
+    @Test
+    void aStarterRangeLimitsTheChoiceAndOneTooNarrowIsRefused() {
+        // Find the fixture starters' tiers from an unlimited opening, then ask for only the highest of them.
+        List<GauntletService.PackageOption> any = gauntlets.offer(create(alice, startersWith(false, null, null)), alice).orElseThrow().packages();
+        int top = any.stream().mapToInt(p -> (int) Math.round(p.score() == null ? 2.0 : p.score())).max().orElseThrow();
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> create(alice, startersWith(true, 6, 6))), "no fixture starter is tier 6");
+        // Odds only on tier 1, with tier 1 out of range: nothing can be drawn, so it's refused (the message is StarterChoiceTest's).
+        GauntletSettings zero = new GauntletSettings(20, null, null, null, null, null, null, null, true, null, null, null, null, true, 2, null,
+                new GauntletSettings.StarterOdds(100, 0, 0, 0, 0));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> create(alice, zero)));
+        String all = create(alice, startersWith(true, 1, 6));
+        assertEquals(3, gauntlets.offer(all, alice).orElseThrow().packages().size(), "the whole range is no limit");
+        try {
+            String high = create(alice, startersWith(false, top, null));
+            assertTrue(gauntlets.offer(high, alice).orElseThrow().packages().stream()
+                    .allMatch(p -> Math.round(p.score() == null ? 2.0 : p.score()) >= top));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            assertTrue(e.getReason().startsWith("Only "), e.getReason());
+        }
+    }
+
     @Test
     void gauntletsWithoutPackagesStartWithCards() {
         String id = create(alice, SMALL);

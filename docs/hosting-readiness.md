@@ -8,7 +8,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 |---|------|-----------------|--------|--------|
 | 1 | [Theo's primary account as a site admin](#1-theos-primary-account-as-a-site-admin) | Yes | (config, no ticket) | Not started |
 | 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-71 | Done |
-| 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Not started |
+| 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Done |
 | 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Not started |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Not started |
@@ -48,14 +48,12 @@ Past Gauntlets keep the bundle names they were offered under. An unfinished Gaun
 
 **Today:** each player's 3 starters are close in tier to *each other* (one at random, then the closest of other strategies, `GauntletService.choosePackages`), but each player's first pick is drawn from their own seed. Two players in the same Gauntlet can get very different strength levels.
 
-**Proposal**
-- [ ] **Fair across players:** the Gauntlet draws one *anchor tier* (from its own seed, not the player's) and every player's starters are chosen near that anchor. Every player then chooses between offers of about the same strength, though not the same bundles. Option, if wanted later: *mirrored* starters, everyone offered the exact same 3.
-- [ ] **Rating range:** an optional min / max starter tier in the settings (e.g. only 2.5 to 3.5). The anchor and every starter come from inside the range; if too few starters fit, the form says so before the Gauntlet is created.
-- [ ] Show the starter's tier on each choice (already shown as `PackageOption.tier`), and the range in the Gauntlet's settings summary.
+**Done in YGO-72** (Theo, 2026-12-03: on by default; fixed odds rather than odds weighted by how many starters each tier has, so adding bundles doesn't shift them; tiers 5 and 6 as one group; one starter guaranteed at the shared tier, the rest allowed one tier either side):
+- [x] **Fair across players** (`starterFairness`, on in the New Gauntlet form): the Gauntlet draws one tier group from its own seed (new `gauntlet.seed` column, V42) by fixed odds, standard tier 1 5%, 2 25%, 3 40%, 4 20%, 5–6 10%, or the creator's own (`starterOdds`, Custom on the form; Theo asked for it in this ticket), among groups with a starter that fits. Odds of 0% for every tier that has a starter in range are refused at create. Every player gets at least one starter of that group. The rest have different strategies, from the same group where possible, else the nearest (one either side first). Players get different starters of about the same strength. The logic is `gauntlet/StarterChoice` (no Spring). Mirrored starters, the same three for everyone, aren't built.
+- [x] **Rating range** (`starterTierMin` / `starterTierMax`, 1 to 6, either open): starters outside it are left out before anything is drawn. Creating a Gauntlet whose range leaves fewer than 3 starters is refused with a message saying how many fit, shown on the form.
+- [x] Each starter choice already showed its tier. The Gauntlet page's settings pill adds "same tier for everyone" and the range.
 
-**Compatibility:** both are new optional fields in `GauntletSettings` (`starterFairness`, `starterTierMin`, `starterTierMax`), boxed and normalized so stored Gauntlets keep today's behaviour (per-player, no range). Starter offers already made are stored in `gauntlet_package_offer` and don't change.
-
-**To decide:** should fairness be on by default for new Gauntlets? (Suggested: yes.)
+**Compatibility:** the four fields are boxed and missing reads as today's behaviour (per player, no range), so stored Gauntlets don't change. Starter offers already made are stored in `gauntlet_package_offer` and don't change. The per-player rule is unchanged, just moved into `StarterChoice`.
 
 ## 4. Gauntlet presets
 
