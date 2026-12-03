@@ -813,6 +813,9 @@ function UnlockSection({ set, card, rule, suggestion, onlyInBundles, known, bund
               <option value="">{offeredAtTier ? "choose a tier" : `own tier (${card.tier ?? "unrated"})`}</option>
               {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>Tier {t} {TIER_SHORT[t]}</option>)}
             </select>
+            <label className="check small" title="Once the rule is met, the card comes in the next offer of its kind (whatever its tier), until it's been offered once">
+              <input type="checkbox" checked={!!draft.guaranteed} onChange={(e) => setDraft({ ...draft, guaranteed: e.target.checked })} /> Guaranteed
+            </label>
             {!rule && <span className="pill accent">Not saved</span>}
             {rule && rule.source !== "FILE" && <span className="pill accent">{rule.source === "NEW" ? "New" : "Edited"}</span>}
           </div>
@@ -854,7 +857,7 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
   const without = (list: string[], n: string) => list.filter((x) => x !== n);
   // Every condition field, the YGO-62 ones too: anything left out here would be dropped on save.
   const c: UnlockCondition = { cards: value.cards, bundles: value.bundles, archetype: value.archetype, atLeast: value.atLeast,
-    monsters: value.monsters ?? null, monstersAtLeast: value.monstersAtLeast ?? null };
+    monsters: value.monsters ?? null, monstersAtLeast: value.monstersAtLeast ?? null, differentNames: !!value.differentNames };
   return (
     <>
       <div className="unlock-row">
@@ -892,6 +895,10 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
         <input value={c.archetype ?? ""} placeholder="e.g. Gladiator Beast" aria-label="Archetype" className="unlock-archetype"
                onChange={(e) => onChange({ ...c, archetype: e.target.value || null, atLeast: e.target.value ? c.atLeast ?? 2 : null })} />
         <span className="small">monsters</span>
+        <label className="check small" title="Count each monster's name once, e.g. Rainbow Dragon's 7 different Crystal Beasts">
+          <input type="checkbox" checked={!!c.differentNames} disabled={!c.archetype}
+                 onChange={(e) => onChange({ ...c, differentNames: e.target.checked })} /> with different names
+        </label>
       </div>
       <div className="unlock-row">
         <span className="muted small">Kind of monster</span>
@@ -914,9 +921,9 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
 /** A rule's conditions in a line: "Dark Magician, or 2 Gladiator Beast monsters". */
 function describeRule(r: UnlockRule): string {
   const parts = [...r.cards, ...r.bundles.map((b) => `the ${b} bundle`)];
-  if (r.archetype) parts.push(`${r.atLeast ?? 2} ${r.archetype} monsters`);
+  if (r.archetype) parts.push(`${r.atLeast ?? 2} ${r.differentNames ? "different " : ""}${r.archetype} monsters`);
   if (r.monsters) parts.push(monstersText(r.monsters, r.monstersAtLeast ?? 1));
-  return `${parts.join(", or ")}${r.tier ? ` → tier ${r.tier}` : ""}`;
+  return `${parts.join(", or ")}${r.tier ? ` → tier ${r.tier}` : ""}${r.guaranteed ? " (guaranteed)" : ""}`;
 }
 
 /** Find a card in the set's pool by name (2 letters or more) and add it. */

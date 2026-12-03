@@ -437,6 +437,26 @@ public final class OfferGenerator {
         }
     }
 
+    /**
+     * Puts a guaranteed card (YGO-63) into a drawn offer, whatever the offer's tier group: it takes the place of
+     * another unlocked card if there is one (so the offer still has at most one), else of the last card, or fills a
+     * short offer. Unchanged when it's already there or the offer has no room ({@code size} 0).
+     */
+    public static List<Long> withGuaranteed(List<Long> offer, long guaranteed, Set<Long> unlocked, int size) {
+        if (offer.contains(guaranteed) || size <= 0) return offer;
+        List<Long> out = new ArrayList<>(offer);
+        if (out.size() < size) {
+            out.add(guaranteed);
+            return out;
+        }
+        int at = out.size() - 1;
+        for (int i = out.size() - 1; i >= 0; i--) {
+            if (unlocked.contains(out.get(i))) { at = i; break; }
+        }
+        out.set(at, guaranteed);
+        return out;
+    }
+
     private static boolean allowed(Long id, Map<Long, Integer> maxCopies, int defaultMax, Map<Long, Integer> picked) {
         return picked.getOrDefault(id, 0) < maxCopies.getOrDefault(id, defaultMax);
     }

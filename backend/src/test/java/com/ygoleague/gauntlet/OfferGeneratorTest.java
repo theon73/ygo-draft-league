@@ -368,4 +368,16 @@ class OfferGeneratorTest {
         assertEquals(2 / 17.0, seen[2] / 6000.0, 0.03, "each Broken bundle keeps its own weight");
         assertEquals(-1, OfferGenerator.weightedTopPick(11, 1, List.of(), new int[] {6, 3, 2}));
     }
+
+    // ---- Guaranteed cards (YGO-63) ----------------------------------------------------------------
+
+    @Test
+    void aGuaranteedCardTakesAnotherUnlockedCardsPlaceElseTheLast() {
+        assertEquals(List.of(1L, 99L, 3L), OfferGenerator.withGuaranteed(List.of(1L, 2L, 3L), 99L, java.util.Set.of(2L), 3),
+                "replaces the unlocked card, so the offer still has at most one");
+        assertEquals(List.of(1L, 2L, 99L), OfferGenerator.withGuaranteed(List.of(1L, 2L, 3L), 99L, java.util.Set.of(), 3), "else the last card");
+        assertEquals(List.of(1L, 99L), OfferGenerator.withGuaranteed(List.of(1L), 99L, java.util.Set.of(), 2), "fills a short offer");
+        assertEquals(List.of(1L, 99L, 3L), OfferGenerator.withGuaranteed(List.of(1L, 99L, 3L), 99L, java.util.Set.of(), 3), "already there");
+        assertEquals(List.of(), OfferGenerator.withGuaranteed(List.of(), 99L, java.util.Set.of(), 0), "no room");
+    }
 }

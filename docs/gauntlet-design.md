@@ -557,6 +557,15 @@ Theo reviewed all 30 `unsure` decisions and some `judgment` ones on the review p
 - **Applied:** Gladiator Beast Dimacari, Hoplomus, Octavius and Spartacus raised to 3 with 2 Gladiator Beasts; Double Tag Team and Gladiator Proving Ground unlock at 3, Respite at 2. Ritual support (Advanced Ritual Art, Ritual Foregone, Fulfillment of the Contract) unlocks on any of the 42 bundles holding a Ritual Monster; Contract with the Abyss on the 26 with a DARK one, Earth Chant on the 5 with an EARTH one, Ritual Weapon on the 13 with one of Level 6 or lower (Claude's narrowing, as each card can only use those). Locked behind the new condition: Big Evolution Pill (2 Dinosaur, tier 2), Megarock Dragon (2 Rock, 3), the LV spells (2 LV, or 1 for Level Modulation, tier 2), Gemini, Spirit and Union support (1, tier 2), Future Fusion (a Fusion, own tier). Raised instead of locked where Theo said "can move": Lost Guardian (2 Rock), Gemini Trap Hole (a Gemini).
 - **Read as Union:** Theo's notes on Formation Union and Roll Out! said "gemini monster"; both cards are Union support, so they need a Union monster.
 
+### Guaranteed unlocks (YGO-63, 2026-12-02)
+
+Theo: Rainbow Dragon should be a guaranteed card reward, only once its prerequisite 7 Crystal Beasts are held.
+
+- **`guaranteed: true`** on a rule: once the rule is met, the card is put into the next offer of its kind (Monster, Spell or Trap, or any offer when offers have no kind), whatever the offer's tier group. It takes another unlocked card's place if the offer drew one (so the one-unlocked-card cap still holds), otherwise the last card's. It's owed until it has appeared in an offer made after the rule was met, the same "delivered once offered" rule as synergy follow-ups: a player who passes on it isn't shown it again by force. Not when the player already holds 3 copies.
+- **`differentNames: true`** on an archetype condition (rules and bundle locks): each monster name counts once, as Rainbow Dragon's own summoning condition needs ("7 Crystal Beast cards with different names"). The progress line reads "1 more different Crystal Beast monster unlocks Rainbow Dragon".
+- **Rainbow Dragon** was Undraftable (and an undraftable card can't be unlocked), so it's now Locked, with `archetype: "Crystal Beast"`, `atLeast: 7`, `differentNames`, `guaranteed`, unlocking at its own tier. The March 2008 pool has exactly 7 Crystal Beasts, so it needs every one of them.
+- Both options read as false when missing, round-trip through the files and stored drafts, and are edited in the workshop (a "Guaranteed" box on the rule, "with different names" on the archetype row).
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
@@ -617,3 +626,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-60 Type and mechanic sweep: the last 322 candidates, all left without a rule (22 flagged as needing a Type, Gemini, Spirit, Union or Ritual condition). The pass is complete: 1,208 cards. Theo keeps Tyler the Great Warrior draftable.
 - **2026-12-02:** YGO-61: Review Claude's pass on the card review page (agree / disagree / question with notes, saved to a gitignored file for Claude to read back).
 - **2026-12-02:** YGO-62: kinds of monster (Type, Gemini/Spirit/Union/Fusion..., LV) as an unlock condition; Theo's 60 review verdicts applied.
+- **2026-12-02:** YGO-63: guaranteed unlocks and different-names archetype counts; Rainbow Dragon guaranteed once 7 different Crystal Beasts are held.

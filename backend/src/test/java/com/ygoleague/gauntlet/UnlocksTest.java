@@ -202,4 +202,52 @@ class UnlocksTest {
         var back = mapper.readValue(mapper.writeValueAsString(byMonsters("Roll Out!", 2, "Union", null)), Unlocks.Rule.class);
         assertEquals(byMonsters("Roll Out!", 2, "Union", 1), back);
     }
+
+    // ---- Different names and guaranteed rules (YGO-63) -------------------------------------------
+
+    static final Unlocks.Rule RAINBOW = new Unlocks.Rule("Rainbow Dragon", null, null, null, "Crystal Beast", 7, null, null, true, true);
+
+    @Test
+    void differentNamesCountsEachArchetypeMonsterOnce() {
+        Unlocks.Held held = new Unlocks.Held();
+        for (int i = 0; i < 7; i++) held.add("Crystal Beast Topaz Tiger", true);
+        assertNull(Unlocks.reason(RAINBOW, held), "7 copies of one Crystal Beast aren't 7 different ones");
+        for (String n : List.of("Amber Mammoth", "Amethyst Cat", "Cobalt Eagle", "Emerald Tortoise", "Ruby Carbuncle")) held.add("Crystal Beast " + n, true);
+        assertEquals(6, held.archetypeNames("Crystal Beast"));
+        assertNull(Unlocks.reason(RAINBOW, held));
+        held.add("Crystal Beast Sapphire Pegasus", true);
+        assertEquals("7 different Crystal Beast monsters", Unlocks.reason(RAINBOW, held));
+    }
+
+    @Test
+    void theOptionsAreFalseWhenMissingAndDifferentNamesNeedsAnArchetype() {
+        var plain = byCards("Thousand Knives", 3, "Dark Magician");
+        assertEquals(false, plain.differentNames());
+        assertEquals(false, plain.guaranteed());
+        assertEquals(false, new Unlocks.Rule("A", null, List.of("B"), null, null, null, null, null, true, null).differentNames(),
+                "different names only means something with an archetype");
+    }
+
+    @Test
+    void metFromIsTheFirstPickMadeOnceTheRuleIsMet() {
+        // Before pick p the player holds p - 1 Crystal Beasts with different names.
+        List<String> beasts = List.of("Amber Mammoth", "Amethyst Cat", "Cobalt Eagle", "Emerald Tortoise", "Ruby Carbuncle", "Sapphire Pegasus", "Topaz Tiger");
+        java.util.function.IntFunction<Unlocks.Held> before = p -> {
+            Unlocks.Held h = new Unlocks.Held();
+            beasts.stream().limit(Math.max(0, p - 1)).forEach(n -> h.add("Crystal Beast " + n, true));
+            return h;
+        };
+        assertNull(Unlocks.metFrom(RAINBOW, before, 7), "6 Crystal Beasts before pick 7: not yet");
+        assertEquals(8, Unlocks.metFrom(RAINBOW, before, 8));
+        assertEquals(8, Unlocks.metFrom(RAINBOW, before, 20), "the first such pick, not the latest");
+    }
+
+    @Test
+    void differentNamesAndGuaranteedRoundTripThroughTheFile() {
+        String written = UnlockRules.write("", List.of(RAINBOW), List.of());
+        assertTrue(written.contains("    archetype: \"Crystal Beast\"\n    atLeast: 7\n    differentNames: true\n    guaranteed: true\n"), written);
+        assertEquals(List.of(RAINBOW), UnlockRules.parse(written, "test").rules());
+        var mapper = JsonMapper.builder().build();
+        assertEquals(RAINBOW, mapper.readValue(mapper.writeValueAsString(RAINBOW), Unlocks.Rule.class), "stored drafts keep both options");
+    }
 }

@@ -34,7 +34,12 @@ public final class Unlocks {
      * keeps the card's own rating (only useful for a locked or only-in-bundles card).
      */
     public record Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast,
-                       String monsters, Integer monstersAtLeast) {
+                       String monsters, Integer monstersAtLeast, Boolean differentNames, Boolean guaranteed) {
+        /**
+         * {@code differentNames} (YGO-63): the archetype's monsters must have different names (Rainbow Dragon's 7
+         * Crystal Beasts). {@code guaranteed} (YGO-63): once met, the card comes in the next offer of its kind
+         * whatever its tier group, until it has been offered once. Both false when missing.
+         */
         public Rule {
             card = card == null ? "" : card.strip();
             cards = clean(cards);
@@ -43,11 +48,19 @@ public final class Unlocks {
             atLeast = archetype == null ? null : atLeast == null ? DEFAULT_AT_LEAST : atLeast;
             monsters = monsters == null || monsters.isBlank() ? null : monsters.strip();
             monstersAtLeast = monsters == null ? null : monstersAtLeast == null ? DEFAULT_MONSTERS_AT_LEAST : monstersAtLeast;
+            differentNames = archetype != null && Boolean.TRUE.equals(differentNames);
+            guaranteed = Boolean.TRUE.equals(guaranteed);
         }
 
         /** A rule without a {@code monsters} condition (YGO-54's shape). */
         public Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
-            this(card, tier, cards, bundles, archetype, atLeast, null, null);
+            this(card, tier, cards, bundles, archetype, atLeast, null, null, null, null);
+        }
+
+        /** A rule with a {@code monsters} condition but neither YGO-63 option (YGO-62's shape). */
+        public Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast,
+                    String monsters, Integer monstersAtLeast) {
+            this(card, tier, cards, bundles, archetype, atLeast, monsters, monstersAtLeast, null, null);
         }
 
         public boolean hasCondition() {
@@ -56,7 +69,7 @@ public final class Unlocks {
 
         /** Its conditions, as a bundle's lock has them. */
         public Condition condition() {
-            return new Condition(cards, bundles, archetype, atLeast, monsters, monstersAtLeast);
+            return new Condition(cards, bundles, archetype, atLeast, monsters, monstersAtLeast, differentNames);
         }
 
         /** What's wrong with its shape (names aren't checked here). */
@@ -79,7 +92,8 @@ public final class Unlocks {
      * card's rule has them; so does a bundle that's locked until the deck holds something
      * ({@link GauntletBundles.Family#lockedUntil()}).
      */
-    public record Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast, String monsters, Integer monstersAtLeast) {
+    public record Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast, String monsters, Integer monstersAtLeast,
+                            Boolean differentNames) {
         public Condition {
             cards = clean(cards);
             bundles = clean(bundles);
@@ -87,11 +101,17 @@ public final class Unlocks {
             atLeast = archetype == null ? null : atLeast == null ? DEFAULT_AT_LEAST : atLeast;
             monsters = monsters == null || monsters.isBlank() ? null : monsters.strip();
             monstersAtLeast = monsters == null ? null : monstersAtLeast == null ? DEFAULT_MONSTERS_AT_LEAST : monstersAtLeast;
+            differentNames = archetype != null && Boolean.TRUE.equals(differentNames);
         }
 
         /** Conditions without a {@code monsters} one (YGO-54's shape). */
         public Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
-            this(cards, bundles, archetype, atLeast, null, null);
+            this(cards, bundles, archetype, atLeast, null, null, null);
+        }
+
+        /** Conditions with a {@code monsters} one, archetype monsters counting copies (YGO-62's shape). */
+        public Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast, String monsters, Integer monstersAtLeast) {
+            this(cards, bundles, archetype, atLeast, monsters, monstersAtLeast, null);
         }
 
         public boolean hasAny() {
@@ -235,6 +255,12 @@ public final class Unlocks {
             String needle = archetype.toLowerCase(Locale.ROOT);
             return (int) monsters.stream().filter(n -> n.toLowerCase(Locale.ROOT).contains(needle)).count();
         }
+
+        /** {@link #archetype} with each name counted once (YGO-63): "7 Crystal Beasts with different names". */
+        public int archetypeNames(String archetype) {
+            String needle = archetype.toLowerCase(Locale.ROOT);
+            return (int) monsters.stream().filter(n -> n.toLowerCase(Locale.ROOT).contains(needle)).distinct().count();
+        }
     }
 
     /**
@@ -245,13 +271,23 @@ public final class Unlocks {
         return reason(rule.condition(), held);
     }
 
+    /**
+     * The first pick a guaranteed rule (YGO-63) is owed from: the smallest pick number up to {@code nextPick} whose
+     * offer was made with the rule already met, given {@code heldBefore(p)} (what was held before pick p), or null
+     * when it isn't met yet. The card is owed until it has appeared in an offer from that pick on.
+     */
+    public static Integer metFrom(Rule rule, java.util.function.IntFunction<Held> heldBefore, int nextPick) {
+        for (int p = 1; p <= nextPick; p++) if (reason(rule, heldBefore.apply(p)) != null) return p;
+        return null;
+    }
+
     /** {@link #reason(Rule, Held)} for conditions on their own (a bundle's lock). */
     public static String reason(Condition c, Held held) {
         for (String card : c.cards()) if (held.has(card)) return card;
         for (String b : c.bundles()) if (held.took(b)) return "the " + b + " bundle";
         if (c.archetype() != null) {
-            int n = held.archetype(c.archetype());
-            if (n >= c.atLeast()) return c.atLeast() + " " + c.archetype() + " monsters";
+            int n = c.differentNames() ? held.archetypeNames(c.archetype()) : held.archetype(c.archetype());
+            if (n >= c.atLeast()) return c.atLeast() + (c.differentNames() ? " different " : " ") + c.archetype() + " monsters";
         }
         if (c.monsters() != null && held.monsters(c.monsters()) >= c.monstersAtLeast()) return monstersText(c.monsters(), c.monstersAtLeast());
         return null;

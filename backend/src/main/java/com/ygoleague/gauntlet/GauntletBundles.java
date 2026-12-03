@@ -347,7 +347,8 @@ public class GauntletBundles {
                     l.get("archetype") == null ? null : String.valueOf(l.get("archetype")),
                     l.get("atLeast") instanceof Number n ? n.intValue() : null,
                     l.get("monsters") == null ? null : String.valueOf(l.get("monsters")),
-                    l.get("monstersAtLeast") instanceof Number m ? m.intValue() : null);
+                    l.get("monstersAtLeast") instanceof Number m ? m.intValue() : null,
+                    Boolean.TRUE.equals(l.get("differentNames")));
         }
         return new Family(name, why, exclusive, List.of(new Variant(name, null, strings(b.get("cards")), List.of())), true,
                 Boolean.TRUE.equals(b.get("starter")), b.get("strategy") == null ? null : String.valueOf(b.get("strategy")), lockedUntil);
@@ -590,6 +591,7 @@ public class GauntletBundles {
                 if (l.archetype() != null) {
                     out.append("      archetype: ").append(quote(l.archetype())).append('\n');
                     out.append("      atLeast: ").append(l.atLeast()).append('\n');
+                    if (l.differentNames()) out.append("      differentNames: true\n");
                 }
                 if (l.monsters() != null) {
                     out.append("      monsters: ").append(quote(l.monsters())).append('\n');

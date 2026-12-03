@@ -62,6 +62,8 @@ public class UnlockRules {
             #   archetype: at least `atLeast` (default 2) Main Deck monsters whose name contains it, copies counting
             #   monsters:  at least `monstersAtLeast` (default 1) monsters of a Type ("Dinosaur", Main Deck), a kind
             #              ("Gemini", "Spirit", "Union", "Fusion"..., either deck) or "LV" (a level in the name)
+            # Options: `differentNames: true` counts each archetype monster's name once (7 different Crystal Beasts);
+            # `guaranteed: true` puts the card in the next offer of its kind once the rule is met, until it's been offered.
             # Once met, for that player: a Locked card (rating page, key L) or an "only in bundles" card is
             # offered on its own, at `tier` (or its own rating); any other card moves up to `tier` (never down).
             # At most one unlocked card per offer. `dismissed` lists suggested rules turned down in the workshop.
@@ -133,7 +135,13 @@ public class UnlockRules {
         return new Unlocks.Rule(m.get("card") == null ? null : String.valueOf(m.get("card")), integer(m.get("tier")),
                 strings(m.get("cards")), strings(m.get("bundles")),
                 m.get("archetype") == null ? null : String.valueOf(m.get("archetype")), integer(m.get("atLeast")),
-                m.get("monsters") == null ? null : String.valueOf(m.get("monsters")), integer(m.get("monstersAtLeast")));
+                m.get("monsters") == null ? null : String.valueOf(m.get("monsters")), integer(m.get("monstersAtLeast")),
+                yes(m.get("differentNames")), yes(m.get("guaranteed")));
+    }
+
+    /** A YAML yes/no: true, or "true" / "yes" written as text. */
+    private static Boolean yes(Object v) {
+        return v instanceof Boolean b ? b : v != null && List.of("true", "yes").contains(String.valueOf(v).strip().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static Integer integer(Object v) {
@@ -259,7 +267,8 @@ public class UnlockRules {
             Unlocks.Rule r = sr.rule();
             if (!r.bundles().contains(from)) continue;
             List<String> bundles = r.bundles().stream().map(b -> b.equals(from) ? to : b).toList();
-            save(set, new Unlocks.Rule(r.card(), r.tier(), r.cards(), bundles, r.archetype(), r.atLeast(), r.monsters(), r.monstersAtLeast()), userId);
+            save(set, new Unlocks.Rule(r.card(), r.tier(), r.cards(), bundles, r.archetype(), r.atLeast(), r.monsters(), r.monstersAtLeast(),
+                    r.differentNames(), r.guaranteed()), userId);
         }
     }
 
@@ -333,11 +342,13 @@ public class UnlockRules {
             if (r.archetype() != null) {
                 out.append("    archetype: ").append(quote(r.archetype())).append('\n');
                 out.append("    atLeast: ").append(r.atLeast()).append('\n');
+                if (r.differentNames()) out.append("    differentNames: true\n");
             }
             if (r.monsters() != null) {
                 out.append("    monsters: ").append(quote(r.monsters())).append('\n');
                 out.append("    monstersAtLeast: ").append(r.monstersAtLeast()).append('\n');
             }
+            if (r.guaranteed()) out.append("    guaranteed: true\n");
         }
         out.append('\n').append("dismissed: ").append(list(new ArrayList<>(new TreeSet<>(dismissed)))).append('\n');
         return out.toString();

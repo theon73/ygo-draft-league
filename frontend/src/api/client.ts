@@ -1250,6 +1250,8 @@ export interface UnlockCondition {
   cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
   /** YGO-62: at least `monstersAtLeast` monsters of a Type ("Dinosaur"), a kind ("Gemini", "Fusion") or "LV". Missing before YGO-62. */
   monsters?: string | null; monstersAtLeast?: number | null;
+  /** YGO-63: the archetype's monsters must have different names. Missing before YGO-63. */
+  differentNames?: boolean;
 }
 
 export interface WorkshopBundle {
@@ -1309,6 +1311,8 @@ export interface UnlockRule {
   card: string; tier: number | null; cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
   /** YGO-62: see {@link UnlockCondition}. */
   monsters?: string | null; monstersAtLeast?: number | null;
+  /** YGO-63: see {@link UnlockCondition}; `guaranteed`: once met, the card comes in the next offer of its kind. */
+  differentNames?: boolean; guaranteed?: boolean;
 }
 
 export interface WorkshopRule {

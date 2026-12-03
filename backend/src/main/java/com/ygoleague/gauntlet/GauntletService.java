@@ -514,7 +514,8 @@ public class GauntletService {
         GauntletSettings.TierMix mix = g.settings.tierMix();
         Integer group = mix == null ? null : OfferGenerator.chooseGroup(me.seed, pickNumber, mix.weights(),
                 OfferGenerator.premiumDue(mix.premiumEvery(), mix.premiumTimes(), steps, pickNumber));
-        Unlocks.Held held = held(heldRows(me.id), Integer.MAX_VALUE);
+        List<HeldRow> heldRows = heldRows(me.id);
+        Unlocks.Held held = held(heldRows, Integer.MAX_VALUE);
         GauntletBundles.Resolved bundle = g.settings.bundles()
                 ? chooseBundle(g, me, pickNumber, remaining, limits, picked, group, extraDeck.size(), held) : null;
         List<Long> pool = mainDeckPool(g.format.tcgCutoff(), kind);
@@ -525,7 +526,8 @@ public class GauntletService {
         // Locked cards (YGO-54) don't come on their own until their unlock rule is met.
         exclusive.addAll(lockedIds());
         // A met rule lets a locked or only-in-bundles card in, or moves a card up a tier, for this player only.
-        Map<Long, Unlocked> unlocked = unlocked(ruleCards(g), held);
+        List<RuleCard> ruleCards = ruleCards(g);
+        Map<Long, Unlocked> unlocked = unlocked(ruleCards, held);
         exclusive.removeAll(unlocked.keySet());
         // Cards marked undraftable on the rating page (YGO-51) never come at all (no rule unlocks them).
         exclusive.addAll(undraftableIds());
@@ -549,6 +551,9 @@ public class GauntletService {
         };
         // At most one unlocked card per offer (Theo, 2026-11-30).
         List<Long> cards = OfferGenerator.capUnlocked(draw, pool, unlocked.keySet());
+        // A guaranteed rule (YGO-63): once met, its card comes in the next offer of its kind until it's been offered.
+        Long guaranteed = guaranteedOwed(me.id, ruleCards, heldRows, pool, picked, pickNumber);
+        if (guaranteed != null) cards = OfferGenerator.withGuaranteed(cards, guaranteed, unlocked.keySet(), size);
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
         jdbc.sql("""
                         insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids)
@@ -717,6 +722,33 @@ public class GauntletService {
                 .query((rs, n) -> Map.entry(rs.getLong(1), CardKind.ofFrame(rs.getString(2)))).list()
                 .forEach(e -> out.put(e.getKey(), e.getValue()));
         return out;
+    }
+
+    /**
+     * The card a guaranteed rule (YGO-63) owes this offer, or null: its rule is met, it's in this offer's pool (so of
+     * this offer's kind, released, not undraftable), the player can take another copy, and it hasn't appeared in any
+     * offer since the rule was met (taking a bundle instead still counts as offered). The first such rule wins.
+     */
+    private Long guaranteedOwed(long playerId, List<RuleCard> rules, List<HeldRow> heldRows, List<Long> pool, Map<Long, Integer> picked,
+                                int pickNumber) {
+        List<RuleCard> candidates = rules.stream().filter(rc -> rc.rule().guaranteed()).toList();
+        if (candidates.isEmpty()) return null;
+        Set<Long> inPool = new java.util.HashSet<>(pool);
+        List<SynergyIndex.PastOffer> offers = null;
+        for (RuleCard rc : candidates) {
+            if (!inPool.contains(rc.cardId()) || picked.getOrDefault(rc.cardId(), 0) >= DEFAULT_MAX_COPIES) continue;
+            Integer from = Unlocks.metFrom(rc.rule(), p -> held(heldRows, p), pickNumber);
+            if (from == null) continue;
+            if (offers == null) {
+                offers = jdbc.sql("select pick_number, card_ids from gauntlet_offer where player_id = :p")
+                        .param("p", playerId)
+                        .query((rs, n) -> new SynergyIndex.PastOffer(rs.getInt(1), longs(rs.getArray(2)), null))
+                        .list();
+            }
+            boolean offered = offers.stream().anyMatch(o -> o.pickNumber() >= from && o.offered().contains(rc.cardId()));
+            if (!offered) return rc.cardId();
+        }
+        return null;
     }
 
     /** The player's picks so far, in order (chosen offers only). */
@@ -888,16 +920,19 @@ public class GauntletService {
         for (GauntletBundles.Resolved b : lockedBundles) {
             Unlocks.Condition c = b.lockedUntil();
             if (c.archetype() == null || held.took(b.name()) || Unlocks.reason(c, held) != null) continue;
-            int have = held.archetype(c.archetype());
-            if (have >= 1) waiting.computeIfAbsent(List.of(c.archetype(), have, c.atLeast()), k -> new ArrayList<>()).add("the " + b.name() + " bundle");
+            int have = c.differentNames() ? held.archetypeNames(c.archetype()) : held.archetype(c.archetype());
+            String label = c.differentNames() ? "different " + c.archetype() : c.archetype();
+            if (have >= 1) waiting.computeIfAbsent(List.of(label, have, c.atLeast()), k -> new ArrayList<>()).add("the " + b.name() + " bundle");
         }
         for (RuleCard rc : rules) {
             Unlocks.Rule r = rc.rule();
             if (r.archetype() == null || now.containsKey(rc.cardId())) continue;
             if (Unlocks.effect(rc.start(), rc.rating(), r.tier()) == null) continue;
-            int have = held.archetype(r.archetype());
+            // Different names (YGO-63): "1 more different Crystal Beast monster unlocks Rainbow Dragon".
+            int have = r.differentNames() ? held.archetypeNames(r.archetype()) : held.archetype(r.archetype());
             if (have < 1) continue;
-            waiting.computeIfAbsent(List.of(r.archetype(), have, r.atLeast()), k -> new ArrayList<>()).add(rc.name());
+            String label = r.differentNames() ? "different " + r.archetype() : r.archetype();
+            waiting.computeIfAbsent(List.of(label, have, r.atLeast()), k -> new ArrayList<>()).add(rc.name());
         }
         return waiting.entrySet().stream()
                 .map(e -> new LockProgress((String) e.getKey().get(0), (int) e.getKey().get(1), (int) e.getKey().get(2),
