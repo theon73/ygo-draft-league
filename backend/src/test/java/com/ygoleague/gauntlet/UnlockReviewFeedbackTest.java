@@ -81,6 +81,15 @@ class UnlockReviewFeedbackTest {
     }
 
     @Test
+    void theDefaultRelativeSettingReadsTheRealReviewFile() {
+        // application.yml's default, as Spring hands it over: a string relative to backend/ (where tests run).
+        var real = new UnlockReviewFeedback("../docs/unlock-review.csv", dir.resolve("feedback").toString());
+        var rows = real.pass("tcg-2008-03").rows();
+        assertTrue(rows.size() > 1000, "every decision of the YGO-60 pass");
+        assertTrue(rows.stream().allMatch(r -> UnlockReviewFeedback.VERDICTS.size() == 3 && !r.card().isEmpty() && !r.confidence().isEmpty()));
+    }
+
+    @Test
     void noReviewFileIsA404() throws Exception {
         Files.delete(review);
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class, () -> feedback.pass("tcg-2008-03")).getStatusCode());

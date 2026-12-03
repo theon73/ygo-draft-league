@@ -55,10 +55,15 @@ public class UnlockReviewFeedback {
     private final Clock clock;
     private final ObjectMapper json = JsonMapper.builder().enable(SerializationFeature.INDENT_OUTPUT).build();
 
+    /**
+     * Strings, not {@code Path}s: Spring's {@code Path} conversion resolves a relative value against the servlet
+     * context under Tomcat, which rejects {@code ../docs/...}. These are plain files relative to the working
+     * directory ({@code backend/}).
+     */
     @Autowired
-    public UnlockReviewFeedback(@Value("${app.gauntlet.unlock-review-file}") Path reviewFile,
-                                @Value("${app.gauntlet.review-feedback-dir}") Path feedbackDir) {
-        this(reviewFile, feedbackDir, Clock.systemUTC());
+    public UnlockReviewFeedback(@Value("${app.gauntlet.unlock-review-file}") String reviewFile,
+                                @Value("${app.gauntlet.review-feedback-dir}") String feedbackDir) {
+        this(Path.of(reviewFile), Path.of(feedbackDir), Clock.systemUTC());
     }
 
     UnlockReviewFeedback(Path reviewFile, Path feedbackDir, Clock clock) {
