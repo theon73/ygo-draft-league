@@ -65,24 +65,8 @@ unlocks:
     cards: ["Allure Queen LV3", "Allure Queen LV7"]
   - card: "Allure Queen LV7"
     cards: ["Allure Queen LV5"]
-  - card: "Amazoness Archer"
-    tier: 3
-    archetype: "Amazoness"
-    atLeast: 2
   - card: "Amazoness Archers"
     tier: 2
-    archetype: "Amazoness"
-    atLeast: 2
-  - card: "Amazoness Blowpiper"
-    tier: 3
-    archetype: "Amazoness"
-    atLeast: 2
-  - card: "Amazoness Chain Master"
-    tier: 3
-    archetype: "Amazoness"
-    atLeast: 2
-  - card: "Amazoness Fighter"
-    tier: 3
     archetype: "Amazoness"
     atLeast: 2
   - card: "Amazoness Paladin"
@@ -90,10 +74,6 @@ unlocks:
     archetype: "Amazoness"
     atLeast: 2
   - card: "Amazoness Spellcaster"
-    tier: 3
-    archetype: "Amazoness"
-    atLeast: 2
-  - card: "Amazoness Swords Woman"
     tier: 3
     archetype: "Amazoness"
     atLeast: 2
@@ -110,26 +90,71 @@ unlocks:
     cards: ["Ancient Gear Castle"]
     archetype: "Ancient Gear"
     atLeast: 2
-  - card: "Ancient Gear Cannon"
+  - card: "Ancient Gear Drill"
     tier: 2
     archetype: "Ancient Gear"
     atLeast: 2
-  - card: "Ancient Gear Engineer"
+  - card: "Ancient Gear Explosive"
+    tier: 1
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Factory"
     tier: 2
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Fist"
+    tier: 1
     archetype: "Ancient Gear"
     atLeast: 2
   - card: "Ancient Gear Gadjiltron Chimera"
     tier: 3
     cards: ["Green Gadget", "Red Gadget", "Yellow Gadget"]
+  - card: "Ancient Gear Tank"
+    tier: 2
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Workshop"
+    tier: 2
     archetype: "Ancient Gear"
     atLeast: 2
   - card: "Brainwashing Beam"
     tier: 3
     archetype: "Alien"
     atLeast: 2
+  - card: "Bubble Blaster"
+    tier: 1
+    cards: ["Elemental HERO Bubbleman"]
+  - card: "Bubble Illusion"
+    tier: 1
+    cards: ["Elemental HERO Bubbleman"]
+  - card: "Bubble Shuffle"
+    tier: 1
+    cards: ["Elemental HERO Bubbleman"]
+  - card: "Burst Return"
+    tier: 1
+    cards: ["Elemental HERO Burstinatrix"]
   - card: "Cell Explosion Virus"
     tier: 3
     archetype: "Alien"
+    atLeast: 2
+  - card: "Charm of Shabti"
+    tier: 1
+    archetype: "Gravekeeper's"
+    atLeast: 2
+  - card: "Clay Charge"
+    tier: 1
+    cards: ["Elemental HERO Clayman"]
+  - card: "Colosseum - Cage of the Gladiator Beasts"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Common Soul"
+    tier: 1
+    archetype: "Neo-Spacian"
+    atLeast: 2
+  - card: "Convert Contact"
+    tier: 2
+    archetype: "Neo-Spacian"
     atLeast: 2
   - card: "Corruption Cell \"A\""
     tier: 2
@@ -143,28 +168,228 @@ unlocks:
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Cyclone Blade"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "D - Chain"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "D - Counter"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "D - Shield"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "D - Spirit"
+    tier: 1
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "D - Time"
+    tier: 1
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Dark City"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Dark Eradicator Warlock"
+    tier: 2
+    cards: ["Dark Magician"]
+  - card: "Dark Magic Attack"
+    tier: 3
+    cards: ["Dark Magician"]
+  - card: "Dark Magic Curtain"
+    tier: 3
+    cards: ["Dark Magician"]
+  - card: "Defensive Tactics"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Destiny Draw"
+    tier: 3
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Destiny HERO - Blade Master"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Destiny HERO - Dogma"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Destiny Mirage"
+    tier: 1
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Destiny Signal"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
   - card: "Detonator Circle \"A\""
     tier: 2
     archetype: "Alien"
+    atLeast: 2
+  - card: "Disarm"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Double Tag Team"
+    tier: 2
+    archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Dramatic Rescue"
     tier: 2
     archetype: "Amazoness"
     atLeast: 2
+  - card: "E - Emergency Call"
+    tier: 3
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Edge Hammer"
+    tier: 2
+    cards: ["Elemental HERO Bladedge"]
+  - card: "Elemental HERO Captain Gold"
+    tier: 2
+    cards: ["Skyscraper"]
+  - card: "Elemental Recharge"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Fake Hero"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Feather Shot"
+    tier: 1
+    cards: ["Elemental HERO Avian"]
+  - card: "Feather Wind"
+    tier: 1
+    cards: ["Elemental HERO Avian"]
+  - card: "Fifth Hope"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
   - card: "Flying Saucer Muusik'i"
     tier: 2
     archetype: "Alien"
+    atLeast: 2
+  - card: "Gladiator Beast Bestiari"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Darius"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Murmillo"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Secutor"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast's Battle Archfiend Shield"
+    tier: 1
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast's Battle Gladius"
+    tier: 1
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast's Battle Halberd"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast's Battle Manica"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast's Respite"
+    tier: 1
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Proving Ground"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator's Return"
+    tier: 1
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gravekeeper's Assailant"
+    tier: 3
+    cards: ["Necrovalley", "Gravekeeper's Commandant"]
+  - card: "Gravekeeper's Chief"
+    tier: 2
+    archetype: "Gravekeeper's"
+    atLeast: 2
+  - card: "Gravekeeper's Commandant"
+    tier: 3
+    cards: ["Necrovalley"]
+  - card: "Gravekeeper's Spear Soldier"
+    tier: 3
+    cards: ["Necrovalley", "Gravekeeper's Commandant"]
+  - card: "Gravekeeper's Spy"
+    tier: 3
+    cards: ["Necrovalley", "Gravekeeper's Commandant"]
+  - card: "Hero Barrier"
+    tier: 2
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Hero Counterattack"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Hero Heart"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Hero Signal"
+    tier: 2
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Hero Spirit"
+    tier: 1
+    archetype: "Elemental HERO"
     atLeast: 2
   - card: "Interdimensional Warp"
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Kid Guard"
+    tier: 1
+    cards: ["Hero Kid"]
   - card: "Koitsu"
     tier: 2
     cards: ["Aitsu"]
+  - card: "Magic Formula"
+    tier: 2
+    cards: ["Dark Magician", "Dark Magician Girl"]
   - card: "Mass Hypnosis"
     tier: 2
     archetype: "Alien"
+    atLeast: 2
+  - card: "Miracle Kids"
+    tier: 1
+    cards: ["Hero Kid"]
+  - card: "Mirror Gate"
+    tier: 2
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Neo Space"
+    tier: 1
+    cards: ["Elemental HERO Neos", "Elemental HERO Neos Alius"]
+  - card: "Neos Force"
+    tier: 2
+    cards: ["Elemental HERO Neos", "Elemental HERO Neos Alius"]
+  - card: "O - Oversoul"
+    tier: 2
+    archetype: "Elemental HERO"
     atLeast: 2
   - card: "Orbital Bombardment"
     tier: 2
@@ -174,16 +399,60 @@ unlocks:
     tier: 3
     archetype: "Alien"
     atLeast: 2
+  - card: "Over Destiny"
+    tier: 2
+    archetype: "Destiny HERO"
+    atLeast: 2
+  - card: "Parry"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
   - card: "Queen's Bodyguard"
     tier: 3
     archetype: "Allure Queen"
     atLeast: 2
+  - card: "R - Righteous Justice"
+    tier: 2
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Rite of Spirit"
+    tier: 2
+    archetype: "Gravekeeper's"
+    atLeast: 2
+  - card: "Royal Tribute"
+    tier: 3
+    cards: ["Necrovalley"]
+  - card: "Skyscraper"
+    tier: 2
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Skyscraper 2 - Hero City"
+    tier: 1
+    archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Spark Blaster"
+    tier: 2
+    cards: ["Elemental HERO Sparkman"]
+  - card: "Test Ape"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Test Tiger"
+    tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Thousand Knives"
+    tier: 3
+    cards: ["Dark Magician"]
   - card: "V-Tiger Jet"
     tier: 3
     cards: ["W-Wing Catapult"]
   - card: "W-Wing Catapult"
     tier: 3
     cards: ["V-Tiger Jet"]
+  - card: "X-Head Cannon"
+    tier: 4
+    bundles: ["XYZ-Full Suite"]
   - card: "Y-Dragon Head"
     tier: 3
     cards: ["X-Head Cannon", "Z-Metal Tank"]

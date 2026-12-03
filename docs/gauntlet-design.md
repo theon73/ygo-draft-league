@@ -12,9 +12,10 @@ Status (2026-11-29): Gauntlet v1 is committed as YGO-43, with card synergy as an
 4. [Card synergy](#card-synergy)
 5. [Prior art: Hearthstone Arena](#prior-art-hearthstone-arena)
 6. [Packages and ratings (proposal)](#packages-and-ratings-proposal-2026-11-29)
-7. [Metrics and rating (goal)](#metrics-and-rating-goal-not-scheduled-theo-2026-11-30)
-8. [Open questions](#open-questions)
-9. [Log](#log)
+7. [Unlock rule criteria (YGO-60)](#unlock-rule-criteria-ygo-60-draft-for-theos-review-2026-12-02)
+8. [Metrics and rating (goal)](#metrics-and-rating-goal-not-scheduled-theo-2026-11-30)
+9. [Open questions](#open-questions)
+10. [Log](#log)
 
 ## The mode
 
@@ -446,6 +447,84 @@ Theo: walk the whole pool once, like the rating page, and get every card address
 - **Guide (Theo, 2026-12-01):** the Card ratings home page has "How to rate a pool" on the left (which tool for what, the order of work, things to keep in mind), the sets on the right.
 - **Offer odds panel** on the card rating page: per kind and tier, how many cards can come loose and one card's chance per offer of its kind and per 40-card draft, under the default power tiers; it updates as you rate. Approximate (`offerOdds.ts`): ignores bundles, the opening package, synergy weighting and unlocked cards. On the March 2008 ratings it shows tier 4 as the outlier (5 Elite monsters at about 73% a draft each; 1 Elite trap at 81%) and every tier above 3 as more frequent per card than tier 3.
 
+## Unlock rule criteria (YGO-60, draft for Theo's review, 2026-12-02)
+
+Theo asked Claude to write unlock rules and locks for the whole March 2008 pool, for consistency, flagging judgment calls for a closer review. These are the criteria the pass follows. Theo corrects them before they're applied at scale.
+
+### Why rules matter: what synergy can't do
+
+- **An offer picks its tier group first** (Balanced 5 / 45 / 40 / 10), then draws inside it. Synergy (archetype ×3, named follow-ups) only weights cards **inside the group already drawn**, and top offers ignore it. It never moves a card between groups.
+- **So a tier 1 card is almost invisible**, synergy or not. Filler is 5% of offers and holds 574 monsters. A tier 1 archetype monster with ×3 comes up in roughly 1 draft in 60; at tier 2 with ×3, roughly 1 in 10. **A raise rule is the only way to move a card into a busier group for the players who can use it.**
+- **At most one unlocked card per offer.** A rule on a card that doesn't need one competes with the ones that do: an unlocked Amazoness Fighter can push an unlocked Amazoness Tiger out of the same offer.
+- **Locking** takes a card out of everyone else's offers. For a tier 1 card that changes little (filler is 5%), but it keeps the filler pool honest, matters under mixes that give filler more weight, and makes the card's rating mean its worth in a deck that can use it.
+
+### The test, per card, in order
+
+1. **Undraftable, an Extra Deck card or not in the pool:** skip (rules can't apply).
+2. **Dead without its partners → Lock + rule.** The text needs a named card, an archetype's monster, or a mechanic only an archetype supplies ("Select 1 'Alien' monster", "Equip only to …", "If you control 'Dark Magician'", cards that use A-Counters), so in a deck without them it's a blank. The rule names the tier it unlocks to, always explicitly (see Tiers).
+3. **Gets better itself, by at least a tier → raise rule.** The question: *in a deck that meets the condition, would I take this over a typical card of the next tier up?* Examples: Amazoness Tiger (+400 per Amazoness), Koitsu with Aitsu, union pairs.
+4. **Otherwise → no rule; synergy handles it.** This includes:
+   - archetype members whose effect has nothing to do with the archetype (Amazoness Fighter, Blowpiper);
+   - cards that make **other** cards better rather than themselves (tribute fodder, cards that count towards a condition, counter placers whose own effect doesn't grow);
+   - broad Type / Attribute support that's playable alone.
+
+### Special cases
+
+- **Enablers vs payoffs.** An enabler (a monster that counts towards "2 Gladiator Beasts", a counter placer) gets a rule only if its own effect also improves; the payoffs it turns on carry the rules.
+- **Searchers.** If the search is most of the card's value and the body is weak, treat it as support (tests 2–3, condition on the targets). If the body stands on its own, no rule (Elemental HERO Stratos is already rated high).
+- **Sets and pieces** (rituals, Exodia, union fusions, LV chains) belong in bundles first; a rule only adds loose copies once the set is held. Because a `cards` condition is "any one of", a card that needs **a whole set** uses a `bundles` condition (X-Head Cannon → the XYZ-Full Suite bundle), not a card list.
+- **Only-in-bundles cards** get a rule only when loose extra copies are worth having once the bundle is taken (Allure Queen LV5 / LV7).
+- **Locked with no rule** (found in the checkpoint batch): a card dead without something a player can't draft loose (an Extra Deck fusion; Extra Deck cards only come in bundles), or without two things at once (Neo Bubbleman needs Bubbleman *and* Metamorphosis). It never comes loose; a bundle can still offer it, and the review file suggests one.
+- **Locked cards in bundles** still come in their bundles. Starter bundles holding locked support are fine (Ancient Gear Workshop in the Ancient Gears starter).
+- **Rules that reach tier 4+** put the card in top offers, where synergy doesn't apply and per-card weights do. Only for cards that genuinely become Elite, and always flagged.
+
+### Conditions: the narrowest one that captures the dependency
+
+- **The text names a card →** `cards`, listing every card that satisfies the text (aliases included: Proto-Cyber Dragon counts as "Cyber Dragon").
+- **The text says "'X' monster(s)" →** `archetype` with the default `atLeast: 2` (Theo's default, so a player is pivoting, not dabbling). Anything else is flagged.
+- **The card needs a set →** `bundles`.
+- **Archetype names match by substring, ignoring case**, on Main Deck monster names. Check every needle against the pool:
+  - **Too broad:** "Cyber" also matches Cyber Jar, Cyber-Stein and the Cyberdarks (use "Cyber Dragon"); "HERO" matches Elemental and Destiny HEROes (use the one the text means); "Dark Magician" also matches Dark Magician Girl, Toon Dark Magician Girl and Skilled Dark Magician (when the text means the card named "Dark Magician", use `cards`); "Roid" catches Dark Jeroid; "Mask" is meaningless.
+  - **Too narrow:** Exodia's limbs don't contain "Exodia" (use "Forbidden One"); Cosmic Horror Gangi'el and Flying Saucer Muusik'i don't count as Aliens.
+  - A needle that only lets in a stray card or two, which doesn't matter in practice, is accepted with a note; otherwise use `cards`.
+- **Type / Attribute support:** there's no Type condition yet. Playable alone → no rule (synergy's Type weighting covers it). Dead alone → a `cards` list of the main enablers if that's at most about 10 cards, otherwise no rule, flagged "needs a Type condition" (evidence for building that).
+
+### Tiers
+
+- **CSV tiers aren't touched.** The pass changes only the `locked` column and the unlock rules.
+- **A locked card's rule always names its tier.** Its CSV tier was mostly rated stand-alone (usually 1), not as its worth in a deck that can use it. The unlocked tier is a judgment call, so it's flagged. (The six Ancient Gear spells locked earlier in YGO-60 unlock at their own tier; the pass revisits them.)
+- **A raise is a judgment call** and is flagged unless it follows directly from the card (a stat that grows with the archetype).
+
+### What the pass respects
+
+- **Cards Theo marked Done** on the card review page are his decisions: left as they are; anything that looks off is listed for him instead.
+- **His existing rules** are checked against these criteria; any change is listed, not made silently.
+- **Workshop drafts in the DB** override the files, so the pass checks for them first.
+- **Bundles and bundle locks** are Theo's to make. The pass only suggests them, in `docs/bundle-ideas.yaml` (the bundles file's format, not loaded by the app), built up as it goes.
+
+### The review file
+
+`docs/unlock-review.csv`, committed with the changes: one row per card the pass considered, whether it changed it or deliberately left it alone. Columns:
+
+| Column | Meaning |
+|---|---|
+| `card`, `kind`, `tier` | The card and its CSV tier |
+| `group` | Its card review group (`ReviewOrder`), so the file follows the review page |
+| `action` | `lock`, `raise`, `none`, `change` (an existing rule edited) or `remove` |
+| `rule` | The rule as written (condition → tier) |
+| `confidence` | `sure` (decided by the card's text), `judgment` (a tier, or whether a raise is worth it), `unsure` (Claude doesn't know the card's play well, or the rule format can't express it) |
+| `reason` | One line |
+| `bundle_idea` | The bundle idea behind the card, by its name in `docs/bundle-ideas.yaml` |
+
+**In scope:** the workshop's suggestion queue (cards whose text names an archetype or another card), every monster of an archetype that gets rules, and the existing rules.
+
+### Order of work
+
+1. These criteria (Theo reviews them).
+2. A checkpoint batch: Gladiator Beast, Dark Magician, the HEROes (Elemental, Destiny, Neo-Spacian), Gravekeeper's. Theo reviews it.
+3. The rest, by card review group, on one branch, as file diffs.
+4. Afterwards, measure how often the one-unlocked-card-per-offer cap binds for the biggest archetypes.
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
@@ -500,3 +579,5 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-11-30:** Theo dropped families from the workshop: bundles stand alone, a card's page lists every bundle it's in. Saved grouped bundles split, keeping names and tiers. Draft: each bundle once per deck; copies past the limit are left out of an offered bundle.
 - **2026-11-30:** The workshop is cards only (no bundle list); opening packages became starter bundles (exactly 5 cards, a strategy, their own tier) in the bundles file, edited on the same card pages.
 - **2026-11-30:** "Only in bundles" made a card-wide flag; fusions always only in bundles; an Undraftable card flag (key U) that keeps a card out of the Gauntlet entirely, not allowed on cards in bundles.
+- **2026-12-02:** YGO-60: Theo had Claude do a first unlock pass (Alien and Amazoness support locked, rules dropped from Amazoness and Ancient Gear monsters whose effects ignore the archetype, Ancient Gear spells locked) and asked for a pass over the whole pool. Criteria drafted for his review ("Unlock rule criteria").
+- **2026-12-02:** Theo approved the checkpoint batch (Gladiator Beast, Dark Magician, HEROes, Neo-Spacians, Gravekeeper's): 163 cards, 86 locked, 11 raised; locked-with-no-rule added to the criteria for cards that need an Extra Deck fusion or two cards at once. Get Your Game On! made Undraftable. Bundle ideas go in `docs/bundle-ideas.yaml` (12 so far: HERO fusions, Neos contact fusions, H-E-R-O).

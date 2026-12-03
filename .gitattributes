@@ -1,0 +1,2 @@
+# Gauntlet data files are compared byte for byte with their exports (LF), so keep them LF on every OS.
+backend/src/main/resources/gauntlet/** text eol=lf
