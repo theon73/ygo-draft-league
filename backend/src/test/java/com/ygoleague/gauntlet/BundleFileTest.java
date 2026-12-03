@@ -118,4 +118,33 @@ class BundleFileTest {
         assertEquals(List.of(), bundle(false, cards(7, 2)).problems(), "the file on its own can't tell the 2 fusions apart");
         assertEquals(List.of("It has more than 22 cards"), bundle(false, cards(23, 0)).problems());
     }
+
+    @Test
+    void replacingAnEntrySplitByACommentLeavesNothingBehind() {
+        // The Toons starter's exclusive list sat after a section heading; replacing the starter left that list
+        // behind, attached to the new starter as a second exclusive key (YGO-67).
+        String text = """
+                bundles:
+                  - name: "Toons"
+                    cards:
+                      - "Toon World"
+                      - "Toon Gemini Elf"
+
+                  # ---- Named support ----
+                    exclusive:
+                      - "Toon Gemini Elf"
+
+                  - name: "Next"
+                    cards: ["A", "B"]
+                """;
+        var edited = new GauntletBundles.Family("Toons", "", List.of("Toon Goblin Attack Force"),
+                List.of(new GauntletBundles.Variant("Toons", null, List.of("Toon World", "Toon Goblin Attack Force"), List.of())), true);
+        String out = GauntletBundles.rewrite(text, Map.of("Toons", edited));
+        assertFalse(out.contains("- \"Toon Gemini Elf\""), out);
+        assertEquals(1, out.split("exclusive:", -1).length - 1, "one exclusive list: " + out);
+        assertTrue(out.contains("# ---- Named support ----"), "the heading is kept");
+        assertTrue(out.contains("- name: \"Next\""));
+        var parsed = GauntletBundles.parseFamilies(out, "test");
+        assertEquals(List.of("Toons", "Next"), parsed.stream().map(GauntletBundles.Family::name).toList(), "both still parse: " + out);
+    }
 }

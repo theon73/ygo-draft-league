@@ -563,7 +563,15 @@ public class GauntletBundles {
                 continue;
             }
             int end = i + 1;
-            while (end < lines.size() && lines.get(end).startsWith("    ")) end++;
+            while (true) {
+                while (end < lines.size() && lines.get(end).startsWith("    ")) end++;
+                // A comment (or blank) line followed by more of this entry's keys is inside the entry: without this,
+                // replacing the entry left the keys after the comment behind, attached to it as duplicates (YGO-67).
+                int next = end;
+                while (next < lines.size() && (lines.get(next).isBlank() || lines.get(next).stripLeading().startsWith("#"))) next++;
+                if (next > end && next < lines.size() && lines.get(next).startsWith("    ")) end = next;
+                else break;
+            }
             List<String> block = lines.subList(i, end);
             Family f = family(blockItem(block));
             String name = f == null ? null : f.name();
@@ -571,6 +579,8 @@ public class GauntletBundles {
                 written.add(name);
                 Family edit = edits.get(name);
                 if (edit != null) out.append(yaml(edit));
+                // Comments that were inside the entry (a section heading) are kept, after it.
+                block.stream().filter(l -> l.stripLeading().startsWith("#")).forEach(l -> out.append(l).append('\n'));
             } else {
                 block.forEach(l -> out.append(l).append('\n'));
             }

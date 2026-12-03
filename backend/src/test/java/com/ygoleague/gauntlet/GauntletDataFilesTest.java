@@ -70,7 +70,7 @@ class GauntletDataFilesTest {
                 assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && main <= GauntletBundles.MAX_CARDS, b.name());
                 assertTrue(b.cards().containsAll(b.exclusive()), b.name());
                 // A mid-draft bundle's why is optional, as in the workshop (the offer leaves the line out); starters need one.
-                if (b.starter()) assertTrue(!b.why().isBlank(), b.name() + " says why");
+                // A why is optional for starters too, as in the workshop (the opening then shows no line).
             }
         }
     }
@@ -99,16 +99,16 @@ class GauntletDataFilesTest {
     }
 
     @Test
-    void everyStarterBundleHasAStrategyAWhyAndFiveCards() throws IOException {
+    void everyStarterBundleHasAStrategyAndFiveMainDeckCards() throws IOException {
         // The opening packages (YGO-44), moved into the bundles file as starter bundles in YGO-51.
         List<GauntletBundles.Family> starters = GauntletBundles.parseFamilies(read("gauntlet/bundles/tcg-2008-03.yaml"), "tcg-2008-03")
                 .stream().filter(GauntletBundles.Family::starter).toList();
-        assertEquals(31, starters.size(), "every package moved, none skipped as malformed");
+        long inFile = read("gauntlet/bundles/tcg-2008-03.yaml").lines().filter(l -> l.strip().equals("starter: true")).count();
+        assertEquals(inFile, starters.size(), "every starter in the file parses, none skipped as malformed");
         java.util.Set<String> extra = extraDeck();
         for (GauntletBundles.Family f : starters) {
             assertTrue(f.single(), f.name());
             assertTrue(f.strategy() != null && !f.strategy().isBlank(), f.name() + " needs a strategy");
-            assertTrue(!f.why().isBlank(), f.name() + " needs a why");
             assertEquals(GauntletBundles.STARTER_CARDS, f.variants().getFirst().cards().stream().filter(c -> !extra.contains(c)).count(),
                     f.name() + " has 5 Main Deck cards (Extra Deck cards are extras, YGO-65)");
         }
