@@ -6,6 +6,7 @@ import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
+import { DEFAULT_LIST_DATE, newGauntletName, PURE_RANDOM_PRESET, STANDARD_PRESET } from "./presets";
 import { rulesSentence } from "./settingsSummary";
 
 /** About 55% monsters, 25% spells, the rest traps (the backend's GauntletSettings.Proportions.defaultFor). */
@@ -24,8 +25,6 @@ function relative(w: number, base: number) {
   return `${named[key] ?? (Math.round(r * 100) / 100)}×`;
 }
 
-/** The card pool new Gauntlets start on: the MVP's, cards to March 1, 2008 (the March 2008 list's date). */
-const DEFAULT_LIST_DATE = "2008-03-01";
 
 // Power-tier offers (YGO-49): presets for how often each tier group fills an offer. The "top" group (tiers 4-6)
 // is `premium` in the settings JSON; it's shown as Top so it isn't confused with tier 5, Premium (YGO-53). "Whole pool" sends no
@@ -67,9 +66,6 @@ const STANDARD_STARTER_ODDS: StarterOdds = { tier1: 5, tier2: 25, tier3: 40, tie
 const MIN_DECK = 40;
 const MAX_DECK = 60;
 
-// Built-in preset ids (the backend's GauntletPresets).
-const STANDARD_PRESET = "standard";
-const PURE_RANDOM_PRESET = "pure-random";
 
 // Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
 // presets, but there's no ban list since YGO-53) and the settings Theo chose: deck size, balanced
@@ -230,7 +226,7 @@ export default function NewGauntletPage() {
   }, [presets]);   // eslint-disable-line react-hooks/exhaustive-deps
   // A name to start from: "Theo - 4821". Typing replaces it.
   useEffect(() => {
-    if (!nameTouched && session?.user && name === "") setName(`${session.user.displayName} - ${1000 + Math.floor(Math.random() * 9000)}`);
+    if (!nameTouched && session?.user && name === "") setName(newGauntletName(session.user.displayName));
   }, [session?.user]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const savePreset = async () => {

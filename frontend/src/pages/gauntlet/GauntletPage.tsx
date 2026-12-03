@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  apiPatch,
   ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletLockProgress, type GauntletOffer,
   type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
@@ -46,6 +47,7 @@ export default function GauntletPage() {
   const [offerError, setOfferError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);   // a player id; null: your own deck
+  const [renaming, setRenaming] = useState<string | null>(null);   // the name being typed (YGO-75); null: not renaming
   const [deckVersion, setDeckVersion] = useState(0);
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -176,6 +178,18 @@ export default function GauntletPage() {
     }
   };
 
+  const rename = async () => {
+    const name = (renaming ?? "").trim();
+    if (!name || name === g.name) { setRenaming(null); return; }
+    try {
+      await apiPatch(`/gauntlets/${id}`, { name });
+      setRenaming(null);
+      view.reload();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+
   const deleteGauntlet = useDeleteGauntlet();
   const remove = async () => {
     if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length })) navigate("/gauntlets");
@@ -185,9 +199,17 @@ export default function GauntletPage() {
     <section className="gauntlet">
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link></p>
       <div className="section-head page-head">
-        <h1>{g.name}</h1>
-        {g.youOwn && (
+        {renaming !== null ? (
+          <div className="rename-row">
+            <input value={renaming} maxLength={80} autoFocus aria-label="Gauntlet name" onChange={(e) => setRenaming(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === "Enter") void rename(); if (e.key === "Escape") setRenaming(null); }} />
+            <button className="primary sm" disabled={!renaming.trim()} onClick={() => void rename()}>Save</button>
+            <button className="ghost sm" onClick={() => setRenaming(null)}>Cancel</button>
+          </div>
+        ) : <h1>{g.name}</h1>}
+        {g.youOwn && renaming === null && (
           <div className="head-actions">
+            <button className="ghost" onClick={() => setRenaming(g.name)}>Rename</button>
             {!ended && <button className="ghost" onClick={() => void end()}>End drafting</button>}
             <button className="danger" onClick={() => void remove()}>Delete</button>
           </div>
@@ -199,11 +221,20 @@ export default function GauntletPage() {
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
 
-      {g.joinCode && (
+      {g.joinCode && (g.youOwn && !ended && g.players.length === 1 ? (
+        // Just started and nobody else is in yet (YGO-75): say plainly how to bring people in.
+        <div className="panel invite-callout">
+          <div>
+            <strong>Invite players</strong>
+            <p className="muted small">Send them the link: they join, then draft at their own pace. You can start drafting now.</p>
+          </div>
+          <button className="primary sm" onClick={() => void copyText(gauntletInviteLink(g.joinCode!)).then(() => toast("Invite link copied."))}>Copy invite link</button>
+        </div>
+      ) : (
         <p className="invite-line small">
           <button className="sm" onClick={() => void copyText(gauntletInviteLink(g.joinCode!)).then(() => toast("Invite link copied."))}>Copy invite link</button>
         </p>
-      )}
+      ))}
 
       <div className="gauntlet-layout">
         <div className="gauntlet-draft">
