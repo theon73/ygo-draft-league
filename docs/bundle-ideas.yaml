@@ -52,3 +52,21 @@ bundles:
     why: "Chrysalis Mole tributes on Neo Space for Grand Mole."
     cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
     exclusive: ["Chrysalis Mole"]
+
+  # ---- Other fusions and set pieces (full pass) ------------------------------------------------
+  - name: "Evil HERO Dark Fusion"
+    why: "Sparkman and Clayman go into Lightning Golem with Dark Fusion, or Dark Calling from the Graveyard."
+    cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
+    exclusive: ["Dark Calling"]
+  - name: "Super Vehicroid Jumbo Drill"
+    why: "Steamroid, Drillroid and Submarineroid fuse with Vehicroid Connection Zone."
+    cards: ["Steamroid", "Drillroid", "Submarineroid", "Vehicroid Connection Zone", "Super Vehicroid Jumbo Drill"]
+    exclusive: ["Vehicroid Connection Zone"]
+  - name: "Ojama King"
+    why: "The Ojama Trio fuse into Ojama King, and Ojamuscle powers it up."
+    cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Polymerization", "Ojamuscle", "Ojama King"]
+    exclusive: ["Ojamuscle"]
+  - name: "Metalzoa"
+    why: "Zoa equipped with Metalmorph becomes Metalzoa."
+    cards: ["Zoa", "Metalmorph", "Metalzoa"]
+    exclusive: ["Metalzoa"]

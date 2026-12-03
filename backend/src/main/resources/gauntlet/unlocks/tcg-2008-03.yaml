@@ -22,6 +22,9 @@ unlocks:
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "A Deal with Dark Ruler"
+    tier: 2
+    cards: ["Berserk Dragon"]
   - card: "Aitsu"
     tier: 2
     cards: ["Koitsu"]
@@ -81,6 +84,24 @@ unlocks:
     tier: 3
     archetype: "Amazoness"
     atLeast: 2
+  - card: "Ambulanceroid"
+    tier: 1
+    archetype: "roid"
+    atLeast: 2
+  - card: "Ambush Fangs"
+    tier: 1
+    archetype: "Venom"
+    atLeast: 2
+  - card: "Amphibious Bugroth MK-3"
+    tier: 3
+    cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
+  - card: "Amplifier"
+    tier: 2
+    cards: ["Jinzo"]
+  - card: "Ancient City - Rainbow Ruins"
+    tier: 3
+    archetype: "Crystal Beast"
+    atLeast: 2
   - card: "Ancient Gear"
     tier: 2
     archetype: "Ancient Gear"
@@ -88,6 +109,10 @@ unlocks:
   - card: "Ancient Gear Beast"
     tier: 3
     cards: ["Ancient Gear Castle"]
+    archetype: "Ancient Gear"
+    atLeast: 2
+  - card: "Ancient Gear Castle"
+    tier: 3
     archetype: "Ancient Gear"
     atLeast: 2
   - card: "Ancient Gear Drill"
@@ -117,10 +142,61 @@ unlocks:
     tier: 2
     archetype: "Ancient Gear"
     atLeast: 2
+  - card: "Ancient Lamp"
+    tier: 2
+    cards: ["La Jinn the Mystical Genie of the Lamp"]
+  - card: "Archfiend's Roar"
+    tier: 1
+    archetype: "Archfiend"
+    atLeast: 2
+  - card: "Armed Dragon LV3"
+    tier: 2
+    cards: ["Armed Dragon LV5"]
+  - card: "Armored Cybern"
+    tier: 3
+    cards: ["Cyber Dragon", "Proto-Cyber Dragon"]
+  - card: "Avatar of The Pot"
+    tier: 2
+    cards: ["Pot of Greed"]
+  - card: "Backs to the Wall"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Battery Charger"
+    tier: 1
+    archetype: "Batteryman"
+    atLeast: 2
+  - card: "Battle-Scarred"
+    tier: 1
+    archetype: "Archfiend"
+    atLeast: 2
+  - card: "Beelze Frog"
+    tier: 2
+    cards: ["T.A.D.P.O.L.E."]
+  - card: "Black Dragon's Chick"
+    tier: 1
+    cards: ["Red-Eyes Black Dragon"]
+  - card: "Blaze Accelerator"
+    tier: 2
+    cards: ["Volcanic Shell", "Volcanic Scattershot"]
+  - card: "Boot-Up Soldier - Dread Dynamo"
+    tier: 3
+    cards: ["Green Gadget", "Red Gadget", "Yellow Gadget", "Gadget Soldier"]
+  - card: "Boss Rush"
+    tier: 1
+    archetype: "B.E.S."
+    atLeast: 2
   - card: "Brainwashing Beam"
     tier: 3
     archetype: "Alien"
     atLeast: 2
+  - card: "Breakthrough!"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Broww, Huntsman of Dark World"
+    tier: 2
+    cards: ["Dark World Dealings", "Dark World Lightning"]
   - card: "Bubble Blaster"
     tier: 1
     cards: ["Elemental HERO Bubbleman"]
@@ -130,9 +206,15 @@ unlocks:
   - card: "Bubble Shuffle"
     tier: 1
     cards: ["Elemental HERO Bubbleman"]
+  - card: "Burning Beast"
+    tier: 3
+    cards: ["Freezing Beast"]
   - card: "Burst Return"
     tier: 1
     cards: ["Elemental HERO Burstinatrix"]
+  - card: "Byroad Sacrifice"
+    tier: 1
+    cards: ["Cyber Ogre"]
   - card: "Cell Explosion Virus"
     tier: 3
     archetype: "Alien"
@@ -141,9 +223,16 @@ unlocks:
     tier: 1
     archetype: "Gravekeeper's"
     atLeast: 2
+  - card: "Checkmate"
+    tier: 1
+    cards: ["Terrorking Archfiend"]
   - card: "Clay Charge"
     tier: 1
     cards: ["Elemental HERO Clayman"]
+  - card: "Cloudian Squall"
+    tier: 2
+    archetype: "Cloudian"
+    atLeast: 2
   - card: "Colosseum - Cage of the Gladiator Beasts"
     tier: 2
     archetype: "Gladiator Beast"
@@ -164,10 +253,57 @@ unlocks:
     tier: 3
     archetype: "Alien"
     atLeast: 2
+  - card: "Counter Gem"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
   - card: "Crop Circles"
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Crystal Abundance"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Beacon"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Beast Ruby Carbuncle"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Blessing"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Pair"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Promise"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Raigeki"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Release"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Crystal Tree"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Cunning of the Six Samurai"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Cybernetic Hidden Technology"
+    tier: 2
+    cards: ["Cyber Dragon", "Proto-Cyber Dragon"]
   - card: "Cyclone Blade"
     tier: 2
     archetype: "Destiny HERO"
@@ -205,10 +341,16 @@ unlocks:
   - card: "Dark Magic Curtain"
     tier: 3
     cards: ["Dark Magician"]
+  - card: "Decayed Commander"
+    tier: 3
+    cards: ["Zombie Tiger"]
   - card: "Defensive Tactics"
     tier: 2
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "Des Dendle"
+    tier: 3
+    cards: ["Vampiric Orchis"]
   - card: "Destiny Draw"
     tier: 3
     archetype: "Destiny HERO"
@@ -237,14 +379,24 @@ unlocks:
     tier: 2
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "Doitsu"
+    tier: 2
+    cards: ["Soitsu"]
   - card: "Double Tag Team"
     tier: 2
     archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Double-Edged Sword Technique"
+    tier: 1
+    archetype: "Six Samurai"
     atLeast: 2
   - card: "Dramatic Rescue"
     tier: 2
     archetype: "Amazoness"
     atLeast: 2
+  - card: "Drill Bug"
+    tier: 1
+    cards: ["Parasite Paracide"]
   - card: "E - Emergency Call"
     tier: 3
     archetype: "Elemental HERO"
@@ -259,9 +411,27 @@ unlocks:
     tier: 1
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Emblem of Dragon Destroyer"
+    tier: 1
+    cards: ["Buster Blader"]
+  - card: "Enishi, Shien's Chancellor"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Eternal Dread"
+    tier: 1
+    cards: ["Clock Tower Prison"]
+  - card: "Expressroid"
+    tier: 2
+    archetype: "roid"
+    atLeast: 2
   - card: "Fake Hero"
     tier: 1
     archetype: "Elemental HERO"
+    atLeast: 2
+  - card: "Falling Down"
+    tier: 3
+    archetype: "Archfiend"
     atLeast: 2
   - card: "Feather Shot"
     tier: 1
@@ -273,10 +443,34 @@ unlocks:
     tier: 1
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Flint Lock"
+    tier: 3
+    cards: ["Flint"]
+  - card: "Flint Missile"
+    tier: 1
+    cards: ["Flint"]
   - card: "Flying Saucer Muusik'i"
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Fog Control"
+    tier: 1
+    archetype: "Cloudian"
+    atLeast: 2
+  - card: "Freezing Beast"
+    tier: 3
+    cards: ["Burning Beast"]
+  - card: "Fuhma Shuriken"
+    tier: 2
+    archetype: "Ninja"
+    atLeast: 2
+  - card: "Gateway to Dark World"
+    tier: 2
+    archetype: "Dark World"
+    atLeast: 2
+  - card: "Giant Kozaky"
+    tier: 2
+    cards: ["Kozaky"]
   - card: "Gladiator Beast Bestiari"
     tier: 3
     archetype: "Gladiator Beast"
@@ -321,6 +515,16 @@ unlocks:
     tier: 1
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "Goldd, Wu-Lord of Dark World"
+    tier: 3
+    cards: ["Dark World Dealings", "Dark World Lightning"]
+  - card: "Grand Convergence"
+    tier: 1
+    cards: ["Macro Cosmos"]
+  - card: "Grandmaster of the Six Samurai"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
   - card: "Gravekeeper's Assailant"
     tier: 3
     cards: ["Necrovalley", "Gravekeeper's Commandant"]
@@ -337,6 +541,23 @@ unlocks:
   - card: "Gravekeeper's Spy"
     tier: 3
     cards: ["Necrovalley", "Gravekeeper's Commandant"]
+  - card: "Great Shogun Shien"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Gren, Tactician of Dark World"
+    tier: 2
+    cards: ["Dark World Dealings", "Dark World Lightning"]
+  - card: "Hand of Nephthys"
+    tier: 2
+    cards: ["Sacred Phoenix of Nephthys"]
+  - card: "Harpie's Pet Baby Dragon"
+    tier: 3
+    archetype: "Harpie"
+    atLeast: 2
+  - card: "Harpie's Pet Dragon"
+    tier: 2
+    cards: ["Harpie Lady", "Harpie Lady 1", "Harpie Lady 2", "Harpie Lady 3", "Cyber Harpie Lady", "Harpie Queen"]
   - card: "Hero Barrier"
     tier: 2
     archetype: "Elemental HERO"
@@ -357,23 +578,85 @@ unlocks:
     tier: 1
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Horus' Servant"
+    tier: 1
+    cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
+  - card: "Imprisoned Queen Archfiend"
+    tier: 2
+    cards: ["Pandemonium", "Archfiend General"]
   - card: "Interdimensional Warp"
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Jam Defender"
+    tier: 1
+    cards: ["Revival Jam"]
+  - card: "Judgment of the Pharaoh"
+    tier: 1
+    cards: ["Yu-Jo Friendship"]
+  - card: "Kahkki, Guerilla of Dark World"
+    tier: 2
+    cards: ["Dark World Dealings", "Dark World Lightning"]
+  - card: "Kaibaman"
+    tier: 2
+    cards: ["Blue-Eyes White Dragon"]
+  - card: "Kaminote Blow"
+    tier: 1
+    cards: ["Chu-Ske the Mouse Fighter", "Monk Fighter", "Master Monk"]
   - card: "Kid Guard"
     tier: 1
     cards: ["Hero Kid"]
+  - card: "King of the Skull Servants"
+    tier: 2
+    cards: ["Skull Servant"]
+  - card: "Kiryu"
+    tier: 2
+    cards: ["Dark Blade"]
   - card: "Koitsu"
     tier: 2
     cards: ["Aitsu"]
+  - card: "Last Resort"
+    tier: 1
+    cards: ["Ancient City - Rainbow Ruins"]
+  - card: "Lava Battleguard"
+    tier: 2
+    cards: ["Swamp Battleguard"]
+  - card: "Legendary Black Belt"
+    tier: 1
+    cards: ["Chu-Ske the Mouse Fighter", "Monk Fighter", "Master Monk"]
+  - card: "Legendary Ebon Steed"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Light of Judgment"
+    tier: 2
+    cards: ["The Sanctuary in the Sky"]
+  - card: "Lone Wolf"
+    tier: 1
+    cards: ["Chu-Ske the Mouse Fighter", "Monk Fighter", "Master Monk"]
+  - card: "Lucky Cloud"
+    tier: 1
+    archetype: "Cloudian"
+    atLeast: 2
   - card: "Magic Formula"
     tier: 2
     cards: ["Dark Magician", "Dark Magician Girl"]
+  - card: "Marshmallon Glasses"
+    tier: 1
+    cards: ["Marshmallon"]
   - card: "Mass Hypnosis"
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Master Monk"
+    tier: 2
+    cards: ["Monk Fighter"]
+  - card: "Mermaid Knight"
+    tier: 3
+    cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
+  - card: "Minefield Eruption"
+    tier: 1
+    cards: ["Mine Golem"]
   - card: "Miracle Kids"
     tier: 1
     cards: ["Hero Kid"]
@@ -381,12 +664,30 @@ unlocks:
     tier: 2
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Mokey Mokey Smackdown"
+    tier: 1
+    cards: ["Mokey Mokey"]
+  - card: "Natural Disaster"
+    tier: 1
+    archetype: "Cloudian"
+    atLeast: 2
   - card: "Neo Space"
     tier: 1
     cards: ["Elemental HERO Neos", "Elemental HERO Neos Alius"]
+  - card: "Neo-Parshath, the Sky Paladin"
+    tier: 3
+    cards: ["Airknight Parshath"]
   - card: "Neos Force"
     tier: 2
     cards: ["Elemental HERO Neos", "Elemental HERO Neos Alius"]
+  - card: "Ninjitsu Art of Decoy"
+    tier: 1
+    archetype: "Ninja"
+    atLeast: 2
+  - card: "Ninjitsu Art of Transformation"
+    tier: 1
+    archetype: "Ninja"
+    atLeast: 2
   - card: "O - Oversoul"
     tier: 2
     archetype: "Elemental HERO"
@@ -395,6 +696,9 @@ unlocks:
     tier: 2
     archetype: "Alien"
     atLeast: 2
+  - card: "Orca Mega-Fortress of Darkness"
+    tier: 3
+    cards: ["Torpedo Fish", "Cannonball Spear Shellfish"]
   - card: "Otherworld - The \"A\" Zone"
     tier: 3
     archetype: "Alien"
@@ -403,10 +707,32 @@ unlocks:
     tier: 2
     archetype: "Destiny HERO"
     atLeast: 2
+  - card: "Pandemonium"
+    tier: 3
+    archetype: "Archfiend"
+    atLeast: 2
+  - card: "Pandemonium Watchbear"
+    tier: 1
+    cards: ["Pandemonium"]
   - card: "Parry"
     tier: 2
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "Phantasmal Martyrs"
+    tier: 1
+    cards: ["Uria, Lord of Searing Flames", "Hamon, Lord of Striking Thunder"]
+  - card: "Pitch-Dark Dragon"
+    tier: 2
+    cards: ["Dark Blade"]
+  - card: "Power Capsule"
+    tier: 1
+    cards: ["Victory Viper XX03"]
+  - card: "Primal Seed"
+    tier: 2
+    cards: ["Black Luster Soldier - Envoy of the Beginning", "Chaos Emperor Dragon - Envoy of the End"]
+  - card: "Protective Soul Ailin"
+    tier: 1
+    cards: ["Indomitable Fighter Lei Lei"]
   - card: "Queen's Bodyguard"
     tier: 3
     archetype: "Allure Queen"
@@ -415,6 +741,22 @@ unlocks:
     tier: 2
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Rain Storm"
+    tier: 1
+    archetype: "Cloudian"
+    atLeast: 2
+  - card: "Rainbow Path"
+    tier: 1
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Rare Value"
+    tier: 2
+    archetype: "Crystal Beast"
+    atLeast: 2
+  - card: "Return of the Six Samurai"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
   - card: "Rite of Spirit"
     tier: 2
     archetype: "Gravekeeper's"
@@ -422,6 +764,27 @@ unlocks:
   - card: "Royal Tribute"
     tier: 3
     cards: ["Necrovalley"]
+  - card: "Second Goblin"
+    tier: 1
+    cards: ["Giant Orc"]
+  - card: "Shadowknight Archfiend"
+    tier: 3
+    cards: ["Pandemonium", "Archfiend General"]
+  - card: "Shien's Castle of Mist"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Shien's Footsoldier"
+    tier: 2
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Sillva, Warlord of Dark World"
+    tier: 3
+    cards: ["Dark World Dealings", "Dark World Lightning"]
+  - card: "Six Samurai United"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
   - card: "Skyscraper"
     tier: 2
     archetype: "Elemental HERO"
@@ -430,9 +793,59 @@ unlocks:
     tier: 1
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Snake Deity's Command"
+    tier: 2
+    archetype: "Venom"
+    atLeast: 2
+  - card: "Soul Devouring Bamboo Sword"
+    tier: 2
+    cards: ["Broken Bamboo Sword"]
   - card: "Spark Blaster"
     tier: 2
     cards: ["Elemental HERO Sparkman"]
+  - card: "Spiral Spear Strike"
+    tier: 1
+    cards: ["Gaia The Fierce Knight", "Swift Gaia the Fierce Knight"]
+  - card: "Spirit of the Pot of Greed"
+    tier: 1
+    cards: ["Pot of Greed"]
+  - card: "Spirit of the Six Samurai"
+    tier: 2
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Stealthroid"
+    tier: 2
+    archetype: "roid"
+    atLeast: 2
+  - card: "Summon Cloud"
+    tier: 1
+    archetype: "Cloudian"
+    atLeast: 2
+  - card: "Supercharge"
+    tier: 1
+    archetype: "roid"
+    atLeast: 2
+  - card: "Swamp Battleguard"
+    tier: 2
+    cards: ["Lava Battleguard"]
+  - card: "Swift Samurai Storm!"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Swiftstrike Armor"
+    tier: 1
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "Talisman of Spell Sealing"
+    tier: 2
+    cards: ["Sealmaster Meisei"]
+  - card: "Talisman of Trap Sealing"
+    tier: 2
+    cards: ["Sealmaster Meisei"]
+  - card: "Terrorking Archfiend"
+    tier: 3
+    archetype: "Archfiend"
+    atLeast: 2
   - card: "Test Ape"
     tier: 2
     archetype: "Gladiator Beast"
@@ -441,15 +854,98 @@ unlocks:
     tier: 2
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "The Agent of Force - Mars"
+    tier: 2
+    cards: ["The Sanctuary in the Sky"]
+  - card: "The Flute of Summoning Dragon"
+    tier: 2
+    cards: ["Lord of D."]
+  - card: "The Flute of Summoning Kuriboh"
+    tier: 2
+    cards: ["Kuriboh", "Winged Kuriboh"]
+  - card: "The Forces of Darkness"
+    tier: 1
+    archetype: "Dark World"
+    atLeast: 2
+  - card: "The Legendary Fisherman"
+    tier: 2
+    cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
+  - card: "The Six Samurai - Irou"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "The Six Samurai - Kamon"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "The Six Samurai - Nisashi"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
+  - card: "The Six Samurai - Yaichi"
+    tier: 3
+    archetype: "Six Samurai"
+    atLeast: 2
   - card: "Thousand Knives"
     tier: 3
     cards: ["Dark Magician"]
+  - card: "Toon Defense"
+    tier: 1
+    cards: ["Blue-Eyes Toon Dragon", "Manga Ryu-Ran", "Toon Cannon Soldier", "Toon Gemini Elf", "Toon Goblin Attack Force", "Toon Masked Sorcerer", "Toon Mermaid", "Toon Summoned Skull", "Toon Dark Magician Girl"]
+  - card: "Toon Table of Contents"
+    tier: 2
+    cards: ["Blue-Eyes Toon Dragon", "Manga Ryu-Ran", "Toon Cannon Soldier", "Toon Gemini Elf", "Toon Goblin Attack Force", "Toon Masked Sorcerer", "Toon Mermaid", "Toon Summoned Skull", "Toon Dark Magician Girl"]
+  - card: "Toon World"
+    tier: 2
+    cards: ["Blue-Eyes Toon Dragon", "Manga Ryu-Ran", "Toon Cannon Soldier", "Toon Gemini Elf", "Toon Goblin Attack Force", "Toon Masked Sorcerer", "Toon Mermaid", "Toon Summoned Skull", "Toon Dark Magician Girl"]
+  - card: "Tornado Wall"
+    tier: 2
+    cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
+  - card: "Tri-Blaze Accelerator"
+    tier: 2
+    cards: ["Blaze Accelerator"]
   - card: "V-Tiger Jet"
     tier: 3
     cards: ["W-Wing Catapult"]
+  - card: "Vampiric Orchis"
+    tier: 3
+    cards: ["Des Dendle"]
+  - card: "Venom Boa"
+    tier: 2
+    cards: ["Venom Swamp"]
+  - card: "Venom Burn"
+    tier: 1
+    cards: ["Venom Swamp", "Venom Boa", "Venom Serpent", "Venom Snake"]
+  - card: "Venom Serpent"
+    tier: 2
+    cards: ["Venom Swamp"]
+  - card: "Venom Shot"
+    tier: 1
+    archetype: "Venom"
+    atLeast: 2
+  - card: "Venom Snake"
+    tier: 2
+    cards: ["Venom Swamp"]
+  - card: "Volcanic Doomfire"
+    tier: 3
+    cards: ["Tri-Blaze Accelerator"]
+  - card: "Volcanic Eruption"
+    tier: 1
+    cards: ["Jurassic World"]
+  - card: "Volcanic Recharge"
+    tier: 1
+    archetype: "Volcanic"
+    atLeast: 2
   - card: "W-Wing Catapult"
     tier: 3
     cards: ["V-Tiger Jet"]
+  - card: "Wild Fire"
+    tier: 1
+    cards: ["Blaze Accelerator"]
+  - card: "Wonder Garage"
+    tier: 1
+    archetype: "roid"
+    atLeast: 2
   - card: "X-Head Cannon"
     tier: 4
     bundles: ["XYZ-Full Suite"]
@@ -459,5 +955,11 @@ unlocks:
   - card: "Z-Metal Tank"
     tier: 3
     cards: ["X-Head Cannon", "Y-Dragon Head"]
+  - card: "Zeradias, Herald of Heaven"
+    tier: 2
+    cards: ["The Sanctuary in the Sky"]
+  - card: "Zombie Tiger"
+    tier: 3
+    cards: ["Decayed Commander"]
 
 dismissed: []

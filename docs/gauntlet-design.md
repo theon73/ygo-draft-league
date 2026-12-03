@@ -525,6 +525,17 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
 3. The rest, by card review group, on one branch, as file diffs.
 4. Afterwards, measure how often the one-unlocked-card-per-offer cap binds for the biggest archetypes.
 
+### Results (full pass, 2026-12-02)
+
+- **886 cards decided** (every candidate except the cards Theo marked Done): 221 locked, 54 raised, 601 left with no rule (mostly bundle-only cards, rituals, and cards that only mention another card), plus the first pass's 7 removals and 2 changes. 663 `sure`, 214 `judgment`, 9 `unsure`. The unlocks file holds 268 rules.
+- **The cap barely binds.** For a player who meets an archetype's rules, the chance a 3-card offer from one tier group holds 2+ unlocked cards is under 1% everywhere (worst: Six Samurai filler traps, 6 unlocked in a pool of 112, 0.7%), a few percent at most with synergy weighting. The cap is a safety net, not a constraint.
+- **What the rule format couldn't express** (all `unsure`, all left without a rule):
+  - **Type conditions:** Lost Guardian (banished Rocks); the Type support that works alone was left to synergy.
+  - **Gemini and "LV" conditions:** Gemini Trap Hole; Level Up!, Level Down!?, Level Modulation, The Graveyard in the Fourth Dimension. An `archetype: "LV"` condition would also match names like Silver Fang, because matching ignores case and the needle is stripped of spaces.
+  - **Two conditions at once:** D - Time (an Elemental HERO leaving and Destiny HEROes to search).
+- **For Theo:** Future Fusion is rated tier 5 but needs an Extra Deck fusion, which only bundles give; Tyler the Great Warrior is a Make-A-Wish promo rated tier 4 (Undraftable, like Get Your Game On!?).
+- **16 bundle ideas** in `docs/bundle-ideas.yaml`: HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
@@ -581,3 +592,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-11-30:** "Only in bundles" made a card-wide flag; fusions always only in bundles; an Undraftable card flag (key U) that keeps a card out of the Gauntlet entirely, not allowed on cards in bundles.
 - **2026-12-02:** YGO-60: Theo had Claude do a first unlock pass (Alien and Amazoness support locked, rules dropped from Amazoness and Ancient Gear monsters whose effects ignore the archetype, Ancient Gear spells locked) and asked for a pass over the whole pool. Criteria drafted for his review ("Unlock rule criteria").
 - **2026-12-02:** Theo approved the checkpoint batch (Gladiator Beast, Dark Magician, HEROes, Neo-Spacians, Gravekeeper's): 163 cards, 86 locked, 11 raised; locked-with-no-rule added to the criteria for cards that need an Extra Deck fusion or two cards at once. Get Your Game On! made Undraftable. Bundle ideas go in `docs/bundle-ideas.yaml` (12 so far: HERO fusions, Neos contact fusions, H-E-R-O).
+- **2026-12-02:** YGO-60 full pass: every remaining candidate (Archfiend through the untagged named partners) decided by the criteria, 886 cards in all; the one-unlocked-per-offer cap measured at under 1%. Open: Type, Gemini and "LV" conditions; Future Fusion and Tyler the Great Warrior for Theo.
