@@ -549,6 +549,14 @@ Theo asked Claude to write unlock rules and locks for the whole March 2008 pool,
 - **Totals:** 1,208 cards decided: 221 locked, 54 raised, 923 no rule, plus the first pass's 7 removals, 2 changes and 1 Undraftable. 958 `sure`, 220 `judgment`, 30 `unsure`.
 - **16 bundle ideas** in `docs/bundle-ideas.yaml`: HERO fusions and Neos contact fusions, H-E-R-O, Neo Bubbleman, Chrysalis, Evil HERO Dark Fusion, Super Vehicroid Jumbo Drill, Ojama King, Metalzoa.
 
+### Theo's review and kinds of monster (YGO-62, 2026-12-02)
+
+Theo reviewed all 30 `unsure` decisions and some `judgment` ones on the review page (60 verdicts: 32 agree, 23 disagree, 5 notes), recorded in the review file's `theo_verdict` / `theo_note` columns.
+
+- **New condition: kinds of monster.** `monsters: "<kind>"` with `monstersAtLeast` (default 1) counts held monsters of a **Type** ("Dinosaur", Main Deck only, like archetypes), a **kind** of monster card (Gemini, Spirit, Union, Toon, Flip, Tuner, Ritual, Fusion; either deck, so Fusion counts the Extra Deck) or **"LV"** (a level in the name as a word and a number: Armed Dragon LV5 counts, Silver Fang doesn't). Works for card rules and bundle locks, round-trips through both files and the workshop editor; rules and locks written before read as before. Players see "Unlocked by 2 Dinosaur monsters".
+- **Applied:** Gladiator Beast Dimacari, Hoplomus, Octavius and Spartacus raised to 3 with 2 Gladiator Beasts; Double Tag Team and Gladiator Proving Ground unlock at 3, Respite at 2. Ritual support (Advanced Ritual Art, Ritual Foregone, Fulfillment of the Contract) unlocks on any of the 42 bundles holding a Ritual Monster; Contract with the Abyss on the 26 with a DARK one, Earth Chant on the 5 with an EARTH one, Ritual Weapon on the 13 with one of Level 6 or lower (Claude's narrowing, as each card can only use those). Locked behind the new condition: Big Evolution Pill (2 Dinosaur, tier 2), Megarock Dragon (2 Rock, 3), the LV spells (2 LV, or 1 for Level Modulation, tier 2), Gemini, Spirit and Union support (1, tier 2), Future Fusion (a Fusion, own tier). Raised instead of locked where Theo said "can move": Lost Guardian (2 Rock), Gemini Trap Hole (a Gemini).
+- **Read as Union:** Theo's notes on Formation Union and Roll Out! said "gemini monster"; both cards are Union support, so they need a Union monster.
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
@@ -608,3 +616,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-02:** YGO-60 full pass: every remaining candidate (Archfiend through the untagged named partners) decided by the criteria, 886 cards in all; the one-unlocked-per-offer cap measured at under 1%. Open: Type, Gemini and "LV" conditions; Future Fusion and Tyler the Great Warrior for Theo.
 - **2026-12-02:** YGO-60 Type and mechanic sweep: the last 322 candidates, all left without a rule (22 flagged as needing a Type, Gemini, Spirit, Union or Ritual condition). The pass is complete: 1,208 cards. Theo keeps Tyler the Great Warrior draftable.
 - **2026-12-02:** YGO-61: Review Claude's pass on the card review page (agree / disagree / question with notes, saved to a gitignored file for Claude to read back).
+- **2026-12-02:** YGO-62: kinds of monster (Type, Gemini/Spirit/Union/Fusion..., LV) as an unlock condition; Theo's 60 review verdicts applied.

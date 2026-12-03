@@ -5,6 +5,8 @@
 #   cards:     any of these cards held, Main or Extra Deck
 #   bundles:   any of these bundles taken (starter or mid-draft)
 #   archetype: at least `atLeast` (default 2) Main Deck monsters whose name contains it, copies counting
+#   monsters:  at least `monstersAtLeast` (default 1) monsters of a Type ("Dinosaur", Main Deck), a kind
+#              ("Gemini", "Spirit", "Union", "Fusion"..., either deck) or "LV" (a level in the name)
 # Once met, for that player: a Locked card (rating page, key L) or an "only in bundles" card is
 # offered on its own, at `tier` (or its own rating); any other card moves up to `tier` (never down).
 # At most one unlocked card per offer. `dismissed` lists suggested rules turned down in the workshop.
@@ -25,6 +27,8 @@ unlocks:
   - card: "A Deal with Dark Ruler"
     tier: 2
     cards: ["Berserk Dragon"]
+  - card: "Advanced Ritual Art"
+    bundles: ["Black Luster Soldier", "Crab Turtle", "Cu Chulainn the Awakened", "Dark Master - Zorc", "Demise, King of Armageddon", "Ruin, Queen of Oblivion", "Dokurorider", "Elemental Mistress Doriado", "Fortress Whale", "Garma Sword", "Hungry Burger", "Javelin Beetle", "Legendary Flame Lord", "Lycanthrope", "Magician of Black Chaos", "Paladin of White Dragon", "Performance of Sword", "Relinquished", "Reshef the Dark Being", "Shinato, King of a Higher Plane", "Skull Guardian", "The Masked Beast", "Zera the Mant", "Black Luster Soldier ritual", "Relinquished ritual", "End of the World", "Magician of Black Chaos ritual", "Shinato ritual", "Archlord Zerato / Main", "Archlord Zerato / Premium", "Contract with the Abyss / Abyss - Demise", "Contract with the Abyss / Abyss - Garma Sword", "Contract with the Abyss / Abyss - Hungry Burger", "Contract with the Abyss / Abyss - Magician of Black Chaos", "Contract with the Abyss / Abyss - Masked Beast", "Contract with the Abyss / Abyss - Premium", "Contract with the Abyss / Abyss - Zera", "Contract with the Abyss / Abyss - Zorc", "Ritual Foregone", "Thousand-Eyes Restrict / Main", "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion", "Thousand-Eyes Restrict / Premium - King of the Swamp"]
   - card: "Aitsu"
     tier: 2
     cards: ["Koitsu"]
@@ -173,6 +177,10 @@ unlocks:
   - card: "Beelze Frog"
     tier: 2
     cards: ["T.A.D.P.O.L.E."]
+  - card: "Big Evolution Pill"
+    tier: 2
+    monsters: "Dinosaur"
+    monstersAtLeast: 2
   - card: "Black Dragon's Chick"
     tier: 1
     cards: ["Red-Eyes Black Dragon"]
@@ -241,6 +249,8 @@ unlocks:
     tier: 1
     archetype: "Neo-Spacian"
     atLeast: 2
+  - card: "Contract with the Abyss"
+    bundles: ["Dark Master - Zorc", "Demise, King of Armageddon", "Dokurorider", "Garma Sword", "Hungry Burger", "Magician of Black Chaos", "Relinquished", "The Masked Beast", "Zera the Mant", "Relinquished ritual", "End of the World", "Magician of Black Chaos ritual", "Archlord Zerato / Main", "Archlord Zerato / Premium", "Contract with the Abyss / Abyss - Demise", "Contract with the Abyss / Abyss - Garma Sword", "Contract with the Abyss / Abyss - Hungry Burger", "Contract with the Abyss / Abyss - Magician of Black Chaos", "Contract with the Abyss / Abyss - Masked Beast", "Contract with the Abyss / Abyss - Premium", "Contract with the Abyss / Abyss - Zera", "Contract with the Abyss / Abyss - Zorc", "Ritual Foregone", "Thousand-Eyes Restrict / Main", "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion", "Thousand-Eyes Restrict / Premium - King of the Swamp"]
   - card: "Convert Contact"
     tier: 2
     archetype: "Neo-Spacian"
@@ -383,7 +393,7 @@ unlocks:
     tier: 2
     cards: ["Soitsu"]
   - card: "Double Tag Team"
-    tier: 2
+    tier: 3
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Double-Edged Sword Technique"
@@ -401,6 +411,8 @@ unlocks:
     tier: 3
     archetype: "Elemental HERO"
     atLeast: 2
+  - card: "Earth Chant"
+    bundles: ["Black Luster Soldier", "Javelin Beetle", "Lycanthrope", "Performance of Sword", "Black Luster Soldier ritual"]
   - card: "Edge Hammer"
     tier: 2
     cards: ["Elemental HERO Bladedge"]
@@ -457,6 +469,10 @@ unlocks:
     tier: 1
     archetype: "Cloudian"
     atLeast: 2
+  - card: "Formation Union"
+    tier: 2
+    monsters: "Union"
+    monstersAtLeast: 1
   - card: "Freezing Beast"
     tier: 3
     cards: ["Burning Beast"]
@@ -464,10 +480,19 @@ unlocks:
     tier: 2
     archetype: "Ninja"
     atLeast: 2
+  - card: "Fulfillment of the Contract"
+    bundles: ["Black Luster Soldier", "Crab Turtle", "Cu Chulainn the Awakened", "Dark Master - Zorc", "Demise, King of Armageddon", "Ruin, Queen of Oblivion", "Dokurorider", "Elemental Mistress Doriado", "Fortress Whale", "Garma Sword", "Hungry Burger", "Javelin Beetle", "Legendary Flame Lord", "Lycanthrope", "Magician of Black Chaos", "Paladin of White Dragon", "Performance of Sword", "Relinquished", "Reshef the Dark Being", "Shinato, King of a Higher Plane", "Skull Guardian", "The Masked Beast", "Zera the Mant", "Black Luster Soldier ritual", "Relinquished ritual", "End of the World", "Magician of Black Chaos ritual", "Shinato ritual", "Archlord Zerato / Main", "Archlord Zerato / Premium", "Contract with the Abyss / Abyss - Demise", "Contract with the Abyss / Abyss - Garma Sword", "Contract with the Abyss / Abyss - Hungry Burger", "Contract with the Abyss / Abyss - Magician of Black Chaos", "Contract with the Abyss / Abyss - Masked Beast", "Contract with the Abyss / Abyss - Premium", "Contract with the Abyss / Abyss - Zera", "Contract with the Abyss / Abyss - Zorc", "Ritual Foregone", "Thousand-Eyes Restrict / Main", "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion", "Thousand-Eyes Restrict / Premium - King of the Swamp"]
+  - card: "Future Fusion"
+    monsters: "Fusion"
+    monstersAtLeast: 1
   - card: "Gateway to Dark World"
     tier: 2
     archetype: "Dark World"
     atLeast: 2
+  - card: "Gemini Trap Hole"
+    tier: 2
+    monsters: "Gemini"
+    monstersAtLeast: 1
   - card: "Giant Kozaky"
     tier: 2
     cards: ["Kozaky"]
@@ -479,12 +504,28 @@ unlocks:
     tier: 3
     archetype: "Gladiator Beast"
     atLeast: 2
+  - card: "Gladiator Beast Dimacari"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Hoplomus"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
   - card: "Gladiator Beast Murmillo"
+    tier: 3
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Octavius"
     tier: 3
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Gladiator Beast Secutor"
     tier: 2
+    archetype: "Gladiator Beast"
+    atLeast: 2
+  - card: "Gladiator Beast Spartacus"
+    tier: 3
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Gladiator Beast's Battle Archfiend Shield"
@@ -504,11 +545,11 @@ unlocks:
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Gladiator Beast's Respite"
-    tier: 1
+    tier: 2
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Gladiator Proving Ground"
-    tier: 2
+    tier: 3
     archetype: "Gladiator Beast"
     atLeast: 2
   - card: "Gladiator's Return"
@@ -628,12 +669,28 @@ unlocks:
     tier: 1
     archetype: "Six Samurai"
     atLeast: 2
+  - card: "Level Down!?"
+    tier: 2
+    monsters: "LV"
+    monstersAtLeast: 2
+  - card: "Level Modulation"
+    tier: 2
+    monsters: "LV"
+    monstersAtLeast: 1
+  - card: "Level Up!"
+    tier: 2
+    monsters: "LV"
+    monstersAtLeast: 2
   - card: "Light of Judgment"
     tier: 2
     cards: ["The Sanctuary in the Sky"]
   - card: "Lone Wolf"
     tier: 1
     cards: ["Chu-Ske the Mouse Fighter", "Monk Fighter", "Master Monk"]
+  - card: "Lost Guardian"
+    tier: 2
+    monsters: "Rock"
+    monstersAtLeast: 2
   - card: "Lucky Cloud"
     tier: 1
     archetype: "Cloudian"
@@ -651,6 +708,10 @@ unlocks:
   - card: "Master Monk"
     tier: 2
     cards: ["Monk Fighter"]
+  - card: "Megarock Dragon"
+    tier: 3
+    monsters: "Rock"
+    monstersAtLeast: 2
   - card: "Mermaid Knight"
     tier: 3
     cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
@@ -761,6 +822,14 @@ unlocks:
     tier: 2
     archetype: "Gravekeeper's"
     atLeast: 2
+  - card: "Ritual Foregone"
+    bundles: ["Black Luster Soldier", "Crab Turtle", "Cu Chulainn the Awakened", "Dark Master - Zorc", "Demise, King of Armageddon", "Ruin, Queen of Oblivion", "Dokurorider", "Elemental Mistress Doriado", "Fortress Whale", "Garma Sword", "Hungry Burger", "Javelin Beetle", "Legendary Flame Lord", "Lycanthrope", "Magician of Black Chaos", "Paladin of White Dragon", "Performance of Sword", "Relinquished", "Reshef the Dark Being", "Shinato, King of a Higher Plane", "Skull Guardian", "The Masked Beast", "Zera the Mant", "Black Luster Soldier ritual", "Relinquished ritual", "End of the World", "Magician of Black Chaos ritual", "Shinato ritual", "Archlord Zerato / Main", "Archlord Zerato / Premium", "Contract with the Abyss / Abyss - Demise", "Contract with the Abyss / Abyss - Garma Sword", "Contract with the Abyss / Abyss - Hungry Burger", "Contract with the Abyss / Abyss - Magician of Black Chaos", "Contract with the Abyss / Abyss - Masked Beast", "Contract with the Abyss / Abyss - Premium", "Contract with the Abyss / Abyss - Zera", "Contract with the Abyss / Abyss - Zorc", "Ritual Foregone", "Thousand-Eyes Restrict / Main", "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion", "Thousand-Eyes Restrict / Premium - King of the Swamp"]
+  - card: "Ritual Weapon"
+    bundles: ["Cu Chulainn the Awakened", "Dokurorider", "Elemental Mistress Doriado", "Hungry Burger", "Lycanthrope", "Paladin of White Dragon", "Performance of Sword", "Relinquished", "Relinquished ritual", "Contract with the Abyss / Abyss - Hungry Burger", "Thousand-Eyes Restrict / Main", "Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion", "Thousand-Eyes Restrict / Premium - King of the Swamp"]
+  - card: "Roll Out!"
+    tier: 2
+    monsters: "Union"
+    monstersAtLeast: 1
   - card: "Royal Tribute"
     tier: 3
     cards: ["Necrovalley"]
@@ -813,6 +882,14 @@ unlocks:
     tier: 2
     archetype: "Six Samurai"
     atLeast: 2
+  - card: "Spirit's Invitation"
+    tier: 2
+    monsters: "Spirit"
+    monstersAtLeast: 1
+  - card: "Spiritual Energy Settle Machine"
+    tier: 2
+    monsters: "Spirit"
+    monstersAtLeast: 1
   - card: "Stealthroid"
     tier: 2
     archetype: "roid"
@@ -821,6 +898,10 @@ unlocks:
     tier: 1
     archetype: "Cloudian"
     atLeast: 2
+  - card: "Super Double Summon"
+    tier: 2
+    monsters: "Gemini"
+    monstersAtLeast: 1
   - card: "Supercharge"
     tier: 1
     archetype: "roid"
@@ -867,6 +948,10 @@ unlocks:
     tier: 1
     archetype: "Dark World"
     atLeast: 2
+  - card: "The Graveyard in the Fourth Dimension"
+    tier: 2
+    monsters: "LV"
+    monstersAtLeast: 2
   - card: "The Legendary Fisherman"
     tier: 2
     cards: ["Umi", "A Legendary Ocean", "Maiden of the Aqua"]
@@ -904,6 +989,10 @@ unlocks:
   - card: "Tri-Blaze Accelerator"
     tier: 2
     cards: ["Blaze Accelerator"]
+  - card: "Unleash Your Power!"
+    tier: 2
+    monsters: "Gemini"
+    monstersAtLeast: 1
   - card: "V-Tiger Jet"
     tier: 3
     cards: ["W-Wing Catapult"]

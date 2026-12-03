@@ -762,7 +762,7 @@ public class GauntletService {
         Map<Long, List<String>> unlocks = new LinkedHashMap<>();
         for (long id : cardIds) {
             if (unlocked.containsKey(id)) unlockedBy.put(id, unlocked.get(id).reason());
-            Unlocks.Held after = held.copy().add(cards.get(id).name(), isMainMonster(cards.get(id)));
+            Unlocks.Held after = add(held.copy(), cards.get(id));
             List<String> u = new ArrayList<>(wouldUnlock(rules, unlocked, after, cards.get(id).name()));
             u.addAll(wouldUnlockBundles(lockedBundles, held, after, null));
             if (!u.isEmpty()) unlocks.put(id, u);
@@ -776,7 +776,7 @@ public class GauntletService {
             Map<Long, Integer> bundleTiers = new LinkedHashMap<>();
             bundleCards.forEach(id -> { if (tiers.containsKey(id)) bundleTiers.put(id, tiers.get(id)); });
             Unlocks.Held withBundle = held.copy().bundle(bundleName);
-            bundleCards.forEach(id -> withBundle.add(cards.get(id).name(), isMainMonster(cards.get(id))));
+            bundleCards.forEach(id -> add(withBundle, cards.get(id)));
             List<String> bundleUnlocks = new ArrayList<>(wouldUnlock(rules, unlocked, withBundle, null));
             bundleUnlocks.addAll(wouldUnlockBundles(lockedBundles, held, withBundle, bundleName));
             bundle = new BundleOption(bundleName, def == null ? "" : def.why(), list, bundleTiers,
@@ -798,7 +798,8 @@ public class GauntletService {
     private record Unlocked(Integer tier, String reason) {}
 
     /** Something a player holds, for checking rules: a card at a pick number, and the bundle (or starter) it came in. */
-    private record HeldRow(int pickNumber, String name, boolean mainMonster, String bundle) {}
+    /** A card a player holds, with what unlock conditions count: Main Deck monster, Extra Deck monster, Type and kinds (YGO-62). */
+    private record HeldRow(int pickNumber, String name, boolean mainMonster, String bundle, boolean extraMonster, String race, Set<String> kinds) {}
 
     /**
      * The rules that can apply in this Gauntlet: their cards released by the cutoff, Main Deck ones
@@ -827,13 +828,19 @@ public class GauntletService {
     /** Everything a player holds: picks (with the bundle or starter they came in) and Extra Deck cards. */
     private List<HeldRow> heldRows(long playerId) {
         return jdbc.sql("""
-                        select o.pick_number, c.name, c.frame_type, coalesce(o.chosen_bundle, o.package_name)
+                        select o.pick_number, c.name, c.frame_type, coalesce(o.chosen_bundle, o.package_name), c.race, c.monster_tags
                         from gauntlet_offer o join card c on c.id = o.chosen_card_id where o.player_id = :p
                         union all
-                        select e.pick_number, c.name, c.frame_type, e.bundle_name
+                        select e.pick_number, c.name, c.frame_type, e.bundle_name, c.race, c.monster_tags
                         from gauntlet_extra_card e join card c on c.id = e.card_id where e.player_id = :p""")
                 .param("p", playerId)
-                .query((rs, n) -> new HeldRow(rs.getInt(1), rs.getString(2), CardKind.ofFrame(rs.getString(3)) == CardKind.MONSTER, rs.getString(4)))
+                .query((rs, n) -> {
+                    String frame = rs.getString(3);
+                    java.sql.Array tags = rs.getArray(6);
+                    Set<String> kinds = tags == null ? Set.of() : Set.of((String[]) tags.getArray());
+                    return new HeldRow(rs.getInt(1), rs.getString(2), CardKind.ofFrame(frame) == CardKind.MONSTER, rs.getString(4),
+                            CardKind.isExtraDeck(frame), rs.getString(5), kinds);
+                })
                 .list();
     }
 
@@ -842,7 +849,7 @@ public class GauntletService {
         Unlocks.Held held = new Unlocks.Held();
         for (HeldRow r : rows) {
             if (r.pickNumber() >= beforePick) continue;
-            held.add(r.name(), r.mainMonster());
+            held.add(r.name(), r.mainMonster(), r.extraMonster(), r.race(), r.kinds());
             held.bundle(r.bundle());
         }
         return held;
@@ -928,6 +935,14 @@ public class GauntletService {
     private static boolean isMainMonster(CatalogCard c) {
         String t = c.cardType() == null ? "" : c.cardType();
         return t.contains("Monster") && !t.matches(".*(Fusion|Synchro|XYZ|Xyz|Link|Token).*");
+    }
+
+    /** {@code held} with {@code c} added as unlock conditions count it: archetype, Type and kinds of monster (YGO-62). */
+    private static Unlocks.Held add(Unlocks.Held held, CatalogCard c) {
+        String t = c.cardType() == null ? "" : c.cardType();
+        boolean extra = t.contains("Monster") && t.matches(".*(Fusion|Synchro|XYZ|Xyz|Link).*");
+        Set<String> kinds = Unlocks.MonsterKinds.KINDS.stream().filter(t::contains).collect(Collectors.toSet());
+        return held.add(c.name(), isMainMonster(c), extra, c.race(), kinds);
     }
 
     // ---- The format -----------------------------------------------------------------------------

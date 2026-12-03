@@ -625,7 +625,7 @@ function BundleEditor({ set, bundle, seed, seedStarter, known, names, exclusive,
         <div className="bundle-lock">
           <label className="check small">
             <input type="checkbox" checked={!!draft.lockedUntil}
-                   onChange={(e) => setDraft({ ...draft, lockedUntil: e.target.checked ? { cards: [], bundles: [], archetype: null, atLeast: null } : null })} />
+                   onChange={(e) => setDraft({ ...draft, lockedUntil: e.target.checked ? { cards: [], bundles: [], archetype: null, atLeast: null, monsters: null, monstersAtLeast: null } : null })} />
             Locked until the deck has…
             <InfoTip>Not offered mid-draft until the deck being drafted meets any one of these (Exodia Necross + Contract with Exodia once you have an Exodia piece). Offered cards that would unlock it say so.</InfoTip>
           </label>
@@ -706,7 +706,7 @@ function CardList({ cards, known, isExclusive, always, current, onOpenCard, max,
 
 // ---- Unlock rules (YGO-54) ---------------------------------------------------------------------
 
-const emptyRule = (card: string): UnlockRule => ({ card, tier: null, cards: [], bundles: [], archetype: null, atLeast: null });
+const emptyRule = (card: string): UnlockRule => ({ card, tier: null, cards: [], bundles: [], archetype: null, atLeast: null, monsters: null, monstersAtLeast: null });
 
 /**
  * A card's unlock rule, on its page: its state before the rule, and the rule (any one condition unlocks it),
@@ -729,7 +729,7 @@ function UnlockSection({ set, card, rule, suggestion, onlyInBundles, known, bund
 
   const problems: string[] = [];
   if (draft) {
-    if (draft.cards.length === 0 && draft.bundles.length === 0 && !draft.archetype?.trim()) problems.push("It needs a condition: a card, a bundle or an archetype.");
+    if (!hasCondition(draft)) problems.push("It needs a condition: a card, a bundle, an archetype or a kind of monster.");
     if (offeredAtTier && (draft.tier === null || (card.tier !== null && draft.tier <= card.tier))) {
       problems.push(`It's offered at tier ${card.tier}: lock it, or unlock it to a higher tier.`);
     }
@@ -834,7 +834,14 @@ function UnlockSection({ set, card, rule, suggestion, onlyInBundles, known, bund
   );
 }
 
-const hasCondition = (c: UnlockCondition) => c.cards.length > 0 || c.bundles.length > 0 || !!c.archetype?.trim();
+const hasCondition = (c: UnlockCondition) => c.cards.length > 0 || c.bundles.length > 0 || !!c.archetype?.trim() || !!c.monsters;
+
+// What a "monsters" condition can count (YGO-62), as the backend's Unlocks.MonsterKinds has them.
+const MONSTER_KINDS = ["Gemini", "Spirit", "Union", "Toon", "Flip", "Tuner", "Ritual", "Fusion"];
+const MONSTER_TYPES = ["Aqua", "Beast", "Beast-Warrior", "Dinosaur", "Divine-Beast", "Dragon", "Fairy", "Fiend", "Fish", "Insect", "Machine",
+  "Plant", "Psychic", "Pyro", "Reptile", "Rock", "Sea Serpent", "Spellcaster", "Thunder", "Warrior", "Winged Beast", "Zombie"];
+const monstersText = (kind: string, n: number) =>
+  n === 1 ? `${/^[AEIO]/i.test(kind) || kind === "LV" ? "an" : "a"} ${kind} monster` : `${n} ${kind} monsters`;
 
 /**
  * Conditions, any one of which is enough (YGO-54): cards held, bundles taken, or at least N monsters of an
@@ -845,7 +852,9 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
   bundleNames: string[]; self?: string; onOpenCard?: (name: string) => void;
 }) {
   const without = (list: string[], n: string) => list.filter((x) => x !== n);
-  const c: UnlockCondition = { cards: value.cards, bundles: value.bundles, archetype: value.archetype, atLeast: value.atLeast };
+  // Every condition field, the YGO-62 ones too: anything left out here would be dropped on save.
+  const c: UnlockCondition = { cards: value.cards, bundles: value.bundles, archetype: value.archetype, atLeast: value.atLeast,
+    monsters: value.monsters ?? null, monstersAtLeast: value.monstersAtLeast ?? null };
   return (
     <>
       <div className="unlock-row">
@@ -884,6 +893,20 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
                onChange={(e) => onChange({ ...c, archetype: e.target.value || null, atLeast: e.target.value ? c.atLeast ?? 2 : null })} />
         <span className="small">monsters</span>
       </div>
+      <div className="unlock-row">
+        <span className="muted small">Kind of monster</span>
+        <span className="small">at least</span>
+        <input type="number" min={1} max={10} className="unlock-count" value={c.monstersAtLeast ?? 1} aria-label="How many monsters of the kind"
+               onChange={(e) => onChange({ ...c, monstersAtLeast: Number(e.target.value) || null })} />
+        <select value={c.monsters ?? ""} aria-label="Kind of monster"
+                onChange={(e) => onChange({ ...c, monsters: e.target.value || null, monstersAtLeast: e.target.value ? c.monstersAtLeast ?? 1 : null })}>
+          <option value="">none</option>
+          <optgroup label="Kind (either deck)">{MONSTER_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</optgroup>
+          <option value="LV">LV (a level in the name)</option>
+          <optgroup label="Type (Main Deck)">{MONSTER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
+        </select>
+        <span className="small">monsters</span>
+      </div>
     </>
   );
 }
@@ -892,6 +915,7 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
 function describeRule(r: UnlockRule): string {
   const parts = [...r.cards, ...r.bundles.map((b) => `the ${b} bundle`)];
   if (r.archetype) parts.push(`${r.atLeast ?? 2} ${r.archetype} monsters`);
+  if (r.monsters) parts.push(monstersText(r.monsters, r.monstersAtLeast ?? 1));
   return `${parts.join(", or ")}${r.tier ? ` → tier ${r.tier}` : ""}`;
 }
 

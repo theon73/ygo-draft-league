@@ -55,7 +55,7 @@ class UnlocksTest {
 
     @Test
     void ruleProblems() {
-        assertEquals(List.of("It needs a condition: a card, a bundle or an archetype"), byCards("A", 3).problems());
+        assertEquals(List.of("It needs a condition: a card, a bundle, an archetype or a kind of monster"), byCards("A", 3).problems());
         assertEquals(List.of("A tier is 1 to 6"), byCards("A", 7, "B").problems());
         assertEquals(List.of("It can't be unlocked by itself"), byCards("A", 3, "A").problems());
         assertEquals(List.of("An archetype needs 1 to 10 monsters"), new Unlocks.Rule("A", null, null, null, "X", 0).problems());
@@ -122,5 +122,84 @@ class UnlocksTest {
         assertEquals(file.dismissed(), back.dismissed());
         assertEquals(written, UnlockRules.write(back.header(), back.rules(), back.dismissed()), "stable");
         assertTrue(UnlockRules.parse("unlocks: []\n", "test").rules().isEmpty());
+    }
+
+    // ---- Kinds of monster (YGO-62) ---------------------------------------------------------------
+
+    static Unlocks.Rule byMonsters(String card, Integer tier, String monsters, Integer atLeast) {
+        return new Unlocks.Rule(card, tier, null, null, null, null, monsters, atLeast);
+    }
+
+    @Test
+    void aTypeCountsMainDeckMonstersOfThatType() {
+        Unlocks.Rule pill = byMonsters("Big Evolution Pill", 2, "dinosaur", 2);
+        Unlocks.Held held = new Unlocks.Held().add("Babycerasaurus", true, false, "Dinosaur", Set.of("Effect"));
+        assertNull(Unlocks.reason(pill, held), "one Dinosaur isn't enough");
+        held.add("Gilasaurus", true, false, "Dinosaur", Set.of("Effect"));
+        assertEquals("2 Dinosaur monsters", Unlocks.reason(pill, held), "the Type is matched ignoring case, and named properly");
+        Unlocks.Held extraOnly = new Unlocks.Held().add("Dino Fusion", false, true, "Dinosaur", Set.of("Fusion")).add("Dino Fusion", false, true, "Dinosaur", Set.of("Fusion"));
+        assertEquals(0, extraOnly.monsters("Dinosaur"), "a free Extra Deck fusion doesn't count towards a Type");
+    }
+
+    @Test
+    void aKindCountsMonstersOfThatKindInEitherDeck() {
+        Unlocks.Rule doubleSummon = byMonsters("Super Double Summon", 2, "Gemini", null);
+        assertEquals(1, doubleSummon.monstersAtLeast(), "one monster of a kind unless it says");
+        Unlocks.Held held = new Unlocks.Held().add("Elemental HERO Neos Alius", true, false, "Warrior", Set.of("Gemini", "Effect"));
+        assertEquals("a Gemini monster", Unlocks.reason(doubleSummon, held));
+        Unlocks.Held fusion = new Unlocks.Held().add("Elemental HERO Flame Wingman", false, true, "Warrior", Set.of("Fusion", "Effect"));
+        assertEquals("a Fusion monster", Unlocks.reason(byMonsters("Future Fusion", null, "Fusion", null), fusion), "Fusion counts the Extra Deck");
+        assertEquals("a Union monster", Unlocks.monstersText("Union", 1));
+        assertEquals("an Insect monster", Unlocks.monstersText("Insect", 1));
+    }
+
+    @Test
+    void lvCountsMonstersWithALevelInTheirName() {
+        Unlocks.Held held = new Unlocks.Held().add("Silver Fang", true, false, "Beast", Set.of("Normal"))
+                .add("Armed Dragon LV3", true, false, "Dragon", Set.of("Effect"));
+        assertEquals(1, held.monsters("LV"), "Silver Fang has no level in its name");
+        held.add("Horus the Black Flame Dragon LV6", true, false, "Dragon", Set.of("Effect"));
+        assertEquals("2 LV monsters", Unlocks.reason(byMonsters("Level Up!", 2, "LV", 2), held));
+        assertEquals("an LV monster", Unlocks.monstersText("lv", 1));
+    }
+
+    @Test
+    void anUnknownKindIsAProblem() {
+        assertEquals(List.of("\"Dinosaurs\" isn't a monster Type, a kind of monster (Gemini, Spirit, Union, Toon, Flip, Tuner, Ritual, Fusion) or LV"),
+                byMonsters("A", null, "Dinosaurs", null).problems());
+        assertEquals(List.of("A kind of monster needs 1 to 10 of them"), byMonsters("A", null, "Rock", 0).problems());
+        assertTrue(byMonsters("A", null, "Sea Serpent", 3).problems().isEmpty());
+    }
+
+    @Test
+    void monstersConditionsRoundTripThroughTheFileAndOldRulesReadAsBefore() {
+        String yaml = """
+                unlocks:
+                  - card: "Megarock Dragon"
+                    tier: 3
+                    monsters: "Rock"
+                    monstersAtLeast: 2
+                  - card: "Thousand Knives"
+                    tier: 3
+                    cards: ["Dark Magician"]
+
+                dismissed: []
+                """;
+        var file = UnlockRules.parse(yaml, "test");
+        assertEquals(List.of(byMonsters("Megarock Dragon", 3, "Rock", 2), byCards("Thousand Knives", 3, "Dark Magician")), file.rules());
+        assertNull(file.rules().get(1).monsters(), "a rule written before YGO-62 has no monsters condition");
+        String written = UnlockRules.write(file.header(), file.rules(), file.dismissed());
+        assertTrue(written.contains("    monsters: \"Rock\"\n    monstersAtLeast: 2\n"), written);
+        assertEquals(file.rules(), UnlockRules.parse(written, "test").rules());
+    }
+
+    @Test
+    void aRuleStoredAsJsonBeforeYgo62ReadsWithoutAMonstersCondition() {
+        var mapper = JsonMapper.builder().build();
+        var old = mapper.readValue("{\"card\":\"Thousand Knives\",\"tier\":3,\"cards\":[\"Dark Magician\"],\"bundles\":[],\"archetype\":null,\"atLeast\":null}",
+                Unlocks.Rule.class);
+        assertEquals(byCards("Thousand Knives", 3, "Dark Magician"), old);
+        var back = mapper.readValue(mapper.writeValueAsString(byMonsters("Roll Out!", 2, "Union", null)), Unlocks.Rule.class);
+        assertEquals(byMonsters("Roll Out!", 2, "Union", 1), back);
     }
 }

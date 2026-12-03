@@ -24,6 +24,8 @@ public final class Unlocks {
     /** How many archetype monsters a rule needs when it doesn't say (Theo, 2026-11-30). */
     public static final int DEFAULT_AT_LEAST = 2;
     public static final int MAX_AT_LEAST = 10;
+    /** How many monsters of a kind a rule needs when it doesn't say (YGO-62): one Gemini makes Gemini support live. */
+    public static final int DEFAULT_MONSTERS_AT_LEAST = 1;
 
     /**
      * An unlock rule for {@code card}: met by any of {@code cards} held (Main or Extra Deck), any of
@@ -31,13 +33,21 @@ public final class Unlocks {
      * name contains {@code archetype}, copies counting. {@code tier} is the tier it unlocks to; null
      * keeps the card's own rating (only useful for a locked or only-in-bundles card).
      */
-    public record Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
+    public record Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast,
+                       String monsters, Integer monstersAtLeast) {
         public Rule {
             card = card == null ? "" : card.strip();
             cards = clean(cards);
             bundles = clean(bundles);
             archetype = archetype == null || archetype.isBlank() ? null : archetype.strip();
             atLeast = archetype == null ? null : atLeast == null ? DEFAULT_AT_LEAST : atLeast;
+            monsters = monsters == null || monsters.isBlank() ? null : monsters.strip();
+            monstersAtLeast = monsters == null ? null : monstersAtLeast == null ? DEFAULT_MONSTERS_AT_LEAST : monstersAtLeast;
+        }
+
+        /** A rule without a {@code monsters} condition (YGO-54's shape). */
+        public Rule(String card, Integer tier, List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
+            this(card, tier, cards, bundles, archetype, atLeast, null, null);
         }
 
         public boolean hasCondition() {
@@ -46,14 +56,14 @@ public final class Unlocks {
 
         /** Its conditions, as a bundle's lock has them. */
         public Condition condition() {
-            return new Condition(cards, bundles, archetype, atLeast);
+            return new Condition(cards, bundles, archetype, atLeast, monsters, monstersAtLeast);
         }
 
         /** What's wrong with its shape (names aren't checked here). */
         public List<String> problems() {
             List<String> out = new ArrayList<>();
             if (card.isBlank()) out.add("It needs a card");
-            if (!hasCondition()) out.add("It needs a condition: a card, a bundle or an archetype");
+            if (!hasCondition()) out.add("It needs a condition: a card, a bundle, an archetype or a kind of monster");
             if (tier != null && (tier < CardRatings.MIN_TIER || tier > CardRatings.MAX_TIER)) {
                 out.add("A tier is " + CardRatings.MIN_TIER + " to " + CardRatings.MAX_TIER);
             }
@@ -69,23 +79,65 @@ public final class Unlocks {
      * card's rule has them; so does a bundle that's locked until the deck holds something
      * ({@link GauntletBundles.Family#lockedUntil()}).
      */
-    public record Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
+    public record Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast, String monsters, Integer monstersAtLeast) {
         public Condition {
             cards = clean(cards);
             bundles = clean(bundles);
             archetype = archetype == null || archetype.isBlank() ? null : archetype.strip();
             atLeast = archetype == null ? null : atLeast == null ? DEFAULT_AT_LEAST : atLeast;
+            monsters = monsters == null || monsters.isBlank() ? null : monsters.strip();
+            monstersAtLeast = monsters == null ? null : monstersAtLeast == null ? DEFAULT_MONSTERS_AT_LEAST : monstersAtLeast;
+        }
+
+        /** Conditions without a {@code monsters} one (YGO-54's shape). */
+        public Condition(List<String> cards, List<String> bundles, String archetype, Integer atLeast) {
+            this(cards, bundles, archetype, atLeast, null, null);
         }
 
         public boolean hasAny() {
-            return !cards.isEmpty() || !bundles.isEmpty() || archetype != null;
+            return !cards.isEmpty() || !bundles.isEmpty() || archetype != null || monsters != null;
         }
 
         /** Shape problems (names aren't checked here). */
         public List<String> problems() {
             List<String> out = new ArrayList<>();
             if (atLeast != null && (atLeast < 1 || atLeast > MAX_AT_LEAST)) out.add("An archetype needs 1 to " + MAX_AT_LEAST + " monsters");
+            if (monstersAtLeast != null && (monstersAtLeast < 1 || monstersAtLeast > MAX_AT_LEAST)) {
+                out.add("A kind of monster needs 1 to " + MAX_AT_LEAST + " of them");
+            }
+            if (monsters != null && MonsterKinds.of(monsters) == null) {
+                out.add("\"" + monsters + "\" isn't a monster Type, a kind of monster (" + String.join(", ", MonsterKinds.KINDS) + ") or LV");
+            }
             return out;
+        }
+    }
+
+    /**
+     * What a {@code monsters} condition counts (YGO-62): a monster <b>Type</b> ("Dinosaur", "Rock"), a <b>kind</b>
+     * of monster card ("Gemini", "Spirit", "Union", "Fusion", ...) or <b>"LV"</b> (monsters with a level in their
+     * name, "Armed Dragon LV5"; matched as a word and a number, so Silver Fang doesn't count).
+     */
+    public static final class MonsterKinds {
+        private MonsterKinds() {}
+
+        public static final List<String> TYPES = List.of("Aqua", "Beast", "Beast-Warrior", "Dinosaur", "Divine-Beast", "Dragon", "Fairy",
+                "Fiend", "Fish", "Insect", "Machine", "Plant", "Psychic", "Pyro", "Reptile", "Rock", "Sea Serpent", "Spellcaster",
+                "Thunder", "Warrior", "Winged Beast", "Zombie");
+        public static final List<String> KINDS = List.of("Gemini", "Spirit", "Union", "Toon", "Flip", "Tuner", "Ritual", "Fusion");
+        public static final String LV = "LV";
+        private static final java.util.regex.Pattern LV_NAME = java.util.regex.Pattern.compile("\\bLV\\d+\\b");
+
+        /** The canonical spelling of {@code value} (case ignored), or null when it isn't one. */
+        public static String of(String value) {
+            if (value == null) return null;
+            if (value.strip().equalsIgnoreCase(LV)) return LV;
+            for (String k : KINDS) if (k.equalsIgnoreCase(value.strip())) return k;
+            for (String t : TYPES) if (t.equalsIgnoreCase(value.strip())) return t;
+            return null;
+        }
+
+        static boolean lv(String name) {
+            return LV_NAME.matcher(name).find();
         }
     }
 
@@ -123,12 +175,37 @@ public final class Unlocks {
         private final Map<String, Integer> cards = new HashMap<>();
         private final List<String> monsters = new ArrayList<>();
         private final Set<String> bundles = new LinkedHashSet<>();
+        /** Every monster held, Main and Extra Deck, with its Type and kinds (YGO-62). */
+        private final List<Monster> allMonsters = new ArrayList<>();
+
+        private record Monster(String name, boolean main, String type, Set<String> kinds) {}
 
         /** Adds a card: {@code mainMonster} for a Main Deck monster (they count towards archetypes). */
         public Held add(String name, boolean mainMonster) {
+            return add(name, mainMonster, false, null, Set.of());
+        }
+
+        /**
+         * Adds a card with what {@code monsters} conditions count (YGO-62): {@code extraMonster} for an Extra Deck
+         * monster, its Type ({@code race}, "Dinosaur") and its kinds ("Gemini", "Fusion", from the catalog's tags).
+         */
+        public Held add(String name, boolean mainMonster, boolean extraMonster, String race, Set<String> kinds) {
             cards.merge(name, 1, Integer::sum);
             if (mainMonster) monsters.add(name);
+            if (mainMonster || extraMonster) allMonsters.add(new Monster(name, mainMonster, race, kinds == null ? Set.of() : Set.copyOf(kinds)));
             return this;
+        }
+
+        /**
+         * Monsters of a kind, copies counting (YGO-62): Main Deck monsters of a Type or with "LV" in their name, and
+         * monsters of a card kind in either deck (so "Fusion" counts the Extra Deck's fusions). 0 for an unknown kind.
+         */
+        public int monsters(String kind) {
+            String k = MonsterKinds.of(kind);
+            if (k == null) return 0;
+            if (k.equals(MonsterKinds.LV)) return (int) allMonsters.stream().filter(m -> m.main() && MonsterKinds.lv(m.name())).count();
+            if (MonsterKinds.KINDS.contains(k)) return (int) allMonsters.stream().filter(m -> m.kinds().stream().anyMatch(k::equalsIgnoreCase)).count();
+            return (int) allMonsters.stream().filter(m -> m.main() && k.equalsIgnoreCase(m.type())).count();
         }
 
         public Held bundle(String name) {
@@ -141,6 +218,7 @@ public final class Unlocks {
             h.cards.putAll(cards);
             h.monsters.addAll(monsters);
             h.bundles.addAll(bundles);
+            h.allMonsters.addAll(allMonsters);
             return h;
         }
 
@@ -175,6 +253,14 @@ public final class Unlocks {
             int n = held.archetype(c.archetype());
             if (n >= c.atLeast()) return c.atLeast() + " " + c.archetype() + " monsters";
         }
+        if (c.monsters() != null && held.monsters(c.monsters()) >= c.monstersAtLeast()) return monstersText(c.monsters(), c.monstersAtLeast());
         return null;
+    }
+
+    /** "a Gemini monster", "2 Dinosaur monsters", "2 LV monsters". */
+    public static String monstersText(String kind, int n) {
+        String k = MonsterKinds.of(kind) == null ? kind : MonsterKinds.of(kind);
+        boolean an = k.matches("(?i)[aeio].*") || k.equals(MonsterKinds.LV);   // "an Insect", "an LV", but "a Union"
+        return n == 1 ? "a" + (an ? "n " : " ") + k + " monster" : n + " " + k + " monsters";
     }
 }

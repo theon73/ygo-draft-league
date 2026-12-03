@@ -60,6 +60,8 @@ public class UnlockRules {
             #   cards:     any of these cards held, Main or Extra Deck
             #   bundles:   any of these bundles taken (starter or mid-draft)
             #   archetype: at least `atLeast` (default 2) Main Deck monsters whose name contains it, copies counting
+            #   monsters:  at least `monstersAtLeast` (default 1) monsters of a Type ("Dinosaur", Main Deck), a kind
+            #              ("Gemini", "Spirit", "Union", "Fusion"..., either deck) or "LV" (a level in the name)
             # Once met, for that player: a Locked card (rating page, key L) or an "only in bundles" card is
             # offered on its own, at `tier` (or its own rating); any other card moves up to `tier` (never down).
             # At most one unlocked card per offer. `dismissed` lists suggested rules turned down in the workshop.
@@ -130,7 +132,8 @@ public class UnlockRules {
         if (!(item instanceof Map<?, ?> m)) return null;
         return new Unlocks.Rule(m.get("card") == null ? null : String.valueOf(m.get("card")), integer(m.get("tier")),
                 strings(m.get("cards")), strings(m.get("bundles")),
-                m.get("archetype") == null ? null : String.valueOf(m.get("archetype")), integer(m.get("atLeast")));
+                m.get("archetype") == null ? null : String.valueOf(m.get("archetype")), integer(m.get("atLeast")),
+                m.get("monsters") == null ? null : String.valueOf(m.get("monsters")), integer(m.get("monstersAtLeast")));
     }
 
     private static Integer integer(Object v) {
@@ -256,7 +259,7 @@ public class UnlockRules {
             Unlocks.Rule r = sr.rule();
             if (!r.bundles().contains(from)) continue;
             List<String> bundles = r.bundles().stream().map(b -> b.equals(from) ? to : b).toList();
-            save(set, new Unlocks.Rule(r.card(), r.tier(), r.cards(), bundles, r.archetype(), r.atLeast()), userId);
+            save(set, new Unlocks.Rule(r.card(), r.tier(), r.cards(), bundles, r.archetype(), r.atLeast(), r.monsters(), r.monstersAtLeast()), userId);
         }
     }
 
@@ -330,6 +333,10 @@ public class UnlockRules {
             if (r.archetype() != null) {
                 out.append("    archetype: ").append(quote(r.archetype())).append('\n');
                 out.append("    atLeast: ").append(r.atLeast()).append('\n');
+            }
+            if (r.monsters() != null) {
+                out.append("    monsters: ").append(quote(r.monsters())).append('\n');
+                out.append("    monstersAtLeast: ").append(r.monstersAtLeast()).append('\n');
             }
         }
         out.append('\n').append("dismissed: ").append(list(new ArrayList<>(new TreeSet<>(dismissed)))).append('\n');

@@ -1246,7 +1246,11 @@ export interface WorkshopBundleDef {
 }
 
 /** Conditions, any one of which is enough (YGO-54). */
-export interface UnlockCondition { cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null }
+export interface UnlockCondition {
+  cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
+  /** YGO-62: at least `monstersAtLeast` monsters of a Type ("Dinosaur"), a kind ("Gemini", "Fusion") or "LV". Missing before YGO-62. */
+  monsters?: string | null; monstersAtLeast?: number | null;
+}
 
 export interface WorkshopBundle {
   name: string;
@@ -1303,6 +1307,8 @@ export interface WorkshopSetView {
  */
 export interface UnlockRule {
   card: string; tier: number | null; cards: string[]; bundles: string[]; archetype: string | null; atLeast: number | null;
+  /** YGO-62: see {@link UnlockCondition}. */
+  monsters?: string | null; monstersAtLeast?: number | null;
 }
 
 export interface WorkshopRule {

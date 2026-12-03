@@ -198,7 +198,7 @@ public class BundleWorkshop {
             Unlocks.Condition l = f.lockedUntil();
             if (l == null || !l.bundles().contains(from) || !f.single()) continue;
             Unlocks.Condition renamed = new Unlocks.Condition(l.cards(), l.bundles().stream().map(b -> b.equals(from) ? to : b).toList(),
-                    l.archetype(), l.atLeast());
+                    l.archetype(), l.atLeast(), l.monsters(), l.monstersAtLeast());
             bundles.save(set, f.name(), new GauntletBundles.Family(f.name(), f.why(), f.exclusive(), f.variants(), true, f.starter(), f.strategy(),
                     renamed), user.userId());
         }
