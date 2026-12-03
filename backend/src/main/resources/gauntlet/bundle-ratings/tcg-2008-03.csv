@@ -59,17 +59,17 @@ Great Moth,1,yes,1.3,Petit Moth + Cocoon of Evolution + Great Moth
 Gate Guardian,1,yes,1.0,Sanga of the Thunder + Kazejin + Suijin + Gate Guardian
 Destiny Board,1,yes,1.0,"Destiny Board + Spirit Message ""I"" + Spirit Message ""N"" + Spirit Message ""A"" + Spirit Message ""L"""
 Exodia,5,yes,5.0,Exodia the Forbidden One + Left Arm of the Forbidden One + Right Arm of the Forbidden One + Left Leg of the Forbidden One + Right Leg of the Forbidden One
-Destiny Board (starter),1,yes,1.0,"Destiny Board + Spirit Message ""I"" + Spirit Message ""N"" + Spirit Message ""A"" + Spirit Message ""L"""
-Relinquished ritual,5,yes,1.8,Relinquished + Black Illusion Ritual + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird
+Spirit Messages,1,yes,1.0,"Destiny Board + Spirit Message ""I"" + Spirit Message ""N"" + Spirit Message ""A"" + Spirit Message ""L"""
+Relinquished and the Hands,5,yes,1.8,Relinquished + Black Illusion Ritual + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird
 End of the World,5,yes,2.2,"Demise, King of Armageddon + Ruin, Queen of Oblivion + End of the World + Sonic Bird + Senju of the Thousand Hands"
-Shinato ritual,5,yes,1.8,"Shinato, King of a Higher Plane + Shinato's Ark + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird"
+Shinato and the Hands,5,yes,1.8,"Shinato, King of a Higher Plane + Shinato's Ark + Manju of the Ten Thousand Hands + Senju of the Thousand Hands + Sonic Bird"
 Gravekeeper's,4,yes,2.0,Necrovalley + Gravekeeper's Spy + Gravekeeper's Commandant + Gravekeeper's Chief + Gravekeeper's Guard
 Harpies,3,yes,3.0,Harpies' Hunting Ground + Cyber Harpie Lady + Harpie Queen + Hunter Owl + Icarus Attack
 Gadgets,3,yes,2.6,Green Gadget + Red Gadget + Yellow Gadget + Stronghold the Moving Fortress + Ancient Gear Gadjiltron Dragon
 Monarchs,6,yes,4.4,Zaborg the Thunder Monarch + Mobius the Frost Monarch + Raiza the Storm Monarch + Treeborn Frog + Soul Exchange
 Six Samurai,4,yes,2.4,Grandmaster of the Six Samurai + Great Shogun Shien + Six Samurai United + The Six Samurai - Zanji + The Six Samurai - Yaichi
 Gladiator Beasts,5,yes,2.2,Gladiator Beast Bestiari + Gladiator Beast Darius + Gladiator Beast Laquari + Gladiator Beast Murmillo + Defensive Tactics + Gladiator Beast Heraklinos
-Volcanic burn,3,yes,1.8,Volcanic Shell + Volcanic Scattershot + Volcanic Rocket + Blaze Accelerator + Volcanic Slicer
+Volcanic Burn,3,yes,1.8,Volcanic Shell + Volcanic Scattershot + Volcanic Rocket + Blaze Accelerator + Volcanic Slicer
 Ancient Gears,4,yes,2.4,Ancient Gear Golem + Ancient Gear Castle + Ancient Gear Beast + Ancient Gear Soldier + Ancient Gear Gadjiltron Chimera
 Destiny HEROes,2,yes,2.2,Clock Tower Prison + Destiny HERO - Defender + Destiny HERO - Dogma + Destiny HERO - Diamond Dude + Destiny Draw
 Elemental HEROes,3,yes,2.3,Elemental HERO Stratos + Elemental HERO Neos Alius + Polymerization + Elemental HERO Burstinatrix + Elemental HERO Avian + Elemental HERO Flame Wingman
@@ -81,169 +81,169 @@ Umi,4,yes,2.6,A Legendary Ocean + Levia-Dragon - Daedalus + The Legendary Fisher
 Insects,3,yes,2.8,"Doom Dozer + Pinch Hopper + Insect Knight + Neo Bug + Aztekipede, the Worm Warrior"
 Zombies,4,yes,2.6,Pyramid Turtle + Vampire Lord + Ryu Kokki + Book of Life + Zombie Master
 Warriors,3,yes,3.8,Marauding Captain + Command Knight + Reinforcement of the Army + D.D. Warrior Lady + Mataza the Zapper
-Burn,4,yes,4.0,Lava Golem + Wave-Motion Cannon + Ojama Trio + Poison of the Old Man + Stealth Bird
-Stall,5,yes,4.4,Messenger of Peace + Gravity Bind + Level Limit - Area B + Spirit Reaper + The Dark Door
-Deck out,2,yes,3.6,Needle Worm + Morphing Jar + Morphing Jar #2 + Book of Moon + Card Destruction
-Aitsu + Koitsu,1,yes,1.0,Koitsu + Aitsu
-Aitsu + Koitsu - Premium,2,yes,1.5,Koitsu + Aitsu + Celestial Transformation + Celestial Transformation
-Ambulance Rescueroid / Main,2,yes,1.5,Ambulance Rescueroid + Rescueroid + Ambulanceroid + Polymerization
-Ambulance Rescueroid / Premium - King of the Swamp,3,yes,1.7,Ambulance Rescueroid + King of the Swamp + King of the Swamp + Polymerization + Rescueroid + Ambulanceroid
+Lava Golem Burn,4,yes,4.0,Lava Golem + Wave-Motion Cannon + Ojama Trio + Poison of the Old Man + Stealth Bird
+Gravity Bind Stall,5,yes,4.4,Messenger of Peace + Gravity Bind + Level Limit - Area B + Spirit Reaper + The Dark Door
+Needle Worm Deck-Out,2,yes,3.6,Needle Worm + Morphing Jar + Morphing Jar #2 + Book of Moon + Card Destruction
+Aitsu and Koitsu,1,yes,1.0,Koitsu + Aitsu
+Aitsu and Koitsu (plus),2,yes,1.5,Koitsu + Aitsu + Celestial Transformation + Celestial Transformation
+Ambulance Rescueroid,2,yes,1.5,Ambulance Rescueroid + Rescueroid + Ambulanceroid + Polymerization
+Ambulance Rescueroid (plus King of the Swamp),3,yes,1.7,Ambulance Rescueroid + King of the Swamp + King of the Swamp + Polymerization + Rescueroid + Ambulanceroid
 Ancient Gear Gadjiltron Chimera,4,yes,2.0,Ancient Gear Gadjiltron Chimera + Red Gadget + Green Gadget + Yellow Gadget
-Archfiend General / Main,2,yes,2.5,Archfiend General + Pandemonium
-Archfiend General / Premium,3,yes,2.5,Archfiend General + Archfiend General + Pandemonium + Pandemonium
-Archlord Zerato / Main,2,yes,2.0,Archlord Zerato + Warrior of Zera + The Sanctuary in the Sky
-Archlord Zerato / Premium,3,yes,2.0,Archlord Zerato + Warrior of Zera + Warrior of Zera + The Sanctuary in the Sky + The Sanctuary in the Sky
-Armed Dragon LV10 / Main,3,yes,2.3,Armed Dragon LV10 + Armed Dragon LV7 + Armed Dragon LV5
-Armed Dragon LV10 / Premium,4,yes,2.2,Armed Dragon LV10 + Armed Dragon LV7 + Armed Dragon LV5 + Armed Dragon LV5 + Armed Dragon LV3
+Archfiend General,2,yes,2.5,Archfiend General + Pandemonium
+Archfiend General (plus),3,yes,2.5,Archfiend General + Archfiend General + Pandemonium + Pandemonium
+Archlord Zerato,2,yes,2.0,Archlord Zerato + Warrior of Zera + The Sanctuary in the Sky
+Archlord Zerato (plus),3,yes,2.0,Archlord Zerato + Warrior of Zera + Warrior of Zera + The Sanctuary in the Sky + The Sanctuary in the Sky
+Armed Dragon LV10,3,yes,2.3,Armed Dragon LV10 + Armed Dragon LV7 + Armed Dragon LV5
+Armed Dragon LV10 (plus),4,yes,2.2,Armed Dragon LV10 + Armed Dragon LV7 + Armed Dragon LV5 + Armed Dragon LV5 + Armed Dragon LV3
 Armed Dragon LV7,4,yes,2.0,Armed Dragon LV7 + Armed Dragon LV5 + Armed Dragon LV3
-Armor Exe / Main,1,yes,1.5,Armor Exe + Pitch-Black Power Stone
-Armor Exe / Premium,2,yes,1.5,Armor Exe + Armor Exe + Pitch-Black Power Stone + Pitch-Black Power Stone
-Berserk Dragon / Main,2,yes,1.0,Berserk Dragon + A Deal with Dark Ruler
-Berserk Dragon / Premium,3,yes,1.5,Berserk Dragon + A Deal with Dark Ruler + A Deal with Dark Ruler + Cosmo Queen
-Black Skull Dragon / Main,4,yes,2.5,Black Skull Dragon + Summoned Skull + Red-Eyes Black Dragon + Polymerization
-Black Skull Dragon / Premium - Hex-Sealed Fusion,5,yes,3.0,Black Skull Dragon + The Dark - Hex-Sealed Fusion + The Dark - Hex-Sealed Fusion + Summoned Skull + Summoned Skull
-Black Skull Dragon / Premium - King of the Swamp,4,yes,2.3,Black Skull Dragon + King of the Swamp + King of the Swamp + Red-Eyes Black Dragon + Summoned Skull + Polymerization
+Armor Exe,1,yes,1.5,Armor Exe + Pitch-Black Power Stone
+Armor Exe (plus),2,yes,1.5,Armor Exe + Armor Exe + Pitch-Black Power Stone + Pitch-Black Power Stone
+Berserk Dragon,2,yes,1.0,Berserk Dragon + A Deal with Dark Ruler
+Berserk Dragon (plus),3,yes,1.5,Berserk Dragon + A Deal with Dark Ruler + A Deal with Dark Ruler + Cosmo Queen
+Black Skull Dragon,4,yes,2.5,Black Skull Dragon + Summoned Skull + Red-Eyes Black Dragon + Polymerization
+Black Skull Dragon (Hex-Sealed Fusion),5,yes,3.0,Black Skull Dragon + The Dark - Hex-Sealed Fusion + The Dark - Hex-Sealed Fusion + Summoned Skull + Summoned Skull
+Black Skull Dragon (plus King of the Swamp),4,yes,2.3,Black Skull Dragon + King of the Swamp + King of the Swamp + Red-Eyes Black Dragon + Summoned Skull + Polymerization
 Blue-Eyes Shining Dragon,2,yes,2.3,Blue-Eyes Shining Dragon + Blue-Eyes Ultimate Dragon + Summoner of Illusions
-Blue-Eyes Ultimate Dragon / Main,4,yes,3.4,Blue-Eyes Ultimate Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Polymerization
-Blue-Eyes Ultimate Dragon / Premium - Dragon's Mirror,5,yes,3.6,Blue-Eyes Ultimate Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Dragon's Mirror
+Blue-Eyes Ultimate Dragon,4,yes,3.4,Blue-Eyes Ultimate Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Polymerization
+Blue-Eyes Ultimate Dragon (Dragon's Mirror),5,yes,3.6,Blue-Eyes Ultimate Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Blue-Eyes White Dragon + Dragon's Mirror
 Chimeratech Overdragon,4,yes,3.0,Chimeratech Overdragon + Cyber Dragon + Proto-Cyber Dragon + Power Bond + Overload Fusion
-Contract with the Abyss / Abyss - Demise,5,yes,4.0,"Contract with the Abyss + Demise, King of Armageddon"
-Contract with the Abyss / Abyss - Garma Sword,3,yes,2.5,Contract with the Abyss + Garma Sword
-Contract with the Abyss / Abyss - Hungry Burger,1,yes,2.0,Contract with the Abyss + Hungry Burger
-Contract with the Abyss / Abyss - Magician of Black Chaos,3,yes,2.5,Contract with the Abyss + Magician of Black Chaos
-Contract with the Abyss / Abyss - Masked Beast,4,yes,2.0,Contract with the Abyss + The Masked Beast
-Contract with the Abyss / Abyss - Premium,6,yes,3.0,"Contract with the Abyss + Contract with the Abyss + Contract with the Abyss + The Masked Beast + Demise, King of Armageddon + Dark Master - Zorc + Fulfillment of the Contract"
-Contract with the Abyss / Abyss - Zera,3,yes,2.0,Contract with the Abyss + Zera the Mant
-Contract with the Abyss / Abyss - Zorc,4,yes,3.0,Contract with the Abyss + Dark Master - Zorc
-Cyber Barrier Dragon / Main,1,yes,1.0,Cyber Barrier Dragon + Attack Reflector Unit + Proto-Cyber Dragon
-Cyber Barrier Dragon / Premium,2,yes,1.8,Cyber Barrier Dragon + Attack Reflector Unit + Cyber Dragon + Proto-Cyber Dragon
-Cyber Laser Dragon / Main,1,yes,1.0,Cyber Laser Dragon + Photon Generator Unit + Proto-Cyber Dragon + Proto-Cyber Dragon
-Cyber Laser Dragon / Premium,2,yes,1.6,Cyber Laser Dragon + Photon Generator Unit + Cyber Dragon + Proto-Cyber Dragon + Proto-Cyber Dragon
-Cyber Ogre / Main,2,yes,2.0,Cyber Ogre + Cyber Ogre
-Cyber Ogre / Premium,3,yes,1.6,Cyber Ogre + Cyber Ogre + Cyber Ogre + Byroad Sacrifice + Byroad Sacrifice
+Contract with the Abyss: Demise,5,yes,4.0,"Contract with the Abyss + Demise, King of Armageddon"
+Contract with the Abyss: Garma Sword,3,yes,2.5,Contract with the Abyss + Garma Sword
+Contract with the Abyss: Hungry Burger,1,yes,2.0,Contract with the Abyss + Hungry Burger
+Contract with the Abyss: Magician of Black Chaos,3,yes,2.5,Contract with the Abyss + Magician of Black Chaos
+Contract with the Abyss: Masked Beast,4,yes,2.0,Contract with the Abyss + The Masked Beast
+Contract with the Abyss (plus),6,yes,3.0,"Contract with the Abyss + Contract with the Abyss + Contract with the Abyss + The Masked Beast + Demise, King of Armageddon + Dark Master - Zorc + Fulfillment of the Contract"
+Contract with the Abyss: Zera the Mant,3,yes,2.0,Contract with the Abyss + Zera the Mant
+Contract with the Abyss: Zorc,4,yes,3.0,Contract with the Abyss + Dark Master - Zorc
+Cyber Barrier Dragon,1,yes,1.0,Cyber Barrier Dragon + Attack Reflector Unit + Proto-Cyber Dragon
+Cyber Barrier Dragon (plus),2,yes,1.8,Cyber Barrier Dragon + Attack Reflector Unit + Cyber Dragon + Proto-Cyber Dragon
+Cyber Laser Dragon,1,yes,1.0,Cyber Laser Dragon + Photon Generator Unit + Proto-Cyber Dragon + Proto-Cyber Dragon
+Cyber Laser Dragon (plus),2,yes,1.6,Cyber Laser Dragon + Photon Generator Unit + Cyber Dragon + Proto-Cyber Dragon + Proto-Cyber Dragon
+Cyber Ogre,2,yes,2.0,Cyber Ogre + Cyber Ogre
+Cyber Ogre (plus),3,yes,1.6,Cyber Ogre + Cyber Ogre + Cyber Ogre + Byroad Sacrifice + Byroad Sacrifice
 Cyberdark Impact!,2,yes,1.8,Cyberdark Impact! + Cyberdark Dragon + Cyberdark Edge + Cyberdark Horn + Cyberdark Keel
-Cyclone Boomerang / Main,2,yes,1.5,Cyclone Boomerang + Elemental HERO Wildheart
-Cyclone Boomerang / Premium,3,yes,1.5,Cyclone Boomerang + Cyclone Boomerang + Elemental HERO Wildheart + Elemental HERO Wildheart
-Dark Eradicator Warlock / Main,3,yes,1.5,Dark Eradicator Warlock + Dark Magician
-Dark Eradicator Warlock / Premium,4,yes,2.0,Dark Eradicator Warlock + Dark Magician + Dark Magic Curtain + Magical Blast
-Dark Magician Knight / Main,2,yes,1.3,Dark Magician Knight + Dark Magician + Knight's Title
-Dark Magician Knight / Premium,3,yes,1.8,Dark Magician Knight + Dark Magician + Knight's Title + Dark Magic Curtain
-Dedication through Light and Darkness / Main,3,yes,2.3,Dedication through Light and Darkness + Dark Magician of Chaos + Dark Magician
-Dedication through Light and Darkness / Premium,4,yes,2.5,Dedication through Light and Darkness + Dark Magician of Chaos + Dark Magician + Dark Magic Curtain
+Cyclone Boomerang,2,yes,1.5,Cyclone Boomerang + Elemental HERO Wildheart
+Cyclone Boomerang (plus),3,yes,1.5,Cyclone Boomerang + Cyclone Boomerang + Elemental HERO Wildheart + Elemental HERO Wildheart
+Dark Eradicator Warlock,3,yes,1.5,Dark Eradicator Warlock + Dark Magician
+Dark Eradicator Warlock (plus),4,yes,2.0,Dark Eradicator Warlock + Dark Magician + Dark Magic Curtain + Magical Blast
+Dark Magician Knight,2,yes,1.3,Dark Magician Knight + Dark Magician + Knight's Title
+Dark Magician Knight (plus),3,yes,1.8,Dark Magician Knight + Dark Magician + Knight's Title + Dark Magic Curtain
+Dedication through Light and Darkness,3,yes,2.3,Dedication through Light and Darkness + Dark Magician of Chaos + Dark Magician
+Dedication through Light and Darkness (plus),4,yes,2.5,Dedication through Light and Darkness + Dark Magician of Chaos + Dark Magician + Dark Magic Curtain
 Des Croaking,3,yes,1.0,Des Croaking + Des Croaking + Des Frog + Des Frog + Des Frog + T.A.D.P.O.L.E. + T.A.D.P.O.L.E.
-Destiny HERO - Dreadmaster / Main,2,yes,1.5,Destiny HERO - Dreadmaster + Clock Tower Prison
-Destiny HERO - Dreadmaster / Premium,3,yes,1.8,Destiny HERO - Dreadmaster + Clock Tower Prison + Destiny HERO - Dasher + Destiny HERO - Fear Monger
+Destiny HERO - Dreadmaster,2,yes,1.5,Destiny HERO - Dreadmaster + Clock Tower Prison
+Destiny HERO - Dreadmaster (plus),3,yes,1.8,Destiny HERO - Dreadmaster + Clock Tower Prison + Destiny HERO - Dasher + Destiny HERO - Fear Monger
 Destiny HERO - Malicious,5,yes,1.0,Destiny HERO - Malicious + Destiny HERO - Malicious
-Doitsu / Main,1,yes,1.0,Doitsu + Soitsu
-Doitsu / Premium,2,yes,1.5,Doitsu + Doitsu + Soitsu + Frontline Base
-Elemental HERO Captain Gold / Main,2,yes,1.0,Elemental HERO Captain Gold + Skyscraper
-Elemental HERO Captain Gold / Premium,3,yes,1.0,Elemental HERO Captain Gold + Elemental HERO Captain Gold + Skyscraper + Skyscraper
+Doitsu,1,yes,1.0,Doitsu + Soitsu
+Doitsu (plus),2,yes,1.5,Doitsu + Doitsu + Soitsu + Frontline Base
+Elemental HERO Captain Gold,2,yes,1.0,Elemental HERO Captain Gold + Skyscraper
+Elemental HERO Captain Gold (plus),3,yes,1.0,Elemental HERO Captain Gold + Elemental HERO Captain Gold + Skyscraper + Skyscraper
 Exodia Necross,2,yes,1.0,Exodia Necross + Contract with Exodia
 Exodia the Forbidden One,5,yes,5.0,Exodia the Forbidden One + Left Arm of the Forbidden One + Left Leg of the Forbidden One + Right Arm of the Forbidden One + Right Leg of the Forbidden One
-"Exxod, Master of The Guard / Criosphinx",3,yes,2.0,"Exxod, Master of The Guard + Criosphinx"
-"Exxod, Master of The Guard / Guardian Sphinx",4,yes,3.0,"Exxod, Master of The Guard + Guardian Sphinx"
-"Exxod, Master of The Guard / Hieracosphinx",3,yes,2.5,"Exxod, Master of The Guard + Hieracosphinx"
-"Exxod, Master of The Guard / Premium",5,yes,3.0,"Exxod, Master of The Guard + Guardian Sphinx + Criosphinx + Golem Sentry"
-Fushioh Richie / Main,2,yes,1.5,Fushioh Richie + Great Dezard
-Fushioh Richie / Premium,3,yes,1.3,Fushioh Richie + Great Dezard + Great Dezard
+Exxod and Criosphinx,3,yes,2.0,"Exxod, Master of The Guard + Criosphinx"
+Exxod and Guardian Sphinx,4,yes,3.0,"Exxod, Master of The Guard + Guardian Sphinx"
+Exxod and Hieracosphinx,3,yes,2.5,"Exxod, Master of The Guard + Hieracosphinx"
+Exxod (plus),5,yes,3.0,"Exxod, Master of The Guard + Guardian Sphinx + Criosphinx + Golem Sentry"
+Fushioh Richie,2,yes,1.5,Fushioh Richie + Great Dezard
+Fushioh Richie (plus),3,yes,1.3,Fushioh Richie + Great Dezard + Great Dezard
 Gather Your Mind,2,yes,1.0,Gather Your Mind + Gather Your Mind + Gather Your Mind
-Giant Kozaky / Main,1,yes,1.0,Giant Kozaky + Kozaky
-Giant Kozaky / Premium,2,yes,2.0,Giant Kozaky + Kozaky + Skill Drain
-Gradius / Main,1,yes,1.0,Gradius' Option + Gradius + Cyclon Laser
-Guardian Baou / Main,1,yes,1.5,Guardian Baou + Wicked-Breaking Flamberge - Baou
-Guardian Baou / Premium,2,yes,1.5,Guardian Baou + Guardian Baou + Wicked-Breaking Flamberge - Baou + Wicked-Breaking Flamberge - Baou
-Guardian Ceal / Main,1,yes,2.0,Guardian Ceal + Shooting Star Bow - Ceal
-Guardian Ceal / Premium,2,yes,2.0,Guardian Ceal + Guardian Ceal + Shooting Star Bow - Ceal + Shooting Star Bow - Ceal
-Guardian Elma / Main,1,yes,1.0,Guardian Elma + Butterfly Dagger - Elma
-Guardian Elma / Premium,2,yes,1.0,Guardian Elma + Guardian Elma + Butterfly Dagger - Elma + Butterfly Dagger - Elma
-Guardian Grarl / Main,1,yes,1.5,Guardian Grarl + Gravity Axe - Grarl
-Guardian Grarl / Premium,2,yes,1.5,Guardian Grarl + Guardian Grarl + Gravity Axe - Grarl + Gravity Axe - Grarl
-Guardian Kay'est / Main,1,yes,1.5,Guardian Kay'est + Rod of Silence - Kay'est
-Guardian Kay'est / Premium,2,yes,1.5,Guardian Kay'est + Guardian Kay'est + Rod of Silence - Kay'est + Rod of Silence - Kay'est
-Guardian Tryce / Main,1,yes,1.5,Guardian Tryce + Twin Swords of Flashing Light - Tryce
-Guardian Tryce / Premium,2,yes,1.5,Guardian Tryce + Guardian Tryce + Twin Swords of Flashing Light - Tryce + Twin Swords of Flashing Light - Tryce
-Harpie Lady Sisters / Hysteric Party,3,yes,2.5,Hysteric Party + Harpie Lady 1 + Harpie Queen + Cyber Harpie Lady
-Harpie Lady Sisters / Main,2,yes,1.3,Harpie Lady + Elegant Egotist + Harpie Lady Sisters + Triangle Ecstasy Spark
+Giant Kozaky,1,yes,1.0,Giant Kozaky + Kozaky
+Giant Kozaky (plus),2,yes,2.0,Giant Kozaky + Kozaky + Skill Drain
+Gradius,1,yes,1.0,Gradius' Option + Gradius + Cyclon Laser
+Guardian Baou,1,yes,1.5,Guardian Baou + Wicked-Breaking Flamberge - Baou
+Guardian Baou (plus),2,yes,1.5,Guardian Baou + Guardian Baou + Wicked-Breaking Flamberge - Baou + Wicked-Breaking Flamberge - Baou
+Guardian Ceal,1,yes,2.0,Guardian Ceal + Shooting Star Bow - Ceal
+Guardian Ceal (plus),2,yes,2.0,Guardian Ceal + Guardian Ceal + Shooting Star Bow - Ceal + Shooting Star Bow - Ceal
+Guardian Elma,1,yes,1.0,Guardian Elma + Butterfly Dagger - Elma
+Guardian Elma (plus),2,yes,1.0,Guardian Elma + Guardian Elma + Butterfly Dagger - Elma + Butterfly Dagger - Elma
+Guardian Grarl,1,yes,1.5,Guardian Grarl + Gravity Axe - Grarl
+Guardian Grarl (plus),2,yes,1.5,Guardian Grarl + Guardian Grarl + Gravity Axe - Grarl + Gravity Axe - Grarl
+Guardian Kay'est,1,yes,1.5,Guardian Kay'est + Rod of Silence - Kay'est
+Guardian Kay'est (plus),2,yes,1.5,Guardian Kay'est + Guardian Kay'est + Rod of Silence - Kay'est + Rod of Silence - Kay'est
+Guardian Tryce,1,yes,1.5,Guardian Tryce + Twin Swords of Flashing Light - Tryce
+Guardian Tryce (plus),2,yes,1.5,Guardian Tryce + Guardian Tryce + Twin Swords of Flashing Light - Tryce + Twin Swords of Flashing Light - Tryce
+Hysteric Party,3,yes,2.5,Hysteric Party + Harpie Lady 1 + Harpie Queen + Cyber Harpie Lady
+Harpie Lady Sisters,2,yes,1.3,Harpie Lady + Elegant Egotist + Harpie Lady Sisters + Triangle Ecstasy Spark
 Huge Revolution,1,yes,1.3,Huge Revolution + People Running About + People Running About + Oppressed People + Oppressed People + United Resistance + United Resistance
-Instant Fusion / Main,4,yes,2.5,Instant Fusion + Flame Swordsman
-Instant Fusion / Premium,6,yes,5.0,Instant Fusion + Thousand-Eyes Restrict
-King of the Skull Servants / Main,3,yes,1.3,King of the Skull Servants + Skull Servant + Skull Servant + Skull Servant
-King of the Skull Servants / Premium,4,yes,1.4,King of the Skull Servants + King of the Skull Servants + Skull Servant + Skull Servant + Skull Servant
-Kiryu / Main,2,yes,2.0,Kiryu + Dark Blade
-Kiryu / Premium,3,yes,2.3,Kiryu + Dark Blade + Dark Blade
+Instant Fusion,4,yes,2.5,Instant Fusion + Flame Swordsman
+Instant Fusion (plus),6,yes,5.0,Instant Fusion + Thousand-Eyes Restrict
+King of the Skull Servants,3,yes,1.3,King of the Skull Servants + Skull Servant + Skull Servant + Skull Servant
+King of the Skull Servants (plus),4,yes,1.4,King of the Skull Servants + King of the Skull Servants + Skull Servant + Skull Servant + Skull Servant
+Kiryu,2,yes,2.0,Kiryu + Dark Blade
+Kiryu (plus),3,yes,2.3,Kiryu + Dark Blade + Dark Blade
 Lava Battleguard,1,yes,1.0,Lava Battleguard + Swamp Battleguard
-Magic Formula / Dark Magician Girl,3,yes,1.5,Magic Formula + Dark Magician Girl
-Magic Formula / Main,3,yes,1.5,Magic Formula + Dark Magician
+Magic Formula with Dark Magician Girl,3,yes,1.5,Magic Formula + Dark Magician Girl
+Magic Formula,3,yes,1.5,Magic Formula + Dark Magician
 Magicians Unite,3,yes,2.0,Magicians Unite + Skilled Dark Magician
 Masked Beast Des Gardius,2,yes,1.8,Masked Beast Des Gardius + Grand Tiki Elder + Melchid the Four-Face Beast + Melchid the Four-Face Beast + The Mask of Remnants
-Mazera DeVille / Main,2,yes,2.0,Mazera DeVille + Warrior of Zera + Pandemonium
-Mazera DeVille / Premium,3,yes,2.2,Mazera DeVille + Warrior of Zera + Warrior of Zera + Pandemonium + Pandemonium
-Miracle Restoring / Buster Blade,2,yes,1.3,Miracle Restoring + Pitch-Black Power Stone + Buster Blader
-Miracle Restoring / Dark Magician,2,yes,1.3,Miracle Restoring + Pitch-Black Power Stone + Dark Magician
+Mazera DeVille,2,yes,2.0,Mazera DeVille + Warrior of Zera + Pandemonium
+Mazera DeVille (plus),3,yes,2.2,Mazera DeVille + Warrior of Zera + Warrior of Zera + Pandemonium + Pandemonium
+Miracle Restoring with Buster Blader,2,yes,1.3,Miracle Restoring + Pitch-Black Power Stone + Buster Blader
+Miracle Restoring with Dark Magician,2,yes,1.3,Miracle Restoring + Pitch-Black Power Stone + Dark Magician
 Mirage Knight,2,yes,2.0,Mirage Knight + Dark Flare Knight + Dark Magician + Flame Swordsman + Instant Fusion + Polymerization
-Ocean Dragon Lord - Neo-Daedalus / Main,3,yes,1.7,Ocean Dragon Lord - Neo-Daedalus + Umi + Umi
-Ocean Dragon Lord - Neo-Daedalus / Premium,4,yes,2.6,Ocean Dragon Lord - Neo-Daedalus + A Legendary Ocean + A Legendary Ocean + A Legendary Ocean + Levia-Dragon - Daedalus
-Ojama Delta Hurricane!! / Hurricane,2,yes,1.0,Ojama Green + Ojama Black + Ojama Yellow + Ojama Delta Hurricane!!
-Ojama Delta Hurricane!! / Ojamagic,1,yes,1.0,Ojama Green + Ojama Black + Ojama Yellow + Ojamagic
-Ojama Delta Hurricane!! / Premium,4,yes,1.7,Ojama Green + Ojama Yellow + Ojama Black + Ojama Delta Hurricane!! + Wall of Revealing Light + Ojamagic
+Ocean Dragon Lord - Neo-Daedalus,3,yes,1.7,Ocean Dragon Lord - Neo-Daedalus + Umi + Umi
+Ocean Dragon Lord - Neo-Daedalus (plus),4,yes,2.6,Ocean Dragon Lord - Neo-Daedalus + A Legendary Ocean + A Legendary Ocean + A Legendary Ocean + Levia-Dragon - Daedalus
+Ojama Delta Hurricane!!,2,yes,1.0,Ojama Green + Ojama Black + Ojama Yellow + Ojama Delta Hurricane!!
+Ojamagic,1,yes,1.0,Ojama Green + Ojama Black + Ojama Yellow + Ojamagic
+Ojama Delta Hurricane!! (plus),4,yes,1.7,Ojama Green + Ojama Yellow + Ojama Black + Ojama Delta Hurricane!! + Wall of Revealing Light + Ojamagic
 Perfectly Ultimate Great Moth,2,yes,1.3,Perfectly Ultimate Great Moth + Petit Moth + Petit Moth + Cocoon of Evolution + Cocoon of Evolution + Great Moth
-Pitch-Dark Dragon / Main,3,yes,2.0,Pitch-Dark Dragon + Dark Blade
-Pitch-Dark Dragon / Premium,3,yes,2.0,Pitch-Dark Dragon + Pitch-Dark Dragon + Dark Blade + Dark Blade
+Pitch-Dark Dragon,3,yes,2.0,Pitch-Dark Dragon + Dark Blade
+Pitch-Dark Dragon (plus),3,yes,2.0,Pitch-Dark Dragon + Pitch-Dark Dragon + Dark Blade + Dark Blade
 Princess Curran,2,yes,1.5,Princess Curran + Trial of the Princesses + Ebon Magician Curran + Ebon Magician Curran
 Princess Pikeru,2,yes,1.5,Princess Pikeru + Trial of the Princesses + White Magician Pikeru + White Magician Pikeru
 Pyramid of Light,4,yes,1.3,Andro Sphinx + Pyramid of Light + Sphinx Teleia + Theinen the Great Sphinx
-Rainbow Dark Dragon / Main,3,yes,2.8,Rainbow Dark Dragon + Dark Grepher + Armageddon Knight + Newdoria
-Rainbow Dark Dragon / Premium,4,yes,2.5,Rainbow Dark Dragon + Dark Grepher + Armageddon Knight + Newdoria + Bowganian + Big Eye
-Red-Eyes Darkness Dragon / Main,2,yes,1.0,Red-Eyes Darkness Dragon + Red-Eyes Black Dragon
-Red-Eyes Darkness Dragon / Premium,3,yes,1.0,Red-Eyes Darkness Dragon + Red-Eyes Black Dragon + Red-Eyes Black Dragon + Black Dragon's Chick + Black Dragon's Chick
-Revival Jam / Main,2,yes,1.5,Jam Defender + Revival Jam
-Revival Jam / Premium,3,yes,1.5,Jam Defender + Jam Defender + Revival Jam + Revival Jam
+Rainbow Dark Dragon,3,yes,2.8,Rainbow Dark Dragon + Dark Grepher + Armageddon Knight + Newdoria
+Rainbow Dark Dragon (plus),4,yes,2.5,Rainbow Dark Dragon + Dark Grepher + Armageddon Knight + Newdoria + Bowganian + Big Eye
+Red-Eyes Darkness Dragon,2,yes,1.0,Red-Eyes Darkness Dragon + Red-Eyes Black Dragon
+Red-Eyes Darkness Dragon (plus),3,yes,1.0,Red-Eyes Darkness Dragon + Red-Eyes Black Dragon + Red-Eyes Black Dragon + Black Dragon's Chick + Black Dragon's Chick
+Revival Jam,2,yes,1.5,Jam Defender + Revival Jam
+Revival Jam (plus),3,yes,1.5,Jam Defender + Jam Defender + Revival Jam + Revival Jam
 Ritual Foregone,4,yes,3.5,"Ritual Foregone + Demise, King of Armageddon"
 Sealmaster Meisei,1,yes,1.0,Talisman of Trap Sealing + Sealmaster Meisei + Sealmaster Meisei + Talisman of Spell Sealing
-Sorcerer of Dark Magic / Main,3,yes,2.0,Sorcerer of Dark Magic + Dark Magician + Dark Magician Girl
-Sorcerer of Dark Magic / Premium,4,yes,2.2,Sorcerer of Dark Magic + Dark Magician + Dark Magic Curtain + Dark Magician Girl + Magician's Circle
-Spiral Spear Strike / Alt,3,yes,2.5,Spiral Spear Strike + Swift Gaia the Fierce Knight
-Spiral Spear Strike / Main,2,yes,1.0,Spiral Spear Strike + Gaia The Fierce Knight
-Spiral Spear Strike / Premium,4,yes,2.5,Spiral Spear Strike + Spiral Spear Strike + Swift Gaia the Fierce Knight + Swift Gaia the Fierce Knight
+Sorcerer of Dark Magic,3,yes,2.0,Sorcerer of Dark Magic + Dark Magician + Dark Magician Girl
+Sorcerer of Dark Magic (plus),4,yes,2.2,Sorcerer of Dark Magic + Dark Magician + Dark Magic Curtain + Dark Magician Girl + Magician's Circle
+Spiral Spear Strike with Swift Gaia,3,yes,2.5,Spiral Spear Strike + Swift Gaia the Fierce Knight
+Spiral Spear Strike,2,yes,1.0,Spiral Spear Strike + Gaia The Fierce Knight
+Spiral Spear Strike (plus),4,yes,2.5,Spiral Spear Strike + Spiral Spear Strike + Swift Gaia the Fierce Knight + Swift Gaia the Fierce Knight
 Spirit of the Pharaoh,2,yes,1.0,Spirit of the Pharaoh + The First Sarcophagus + The First Sarcophagus + The Second Sarcophagus + The Third Sarcophagus
-Terrorking Archfiend / Main,3,yes,2.5,Terrorking Archfiend + Archfiend Soldier
-Terrorking Archfiend / Premium,3,yes,2.3,Terrorking Archfiend + Pandemonium + Pandemonium + Desrook Archfiend + Darkbishop Archfiend + Skull Archfiend of Lightning
+Terrorking Archfiend,3,yes,2.5,Terrorking Archfiend + Archfiend Soldier
+Terrorking Archfiend (plus),3,yes,2.3,Terrorking Archfiend + Pandemonium + Pandemonium + Desrook Archfiend + Darkbishop Archfiend + Skull Archfiend of Lightning
 The Agent of Creation - Venus,3,yes,1.3,The Agent of Creation - Venus + Mystical Shine Ball + Mystical Shine Ball + Mystical Shine Ball
 The Creator Incarnate,3,yes,3.0,The Creator Incarnate + The Creator
 The League of Uniform Nomenclature,2,yes,1.3,The League of Uniform Nomenclature + The League of Uniform Nomenclature + Atlantean Pikeman + Atlantean Pikeman + Atlantean Pikeman + Thousand Energy + Delta Attacker
-Thousand-Eyes Jellyfish / Main,1,yes,1.5,Thousand-Eyes Jellyfish + Ocean's Keeper
-Thousand-Eyes Jellyfish / Premium,3,yes,2.0,Thousand-Eyes Jellyfish + Ocean's Keeper + Ocean's Keeper + Cranium Fish
-Thousand-Eyes Restrict / Main,5,yes,1.9,Thousand-Eyes Restrict + Polymerization + Thousand-Eyes Idol + Thousand-Eyes Idol + Relinquished + Relinquished + Black Illusion Ritual
-Thousand-Eyes Restrict / Premium - Hex-Sealed Fusion,6,yes,2.0,Thousand-Eyes Restrict + The Dark - Hex-Sealed Fusion + The Dark - Hex-Sealed Fusion + Thousand-Eyes Idol + Thousand-Eyes Idol + Relinquished + Black Illusion Ritual
-Thousand-Eyes Restrict / Premium - King of the Swamp,6,yes,2.1,Thousand-Eyes Restrict + Polymerization + King of the Swamp + King of the Swamp + Relinquished + Relinquished + Black Illusion Ritual
+Thousand-Eyes Jellyfish,1,yes,1.5,Thousand-Eyes Jellyfish + Ocean's Keeper
+Thousand-Eyes Jellyfish (plus),3,yes,2.0,Thousand-Eyes Jellyfish + Ocean's Keeper + Ocean's Keeper + Cranium Fish
+Thousand-Eyes Restrict,5,yes,1.9,Thousand-Eyes Restrict + Polymerization + Thousand-Eyes Idol + Thousand-Eyes Idol + Relinquished + Relinquished + Black Illusion Ritual
+Thousand-Eyes Restrict (Hex-Sealed Fusion),6,yes,2.0,Thousand-Eyes Restrict + The Dark - Hex-Sealed Fusion + The Dark - Hex-Sealed Fusion + Thousand-Eyes Idol + Thousand-Eyes Idol + Relinquished + Black Illusion Ritual
+Thousand-Eyes Restrict (King of the Swamp),6,yes,2.1,Thousand-Eyes Restrict + Polymerization + King of the Swamp + King of the Swamp + Relinquished + Relinquished + Black Illusion Ritual
 Toon Cannon Soldier,2,yes,1.0,Toon Cannon Soldier + Toon World
 Toon Dark Magician Girl,2,yes,1.0,Toon Dark Magician Girl + Toon World
 Toon Mermaid,2,yes,1.0,Toon Mermaid + Toon World
-Toon World / Blue-Eyes White Dragon,2,yes,1.0,Toon World + Blue-Eyes Toon Dragon
-Toon World / Gemini Elf,2,yes,1.0,Toon World + Toon Gemini Elf
-Toon World / Goblin Attack Force,2,yes,1.0,Toon World + Toon Goblin Attack Force
-Toon World / Premium,3,yes,1.8,Toon World + Toon World + Field Barrier + Toon Summoned Skull + Gemini Elf
-Toon World / Summoned Skull,2,yes,1.0,Toon World + Toon Summoned Skull
-Tornado Wall / Main,2,yes,2.0,Tornado Wall + Umi + Umi
-Tornado Wall / Premium,3,yes,2.7,Tornado Wall + A Legendary Ocean + A Legendary Ocean
+Blue-Eyes Toon Dragon,2,yes,1.0,Toon World + Blue-Eyes Toon Dragon
+Toon Gemini Elf,2,yes,1.0,Toon World + Toon Gemini Elf
+Toon Goblin Attack Force,2,yes,1.0,Toon World + Toon Goblin Attack Force
+Toon World (plus),3,yes,1.8,Toon World + Toon World + Field Barrier + Toon Summoned Skull + Gemini Elf
+Toon Summoned Skull,2,yes,1.0,Toon World + Toon Summoned Skull
+Tornado Wall,2,yes,2.0,Tornado Wall + Umi + Umi
+Tornado Wall (plus),3,yes,2.7,Tornado Wall + A Legendary Ocean + A Legendary Ocean
 Tyranno Infinity,3,yes,2.3,Tyranno Infinity + Tyranno Infinity + Dimensional Fissure + Dimensional Fissure + Black Stego + Destroyersaurus + Oxygeddon
-Vampire Genesis / Main,2,yes,1.5,Vampire Genesis + Vampire Lord
-Vampire Genesis / Premium,4,yes,2.0,Vampire Genesis + Vampire Lord + Vampire Lord + Pyramid Turtle + Zombie Master
-Vennominaga the Deity of Poisonous Snakes / Main,3,yes,1.0,Vennominaga the Deity of Poisonous Snakes + Rise of the Snake Deity + Vennominon the King of Poisonous Snakes + Venom Swamp + Venom Serpent + Venom Serpent + Venom Snake
-Vennominaga the Deity of Poisonous Snakes / Venom Snakes - Basic,3,yes,1.0,Venom Boa + Venom Swamp + Venom Swamp + Venom Serpent + Venom Serpent + Venom Snake
+Vampire Genesis,2,yes,1.5,Vampire Genesis + Vampire Lord
+Vampire Genesis (plus),4,yes,2.0,Vampire Genesis + Vampire Lord + Vampire Lord + Pyramid Turtle + Zombie Master
+Vennominaga,3,yes,1.0,Vennominaga the Deity of Poisonous Snakes + Rise of the Snake Deity + Vennominon the King of Poisonous Snakes + Venom Swamp + Venom Serpent + Venom Serpent + Venom Snake
+Venom Snakes,3,yes,1.0,Venom Boa + Venom Swamp + Venom Swamp + Venom Serpent + Venom Serpent + Venom Snake
 Volcanic Doomfire,2,yes,1.0,Volcanic Doomfire + Tri-Blaze Accelerator + Tri-Blaze Accelerator + Blaze Accelerator + Blaze Accelerator
 VW-Tiger Catapult,3,yes,2.0,V-Tiger Jet + W-Wing Catapult + VW-Tiger Catapult
 Water Dragon,4,yes,2.0,Water Dragon + Bonding - H2O + Hydrogeddon + Hydrogeddon + Hydrogeddon + Oxygeddon + Oxygeddon
 X-Head Cannon,3,yes,2.3,X-Head Cannon + Y-Dragon Head + XY-Dragon Cannon
 XYZ-Full Suite,5,yes,2.3,X-Head Cannon + XYZ-Dragon Cannon + Y-Dragon Head + Z-Metal Tank + XZ-Tank Cannon + XY-Dragon Cannon + YZ-Tank Dragon
 XZ-Tank Cannon,3,yes,2.3,X-Head Cannon + Z-Metal Tank + XZ-Tank Cannon
-Yubel / Main,2,yes,1.0,Yubel + Yubel - Terror Incarnate + Yubel - The Ultimate Nightmare
-Yubel / Premium,3,yes,2.3,Yubel + Yubel + Yubel - Terror Incarnate + Yubel - The Ultimate Nightmare + Horn of Heaven + Mystic Tomato + Mystic Tomato
+Yubel,2,yes,1.0,Yubel + Yubel - Terror Incarnate + Yubel - The Ultimate Nightmare
+Yubel (plus),3,yes,2.3,Yubel + Yubel + Yubel - Terror Incarnate + Yubel - The Ultimate Nightmare + Horn of Heaven + Mystic Tomato + Mystic Tomato
 YZ-Tank Dragon,3,yes,2.0,Y-Dragon Head + Z-Metal Tank + YZ-Tank Dragon
-"Zeradias, Herald of Heaven / Main",2,yes,1.5,"Zeradias, Herald of Heaven + The Sanctuary in the Sky"
-"Zeradias, Herald of Heaven / Premium",3,yes,1.5,"Zeradias, Herald of Heaven + Zeradias, Herald of Heaven + The Sanctuary in the Sky + The Sanctuary in the Sky"
-Elemental HERO Flame Wingman / Main,3,yes,1.8,Elemental HERO Avian + Elemental HERO Burstinatrix + Polymerization + Elemental HERO Flame Wingman
-Elemental HERO Flame Wingman / Premium - Shining Flare Wingman,4,yes,2.0,Elemental HERO Avian + Elemental HERO Burstinatrix + Elemental HERO Sparkman + Polymerization + Polymerization + Elemental HERO Flame Wingman + Elemental HERO Shining Flare Wingman
+"Zeradias, Herald of Heaven",2,yes,1.5,"Zeradias, Herald of Heaven + The Sanctuary in the Sky"
+"Zeradias, Herald of Heaven (plus)",3,yes,1.5,"Zeradias, Herald of Heaven + Zeradias, Herald of Heaven + The Sanctuary in the Sky + The Sanctuary in the Sky"
+Elemental HERO Flame Wingman,3,yes,1.8,Elemental HERO Avian + Elemental HERO Burstinatrix + Polymerization + Elemental HERO Flame Wingman
+Elemental HERO Shining Flare Wingman,4,yes,2.0,Elemental HERO Avian + Elemental HERO Burstinatrix + Elemental HERO Sparkman + Polymerization + Polymerization + Elemental HERO Flame Wingman + Elemental HERO Shining Flare Wingman
 Elemental HERO Thunder Giant,3,yes,2.3,Elemental HERO Sparkman + Elemental HERO Clayman + Polymerization + Elemental HERO Thunder Giant
 Miracle Fusion,4,yes,1.7,Miracle Fusion + Elemental HERO Avian + Elemental HERO Burstinatrix + Elemental HERO Flame Wingman + Elemental HERO Phoenix Enforcer + Change of Hero - Reflector Ray
 Neo Bubbleman,1,yes,3.0,Elemental HERO Bubbleman + Metamorphosis + Elemental HERO Neo Bubbleman
@@ -309,28 +309,28 @@ Gladiator Beast Heraklinos,4,yes,2.5,Gladiator Beast Laquari + Gladiator Beast B
 Dragon Master Knight,3,yes,2.3,Black Luster Soldier + Black Luster Ritual + Polymerization + Dragon Master Knight
 Five-Headed Dragon,2,yes,2.3,Five-Headed Dragon + Polymerization + Masked Dragon + Masked Dragon
 Bad Reaction to Simochi,2,yes,1.3,Bad Reaction to Simochi + Gift Card + Gift Card
-Bad Reaction to Simochi - Premium,3,yes,1.8,Bad Reaction to Simochi + Bad Reaction to Simochi + Gift Card + The Paths of Destiny + The Paths of Destiny
-Coin Flip,2,yes,2.7,Second Coin Toss + Blowback Dragon + Sasuke Samurai #4 + Fairy Box + Gatling Dragon + Time Wizard
-Crystal Beast,3,yes,2.4,Crystal Beast Sapphire Pegasus + Crystal Beast Topaz Tiger + Crystal Beast Amber Mammoth + Crystal Beast Ruby Carbuncle + Ancient City - Rainbow Ruins
+Bad Reaction to Simochi (plus),3,yes,1.8,Bad Reaction to Simochi + Bad Reaction to Simochi + Gift Card + The Paths of Destiny + The Paths of Destiny
+Coin Toss,2,yes,2.7,Second Coin Toss + Blowback Dragon + Sasuke Samurai #4 + Fairy Box + Gatling Dragon + Time Wizard
+Crystal Beasts,3,yes,2.4,Crystal Beast Sapphire Pegasus + Crystal Beast Topaz Tiger + Crystal Beast Amber Mammoth + Crystal Beast Ruby Carbuncle + Ancient City - Rainbow Ruins
 Cyber Dragon,3,,3.1,Cyber Dragon + Proto-Cyber Dragon + Cyber Twin Dragon + Overload Fusion + Limiter Removal + Chimeratech Overdragon + Polymerization
 Cyber-Stein,6,yes,4.0,Cyber-Stein + Blue-Eyes Ultimate Dragon
 Dark Armed Dragon,4,yes,3.4,Dark Armed Dragon + Dark Grepher + Armageddon Knight + Necro Gardna + Phantom of Chaos
-Dinosaur,3,yes,3.4,Super Conductor Tyranno + Destroyersaurus + Black Stego + Dark Driceratops + Ultimate Tyranno
+Dinosaurs,3,yes,3.4,Super Conductor Tyranno + Destroyersaurus + Black Stego + Dark Driceratops + Ultimate Tyranno
 Earth Chant,3,yes,3.0,Earth Chant + Black Luster Soldier
-FHD,3,yes,2.8,Five-Headed Dragon + Dragon's Mirror + Masked Dragon + Luster Dragon + Exploder Dragon + Cave Dragon
-Flip Flop,2,yes,3.4,Stumbling + Stumbling + Guardian Sphinx + Golem Sentry + Swarm of Scarabs
-Green Baboon,4,yes,3.8,"Green Baboon, Defender of the Forest + Foolish Burial + Berserk Gorilla + Wild Nature's Release + Card Trooper"
-Horus,3,yes,3.2,Horus the Black Flame Dragon LV4 + Horus the Black Flame Dragon LV4 + Horus the Black Flame Dragon LV6 + Horus the Black Flame Dragon LV6 + Horus the Black Flame Dragon LV8
+Dragons,3,yes,2.8,Five-Headed Dragon + Dragon's Mirror + Masked Dragon + Luster Dragon + Exploder Dragon + Cave Dragon
+Face-Down Flips,2,yes,3.4,Stumbling + Stumbling + Guardian Sphinx + Golem Sentry + Swarm of Scarabs
+Beasts,4,yes,3.8,"Green Baboon, Defender of the Forest + Foolish Burial + Berserk Gorilla + Wild Nature's Release + Card Trooper"
+Horus Level-Up,3,yes,3.2,Horus the Black Flame Dragon LV4 + Horus the Black Flame Dragon LV4 + Horus the Black Flame Dragon LV6 + Horus the Black Flame Dragon LV6 + Horus the Black Flame Dragon LV8
 Magical Scientist,6,yes,5.5,Magical Scientist + Thousand-Eyes Restrict
 Phantom of Chaos,4,yes,2.7,Phantom of Chaos + Sky Scourge Norleras + Armageddon Knight
 Reckless Greed,3,yes,2.0,Reckless Greed + Reckless Greed
-Reckless Greed - Premium,4,yes,2.0,Reckless Greed + Reckless Greed + Reckless Greed
-Red-Eyes / Armed Dragon,2,yes,1.6,Red-Eyes Black Dragon + Black Dragon's Chick + Armed Dragon LV3 + Armed Dragon LV5 + Armed Dragon LV7
+Reckless Greed (plus),4,yes,2.0,Reckless Greed + Reckless Greed + Reckless Greed
+Red-Eyes and Armed Dragon,2,yes,1.6,Red-Eyes Black Dragon + Black Dragon's Chick + Armed Dragon LV3 + Armed Dragon LV5 + Armed Dragon LV7
 Reverse Burn,1,yes,1.8,Bad Reaction to Simochi + Bad Reaction to Simochi + Darklord Nurse Reficule + Gift Card + The Paths of Destiny
-Skill Drain,3,yes,4.0,Skill Drain + Skill Drain + Goblin Attack Force + Indomitable Fighter Lei Lei + Chainsaw Insect
-Sphinx,3,yes,3.2,"Exxod, Master of The Guard + Guardian Sphinx + Criosphinx + Golem Sentry + Ordeal of a Traveler"
+Skill Drain Beatdown,3,yes,4.0,Skill Drain + Skill Drain + Goblin Attack Force + Indomitable Fighter Lei Lei + Chainsaw Insect
+Sphinx Rocks,3,yes,3.2,"Exxod, Master of The Guard + Guardian Sphinx + Criosphinx + Golem Sentry + Ordeal of a Traveler"
 Tribute Fodder,2,yes,2.6,Treeborn Frog + Marshmallon + Giant Germ + Giant Germ + Giant Germ
 Uria and Trap Monsters,2,yes,3.6,"Uria, Lord of Searing Flames + Zoma the Spirit + Zoma the Spirit + Metal Reflect Slime + Embodiment of Apophis"
-XYZ,3,yes,2.7,X-Head Cannon + Y-Dragon Head + Z-Metal Tank + XY-Dragon Cannon + Frontline Base + XZ-Tank Cannon + Limiter Removal
-Fusion Guard,2,yes,2.0,Fusion Guard + Amphibious Bugroth MK-3
-Gatling Dragon 2,3,,2.7,Gatling Dragon + Blowback Dragon + The Dark - Hex-Sealed Fusion
+XYZ Unions,3,yes,2.7,X-Head Cannon + Y-Dragon Head + Z-Metal Tank + XY-Dragon Cannon + Frontline Base + XZ-Tank Cannon + Limiter Removal
+Fusion Guard,2,yes,2.0,Fusion Guard + Amphibious Bugroth
+Gatling Dragon (Hex-Sealed Fusion),3,,2.7,Gatling Dragon + Blowback Dragon + The Dark - Hex-Sealed Fusion

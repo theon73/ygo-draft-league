@@ -65,12 +65,16 @@ class GauntletDataFilesTest {
             int kind = ratingRows.getFirst().indexOf("kind"), name = ratingRows.getFirst().indexOf("name");
             java.util.Set<String> extraDeck = ratingRows.stream().skip(1).filter(r -> r.get(kind).equals("Extra Deck")).map(r -> r.get(name))
                     .collect(java.util.stream.Collectors.toSet());
+            Set<String> names = new HashSet<>();
             for (GauntletBundles.Definition b : bundles) {
                 long main = b.cards().stream().filter(c -> !extraDeck.contains(c)).count();
                 assertTrue(b.cards().size() >= GauntletBundles.MIN_CARDS && main <= GauntletBundles.MAX_CARDS, b.name());
                 assertTrue(b.cards().containsAll(b.exclusive()), b.name());
-                // A mid-draft bundle's why is optional, as in the workshop (the offer leaves the line out); starters need one.
-                // A why is optional for starters too, as in the workshop (the opening then shows no line).
+                assertTrue(names.add(b.name()), b.name() + " is used twice (ratings and unlocks go by name)");
+                // Players read the why on every offer and opening choice (YGO-71): the workshop warns about a missing one, this keeps
+                // the committed file from shipping without.
+                assertTrue(b.why() != null && !b.why().isBlank(), b.name() + " needs a why");
+                assertFalse(b.name().endsWith(" / Main") || b.name().contains(" / Premium"), b.name() + ": a workshop name, not one for players");
             }
         }
     }
