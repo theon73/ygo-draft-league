@@ -19,7 +19,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
 | 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
-| 12 | [A profile page for players](#12-a-profile-page-for-players) | Yes | YGO-83 to 84 | Usernames built (YGO-83) |
+| 12 | [A profile page for players](#12-a-profile-page-for-players) | Yes | YGO-83 to 84 | Done (YGO-83, 84) |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -214,10 +214,16 @@ Theo (2026-12-03): a profile page per player, after YGO-82. Decided the same day
 - [x] **Your account** (`/account`, from your name in the header): change your username (checked as you type), and an optional first and last name (40 characters each, V49), labelled as visible to friends only. A rename takes effect at once, without signing in again (the session's principal is replaced).
 - [x] League display names stay per league, as before; a new member whose username clashes with a league name still gets a number there.
 
-**YGO-84, the profile page (next).**
-- [ ] `/players/:userId`, replacing `/gauntlets/players/:userId` (which redirects), made of widgets: header (avatar, username, first and last name for friends and yourself, friend button, member since); Gauntlet stats (rating, rank, best, games, Gauntlets and decks, average deck score, the rating chart, recent results with a link to all); top 3 most-picked cards (concluded drafts); leagues you share (their record and standing in the current or latest season, form as the last 5 results, and your head to head in that league); an overall head to head with you across Gauntlets and shared leagues.
-- [ ] Names link to it everywhere: ladder, Stats players, Gauntlet players and results, friends, the bell, league members, standings and rosters (league pages link the member's user, when they have an account).
-- [ ] An "Edit" link to `/account` on your own profile.
+**YGO-84, the profile page: built.**
+- [x] `/players/:userId` (`GET /api/players/{userId}`, `profile/PlayerProfiles`); `/gauntlets/players/:userId` redirects there. Your name in the header opens your own.
+- [x] On your own profile the avatar, username and name are edited in place (Theo, 2026-12-04, instead of an Edit button): the avatar opens the picker; the username becomes a checked input and a change asks to confirm (everyone sees it; the old name becomes free); the name line edits first and last name ("Add your name" when empty). `/account` redirects to your profile.
+- [x] **Header:** avatar, username, first and last name (friends and you only), "Playing since", and the friend button.
+- [x] **Gauntlet:** rating, rank, games won–lost, decks drafted and average deck score (concluded drafts only; older decks with their score now), and the rating chart.
+- [x] **Most picked:** their top 3 cards, counted as single-card choices in concluded drafts (not inside a bundle or starter).
+- [x] **You v them:** Gauntlet games, and league matches across the leagues you share. Not on your own profile.
+- [x] **Leagues you share** (all of yours on your own): per league, its latest season where they have a result (else their newest): place of how many, W–L (W–D–L when there are draws), form as the Standings page shows it (latest five, newest first), and your head to head in that league across seasons. Links to the season's standings.
+- [x] **Gauntlet results:** the latest five, or all.
+- [x] Names link to profiles on the Ladder and the Stats Players tab, a Gauntlet's player list and results table, the Friends page, the ladder history table, and a league's Members page. Standings keep linking to the roster (more useful inside a league); rosters, the draft board and the bell don't link to profiles yet.
 
 ## Not on this list, but needed to host
 

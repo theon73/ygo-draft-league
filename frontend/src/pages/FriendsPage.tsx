@@ -66,7 +66,7 @@ export default function FriendsPage() {
   const name = (p: { userId: string; name: string; avatarPasscode: number | null }) => (
     <span className="friend-who">
       <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
-      <Link to={`/gauntlets/players/${p.userId}`} title="Their Gauntlet results and rating">{p.name}</Link>
+      <Link to={`/players/${p.userId}`} title="Their profile">{p.name}</Link>
     </span>
   );
 

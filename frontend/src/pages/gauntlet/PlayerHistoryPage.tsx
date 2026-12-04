@@ -1,63 +1,31 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import type { GauntletHistory } from "../../api/client";
-import { useSession } from "../../auth/session";
-import { Loading } from "../../components/Feedback";
 import PlayerAvatar from "../../components/PlayerAvatar";
-import { useApi } from "../../hooks/useApi";
-import { FriendButton } from "../FriendsPage";
 
-// A player's ladder history (YGO-79): their rating now and at its best, a line of their rating after each result, and
-// every confirmed result that moved it, newest first. Opened from a name on the Ladder. A Gauntlet is named and linked
-// only when you play in it too; others show as "another Gauntlet".
+// A player's ladder history (YGO-79): a line of their rating after each result, and every confirmed result that moved it,
+// newest first. Since YGO-84 these are parts of the profile page (ProfilePage), and the old address redirects there. A
+// Gauntlet is named and linked only when you play in it too; others show as "another Gauntlet".
 
-type Entry = GauntletHistory["entries"][number];
+export type Entry = GauntletHistory["entries"][number];
 
-function signed(n: number): string {
+export function signed(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0";
 }
 
-function day(iso: string): string {
+export function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** The old history page's address (YGO-79) now opens the player's profile (YGO-84), where the history lives. */
 export default function PlayerHistoryPage() {
   const { userId = "" } = useParams();
-  const { session } = useSession();
-  const user = session?.user;
-  const history = useApi<GauntletHistory>(user ? `/gauntlet-ladder/players/${userId}` : null, `${user?.identity}-${userId}`);
-  const h = history.data;
+  return <Navigate to={`/players/${userId}`} replace />;
+}
 
-  if (!session) return <Loading />;
-  if (!user) return <section><h1>Player</h1><p>Sign in to see the ladder.</p></section>;
-  if (history.status === 404) return <section><h1>Player not found</h1><p><Link to="/gauntlets/stats">Back to the ladder</Link></p></section>;
-  if (history.error) return <p className="bad">Couldn't load the history ({history.error})</p>;
-  if (!h) return <Loading />;
-
+/** Every confirmed result, newest first: opponent (to their profile), games, decks, change and rating after. */
+export function HistoryTable({ entries }: { entries: Entry[] }) {
   return (
-    <section className="player-history">
-      <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link> / <Link to="/gauntlets/stats">Ladder</Link></p>
-      <div className="history-head">
-        <PlayerAvatar name={h.name} passcode={h.avatarPasscode} size="lg" />
-        <div>
-          <div className="history-name">
-            <h1>{h.name}{h.you && <span className="badge">you</span>}</h1>
-            <FriendButton userId={h.userId} name={h.name} relation={h.friend.relation} canRequest={h.friend.canRequest} onChanged={history.reload} />
-          </div>
-          {h.rating === null ? <p className="muted">No confirmed games yet.</p> : (
-            <p className="history-facts">
-              <span><strong>{h.rating}</strong>{h.provisional && <span className="rating-q" title="Provisional: fewer than 10 games">?</span>} rating</span>
-              {h.rank !== null && <span>#{h.rank} on the ladder</span>}
-              <span>{h.won}–{h.lost} in games</span>
-              {h.peak !== null && <span>best {h.peak}</span>}
-            </p>
-          )}
-        </div>
-      </div>
-
-      {h.entries.length > 0 && (
-        <>
-          <RatingChart entries={[...h.entries].reverse()} start={h.start} />
           <div className="table-scroll">
             <table className="standings history-table">
               <thead><tr>
@@ -67,12 +35,12 @@ export default function PlayerHistoryPage() {
                 <th className="hide-phone">Gauntlet</th>
               </tr></thead>
               <tbody>
-                {h.entries.map((e, i) => (
+                {entries.map((e, i) => (
                   <tr key={i}>
                     <td className="history-date">{day(e.at)}</td>
                     <td className="standings-player">
                       <PlayerAvatar name={e.opponent} passcode={e.opponentAvatar} size="sm" />
-                      <Link to={`/gauntlets/players/${e.opponentId}`}>{e.opponent}</Link>
+                      <Link to={`/players/${e.opponentId}`}>{e.opponent}</Link>
                     </td>
                     <td><strong>{e.won}–{e.lost}</strong></td>
                     <td className="hide-phone muted">{e.deckScore?.toFixed(1) ?? "–"} v {e.opponentDeckScore?.toFixed(1) ?? "–"}</td>
@@ -86,9 +54,6 @@ export default function PlayerHistoryPage() {
               </tbody>
             </table>
           </div>
-        </>
-      )}
-    </section>
   );
 }
 
@@ -99,7 +64,7 @@ const PAD = { top: 14, right: 16, bottom: 26, left: 44 };
  * The rating after each result, oldest to newest, as one line (one point per result, evenly spaced: results come in
  * bursts, so a time axis would bunch them). A dashed line marks the starting rating. Hover or tap a point for its result.
  */
-function RatingChart({ entries, start }: { entries: Entry[]; start: number }) {
+export function RatingChart({ entries, start }: { entries: Entry[]; start: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   const [hover, setHover] = useState<number | null>(null);

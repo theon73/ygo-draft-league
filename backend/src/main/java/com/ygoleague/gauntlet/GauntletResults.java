@@ -52,7 +52,8 @@ public class GauntletResults {
     /** The most games one report can hold (YGO-78). */
     public static final int MAX_GAMES = 20;
 
-    public record PlayerRef(String playerId, String name, Long avatarPasscode, boolean you) {}
+    /** {@code userId}: their public user id, for their profile (YGO-84). */
+    public record PlayerRef(String playerId, String name, Long avatarPasscode, boolean you, String userId) {}
 
     /**
      * One match and its live result. {@code gamesA} / {@code gamesB} follow {@code a} / {@code b}; {@code scoreA} /
@@ -472,7 +473,8 @@ public class GauntletResults {
     }
 
     private PlayerRef ref(P p, CurrentUser user) {
-        return new PlayerRef(ids.encode(PublicIdType.GAUNTLET_PLAYER, p.id), p.name, p.avatar, p.userId == user.userId());
+        return new PlayerRef(ids.encode(PublicIdType.GAUNTLET_PLAYER, p.id), p.name, p.avatar, p.userId == user.userId(),
+                ids.encode(PublicIdType.USER, p.userId));
     }
 
     private static String pair(long x, long y) {

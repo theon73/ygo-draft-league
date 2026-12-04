@@ -20,6 +20,7 @@ import { copyText } from "../leagues/InviteList";
 import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
+import PlayerLink from "../../components/PlayerLink";
 
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
 
@@ -278,7 +279,7 @@ export default function GauntletPage() {
               {g.players.map((p) => (
                 <li key={p.playerId} className={p.playerId === viewedPlayer?.playerId ? "active" : undefined}>
                   <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
-                  <span className="who">{p.name}{p.you && <span className="muted"> (you)</span>}</span>
+                  <span className="who"><PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="muted"> (you)</span>}</span>
                   <RatingTag rating={results.data?.ratings[p.playerId]} />
                   <span className="muted small">{p.finished ? "✓ done" : `${p.picks}/${g.settings.deckSize}`}</span>
                   {canSee(p.playerId) && p.picks > 0 && p.playerId !== viewedPlayer?.playerId && (

@@ -68,7 +68,7 @@ public class LeagueService {
      * @param ownAvatar it's this league's own (so it can be removed), not their profile's
      */
     public record MemberView(String id, String displayName, LeagueRole role, boolean placeholder, boolean you, Long avatar,
-                             boolean ownAvatar) {}
+                             boolean ownAvatar, String userId) {}
 
     private final LeagueRepository leagues;
     private final LeagueMemberRepository members;
@@ -201,7 +201,8 @@ public class LeagueService {
 
     public MemberView memberView(LeagueMember m, boolean you) {
         return new MemberView(publicIds.encode(PublicIdType.LEAGUE_MEMBER, m.getId()), m.getDisplayName(), m.getRole(),
-                m.isPlaceholder(), you, m.avatar(), m.getAvatarPasscode() != null);
+                m.isPlaceholder(), you, m.avatar(), m.getAvatarPasscode() != null,
+                m.getUser() == null ? null : publicIds.encode(PublicIdType.USER, m.getUser().getId()));
     }
 
     /** Trims and collapses whitespace; rejects blank, over-long and control-character names. */

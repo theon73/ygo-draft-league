@@ -70,7 +70,7 @@ public class GauntletStats {
      * @param rating        their ladder rating (YGO-78), rounded; null before their first game
      */
     public record PlayerRow(String name, Long avatarPasscode, boolean you, int gauntlets, int decks, int gamesWon, int gamesLost,
-                            Double winRate, Double recentWinRate, Double averageScore, Integer rating, boolean provisional) {}
+                            Double winRate, Double recentWinRate, Double averageScore, Integer rating, boolean provisional, String userId) {}
 
     /** {@code recent}: the offers the recent pick rate covers; {@code recentGames}: the games the recent win rate covers. */
     public record StatsView(String preset, List<PresetCount> presets, Totals totals, List<TierRow> tiers, List<CardRow> cards,
@@ -84,10 +84,12 @@ public class GauntletStats {
     private final BundleRatings bundleRatings;
 
     private final GauntletLadder ladder;
+    private final com.ygoleague.common.PublicIds ids;
 
     public GauntletStats(JdbcClient jdbc, ObjectMapper json, GauntletService gauntlets, CardRatings ratings, GauntletBundles bundles,
-                         BundleRatings bundleRatings, GauntletLadder ladder) {
+                         BundleRatings bundleRatings, GauntletLadder ladder, com.ygoleague.common.PublicIds ids) {
         this.ladder = ladder;
+        this.ids = ids;
         this.jdbc = jdbc;
         this.json = json;
         this.gauntlets = gauntlets;
@@ -286,7 +288,7 @@ public class GauntletStats {
                     (int) drafted.stream().filter(p -> p.picks() > 0).count(), (int) drafted.stream().filter(P::finished).count(),
                     r.gamesWon(), r.gamesLost(), r.winRate(), r.recentWinRate(), average,
                     elo.containsKey(userId) ? (int) Math.round(elo.get(userId).rating()) : null,
-                    elo.containsKey(userId) && elo.get(userId).provisional()));
+                    elo.containsKey(userId) && elo.get(userId).provisional(), ids.encode(com.ygoleague.common.PublicIdType.USER, userId)));
         });
         playerRows.removeIf(p -> p.gauntlets() == 0 && p.gamesWon() + p.gamesLost() == 0);
         playerRows.sort(java.util.Comparator.comparing(PlayerRow::name, String.CASE_INSENSITIVE_ORDER));

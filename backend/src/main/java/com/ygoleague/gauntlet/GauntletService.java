@@ -65,7 +65,8 @@ public class GauntletService {
                                   int deckSize, int yourPicks, boolean youFinished, boolean youOwn, Instant createdAt,
                                   int toConfirm, boolean hasResults, boolean keptOnDelete, boolean archived, ListTab tab) {}
 
-    public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you) {}
+    /** {@code userId}: their public user id, for their profile (YGO-84). */
+    public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you, String userId) {}
 
     /**
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
@@ -318,7 +319,8 @@ public class GauntletService {
                 .param("g", g.id)
                 .query((rs, n) -> new PlayerView(ids.encode(PublicIdType.GAUNTLET_PLAYER, rs.getLong("id")),
                         rs.getString("display_name"), (Long) rs.getObject("avatar_passcode"), rs.getInt("picks"),
-                        rs.getTimestamp("finished_at") != null, rs.getLong("user_id") == user.userId()))
+                        rs.getTimestamp("finished_at") != null, rs.getLong("user_id") == user.userId(),
+                        ids.encode(PublicIdType.USER, rs.getLong("user_id"))))
                 .list();
         PlayerView you = players.stream().filter(PlayerView::you).findFirst().orElse(null);
         boolean hasResults = hasResults(g.id);
@@ -357,7 +359,7 @@ public class GauntletService {
     }
 
     /** A deck's score now, by ids (YGO-77: stats, for decks finished before scores were stored); null for no rated cards. */
-    Double deckScore(long gauntletId, long playerId) {
+    public Double deckScore(long gauntletId, long playerId) {
         return load(gauntletId).map(g -> deckScore(g, playerId)).orElse(null);
     }
 

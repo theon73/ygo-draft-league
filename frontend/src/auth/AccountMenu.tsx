@@ -49,7 +49,7 @@ export default function AccountMenu() {
                             await refresh();
                           }} />
           )}
-          <Link className="account-name" to="/account" title="Your account: username and name">
+          <Link className="account-name" to={user.userId ? `/players/${user.userId}` : "/account"} title="Your profile">
             {user.displayName}
             {user.admin && <span className="badge neutral">admin</span>}
           </Link>

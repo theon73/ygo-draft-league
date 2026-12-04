@@ -38,7 +38,7 @@ public class Inbox {
      * One notification. {@code count}: how many folded into it (messages in one conversation); {@code invite}: Join /
      * Decline, for an invite.
      */
-    public record Item(String id, Kind kind, String title, String detail, String link, String actor, Long actorAvatar, int count,
+    public record Item(String id, Kind kind, String title, String detail, String link, String actor, Long actorAvatar, String actorId, int count,
                        Instant at, boolean read, InviteState invite) {}
 
     public record InboxView(int unread, List<Item> items) {}
@@ -101,7 +101,7 @@ public class Inbox {
     @Transactional(readOnly = true)
     public InboxView view(CurrentUser user) {
         List<Item> items = jdbc.sql("""
-                        select n.id, n.kind, n.title, n.detail, n.link, a.display_name, a.avatar_passcode, n.count, n.created_at,
+                        select n.id, n.kind, n.title, n.detail, n.link, a.display_name, a.avatar_passcode, n.count, n.created_at, n.actor_id,
                                n.read_at is not null, i.id as invite,
                                -- as it stands now: a pending invite to a Gauntlet that can't be joined any more is closed,
                                -- and one to something they've joined some other way counts as accepted
@@ -126,8 +126,10 @@ public class Inbox {
                     }
                     Long invite = (Long) rs.getObject("invite");
                     return new Item(ids.encode(PublicIdType.NOTIFICATION, rs.getLong(1)), kind, rs.getString(3), rs.getString(4),
-                            rs.getString(5), rs.getString(6), (Long) rs.getObject(7), rs.getInt(8), rs.getTimestamp(9).toInstant(),
-                            rs.getBoolean(10), invite == null ? null
+                            rs.getString(5), rs.getString(6), (Long) rs.getObject(7),
+                            rs.getObject("actor_id") == null ? null : ids.encode(PublicIdType.USER, rs.getLong("actor_id")),
+                            rs.getInt(8), rs.getTimestamp(9).toInstant(),
+                            rs.getBoolean(11), invite == null ? null
                                     : new InviteState(ids.encode(PublicIdType.SITE_INVITE, invite), rs.getString("invite_status")));
                 })
                 .list().stream().filter(java.util.Objects::nonNull).toList();
