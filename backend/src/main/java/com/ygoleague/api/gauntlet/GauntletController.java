@@ -4,6 +4,7 @@ import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.gauntlet.GauntletPresets;
 import com.ygoleague.gauntlet.GauntletResults;
 import com.ygoleague.gauntlet.GauntletResults.ResultsView;
+import com.ygoleague.gauntlet.GauntletLadder;
 import com.ygoleague.gauntlet.GauntletStats;
 import com.ygoleague.gauntlet.GauntletService;
 import com.ygoleague.gauntlet.GauntletService.CreateRequest;
@@ -49,12 +50,21 @@ public class GauntletController {
     private final GauntletPresets presets;
     private final GauntletResults results;
     private final GauntletStats stats;
+    private final GauntletLadder ladder;
 
-    public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results, GauntletStats stats) {
+    public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results, GauntletStats stats,
+                              GauntletLadder ladder) {
+        this.ladder = ladder;
         this.gauntlets = gauntlets;
         this.presets = presets;
         this.results = results;
         this.stats = stats;
+    }
+
+    /** The Elo ladder (YGO-78), for anyone signed in. */
+    @GetMapping("/api/gauntlet-ladder")
+    public GauntletLadder.LadderView ladder(@AuthenticationPrincipal CurrentUser user) {
+        return ladder.ladder(user);
     }
 
     /** Card, bundle and player stats across Gauntlets (YGO-77), for anyone signed in; {@code preset} narrows them to one. */

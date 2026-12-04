@@ -582,7 +582,7 @@ Theo noticed locked cards with no way to unlock them (the Neo Space cards). A re
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.
 
-- **Player rating:** an Elo-style rating from recorded results that takes **deck score** into account, so beating a stronger deck counts for more (and losing with a strong deck costs more).
+- **Player rating:** an Elo-style rating from recorded results that takes **deck score** into account, so beating a stronger deck counts for more (and losing with a strong deck costs more). Built in YGO-78, by games.
 - **Card metrics:** **pick rate when shown** (taken ÷ offered) and **win rate** of decks holding it.
 - **Bundle metrics** (starter and mid-draft): the same, **pick rate when shown** and **win rate** of decks that took it.
 - **What exists today:** every offer is stored with its cards, any bundle in it and what was chosen (`gauntlet_offer`, `gauntlet_package_offer`), so pick rates can already be computed. Results are recorded since YGO-76 (`gauntlet_match`, with both deck scores as they stood).
@@ -648,3 +648,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-03:** YGO-68: the list of work before hosting (quick start, presets, starter fairness, bundle text, stats and Elo, friends; redrafts after) is tracked in [hosting-readiness.md](hosting-readiness.md).
 - **2026-12-03:** YGO-76: results. Any two players whose decks are done record matches (free-form, best of 3 by default, 1 / 3 / 5 a setting); one reports, the other confirms or disputes, unanswered reports count after 3 days, the creator corrects. Each match keeps both deck scores; a Gauntlet with results is archived, not deleted. Details in [hosting-readiness.md](hosting-readiness.md#7-results-stats-and-an-elo-ladder).
 - **2026-12-03:** YGO-77: stats for everyone signed in (cards, bundles, players, pick rate by tier), filterable by preset, with surfaced / picked counts and each rate over its latest 10 uses. Offers now keep their tiers and bundle ids; bundles have stable ids in the YAML. Details in [hosting-readiness.md](hosting-readiness.md#7-results-stats-and-an-elo-ladder).
+- **2026-12-03:** YGO-78: results are sittings of any number of games (Theo: play as many as you like, no best-of); an Elo ladder by games (K 20, deck gap 100 points per tier), replayed from results, shown on the Stats page, beside each result and in each Gauntlet's player list.

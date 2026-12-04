@@ -89,7 +89,7 @@ class GauntletStatsTest {
         assertEquals("all", v.preset());
         assertEquals(2, v.totals().gauntlets());
         assertEquals(2, v.totals().decks());
-        assertEquals(1, v.totals().matches());
+        assertEquals(3, v.totals().games());
 
         // Every card offered and taken in the public Gauntlet, on its own (not as a bundle's or package's pick).
         long gid = jdbc.queryForObject("select id from gauntlet where name = 'Public'", Long.class);
@@ -112,7 +112,6 @@ class GauntletStatsTest {
                 having count(distinct o.player_id) = 2 limit 1""", Long.class, gid);
         CardRow shared = v.cards().stream().filter(c -> c.cardId() == sharedId).findFirst().orElseThrow();
         assertEquals(2, shared.rates().decks());
-        assertEquals(2, shared.rates().matches());
         assertEquals(3, shared.rates().gamesWon());
         assertEquals(3, shared.rates().gamesLost());
 
@@ -126,10 +125,14 @@ class GauntletStatsTest {
         assertTrue(a.you());
         assertEquals(1, a.gauntlets(), "a Gauntlet counts once she has picked in it; she hasn't in the private one");
         assertEquals(1, a.decks());
-        assertEquals(1, a.wins());
+        // 2-1 from 1500 each, weighed by the decks' scores as stored with the result.
+        Double scoreA = jdbc.queryForObject("select score_a::float8 from gauntlet_match", Double.class);
+        Double scoreB = jdbc.queryForObject("select score_b::float8 from gauntlet_match", Double.class);
+        assertEquals((int) Math.round(1500 + Elo.change(1500, 1500, scoreA, scoreB, 2, 1)), a.rating());
         assertEquals(2, a.gamesWon());
         assertEquals(1, a.gamesLost());
-        assertEquals(null, a.winRate(), "one match: below the minimum");
+        assertEquals(null, a.winRate(), "three games: below the minimum");
+        assertTrue(a.provisional());
         assertTrue(v.players().stream().anyMatch(p -> p.name().equals("Carol")), "Carol's own counts still show; her cards don't");
     }
 

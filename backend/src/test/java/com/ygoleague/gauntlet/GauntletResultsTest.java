@@ -73,12 +73,12 @@ class GauntletResultsTest {
         draftAll(id, alice);
         ResultsView before = results.results(id, alice);
         assertEquals("Nobody else's deck is done yet.", before.cantReport());
-        assertEquals("Finish your deck to record matches.", results.results(id, bob).cantReport());
+        assertEquals("Finish your deck to record games.", results.results(id, bob).cantReport());
         draftAll(id, bob);   // Carol is still drafting: Alice and Bob can play already
 
         ResultsView v = results.results(id, alice);
         assertNull(v.cantReport());
-        assertEquals(3, v.bestOf(), "best of 3 unless set");
+        assertEquals(20, v.maxGames());
         assertEquals(1, v.opponents().size(), "Carol's deck isn't done");
         assertEquals(HttpStatus.CONFLICT, status(() -> results.report(id, new ReportRequest(player(id, carol), 2, 0), alice)));
 
@@ -93,7 +93,8 @@ class GauntletResultsTest {
         assertNotNull(m.autoConfirmAt());
         assertEquals(1, gauntlets.mine(bob).getFirst().toConfirm(), "Bob's list says a result is waiting for him");
         assertEquals(0, gauntlets.mine(alice).getFirst().toConfirm());
-        assertEquals(0, results.results(id, alice).standings().getFirst().played(), "pending results don't count");
+        assertEquals(0, results.results(id, alice).standings().getFirst().sittings(), "pending results don't count");
+        assertNull(results.results(id, alice).ratings().get(m.a().playerId()), "no rating before a confirmed game");
 
         assertEquals(HttpStatus.FORBIDDEN, status(() -> results.confirm(id, m.id(), alice)));
         assertEquals(HttpStatus.FORBIDDEN, status(() -> results.confirm(id, m.id(), carol)), "not in the match");
@@ -104,10 +105,13 @@ class GauntletResultsTest {
         assertEquals("CONFIRMED", v.matches().getFirst().status());
         Standing first = v.standings().getFirst();
         assertEquals("Alice", first.player().name());
-        assertEquals(1, first.wins());
+        assertEquals(1, first.sittings());
+        assertEquals(1510, first.rating().rating(), "2-1 between equals: +10 (K 20 per game)");
+        assertEquals(10, v.matches().getFirst().changeA());
+        assertEquals(1490, v.ratings().get(v.matches().getFirst().b().playerId()).rating());
         assertEquals(2, first.gamesWon());
         assertEquals(1, first.gamesLost());
-        assertEquals(1, v.standings().get(1).losses());
+        assertEquals(2, v.standings().get(1).gamesLost());
         assertEquals(HttpStatus.CONFLICT, status(() -> results.reportAgain(id, m.id(), new ScoreRequest(2, 0), bob)), "final: the creator corrects");
         assertEquals(0, gauntlets.mine(bob).getFirst().toConfirm());
     }
@@ -125,30 +129,31 @@ class GauntletResultsTest {
         assertEquals(HttpStatus.CONFLICT, status(() -> results.report(id, new ReportRequest(a, 2, 0), bob)),
                 "Bob reporting the same match again would count it twice");
         results.confirm(id, results.results(id, bob).matches().getFirst().id(), bob);
-        results.report(id, new ReportRequest(a, 1, 1), bob);   // a rematch, drawn
+        results.report(id, new ReportRequest(a, 1, 1), bob);   // another sitting, a game each
         ResultsView v = results.results(id, alice);
         assertEquals(2, v.matches().size());
         assertEquals("Bob", v.matches().getFirst().a().name(), "newest first");
     }
 
     @Test
-    void scoresFitTheBestOf() {
+    void aSittingIsAnyNumberOfGamesUpToTwenty() {
+        // YGO-78: no best-of, even in a Gauntlet made with one (YGO-76's setting, now ignored).
         String id = gauntlet(new GauntletSettings(20, null, null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null, null, null, 1), bob);
         draftAll(id, alice);
         draftAll(id, bob);
         String b = player(id, bob);
-        assertEquals(1, results.results(id, alice).bestOf());
-        assertEquals(HttpStatus.BAD_REQUEST, status(() -> results.report(id, new ReportRequest(b, 2, 0), alice)));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> results.report(id, new ReportRequest(b, 0, 0), alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> results.report(id, new ReportRequest(b, 11, 10), alice)), "21 games");
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> results.report(id, new ReportRequest(player(id, alice), 1, 0), alice)), "yourself");
-        results.report(id, new ReportRequest(b, 0, 1), alice);
+        var v = results.report(id, new ReportRequest(b, 6, 4), alice);
+        assertNull(v.matches().getFirst().bestOf());
+        assertEquals(6, v.matches().getFirst().gamesA());
 
-        assertThrows(ResponseStatusException.class, () -> GauntletResults.games(3, 0, 3));
-        assertThrows(ResponseStatusException.class, () -> GauntletResults.games(2, 2, 3));
-        GauntletResults.games(2, 2, 5);   // a draw, as in league results
-        GauntletResults.games(1, 1, 3);   // a draw
-        GauntletResults.games(3, 2, 5);
+        assertThrows(ResponseStatusException.class, () -> GauntletResults.games(-1, 2));
+        assertThrows(ResponseStatusException.class, () -> GauntletResults.games(null, 2));
+        GauntletResults.games(0, 1);
+        GauntletResults.games(20, 0);
     }
 
     @Test
@@ -208,7 +213,7 @@ class GauntletResultsTest {
         assertEquals(HttpStatus.FORBIDDEN, status(() -> results.remove(id, second, bob)));
         ResultsView v = results.remove(id, second, alice);
         assertTrue(v.matches().isEmpty());
-        assertEquals(0, v.standings().getFirst().played());
+        assertEquals(0, v.standings().getFirst().sittings());
     }
 
     @Test

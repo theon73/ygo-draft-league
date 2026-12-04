@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { CardKind, GauntletRates, GauntletStatsView } from "../../api/client";
+import type { CardKind, GauntletLadder, GauntletRates, GauntletStatsView } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
@@ -13,11 +13,11 @@ import { TIER_LABEL, tierClass } from "./tiers";
 // Gauntlet stats (YGO-77): how often each card and bundle is offered and taken, how decks holding it do, and how players
 // do, across every Gauntlet or those made from one preset. Each rate also shows over its latest uses, so a card that was
 // re-rated shows whether it plays differently now. The tab and preset live in the URL (?tab=bundles&preset=standard), so
-// a view can be shared or bookmarked.
+// a view can be shared or bookmarked. Since YGO-78 the Ladder tab comes first: everyone's Elo rating from their games.
 
-type Tab = "cards" | "bundles" | "players" | "tiers";
+type Tab = "ladder" | "cards" | "bundles" | "players" | "tiers";
 const TABS: { id: Tab; label: string }[] = [
-  { id: "cards", label: "Cards" }, { id: "bundles", label: "Bundles" }, { id: "players", label: "Players" }, { id: "tiers", label: "By tier" },
+  { id: "ladder", label: "Ladder" }, { id: "cards", label: "Cards" }, { id: "bundles", label: "Bundles" }, { id: "players", label: "Players" }, { id: "tiers", label: "By tier" },
 ];
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
 const PAGE = 100;
@@ -80,7 +80,7 @@ function rateValue(r: GauntletRates, key: string): number | null {
 }
 
 /** The rate columns shared by cards and bundles. */
-function RateHeads({ sort, setSort, recent }: { sort: Sort; setSort: (s: Sort) => void; recent: number }) {
+function RateHeads({ sort, setSort, recent, recentGames }: { sort: Sort; setSort: (s: Sort) => void; recent: number; recentGames: number }) {
   return (
     <>
       <Th k="offered" sort={sort} setSort={setSort} title="Times it was in an offer">Offered</Th>
@@ -88,16 +88,16 @@ function RateHeads({ sort, setSort, recent }: { sort: Sort; setSort: (s: Sort) =
       <Th k="pickRate" sort={sort} setSort={setSort} title="Taken ÷ offered">Pick rate</Th>
       <Th k="recentPick" sort={sort} setSort={setSort} title={`Pick rate over its last ${recent} offers`} className="hide-phone">Last {recent}</Th>
       <Th k="decks" sort={sort} setSort={setSort} title="Decks holding it" className="hide-phone">Decks</Th>
-      <Th k="games" sort={sort} setSort={setSort} title="Games won – lost by decks holding it, in confirmed matches" className="hide-phone">Games</Th>
+      <Th k="games" sort={sort} setSort={setSort} title="Games won – lost by decks holding it, in confirmed results" className="hide-phone">Games</Th>
       <Th k="winRate" sort={sort} setSort={setSort} title="Share of games won by decks holding it">Win rate</Th>
-      <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over its last ${recent} matches`} className="hide-phone">Last {recent}</Th>
+      <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over its last ${recentGames} games`} className="hide-phone">Last {recentGames}</Th>
     </>
   );
 }
 
-function RateCells({ r, minOffers, minMatches }: { r: GauntletRates; minOffers: number; minMatches: number }) {
+function RateCells({ r, minOffers, minGames }: { r: GauntletRates; minOffers: number; minGames: number }) {
   const offers = `Shows after ${minOffers} offers`;
-  const matches = `Shows after ${minMatches} matches`;
+  const matches = `Shows after ${minGames} games`;
   return (
     <>
       <td>{r.offered}</td>
@@ -105,7 +105,7 @@ function RateCells({ r, minOffers, minMatches }: { r: GauntletRates; minOffers: 
       <td><strong>{pct(r.pickRate, offers)}</strong></td>
       <td className="hide-phone"><Recent recent={r.recentPickRate} all={r.pickRate} why={offers} /></td>
       <td className="hide-phone">{r.decks}</td>
-      <td className="hide-phone">{r.matches > 0 ? `${r.gamesWon}–${r.gamesLost}` : <span className="muted">–</span>}</td>
+      <td className="hide-phone">{r.gamesWon + r.gamesLost > 0 ? `${r.gamesWon}–${r.gamesLost}` : <span className="muted">–</span>}</td>
       <td><strong>{pct(r.winRate, matches)}</strong></td>
       <td className="hide-phone"><Recent recent={r.recentWinRate} all={r.winRate} why={matches} /></td>
     </>
@@ -120,9 +120,10 @@ export default function StatsPage() {
   const { session } = useSession();
   const user = session?.user;
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "cards") as Tab;
+  const tab = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "ladder") as Tab;
   const preset = params.get("preset") ?? "all";
   const stats = useApi<GauntletStatsView>(user ? `/gauntlet-stats?preset=${encodeURIComponent(preset)}` : null, `${user?.identity}-${preset}`);
+  const ladder = useApi<GauntletLadder>(user && tab === "ladder" ? "/gauntlet-ladder" : null, user?.identity);
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState<CardKind | "">("");
   const [bundleKind, setBundleKind] = useState<"" | "starter" | "mid">("");
@@ -150,12 +151,12 @@ export default function StatsPage() {
       case "name": return p.name;
       case "gauntlets": return p.gauntlets;
       case "decks": return p.decks;
-      case "matches": return p.matches;
       case "games": return p.gamesWon + p.gamesLost;
+      case "rating": return p.rating;
       case "winRate": return p.winRate;
       case "recentWin": return p.recentWinRate;
       case "score": return p.averageScore;
-      default: return p.matches;
+      default: return p.gamesWon + p.gamesLost;
     }
   }), [s, q, sort]);
 
@@ -167,25 +168,25 @@ export default function StatsPage() {
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link></p>
       <div className="section-head page-head">
         <h1>Stats</h1>
-        <label className="stats-preset">
+        {tab !== "ladder" && <label className="stats-preset">
           <span className="muted small">Gauntlets</span>
           <select value={preset} onChange={(e) => set("preset", e.target.value === "all" ? null : e.target.value)}>
             {(s?.presets ?? [{ id: preset, name: preset === "all" ? "All Gauntlets" : preset, gauntlets: 0 }]).map((p) => (
               <option key={p.id} value={p.id}>{p.name}{s ? ` (${p.gauntlets})` : ""}</option>
             ))}
           </select>
-        </label>
+        </label>}
       </div>
-      {s && (
+      {s && tab !== "ladder" && (
         <p className="muted lead small">
           {s.totals.gauntlets} {s.totals.gauntlets === 1 ? "Gauntlet" : "Gauntlets"}, {s.totals.decks} finished {s.totals.decks === 1 ? "deck" : "decks"},{" "}
-          {s.totals.offers} offers answered, {s.totals.matches} confirmed {s.totals.matches === 1 ? "match" : "matches"}.
+          {s.totals.offers} offers answered, {s.totals.games} confirmed {s.totals.games === 1 ? "game" : "games"}.
           <InfoTip label="About these stats">
             Offered counts each time a card was one of the choices on its own (not inside a bundle or package); picked, each time it
-            was taken. Win rate is the share of games won by decks holding it, in confirmed matches. A pick rate shows after
-            {" "}{s.minOffers} offers and a win rate after {s.minMatches} matches; "Last {s.recent}" is the same rate over the latest
-            {" "}{s.recent}, with an arrow when it's 10 points or more from all-time (after a card is re-rated, say). Drafts whose picks
-            are still private add nothing until their drafting ends. Archived Gauntlets count.
+            was taken. Win rate is the share of games won by decks holding it, in confirmed results. A pick rate shows after
+            {" "}{s.minOffers} offers and a win rate after {s.minGames} games; "Last" is the same rate over the latest {s.recent} offers
+            or {s.recentGames} games, with an arrow when it's 10 points or more from all-time (after a card is re-rated, say). Drafts
+            whose picks are still private add nothing until their drafting ends. Archived Gauntlets count.
           </InfoTip>
         </p>
       )}
@@ -193,13 +194,14 @@ export default function StatsPage() {
       <nav className="tabs small" aria-label="Stats">
         {TABS.map((t) => (
           <button key={t.id} className={t.id === tab ? "active" : ""} onClick={() => {
-            set("tab", t.id === "cards" ? null : t.id);
-            setSort({ key: t.id === "players" ? "matches" : "offered", desc: true });
+            set("tab", t.id === "ladder" ? null : t.id);
+            setSort({ key: t.id === "players" ? "rating" : "offered", desc: true });
           }}>{t.label}</button>
         ))}
       </nav>
 
-      {stats.error ? <p className="bad">Couldn't load the stats ({stats.error})</p> : !s ? <Loading /> : (
+      {tab === "ladder" ? <LadderTab ladder={ladder.data} error={ladder.error} />
+        : stats.error ? <p className="bad">Couldn't load the stats ({stats.error})</p> : !s ? <Loading /> : (
         <>
           {tab !== "tiers" && (
             <div className="stats-filters">
@@ -232,7 +234,7 @@ export default function StatsPage() {
                   <thead><tr>
                     <Th k="name" sort={sort} setSort={setSort}>Card</Th>
                     <Th k="tier" sort={sort} setSort={setSort} title="Its tier now" className="hide-phone">Tier</Th>
-                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} />
+                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} />
                   </tr></thead>
                   <tbody>
                     {cards.slice(0, shown).map((c) => (
@@ -244,7 +246,7 @@ export default function StatsPage() {
                           <span title={c.name}>{c.name}</span>
                         </div></td>
                         <td className="hide-phone"><TierCell tier={c.tier} /></td>
-                        <RateCells r={c.rates} minOffers={s.minOffers} minMatches={s.minMatches} />
+                        <RateCells r={c.rates} minOffers={s.minOffers} minGames={s.minGames} />
                       </tr>
                     ))}
                   </tbody>
@@ -261,7 +263,7 @@ export default function StatsPage() {
                   <thead><tr>
                     <Th k="name" sort={sort} setSort={setSort}>Bundle</Th>
                     <Th k="tier" sort={sort} setSort={setSort} title="Its tier now" className="hide-phone">Tier</Th>
-                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} />
+                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} />
                   </tr></thead>
                   <tbody>
                     {bundles.slice(0, shown).map((b) => (
@@ -272,7 +274,7 @@ export default function StatsPage() {
                           {b.id === null && <span className="badge neutral" title="No longer in the bundle files">removed</span>}
                         </div></td>
                         <td className="hide-phone"><TierCell tier={b.tier} /></td>
-                        <RateCells r={b.rates} minOffers={s.minOffers} minMatches={s.minMatches} />
+                        <RateCells r={b.rates} minOffers={s.minOffers} minGames={s.minGames} />
                       </tr>
                     ))}
                   </tbody>
@@ -289,11 +291,11 @@ export default function StatsPage() {
                   <Th k="name" sort={sort} setSort={setSort}>Player</Th>
                   <Th k="gauntlets" sort={sort} setSort={setSort} title="Gauntlets they've drafted in" className="hide-phone">Gauntlets</Th>
                   <Th k="decks" sort={sort} setSort={setSort} title="Finished decks" className="hide-phone">Decks</Th>
-                  <Th k="matches" sort={sort} setSort={setSort} title="Confirmed matches: won – drawn – lost">Matches</Th>
-                  <Th k="games" sort={sort} setSort={setSort} title="Games won – lost" className="hide-phone">Games</Th>
+                  <Th k="games" sort={sort} setSort={setSort} title="Games won – lost">Games</Th>
                   <Th k="winRate" sort={sort} setSort={setSort} title="Share of games won">Win rate</Th>
-                  <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over their last ${s.recent} matches`} className="hide-phone">Last {s.recent}</Th>
-                  <Th k="score" sort={sort} setSort={setSort} title="Average score of their finished decks">Deck score</Th>
+                  <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over their last ${s.recentGames} games`} className="hide-phone">Last {s.recentGames}</Th>
+                  <Th k="score" sort={sort} setSort={setSort} title="Average score of their finished decks" className="hide-phone">Deck score</Th>
+                  <Th k="rating" sort={sort} setSort={setSort} title="Ladder rating, across every Gauntlet">Rating</Th>
                 </tr></thead>
                 <tbody>
                   {players.map((p) => (
@@ -304,11 +306,11 @@ export default function StatsPage() {
                       </td>
                       <td className="hide-phone">{p.gauntlets}</td>
                       <td className="hide-phone">{p.decks}</td>
-                      <td>{p.matches > 0 ? `${p.wins}–${p.draws}–${p.losses}` : <span className="muted">–</span>}</td>
-                      <td className="hide-phone">{p.matches > 0 ? `${p.gamesWon}–${p.gamesLost}` : <span className="muted">–</span>}</td>
-                      <td><strong>{pct(p.winRate, `Shows after ${s.minMatches} matches`)}</strong></td>
-                      <td className="hide-phone"><Recent recent={p.recentWinRate} all={p.winRate} why={`Shows after ${s.minMatches} matches`} /></td>
-                      <td>{p.averageScore !== null ? p.averageScore.toFixed(1) : <span className="muted">–</span>}</td>
+                      <td>{p.gamesWon + p.gamesLost > 0 ? `${p.gamesWon}–${p.gamesLost}` : <span className="muted">–</span>}</td>
+                      <td><strong>{pct(p.winRate, `Shows after ${s.minGames} games`)}</strong></td>
+                      <td className="hide-phone"><Recent recent={p.recentWinRate} all={p.winRate} why={`Shows after ${s.minGames} games`} /></td>
+                      <td className="hide-phone">{p.averageScore !== null ? p.averageScore.toFixed(1) : <span className="muted">–</span>}</td>
+                      <td>{p.rating !== null ? <span className={p.provisional ? "rating-tag provisional" : "rating-tag"}>{p.rating}{p.provisional && <span className="rating-q">?</span>}</span> : <span className="muted">–</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -337,6 +339,48 @@ export default function StatsPage() {
         </>
       )}
     </section>
+  );
+}
+
+// The Elo ladder (YGO-78): everyone with a confirmed game, by rating. Ratings come from every game, weighed by the decks'
+// scores; under `provisionalGames` games a rating is marked provisional.
+function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: string | null }) {
+  if (error) return <p className="bad">Couldn't load the ladder ({error})</p>;
+  if (!ladder) return <Loading />;
+  return (
+    <>
+      <p className="muted small">
+        Everyone starts at {ladder.start}. Each game won or lost moves your rating: more for beating a higher-rated player or
+        winning with a weaker deck. A ? marks a rating with fewer than {ladder.provisionalGames} games.
+        <InfoTip label="How ratings work">
+          Elo by games, K 20 per game: an even game won gains 10. The expected result counts the rating gap plus 100 points per
+          tier of difference between the decks' scores, as they were when the result was reported. Every confirmed result in
+          every Gauntlet counts, in the order they were reported; correcting one replays the rest.
+        </InfoTip>
+      </p>
+      {ladder.rows.length === 0 ? <p className="muted">Nobody has a confirmed game yet.</p> : (
+        <div className="table-scroll">
+          <table className="standings ladder-table">
+            <thead><tr><th>#</th><th>Player</th><th title="Ladder rating">Rating</th><th title="Games won – lost">Games</th></tr></thead>
+            <tbody>
+              {ladder.rows.map((r) => (
+                <tr key={r.name + r.rank} className={r.you ? "mine" : undefined}>
+                  <td>{r.rank}</td>
+                  <td className="standings-player">
+                    <PlayerAvatar name={r.name} passcode={r.avatarPasscode} size="sm" />
+                    {r.name}{r.you && <span className="badge">you</span>}
+                  </td>
+                  <td><strong className={r.provisional ? "rating-tag provisional" : undefined}
+                              title={r.provisional ? `Provisional: ${r.games} of ${ladder.provisionalGames} games` : undefined}>
+                    {r.rating}{r.provisional && <span className="rating-q">?</span>}</strong></td>
+                  <td>{r.won}–{r.lost}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -1001,7 +1001,7 @@ export interface GauntletSettings {
   starterOdds?: StarterOdds | null;
   /** Unlock rules (YGO-54) on; false since YGO-73 for Pure random. Missing: on. */
   unlocks?: boolean;
-  /** Games per match (YGO-76): 1, 3 or 5. Missing: 3. */
+  /** Games per match (YGO-76): 1, 3 or 5. Unused since YGO-78 (results are sittings of any number of games); kept for old Gauntlets. */
   bestOf?: number;
 }
 
@@ -1156,22 +1156,26 @@ export interface GauntletInvitePreview {
 /** A rate is null below its minimum sample (minOffers / minMatches); the recent ones cover the latest `recent` offers or matches. */
 export interface GauntletRates {
   offered: number; picked: number; pickRate: number | null; recentPickRate: number | null;
-  decks: number; matches: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null;
+  decks: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null;
 }
 export interface GauntletStatsView {
   preset: string;
   presets: { id: string; name: string; gauntlets: number }[];
-  totals: { gauntlets: number; decks: number; matches: number; offers: number };
+  totals: { gauntlets: number; decks: number; games: number; offers: number };
   tiers: { tier: number | null; offered: number; picked: number; pickRate: number | null }[];
   cards: { cardId: number; name: string; passcode: number | null; kind: CardKind; tier: number | null; rates: GauntletRates }[];
   bundles: { id: number | null; name: string; starter: boolean; tier: number | null; rates: GauntletRates }[];
   players: {
-    name: string; avatarPasscode: number | null; you: boolean; gauntlets: number; decks: number; matches: number; wins: number; draws: number;
-    losses: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null; averageScore: number | null;
+    name: string; avatarPasscode: number | null; you: boolean; gauntlets: number; decks: number; gamesWon: number; gamesLost: number;
+    winRate: number | null; recentWinRate: number | null; averageScore: number | null; rating: number | null; provisional: boolean;
   }[];
   minOffers: number;
-  minMatches: number;
+  /** Games before a win rate shows (YGO-78: results are counted in games). */
+  minGames: number;
+  /** Offers the recent pick rate covers. */
   recent: number;
+  /** Games the recent win rate covers. */
+  recentGames: number;
 }
 
 // Gauntlet results (YGO-76): any two players whose decks are done record matches; one reports, the other confirms.
@@ -1182,7 +1186,8 @@ export interface GauntletMatch {
   /** a reported it first; games and deck scores follow a and b. */
   a: GauntletPlayerRef;
   b: GauntletPlayerRef;
-  bestOf: number;
+  /** A YGO-76 best-of match's length; null for a sitting (YGO-78). */
+  bestOf: number | null;
   /** Each deck's score when the match was reported. */
   scoreA: number | null;
   scoreB: number | null;
@@ -1204,14 +1209,20 @@ export interface GauntletMatch {
   canReport: boolean;
   /** You created the Gauntlet: correct or remove it. */
   canCorrect: boolean;
+  /** How much a confirmed result moved a's ladder rating, rounded (b moved the opposite); null otherwise (YGO-78). */
+  changeA: number | null;
 }
 
+/** A player's ladder rating across every Gauntlet (YGO-78). */
+export interface GauntletRating { rating: number; games: number; provisional: boolean }
+
 export interface GauntletStanding {
-  player: GauntletPlayerRef; played: number; wins: number; draws: number; losses: number; gamesWon: number; gamesLost: number;
+  player: GauntletPlayerRef; sittings: number; gamesWon: number; gamesLost: number; rating: GauntletRating | null;
 }
 
 export interface GauntletResults {
-  bestOf: number;
+  /** The most games one report can hold (YGO-78). */
+  maxGames: number;
   confirmHours: number;
   /** Who you can record a match against now. */
   opponents: GauntletPlayerRef[];
@@ -1221,6 +1232,15 @@ export interface GauntletResults {
   standings: GauntletStanding[];
   /** Pairs whose decks are done and who haven't played each other. */
   notPlayed: GauntletPlayerRef[][];
+  /** Ladder ratings by player id, for players with a game (YGO-78). */
+  ratings: Record<string, GauntletRating>;
+}
+
+/** The Elo ladder (YGO-78). */
+export interface GauntletLadder {
+  rows: { rank: number; name: string; avatarPasscode: number | null; you: boolean; rating: number; games: number; won: number; lost: number; provisional: boolean }[];
+  start: number;
+  provisionalGames: number;
 }
 
 /**

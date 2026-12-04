@@ -16,7 +16,7 @@ import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
 import { copyText } from "../leagues/InviteList";
-import { ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
+import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
@@ -267,6 +267,7 @@ export default function GauntletPage() {
                 <li key={p.playerId} className={p.playerId === viewedPlayer?.playerId ? "active" : undefined}>
                   <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
                   <span className="who">{p.name}{p.you && <span className="muted"> (you)</span>}</span>
+                  <RatingTag rating={results.data?.ratings[p.playerId]} />
                   <span className="muted small">{p.finished ? "✓ done" : `${p.picks}/${g.settings.deckSize}`}</span>
                   {canSee(p.playerId) && p.picks > 0 && p.playerId !== viewedPlayer?.playerId && (
                     <button className="link small" onClick={() => setViewing(p.you ? null : p.playerId)}>Deck</button>
