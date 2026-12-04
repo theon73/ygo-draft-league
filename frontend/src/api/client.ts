@@ -70,7 +70,14 @@ export interface SessionUser {
   admin: boolean;
   identity: string; // provider:subject, what goes in APP_ADMINS
   avatar?: number | null; // profile avatar (a card art passcode, YGO-30)
+  /** False until a player who signed up picks their username (YGO-83): the app asks before anything else. */
+  usernameChosen?: boolean;
+  /** Their public user id (YGO-83), for links to their own profile. */
+  userId?: string | null;
 }
+
+/** Your username and name (YGO-83). First and last name are optional and shown only to friends. */
+export interface MyProfile { username: string; firstName: string | null; lastName: string | null; usernameChosen: boolean }
 
 export interface Session {
   user: SessionUser | null;

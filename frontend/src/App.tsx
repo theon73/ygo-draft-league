@@ -40,6 +40,7 @@ import GauntletPage from "./pages/gauntlet/GauntletPage";
 import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
 import RatingsPage, { BundleRatingsPage, RatingSetsPage } from "./pages/gauntlet/RatingsPage";
 import FriendsPage, { FriendLinkPage } from "./pages/FriendsPage";
+import AccountPage, { ChooseUsername } from "./pages/AccountPage";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 
@@ -71,6 +72,8 @@ export default function App() {
       </header>
       <main className="wrap">
         <PendingInviteRedirect />
+        {/* A new player picks a username before anything else (YGO-83). */}
+        {session?.user && session.user.usernameChosen === false ? <ChooseUsername suggested={session.user.displayName} /> : (
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leagues" element={<MyLeagues />} />
@@ -127,8 +130,10 @@ export default function App() {
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/friend/:code" element={<FriendLinkPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
+        )}
       </main>
     </>
   );

@@ -19,7 +19,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
 | 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
-| 12 | [A profile page for players](#12-a-profile-page-for-players) | To decide | after YGO-82 | Brainstorm |
+| 12 | [A profile page for players](#12-a-profile-page-for-players) | Yes | YGO-83 to 84 | Usernames built (YGO-83) |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -201,20 +201,23 @@ Theo (2026-12-03): the **Your Gauntlets** list on the quick start page showed ev
 
 ## 12. A profile page for players
 
-Theo (2026-12-03): a profile page per player; what it holds is still to brainstorm. Not before YGO-82 (notifications and invites).
+Theo (2026-12-03): a profile page per player, after YGO-82. Decided the same day:
+- **Widgets**, not one long page: **Gauntlet stats** (rating, rank, games, the rating chart and results from today's history page) and their **top 3 most-picked Gauntlet cards**; **Leagues** they're in, with an overview of how they're doing, their **form**, and your **head to head**. No showcase deck.
+- **Who sees it:** everyone signed in, like the ladder. **Leagues:** only ones you share with them (your own profile shows all of yours), since leagues are private.
+- **Names link to it everywhere** a player is named.
+- **Usernames:** players pick their own, unique ignoring case; changeable any time; plus an optional first and last name shown only to friends.
 
-**Starting point:** the ladder history page (`/gauntlets/players/:userId`, YGO-79) is already a per-player page, with the friend button (YGO-81). The profile could grow out of it (`/players/:userId`, the history as one section) rather than being a second page.
+**YGO-83, usernames: built.**
+- [x] `app_user.display_name` is the username: unique ignoring case (index on `lower`, V49), 3 to 24 letters (any alphabet), numbers, spaces, `_ - .`, no double spaces, starting with a letter or number (`user/Usernames`, no Spring). Checked when set, so existing names stay as they are.
+- [x] **Existing accounts** keep their name; where two share one, the oldest keeps it and later ones become "Name 2", "Name 3" (V49). They count as having chosen.
+- [x] **New players** pick a username before anything else (Theo chose this over keeping the Google name): the account starts with their sign-in name made unique and `username_chosen = false`, and the app shows **Pick a username** (live "taken" / format check) until they save. Invite links they came from resume afterwards.
+- [x] **Your account** (`/account`, from your name in the header): change your username (checked as you type), and an optional first and last name (40 characters each, V49), labelled as visible to friends only. A rename takes effect at once, without signing in again (the session's principal is replaced).
+- [x] League display names stay per league, as before; a new member whose username clashes with a league name still gets a number there.
 
-**Ideas to choose from:**
-- **Who they are:** name, avatar (YGO-30), member since; friend button and mutual friends.
-- **Gauntlet:** rating, rank, best, games won–lost, the rating chart (all already on the history page); Gauntlets played and decks finished; average deck score.
-- **Cards they like:** most-picked cards and starters, favourite bundles, pick rate by tier (from the YGO-77 stats, per player).
-- **Showcase:** their best deck by score (or one they choose to pin), with a `.ydk` download, from a concluded Gauntlet only.
-- **Leagues:** leagues they're in (only those the viewer can see), seasons played, records and titles.
-- **Head to head:** your record against them, from both Gauntlet results and league matches.
-- **Recent activity:** latest results and Gauntlets, within the usual privacy (a Gauntlet named only to its players).
-
-**To decide:** who can see a profile (everyone signed in, like the ladder, or friends and people you've played with); whether players can hide parts of it; whether to let players set their own display name (today it comes from Google sign-in), which a public profile makes more pressing; where it's linked from (ladder, player lists, friends, league members).
+**YGO-84, the profile page (next).**
+- [ ] `/players/:userId`, replacing `/gauntlets/players/:userId` (which redirects), made of widgets: header (avatar, username, first and last name for friends and yourself, friend button, member since); Gauntlet stats (rating, rank, best, games, Gauntlets and decks, average deck score, the rating chart, recent results with a link to all); top 3 most-picked cards (concluded drafts); leagues you share (their record and standing in the current or latest season, form as the last 5 results, and your head to head in that league); an overall head to head with you across Gauntlets and shared leagues.
+- [ ] Names link to it everywhere: ladder, Stats players, Gauntlet players and results, friends, the bell, league members, standings and rosters (league pages link the member's user, when they have an account).
+- [ ] An "Edit" link to `/account` on your own profile.
 
 ## Not on this list, but needed to host
 

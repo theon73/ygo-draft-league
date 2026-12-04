@@ -76,9 +76,10 @@ public class DevLoginController {
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
 
+        record Row(Long avatar, boolean chosen) {}
+        Row row = jdbc.sql("select avatar_passcode, username_chosen from app_user where id = :u").param("u", user.userId())
+                .query((rs, n) -> new Row((Long) rs.getObject(1), rs.getBoolean(2))).single();
         return new AuthController.SessionUser(user.displayName(), user.avatarUrl(), user.admin(),
-                user.provider() + ":" + user.subject(),
-                jdbc.sql("select avatar_passcode from app_user where id = :u").param("u", user.userId())
-                        .query((rs, n) -> (Long) rs.getObject(1)).optional().orElse(null));
+                user.provider() + ":" + user.subject(), row.avatar(), row.chosen(), null);
     }
 }
