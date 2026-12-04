@@ -67,6 +67,7 @@ app:
     local-dir: ${CARD_IMAGE_DIR:data/card-images}  # relative to backend/; gitignored
     upstream-base-url: https://images.ygoprodeck.com/images
     fetches-per-second: 5                          # one throttle for the whole app
+    warm-on-startup: false                         # prod: fill the store with every card's images at start (image.ImageWarmer)
     r2:                                            # used when store is r2 (see image.R2ImageStore)
       endpoint: ${R2_ENDPOINT:}                    # https://<account id>.r2.cloudflarestorage.com
       bucket: ${R2_BUCKET:}

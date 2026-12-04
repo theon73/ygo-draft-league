@@ -1102,6 +1102,14 @@ export interface GauntletFormat {
   banList: string | null;
 }
 
+/** GET /admin/card-images/status (YGO-90): how much of the catalog's images (first artworks) is in the image store. */
+export interface ImageCacheStatus {
+  enabled: boolean;
+  small: { wanted: number; cached: number };
+  full: { wanted: number; cached: number };
+  queued: number;
+}
+
 export interface GauntletSummary {
   id: string;
   name: string;

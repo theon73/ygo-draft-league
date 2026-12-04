@@ -1,7 +1,9 @@
 package com.ygoleague.image;
 
 import java.net.URI;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.annotation.PreDestroy;
 
@@ -87,6 +89,15 @@ class R2ImageStore implements ImageStore {
             if (e.statusCode() == 404) return false;
             throw e;
         }
+    }
+
+    /** Lists the bucket under {@code <size>/}: up to 1,000 names per request, so a few requests for a whole pool. */
+    @Override
+    public Set<Long> stored(ImageVariant variant) {
+        Set<Long> out = new HashSet<>();
+        s3.listObjectsV2Paginator(r -> r.bucket(bucket).prefix(variant.path() + "/")).contents()
+                .forEach(o -> ImageKey.passcodeOf(o.key().substring(o.key().lastIndexOf('/') + 1)).ifPresent(out::add));
+        return out;
     }
 
     /** One PUT: an object store write is atomic, so readers never see part of an image. */

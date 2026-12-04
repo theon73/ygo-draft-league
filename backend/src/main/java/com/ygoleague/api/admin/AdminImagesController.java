@@ -2,6 +2,7 @@ package com.ygoleague.api.admin;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.image.CardImageService;
+import com.ygoleague.image.ImageWarmer;
 import com.ygoleague.image.ImageVariant;
 import java.time.LocalDate;
 import org.slf4j.Logger;
@@ -10,14 +11,16 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Warms the image cache in the background, e.g. a format's whole pool before its draft (until
- * Phase 2 does this when a pool is finalized). Idempotent: cached images are skipped.
+ * The image cache for site admins: how warm it is, and a manual warm-up of a whole format (every artwork, not just
+ * the pools' first ones). Production warms every card's first artwork itself ({@link ImageWarmer}); this one also takes alternate artworks. Idempotent: cached
+ * images are skipped.
  */
 @RestController
 @RequestMapping("/api/admin/card-images")
@@ -28,9 +31,17 @@ public class AdminImagesController {
     public record Queued(int queued) {}
 
     private final CardImageService images;
+    private final ImageWarmer warmer;
 
-    public AdminImagesController(CardImageService images) {
+    public AdminImagesController(CardImageService images, ImageWarmer warmer) {
         this.images = images;
+        this.warmer = warmer;
+    }
+
+    /** How much of the catalog's images are stored (YGO-90): one listing of the store per size. */
+    @GetMapping("/status")
+    public ImageWarmer.Status status() {
+        return warmer.status();
     }
 
     @PostMapping("/prefetch")

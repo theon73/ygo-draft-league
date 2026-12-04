@@ -99,6 +99,8 @@ class CardImageApiTest {
     @Autowired MockMvc mvc;
     @Autowired FakeSource upstream;
     @Autowired JdbcTemplate jdbc;
+    @Autowired CardImageService images;
+    @Autowired ImageWarmer warmer;
 
     @BeforeEach
     void reset() throws IOException {
@@ -202,6 +204,53 @@ class CardImageApiTest {
         // Running it again queues nothing: everything is cached.
         mvc.perform(post("/api/admin/card-images/prefetch").param("tcgCutoff", "2008-03-01").with(csrf()).with(as(true)))
                 .andExpect(jsonPath("$.queued").value(0));
+    }
+
+    @Test
+    void backgroundFetchesWaitWhileSomeoneIsWaitingOnAnImage() throws Exception {
+        upstream.gate = new CountDownLatch(1);   // holds every fetch until released
+        ExecutorService viewer = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> pageView = viewer.submit(() -> {
+                mvc.perform(get("/api/card-images/full/46986414.jpg")).andExpect(status().isOk());
+                return null;
+            });
+            for (int i = 0; i < 50 && upstream.calls(ImageVariant.FULL, 46986414L) == 0; i++) Thread.sleep(20);
+
+            assertEquals(1, images.prefetch(List.of(55144522L), ImageVariant.SMALL));
+            Thread.sleep(300);
+            assertEquals(0, upstream.calls(ImageVariant.SMALL, 55144522L), "the background fetch waits for the page view");
+
+            upstream.gate.countDown();
+            pageView.get(5, TimeUnit.SECONDS);
+            for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.jpg")); i++) Thread.sleep(100);
+            assertTrue(Files.exists(imageDir.resolve("small/55144522.jpg")));
+        } finally {
+            viewer.shutdownNow();
+        }
+    }
+
+    @Test
+    void theWarmerFillsEveryCardsImageAndReportsCoverage() throws Exception {
+        mvc.perform(get("/api/admin/card-images/status").with(as(false))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/card-images/status").with(as(true)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.small.wanted").value(3))   // each card's first artwork
+                .andExpect(jsonPath("$.small.cached").value(0))
+                .andExpect(jsonPath("$.full.wanted").value(3));
+
+        assertEquals(6, warmer.warmAll());   // three thumbnails, three full cards
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("full/11111111.jpg")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("small/46986414.jpg")));
+        assertTrue(Files.exists(imageDir.resolve("full/55144522.jpg")));
+        assertTrue(Files.exists(imageDir.resolve("full/11111111.jpg")));
+        assertFalse(Files.exists(imageDir.resolve("small/46986415.jpg")), "alternate artworks only on demand");
+
+        mvc.perform(get("/api/admin/card-images/status").with(as(true)))
+                .andExpect(jsonPath("$.small.cached").value(3))
+                .andExpect(jsonPath("$.full.cached").value(3))
+                .andExpect(jsonPath("$.queued").value(0));
+        assertEquals(0, warmer.warmAll(), "nothing left to fetch");
     }
 
     private void card(String name, long passcode, Long altPasscode, String tcgDate) {

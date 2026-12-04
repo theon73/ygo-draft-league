@@ -29,7 +29,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
 | 6 | Email routing for `privacy@` | Not started |
 
-**After this (YGO-90):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
+**After this (YGO-91):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
 **Your local data:** production starts with an empty database. Your dev data is in the `ygo-draft-league_pgdata` Docker volume, exported to `backend/data/backups/ygoleague-2026-12-04.dump` (gitignored; restore with `docker compose exec -T db pg_restore -U ygoleague -d ygoleague --clean --if-exists < backend/data/backups/ygoleague-2026-12-04.dump`). Never run `docker compose down -v`.
 
@@ -102,7 +102,7 @@ A separate client from the dev one, so its secret rotates on its own and it neve
 2. `cd frontend && npx wrangler login` (opens the browser to authorize your Cloudflare account; once per machine).
 3. `npm run deploy` builds the frontend with `.env.production` and deploys the Worker. Wrangler attaches `ygodraftduel.com` and `www.ygodraftduel.com` to it and creates their DNS records.
 
-Redeploy the frontend the same way after frontend changes. YGO-90 moves this into CI.
+Redeploy the frontend the same way after frontend changes. YGO-91 moves this into CI.
 
 ## 5. Smoke test
 
@@ -110,7 +110,7 @@ Redeploy the frontend the same way after frontend changes. YGO-90 moves this int
 2. **Sign in with Google** → back on the site, signed in, asked to pick a username.
 3. `https://ygodraftduel.com/api/auth/session` shows `"admin":true` for you (APP_ADMINS worked).
 4. The Cards page shows card images. The first view of each comes through the backend, and later views come straight from `cards.ygodraftduel.com`. Refresh, then check in the browser's dev tools that images now load from `cards.ygodraftduel.com`.
-5. Create a test league and season and set its pool. Finalizing a pool prefetches its thumbnails (about 2.8k for a 2008 pool, ~10 minutes at 5 per second).
+5. Create a test league and season and set its pool. Generating a pool queues its thumbnails (about 2.8k for a 2008 pool, ~10 minutes at 5 per second). The backend also warms every card's images at each start (YGO-90; ~1.5 h the first time, oldest cards first); the bottom of the Gauntlets page shows admins how far along it is.
 6. Open a draft room in two browsers: picks show up live in both.
 
 ## 6. Email: privacy@ygodraftduel.com
