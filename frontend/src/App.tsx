@@ -42,6 +42,8 @@ import RatingsPage, { BundleRatingsPage, RatingSetsPage } from "./pages/gauntlet
 import FriendsPage, { FriendLinkPage } from "./pages/FriendsPage";
 import AccountPage, { ChooseUsername } from "./pages/AccountPage";
 import ProfilePage from "./pages/ProfilePage";
+import PrivacyPage from "./pages/PrivacyPage";
+import SiteFooter from "./components/SiteFooter";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 
@@ -55,6 +57,9 @@ const NAV = [
 
 export default function App() {
   const { session } = useSession();
+  const { pathname } = useLocation();
+  // The privacy page is readable before anything else, even by a new player who hasn't picked a username yet.
+  const mustChooseUsername = session?.user && session.user.usernameChosen === false && pathname !== "/privacy";
   return (
     <>
       <header className="topbar">
@@ -74,7 +79,7 @@ export default function App() {
       <main className="wrap">
         <PendingInviteRedirect />
         {/* A new player picks a username before anything else (YGO-83). */}
-        {session?.user && session.user.usernameChosen === false ? <ChooseUsername suggested={session.user.displayName} /> : (
+        {mustChooseUsername && session?.user ? <ChooseUsername suggested={session.user.displayName} /> : (
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leagues" element={<MyLeagues />} />
@@ -133,10 +138,12 @@ export default function App() {
           <Route path="/friend/:code" element={<FriendLinkPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/players/:userId" element={<ProfilePage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
         )}
       </main>
+      <SiteFooter />
     </>
   );
 }
