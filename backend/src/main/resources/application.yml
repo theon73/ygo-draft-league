@@ -57,6 +57,7 @@ app:
     sync:
       scheduled: true
       cron: "0 0 9 * * MON"   # Mondays 09:00 UTC; skipped cheaply if YGOPRODeck hasn't changed
+      on-empty-at-startup: false   # prod turns it on: a fresh database fetches the catalog at first start
   images:
     # Card image cache (see image.CardImageService and PLANNING.md "Card images").
     store: local                                   # local disk now; R2 later

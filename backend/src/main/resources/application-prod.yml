@@ -1,0 +1,49 @@
+# Production (YGO-87). The Docker image turns this profile on (SPRING_PROFILES_ACTIVE=prod); never combine it
+# with `dev` (DevProfileGuard refuses). Everything secret or per-environment comes from environment variables.
+#
+# Required (startup fails with "Could not resolve placeholder" if one is missing, rather than running half-configured):
+#   DB_URL, DB_USER, DB_PASSWORD             jdbc:postgresql://host:port/db and its credentials
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   the production OAuth client (not the dev one)
+# Optional:
+#   APP_ADMINS                               site admins as provider:subject, comma-separated
+#   PORT                                     set by the host (Railway); 8080 otherwise
+#
+# Card images: prod can't start on the local-disk store (ImageStoreGuard), and the R2 store arrives in YGO-88.
+# Until then this profile fails at startup on purpose.
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  lifecycle:
+    # A deploy stops the old container: finish in-flight requests for up to 20s. Open live-update streams
+    # (SSE) are cut then, and browsers reconnect to the new one on their own.
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+  # Behind Cloudflare and the host's proxy: trust X-Forwarded-Host/-Proto, so Google's sign-in callback points
+  # at https://<our domain>, not the container's internal address.
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true   # HTTPS only, not configurable here
+
+app:
+  auth:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID}
+      client-secret: ${GOOGLE_CLIENT_SECRET}
+  catalog:
+    sync:
+      # A fresh database fetches the catalog (and then imports ban lists) at first start: CatalogFirstBoot.
+      on-empty-at-startup: true
+  gauntlet:
+    # Claude's review passes are local curation tools that read and write files beside the repo. A container
+    # has no such files, so their pages answer 404 here (ClaudeReviews), and nothing is ever written.
+    unlock-review-file: ""
+    bundle-review-file: ""
+    review-feedback-dir: ""

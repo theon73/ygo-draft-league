@@ -15,9 +15,10 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Card catalog: `cd backend && ./gradlew syncCatalog` (one-shot YGOPRODeck sync into the local DB; `-Pforce` re-imports an unchanged version)
 - Ban lists: `cd backend && ./gradlew importBanLists` (imports `src/main/resources/banlists/**.yaml`; exits 1 on any card name it can't match, so run it after adding or editing a list). New official TCG lists: from `backend/`, `python3 tools/yugipedia_banlists.py --page "<newest list's page>" --follow --write`, then `importBanLists`
 - Card images: cached on first view under `backend/data/card-images` (gitignored). Warm a format's pool as a site admin with `POST /api/admin/card-images/prefetch?tcgCutoff=YYYY-MM-DD&size=small`.
+- Production image: `cd backend && docker build -t ygo-draft-duel .` (runs with the `prod` profile; required env vars are listed in `application-prod.yml`)
 - Frontend: `cd frontend && npm install && npm run dev`
 - Frontend typecheck/build: `npm run build`
-- CI: `.github/workflows/ci.yml` runs the backend tests and the frontend build on every PR and push to `main`.
+- CI: `.github/workflows/ci.yml` runs the backend tests, the Docker image build and the frontend build on every PR and push to `main`.
 
 ## Conventions
 - Schema changes only via new Flyway migrations in `backend/src/main/resources/db/migration` (never edit an applied one).

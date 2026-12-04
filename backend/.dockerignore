@@ -1,0 +1,10 @@
+# Only the wrapper, build scripts and src/ go into the image build.
+build/
+bin/
+target/
+data/
+tools/
+.gradle/
+.env
+.env.*
+*.iml
