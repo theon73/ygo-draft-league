@@ -53,7 +53,7 @@ function Dashboard({ name, identity }: { name: string; identity: string }) {
       {needs.error ? <p className="bad">Couldn't load what needs you ({needs.error})</p>
         : !needs.data ? <Loading />
         : needs.data.length === 0 ? <p className="muted all-clear">Nothing needs you right now.</p>
-        : <NeedsYou items={needs.data} showWhere />}
+        : <NeedsYou items={needs.data} showWhere onChanged={needs.reload} />}
 
       <div className="section-head">
         <h4>Your leagues</h4>

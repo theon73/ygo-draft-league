@@ -1,0 +1,496 @@
+package com.ygoleague.gauntlet;
+
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.common.PublicIdType;
+import com.ygoleague.common.PublicIds;
+import com.ygoleague.gauntlet.GauntletService.Row;
+import com.ygoleague.gauntlet.GauntletService.Status;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Gauntlet results (YGO-76), modelled on league results ({@code ResultService}, YGO-26). Decided with Theo, 2026-12-03:
+ *
+ * <ul>
+ *   <li><b>Any two players whose decks are done</b> can record a match, even while others are still drafting (once the
+ *       drafting has ended, any deck with picks counts as done). <b>Free-form:</b> any pair, any number of times.
+ *   <li>Matches are <b>best of {@link GauntletSettings#bestOf()}</b> (1, 3 or 5; 3 by default), with the league's score
+ *       rules: nobody past a majority, no more games than the best-of, not 0-0. A level score (1-1) is a draw.
+ *   <li><b>One player reports, the other confirms or disputes.</b> A report nobody answers confirms itself after
+ *       {@code app.gauntlet.results.confirm-hours} (72). A disputed result doesn't count until either player reports
+ *       again or the Gauntlet's creator settles it. The reporter can withdraw a report while it's pending.
+ *   <li><b>The creator</b> can correct any result (final at once) or remove a match.
+ *   <li>Reports are append-only history: a new report or a correction supersedes the live one, and each match keeps both
+ *       decks' scores from when it was first reported, for stats (YGO-77) and ratings (YGO-78).
+ * </ul>
+ */
+@Service
+public class GauntletResults {
+
+    public static final int MAX_NOTE_LENGTH = 500;
+
+    public record PlayerRef(String playerId, String name, Long avatarPasscode, boolean you) {}
+
+    /**
+     * One match and its live result. {@code gamesA} / {@code gamesB} follow {@code a} / {@code b}; {@code scoreA} /
+     * {@code scoreB} are the decks' scores when it was reported. {@code status} is PENDING, CONFIRMED or DISPUTED.
+     * The {@code can…} flags say which buttons the viewer gets.
+     *
+     * @param canReport     a player of the match may report it again (it's disputed, or it's their own pending report)
+     * @param autoConfirmAt when a pending report confirms itself
+     */
+    public record MatchView(String id, PlayerRef a, PlayerRef b, int bestOf, Double scoreA, Double scoreB, int gamesA, int gamesB,
+                            String status, boolean autoConfirmed, boolean byOwner, String reportedBy, Instant reportedAt,
+                            Instant confirmedAt, Instant autoConfirmAt, String disputeNote, String disputedBy,
+                            boolean canConfirm, boolean canDispute, boolean canWithdraw, boolean canReport, boolean canCorrect) {}
+
+    /** A player's confirmed record in this Gauntlet. */
+    public record Standing(PlayerRef player, int played, int wins, int draws, int losses, int gamesWon, int gamesLost) {}
+
+    /**
+     * Everything the Results section shows.
+     *
+     * @param opponents  who you can record a match against now
+     * @param cantReport why you can't record one, when you can't (null when you can)
+     * @param notPlayed  pairs of players whose decks are done and who haven't played each other yet (a hint)
+     */
+    public record ResultsView(int bestOf, int confirmHours, List<PlayerRef> opponents, String cantReport, List<MatchView> matches,
+                              List<Standing> standings, List<List<PlayerRef>> notPlayed) {}
+
+    /** A new match, from the reporter's side. */
+    public record ReportRequest(String opponentId, Integer yourGames, Integer theirGames) {}
+
+    /** Reporting an existing match again, from the reporter's side. */
+    public record ScoreRequest(Integer yourGames, Integer theirGames) {}
+
+    /** The creator's correction: games by the match's player A and B. */
+    public record CorrectRequest(Integer gamesA, Integer gamesB) {}
+
+    public record DisputeRequest(String note) {}
+
+    /**
+     * Something waiting on the viewer, for Home's "Needs you" (YGO-76): CONFIRM (a result reported against you), DISPUTED
+     * (your report was disputed: report it again) or SETTLE (a disputed result in a Gauntlet you created; a creator whose own
+     * report was disputed gets this one only).
+     */
+    public record Waiting(String kind, String gauntletId, String gauntlet, String matchId, String title, String detail, Instant due) {}
+
+    private final GauntletService gauntlets;
+    private final JdbcClient jdbc;
+    private final PublicIds ids;
+    private final int confirmHours;
+
+    public GauntletResults(GauntletService gauntlets, JdbcClient jdbc, PublicIds ids,
+                           @Value("${app.gauntlet.results.confirm-hours:72}") int confirmHours) {
+        this.gauntlets = gauntlets;
+        this.jdbc = jdbc;
+        this.ids = ids;
+        this.confirmHours = confirmHours;
+    }
+
+    // ---- Reading --------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public ResultsView results(String gauntletId, CurrentUser user) {
+        Row g = gauntlets.require(gauntletId, user);
+        return view(g, user);
+    }
+
+    private ResultsView view(Row g, CurrentUser user) {
+        Map<Long, P> players = players(g);
+        P me = players.values().stream().filter(p -> p.userId == user.userId()).findFirst().orElseThrow();
+        List<M> matches = matches(g.id());
+        int bestOf = g.settings().bestOf();
+        boolean owner = g.ownerId() == user.userId();
+
+        List<MatchView> views = matches.stream().filter(m -> !m.status.equals("VOIDED")).map(m -> {
+            boolean mine = m.a == me.id || m.b == me.id;
+            boolean pending = m.status.equals("PENDING");
+            boolean byOpponent = pending && m.reportedPlayer != null && m.reportedPlayer != me.id;
+            boolean byMe = pending && m.reportedPlayer != null && m.reportedPlayer == me.id;
+            return new MatchView(ids.encode(PublicIdType.GAUNTLET_MATCH, m.id), ref(players.get(m.a), user), ref(players.get(m.b), user),
+                    m.bestOf, m.scoreA, m.scoreB, m.gamesA, m.gamesB, m.status, m.autoConfirmed, m.byOwner, m.reportedByName, m.reportedAt,
+                    m.confirmedAt, pending ? m.reportedAt.plus(confirmHours, ChronoUnit.HOURS) : null, m.disputeNote, m.disputedByName,
+                    mine && byOpponent, mine && byOpponent, mine && byMe, mine && (byMe || m.status.equals("DISPUTED")), owner);
+        }).toList();
+
+        // Records from confirmed results, for every player whose deck is done (or who has a result).
+        Map<Long, int[]> rec = new LinkedHashMap<>();   // played, wins, draws, losses, games won, games lost
+        players.values().stream().filter(p -> ready(g, p)).forEach(p -> rec.put(p.id, new int[6]));
+        Set<String> played = new HashSet<>();
+        for (M m : matches) {
+            if (!m.status.equals("VOIDED")) played.add(pair(m.a, m.b));
+            if (!m.status.equals("CONFIRMED")) continue;
+            int[] a = rec.computeIfAbsent(m.a, k -> new int[6]);
+            int[] b = rec.computeIfAbsent(m.b, k -> new int[6]);
+            a[0]++;
+            b[0]++;
+            int c = Integer.compare(m.gamesA, m.gamesB);
+            a[c > 0 ? 1 : c == 0 ? 2 : 3]++;
+            b[c < 0 ? 1 : c == 0 ? 2 : 3]++;
+            a[4] += m.gamesA;
+            a[5] += m.gamesB;
+            b[4] += m.gamesB;
+            b[5] += m.gamesA;
+        }
+        List<Standing> standings = rec.entrySet().stream()
+                .map(e -> { int[] r = e.getValue(); return new Standing(ref(players.get(e.getKey()), user), r[0], r[1], r[2], r[3], r[4], r[5]); })
+                .sorted(Comparator.comparingDouble((Standing s) -> -(s.wins() + s.draws() / 2.0))
+                        .thenComparingInt(s -> -(s.gamesWon() - s.gamesLost()))
+                        .thenComparingInt(s -> -s.played()))
+                .toList();
+
+        List<P> ready = players.values().stream().filter(p -> ready(g, p)).toList();
+        List<List<PlayerRef>> notPlayed = new ArrayList<>();
+        for (int i = 0; i < ready.size(); i++) {
+            for (int j = i + 1; j < ready.size(); j++) {
+                if (!played.contains(pair(ready.get(i).id, ready.get(j).id))) {
+                    notPlayed.add(List.of(ref(ready.get(i), user), ref(ready.get(j), user)));
+                }
+            }
+        }
+
+        String cantReport = !ready(g, me)
+                ? (g.status() == Status.ENDED ? "You made no picks, so you have no deck to play with." : "Finish your deck to record matches.")
+                : ready.size() < 2 ? "Nobody else's deck is done yet." : null;
+        List<PlayerRef> opponents = cantReport != null ? List.of()
+                : ready.stream().filter(p -> p.id != me.id).map(p -> ref(p, user)).toList();
+        return new ResultsView(bestOf, confirmHours, opponents, cantReport, views, standings, notPlayed);
+    }
+
+    /** What's waiting on the user across their Gauntlets: results to confirm, and disputes to settle as a creator. */
+    @Transactional(readOnly = true)
+    public List<Waiting> waiting(CurrentUser user) {
+        record Row2(long gauntletId, String gauntlet, long ownerId, long matchId, long a, long b, String aName, String bName,
+                    int gamesA, int gamesB, String status, Long reportedPlayer, Instant reportedAt, long meId, String disputedBy,
+                    String note) {}
+        List<Row2> rows = jdbc.sql("""
+                        select g.id, g.name, g.owner_user_id, m.id, m.player_a_id, m.player_b_id, ua.display_name, ub.display_name,
+                               r.games_a, r.games_b, r.status, r.reported_player, r.reported_at, me.id, du.display_name, r.dispute_note
+                        from gauntlet_player me
+                        join gauntlet g on g.id = me.gauntlet_id and g.archived_at is null
+                        join gauntlet_match m on m.gauntlet_id = g.id
+                        join gauntlet_match_report r on r.match_id = m.id and r.status in ('PENDING', 'DISPUTED')
+                        join gauntlet_player pa on pa.id = m.player_a_id join app_user ua on ua.id = pa.user_id
+                        join gauntlet_player pb on pb.id = m.player_b_id join app_user ub on ub.id = pb.user_id
+                        left join app_user du on du.id = r.disputed_by
+                        where me.user_id = :u
+                        order by r.reported_at""")
+                .param("u", user.userId())
+                .query((rs, n) -> new Row2(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6),
+                        rs.getString(7), rs.getString(8), rs.getInt(9), rs.getInt(10), rs.getString(11), (Long) rs.getObject(12),
+                        rs.getTimestamp(13).toInstant(), rs.getLong(14), rs.getString(15), rs.getString(16)))
+                .list();
+        List<Waiting> out = new ArrayList<>();
+        for (Row2 r : rows) {
+            String gid = ids.encode(PublicIdType.GAUNTLET, r.gauntletId());
+            String mid = ids.encode(PublicIdType.GAUNTLET_MATCH, r.matchId());
+            boolean mine = r.meId() == r.a() || r.meId() == r.b();
+            if (r.status().equals("PENDING") && mine && r.reportedPlayer() != null && r.reportedPlayer() != r.meId()) {
+                boolean iAmA = r.meId() == r.a();
+                String them = iAmA ? r.bName() : r.aName();
+                int mineG = iAmA ? r.gamesA() : r.gamesB();
+                int theirs = iAmA ? r.gamesB() : r.gamesA();
+                out.add(new Waiting("CONFIRM", gid, r.gauntlet(), mid, "Confirm " + them + "'s result",
+                        "You " + mineG + "–" + theirs + " " + them, r.reportedAt().plus(confirmHours, ChronoUnit.HOURS)));
+            } else if (r.status().equals("DISPUTED") && r.ownerId() == user.userId()) {
+                out.add(new Waiting("SETTLE", gid, r.gauntlet(), mid, "Settle a disputed result",
+                        r.aName() + " " + r.gamesA() + "–" + r.gamesB() + " " + r.bName(), null));
+            } else if (r.status().equals("DISPUTED") && mine && r.reportedPlayer() != null && r.reportedPlayer() == r.meId()) {
+                boolean iAmA = r.meId() == r.a();
+                String them = iAmA ? r.bName() : r.aName();
+                String score = "You " + (iAmA ? r.gamesA() : r.gamesB()) + "–" + (iAmA ? r.gamesB() : r.gamesA()) + " " + them;
+                out.add(new Waiting("DISPUTED", gid, r.gauntlet(), mid, (r.disputedBy() != null ? r.disputedBy() : them) + " disputed your result",
+                        score + (r.note() != null ? ": “" + r.note() + "”" : "") + ". Report it again once you agree", null));
+            }
+        }
+        return out;
+    }
+
+    // ---- Players --------------------------------------------------------------------------------
+
+    /** Records a new match against {@code opponentId}, waiting for them to confirm. */
+    @Transactional
+    public ResultsView report(String gauntletId, ReportRequest req, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        Map<Long, P> players = players(g);
+        P me = me(players, user);
+        if (req == null || req.opponentId() == null) throw bad("Choose your opponent");
+        long oppId = ids.decode(PublicIdType.GAUNTLET_PLAYER, req.opponentId()).orElseThrow(() -> bad("Choose your opponent"));
+        P opp = players.get(oppId);
+        if (opp == null) throw bad("Your opponent isn't in this Gauntlet");
+        if (opp.id == me.id) throw bad("Choose someone else: you can't play yourself");
+        if (!ready(g, me)) throw conflict("Finish your deck before recording matches");
+        if (!ready(g, opp)) throw conflict(opp.name + "'s deck isn't done yet");
+        int[] games = games(req.yourGames(), req.theirGames(), g.settings().bestOf());
+        // Their report of the same match is most likely waiting for you already: answer it rather than add a second one.
+        boolean theirsWaiting = jdbc.sql("""
+                        select exists (select 1 from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id
+                                       where m.gauntlet_id = :g and r.status = 'PENDING' and r.reported_player = :opp
+                                         and :me in (m.player_a_id, m.player_b_id) and :opp in (m.player_a_id, m.player_b_id))""")
+                .param("g", g.id()).param("opp", opp.id).param("me", me.id).query(Boolean.class).single();
+        if (theirsWaiting) throw conflict(opp.name + " already reported a match against you: confirm it, or dispute it if it's wrong, before recording another");
+
+        Double scoreA = gauntlets.deckScore(g, me.id);
+        Double scoreB = gauntlets.deckScore(g, opp.id);
+        long matchId = jdbc.sql("""
+                        insert into gauntlet_match (gauntlet_id, player_a_id, player_b_id, best_of, score_a, score_b, created_by)
+                        values (:g, :a, :b, :bo, :sa, :sb, :u) returning id""")
+                .param("g", g.id()).param("a", me.id).param("b", opp.id).param("bo", g.settings().bestOf())
+                .param("sa", scoreA).param("sb", scoreB).param("u", user.userId()).query(Long.class).single();
+        insertPending(matchId, games[0], games[1], user, me.id);
+        return view(g, user);
+    }
+
+    /** Reports a match again: after a dispute (either player), or to change your own pending report. */
+    @Transactional
+    public ResultsView reportAgain(String gauntletId, String matchId, ScoreRequest req, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        P me = me(players(g), user);
+        M m = match(g, matchId);
+        if (m.a != me.id && m.b != me.id) throw forbidden("Only the two players report a match; the creator can correct it");
+        switch (m.status) {
+            case "CONFIRMED" -> throw conflict("This result is final; ask the Gauntlet's creator to correct it");
+            case "VOIDED" -> throw conflict("This match was removed");
+            case "PENDING" -> {
+                if (m.reportedPlayer == null || m.reportedPlayer != me.id) {
+                    throw conflict("Your opponent reported it: confirm it, or dispute it if it's wrong");
+                }
+            }
+            default -> { /* DISPUTED: either player reports again */ }
+        }
+        if (req == null) throw bad("Enter the games each player won");
+        int[] games = games(req.yourGames(), req.theirGames(), m.bestOf);
+        boolean iAmA = m.a == me.id;
+        supersede(m.reportId);
+        insertPending(m.id, iAmA ? games[0] : games[1], iAmA ? games[1] : games[0], user, me.id);
+        return view(g, user);
+    }
+
+    @Transactional
+    public ResultsView confirm(String gauntletId, String matchId, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        M m = pendingForOpponent(g, matchId, user, "confirm");
+        jdbc.sql("update gauntlet_match_report set status = 'CONFIRMED', confirmed_by = :u, confirmed_at = now() where id = :r and status = 'PENDING'")
+                .param("u", user.userId()).param("r", m.reportId).update();
+        return view(g, user);
+    }
+
+    @Transactional
+    public ResultsView dispute(String gauntletId, String matchId, DisputeRequest req, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        M m = pendingForOpponent(g, matchId, user, "dispute");
+        String note = req == null || req.note() == null || req.note().isBlank() ? null : req.note().strip();
+        if (note != null && note.length() > MAX_NOTE_LENGTH) throw bad("Keep the note to " + MAX_NOTE_LENGTH + " characters");
+        jdbc.sql("update gauntlet_match_report set status = 'DISPUTED', dispute_note = :n, disputed_by = :u, disputed_at = now() where id = :r")
+                .param("n", note).param("u", user.userId()).param("r", m.reportId).update();
+        return view(g, user);
+    }
+
+    /** The reporter takes back a pending report (a mistake, or the wrong opponent): the match no longer counts. */
+    @Transactional
+    public ResultsView withdraw(String gauntletId, String matchId, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        P me = me(players(g), user);
+        M m = match(g, matchId);
+        if (!m.status.equals("PENDING") || m.reportedPlayer == null || m.reportedPlayer != me.id) {
+            throw conflict("Only a report of yours that's still waiting for your opponent can be withdrawn");
+        }
+        void_(m, user);
+        return view(g, user);
+    }
+
+    // ---- The creator ------------------------------------------------------------------------------
+
+    /** The creator enters the result of a match (settling a dispute, or correcting one): final at once. */
+    @Transactional
+    public ResultsView correct(String gauntletId, String matchId, CorrectRequest req, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        requireOwner(g, user, "correct results");
+        M m = match(g, matchId);
+        if (req == null) throw bad("Enter the games each player won");
+        int[] games = games(req.gamesA(), req.gamesB(), m.bestOf);
+        supersede(m.reportId);
+        jdbc.sql("""
+                        insert into gauntlet_match_report (match_id, games_a, games_b, status, by_owner, reported_by, confirmed_by, confirmed_at)
+                        values (:m, :a, :b, 'CONFIRMED', true, :u, :u, now())""")
+                .param("m", m.id).param("a", games[0]).param("b", games[1]).param("u", user.userId()).update();
+        return view(g, user);
+    }
+
+    /** The creator removes a match (played by mistake, entered twice, …): it no longer counts. */
+    @Transactional
+    public ResultsView remove(String gauntletId, String matchId, CurrentUser user) {
+        Row g = lock(gauntletId, user);
+        requireOwner(g, user, "remove matches");
+        M m = match(g, matchId);
+        if (!m.status.equals("VOIDED")) void_(m, user);
+        return view(g, user);
+    }
+
+    // ---- Auto-confirm -----------------------------------------------------------------------------
+
+    /** Confirms reports nobody answered within the delay ({@link GauntletResultConfirmer}). Returns how many. */
+    @Transactional
+    public int autoConfirmDue(Instant now) {
+        return jdbc.sql("""
+                        update gauntlet_match_report set status = 'CONFIRMED', confirmed_at = :now, auto_confirmed = true
+                        where status = 'PENDING' and reported_at <= :due""")
+                .param("now", Timestamp.from(now)).param("due", Timestamp.from(now.minus(confirmHours, ChronoUnit.HOURS))).update();
+    }
+
+    // ---- Helpers ----------------------------------------------------------------------------------
+
+    /** A player: their row id, user, name, and whether their deck is done. */
+    private record P(long id, long userId, String name, Long avatar, boolean finished, int picks) {}
+
+    /** A match with its live report (the latest that isn't superseded). */
+    private record M(long id, long a, long b, int bestOf, Double scoreA, Double scoreB, long reportId, int gamesA, int gamesB, String status,
+                     boolean byOwner, Long reportedPlayer, String reportedByName, Instant reportedAt, Instant confirmedAt, boolean autoConfirmed,
+                     String disputeNote, String disputedByName) {}
+
+    private Map<Long, P> players(Row g) {
+        Map<Long, P> out = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select p.id, p.user_id, u.display_name, u.avatar_passcode, p.finished_at is not null,
+                               (select count(*) from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null)
+                        from gauntlet_player p join app_user u on u.id = p.user_id
+                        where p.gauntlet_id = :g order by p.joined_at, p.id""")
+                .param("g", g.id())
+                .query((rs, n) -> new P(rs.getLong(1), rs.getLong(2), rs.getString(3), (Long) rs.getObject(4), rs.getBoolean(5), rs.getInt(6)))
+                .list().forEach(p -> out.put(p.id, p));
+        return out;
+    }
+
+    /** A deck that can be played: finished, or (once the drafting has ended) any deck with picks. */
+    private static boolean ready(Row g, P p) {
+        return p.finished || (g.status() == Status.ENDED && p.picks > 0);
+    }
+
+    private static P me(Map<Long, P> players, CurrentUser user) {
+        return players.values().stream().filter(p -> p.userId == user.userId()).findFirst().orElseThrow();
+    }
+
+    private PlayerRef ref(P p, CurrentUser user) {
+        return new PlayerRef(ids.encode(PublicIdType.GAUNTLET_PLAYER, p.id), p.name, p.avatar, p.userId == user.userId());
+    }
+
+    private static String pair(long x, long y) {
+        return Math.min(x, y) + "-" + Math.max(x, y);
+    }
+
+    private List<M> matches(long gauntletId) {
+        return jdbc.sql(SELECT_MATCH + " where m.gauntlet_id = :g order by m.created_at desc, m.id desc")
+                .param("g", gauntletId).query((rs, n) -> toMatch(rs)).list();
+    }
+
+    private M match(Row g, String publicId) {
+        long id = ids.decode(PublicIdType.GAUNTLET_MATCH, publicId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such match"));
+        return jdbc.sql(SELECT_MATCH + " where m.gauntlet_id = :g and m.id = :m")
+                .param("g", g.id()).param("m", id).query((rs, n) -> toMatch(rs)).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such match"));
+    }
+
+    private static final String SELECT_MATCH = """
+            select m.id, m.player_a_id, m.player_b_id, m.best_of, m.score_a, m.score_b,
+                   r.id as report_id, r.games_a, r.games_b, r.status, r.by_owner, r.reported_player, ru.display_name as reported_by,
+                   r.reported_at, r.confirmed_at, r.auto_confirmed, r.dispute_note, du.display_name as disputed_by
+            from gauntlet_match m
+            join gauntlet_match_report r on r.match_id = m.id and r.status <> 'SUPERSEDED'
+            join app_user ru on ru.id = r.reported_by
+            left join app_user du on du.id = r.disputed_by""";
+
+    private static M toMatch(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new M(rs.getLong("id"), rs.getLong("player_a_id"), rs.getLong("player_b_id"), rs.getInt("best_of"),
+                dbl(rs.getBigDecimal("score_a")), dbl(rs.getBigDecimal("score_b")), rs.getLong("report_id"), rs.getInt("games_a"),
+                rs.getInt("games_b"), rs.getString("status"), rs.getBoolean("by_owner"), (Long) rs.getObject("reported_player"),
+                rs.getString("reported_by"), rs.getTimestamp("reported_at").toInstant(),
+                rs.getTimestamp("confirmed_at") == null ? null : rs.getTimestamp("confirmed_at").toInstant(), rs.getBoolean("auto_confirmed"),
+                rs.getString("dispute_note"), rs.getString("disputed_by"));
+    }
+
+    private static Double dbl(BigDecimal d) {
+        return d == null ? null : d.doubleValue();
+    }
+
+    private M pendingForOpponent(Row g, String matchId, CurrentUser user, String what) {
+        P me = me(players(g), user);
+        M m = match(g, matchId);
+        if (!m.status.equals("PENDING")) throw conflict("There's no reported result waiting to " + what);
+        boolean mine = m.a == me.id || m.b == me.id;
+        if (!mine || m.reportedPlayer == null || m.reportedPlayer == me.id) {
+            throw forbidden("Only the opponent of whoever reported it can " + what + " it");
+        }
+        return m;
+    }
+
+    private void insertPending(long matchId, int gamesA, int gamesB, CurrentUser user, long reportedPlayer) {
+        jdbc.sql("""
+                        insert into gauntlet_match_report (match_id, games_a, games_b, status, reported_by, reported_player)
+                        values (:m, :a, :b, 'PENDING', :u, :p)""")
+                .param("m", matchId).param("a", gamesA).param("b", gamesB).param("u", user.userId()).param("p", reportedPlayer).update();
+    }
+
+    private void supersede(long reportId) {
+        jdbc.sql("update gauntlet_match_report set status = 'SUPERSEDED' where id = :r").param("r", reportId).update();
+    }
+
+    private void void_(M m, CurrentUser user) {
+        jdbc.sql("update gauntlet_match_report set status = 'VOIDED', voided_by = :u, voided_at = now() where id = :r")
+                .param("u", user.userId()).param("r", m.reportId).update();
+    }
+
+    /** {yourGames, theirGames} checked against the best-of: the league's rules ({@code ResultService.checkScore}). */
+    static int[] games(Integer yours, Integer theirs, int bestOf) {
+        if (yours == null || theirs == null) throw bad("Enter the games each player won");
+        int majority = bestOf / 2 + 1;
+        if (yours < 0 || theirs < 0) throw bad("Games can't be negative");
+        if (yours == 0 && theirs == 0) throw bad("Enter the games each player won");
+        if (yours > majority || theirs > majority) {
+            throw bad("In a best of " + bestOf + ", the first to " + majority + " wins, so nobody wins more than " + majority);
+        }
+        if (yours == majority && theirs == majority) throw bad("Only one player can reach " + majority);
+        if (yours + theirs > bestOf) throw bad("A best of " + bestOf + " has at most " + bestOf + " games");
+        return new int[] {yours, theirs};
+    }
+
+    /** The Gauntlet, locked so results are recorded one at a time. */
+    private Row lock(String gauntletId, CurrentUser user) {
+        Row g = gauntlets.require(gauntletId, user);
+        jdbc.sql("select id from gauntlet where id = :g for update").param("g", g.id()).query(Long.class).single();
+        return g;
+    }
+
+    private static void requireOwner(Row g, CurrentUser user, String what) {
+        if (g.ownerId() != user.userId()) throw forbidden("Only the Gauntlet's creator can " + what);
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException forbidden(String message) {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+}

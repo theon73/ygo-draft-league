@@ -330,11 +330,13 @@ export interface SeasonRef {
 /** Something waiting on the viewer (YGO-31): from /me/needs-you (every league) or a season's /needs-you. */
 export interface NeedsYouItem {
   kind: "PICK" | "REPORT" | "CONFIRM" | "TRADE_OFFER" | "MESSAGE" | "DISPUTE" | "TRADE_APPROVAL" | "START_DRAFT" | "FINISH_SETUP"
-    | "START_PLAYOFFS" | "COMPLETE_SEASON";
+    | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED";
+  /** For Gauntlet items (YGO-76) the league, season and tab are null, `league` holds the Gauntlet's name, and `gauntletId` is set. */
   leagueId: string;
   league: string;
   seasonId: string;
   season: string;
+  gauntletId?: string | null;
   title: string;
   detail: string;
   tab: string; // the season tab where it's done
@@ -999,6 +1001,8 @@ export interface GauntletSettings {
   starterOdds?: StarterOdds | null;
   /** Unlock rules (YGO-54) on; false since YGO-73 for Pure random. Missing: on. */
   unlocks?: boolean;
+  /** Games per match (YGO-76): 1, 3 or 5. Missing: 3. */
+  bestOf?: number;
 }
 
 /** Odds of a fair Gauntlet's shared starter tier: tiers 1 to 4, and `top` for 5 and 6 together (YGO-72). */
@@ -1040,6 +1044,10 @@ export interface GauntletSummary {
   /** You created it, so you can end or delete it (YGO-49). */
   youOwn: boolean;
   createdAt: string;
+  /** Results reported against you, waiting for you to confirm or dispute (YGO-76). */
+  toConfirm: number;
+  /** A match has been recorded, so deleting it archives it instead (YGO-76). */
+  hasResults: boolean;
 }
 
 export interface GauntletPlayer {
@@ -1067,6 +1075,8 @@ export interface GauntletView {
   you: GauntletPlayer | null;
   createdAt: string;
   endedAt: string | null;
+  /** A match has been recorded, so deleting it archives it instead (YGO-76). */
+  hasResults: boolean;
 }
 
 export interface GauntletOffer {
@@ -1140,6 +1150,55 @@ export interface GauntletInvitePreview {
   settings: GauntletSettings;
   /** Set when you've already joined. */
   gauntletId: string | null;
+}
+
+// Gauntlet results (YGO-76): any two players whose decks are done record matches; one reports, the other confirms.
+export interface GauntletPlayerRef { playerId: string; name: string; avatarPasscode: number | null; you: boolean }
+
+export interface GauntletMatch {
+  id: string;
+  /** a reported it first; games and deck scores follow a and b. */
+  a: GauntletPlayerRef;
+  b: GauntletPlayerRef;
+  bestOf: number;
+  /** Each deck's score when the match was reported. */
+  scoreA: number | null;
+  scoreB: number | null;
+  gamesA: number;
+  gamesB: number;
+  status: "PENDING" | "CONFIRMED" | "DISPUTED";
+  autoConfirmed: boolean;
+  byOwner: boolean;
+  reportedBy: string;
+  reportedAt: string;
+  confirmedAt: string | null;
+  autoConfirmAt: string | null;
+  disputeNote: string | null;
+  disputedBy: string | null;
+  canConfirm: boolean;
+  canDispute: boolean;
+  canWithdraw: boolean;
+  /** Report it again: it's disputed, or it's your own pending report. */
+  canReport: boolean;
+  /** You created the Gauntlet: correct or remove it. */
+  canCorrect: boolean;
+}
+
+export interface GauntletStanding {
+  player: GauntletPlayerRef; played: number; wins: number; draws: number; losses: number; gamesWon: number; gamesLost: number;
+}
+
+export interface GauntletResults {
+  bestOf: number;
+  confirmHours: number;
+  /** Who you can record a match against now. */
+  opponents: GauntletPlayerRef[];
+  /** Why you can't record one yet; null when you can. */
+  cantReport: string | null;
+  matches: GauntletMatch[];
+  standings: GauntletStanding[];
+  /** Pairs whose decks are done and who haven't played each other. */
+  notPlayed: GauntletPlayerRef[][];
 }
 
 /**

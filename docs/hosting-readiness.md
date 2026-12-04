@@ -13,7 +13,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
-| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Not started |
+| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | 7a done (YGO-76) |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
@@ -107,10 +107,16 @@ What `/gauntlets` opens on, for players who just want to draft. **Done in YGO-75
 
 The goals are already written down in [gauntlet-design.md, "Metrics and rating"](gauntlet-design.md#metrics-and-rating-goal-not-scheduled-theo-2026-11-30). Pick rates can be computed today; win rates and Elo need results first.
 
-**7a. Recording results (YGO-76)**
-- [ ] After the drafting ends, players in a Gauntlet record matches: opponent, games won each (best of 3 by default), as append-only events (CLAUDE.md conventions). One player reports, the other confirms or disputes; the owner can correct.
-- [ ] Store each deck's score with the result as it stood (tiers change as ratings are edited).
-- [ ] Stop deleting history: deleting a Gauntlet with results archives it (hidden from lists) instead of cascading its offers and results away.
+**7a. Recording results: done in YGO-76** (Theo, 2026-12-03: once both decks are done; free-form, rematches allowed; a disputed result doesn't count, unanswered reports count after 3 days; best of 3 by default, the creator picks 1, 3 or 5; confirming must be one press and easy to find):
+- [x] Any two players whose decks are done record a match, even while others are still drafting (after the drafting ends, any deck with picks counts). Opponent and games won each, with the league's score rules (no more games than the best-of, nobody past a majority, not 0-0; a level score is a draw). Free-form: any pair, any number of times; the page lists pairs who haven't played as a hint.
+- [x] `gauntlet_match` + `gauntlet_match_report` (V44), modelled on league results: reports are append-only history (PENDING, CONFIRMED, DISPUTED, SUPERSEDED, VOIDED). One player reports, the other confirms or disputes (with a note); a report nobody answers confirms itself after 72 hours (`app.gauntlet.results.confirm-hours`). A disputed result doesn't count until either player reports again or the creator settles it. The reporter can withdraw a pending report. The creator can correct any result (final at once) or remove a match. A player can't record a new match against someone whose report is waiting for them (it'd count twice).
+- [x] `settings.bestOf` (1, 3 or 5; missing reads as 3), on the New Gauntlet form under **Matches** and in the rules pills.
+- [x] Each match stores both decks' scores when first reported (`score_a`/`score_b`, as the deck page shows them).
+- [x] Confirming is one press from three places: a callout at the top of the Gauntlet page, the Results list, and Home's **Needs you** (Confirm, or Review to open it). The Gauntlets list shows "A result to confirm". The creator sees disputes to settle on Home, and whoever reported a disputed result gets "X disputed your result" there, with the note and a Report again link (Theo, 2026-12-03). A creator whose own report is disputed gets the Settle item only.
+- [x] Deleting a Gauntlet with any match archives it (`gauntlet.archived_at`): gone from lists, its page and its invite link for everyone; offers, decks and results kept. One without matches is still deleted outright. The confirm dialog says which.
+- [x] A Results section on the Gauntlet page once your deck is done: the record form, a table (W / D / L, games) once a result counts, and the matches with their status and buttons.
+
+**For 7b and 7c:** a match's players are `gauntlet_player` rows (so users and decks); its result is its live report's games when CONFIRMED; `reported_at` orders matches for Elo replays; the deck scores are on the match.
 
 **7b. Stats (YGO-77)**
 - [ ] Store each offered card's tier and each bundle's id with the offer from now on, so pick rate by tier is exact. Older offers count with the tier they have now.

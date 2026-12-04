@@ -16,6 +16,7 @@ import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
 import { fmtDay } from "../explore/Explore";
 import { copyText } from "../leagues/InviteList";
+import { ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 
@@ -49,6 +50,9 @@ export default function GauntletPage() {
   const [viewing, setViewing] = useState<string | null>(null);   // a player id; null: your own deck
   const [renaming, setRenaming] = useState<string | null>(null);   // the name being typed (YGO-75); null: not renaming
   const [deckVersion, setDeckVersion] = useState(0);
+  // Results (YGO-76): fetched beside the view; the match being disputed, reported again or corrected.
+  const results = useGauntletResults(id, !!user && !!g);
+  const [editingMatch, setEditingMatch] = useState<{ matchId: string; mode: "report" | "correct" | "dispute" } | null>(null);
   const confirm = useConfirm();
   const navigate = useNavigate();
   const toast = useToast();
@@ -192,7 +196,7 @@ export default function GauntletPage() {
 
   const deleteGauntlet = useDeleteGauntlet();
   const remove = async () => {
-    if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length })) navigate("/gauntlets");
+    if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length, hasResults: g.hasResults })) navigate("/gauntlets");
   };
 
   return (
@@ -221,6 +225,11 @@ export default function GauntletPage() {
         {ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
 
+      <WaitingForYou gauntletId={g.id} results={results} onDispute={(matchId) => {
+        setEditingMatch({ matchId, mode: "dispute" });
+        document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }} />
+
       {g.joinCode && (g.youOwn && !ended && g.players.length === 1 ? (
         // Just started and nobody else is in yet (YGO-75): say plainly how to bring people in.
         <div className="panel invite-callout">
@@ -243,6 +252,7 @@ export default function GauntletPage() {
             : offer?.packages ? <PackageChoice offer={offer} busy={busy} onChoose={(o) => void choosePackage(o)} />
             : offer ? <Offer offer={offer} busy={busy} onTake={(c) => void take(c)} onTakeBundle={(b) => void takeBundle(b)} />
             : <Done gauntlet={g} />}
+          {offer === null && <ResultsSection gauntletId={g.id} results={results} editing={editingMatch} setEditing={setEditingMatch} />}
           {/* Not drafting: the deck gets the main column's width. */}
           {offer === null && deckPanel("wide")}
         </div>

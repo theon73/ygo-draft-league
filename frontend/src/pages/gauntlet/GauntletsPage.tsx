@@ -99,6 +99,9 @@ export default function GauntletsPage() {
                   </div>
                 </div>
                 <div className="gauntlet-meta">
+                  {g.toConfirm > 0 && (
+                    <Link className="pill accent" to={`/gauntlets/${g.id}`}>{g.toConfirm === 1 ? "A result to confirm" : `${g.toConfirm} results to confirm`}</Link>
+                  )}
                   <span className="pill">{g.players} {g.players === 1 ? "player" : "players"}</span>
                   {g.status === "ENDED" ? <span className="pill status-COMPLETE">Ended</span>
                     : g.youFinished ? <span className="pill">Deck done</span>

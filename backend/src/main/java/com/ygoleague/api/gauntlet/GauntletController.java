@@ -2,6 +2,8 @@ package com.ygoleague.api.gauntlet;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.gauntlet.GauntletPresets;
+import com.ygoleague.gauntlet.GauntletResults;
+import com.ygoleague.gauntlet.GauntletResults.ResultsView;
 import com.ygoleague.gauntlet.GauntletService;
 import com.ygoleague.gauntlet.GauntletService.CreateRequest;
 import com.ygoleague.gauntlet.GauntletService.DeckView;
@@ -43,10 +45,61 @@ public class GauntletController {
 
     private final GauntletService gauntlets;
     private final GauntletPresets presets;
+    private final GauntletResults results;
 
-    public GauntletController(GauntletService gauntlets, GauntletPresets presets) {
+    public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results) {
         this.gauntlets = gauntlets;
         this.presets = presets;
+        this.results = results;
+    }
+
+    // ---- Results (YGO-76): every call returns the Results section as it now stands ----------------------------------
+
+    @GetMapping("/api/gauntlets/{id}/results")
+    public ResultsView results(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return results.results(id, user);
+    }
+
+    /** Records a new match against an opponent, from your side. */
+    @PostMapping("/api/gauntlets/{id}/matches")
+    public ResultsView report(@PathVariable String id, @RequestBody GauntletResults.ReportRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return results.report(id, body, user);
+    }
+
+    /** Reports a match again: after a dispute, or to change your own pending report. */
+    @PostMapping("/api/gauntlets/{id}/matches/{matchId}/report")
+    public ResultsView reportAgain(@PathVariable String id, @PathVariable String matchId, @RequestBody GauntletResults.ScoreRequest body,
+                                   @AuthenticationPrincipal CurrentUser user) {
+        return results.reportAgain(id, matchId, body, user);
+    }
+
+    @PostMapping("/api/gauntlets/{id}/matches/{matchId}/confirm")
+    public ResultsView confirm(@PathVariable String id, @PathVariable String matchId, @AuthenticationPrincipal CurrentUser user) {
+        return results.confirm(id, matchId, user);
+    }
+
+    @PostMapping("/api/gauntlets/{id}/matches/{matchId}/dispute")
+    public ResultsView dispute(@PathVariable String id, @PathVariable String matchId,
+                               @RequestBody(required = false) GauntletResults.DisputeRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return results.dispute(id, matchId, body, user);
+    }
+
+    @PostMapping("/api/gauntlets/{id}/matches/{matchId}/withdraw")
+    public ResultsView withdraw(@PathVariable String id, @PathVariable String matchId, @AuthenticationPrincipal CurrentUser user) {
+        return results.withdraw(id, matchId, user);
+    }
+
+    /** The creator enters or corrects a result (final at once). */
+    @PutMapping("/api/gauntlets/{id}/matches/{matchId}")
+    public ResultsView correct(@PathVariable String id, @PathVariable String matchId, @RequestBody GauntletResults.CorrectRequest body,
+                               @AuthenticationPrincipal CurrentUser user) {
+        return results.correct(id, matchId, body, user);
+    }
+
+    /** The creator removes a match. */
+    @DeleteMapping("/api/gauntlets/{id}/matches/{matchId}")
+    public ResultsView removeMatch(@PathVariable String id, @PathVariable String matchId, @AuthenticationPrincipal CurrentUser user) {
+        return results.remove(id, matchId, user);
     }
 
     // ---- Presets (YGO-73): the built-in ones, then the player's own -------------------------------------------------

@@ -20,6 +20,7 @@ export function ruleParts(s: GauntletSettings): string[] {
   if (s.bundles) parts.push(`bundles about 1 offer in ${s.bundleOdds}`);
   parts.push(s.synergy ? `synergy ×${s.synergyWeight}` : "no synergy");
   parts.push(s.picksPublic ? "picks public" : "picks private until the end");
+  parts.push(`matches best of ${s.bestOf ?? 3}`);
   return parts;
 }
 

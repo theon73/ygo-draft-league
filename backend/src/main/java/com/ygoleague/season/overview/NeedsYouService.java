@@ -49,9 +49,17 @@ public class NeedsYouService {
      * @param due     when it's due, if it has a deadline
      * @param matchId the match, for result items
      * @param commissioner it's a commissioner's job, not the viewer's own as a player
+     * @param gauntletId   for Gauntlet items (YGO-76: GAUNTLET_CONFIRM, GAUNTLET_SETTLE), the Gauntlet; {@code league} then holds
+     *                     its name, and the league, season and tab are null. Null for league items.
      */
     public record Item(String kind, String leagueId, String league, String seasonId, String season, String title, String detail,
-                       String tab, Instant due, String matchId, boolean commissioner) {}
+                       String tab, Instant due, String matchId, boolean commissioner, String gauntletId) {
+
+        public Item(String kind, String leagueId, String league, String seasonId, String season, String title, String detail,
+                    String tab, Instant due, String matchId, boolean commissioner) {
+            this(kind, leagueId, league, seasonId, season, title, detail, tab, due, matchId, commissioner, null);
+        }
+    }
 
     private final SeasonAccess access;
     private final SeasonRepository seasons;
@@ -101,7 +109,7 @@ public class NeedsYouService {
     }
 
     /** Your own things first (a pick before anything), then by deadline. */
-    private static final Comparator<Item> ORDER = Comparator
+    public static final Comparator<Item> ORDER = Comparator
             .comparing(Item::commissioner)
             .thenComparing((Item i) -> !i.kind().equals("PICK"))
             .thenComparing(Item::due, Comparator.nullsLast(Comparator.naturalOrder()));
