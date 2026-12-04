@@ -29,7 +29,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
 | 6 | Email routing for `privacy@` | Not started |
 
-**After this (YGO-92):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
+**After this (YGO-93):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
 **Your local data:** production starts with an empty database. Your dev data is in the `ygo-draft-league_pgdata` Docker volume, exported to `backend/data/backups/ygoleague-2026-12-04.dump` (gitignored; restore with `docker compose exec -T db pg_restore -U ygoleague -d ygoleague --clean --if-exists < backend/data/backups/ygoleague-2026-12-04.dump`). Never run `docker compose down -v`.
 
@@ -102,7 +102,7 @@ A separate client from the dev one, so its secret rotates on its own and it neve
 2. `cd frontend && npx wrangler login` (opens the browser to authorize your Cloudflare account; once per machine).
 3. `npm run deploy` builds the frontend with `.env.production` and deploys the Worker. Wrangler attaches `ygodraftduel.com` and `www.ygodraftduel.com` to it and creates their DNS records.
 
-Redeploy the frontend the same way after frontend changes. YGO-92 moves this into CI.
+Redeploy the frontend the same way after frontend changes. YGO-93 moves this into CI.
 
 ## 5. Smoke test
 
