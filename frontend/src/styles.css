@@ -1676,3 +1676,11 @@ td.history-gauntlet { max-width: 14rem; overflow: hidden; text-overflow: ellipsi
 @media (max-width: 600px) {
   table.history-table .hide-phone { display: none; }
 }
+
+/* Your Gauntlets tabs (YGO-80) */
+.gauntlet-tabs { margin: 0 0 0.8rem; }
+.gauntlet-tabs .tab-count { margin-left: 0.4rem; font-size: 0.8em; color: var(--text-2); }
+.gauntlet-tabs button.active .tab-count { color: inherit; }
+.gauntlet-tabs button.attention .tab-count { color: var(--accent); font-weight: 700; }
+.gauntlet-list li.archived .gauntlet-name { color: var(--text-2); }
+.archived-note { margin: 0.6rem 0 1rem; padding: 0.6rem 0.85rem; color: var(--text-2); }

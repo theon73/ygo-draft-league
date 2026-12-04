@@ -196,7 +196,7 @@ export default function GauntletPage() {
 
   const deleteGauntlet = useDeleteGauntlet();
   const remove = async () => {
-    if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length, hasResults: g.hasResults })) navigate("/gauntlets");
+    if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length, keptOnDelete: g.keptOnDelete })) navigate("/gauntlets");
   };
 
   return (
@@ -211,7 +211,7 @@ export default function GauntletPage() {
             <button className="ghost sm" onClick={() => setRenaming(null)}>Cancel</button>
           </div>
         ) : <h1>{g.name}</h1>}
-        {g.youOwn && renaming === null && (
+        {g.youOwn && renaming === null && !g.archivedAt && (
           <div className="head-actions">
             <button className="ghost" onClick={() => setRenaming(g.name)}>Rename</button>
             {!ended && <button className="ghost" onClick={() => void end()}>End drafting</button>}
@@ -222,8 +222,15 @@ export default function GauntletPage() {
       <div className="pill-row">
         <span className="pill">Cards to {fmtDay(g.format.tcgCutoff)}</span>
         {ruleParts(g.settings).map((part) => <span key={part} className="pill">{part.charAt(0).toUpperCase() + part.slice(1)}</span>)}
-        {ended && <span className="pill status-COMPLETE">Ended</span>}
+        {g.archivedAt ? <span className="pill">Deleted</span> : ended && <span className="pill status-COMPLETE">Ended</span>}
       </div>
+      {g.archivedAt && (
+        // Kept for its results (YGO-80): its players can still look, nobody can change anything.
+        <p className="panel archived-note small">
+          {g.youOwn ? "You" : g.ownerName} deleted this Gauntlet on {new Date(g.archivedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}. It's kept read-only so its
+          players can look back at the decks and results; nothing can be changed or recorded.
+        </p>
+      )}
 
       <WaitingForYou gauntletId={g.id} results={results} onDispute={(matchId) => {
         setEditingMatch({ matchId, mode: "dispute" });

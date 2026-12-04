@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type GauntletPreset, type GauntletSummary } from "../../api/client";
+import { apiPost, type CreateGauntletRequest, type GauntletListTab, type GauntletPreset, type GauntletSummary } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import { useApi } from "../../hooks/useApi";
@@ -12,6 +12,15 @@ import { rulesSentence } from "./settingsSummary";
 // Gauntlet (YGO-43): a standalone deck draft (pick 1 of 3 cards until the deck is full), so it lives outside leagues.
 // Since YGO-75 this is the quick start page: one click starts a Standard Gauntlet, one more any other preset, and Custom…
 // opens the full form; your Gauntlets are listed below, and the admin tools sit at the bottom, for admins only.
+// Since YGO-80 Your Gauntlets has tabs; the backend says which tab each row belongs to (`tab`), so the rule (Past =
+// drafting ended and quiet for 3 days, or deleted) lives in one place and is tested there.
+const LIST_TABS: { id: GauntletListTab; label: string; empty: string }[] = [
+  { id: "ACTIVE", label: "Active", empty: "Nothing to draft right now." },
+  { id: "DRAFTED", label: "Drafted", empty: "No finished decks waiting for games." },
+  { id: "TO_CONFIRM", label: "To confirm", empty: "No results waiting on you." },
+  { id: "PAST", label: "Past", empty: "Nothing here yet. A Gauntlet moves here 3 days after its last result, or once its creator deletes it." },
+];
+
 export default function GauntletsPage() {
   const { session } = useSession();
   const user = session?.user;
@@ -20,6 +29,7 @@ export default function GauntletsPage() {
   const list = useApi<GauntletSummary[]>(user ? "/gauntlets" : null, user?.identity);
   const presets = useApi<GauntletPreset[]>(user ? "/gauntlet-presets" : null, user?.identity);
   const [starting, setStarting] = useState<string | null>(null);
+  const [chosenTab, setChosenTab] = useState<GauntletListTab | null>(null);
   const deleteGauntlet = useDeleteGauntlet();
   const remove = async (g: GauntletSummary) => {
     if (await deleteGauntlet(g)) list.reload();
@@ -41,6 +51,11 @@ export default function GauntletsPage() {
     }
   };
   const standard = presets.data?.find((p) => p.id === STANDARD_PRESET);
+  const count = (t: GauntletListTab) => list.data?.filter((g) => g.tab === t).length ?? 0;
+  // Active unless you've picked a tab; when Active is empty, a result to confirm comes first, then the decks you've drafted.
+  const tab: GauntletListTab = chosenTab
+    ?? (count("ACTIVE") > 0 ? "ACTIVE" : count("TO_CONFIRM") > 0 ? "TO_CONFIRM" : count("DRAFTED") > 0 ? "DRAFTED" : "ACTIVE");
+  const shown = list.data?.filter((g) => g.tab === tab) ?? [];
   const others = presets.data?.filter((p) => p.id !== STANDARD_PRESET) ?? [];
 
   return (
@@ -89,9 +104,19 @@ export default function GauntletsPage() {
       ) : list.data.length === 0 ? (
         <p className="muted">None yet. Start one above and share its link, or open a link someone sent you.</p>
       ) : (
+        <>
+        <nav className="tabs small gauntlet-tabs" aria-label="Your Gauntlets">
+          {LIST_TABS.map((t) => (
+            <button key={t.id} className={`${t.id === tab ? "active" : ""}${t.id === "TO_CONFIRM" && count(t.id) > 0 ? " attention" : ""}`}
+                    aria-pressed={t.id === tab} onClick={() => setChosenTab(t.id)}>
+              {t.label}{count(t.id) > 0 && <span className="tab-count">{count(t.id)}</span>}
+            </button>
+          ))}
+        </nav>
+        {shown.length === 0 ? <p className="muted">{LIST_TABS.find((t) => t.id === tab)!.empty}</p> : (
         <ul className="gauntlet-list">
-          {list.data.map((g) => (
-            <li key={g.id} className="panel">
+          {shown.map((g) => (
+            <li key={g.id} className={`panel${g.archived ? " archived" : ""}`}>
               <div className="gauntlet-row">
                 <div className="gauntlet-main">
                   <Link to={`/gauntlets/${g.id}`} className="gauntlet-name">{g.name}</Link>
@@ -104,20 +129,23 @@ export default function GauntletsPage() {
                     <Link className="pill accent" to={`/gauntlets/${g.id}`}>{g.toConfirm === 1 ? "A result to confirm" : `${g.toConfirm} results to confirm`}</Link>
                   )}
                   <span className="pill">{g.players} {g.players === 1 ? "player" : "players"}</span>
-                  {g.status === "ENDED" ? <span className="pill status-COMPLETE">Ended</span>
+                  {g.archived ? <span className="pill">Deleted</span>
+                    : g.status === "ENDED" ? <span className="pill status-COMPLETE">Ended</span>
                     : g.youFinished ? <span className="pill">Deck done</span>
                     : <span className="pill accent">{g.yourPicks} / {g.deckSize} picks</span>}
-                  {g.youOwn && (
+                  {g.youOwn && !g.archived && (
                     <button className="ghost sm danger-text" onClick={() => void remove(g)} aria-label={`Delete ${g.name}`}>Delete</button>
                   )}
                 </div>
               </div>
-              {!g.youFinished && g.status === "OPEN" && (
+              {!g.youFinished && g.status === "OPEN" && !g.archived && (
                 <div className="progress" aria-hidden="true"><span style={{ width: `${(100 * g.yourPicks) / g.deckSize}%` }} /></div>
               )}
             </li>
           ))}
         </ul>
+        )}
+        </>
       )}
       {user?.admin && (
         <div className="admin-tools small">

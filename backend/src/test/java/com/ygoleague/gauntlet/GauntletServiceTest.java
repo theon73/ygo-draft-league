@@ -797,6 +797,63 @@ class GauntletServiceTest {
         assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_player", Integer.class));
     }
 
+    @Test
+    void onceTheDraftingHasEndedDeletingKeepsItForItsPlayersUnderPast() {
+        String id = create(alice, SMALL);
+        gauntlets.join(gauntlets.view(id, alice).joinCode(), bob);
+        draftAll(id, alice);
+        assertFalse(gauntlets.view(id, alice).keptOnDelete(), "still drafting: deleted outright");
+        draftAll(id, bob);
+        assertTrue(gauntlets.view(id, alice).keptOnDelete(), "drafting ended, no results: kept");
+        assertTrue(gauntlets.mine(alice).getFirst().keptOnDelete());
+
+        gauntlets.delete(id, alice);
+        var row = gauntlets.mine(bob).getFirst();
+        assertTrue(row.archived());
+        assertEquals(GauntletService.ListTab.PAST, row.tab());
+        GauntletView v = gauntlets.view(id, bob);
+        assertNotNull(v.archivedAt());
+        assertEquals(20, gauntlets.deck(id, v.you().playerId(), bob).picks().size(), "decks can still be read");
+        assertTrue(gauntlets.offer(id, bob).isEmpty());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, carol)));
+        assertEquals(40, jdbc.queryForObject("select count(*) from gauntlet_offer where chosen_card_id is not null", Integer.class),
+                "picks are kept for stats");
+    }
+
+    @Test
+    void yourGauntletsAreSortedIntoTabs() {
+        String drafting = create(alice, SMALL);
+        String done = create(alice, SMALL);
+        draftAll(done, alice);   // alone, so finishing ends the drafting
+        var tabs = gauntlets.mine(alice).stream().collect(Collectors.toMap(GauntletService.GauntletSummary::id,
+                GauntletService.GauntletSummary::tab));
+        assertEquals(GauntletService.ListTab.ACTIVE, tabs.get(drafting));
+        assertEquals(GauntletService.ListTab.DRAFTED, tabs.get(done), "just ended: still Drafted");
+
+        jdbc.update("update gauntlet set ended_at = now() - interval '4 days' where status = 'ENDED'");
+        assertEquals(GauntletService.ListTab.PAST, gauntlets.mine(alice).stream().filter(g -> g.id().equals(done)).findFirst()
+                .orElseThrow().tab(), "quiet for 3 days: Past");
+    }
+
+    @Test
+    void theTabRule() {
+        java.time.Instant now = java.time.Instant.parse("2026-12-03T12:00:00Z");
+        java.time.Duration three = java.time.Duration.ofDays(3);
+        java.time.Instant fourAgo = now.minus(java.time.Duration.ofDays(4));
+        java.time.Instant dayAgo = now.minus(java.time.Duration.ofDays(1));
+        assertEquals(GauntletService.ListTab.ACTIVE, GauntletService.tab(Status.OPEN, false, false, 0, null, null, now, three));
+        assertEquals(GauntletService.ListTab.DRAFTED, GauntletService.tab(Status.OPEN, true, false, 0, null, null, now, three),
+                "your deck is done, others still drafting");
+        assertEquals(GauntletService.ListTab.TO_CONFIRM, GauntletService.tab(Status.ENDED, true, false, 1, fourAgo, null, now, three));
+        assertEquals(GauntletService.ListTab.PAST, GauntletService.tab(Status.ENDED, true, false, 0, fourAgo, null, now, three));
+        assertEquals(GauntletService.ListTab.DRAFTED, GauntletService.tab(Status.ENDED, true, false, 0, fourAgo, dayAgo, now, three),
+                "a recent result keeps it in Drafted");
+        assertEquals(GauntletService.ListTab.PAST, GauntletService.tab(Status.ENDED, false, false, 0, fourAgo, null, now, three),
+                "ended early with your deck unfinished");
+        assertEquals(GauntletService.ListTab.PAST, GauntletService.tab(Status.OPEN, false, true, 2, null, null, now, three),
+                "archived is always Past");
+    }
+
     // ---- power-tier offers (YGO-49) ----
 
     @Test

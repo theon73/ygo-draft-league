@@ -49,7 +49,7 @@ class GauntletStatsTest {
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
 
-    CurrentUser alice, bob, carol;
+    CurrentUser alice, bob, carol, dave;
 
     @BeforeEach
     void seed() {
@@ -68,6 +68,7 @@ class GauntletStatsTest {
         alice = user("Alice");
         bob = user("Bob");
         carol = user("Carol");
+        dave = user("Dave");
     }
 
     @Test
@@ -80,6 +81,10 @@ class GauntletStatsTest {
         String hidden = gauntlets.create(new CreateRequest("Private", CUTOFF, null, PRIVATE), carol);
         gauntlets.join(gauntlets.view(hidden, carol).joinCode(), alice);
         for (int i = 0; i < 5; i++) pickOnce(hidden, carol);
+        // YGO-80: and one with public picks that's still drafting counts no more than that, until it ends.
+        String drafting = gauntlets.create(new CreateRequest("Still drafting", CUTOFF, null, PUBLIC_WITH_PACKAGES), carol);
+        gauntlets.join(gauntlets.view(drafting, carol).joinCode(), dave);
+        draftAll(drafting, carol);
 
         String bobId = gauntlets.view(id, bob).you().playerId();
         String m = results.report(id, new GauntletResults.ReportRequest(bobId, 2, 1), alice).matches().getFirst().id();
@@ -87,7 +92,7 @@ class GauntletStatsTest {
 
         StatsView v = stats.stats(null, alice);
         assertEquals("all", v.preset());
-        assertEquals(2, v.totals().gauntlets());
+        assertEquals(1, v.totals().gauntlets(), "only the concluded one");
         assertEquals(2, v.totals().decks());
         assertEquals(3, v.totals().games());
 
@@ -101,7 +106,7 @@ class GauntletStatsTest {
                 select count(*) from gauntlet_offer o join gauntlet_player p on p.id = o.player_id
                 where p.gauntlet_id = ? and o.chosen_card_id is not null and o.chosen_bundle is null and not o.bundle_part
                   and o.package_name is null""", Integer.class, gid);
-        assertEquals(shown, v.cards().stream().mapToInt(c -> c.rates().offered()).sum(), "Carol's private offers don't count");
+        assertEquals(shown, v.cards().stream().mapToInt(c -> c.rates().offered()).sum(), "Carol's unconcluded offers don't count");
         assertEquals(taken, v.cards().stream().mapToInt(c -> c.rates().picked()).sum());
         assertEquals(shown, v.tiers().stream().mapToInt(GauntletStats.TierRow::offered).sum(), "by tier adds up the same");
 
@@ -133,7 +138,14 @@ class GauntletStatsTest {
         assertEquals(1, a.gamesLost());
         assertEquals(null, a.winRate(), "three games: below the minimum");
         assertTrue(a.provisional());
-        assertTrue(v.players().stream().anyMatch(p -> p.name().equals("Carol")), "Carol's own counts still show; her cards don't");
+        assertTrue(v.players().stream().noneMatch(p -> p.name().equals("Carol")), "nothing of Carol's has concluded, and she has no games");
+        assertEquals(1, v.presets().getFirst().gauntlets(), "the preset counts agree");
+
+        gauntlets.end(drafting, carol);
+        StatsView after = stats.stats(null, alice);
+        assertEquals(2, after.totals().gauntlets(), "once its drafting ends, it counts");
+        assertEquals(1, after.players().stream().filter(p -> p.name().equals("Carol")).findFirst().orElseThrow().decks());
+        assertTrue(after.cards().stream().mapToInt(c -> c.rates().offered()).sum() > shown);
     }
 
     @Test
@@ -160,8 +172,10 @@ class GauntletStatsTest {
         assertEquals(GauntletPresets.PURE_RANDOM, GauntletPresets.classify(pureRandom.withBalanced(false)), "with its any-kind switch");
         assertEquals(GauntletPresets.CUSTOM, GauntletPresets.classify(PRIVATE));
 
-        gauntlets.create(new CreateRequest("One", CUTOFF, null, PRIVATE), alice);
+        String one = gauntlets.create(new CreateRequest("One", CUTOFF, null, PRIVATE), alice);
         jdbc.update("update gauntlet set preset = null");   // as if made before presets were stored
+        assertEquals(0, stats.stats("custom", alice).totals().gauntlets(), "still drafting: not counted yet");
+        gauntlets.end(one, alice);
         StatsView custom = stats.stats("custom", alice);
         assertEquals(1, custom.totals().gauntlets());
         assertEquals(0, stats.stats("standard", alice).totals().gauntlets());

@@ -297,11 +297,21 @@ class GauntletResultsTest {
         assertTrue(gauntlets.mine(alice).getFirst().hasResults(), "the list's Delete says it archives");
 
         gauntlets.delete(id, alice);
-        assertTrue(gauntlets.mine(alice).isEmpty(), "hidden from lists");
-        assertTrue(gauntlets.mine(bob).isEmpty());
-        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, bob)));
-        assertEquals(HttpStatus.NOT_FOUND, status(() -> results.results(id, alice)));
-        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.preview(code, carol)), "and from its invite link");
+        // YGO-80: its players still find it under Past, read-only.
+        assertEquals(GauntletService.ListTab.PAST, gauntlets.mine(alice).getFirst().tab());
+        assertTrue(gauntlets.mine(bob).getFirst().archived());
+        assertNotNull(gauntlets.view(id, bob).archivedAt());
+        assertNull(gauntlets.view(id, bob).joinCode(), "no invite link");
+        ResultsView r = results.results(id, bob);
+        assertFalse(r.matches().getFirst().canConfirm(), "nothing to press");
+        assertFalse(r.matches().getFirst().canCorrect());
+        assertTrue(r.opponents().isEmpty());
+        assertNotNull(r.cantReport());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> results.confirm(id, r.matches().getFirst().id(), bob)), "nor change anything");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.rename(id, "New", alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.delete(id, alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, carol)), "outsiders see nothing");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.preview(code, carol)), "and its invite link is dead");
         assertTrue(results.waiting(bob).isEmpty(), "nothing waits on you in an archived Gauntlet");
         assertEquals(1, jdbc.queryForObject("select count(*) from gauntlet where archived_at is not null", Integer.class));
         assertEquals(40, jdbc.queryForObject("select count(*) from gauntlet_offer where chosen_card_id is not null", Integer.class),

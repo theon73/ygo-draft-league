@@ -120,7 +120,7 @@ public class GauntletResults {
 
     @Transactional(readOnly = true)
     public ResultsView results(String gauntletId, CurrentUser user) {
-        Row g = gauntlets.require(gauntletId, user);
+        Row g = gauntlets.requireReadable(gauntletId, user);
         return view(g, user);
     }
 
@@ -134,10 +134,12 @@ public class GauntletResults {
             Elo.Rating r = elo.ratings().get(p.userId);
             if (r != null) ratings.put(ids.encode(PublicIdType.GAUNTLET_PLAYER, p.id), new LadderRating((int) Math.round(r.rating()), r.games(), r.provisional()));
         }
-        boolean owner = g.ownerId() == user.userId();
+        // A deleted Gauntlet kept for its results (YGO-80) is read-only: no buttons.
+        boolean archived = g.archivedAt() != null;
+        boolean owner = g.ownerId() == user.userId() && !archived;
 
         List<MatchView> views = matches.stream().filter(m -> !m.status.equals("VOIDED")).map(m -> {
-            boolean mine = m.a == me.id || m.b == me.id;
+            boolean mine = (m.a == me.id || m.b == me.id) && !archived;
             boolean pending = m.status.equals("PENDING");
             boolean byOpponent = pending && m.reportedPlayer != null && m.reportedPlayer != me.id;
             boolean byMe = pending && m.reportedPlayer != null && m.reportedPlayer == me.id;
@@ -176,7 +178,7 @@ public class GauntletResults {
 
         List<P> ready = players.values().stream().filter(p -> ready(g, p)).toList();
         List<List<PlayerRef>> notPlayed = new ArrayList<>();
-        for (int i = 0; i < ready.size(); i++) {
+        for (int i = 0; !archived && i < ready.size(); i++) {
             for (int j = i + 1; j < ready.size(); j++) {
                 if (!played.contains(pair(ready.get(i).id, ready.get(j).id))) {
                     notPlayed.add(List.of(ref(ready.get(i), user), ref(ready.get(j), user)));
@@ -184,7 +186,8 @@ public class GauntletResults {
             }
         }
 
-        String cantReport = !ready(g, me)
+        String cantReport = archived ? "This Gauntlet was deleted, so no more games can be recorded."
+                : !ready(g, me)
                 ? (g.status() == Status.ENDED ? "You made no picks, so you have no deck to play with." : "Finish your deck to record games.")
                 : ready.size() < 2 ? "Nobody else's deck is done yet." : null;
         List<PlayerRef> opponents = cantReport != null ? List.of()
