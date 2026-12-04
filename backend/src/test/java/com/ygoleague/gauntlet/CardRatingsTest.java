@@ -109,8 +109,8 @@ class CardRatingsTest {
         String csv = ratings.export("old-shape");
 
         List<List<String>> rows = CardRatings.rows(csv);
-        assertEquals(List.of("kind", "tier", "reviewed", "package", "undraftable", "locked", "done", "seed", "name", "line", "passcode", "text"), rows.getFirst());
-        assertEquals(List.of("Monster", "5", "", "", "", "", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
+        assertEquals(List.of("kind", "tier", "reviewed", "package", "undraftable", "locked", "done", "core", "seed", "name", "line", "passcode", "text"), rows.getFirst());
+        assertEquals(List.of("Monster", "5", "", "", "", "", "", "", "Limited (Mar 2008)", "Sangan", "Effect Monster · DARK · Fiend · Lv3 · 1000/600", "26202165",
                 "If this card is sent from the field to the GY: Add 1 monster with 1500 or less ATK from your Deck to your hand."), rows.get(1));
         assertEquals("yes", rows.get(2).get(2));
         assertEquals(List.of("3", "yes"), rows.get(3).subList(1, 3));
@@ -120,6 +120,21 @@ class CardRatingsTest {
         assertEquals(Map.of(SANGAN, 5, POT, 6, DARK_MAGICIAN, 3), back.tiers());
         assertTrue(back.rows().get(DARK_MAGICIAN).reviewed());
         assertFalse(back.rows().get(SANGAN).reviewed());
+    }
+
+    @Test
+    void theCorePoolStartsEmptyAndIsFlaggedByHand() {
+        assertTrue(ratings.cards("old-shape").stream().noneMatch(CardRatings.RatedCard::core), "nothing is core to begin with");
+        assertTrue(ratings.markCore("old-shape", POT, true, alice).core());
+        assertEquals(1, ratings.sets().stream().filter(x -> x.name().equals("old-shape")).findFirst().orElseThrow().core());
+        assertFalse(ratings.markCore("old-shape", POT, false, alice).core());
+        ratings.markCore("old-shape", SANGAN, true, alice);
+        ratings.reload();
+        assertTrue(ratings.cards("old-shape").stream().filter(c -> c.passcode() == SANGAN).findFirst().orElseThrow().core(), "kept across a restart");
+
+        String csv = ratings.export("old-shape");
+        assertEquals("yes", CardRatings.rows(csv).get(1).get(7), "exported in the core column");
+        assertTrue(CardRatings.parse(csv).rows().get(SANGAN).core(), "and read back");
     }
 
     @Test

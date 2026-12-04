@@ -82,6 +82,15 @@ public class AdminCardRatingsController {
         return ratings.markDone(set, passcode, body != null && Boolean.TRUE.equals(body.done()), admin);
     }
 
+    public record CoreRequest(Boolean core) {}
+
+    /** Puts a card in (or takes it out of) the core pool (YGO-85). */
+    @PutMapping("/{set}/cards/{passcode}/core")
+    public CardRatings.RatedCard core(@PathVariable String set, @PathVariable long passcode, @RequestBody CoreRequest body,
+                                      @AuthenticationPrincipal CurrentUser admin) {
+        return ratings.markCore(set, passcode, body != null && Boolean.TRUE.equals(body.core()), admin);
+    }
+
     public record LockedRequest(Boolean locked) {}
 
     /** Locks (or unlocks) a card (YGO-54): not offered on its own until an unlock rule is met; bundles still offer it. */

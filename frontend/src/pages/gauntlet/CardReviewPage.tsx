@@ -26,8 +26,8 @@ import { TierLegend, tierClass } from "./tiers";
 const KINDS = ["Monster", "Spell", "Trap", "Extra Deck"];
 const EXTRA_DECK = "Extra Deck";
 
-type Mark = "flagged" | "undraftable" | "locked" | "done";
-const MARK_PATH: Record<Mark, string> = { flagged: "flag", undraftable: "undraftable", locked: "locked", done: "done" };
+type Mark = "flagged" | "undraftable" | "locked" | "done" | "core";
+const MARK_PATH: Record<Mark, string> = { flagged: "flag", undraftable: "undraftable", locked: "locked", done: "done", core: "core" };
 
 export default function CardReviewPage() {
   const { set = "" } = useParams();
@@ -225,6 +225,7 @@ export default function CardReviewPage() {
       const n = Number(e.key);
       if (n >= 1 && n <= 6) rate(n);
       else if (key === "f") void toggle("flagged");
+      else if (key === "c") void toggle("core");
       else if (key === "l" && current.kind !== EXTRA_DECK) void toggle("locked");
       else if (key === "u" && (current.undraftable || !inBundles)) void toggle("undraftable");
       else if (key === "b") toggleBundlesOnly();
@@ -253,7 +254,7 @@ export default function CardReviewPage() {
   const all = [...cards.values()];
   const doneCount = all.filter((c) => c.done).length;
   const ratingChanges = all.filter((c) => c.ratedBy !== null || c.flagged !== c.fileFlagged || c.undraftable !== c.fileUndraftable
-    || c.locked !== c.fileLocked || c.done !== c.fileDone).length;
+    || c.locked !== c.fileLocked || c.done !== c.fileDone || c.core !== c.fileCore).length;
   const unexported = ratingChanges + data.unexported + data.unexportedUnlocks;
   const groups = new Set(order.data.filter((e) => e.group).map((e) => e.group)).size;
   const card = current ? toWorkshopCard(current, entry?.cardId ?? null) : null;
@@ -316,7 +317,7 @@ export default function CardReviewPage() {
       ) : (<>
       <p className="muted lead">
         Every card, related ones together. <kbd>1</kbd>–<kbd>6</kbd> set the tier, <kbd>B</kbd> only in bundles, <kbd>L</kbd> locked,
-        {" "}<kbd>U</kbd> undraftable, <kbd>F</kbd> flag; bundles and the unlock rule are below the card. <kbd>Enter</kbd> marks it
+        {" "}<kbd>U</kbd> undraftable, <kbd>F</kbd> flag, <kbd>C</kbd> core pool; bundles and the unlock rule are below the card. <kbd>Enter</kbd> marks it
         done and moves on; <kbd>←</kbd> <kbd>→</kbd> go back and skip.
         <InfoTip label="About the tiers"><TierLegend /></InfoTip>
       </p>
@@ -412,6 +413,10 @@ export default function CardReviewPage() {
                         title={!current.undraftable && inBundles ? "It's in a bundle, so it can't be undraftable; take it out of its bundles first"
                           : "The Gauntlet never offers it, on its own or in a bundle"}>
                   ⊘ Undraftable <kbd>U</kbd>
+                </button>
+                <button className={`sm core-button${current.core ? " on" : ""}`} aria-pressed={current.core} onClick={() => void toggle("core")}
+                        title="In the core pool: a smaller pool for simpler drafts (nothing draws from it yet)">
+                  {current.core ? "★ In core pool" : "☆ Core pool"} <kbd>C</kbd>
                 </button>
                 <button className={`sm flag-button${current.flagged ? " on" : ""}`} aria-pressed={current.flagged} onClick={() => void toggle("flagged")}
                         title="It probably belongs with other cards; work out which later">

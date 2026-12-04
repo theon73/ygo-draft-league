@@ -49,8 +49,9 @@ import org.springframework.web.server.ResponseStatusException;
  * flagged unrated), stored in {@code gauntlet_card_flag} the same way, and exported as an optional
  * {@code package} column ({@code yes} or blank).
  *
- * <p>Two more yes/no marks work the same way: <b>undraftable</b> (YGO-51, never offered) and
- * <b>locked</b> (YGO-54, not offered on its own until an unlock rule is met), each an optional column.
+ * <p>More yes/no marks work the same way, each an optional column: <b>undraftable</b> (YGO-51, never offered),
+ * <b>locked</b> (YGO-54, not offered on its own until an unlock rule is met), <b>done</b> (YGO-55, every decision
+ * made) and <b>core</b> (YGO-85, in the smaller core pool for simpler drafts; nothing draws from it yet).
  *
  * <p>Files are edited by hand too, so a bad row is logged and skipped rather than failing startup; a
  * test checks the committed files are clean.
@@ -65,9 +66,9 @@ public class CardRatings {
 
     /** A row of a ratings file; {@code kind}, {@code name}, {@code line}, {@code text} and {@code seed} are context (blank if absent). */
     public record Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed,
-                      boolean flagged, boolean undraftable, boolean locked, boolean done) {
+                      boolean flagged, boolean undraftable, boolean locked, boolean done, boolean core) {
         public Row(long passcode, int tier, boolean reviewed, String kind, String name, String line, String text, String seed, boolean flagged) {
-            this(passcode, tier, reviewed, kind, name, line, text, seed, flagged, false, false, false);
+            this(passcode, tier, reviewed, kind, name, line, text, seed, flagged, false, false, false, false);
         }
     }
 
@@ -88,9 +89,9 @@ public class CardRatings {
     public record RatedCard(long passcode, String kind, String name, String line, String text, String seed,
                             int tier, boolean reviewed, int fileTier, boolean fileReviewed, String ratedBy, Instant ratedAt,
                             boolean flagged, boolean fileFlagged, boolean undraftable, boolean fileUndraftable,
-                            boolean locked, boolean fileLocked, boolean done, boolean fileDone) {}
+                            boolean locked, boolean fileLocked, boolean done, boolean fileDone, boolean core, boolean fileCore) {}
 
-    public record SetSummary(String name, int cards, int reviewed, int flagged, int undraftable, int locked, int done) {}
+    public record SetSummary(String name, int cards, int reviewed, int flagged, int undraftable, int locked, int done, int core) {}
 
     private record RatingFile(String name, String csv, Map<Long, Row> rows) {}
 
@@ -112,6 +113,8 @@ public class CardRatings {
     private final Mark locked = new Mark("gauntlet_card_locked", "locked", Row::locked);
     /** "Done" on the card review page (YGO-55): every decision about the card has been made. */
     private final Mark done = new Mark("gauntlet_card_done", "done", Row::done);
+    /** In the core pool (YGO-85): a smaller pool for simpler drafts, flagged by hand from an empty list. */
+    private final Mark core = new Mark("gauntlet_card_core", "core", Row::core);
     private volatile boolean loaded;
 
     CardRatings(JdbcClient jdbc, PlatformTransactionManager tx,
@@ -158,7 +161,8 @@ public class CardRatings {
                         (int) f.rows().values().stream().filter(r -> card(f, r).flagged()).count(),
                         (int) f.rows().values().stream().filter(r -> card(f, r).undraftable()).count(),
                         (int) f.rows().values().stream().filter(r -> card(f, r).locked()).count(),
-                        (int) f.rows().values().stream().filter(r -> card(f, r).done()).count()))
+                        (int) f.rows().values().stream().filter(r -> card(f, r).done()).count(),
+                        (int) f.rows().values().stream().filter(r -> card(f, r).core()).count()))
                 .toList();
     }
 
@@ -238,6 +242,15 @@ public class CardRatings {
         RatingFile f = file(set);
         Row row = row(f, passcode);
         done.store(set, passcode, value, by);
+        return card(f, row);
+    }
+
+    /** Puts a card in (or takes it out of) the core pool (YGO-85). Doesn't touch anything else. */
+    public RatedCard markCore(String set, long passcode, boolean value, CurrentUser by) {
+        ensureLoaded();
+        RatingFile f = file(set);
+        Row row = row(f, passcode);
+        core.store(set, passcode, value, by);
         return card(f, row);
     }
 
@@ -358,6 +371,12 @@ public class CardRatings {
             doneCol = lockedCol + 1;
             header.add(doneCol, "done");
         }
+        int coreCol = header.indexOf("core");
+        boolean addCore = coreCol < 0;
+        if (addCore) {
+            coreCol = doneCol + 1;
+            header.add(coreCol, "core");
+        }
         int passcodeCol = header.indexOf("passcode");   // after the inserts, which may have moved it
         StringBuilder out = new StringBuilder();
         writeRow(out, header);
@@ -368,6 +387,7 @@ public class CardRatings {
             if (addUndraftable) row.add(Math.min(undraftableCol, row.size()), "");
             if (addLocked) row.add(Math.min(lockedCol, row.size()), "");
             if (addDone) row.add(Math.min(doneCol, row.size()), "");
+            if (addCore) row.add(Math.min(coreCol, row.size()), "");
             Row parsed = passcodeCol < row.size() ? f.rows().get(parseLong(row.get(passcodeCol))) : null;
             if (parsed != null) {
                 RatedCard c = card(f, parsed);
@@ -377,6 +397,7 @@ public class CardRatings {
                 row.set(undraftableCol, c.undraftable() ? "yes" : "");
                 row.set(lockedCol, c.locked() ? "yes" : "");
                 row.set(doneCol, c.done() ? "yes" : "");
+                row.set(coreCol, c.core() ? "yes" : "");
             }
             writeRow(out, row);
         }
@@ -415,7 +436,7 @@ public class CardRatings {
         return new RatedCard(r.passcode(), r.kind(), r.name(), r.line(), r.text(), r.seed(),
                 s != null ? s.tier() : r.tier(), s != null || r.reviewed(), r.tier(), r.reviewed(),
                 s == null ? null : s.ratedBy(), s == null ? null : s.ratedAt(), flag != null ? flag : r.flagged(), r.flagged(),
-                undraftable.of(f, r), r.undraftable(), locked.of(f, r), r.locked(), done.of(f, r), r.done());
+                undraftable.of(f, r), r.undraftable(), locked.of(f, r), r.locked(), done.of(f, r), r.done(), core.of(f, r), r.core());
     }
 
     private Map<Long, Stored> storedIn(String set) {
@@ -475,6 +496,7 @@ public class CardRatings {
             undraftable.load();
             locked.load();
             done.load();
+            core.load();
             loaded = true;
         }
     }
@@ -498,6 +520,7 @@ public class CardRatings {
         int reviewedCol = header.indexOf("reviewed"), kindCol = header.indexOf("kind"), lineCol = header.indexOf("line");
         int textCol = header.indexOf("text"), seedCol = header.indexOf("seed"), packageCol = header.indexOf("package");
         int undraftableCol = header.indexOf("undraftable"), lockedCol = header.indexOf("locked"), doneCol = header.indexOf("done");
+        int coreCol = header.indexOf("core");
         if (tierCol < 0 || passcodeCol < 0) return new Parsed(parsed, List.of("header needs 'tier' and 'passcode' columns"));
         for (int i = 1; i < rows.size(); i++) {
             List<String> row = rows.get(i);
@@ -513,7 +536,7 @@ public class CardRatings {
                     parsed.put(passcode, new Row(passcode, tier, !cell(row, reviewedCol).isBlank(), cell(row, kindCol),
                             cell(row, nameCol), cell(row, lineCol), cell(row, textCol), cell(row, seedCol),
                             !cell(row, packageCol).isBlank(), !cell(row, undraftableCol).isBlank(), !cell(row, lockedCol).isBlank(),
-                            !cell(row, doneCol).isBlank()));
+                            !cell(row, doneCol).isBlank(), !cell(row, coreCol).isBlank()));
                 }
             } catch (RuntimeException e) {
                 problems.add(where + ": can't read the tier or passcode");
