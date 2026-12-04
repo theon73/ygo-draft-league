@@ -15,7 +15,7 @@ browser ──► ygodraftduel.com            Cloudflare Worker (frontend/worker
 
 ## Status (update as steps are done)
 
-Where the first deploy stands. A new session starts here: the code is merged, and the steps below are what's left.
+Where the first deploy stands. A new session starts here: the code is merged, and the steps below are what's left. This section is temporary: delete it once every step is done. The rest of this file is the long-lived runbook (rebuilding from scratch, operations).
 
 | Step | What | Status |
 |------|------|--------|
