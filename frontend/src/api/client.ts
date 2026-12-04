@@ -83,6 +83,8 @@ export interface Session {
   user: SessionUser | null;
   providers: string[];
   devLogin: boolean;
+  /** False in text-only mode (YGO-88): show cards by name and load no images. Older backends don't send it: true. */
+  cardImages?: boolean;
 }
 
 export interface DevUser {

@@ -316,6 +316,13 @@ h2 .badge { vertical-align: middle; }
 .card-image.loading img { opacity: 0; }
 .card-image-small { width: 68px; }
 .card-image-full { width: 260px; border-radius: 8px; }
+/* Text-only mode (YGO-88): the card's name in the image's box. A size container, so thumbnails too narrow
+   to read a name (draft board chips, table rows) show just the frame. */
+.card-image.text-only { container-type: inline-size; border: 1px solid var(--border-soft); background: linear-gradient(160deg, var(--surface-3), var(--surface-2)); }
+.card-image-text { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0.3rem; box-sizing: border-box;
+  text-align: center; color: var(--text-2); font-size: 0.72rem; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; }
+.card-image-full .card-image-text { font-size: 1rem; padding: 1rem; color: var(--text); }
+@container (max-width: 56px) { .card-image-text { display: none; } }
 .card-image-missing { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 0.75rem; color: var(--text-3); text-align: center; padding: 0.25rem; }
 .card-art { display: flex; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; flex-wrap: wrap; }
 .alt-arts { display: flex; flex-wrap: wrap; gap: 0.4rem; max-width: 300px; }

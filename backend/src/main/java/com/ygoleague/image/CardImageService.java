@@ -30,6 +30,8 @@ import org.springframework.stereotype.Service;
  *   <li><b>Concurrent requests for the same image share one fetch.</b>
  *   <li>A caller waits at most {@link #MAX_WAIT}; after that it gets "unavailable, retry" while the
  *       fetch carries on and lands in the cache.
+ *   <li><b>Text-only mode</b> ({@code app.images.enabled=false}, YGO-88): no image is served or fetched, and the
+ *       frontend shows cards by name. The switch for a takedown request: flip it, then empty the R2 bucket.
  * </ul>
  */
 @Service
@@ -42,12 +44,15 @@ public class CardImageService {
     private final ImageSource source;
     private final JdbcClient jdbc;
     private final Throttle throttle;
+    private final boolean enabled;
     private final ConcurrentHashMap<ImageKey, CompletableFuture<Optional<byte[]>>> inFlight = new ConcurrentHashMap<>();
     private final ExecutorService fetchers = Executors.newFixedThreadPool(4, Thread.ofPlatform().name("image-fetch-", 0).daemon().factory());
     private final ExecutorService prefetcher = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("image-prefetch").daemon().factory());
 
     CardImageService(ImageStore store, ImageSource source, JdbcClient jdbc,
-                     @Value("${app.images.fetches-per-second}") double fetchesPerSecond) {
+                     @Value("${app.images.fetches-per-second}") double fetchesPerSecond,
+                     @Value("${app.images.enabled:true}") boolean enabled) {
+        this.enabled = enabled;
         this.store = store;
         this.source = source;
         this.jdbc = jdbc;
@@ -59,6 +64,7 @@ public class CardImageService {
      * @throws ImageUnavailableException if it couldn't be fetched (yet); worth retrying
      */
     public Optional<byte[]> image(ImageKey key) {
+        if (!enabled) return Optional.empty();
         Optional<byte[]> cached = store.get(key);
         if (cached.isPresent()) return cached;
         if (!inCatalog(key.passcode())) return Optional.empty();
@@ -87,6 +93,7 @@ public class CardImageService {
 
     /** Queues these passcodes' images for background fetching (e.g. a season's pool); cached ones are skipped. */
     public int prefetch(java.util.Collection<Long> passcodes, ImageVariant variant) {
+        if (!enabled) return 0;
         List<ImageKey> missing = passcodes.stream()
                 .distinct()
                 .map(p -> new ImageKey(variant, p))
@@ -109,6 +116,11 @@ public class CardImageService {
             log.info("Image prefetch finished: {} images ({})", missing.size(), variant.path());
         });
         return missing.size();
+    }
+
+    /** False in text-only mode: no card images anywhere (the frontend reads this from the session). */
+    public boolean enabled() {
+        return enabled;
     }
 
     private CompletableFuture<Optional<byte[]>> fetchOnce(ImageKey key) {

@@ -1,14 +1,34 @@
 import { useEffect, useState } from "react";
+import { useSession } from "../auth/session";
 
 // Card images are addressed as {size}/{passcode}.jpg under one base URL. In dev the base is the
-// backend's cache endpoint; for a public deployment it can point straight at the R2 bucket
-// (VITE_CARD_IMAGE_BASE at build time) with no other code changes. See PLANNING.md "Card images".
-const BASE = (import.meta.env.VITE_CARD_IMAGE_BASE ?? "/api/card-images").replace(/\/$/, "");
+// backend's cache endpoint. In production (YGO-88) VITE_CARD_IMAGE_BASE, set at build time, points at
+// the R2 bucket's public domain (cards.<domain>), so browsers load images from Cloudflare's cache and
+// never touch the backend. See PLANNING.md "Card images".
+//
+// The bucket only has images someone has asked for before. When one isn't there yet, the retry goes to
+// the backend's endpoint instead, which fetches it from YGOPRODeck, stores it in the bucket for next time,
+// and serves it.
+const API_BASE = "/api/card-images";
+const BASE = (import.meta.env.VITE_CARD_IMAGE_BASE ?? API_BASE).replace(/\/$/, "");
 
 export type CardImageSize = "small" | "full" | "art"; // art: the artwork alone, cropped (avatars)
 
 export function cardImageUrl(passcode: number, size: CardImageSize): string {
   return `${BASE}/${size}/${passcode}.jpg`;
+}
+
+/** A retry's URL: always the backend, which can fill the cache, and never the cached failure. */
+export function cardImageRetryUrl(passcode: number, size: CardImageSize, attempt: number): string {
+  return `${API_BASE}/${size}/${passcode}.jpg?retry=${attempt}`;
+}
+
+/**
+ * False in text-only mode (YGO-88), the site's switch for a copyright takedown: cards show by name and
+ * no image is requested. Images stay on until the session says otherwise.
+ */
+export function useCardImages(): boolean {
+  return useSession().session?.cardImages !== false;
 }
 
 const MAX_RETRIES = 3;
@@ -29,6 +49,15 @@ interface Props {
 // load event could fire before that effect ran, the reset then hid an already-loaded image, and
 // with no second load event it stayed invisible.)
 export default function CardImage(props: Props) {
+  const images = useCardImages();
+  if (!images) {
+    // The same box an image fills, with the card's name in it (hidden on thumbnails too small to read).
+    return (
+      <span className={`card-image card-image-${props.size} text-only ${props.className ?? ""}`} title={props.alt}>
+        <span className="card-image-text">{props.alt}</span>
+      </span>
+    );
+  }
   return <CardImageFor key={`${props.passcode}-${props.size}`} {...props} />;
 }
 
@@ -54,7 +83,7 @@ function CardImageFor({ passcode, size, alt, className }: Props) {
         <img
           // The retry count only changes the URL after a failure; successful loads keep the plain URL so caching works.
           key={attempt}
-          src={attempt === 0 ? cardImageUrl(passcode, size) : `${cardImageUrl(passcode, size)}?retry=${attempt}`}
+          src={attempt === 0 ? cardImageUrl(passcode, size) : cardImageRetryUrl(passcode, size, attempt)}
           alt={alt}
           loading="lazy"
           decoding="async"

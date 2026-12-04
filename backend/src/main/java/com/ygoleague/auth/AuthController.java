@@ -28,17 +28,21 @@ public class AuthController {
     /**
      * @param providers sign-in providers that are configured, e.g. {@code ["google"]}
      * @param devLogin  whether the dev "log in as…" switcher is available
+     * @param cardImages false in text-only mode (YGO-88): show cards by name, load no images
      */
-    public record Session(SessionUser user, List<String> providers, boolean devLogin) {}
+    public record Session(SessionUser user, List<String> providers, boolean devLogin, boolean cardImages) {}
 
     private final boolean googleEnabled;
     private final boolean devLogin;
     private final AvatarService avatars;
     private final com.ygoleague.user.Profiles profiles;
     private final com.ygoleague.common.PublicIds ids;
+    private final boolean cardImages;
 
     public AuthController(ObjectProvider<ClientRegistrationRepository> clientRegistrations, Environment env, AvatarService avatars,
-                          com.ygoleague.user.Profiles profiles, com.ygoleague.common.PublicIds ids) {
+                          com.ygoleague.user.Profiles profiles, com.ygoleague.common.PublicIds ids,
+                          com.ygoleague.image.CardImageService images) {
+        this.cardImages = images.enabled();
         this.avatars = avatars;
         this.profiles = profiles;
         this.ids = ids;
@@ -53,6 +57,6 @@ public class AuthController {
         SessionUser u = user == null ? null : new SessionUser(me.username(), user.avatarUrl(), user.admin(),
                 user.provider() + ":" + user.subject(), avatars.profileAvatar(user.userId()), me.usernameChosen(),
                 ids.encode(com.ygoleague.common.PublicIdType.USER, user.userId()));
-        return new Session(u, googleEnabled ? List.of(GoogleLogin.REGISTRATION_ID) : List.of(), devLogin);
+        return new Session(u, googleEnabled ? List.of(GoogleLogin.REGISTRATION_ID) : List.of(), devLogin, cardImages);
     }
 }
