@@ -73,8 +73,8 @@ function Dashboard({ name, identity }: { name: string; identity: string }) {
  * than colours, to keep to the one gold accent. Order within a section is the server's (your own things, then by deadline).
  */
 const NEEDS_SECTIONS: { label: string; test: (i: NeedsYouItem) => boolean }[] = [
-  { label: "Leagues", test: (i) => !i.gauntletId && i.kind !== "FRIEND_REQUEST" },
-  { label: "Gauntlet", test: (i) => !!i.gauntletId },
+  { label: "Leagues", test: (i) => !i.gauntletId && !["FRIEND_REQUEST", "GAUNTLET_INVITE"].includes(i.kind) },
+  { label: "Gauntlet", test: (i) => !!i.gauntletId || i.kind === "GAUNTLET_INVITE" },
   { label: "Friends", test: (i) => i.kind === "FRIEND_REQUEST" },
 ];
 

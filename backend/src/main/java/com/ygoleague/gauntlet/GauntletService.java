@@ -216,6 +216,20 @@ public class GauntletService {
                 me.isPresent() ? ids.encode(PublicIdType.GAUNTLET, g.id) : null);
     }
 
+    /**
+     * Joins through an invite sent from the site (YGO-82): as through the link, while joining is open. Joining twice is
+     * fine. Returns the Gauntlet's id.
+     */
+    @Transactional
+    public String joinByInvite(long gauntletId, long userId) {
+        Row g = load(gauntletId).filter(x -> x.archivedAt() == null).orElseThrow(GauntletService::notFound);
+        if (playerId(g.id, userId).isEmpty()) {
+            if (g.status == Status.ENDED) throw new ResponseStatusException(HttpStatus.GONE, "This Gauntlet has ended");
+            addPlayer(g.id, userId);
+        }
+        return ids.encode(PublicIdType.GAUNTLET, g.id);
+    }
+
     /** Joins through an invite link; joining twice is fine. Returns the Gauntlet's id. */
     @Transactional
     public String join(String code, CurrentUser user) {

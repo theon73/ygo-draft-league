@@ -3,6 +3,8 @@ package com.ygoleague.season.transaction;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
+import com.ygoleague.inbox.Inbox;
+import com.ygoleague.inbox.Inbox.Note;
 import com.ygoleague.notify.DiscordText;
 import com.ygoleague.notify.TransactionAnnouncer;
 import com.ygoleague.season.Season;
@@ -119,10 +121,12 @@ public class TradeService {
     private final JdbcClient jdbc;
     private final TradeInbox inbox;
     private final MessageEvents events;
+    private final Inbox bell;
 
     public TradeService(SeasonAccess access, SeasonRulesService rules, SeasonPlayers players, WeeklyLimits limits, StaleOffers staleOffers,
                         TransactionAnnouncer announcer, PublicIds publicIds, JdbcClient jdbc, TradeInbox inbox,
-                        MessageEvents events) {
+                        MessageEvents events, Inbox bell) {
+        this.bell = bell;
         this.inbox = inbox;
         this.events = events;
         this.access = access;
@@ -253,6 +257,8 @@ public class TradeService {
         }
         if (req.message() != null && !req.message().isBlank()) postMessage(thread, me, req.message(), caller);
         changed(season, me, other, false);
+        tell(season, other, me, Inbox.Kind.TRADE_OFFER, caller, counterOf != null ? me.name() + " sent you a counter-offer" : me.name() + " sent you a trade offer",
+                "Accept, decline or counter it.", null);
         return offer(season, offer, me, ref.commissioner());
     }
 
@@ -273,9 +279,12 @@ public class TradeService {
         if (rules.inEffect(season, WeeklyLimits.allowanceWeek(week)).transactions().commissionerApproval()) {
             jdbc.sql("update trade_offer set status = 'PENDING_APPROVAL', accepted_at = now(), accepted_by = :u where id = :o")
                     .param("u", caller.userId()).param("o", o.id()).update();
+            tell(season, o.from(), o.to(), Inbox.Kind.TRADE_ANSWERED, caller, o.to().name() + " accepted your trade",
+                    "It goes through once a commissioner approves it.", null);
         } else {
             jdbc.sql("update trade_offer set accepted_at = now(), accepted_by = :u where id = :o").param("u", caller.userId()).param("o", o.id()).update();
             execute(season, o, week, caller);
+            tell(season, o.from(), o.to(), Inbox.Kind.TRADE_ANSWERED, caller, o.to().name() + " accepted your trade", "The cards have changed hands.", null);
         }
         changed(season, o.from(), o.to(), true);
         return offer(season, o.id(), me, ref.commissioner());
@@ -304,6 +313,11 @@ public class TradeService {
         jdbc.sql("update trade_offer set status = :st, decided_at = now(), decided_by = :u where id = :o")
                 .param("st", status).param("u", caller.userId()).param("o", o.id()).update();
         changed(season, o.from(), o.to(), false);
+        if (decline) {
+            tell(season, o.from(), o.to(), Inbox.Kind.TRADE_ANSWERED, caller, o.to().name() + " declined your trade", "Send another offer if you like.", null);
+        } else {
+            tell(season, o.to(), o.from(), Inbox.Kind.TRADE_ANSWERED, caller, o.from().name() + " withdrew their trade offer", "Nothing changes hands.", null);
+        }
         return offer(season, o.id(), me, ref.commissioner());
     }
 
@@ -321,6 +335,8 @@ public class TradeService {
         jdbc.sql("update trade_offer set decided_at = now(), decided_by = :u where id = :o").param("u", caller.userId()).param("o", o.id()).update();
         execute(season, o, week, caller);
         changed(season, o.from(), o.to(), true);
+        tell(season, o.from(), o.to(), Inbox.Kind.TRADE_ANSWERED, caller, "Your trade with " + o.to().name() + " was approved", "The cards have changed hands.", null);
+        tell(season, o.to(), o.from(), Inbox.Kind.TRADE_ANSWERED, caller, "Your trade with " + o.from().name() + " was approved", "The cards have changed hands.", null);
         return offer(season, o.id(), null, true);
     }
 
@@ -333,6 +349,8 @@ public class TradeService {
         jdbc.sql("update trade_offer set status = 'REJECTED', decided_at = now(), decided_by = :u where id = :o")
                 .param("u", caller.userId()).param("o", o.id()).update();
         changed(season, o.from(), o.to(), true);
+        tell(season, o.from(), o.to(), Inbox.Kind.TRADE_ANSWERED, caller, "Your trade with " + o.to().name() + " was rejected", "A commissioner turned it down.", null);
+        tell(season, o.to(), o.from(), Inbox.Kind.TRADE_ANSWERED, caller, "Your trade with " + o.from().name() + " was rejected", "A commissioner turned it down.", null);
         return offer(season, o.id(), null, true);
     }
 
@@ -343,9 +361,29 @@ public class TradeService {
         if (req == null || req.body() == null || req.body().isBlank()) throw bad("Write a message");
         Player me = actor(season, ref, req.as(), actors(players.list(season), ref));
         Player other = other(season, me, withMemberId);
-        postMessage(threadFor(season, me, other), me, req.body(), caller);
+        long thread = threadFor(season, me, other);
+        postMessage(thread, me, req.body(), caller);
         changed(season, me, other, false);
+        // Several unread messages in one conversation fold into one entry (YGO-82).
+        String body = req.body().strip();
+        tell(season, other, me, Inbox.Kind.TRADE_MESSAGE, caller, "Message from " + me.name(),
+                body.length() > 140 ? body.substring(0, 139) + "\u2026" : body, "msg:" + thread);
         return thread(leagueId, seasonId, withMemberId, req.as(), caller);
+    }
+
+    // ---- Notifications (YGO-82) ---------------------------------------------------------------
+
+    /**
+     * Tells {@code to} (when they're a real user) about something {@code with} did, linking to their conversation; a
+     * {@code groupKey} folds unread ones together.
+     */
+    private void tell(Season season, Player to, Player with, Inbox.Kind kind, CurrentUser actor, String title, String detail, String groupKey) {
+        if (to.userId() == null) return;
+        String league = publicIds.encode(PublicIdType.LEAGUE, season.getLeague().getId());
+        String seasonId = publicIds.encode(PublicIdType.SEASON, season.getId());
+        Note n = Note.of(kind, actor.userId(), title, season.getLeague().getName() + ", " + season.getName() + ". " + detail,
+                "/leagues/" + league + "/seasons/" + seasonId + "/messages?with=" + players.publicMemberId(with));
+        bell.send(to.userId(), groupKey == null ? n : n.grouped(groupKey));
     }
 
     // ---- Executing ----------------------------------------------------------------------------

@@ -41,6 +41,7 @@ import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
 import RatingsPage, { BundleRatingsPage, RatingSetsPage } from "./pages/gauntlet/RatingsPage";
 import FriendsPage, { FriendLinkPage } from "./pages/FriendsPage";
 import { useSession } from "./auth/session";
+import Bell from "./components/Bell";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -64,6 +65,7 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
+          {session?.user && <Bell identity={session.user.identity} />}
           <AccountMenu />
         </div>
       </header>
