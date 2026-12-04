@@ -27,6 +27,15 @@ dependencies {
     implementation 'org.sqids:sqids:0.1.0'
     runtimeOnly 'org.postgresql:postgresql'
 
+    // Card images in Cloudflare R2 through its S3-compatible API (image.R2ImageStore). The JDK's own HTTP client,
+    // not the SDK's default Netty/Apache ones, keeps the image small.
+    implementation platform('software.amazon.awssdk:bom:2.46.7')
+    implementation('software.amazon.awssdk:s3') {
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+        exclude group: 'software.amazon.awssdk', module: 'apache-client'
+    }
+    implementation 'software.amazon.awssdk:url-connection-client'
+
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-client'
     // Sessions in Postgres, so sign-ins survive restarts and deploys (see auth.SessionConfig).
     implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'

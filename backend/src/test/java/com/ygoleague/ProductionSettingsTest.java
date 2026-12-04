@@ -17,6 +17,10 @@ class ProductionSettingsTest {
         p.put("spring.datasource.password", "secret");
         p.put("app.auth.google.client-id", "123.apps.googleusercontent.com");
         p.put("app.auth.google.client-secret", "shh");
+        p.put("app.images.r2.endpoint", "https://abc123.r2.cloudflarestorage.com");
+        p.put("app.images.r2.bucket", "card-images");
+        p.put("app.images.r2.access-key-id", "key");
+        p.put("app.images.r2.secret-access-key", "secret");
         return p;
     }
 

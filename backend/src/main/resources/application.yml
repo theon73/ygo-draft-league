@@ -60,10 +60,18 @@ app:
       on-empty-at-startup: false   # prod turns it on: a fresh database fetches the catalog at first start
   images:
     # Card image cache (see image.CardImageService and PLANNING.md "Card images").
-    store: local                                   # local disk now; R2 later
+    # false = text-only cards: nothing is served or fetched, and the frontend shows cards by name. The switch
+    # for a copyright takedown (YGO-88): set CARD_IMAGES_ENABLED=false, restart, then empty the R2 bucket.
+    enabled: ${CARD_IMAGES_ENABLED:true}
+    store: local                                   # local disk; prod uses r2 (application-prod.yml)
     local-dir: ${CARD_IMAGE_DIR:data/card-images}  # relative to backend/; gitignored
     upstream-base-url: https://images.ygoprodeck.com/images
     fetches-per-second: 5                          # one throttle for the whole app
+    r2:                                            # used when store is r2 (see image.R2ImageStore)
+      endpoint: ${R2_ENDPOINT:}                    # https://<account id>.r2.cloudflarestorage.com
+      bucket: ${R2_BUCKET:}
+      access-key-id: ${R2_ACCESS_KEY_ID:}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY:}
   gauntlet:
     # Reviewing Claude's passes: unlock rules on the card review page (YGO-61), bundles on the bundle rating page (YGO-64); see gauntlet.ClaudeReviews.
     unlock-review-file: ${UNLOCK_REVIEW_FILE:../docs/unlock-review.csv}     # relative to backend/

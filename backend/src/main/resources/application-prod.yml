@@ -4,12 +4,12 @@
 # Required (startup fails with "Could not resolve placeholder" if one is missing, rather than running half-configured):
 #   DB_URL, DB_USER, DB_PASSWORD             jdbc:postgresql://host:port/db and its credentials
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   the production OAuth client (not the dev one)
+#   R2_ENDPOINT, R2_BUCKET                   https://<account id>.r2.cloudflarestorage.com and the card image bucket
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   an R2 API token with read and write access to that bucket only
 # Optional:
 #   APP_ADMINS                               site admins as provider:subject, comma-separated
 #   PORT                                     set by the host (Railway); 8080 otherwise
-#
-# Card images: prod can't start on the local-disk store (ImageStoreGuard), and the R2 store arrives in YGO-88.
-# Until then this profile fails at startup on purpose.
+#   CARD_IMAGES_ENABLED                      false = text-only cards, the takedown switch (default true)
 
 spring:
   datasource:
@@ -37,6 +37,8 @@ app:
     google:
       client-id: ${GOOGLE_CLIENT_ID}
       client-secret: ${GOOGLE_CLIENT_SECRET}
+  images:
+    store: r2   # a container's disk is wiped on every deploy; ImageStoreGuard refuses local here
   catalog:
     sync:
       # A fresh database fetches the catalog (and then imports ban lists) at first start: CatalogFirstBoot.

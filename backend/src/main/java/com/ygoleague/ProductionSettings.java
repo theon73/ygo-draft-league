@@ -26,6 +26,10 @@ final class ProductionSettings implements ApplicationListener<ApplicationEnviron
         REQUIRED.put("spring.datasource.password", "DB_PASSWORD");
         REQUIRED.put("app.auth.google.client-id", "GOOGLE_CLIENT_ID");
         REQUIRED.put("app.auth.google.client-secret", "GOOGLE_CLIENT_SECRET");
+        REQUIRED.put("app.images.r2.endpoint", "R2_ENDPOINT");
+        REQUIRED.put("app.images.r2.bucket", "R2_BUCKET");
+        REQUIRED.put("app.images.r2.access-key-id", "R2_ACCESS_KEY_ID");
+        REQUIRED.put("app.images.r2.secret-access-key", "R2_SECRET_ACCESS_KEY");
     }
 
     @Override
