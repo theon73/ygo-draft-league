@@ -103,6 +103,17 @@ class GauntletDataFilesTest {
     }
 
     @Test
+    void everyBundleHasItsOwnStableId() throws IOException {
+        // YGO-77: stats follow a bundle by its id through renames, so every bundle has one and none repeat.
+        List<GauntletBundles.Family> all = GauntletBundles.parseFamilies(read("gauntlet/bundles/tcg-2008-03.yaml"), "tcg-2008-03");
+        Set<Integer> ids = new HashSet<>();
+        for (GauntletBundles.Family f : all) {
+            assertTrue(f.id() != null && f.id() > 0, f.name() + " needs an id");
+            assertTrue(ids.add(f.id()), f.name() + ": id " + f.id() + " is used twice");
+        }
+    }
+
+    @Test
     void everyStarterBundleHasAStrategyAndFiveMainDeckCards() throws IOException {
         // The opening packages (YGO-44), moved into the bundles file as starter bundles in YGO-51.
         List<GauntletBundles.Family> starters = GauntletBundles.parseFamilies(read("gauntlet/bundles/tcg-2008-03.yaml"), "tcg-2008-03")

@@ -54,6 +54,21 @@ public class GauntletPresets {
             builtIn(PURE_RANDOM, "Pure random", "Three random cards each pick, whatever their tier: no packages, bundles, synergy or unlocks.",
                     settings(false, false, null, null, false, false, null).withoutUnlocks()));
 
+    /** What stats call a Gauntlet made without a built-in's settings (a saved preset, or the full form). */
+    public static final String CUSTOM = "custom";
+
+    /**
+     * Which built-in preset these settings are (YGO-77): the one whose settings they equal, Pure random with or without its
+     * any-kind switch; else {@link #CUSTOM}. Stored with a Gauntlet when it's made, and used for older ones.
+     */
+    public static String classify(GauntletSettings s) {
+        for (Preset p : BUILT_IN) {
+            if (p.settings().equals(s)) return p.id();
+            if (p.id().equals(PURE_RANDOM) && p.settings().withBalanced(false).equals(s)) return p.id();
+        }
+        return CUSTOM;
+    }
+
     private static Preset builtIn(String id, String name, String summary, GauntletSettings settings) {
         return new Preset(id, name, summary, true, null, settings);
     }

@@ -12,6 +12,9 @@
 # ratings) and stored in gauntlet/bundle-ratings/<this file's name>.csv; a bundle's rating is keyed
 # by its name, so renaming one loses its rating.
 #
+# id (YGO-77): the bundle's stable number, unique across files; never change or reuse one. Stats follow it
+# through renames. A new bundle takes one more than the highest (the workshop does this itself).
+#
 # Fields: name (unique, shown to players: say what it is, not workshop shorthand; a bigger version of
 # a bundle is "<name> (plus)", or "(plus <card>)" when there are several), why (required, YGO-71: one
 # line on what the cards do together, shown to players), cards (names as in the catalog; repeat a
@@ -48,84 +51,110 @@ bundles:
   # (and, as Ritual Spells, they're never offered loose either).
 
   - name: "Black Luster Soldier"
+    id: 1
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Black Luster Soldier", "Black Luster Ritual"]
   - name: "Crab Turtle"
+    id: 2
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Crab Turtle", "Turtle Oath"]
   - name: "Cu Chulainn the Awakened"
+    id: 3
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Cu Chulainn the Awakened", "Emblem of the Awakening"]
   - name: "Dark Master - Zorc"
+    id: 4
     why: "The Ritual Monster and its Ritual Spell. Zorc's die roll can wipe your opponent's monsters."
     cards: ["Dark Master - Zorc", "Contract with the Dark Master"]
   - name: "Demise, King of Armageddon"
+    id: 5
     why: "The Ritual Monster and its Ritual Spell. Demise pays 2000 LP to destroy every other card on the field."
     cards: ["Demise, King of Armageddon", "End of the World"]
   - name: "Ruin, Queen of Oblivion"
+    id: 6
     why: "The Ritual Monster and its Ritual Spell. Ruin attacks twice in a turn."
     cards: ["Ruin, Queen of Oblivion", "End of the World"]
   - name: "Dokurorider"
+    id: 7
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Dokurorider", "Revival of Dokurorider"]
   - name: "Elemental Mistress Doriado"
+    id: 8
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Elemental Mistress Doriado", "Doriado's Blessing"]
   - name: "Fortress Whale"
+    id: 9
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Fortress Whale", "Fortress Whale's Oath"]
   - name: "Garma Sword"
+    id: 10
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Garma Sword", "Garma Sword Oath"]
   - name: "Hungry Burger"
+    id: 11
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Hungry Burger", "Hamburger Recipe"]
   - name: "Javelin Beetle"
+    id: 12
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Javelin Beetle", "Javelin Beetle Pact"]
   - name: "Legendary Flame Lord"
+    id: 13
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Legendary Flame Lord", "Incandescent Ordeal"]
   - name: "Lycanthrope"
+    id: 14
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Lycanthrope", "Synthesis Spell"]
   - name: "Magician of Black Chaos"
+    id: 15
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Magician of Black Chaos", "Black Magic Ritual"]
   - name: "Paladin of White Dragon"
+    id: 16
     why: "The Ritual Monster and its Ritual Spell. Paladin can tribute itself for a Blue-Eyes White Dragon."
     cards: ["Paladin of White Dragon", "White Dragon Ritual"]
   - name: "Performance of Sword"
+    id: 17
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Performance of Sword", "Commencement Dance"]
   - name: "Relinquished"
+    id: 18
     why: "The Ritual Monster and its Ritual Spell. Relinquished equips your opponent's monster and takes its stats."
     cards: ["Relinquished", "Black Illusion Ritual"]
   - name: "Reshef the Dark Being"
+    id: 19
     why: "The Ritual Monster and its Ritual Spell. Reshef discards a Spell to take control of a monster."
     cards: ["Reshef the Dark Being", "Final Ritual of the Ancients"]
   - name: "Shinato, King of a Higher Plane"
+    id: 20
     why: "The Ritual Monster and its Ritual Spell. Shinato burns for the ATK of each Defense Position monster it destroys."
     cards: ["Shinato, King of a Higher Plane", "Shinato's Ark"]
   - name: "Skull Guardian"
+    id: 21
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Skull Guardian", "Novox's Prayer"]
   - name: "The Masked Beast"
+    id: 22
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["The Masked Beast", "Curse of the Masked Beast"]
   - name: "Zera the Mant"
+    id: 23
     why: "The Ritual Monster and the Ritual Spell that summons it."
     cards: ["Zera the Mant", "Zera Ritual"]
 
   # ---- Copies: cards that bring out more of themselves (3 of each) -------------------------------
 
   - name: "Giant Germ x3"
+    id: 24
     why: "Each one destroyed burns 500 and brings out the others from the Deck."
     cards: ["Giant Germ", "Giant Germ", "Giant Germ"]
   - name: "Nimble Momonga x3"
+    id: 25
     why: "Each one destroyed gains you 1000 LP and brings out the others face-down."
     cards: ["Nimble Momonga", "Nimble Momonga", "Nimble Momonga"]
   - name: "Thunder Dragon x3"
+    id: 26
     why: "Discard one to add the other two to your hand."
     cards: ["Thunder Dragon", "Thunder Dragon", "Thunder Dragon"]
 
@@ -133,123 +162,156 @@ bundles:
 
   # More copies.
   - name: "Hyena x3"
+    id: 27
     why: "Each one destroyed by battle brings out the others from the Deck."
     cards: ["Hyena", "Hyena", "Hyena"]
   - name: "Troop Dragon x3"
+    id: 28
     why: "Each one destroyed by battle brings out the next from the Deck."
     cards: ["Troop Dragon", "Troop Dragon", "Troop Dragon"]
   - name: "Bubonic Vermin x3"
+    id: 29
     why: "Each one flipped brings out the next face-down from the Deck."
     cards: ["Bubonic Vermin", "Bubonic Vermin", "Bubonic Vermin"]
   - name: "Hero Kid x3"
+    id: 30
     why: "Special Summon one and the others follow from the Deck."
     cards: ["Hero Kid", "Hero Kid", "Hero Kid"]
   - name: "Hydrogeddon x3"
+    id: 31
     why: "Each battle win brings out the next from the Deck."
     cards: ["Hydrogeddon", "Hydrogeddon", "Hydrogeddon"]
   - name: "Peten the Dark Clown x3"
+    id: 32
     why: "Banish one from the Graveyard to bring out the next from the Deck."
     cards: ["Peten the Dark Clown", "Peten the Dark Clown", "Peten the Dark Clown"]
   - name: "Volcanic Shell x3"
+    id: 33
     why: "From the Graveyard, pay 500 LP to add the next copy from the Deck: fodder for discards and Volcanic costs."
     cards: ["Volcanic Shell", "Volcanic Shell", "Volcanic Shell"]
   - name: "Batteryman AA x3"
+    id: 34
     why: "Each one gains 1000 ATK for every Batteryman AA in the same position."
     cards: ["Batteryman AA", "Batteryman AA", "Batteryman AA"]
   - name: "Don Turtle x3"
+    id: 35
     why: "Summon one and the others follow from your hand."
     cards: ["Don Turtle", "Don Turtle", "Don Turtle"]
   - name: "T.A.D.P.O.L.E. and Des Frog"
+    id: 36
     why: "T.A.D.P.O.L.E.s fetch each other; Des Frog swarms for each one in the Graveyard."
     cards: ["T.A.D.P.O.L.E.", "T.A.D.P.O.L.E.", "Des Frog", "Des Frog"]
   - name: "3-Hump Lacooda x3"
+    id: 37
     why: "Three face-up Lacoodas tribute two to draw three."
     cards: ["3-Hump Lacooda", "3-Hump Lacooda", "3-Hump Lacooda"]
   - name: "Grass Phantom x3"
+    id: 38
     why: "Each one gains 500 ATK for every Grass Phantom in the Graveyard."
     cards: ["Grass Phantom", "Grass Phantom", "Grass Phantom"]
   - name: "Chain Thrasher x3"
+    id: 39
     why: "Each one attacks again for every Chain Thrasher in the Graveyard."
     cards: ["Chain Thrasher", "Chain Thrasher", "Chain Thrasher"]
   - name: "Good Goblin Housekeeping x3"
+    id: 40
     why: "Draws one more for each copy already in the Graveyard."
     cards: ["Good Goblin Housekeeping", "Good Goblin Housekeeping", "Good Goblin Housekeeping"]
 
   # LV monsters: the higher levels can't be summoned without the lower ones.
   - name: "Horus the Black Flame Dragon"
+    id: 41
     why: "LV4 levels up to LV6, then LV8, which negates Spells."
     cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
     exclusive: ["Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
   - name: "Armed Dragon"
+    id: 42
     why: "LV3 levels up to LV5, then LV7, which clears weaker monsters."
     cards: ["Armed Dragon LV3", "Armed Dragon LV5", "Armed Dragon LV7"]
     exclusive: ["Armed Dragon LV7"]
   - name: "Mystic Swordsman"
+    id: 43
     why: "LV2 levels up to LV4, then LV6; each destroys face-down monsters."
     cards: ["Mystic Swordsman LV2", "Mystic Swordsman LV4", "Mystic Swordsman LV6"]
     exclusive: ["Mystic Swordsman LV6"]
   - name: "Silent Swordsman"
+    id: 44
     why: "LV3 levels up to LV5, then LV7, which negates Spells."
     cards: ["Silent Swordsman LV3", "Silent Swordsman LV5", "Silent Swordsman LV7"]
     exclusive: ["Silent Swordsman LV5", "Silent Swordsman LV7"]
   - name: "Silent Magician"
+    id: 45
     why: "LV4 grows with your opponent's draws, then becomes LV8."
     cards: ["Silent Magician LV4", "Silent Magician LV8"]
     exclusive: ["Silent Magician LV8"]
   - name: "Ultimate Insect"
+    id: 46
     why: "LV1 levels up through LV3 and LV5 to LV7, weakening your opponent's monsters as it grows."
     cards: ["Ultimate Insect LV1", "Ultimate Insect LV3", "Ultimate Insect LV5", "Ultimate Insect LV7"]
     exclusive: ["Ultimate Insect LV3", "Ultimate Insect LV5", "Ultimate Insect LV7"]
   - name: "Dark Lucius"
+    id: 47
     why: "LV4 levels up to LV6, then LV8, negating the monsters it destroys."
     cards: ["Dark Lucius LV4", "Dark Lucius LV6", "Dark Lucius LV8"]
     exclusive: ["Dark Lucius LV6", "Dark Lucius LV8"]
   - name: "Allure Queen"
+    id: 48
     why: "LV3 levels up to LV5, then LV7, equipping your opponent's monsters; Creature Swap and Griggle trade with them."
     cards: ["Allure Queen LV3", "Allure Queen LV5", "Allure Queen LV7", "Creature Swap", "Griggle"]
     exclusive: ["Allure Queen LV5", "Allure Queen LV7"]
   - name: "Dark Mimic"
+    id: 49
     why: "LV1 draws a card when flipped, then becomes LV3, which draws two when destroyed."
     cards: ["Dark Mimic LV1", "Dark Mimic LV3"]
     exclusive: ["Dark Mimic LV3"]
 
   # Named partners: a card that needs specific others.
   - name: "Valkyrion the Magna Warrior"
+    id: 50
     why: "Alpha, Beta and Gamma, and Valkyrion that they form."
     cards: ["Alpha The Magnet Warrior", "Beta The Magnet Warrior", "Gamma the Magnet Warrior", "Valkyrion the Magna Warrior"]
     exclusive: ["Valkyrion the Magna Warrior"]
   - name: "Magical Labyrinth"
+    id: 51
     why: "Labyrinth Wall, the Equip Spell it needs, and Wall Shadow that it summons."
     cards: ["Labyrinth Wall", "Magical Labyrinth", "Wall Shadow"]
     exclusive: ["Magical Labyrinth", "Wall Shadow"]
   - name: "Winged Kuriboh LV10"
+    id: 52
     why: "Winged Kuriboh and Transcendent Wings to turn it into LV10, which wipes attackers."
     cards: ["Winged Kuriboh", "Transcendent Wings", "Winged Kuriboh LV10"]
     exclusive: ["Transcendent Wings", "Winged Kuriboh LV10"]
   - name: "Gearfried the Swordmaster"
+    id: 53
     why: "Gearfried the Iron Knight, Release Restraint, and the Swordmaster it summons."
     cards: ["Gearfried the Iron Knight", "Release Restraint", "Gearfried the Swordmaster"]
     exclusive: ["Release Restraint", "Gearfried the Swordmaster"]
   - name: "Dark Sage"
+    id: 54
     why: "Dark Magician and Time Wizard, which together bring out Dark Sage."
     cards: ["Dark Magician", "Time Wizard", "Dark Sage"]
     exclusive: ["Dark Sage"]
   - name: "Thousand Knives"
+    id: 55
     why: "Dark Magician and the removal Spell that needs him."
     cards: ["Dark Magician", "Thousand Knives"]
     exclusive: ["Thousand Knives"]
   - name: "La Jinn the Mystical Genie of the Lamp"
+    id: 56
     why: "Ancient Lamp and the genie it summons."
     cards: ["Ancient Lamp", "La Jinn the Mystical Genie of the Lamp"]
   - name: "Great Moth"
+    id: 57
     why: "Petit Moth, Cocoon of Evolution, and the Great Moth it grows into."
     cards: ["Petit Moth", "Cocoon of Evolution", "Great Moth"]
     exclusive: ["Cocoon of Evolution", "Great Moth"]
   - name: "Gate Guardian"
+    id: 58
     why: "Sanga, Kazejin and Suijin, and Gate Guardian that they form."
     cards: ["Sanga of the Thunder", "Kazejin", "Suijin", "Gate Guardian"]
     exclusive: ["Gate Guardian"]
   - name: "Destiny Board"
+    id: 59
     why: "Destiny Board and the four Spirit Messages: spell out FINAL and you win."
     cards: ["Destiny Board", "Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]
     exclusive: ["Spirit Message \"I\"", "Spirit Message \"N\"", "Spirit Message \"A\"", "Spirit Message \"L\""]
@@ -265,6 +327,7 @@ bundles:
   # ---- Sets and rituals: cards that only work together -------------------------------------
 
   - name: "Exodia"
+    id: 60
     starter: true
     strategy: "Alternate win"
     why: "All five pieces of Exodia: hold them all in your hand and you win. Look for draw power and cards that stall."
@@ -282,6 +345,7 @@ bundles:
       - "Right Leg of the Forbidden One"
 
   - name: "Spirit Messages"
+    id: 61
     starter: true
     strategy: "Alternate win"
     why: "Destiny Board places a Spirit Message each turn; spell out FINAL and you win. Look for cards that stall and protect your Spells and Traps."
@@ -301,12 +365,14 @@ bundles:
 
 
   - name: "Relinquished and the Hands"
+    id: 62
     starter: true
     strategy: "Ritual"
     why: "Relinquished absorbs your opponent's monsters; Manju, Senju and Sonic Bird find it and its Ritual Spell. Look for more Rituals and tribute fodder."
     cards: ["Relinquished", "Black Illusion Ritual", "Manju of the Ten Thousand Hands", "Senju of the Thousand Hands", "Sonic Bird"]
 
   - name: "End of the World"
+    id: 63
     starter: true
     strategy: "Ritual"
     why: "Demise wipes the field and Ruin attacks twice; Sonic Bird and Senju find them. Look for tribute fodder and more Ritual searchers."
@@ -315,6 +381,7 @@ bundles:
 
 
   - name: "Shinato and the Hands"
+    id: 64
     starter: true
     strategy: "Ritual"
     why: "Shinato burns for every Defense Position monster it destroys; Manju, Senju and Sonic Bird find it. Look for tribute fodder and more Rituals."
@@ -323,6 +390,7 @@ bundles:
   # ---- Archetypes ---------------------------------------------------------------------------
 
   - name: "Gravekeeper's"
+    id: 65
     starter: true
     strategy: "Archetype"
     why: "Gravekeeper's Spy brings out more Gravekeeper's, and Necrovalley powers them up and shuts off the Graveyard. Look for more Gravekeeper's."
@@ -330,18 +398,21 @@ bundles:
 
 
   - name: "Harpies"
+    id: 66
     starter: true
     strategy: "Archetype"
     why: "WIND Winged Beasts: Harpies' Hunting Ground pops a Spell or Trap with each Harpie summoned, and Hunter Owl and Icarus Attack reward a WIND board. Look for Harpie Lady support."
     cards: ["Harpies' Hunting Ground", "Cyber Harpie Lady", "Harpie Queen", "Hunter Owl", "Icarus Attack"]
 
   - name: "Gadgets"
+    id: 67
     starter: true
     strategy: "Archetype"
     why: "Each Gadget searches the next one, so you never run out of monsters; Stronghold and Gadjiltron Dragon use them. Look for Machines and cards that reward a steady stream of bodies."
     cards: ["Green Gadget", "Red Gadget", "Yellow Gadget", "Stronghold the Moving Fortress", "Ancient Gear Gadjiltron Dragon"]
 
   - name: "Monarchs"
+    id: 68
     starter: true
     strategy: "Archetype"
     why: "Tribute Summon a Monarch for its effect; Treeborn Frog and Soul Exchange give you the tributes. Look for more Monarchs and tribute fodder."
@@ -353,6 +424,7 @@ bundles:
       - "Soul Exchange"
 
   - name: "Six Samurai"
+    id: 69
     starter: true
     strategy: "Archetype"
     why: "Grandmaster, Shien and Six Samurai United reward a board of different Six Samurai. Look for more Six Samurai."
@@ -364,42 +436,49 @@ bundles:
       - "The Six Samurai - Yaichi"
 
   - name: "Gladiator Beasts"
+    id: 70
     starter: true
     strategy: "Archetype"
     why: "Gladiator Beasts tag out into each other after battling and fuse into Heraklinos; Defensive Tactics protects them. Look for more Gladiator Beasts."
     cards: ["Gladiator Beast Bestiari", "Gladiator Beast Darius", "Gladiator Beast Laquari", "Gladiator Beast Murmillo", "Defensive Tactics", "Gladiator Beast Heraklinos"]
 
   - name: "Volcanic Burn"
+    id: 71
     starter: true
     strategy: "Burn"
     why: "Volcanic Shell, Scattershot and Slicer burn; Volcanic Rocket finds Blaze Accelerator to fire them. Look for more burn and Pyros."
     cards: ["Volcanic Shell", "Volcanic Scattershot", "Volcanic Rocket", "Blaze Accelerator", "Volcanic Slicer"]
 
   - name: "Ancient Gears"
+    id: 72
     starter: true
     strategy: "Archetype"
     why: "Ancient Gear Golem and the Castle that helps summon it; your opponent can't use Spells or Traps while Ancient Gears attack. Look for Machines and ways to Tribute Summon."
     cards: ["Ancient Gear Golem", "Ancient Gear Castle", "Ancient Gear Beast", "Ancient Gear Soldier", "Ancient Gear Gadjiltron Chimera"]
 
   - name: "Destiny HEROes"
+    id: 73
     starter: true
     strategy: "Archetype"
     why: "Diamond Dude and Destiny Draw dig, Defender walls, and Dogma halves your opponent's LP. Look for more Destiny HEROes and tribute fodder."
     cards: ["Clock Tower Prison", "Destiny HERO - Defender", "Destiny HERO - Dogma", "Destiny HERO - Diamond Dude", "Destiny Draw"]
 
   - name: "Elemental HEROes"
+    id: 74
     starter: true
     strategy: "Archetype"
     why: "Main Deck Elemental HEROes and Polymerization for Flame Wingman. Look for more HEROes and fusions they make."
     cards: ["Elemental HERO Stratos", "Elemental HERO Neos Alius", "Polymerization", "Elemental HERO Burstinatrix", "Elemental HERO Avian", "Elemental HERO Flame Wingman"]
 
   - name: "Dark World"
+    id: 75
     starter: true
     strategy: "Archetype"
     why: "Dark World monsters trigger when discarded, and Dark Deal turns your opponent's Normal Spells into discards for you. Look for more ways to discard."
     cards: ["Broww, Huntsman of Dark World", "Brron, Mad King of Dark World", "Goldd, Wu-Lord of Dark World", "Sillva, Warlord of Dark World", "Dark Deal"]
 
   - name: "Toons"
+    id: 76
     starter: true
     strategy: "Archetype"
     why: "Toon World, Table of Contents to find it, and Toons that attack directly. Look for more Toons."
@@ -409,6 +488,7 @@ bundles:
   # ---- Named support ------------------------------------------------------------------------
 
   - name: "Dark Magician"
+    id: 77
     starter: true
     strategy: "Named support"
     why: "Dark Magician and Dark Magician Girl, with the Spells and Traps that need them. Look for Spellcasters and more Dark Magician support."
@@ -416,6 +496,7 @@ bundles:
     exclusive: ["Dark Magic Attack"]
 
   - name: "Blue-Eyes"
+    id: 78
     starter: true
     strategy: "Named support"
     why: "Blue-Eyes White Dragon, Kaibaman and Ancient Rules to summon it, and Dragons to back it up. Look for more Dragons and Blue-Eyes support."
@@ -423,18 +504,21 @@ bundles:
 
 
   - name: "Umi"
+    id: 79
     starter: true
     strategy: "Named support"
     why: "A Legendary Ocean powers up WATER monsters and the cards that need Umi. Look for more WATER monsters."
     cards: ["A Legendary Ocean", "Levia-Dragon - Daedalus", "The Legendary Fisherman", "Warrior of Atlantis", "Giga Gagagigo"]
 
   - name: "Insects"
+    id: 80
     starter: true
     strategy: "Type support"
     why: "Pinch Hopper brings out Insects from your hand when it falls, and Doom Dozer banishes two from the Graveyard to come out. Look for more Insects."
     cards: ["Doom Dozer", "Pinch Hopper", "Insect Knight", "Neo Bug", "Aztekipede, the Worm Warrior"]
 
   - name: "Zombies"
+    id: 81
     starter: true
     strategy: "Type support"
     why: "Pyramid Turtle and Book of Life recycle Zombies; Vampire Lord and Ryu Kokki hit hard. Look for more Zombies."
@@ -446,6 +530,7 @@ bundles:
       - "Zombie Master"
 
   - name: "Warriors"
+    id: 82
     starter: true
     strategy: "Type support"
     why: "Marauding Captain and Command Knight protect each other; Reinforcement of the Army finds them. Look for more Warriors."
@@ -454,18 +539,21 @@ bundles:
   # ---- Strategies text can't find -------------------------------------------------------------
 
   - name: "Lava Golem Burn"
+    id: 83
     starter: true
     strategy: "Burn"
     why: "Damage without attacking: Ojama Trio gives your opponent the tributes for Lava Golem, which burns them each turn, while Wave-Motion Cannon charges and Stealth Bird flips for 1000. Look for more burn and cards that stall."
     cards: ["Lava Golem", "Wave-Motion Cannon", "Ojama Trio", "Poison of the Old Man", "Stealth Bird"]
 
   - name: "Gravity Bind Stall"
+    id: 84
     starter: true
     strategy: "Control"
     why: "Stop attacks with Messenger of Peace, Gravity Bind, Level Limit - Area B and The Dark Door, while Spirit Reaper strips your opponent's hand. Look for a way to win once attacks are locked."
     cards: ["Messenger of Peace", "Gravity Bind", "Level Limit - Area B", "Spirit Reaper", "The Dark Door"]
 
   - name: "Needle Worm Deck-Out"
+    id: 85
     starter: true
     strategy: "Deck out"
     why: "Needle Worm mills five each time it flips and Book of Moon sets it again; Morphing Jars and Card Destruction make both players dig. Look for more mill and cards that stall."
@@ -488,790 +576,1014 @@ bundles:
   # ---- Added in the bundle workshop ---------------------------------------------------------
 
   - name: "Aitsu and Koitsu"
+    id: 86
     why: "Koitsu equips to Aitsu for +3000 ATK."
     cards: ["Koitsu", "Aitsu"]
   - name: "Aitsu and Koitsu (plus)"
+    id: 87
     why: "Koitsu equips to Aitsu for +3000 ATK; Celestial Transformation brings Aitsu out."
     cards: ["Koitsu", "Aitsu", "Celestial Transformation", "Celestial Transformation"]
   - name: "Ambulance Rescueroid"
+    id: 88
     why: "Rescueroid and Ambulanceroid fuse into Ambulance Rescueroid, which brings back Roids."
     cards: ["Ambulance Rescueroid", "Rescueroid", "Ambulanceroid", "Polymerization"]
   - name: "Ambulance Rescueroid (plus King of the Swamp)"
+    id: 89
     why: "Ambulance Rescueroid, with King of the Swamp to stand in for a material and find Polymerization."
     cards: ["Ambulance Rescueroid", "King of the Swamp", "King of the Swamp", "Polymerization", "Rescueroid", "Ambulanceroid"]
   - name: "Ancient Gear Gadjiltron Chimera"
+    id: 90
     why: "The three Gadgets search each other and feed the tributes for Gadjiltron Chimera."
     cards: ["Ancient Gear Gadjiltron Chimera", "Red Gadget", "Green Gadget", "Yellow Gadget"]
   - name: "Archfiend General"
+    id: 91
     why: "Archfiend General needs Pandemonium on the field to be summoned."
     cards: ["Archfiend General", "Pandemonium"]
     exclusive: ["Archfiend General"]
   - name: "Archfiend General (plus)"
+    id: 92
     why: "Two Archfiend Generals and two Pandemoniums to summon them."
     cards: ["Archfiend General", "Archfiend General", "Pandemonium", "Pandemonium"]
     exclusive: ["Archfiend General"]
   - name: "Archlord Zerato"
+    id: 93
     why: "Tribute Warrior of Zera with The Sanctuary in the Sky to summon Archlord Zerato, which clears your opponent's monsters."
     cards: ["Archlord Zerato", "Warrior of Zera", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Archlord Zerato (plus)"
+    id: 94
     why: "Archlord Zerato, with extra Warriors of Zera and Sanctuaries to make sure it comes out."
     cards: ["Archlord Zerato", "Warrior of Zera", "Warrior of Zera", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
     exclusive: ["Archlord Zerato"]
   - name: "Armed Dragon LV10"
+    id: 95
     why: "LV5 levels up to LV7, then tribute LV7 for LV10, which destroys every face-up monster your opponent has."
     cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5"]
     exclusive: ["Armed Dragon LV10", "Armed Dragon LV7"]
   - name: "Armed Dragon LV10 (plus)"
+    id: 96
     why: "The whole Armed Dragon line from LV3 up to LV10."
     cards: ["Armed Dragon LV10", "Armed Dragon LV7", "Armed Dragon LV5", "Armed Dragon LV5", "Armed Dragon LV3"]
     exclusive: ["Armed Dragon LV10", "Armed Dragon LV7"]
   - name: "Armed Dragon LV7"
+    id: 97
     why: "LV3 levels up to LV5, then LV7, which clears weaker monsters."
     cards: ["Armed Dragon LV7", "Armed Dragon LV5", "Armed Dragon LV3"]
   - name: "Armor Exe"
+    id: 98
     why: "Pitch-Black Power Stone feeds Armor Exe the Spell Counters it needs to stay."
     cards: ["Armor Exe", "Pitch-Black Power Stone"]
   - name: "Armor Exe (plus)"
+    id: 99
     why: "Two Armor Exes and two Pitch-Black Power Stones to keep them on the field."
     cards: ["Armor Exe", "Armor Exe", "Pitch-Black Power Stone", "Pitch-Black Power Stone"]
   - name: "Berserk Dragon"
+    id: 100
     why: "A Deal with Dark Ruler summons Berserk Dragon after an 8+ monster leaves the field."
     cards: ["Berserk Dragon", "A Deal with Dark Ruler"]
   - name: "Berserk Dragon (plus)"
+    id: 101
     why: "Berserk Dragon, with Cosmo Queen to send off and a second Deal with Dark Ruler."
     cards: ["Berserk Dragon", "A Deal with Dark Ruler", "A Deal with Dark Ruler", "Cosmo Queen"]
   - name: "Black Skull Dragon"
+    id: 102
     why: "Summoned Skull and Red-Eyes Black Dragon fuse into Black Skull Dragon."
     cards: ["Black Skull Dragon", "Summoned Skull", "Red-Eyes Black Dragon", "Polymerization"]
   - name: "Black Skull Dragon (Hex-Sealed Fusion)"
+    id: 103
     why: "Summoned Skull and The Dark - Hex-Sealed Fusion, which stands in for Red-Eyes, to make Black Skull Dragon."
     cards: ["Black Skull Dragon", "The Dark - Hex-Sealed Fusion", "The Dark - Hex-Sealed Fusion", "Summoned Skull", "Summoned Skull"]
   - name: "Black Skull Dragon (plus King of the Swamp)"
+    id: 104
     why: "Black Skull Dragon, with King of the Swamp to stand in for a material and find Polymerization."
     cards: ["Black Skull Dragon", "King of the Swamp", "King of the Swamp", "Red-Eyes Black Dragon", "Summoned Skull", "Polymerization"]
   - name: "Blue-Eyes Shining Dragon"
+    id: 105
     why: "Tribute Blue-Eyes Ultimate Dragon (or let Summoner of Illusions fetch it) for Blue-Eyes Shining Dragon."
     cards: ["Blue-Eyes Shining Dragon", "Blue-Eyes Ultimate Dragon", "Summoner of Illusions"]
     exclusive: ["Blue-Eyes Shining Dragon"]
   - name: "Blue-Eyes Ultimate Dragon"
+    id: 106
     why: "Three Blue-Eyes White Dragons fuse into Blue-Eyes Ultimate Dragon."
     cards: ["Blue-Eyes Ultimate Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Polymerization"]
   - name: "Blue-Eyes Ultimate Dragon (Dragon's Mirror)"
+    id: 107
     why: "Three Blue-Eyes White Dragons, and Dragon's Mirror to fuse them from the field or Graveyard."
     cards: ["Blue-Eyes Ultimate Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Blue-Eyes White Dragon", "Dragon's Mirror"]
   - name: "Chimeratech Overdragon"
+    id: 108
     why: "Cyber Dragons and Overload Fusion or Power Bond for Chimeratech Overdragon, which gains 800 ATK per Machine used."
     cards: ["Chimeratech Overdragon", "Cyber Dragon", "Proto-Cyber Dragon", "Power Bond", "Overload Fusion"]
   - name: "Contract with the Abyss: Demise"
+    id: 109
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Demise."
     cards: ["Contract with the Abyss", "Demise, King of Armageddon"]
     exclusive: ["Demise, King of Armageddon"]
   - name: "Contract with the Abyss: Garma Sword"
+    id: 110
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Garma Sword."
     cards: ["Contract with the Abyss", "Garma Sword"]
     exclusive: ["Garma Sword"]
   - name: "Contract with the Abyss: Hungry Burger"
+    id: 111
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Hungry Burger."
     cards: ["Contract with the Abyss", "Hungry Burger"]
     exclusive: ["Hungry Burger"]
   - name: "Contract with the Abyss: Magician of Black Chaos"
+    id: 112
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Magician of Black Chaos."
     cards: ["Contract with the Abyss", "Magician of Black Chaos"]
     exclusive: ["Magician of Black Chaos"]
   - name: "Contract with the Abyss: Masked Beast"
+    id: 113
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, The Masked Beast."
     cards: ["Contract with the Abyss", "The Masked Beast"]
     exclusive: ["The Masked Beast"]
   - name: "Contract with the Abyss (plus)"
+    id: 114
     why: "Three Contracts for three DARK Ritual Monsters, and Fulfillment of the Contract to bring them back."
     cards: ["Contract with the Abyss", "Contract with the Abyss", "Contract with the Abyss", "The Masked Beast", "Demise, King of Armageddon", "Dark Master - Zorc", "Fulfillment of the Contract"]
     exclusive: ["The Masked Beast", "Demise, King of Armageddon", "Dark Master - Zorc"]
   - name: "Contract with the Abyss: Zera the Mant"
+    id: 115
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Zera the Mant."
     cards: ["Contract with the Abyss", "Zera the Mant"]
     exclusive: ["Zera the Mant"]
   - name: "Contract with the Abyss: Zorc"
+    id: 116
     why: "Contract with the Abyss summons any DARK Ritual Monster; here, Dark Master - Zorc."
     cards: ["Contract with the Abyss", "Dark Master - Zorc"]
     exclusive: ["Dark Master - Zorc"]
   - name: "Cyber Barrier Dragon"
+    id: 117
     why: "Attack Reflector Unit turns a Cyber Dragon into Cyber Barrier Dragon, which stops an attack each turn."
     cards: ["Cyber Barrier Dragon", "Attack Reflector Unit", "Proto-Cyber Dragon"]
     exclusive: ["Cyber Barrier Dragon", "Attack Reflector Unit"]
   - name: "Cyber Barrier Dragon (plus)"
+    id: 118
     why: "Cyber Barrier Dragon, with both Cyber Dragons to send off for it."
     cards: ["Cyber Barrier Dragon", "Attack Reflector Unit", "Cyber Dragon", "Proto-Cyber Dragon"]
     exclusive: ["Cyber Barrier Dragon", "Attack Reflector Unit"]
   - name: "Cyber Laser Dragon"
+    id: 119
     why: "Photon Generator Unit turns a Cyber Dragon into Cyber Laser Dragon, which destroys a monster each turn."
     cards: ["Cyber Laser Dragon", "Photon Generator Unit", "Proto-Cyber Dragon", "Proto-Cyber Dragon"]
     exclusive: ["Cyber Laser Dragon", "Photon Generator Unit"]
   - name: "Cyber Laser Dragon (plus)"
+    id: 120
     why: "Cyber Laser Dragon, with an extra Cyber Dragon to send off for it."
     cards: ["Cyber Laser Dragon", "Photon Generator Unit", "Cyber Dragon", "Proto-Cyber Dragon", "Proto-Cyber Dragon"]
     exclusive: ["Cyber Laser Dragon", "Photon Generator Unit"]
   - name: "Cyber Ogre"
+    id: 121
     why: "Discard a Cyber Ogre to make another win its battle and gain ATK."
     cards: ["Cyber Ogre", "Cyber Ogre"]
   - name: "Cyber Ogre (plus)"
+    id: 122
     why: "Three Cyber Ogres, and Byroad Sacrifice to summon one when a monster falls."
     cards: ["Cyber Ogre", "Cyber Ogre", "Cyber Ogre", "Byroad Sacrifice", "Byroad Sacrifice"]
   - name: "Cyberdark Impact!"
+    id: 123
     why: "Cyberdark Horn, Edge and Keel, and Cyberdark Impact! to fuse them into Cyberdark Dragon."
     cards: ["Cyberdark Impact!", "Cyberdark Dragon", "Cyberdark Edge", "Cyberdark Horn", "Cyberdark Keel"]
   - name: "Cyclone Boomerang"
+    id: 124
     why: "Equip Elemental HERO Wildheart for +500 ATK and a Spell and Trap wipe when it leaves."
     cards: ["Cyclone Boomerang", "Elemental HERO Wildheart"]
     exclusive: ["Cyclone Boomerang"]
   - name: "Cyclone Boomerang (plus)"
+    id: 125
     why: "Two Wildhearts and two Cyclone Boomerangs."
     cards: ["Cyclone Boomerang", "Cyclone Boomerang", "Elemental HERO Wildheart", "Elemental HERO Wildheart"]
     exclusive: ["Cyclone Boomerang"]
   - name: "Dark Eradicator Warlock"
+    id: 126
     why: "Tribute Dark Magician for Dark Eradicator Warlock, which burns 1000 for every Normal Spell."
     cards: ["Dark Eradicator Warlock", "Dark Magician"]
   - name: "Dark Eradicator Warlock (plus)"
+    id: 127
     why: "Dark Eradicator Warlock, Dark Magic Curtain to bring out Dark Magician, and Magical Blast to burn."
     cards: ["Dark Eradicator Warlock", "Dark Magician", "Dark Magic Curtain", "Magical Blast"]
   - name: "Dark Magician Knight"
+    id: 128
     why: "Knight's Title turns Dark Magician into Dark Magician Knight, which destroys a card when summoned."
     cards: ["Dark Magician Knight", "Dark Magician", "Knight's Title"]
     exclusive: ["Dark Magician Knight", "Knight's Title"]
   - name: "Dark Magician Knight (plus)"
+    id: 129
     why: "Dark Magician Knight, with Dark Magic Curtain to bring out Dark Magician."
     cards: ["Dark Magician Knight", "Dark Magician", "Knight's Title", "Dark Magic Curtain"]
     exclusive: ["Dark Magician Knight", "Knight's Title"]
   - name: "Dedication through Light and Darkness"
+    id: 130
     why: "Tribute Dark Magician to summon Dark Magician of Chaos from the Deck."
     cards: ["Dedication through Light and Darkness", "Dark Magician of Chaos", "Dark Magician"]
     exclusive: ["Dedication through Light and Darkness"]
   - name: "Dedication through Light and Darkness (plus)"
+    id: 131
     why: "Dark Magician of Chaos from the Deck, with Dark Magic Curtain to bring out Dark Magician."
     cards: ["Dedication through Light and Darkness", "Dark Magician of Chaos", "Dark Magician", "Dark Magic Curtain"]
     exclusive: ["Dedication through Light and Darkness"]
   - name: "Des Croaking"
+    id: 132
     why: "With three Des Frogs face-up, Des Croaking destroys every card your opponent controls; the T.A.D.P.O.L.E.s find them."
     cards: ["Des Croaking", "Des Croaking", "Des Frog", "Des Frog", "Des Frog", "T.A.D.P.O.L.E.", "T.A.D.P.O.L.E."]
   - name: "Destiny HERO - Dreadmaster"
+    id: 133
     why: "Clock Tower Prison summons Dreadmaster, which is as strong as your Destiny HEROes."
     cards: ["Destiny HERO - Dreadmaster", "Clock Tower Prison"]
     exclusive: ["Destiny HERO - Dreadmaster"]
   - name: "Destiny HERO - Dreadmaster (plus)"
+    id: 134
     why: "Dreadmaster from Clock Tower Prison, with Dasher and Fear Monger to power it up."
     cards: ["Destiny HERO - Dreadmaster", "Clock Tower Prison", "Destiny HERO - Dasher", "Destiny HERO - Fear Monger"]
     exclusive: ["Destiny HERO - Dreadmaster"]
   - name: "Destiny HERO - Malicious"
+    id: 135
     why: "Banish one Malicious from the Graveyard to summon the other from the Deck."
     cards: ["Destiny HERO - Malicious", "Destiny HERO - Malicious"]
     exclusive: ["Destiny HERO - Malicious"]
   - name: "Doitsu"
+    id: 136
     why: "Doitsu equips to Soitsu for +2500 ATK."
     cards: ["Doitsu", "Soitsu"]
   - name: "Doitsu (plus)"
+    id: 137
     why: "Doitsu equips to Soitsu for +2500 ATK; Frontline Base summons it from your hand."
     cards: ["Doitsu", "Doitsu", "Soitsu", "Frontline Base"]
   - name: "Elemental HERO Captain Gold"
+    id: 138
     why: "Captain Gold searches Skyscraper, and needs it on the field to stay."
     cards: ["Elemental HERO Captain Gold", "Skyscraper"]
   - name: "Elemental HERO Captain Gold (plus)"
+    id: 139
     why: "Two Captain Golds and two Skyscrapers."
     cards: ["Elemental HERO Captain Gold", "Elemental HERO Captain Gold", "Skyscraper", "Skyscraper"]
   - name: "Exodia Necross"
+    id: 140
     why: "Contract with Exodia summons Exodia Necross, which needs the Exodia pieces in your Graveyard."
     cards: ["Exodia Necross", "Contract with Exodia"]
     exclusive: ["Exodia Necross", "Contract with Exodia"]
     lockedUntil:
       cards: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
   - name: "Exodia the Forbidden One"
+    id: 141
     why: "All five pieces of Exodia: hold them all in your hand and you win."
     cards: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
     exclusive: ["Exodia the Forbidden One", "Left Arm of the Forbidden One", "Left Leg of the Forbidden One", "Right Arm of the Forbidden One", "Right Leg of the Forbidden One"]
   - name: "Exxod and Criosphinx"
+    id: 142
     why: "Tribute a Sphinx for Exxod, which burns 1000 each time an EARTH monster is Flip Summoned; Criosphinx makes your opponent discard when a monster goes back to the hand."
     cards: ["Exxod, Master of The Guard", "Criosphinx"]
     exclusive: ["Exxod, Master of The Guard"]
   - name: "Exxod and Guardian Sphinx"
+    id: 143
     why: "Tribute a Sphinx for Exxod, which burns 1000 each time an EARTH monster is Flip Summoned; Guardian Sphinx flips to bounce your opponent's monsters."
     cards: ["Exxod, Master of The Guard", "Guardian Sphinx"]
     exclusive: ["Exxod, Master of The Guard"]
   - name: "Exxod and Hieracosphinx"
+    id: 144
     why: "Tribute a Sphinx for Exxod, which burns 1000 each time an EARTH monster is Flip Summoned; Hieracosphinx keeps your face-down monsters from being attacked."
     cards: ["Exxod, Master of The Guard", "Hieracosphinx"]
     exclusive: ["Exxod, Master of The Guard"]
   - name: "Exxod (plus)"
+    id: 145
     why: "Tribute a Sphinx for Exxod, which burns 1000 each time an EARTH monster is Flip Summoned; Guardian Sphinx and Golem Sentry flip for bounces, and Criosphinx makes them cost a discard."
     cards: ["Exxod, Master of The Guard", "Guardian Sphinx", "Criosphinx", "Golem Sentry"]
     exclusive: ["Exxod, Master of The Guard"]
   - name: "Fushioh Richie"
+    id: 146
     why: "Great Dezard grows after two battle wins and tributes itself for Fushioh Richie from the Deck."
     cards: ["Fushioh Richie", "Great Dezard"]
   - name: "Fushioh Richie (plus)"
+    id: 147
     why: "Fushioh Richie, with a second Great Dezard."
     cards: ["Fushioh Richie", "Great Dezard", "Great Dezard"]
   - name: "Gather Your Mind"
+    id: 148
     why: "Each Gather Your Mind adds the next one from the Deck: three cards that thin your deck."
     cards: ["Gather Your Mind", "Gather Your Mind", "Gather Your Mind"]
     exclusive: ["Gather Your Mind"]
   - name: "Giant Kozaky"
+    id: 149
     why: "Giant Kozaky is a 2500 ATK Level 4, as long as Kozaky is face-up."
     cards: ["Giant Kozaky", "Kozaky"]
   - name: "Giant Kozaky (plus)"
+    id: 150
     why: "Giant Kozaky with Kozaky, and Skill Drain to switch off its drawback."
     cards: ["Giant Kozaky", "Kozaky", "Skill Drain"]
   - name: "Gradius"
+    id: 151
     why: "Gradius' Option copies Gradius; Cyclon Laser gives it piercing damage."
     cards: ["Gradius' Option", "Gradius", "Cyclon Laser"]
     exclusive: ["Gradius' Option", "Cyclon Laser"]
   - name: "Guardian Baou"
+    id: 152
     why: "Guardian Baou needs Wicked-Breaking Flamberge - Baou to be summoned, and grows with each kill."
     cards: ["Guardian Baou", "Wicked-Breaking Flamberge - Baou"]
     exclusive: ["Guardian Baou"]
   - name: "Guardian Baou (plus)"
+    id: 153
     why: "Two Guardian Baous and two Flamberges."
     cards: ["Guardian Baou", "Guardian Baou", "Wicked-Breaking Flamberge - Baou", "Wicked-Breaking Flamberge - Baou"]
     exclusive: ["Guardian Baou"]
   - name: "Guardian Ceal"
+    id: 154
     why: "Guardian Ceal needs Shooting Star Bow - Ceal to be summoned, and can send it off to destroy a monster."
     cards: ["Guardian Ceal", "Shooting Star Bow - Ceal"]
     exclusive: ["Guardian Ceal"]
   - name: "Guardian Ceal (plus)"
+    id: 155
     why: "Two Guardian Ceals and two Shooting Star Bows."
     cards: ["Guardian Ceal", "Guardian Ceal", "Shooting Star Bow - Ceal", "Shooting Star Bow - Ceal"]
     exclusive: ["Guardian Ceal"]
   - name: "Guardian Elma"
+    id: 156
     why: "Guardian Elma needs Butterfly Dagger - Elma to be summoned, and equips it again from the Graveyard."
     cards: ["Guardian Elma", "Butterfly Dagger - Elma"]
     exclusive: ["Guardian Elma"]
   - name: "Guardian Elma (plus)"
+    id: 157
     why: "Two Guardian Elmas and two Butterfly Daggers."
     cards: ["Guardian Elma", "Guardian Elma", "Butterfly Dagger - Elma", "Butterfly Dagger - Elma"]
     exclusive: ["Guardian Elma"]
   - name: "Guardian Grarl"
+    id: 158
     why: "Guardian Grarl needs Gravity Axe - Grarl to be summoned, or comes out free when it's the only card in your hand."
     cards: ["Guardian Grarl", "Gravity Axe - Grarl"]
     exclusive: ["Guardian Grarl"]
   - name: "Guardian Grarl (plus)"
+    id: 159
     why: "Two Guardian Grarls and two Gravity Axes."
     cards: ["Guardian Grarl", "Guardian Grarl", "Gravity Axe - Grarl", "Gravity Axe - Grarl"]
     exclusive: ["Guardian Grarl"]
   - name: "Guardian Kay'est"
+    id: 160
     why: "Guardian Kay'est needs Rod of Silence - Kay'est to be summoned, is unaffected by Spells and can't be attacked."
     cards: ["Guardian Kay'est", "Rod of Silence - Kay'est"]
     exclusive: ["Guardian Kay'est"]
   - name: "Guardian Kay'est (plus)"
+    id: 161
     why: "Two Guardian Kay'ests and two Rods of Silence."
     cards: ["Guardian Kay'est", "Guardian Kay'est", "Rod of Silence - Kay'est", "Rod of Silence - Kay'est"]
     exclusive: ["Guardian Kay'est"]
   - name: "Guardian Tryce"
+    id: 162
     why: "Guardian Tryce needs Twin Swords of Flashing Light - Tryce to be summoned, and brings back its tribute when it falls."
     cards: ["Guardian Tryce", "Twin Swords of Flashing Light - Tryce"]
     exclusive: ["Guardian Tryce"]
   - name: "Guardian Tryce (plus)"
+    id: 163
     why: "Two Guardian Tryces and two Twin Swords."
     cards: ["Guardian Tryce", "Guardian Tryce", "Twin Swords of Flashing Light - Tryce", "Twin Swords of Flashing Light - Tryce"]
     exclusive: ["Guardian Tryce"]
   - name: "Hysteric Party"
+    id: 164
     why: "Hysteric Party brings every Harpie Lady back from the Graveyard; Harpie Queen and Cyber Harpie Lady count as Harpie Lady."
     cards: ["Hysteric Party", "Harpie Lady 1", "Harpie Queen", "Cyber Harpie Lady"]
     exclusive: ["Hysteric Party"]
   - name: "Harpie Lady Sisters"
+    id: 165
     why: "Harpie Lady, Elegant Egotist to bring out the Sisters, and Triangle Ecstasy Spark."
     cards: ["Harpie Lady", "Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
     exclusive: ["Elegant Egotist", "Harpie Lady Sisters", "Triangle Ecstasy Spark"]
   - name: "Huge Revolution"
+    id: 166
     why: "With People Running About, Oppressed People and United Resistance face-up, Huge Revolution wipes your opponent's hand and board."
     cards: ["Huge Revolution", "People Running About", "People Running About", "Oppressed People", "Oppressed People", "United Resistance", "United Resistance"]
     exclusive: ["Huge Revolution"]
   - name: "Instant Fusion"
+    id: 167
     why: "Instant Fusion pays 1000 LP to summon Flame Swordsman, or another Level 5 or lower Fusion, from the Extra Deck."
     cards: ["Instant Fusion", "Flame Swordsman"]
     exclusive: ["Flame Swordsman"]
   - name: "Instant Fusion (plus)"
+    id: 168
     why: "Instant Fusion for Thousand-Eyes Restrict straight from the Extra Deck."
     cards: ["Instant Fusion", "Thousand-Eyes Restrict"]
     exclusive: ["Thousand-Eyes Restrict"]
   - name: "King of the Skull Servants"
+    id: 169
     why: "King of the Skull Servants gains 1000 ATK for each Skull Servant in your Graveyard."
     cards: ["King of the Skull Servants", "Skull Servant", "Skull Servant", "Skull Servant"]
   - name: "King of the Skull Servants (plus)"
+    id: 170
     why: "Two Kings and three Skull Servants; a King banishes itself to bring the other back."
     cards: ["King of the Skull Servants", "King of the Skull Servants", "Skull Servant", "Skull Servant", "Skull Servant"]
   - name: "Kiryu"
+    id: 171
     why: "Kiryu equips to Dark Blade for +900 ATK/DEF."
     cards: ["Kiryu", "Dark Blade"]
   - name: "Kiryu (plus)"
+    id: 172
     why: "Kiryu with two Dark Blades to equip."
     cards: ["Kiryu", "Dark Blade", "Dark Blade"]
   - name: "Lava Battleguard"
+    id: 173
     why: "Lava Battleguard and Swamp Battleguard each gain 500 ATK for the other."
     cards: ["Lava Battleguard", "Swamp Battleguard"]
   - name: "Magic Formula with Dark Magician Girl"
+    id: 174
     why: "Magic Formula gives Dark Magician Girl +700 ATK and you 1000 LP when it's sent to the Graveyard."
     cards: ["Magic Formula", "Dark Magician Girl"]
     exclusive: ["Magic Formula"]
   - name: "Magic Formula"
+    id: 175
     why: "Magic Formula gives Dark Magician +700 ATK and you 1000 LP when it's sent to the Graveyard."
     cards: ["Magic Formula", "Dark Magician"]
     exclusive: ["Magic Formula"]
   - name: "Magicians Unite"
+    id: 176
     why: "Skilled Dark Magician and a second Spellcaster make Magicians Unite a 3000 ATK attack."
     cards: ["Magicians Unite", "Skilled Dark Magician"]
   - name: "Masked Beast Des Gardius"
+    id: 177
     why: "Tribute Grand Tiki Elder or Melchid for Des Gardius, which steals a monster with The Mask of Remnants when it leaves."
     cards: ["Masked Beast Des Gardius", "Grand Tiki Elder", "Melchid the Four-Face Beast", "Melchid the Four-Face Beast", "The Mask of Remnants"]
     exclusive: ["Masked Beast Des Gardius", "The Mask of Remnants"]
   - name: "Mazera DeVille"
+    id: 178
     why: "Tribute Warrior of Zera with Pandemonium out for Mazera DeVille, which makes your opponent discard three."
     cards: ["Mazera DeVille", "Warrior of Zera", "Pandemonium"]
     exclusive: ["Mazera DeVille"]
   - name: "Mazera DeVille (plus)"
+    id: 179
     why: "Mazera DeVille, with extra Warriors of Zera and Pandemoniums to make sure it comes out."
     cards: ["Mazera DeVille", "Warrior of Zera", "Warrior of Zera", "Pandemonium", "Pandemonium"]
     exclusive: ["Mazera DeVille"]
   - name: "Miracle Restoring with Buster Blader"
+    id: 180
     why: "Pitch-Black Power Stone gives Miracle Restoring the counters to revive Buster Blader."
     cards: ["Miracle Restoring", "Pitch-Black Power Stone", "Buster Blader"]
     exclusive: ["Miracle Restoring"]
   - name: "Miracle Restoring with Dark Magician"
+    id: 181
     why: "Pitch-Black Power Stone gives Miracle Restoring the counters to revive Dark Magician."
     cards: ["Miracle Restoring", "Pitch-Black Power Stone", "Dark Magician"]
     exclusive: ["Miracle Restoring"]
   - name: "Mirage Knight"
+    id: 182
     why: "Dark Magician and Flame Swordsman fuse into Dark Flare Knight, which brings out Mirage Knight when it falls."
     cards: ["Mirage Knight", "Dark Flare Knight", "Dark Magician", "Flame Swordsman", "Instant Fusion", "Polymerization"]
     exclusive: ["Mirage Knight", "Dark Flare Knight"]
   - name: "Ocean Dragon Lord - Neo-Daedalus"
+    id: 183
     why: "Umi lets Levia-Dragon tribute itself for Neo-Daedalus, which clears hands and field."
     cards: ["Ocean Dragon Lord - Neo-Daedalus", "Umi", "Umi"]
     exclusive: ["Ocean Dragon Lord - Neo-Daedalus"]
   - name: "Ocean Dragon Lord - Neo-Daedalus (plus)"
+    id: 184
     why: "Neo-Daedalus with Levia-Dragon - Daedalus and three Legendary Oceans."
     cards: ["Ocean Dragon Lord - Neo-Daedalus", "A Legendary Ocean", "A Legendary Ocean", "A Legendary Ocean", "Levia-Dragon - Daedalus"]
     exclusive: ["Ocean Dragon Lord - Neo-Daedalus"]
   - name: "Ojama Delta Hurricane!!"
+    id: 185
     why: "All three Ojamas, and the Spell that clears your opponent's field with them."
     cards: ["Ojama Green", "Ojama Black", "Ojama Yellow", "Ojama Delta Hurricane!!"]
     exclusive: ["Ojama Delta Hurricane!!"]
   - name: "Ojamagic"
+    id: 186
     why: "All three Ojamas, and Ojamagic to add another set from the Deck when it's sent to the Graveyard."
     cards: ["Ojama Green", "Ojama Black", "Ojama Yellow", "Ojamagic"]
     exclusive: ["Ojamagic"]
   - name: "Ojama Delta Hurricane!! (plus)"
+    id: 187
     why: "The three Ojamas, Ojamagic to refill them, Wall of Revealing Light to stall, and Delta Hurricane to clear the field."
     cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Ojama Delta Hurricane!!", "Wall of Revealing Light", "Ojamagic"]
     exclusive: ["Ojama Delta Hurricane!!", "Ojamagic"]
   - name: "Perfectly Ultimate Great Moth"
+    id: 188
     why: "Petit Moth equipped with Cocoon of Evolution grows into Great Moth and then Perfectly Ultimate Great Moth."
     cards: ["Perfectly Ultimate Great Moth", "Petit Moth", "Petit Moth", "Cocoon of Evolution", "Cocoon of Evolution", "Great Moth"]
     exclusive: ["Perfectly Ultimate Great Moth", "Great Moth"]
   - name: "Pitch-Dark Dragon"
+    id: 189
     why: "Pitch-Dark Dragon equips to Dark Blade for +400 ATK/DEF."
     cards: ["Pitch-Dark Dragon", "Dark Blade"]
   - name: "Pitch-Dark Dragon (plus)"
+    id: 190
     why: "Two Pitch-Dark Dragons and two Dark Blades."
     cards: ["Pitch-Dark Dragon", "Pitch-Dark Dragon", "Dark Blade", "Dark Blade"]
   - name: "Princess Curran"
+    id: 191
     why: "Trial of the Princesses turns Ebon Magician Curran into Princess Curran, who burns 600 per monster your opponent controls."
     cards: ["Princess Curran", "Trial of the Princesses", "Ebon Magician Curran", "Ebon Magician Curran"]
     exclusive: ["Princess Curran", "Trial of the Princesses"]
   - name: "Princess Pikeru"
+    id: 192
     why: "Trial of the Princesses turns White Magician Pikeru into Princess Pikeru, who gains 800 LP per monster you control."
     cards: ["Princess Pikeru", "Trial of the Princesses", "White Magician Pikeru", "White Magician Pikeru"]
     exclusive: ["Princess Pikeru", "Trial of the Princesses"]
   - name: "Pyramid of Light"
+    id: 193
     why: "Pyramid of Light summons Andro Sphinx and Sphinx Teleia, and Theinen when they fall together."
     cards: ["Andro Sphinx", "Pyramid of Light", "Sphinx Teleia", "Theinen the Great Sphinx"]
     exclusive: ["Andro Sphinx", "Pyramid of Light", "Sphinx Teleia", "Theinen the Great Sphinx"]
   - name: "Rainbow Dark Dragon"
+    id: 194
     why: "Dark Grepher, Armageddon Knight and Newdoria fill the Graveyard with DARKs to summon Rainbow Dark Dragon."
     cards: ["Rainbow Dark Dragon", "Dark Grepher", "Armageddon Knight", "Newdoria"]
   - name: "Rainbow Dark Dragon (plus)"
+    id: 195
     why: "Rainbow Dark Dragon, with Bowganian and Big Eye for more DARKs."
     cards: ["Rainbow Dark Dragon", "Dark Grepher", "Armageddon Knight", "Newdoria", "Bowganian", "Big Eye"]
   - name: "Red-Eyes Darkness Dragon"
+    id: 196
     why: "Tribute Red-Eyes Black Dragon for Red-Eyes Darkness Dragon, which grows with each Dragon in your Graveyard."
     cards: ["Red-Eyes Darkness Dragon", "Red-Eyes Black Dragon"]
     exclusive: ["Red-Eyes Darkness Dragon"]
   - name: "Red-Eyes Darkness Dragon (plus)"
+    id: 197
     why: "Red-Eyes Darkness Dragon, with Black Dragon's Chicks to bring out Red-Eyes."
     cards: ["Red-Eyes Darkness Dragon", "Red-Eyes Black Dragon", "Red-Eyes Black Dragon", "Black Dragon's Chick", "Black Dragon's Chick"]
     exclusive: ["Red-Eyes Darkness Dragon"]
   - name: "Revival Jam"
+    id: 198
     why: "Revival Jam comes back after each battle; Jam Defender makes it the target of every attack."
     cards: ["Jam Defender", "Revival Jam"]
   - name: "Revival Jam (plus)"
+    id: 199
     why: "Two Revival Jams and two Jam Defenders."
     cards: ["Jam Defender", "Jam Defender", "Revival Jam", "Revival Jam"]
   - name: "Ritual Foregone"
+    id: 200
     why: "Ritual Foregone summons Demise from your hand for 1000 LP: just long enough to wipe the field."
     cards: ["Ritual Foregone", "Demise, King of Armageddon"]
     exclusive: ["Demise, King of Armageddon"]
   - name: "Sealmaster Meisei"
+    id: 201
     why: "Sealmaster Meisei lets you activate the Talismans that shut off Spells or Traps."
     cards: ["Talisman of Trap Sealing", "Sealmaster Meisei", "Sealmaster Meisei", "Talisman of Spell Sealing"]
   - name: "Sorcerer of Dark Magic"
+    id: 202
     why: "Tribute two Spellcasters, such as Dark Magician and Dark Magician Girl, for Sorcerer of Dark Magic, which negates Traps."
     cards: ["Sorcerer of Dark Magic", "Dark Magician", "Dark Magician Girl"]
   - name: "Sorcerer of Dark Magic (plus)"
+    id: 203
     why: "Sorcerer of Dark Magic, with Dark Magic Curtain and Magician's Circle to bring out the Spellcasters it needs."
     cards: ["Sorcerer of Dark Magic", "Dark Magician", "Dark Magic Curtain", "Dark Magician Girl", "Magician's Circle"]
   - name: "Spiral Spear Strike with Swift Gaia"
+    id: 204
     why: "Spiral Spear Strike gives Swift Gaia piercing damage."
     cards: ["Spiral Spear Strike", "Swift Gaia the Fierce Knight"]
   - name: "Spiral Spear Strike"
+    id: 205
     why: "Spiral Spear Strike gives Gaia The Fierce Knight piercing damage."
     cards: ["Spiral Spear Strike", "Gaia The Fierce Knight"]
   - name: "Spiral Spear Strike (plus)"
+    id: 206
     why: "Two Swift Gaias and two Spiral Spear Strikes for piercing damage."
     cards: ["Spiral Spear Strike", "Spiral Spear Strike", "Swift Gaia the Fierce Knight", "Swift Gaia the Fierce Knight"]
   - name: "Spirit of the Pharaoh"
+    id: 207
     why: "Three Sarcophagi bring out Spirit of the Pharaoh, which revives low-Level Zombies."
     cards: ["Spirit of the Pharaoh", "The First Sarcophagus", "The First Sarcophagus", "The Second Sarcophagus", "The Third Sarcophagus"]
     exclusive: ["The First Sarcophagus", "The Second Sarcophagus", "The Third Sarcophagus", "Spirit of the Pharaoh"]
   - name: "Terrorking Archfiend"
+    id: 208
     why: "Archfiend Soldier lets you summon Terrorking Archfiend, which negates effects that target Archfiends."
     cards: ["Terrorking Archfiend", "Archfiend Soldier"]
   - name: "Terrorking Archfiend (plus)"
+    id: 209
     why: "Terrorking Archfiend with three more Archfiends, and Pandemonium so you don't pay their costs."
     cards: ["Terrorking Archfiend", "Pandemonium", "Pandemonium", "Desrook Archfiend", "Darkbishop Archfiend", "Skull Archfiend of Lightning"]
   - name: "The Agent of Creation - Venus"
+    id: 210
     why: "Venus pays 500 LP each to bring out Mystical Shine Balls: a field of tribute fodder."
     cards: ["The Agent of Creation - Venus", "Mystical Shine Ball", "Mystical Shine Ball", "Mystical Shine Ball"]
   - name: "The Creator Incarnate"
+    id: 211
     why: "Tribute The Creator Incarnate to summon The Creator from your hand."
     cards: ["The Creator Incarnate", "The Creator"]
   - name: "The League of Uniform Nomenclature"
+    id: 212
     why: "The League summons every other copy of a Level 2 Normal Monster from the Deck; Thousand Energy and Delta Attacker reward the swarm."
     cards: ["The League of Uniform Nomenclature", "The League of Uniform Nomenclature", "Atlantean Pikeman", "Atlantean Pikeman", "Atlantean Pikeman", "Thousand Energy", "Delta Attacker"]
   - name: "Thousand-Eyes Jellyfish"
+    id: 213
     why: "Tribute Ocean's Keeper for Thousand-Eyes Jellyfish, which keeps your opponent's hand revealed."
     cards: ["Thousand-Eyes Jellyfish", "Ocean's Keeper"]
     exclusive: ["Thousand-Eyes Jellyfish"]
   - name: "Thousand-Eyes Jellyfish (plus)"
+    id: 214
     why: "Ocean's Keepers search Thousand-Eyes Jellyfish and Cranium Fish when they fall, and tribute for them."
     cards: ["Thousand-Eyes Jellyfish", "Ocean's Keeper", "Ocean's Keeper", "Cranium Fish"]
     exclusive: ["Thousand-Eyes Jellyfish"]
   - name: "Thousand-Eyes Restrict"
+    id: 215
     why: "Relinquished and Thousand-Eyes Idol fuse into Thousand-Eyes Restrict, which shuts down monsters and steals one."
     cards: ["Thousand-Eyes Restrict", "Polymerization", "Thousand-Eyes Idol", "Thousand-Eyes Idol", "Relinquished", "Relinquished", "Black Illusion Ritual"]
   - name: "Thousand-Eyes Restrict (Hex-Sealed Fusion)"
+    id: 216
     why: "Thousand-Eyes Restrict, with The Dark - Hex-Sealed Fusion standing in for a material."
     cards: ["Thousand-Eyes Restrict", "The Dark - Hex-Sealed Fusion", "The Dark - Hex-Sealed Fusion", "Thousand-Eyes Idol", "Thousand-Eyes Idol", "Relinquished", "Black Illusion Ritual"]
   - name: "Thousand-Eyes Restrict (King of the Swamp)"
+    id: 217
     why: "Thousand-Eyes Restrict, with King of the Swamp standing in for Thousand-Eyes Idol."
     cards: ["Thousand-Eyes Restrict", "Polymerization", "King of the Swamp", "King of the Swamp", "Relinquished", "Relinquished", "Black Illusion Ritual"]
   - name: "Toon Cannon Soldier"
+    id: 218
     why: "Toon World and Toon Cannon Soldier, which tributes monsters for 500 damage each."
     cards: ["Toon Cannon Soldier", "Toon World"]
     exclusive: ["Toon Cannon Soldier"]
   - name: "Toon Dark Magician Girl"
+    id: 219
     why: "Toon World and Toon Dark Magician Girl, which attacks directly."
     cards: ["Toon Dark Magician Girl", "Toon World"]
     exclusive: ["Toon Dark Magician Girl"]
   - name: "Toon Mermaid"
+    id: 220
     why: "Toon World and Toon Mermaid, which attacks directly."
     cards: ["Toon Mermaid", "Toon World"]
     exclusive: ["Toon Mermaid"]
   - name: "Blue-Eyes Toon Dragon"
+    id: 221
     why: "Toon World and Blue-Eyes Toon Dragon, which attacks directly."
     cards: ["Toon World", "Blue-Eyes Toon Dragon"]
     exclusive: ["Blue-Eyes Toon Dragon"]
   - name: "Toon Gemini Elf"
+    id: 222
     why: "Toon World and Toon Gemini Elf, which strips a card from your opponent's hand each hit."
     cards: ["Toon World", "Toon Gemini Elf"]
     exclusive: ["Toon Gemini Elf"]
   - name: "Toon Goblin Attack Force"
+    id: 223
     why: "Toon World and Toon Goblin Attack Force, a 2300 ATK Level 4 that attacks directly."
     cards: ["Toon World", "Toon Goblin Attack Force"]
     exclusive: ["Toon Goblin Attack Force"]
   - name: "Toon World (plus)"
+    id: 224
     why: "Two Toon Worlds, Toon Summoned Skull and Gemini Elf, and Field Barrier to keep the Toon World up."
     cards: ["Toon World", "Toon World", "Field Barrier", "Toon Summoned Skull", "Gemini Elf"]
     exclusive: ["Toon Summoned Skull", "Gemini Elf"]
   - name: "Toon Summoned Skull"
+    id: 225
     why: "Toon World and Toon Summoned Skull, which attacks directly."
     cards: ["Toon World", "Toon Summoned Skull"]
     exclusive: ["Toon Summoned Skull"]
   - name: "Tornado Wall"
+    id: 226
     why: "While Umi is on the field, Tornado Wall stops all battle damage to you."
     cards: ["Tornado Wall", "Umi", "Umi"]
   - name: "Tornado Wall (plus)"
+    id: 227
     why: "Tornado Wall with two Legendary Oceans, which count as Umi."
     cards: ["Tornado Wall", "A Legendary Ocean", "A Legendary Ocean"]
   - name: "Tyranno Infinity"
+    id: 228
     why: "Dimensional Fissure banishes your Dinosaurs as they fall, and Tyranno Infinity gains 1000 ATK for each."
     cards: ["Tyranno Infinity", "Tyranno Infinity", "Dimensional Fissure", "Dimensional Fissure", "Black Stego", "Destroyersaurus", "Oxygeddon"]
   - name: "Vampire Genesis"
+    id: 229
     why: "Banish Vampire Lord to summon Vampire Genesis, which discards Zombies to revive weaker ones."
     cards: ["Vampire Genesis", "Vampire Lord"]
     exclusive: ["Vampire Genesis"]
   - name: "Vampire Genesis (plus)"
+    id: 230
     why: "Vampire Genesis, with Pyramid Turtle and Zombie Master to bring out Vampire Lord."
     cards: ["Vampire Genesis", "Vampire Lord", "Vampire Lord", "Pyramid Turtle", "Zombie Master"]
     exclusive: ["Vampire Genesis"]
   - name: "Vennominaga"
+    id: 231
     why: "Venom Swamp and the Venom monsters weaken your opponent's monsters; Rise of the Snake Deity brings out Vennominaga when Vennominon falls."
     cards: ["Vennominaga the Deity of Poisonous Snakes", "Rise of the Snake Deity", "Vennominon the King of Poisonous Snakes", "Venom Swamp", "Venom Serpent", "Venom Serpent", "Venom Snake"]
     exclusive: ["Vennominaga the Deity of Poisonous Snakes", "Vennominon the King of Poisonous Snakes", "Rise of the Snake Deity"]
   - name: "Venom Snakes"
+    id: 232
     why: "Venom Swamp and the Venom monsters put Venom Counters on your opponent's monsters until they fall."
     cards: ["Venom Boa", "Venom Swamp", "Venom Swamp", "Venom Serpent", "Venom Serpent", "Venom Snake"]
   - name: "Volcanic Doomfire"
+    id: 233
     why: "Blaze Accelerator becomes Tri-Blaze Accelerator, which brings out Volcanic Doomfire."
     cards: ["Volcanic Doomfire", "Tri-Blaze Accelerator", "Tri-Blaze Accelerator", "Blaze Accelerator", "Blaze Accelerator"]
   - name: "VW-Tiger Catapult"
+    id: 234
     why: "V-Tiger Jet and W-Wing Catapult form VW-Tiger Catapult, which changes monsters' positions."
     cards: ["V-Tiger Jet", "W-Wing Catapult", "VW-Tiger Catapult"]
   - name: "Water Dragon"
+    id: 235
     why: "Hydrogeddon and Oxygeddon fuel Bonding - H2O, which summons Water Dragon."
     cards: ["Water Dragon", "Bonding - H2O", "Hydrogeddon", "Hydrogeddon", "Hydrogeddon", "Oxygeddon", "Oxygeddon"]
   - name: "X-Head Cannon"
+    id: 236
     why: "X-Head Cannon and Y-Dragon Head form XY-Dragon Cannon, which destroys face-up Spells and Traps."
     cards: ["X-Head Cannon", "Y-Dragon Head", "XY-Dragon Cannon"]
   - name: "XYZ-Full Suite"
+    id: 237
     why: "X, Y and Z, every pair they form, and XYZ-Dragon Cannon, which destroys any card."
     cards: ["X-Head Cannon", "XYZ-Dragon Cannon", "Y-Dragon Head", "Z-Metal Tank", "XZ-Tank Cannon", "XY-Dragon Cannon", "YZ-Tank Dragon"]
   - name: "XZ-Tank Cannon"
+    id: 238
     why: "X-Head Cannon and Z-Metal Tank form XZ-Tank Cannon, which destroys face-down Spells and Traps."
     cards: ["X-Head Cannon", "Z-Metal Tank", "XZ-Tank Cannon"]
   - name: "Yubel"
+    id: 239
     why: "Yubel reflects damage when attacked; when it falls it becomes Terror Incarnate, then The Ultimate Nightmare."
     cards: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
     exclusive: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
   - name: "Yubel (plus)"
+    id: 240
     why: "Yubel's three forms, Mystic Tomatoes to tribute each turn, and Horn of Heaven."
     cards: ["Yubel", "Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare", "Horn of Heaven", "Mystic Tomato", "Mystic Tomato"]
     exclusive: ["Yubel", "Yubel - Terror Incarnate", "Yubel - The Ultimate Nightmare"]
   - name: "YZ-Tank Dragon"
+    id: 241
     why: "Y-Dragon Head and Z-Metal Tank form YZ-Tank Dragon, which destroys face-down monsters."
     cards: ["Y-Dragon Head", "Z-Metal Tank", "YZ-Tank Dragon"]
   - name: "Zeradias, Herald of Heaven"
+    id: 242
     why: "Discard Zeradias to add The Sanctuary in the Sky, which keeps Fairies from taking battle damage."
     cards: ["Zeradias, Herald of Heaven", "The Sanctuary in the Sky"]
   - name: "Zeradias, Herald of Heaven (plus)"
+    id: 243
     why: "Two Zeradias and two Sanctuaries in the Sky."
     cards: ["Zeradias, Herald of Heaven", "Zeradias, Herald of Heaven", "The Sanctuary in the Sky", "The Sanctuary in the Sky"]
 
   # ---- Proposed by Claude (YGO-64), for Theo's review ----------------------------------------
 
   - name: "Elemental HERO Flame Wingman"
+    id: 244
     why: "Avian and Burstinatrix fuse into Flame Wingman, which burns for the ATK of what it destroys."
     cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Flame Wingman"]
   - name: "Elemental HERO Shining Flare Wingman"
+    id: 245
     why: "Flame Wingman, then fuse it with Sparkman into Shining Flare Wingman, which grows with each HERO in the Graveyard."
     cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Flame Wingman", "Elemental HERO Shining Flare Wingman"]
   - name: "Elemental HERO Thunder Giant"
+    id: 246
     why: "Sparkman and Clayman fuse into Thunder Giant, which destroys a weaker monster each turn."
     cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Thunder Giant"]
   - name: "Miracle Fusion"
+    id: 247
     why: "Miracle Fusion fuses HEROes from the field or Graveyard; Reflector Ray burns when one is destroyed."
     cards: ["Miracle Fusion", "Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Flame Wingman", "Elemental HERO Phoenix Enforcer", "Change of Hero - Reflector Ray"]
     exclusive: ["Miracle Fusion", "Change of Hero - Reflector Ray"]
   - name: "Neo Bubbleman"
+    id: 248
     why: "Metamorphosis turns Bubbleman into Neo Bubbleman, which destroys whatever it battles."
     cards: ["Elemental HERO Bubbleman", "Metamorphosis", "Elemental HERO Neo Bubbleman"]
     exclusive: ["Elemental HERO Neo Bubbleman"]
   - name: "H-E-R-O"
+    id: 249
     why: "Play H, E, R and O, then Hero Flash!! summons an Elemental HERO and lets your HEROes attack directly."
     cards: ["Hero Flash!!", "H - Heated Heart", "E - Emergency Call", "R - Righteous Justice", "O - Oversoul", "Elemental HERO Sparkman"]
     exclusive: ["Hero Flash!!"]
   - name: "Evil HERO Dark Fusion"
+    id: 250
     why: "Dark Fusion or Dark Calling fuses Sparkman and Clayman into Evil HERO Lightning Golem."
     cards: ["Elemental HERO Sparkman", "Elemental HERO Clayman", "Dark Fusion", "Dark Calling", "Evil HERO Lightning Golem"]
     exclusive: ["Dark Calling"]
   - name: "NEX"
+    id: 251
     why: "NEX turns a Neo-Spacian into its stronger form: Aqua into Marine Dolphin, Glow Moss into Twinkle Moss."
     cards: ["NEX", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Marine Dolphin", "Neo-Spacian Glow Moss", "Neo-Spacian Twinkle Moss"]
     exclusive: ["NEX"]
   - name: "Chrysalis Mole"
+    id: 252
     why: "With Neo Space out, tribute Chrysalis Mole for Grand Mole, which bounces what it battles."
     cards: ["Neo Space", "Chrysalis Mole", "Neo-Spacian Grand Mole"]
     exclusive: ["Chrysalis Mole"]
   - name: "Chrysalis Chicky"
+    id: 253
     why: "With Neo Space out, tribute Chrysalis Chicky for Air Hummingbird."
     cards: ["Neo Space", "Chrysalis Chicky", "Neo-Spacian Air Hummingbird"]
     exclusive: ["Chrysalis Chicky"]
   - name: "Chrysalis Dolphin"
+    id: 254
     why: "With Neo Space out, tribute Chrysalis Dolphin for Aqua Dolphin."
     cards: ["Neo Space", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
     exclusive: ["Chrysalis Dolphin"]
   - name: "Chrysalis Larva"
+    id: 255
     why: "With Neo Space out, tribute Chrysalis Larva for Flare Scarab."
     cards: ["Neo Space", "Chrysalis Larva", "Neo-Spacian Flare Scarab"]
     exclusive: ["Chrysalis Larva"]
   - name: "Chrysalis Pantail"
+    id: 256
     why: "With Neo Space out, tribute Chrysalis Pantail for Dark Panther."
     cards: ["Neo Space", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
     exclusive: ["Chrysalis Pantail"]
   - name: "Chrysalis Pinny"
+    id: 257
     why: "With Neo Space out, tribute Chrysalis Pinny for Glow Moss."
     cards: ["Neo Space", "Chrysalis Pinny", "Neo-Spacian Glow Moss"]
     exclusive: ["Chrysalis Pinny"]
   - name: "Cocoon Party"
+    id: 258
     why: "Cocoon Party brings out a Chrysalis for each Neo-Spacian in the Graveyard."
     cards: ["Cocoon Party", "Chrysalis Dolphin", "Chrysalis Mole", "Neo-Spacian Aqua Dolphin", "Neo-Spacian Grand Mole"]
     exclusive: ["Cocoon Party"]
   - name: "Cocoon Rebirth"
+    id: 259
     why: "Cocoon Rebirth tributes Chrysalis Dolphin to bring Aqua Dolphin back from the Graveyard."
     cards: ["Cocoon Rebirth", "Chrysalis Dolphin", "Neo-Spacian Aqua Dolphin"]
     exclusive: ["Cocoon Rebirth"]
   - name: "Cocoon Veil"
+    id: 260
     why: "Cocoon Veil tributes Chrysalis Pantail for Dark Panther and stops effect damage that turn."
     cards: ["Cocoon Veil", "Chrysalis Pantail", "Neo-Spacian Dark Panther"]
     exclusive: ["Cocoon Veil"]
   - name: "Contact"
+    id: 261
     why: "Contact sends your Chrysalises to the Graveyard and summons the Neo-Spacians they name."
     cards: ["Contact", "Chrysalis Mole", "Chrysalis Pinny", "Neo-Spacian Grand Mole", "Neo-Spacian Glow Moss"]
     exclusive: ["Contact"]
   - name: "Super Vehicroid Jumbo Drill"
+    id: 262
     why: "Vehicroid Connection Zone fuses Steamroid, Drillroid and Submarineroid into Jumbo Drill, which pierces."
     cards: ["Steamroid", "Drillroid", "Submarineroid", "Vehicroid Connection Zone", "Super Vehicroid Jumbo Drill"]
     exclusive: ["Vehicroid Connection Zone"]
   - name: "Ojama King"
+    id: 263
     why: "The three Ojamas fuse into Ojama King, and Ojamuscle powers it up."
     cards: ["Ojama Green", "Ojama Yellow", "Ojama Black", "Polymerization", "Ojamuscle", "Ojama King"]
     exclusive: ["Ojamuscle"]
   - name: "Metalzoa"
+    id: 264
     why: "Metalmorph on Zoa turns it into Metalzoa."
     cards: ["Zoa", "Metalmorph", "Metalzoa"]
     exclusive: ["Metalzoa"]
   - name: "Larvae Moth"
+    id: 265
     why: "Petit Moth with Cocoon of Evolution grows into Larvae Moth."
     cards: ["Petit Moth", "Cocoon of Evolution", "Larvae Moth"]
     exclusive: ["Larvae Moth"]
   - name: "Elemental HERO Darkbright"
+    id: 266
     why: "Sparkman and Necroshade fuse into Darkbright, which pierces and destroys a monster when it falls."
     cards: ["Elemental HERO Sparkman", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Darkbright"]
   - name: "Elemental HERO Electrum"
+    id: 267
     why: "Avian, Burstinatrix, Clayman and Bubbleman fuse into Electrum, which recycles your banished cards."
     cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Clayman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Electrum"]
   - name: "Elemental HERO Mariner"
+    id: 268
     why: "Bubbleman and Avian fuse into Mariner, which attacks directly while you have a face-down Spell or Trap."
     cards: ["Elemental HERO Bubbleman", "Elemental HERO Avian", "Polymerization", "Elemental HERO Mariner"]
   - name: "Elemental HERO Mudballman"
+    id: 269
     why: "Bubbleman and Clayman fuse into Mudballman, a 3000 DEF wall."
     cards: ["Elemental HERO Bubbleman", "Elemental HERO Clayman", "Polymerization", "Elemental HERO Mudballman"]
   - name: "Elemental HERO Necroid Shaman"
+    id: 270
     why: "Wildheart and Necroshade fuse into Necroid Shaman, which destroys a monster and steals one from the Graveyard."
     cards: ["Elemental HERO Wildheart", "Elemental HERO Necroshade", "Polymerization", "Elemental HERO Necroid Shaman"]
   - name: "Elemental HERO Plasma Vice"
+    id: 271
     why: "Sparkman and Bladedge fuse into Plasma Vice, which pierces and discards for removal."
     cards: ["Elemental HERO Sparkman", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Plasma Vice"]
   - name: "Elemental HERO Rampart Blaster"
+    id: 272
     why: "Clayman and Burstinatrix fuse into Rampart Blaster, which attacks directly from Defense Position."
     cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Polymerization", "Elemental HERO Rampart Blaster"]
   - name: "Elemental HERO Shining Phoenix Enforcer"
+    id: 273
     why: "Fuse Avian and Burstinatrix into Phoenix Enforcer, then add Sparkman for Shining Phoenix Enforcer."
     cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Elemental HERO Sparkman", "Polymerization", "Polymerization", "Elemental HERO Phoenix Enforcer", "Elemental HERO Shining Phoenix Enforcer"]
   - name: "Elemental HERO Steam Healer"
+    id: 274
     why: "Burstinatrix and Bubbleman fuse into Steam Healer, which gains LP for what it destroys."
     cards: ["Elemental HERO Burstinatrix", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Steam Healer"]
   - name: "Elemental HERO Tempest"
+    id: 275
     why: "Avian, Sparkman and Bubbleman fuse into Tempest, which sends cards to protect your monsters."
     cards: ["Elemental HERO Avian", "Elemental HERO Sparkman", "Elemental HERO Bubbleman", "Polymerization", "Elemental HERO Tempest"]
   - name: "Elemental HERO Wildedge"
+    id: 276
     why: "Wildheart and Bladedge fuse into Wildedge, which attacks every monster your opponent controls."
     cards: ["Elemental HERO Wildheart", "Elemental HERO Bladedge", "Polymerization", "Elemental HERO Wildedge"]
   - name: "Elemental HERO Wild Wingman"
+    id: 277
     why: "Wildheart and Avian fuse into Wild Wingman, which discards to destroy Spells and Traps."
     cards: ["Elemental HERO Wildheart", "Elemental HERO Avian", "Polymerization", "Elemental HERO Wild Wingman"]
   - name: "Evil HERO Infernal Sniper"
+    id: 278
     why: "Dark Fusion turns Clayman and Burstinatrix into Infernal Sniper, which burns 1000 each turn from Defense Position."
     cards: ["Elemental HERO Clayman", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Infernal Sniper"]
   - name: "Evil HERO Inferno Wing"
+    id: 279
     why: "Dark Fusion turns Avian and Burstinatrix into Inferno Wing, which pierces and burns."
     cards: ["Elemental HERO Avian", "Elemental HERO Burstinatrix", "Dark Fusion", "Evil HERO Inferno Wing"]
   - name: "Evil HERO Wild Cyclone"
+    id: 280
     why: "Dark Fusion turns Avian and Wildheart into Wild Cyclone, which stops Spells and Traps while it attacks."
     cards: ["Elemental HERO Avian", "Elemental HERO Wildheart", "Dark Fusion", "Evil HERO Wild Cyclone"]
   - name: "Evil HERO Malicious Fiend"
+    id: 281
     why: "Dark Fusion turns Malicious Edge and Summoned Skull into Malicious Fiend, which forces your opponent's monsters to attack it."
     cards: ["Evil HERO Malicious Edge", "Summoned Skull", "Dark Fusion", "Evil HERO Malicious Fiend"]
   - name: "Evil HERO Dark Gaia"
+    id: 282
     why: "Dark Fusion turns Summoned Skull and Gigantes into Dark Gaia, which takes their combined ATK."
     cards: ["Summoned Skull", "Gigantes", "Dark Fusion", "Evil HERO Dark Gaia"]
   - name: "Rainbow Neos"
+    id: 283
     why: "Neos fuses with Rainbow Dark Dragon into Rainbow Neos, which clears monsters, Spells and Traps, or the Graveyard."
     cards: ["Elemental HERO Neos", "Rainbow Dark Dragon", "Polymerization", "Rainbow Neos"]
   - name: "Cyber Twin Dragon"
+    id: 284
     why: "Two Cyber Dragons fuse into Cyber Twin Dragon, which attacks twice."
     cards: ["Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber Twin Dragon"]
   - name: "Cyber End Dragon"
+    id: 285
     why: "Three Cyber Dragons fuse into Cyber End Dragon, which pierces for 4000."
     cards: ["Cyber Dragon", "Cyber Dragon", "Proto-Cyber Dragon", "Polymerization", "Cyber End Dragon"]
   - name: "Cyber Blader"
+    id: 286
     why: "Etoile Cyber and Blade Skater fuse into Cyber Blader, which grows stronger the more monsters your opponent has."
     cards: ["Etoile Cyber", "Blade Skater", "Polymerization", "Cyber Blader"]
   - name: "Cyber Ogre 2"
+    id: 287
     why: "Two Cyber Ogres fuse into Cyber Ogre 2, which gains half the ATK of what it attacks."
     cards: ["Cyber Ogre", "Cyber Ogre", "Polymerization", "Cyber Ogre 2"]
   - name: "D.3.S. Frog"
+    id: 288
     why: "Three Des Frogs fuse into D.3.S. Frog."
     cards: ["Des Frog", "Des Frog", "Des Frog", "Polymerization", "D.3.S. Frog"]
   - name: "Dark Balter the Terrible"
+    id: 289
     why: "Possessed Dark Soul and Frontier Wiseman fuse into Dark Balter, which negates Normal Spells."
     cards: ["Possessed Dark Soul", "Frontier Wiseman", "Polymerization", "Dark Balter the Terrible"]
   - name: "Dark Blade the Dragon Knight"
+    id: 290
     why: "Dark Blade and Pitch-Dark Dragon fuse into the Dragon Knight, which banishes monsters from the Graveyard."
     cards: ["Dark Blade", "Pitch-Dark Dragon", "Polymerization", "Dark Blade the Dragon Knight"]
   - name: "Dark Paladin"
+    id: 291
     why: "Dark Magician and Buster Blader fuse into Dark Paladin, which negates Spells and grows with Dragons."
     cards: ["Dark Magician", "Buster Blader", "Polymerization", "Dark Paladin"]
   - name: "Gaia the Dragon Champion"
+    id: 292
     why: "Gaia The Fierce Knight and Curse of Dragon fuse into Gaia the Dragon Champion."
     cards: ["Gaia The Fierce Knight", "Curse of Dragon", "Polymerization", "Gaia the Dragon Champion"]
   - name: "Gatling Dragon"
+    id: 293
     why: "Barrel Dragon and Blowback Dragon fuse into Gatling Dragon, which flips three coins to destroy monsters."
     cards: ["Barrel Dragon", "Blowback Dragon", "Polymerization", "Gatling Dragon"]
   - name: "King Dragun"
+    id: 294
     why: "Lord of D. and Divine Dragon Ragnarok fuse into King Dragun, which protects Dragons and brings them out."
     cards: ["Lord of D.", "Divine Dragon Ragnarok", "Polymerization", "King Dragun"]
   - name: "Master of Oz"
+    id: 295
     why: "Big Koala and Des Kangaroo fuse into Master of Oz, a 4200 ATK beater."
     cards: ["Big Koala", "Des Kangaroo", "Polymerization", "Master of Oz"]
   - name: "Mokey Mokey King"
+    id: 296
     why: "Three Mokey Mokeys fuse into Mokey Mokey King, which brings them back when it leaves."
     cards: ["Mokey Mokey", "Mokey Mokey", "Mokey Mokey", "Polymerization", "Mokey Mokey King"]
   - name: "Ojama Knight"
+    id: 297
     why: "Ojama Green and Ojama Yellow fuse into Ojama Knight, which blocks two of your opponent's Monster Zones."
     cards: ["Ojama Green", "Ojama Yellow", "Polymerization", "Ojama Knight"]
   - name: "Reaper on the Nightmare"
+    id: 298
     why: "Spirit Reaper and Nightmare Horse fuse into Reaper on the Nightmare, which attacks directly and strips the hand."
     cards: ["Spirit Reaper", "Nightmare Horse", "Polymerization", "Reaper on the Nightmare"]
   - name: "Ryu Senshi"
+    id: 299
     why: "Warrior Dai Grepher and Spirit Ryu fuse into Ryu Senshi, which negates Traps and Spells."
     cards: ["Warrior Dai Grepher", "Spirit Ryu", "Polymerization", "Ryu Senshi"]
   - name: "Steam Gyroid"
+    id: 300
     why: "Gyroid and Steamroid fuse into Steam Gyroid."
     cards: ["Gyroid", "Steamroid", "Polymerization", "Steam Gyroid"]
   - name: "Superalloy Beast Raptinus"
+    id: 301
     why: "Neos Alius and Blazewing Butterfly fuse into Raptinus, which turns on every Gemini's effect."
     cards: ["Elemental HERO Neos Alius", "Blazewing Butterfly", "Polymerization", "Superalloy Beast Raptinus"]
   - name: "Super Vehicroid - Stealth Union"
+    id: 302
     why: "Vehicroid Connection Zone fuses four Roids into Stealth Union, which equips your opponent's monsters."
     cards: ["Truckroid", "Expressroid", "Drillroid", "Stealthroid", "Vehicroid Connection Zone", "Super Vehicroid - Stealth Union"]
   - name: "The Last Warrior from Another Planet"
+    id: 303
     why: "Zombyra the Dark and Maryokutai fuse into The Last Warrior, which stops both players from summoning."
     cards: ["Zombyra the Dark", "Maryokutai", "Polymerization", "The Last Warrior from Another Planet"]
   - name: "Twin-Headed Thunder Dragon"
+    id: 304
     why: "Two Thunder Dragons fuse into Twin-Headed Thunder Dragon."
     cards: ["Thunder Dragon", "Thunder Dragon", "Polymerization", "Twin-Headed Thunder Dragon"]
   - name: "UFOroid Fighter"
+    id: 305
     why: "UFOroid and a Warrior fuse into UFOroid Fighter, with their combined ATK."
     cards: ["UFOroid", "Celtic Guardian", "Polymerization", "UFOroid Fighter"]
   - name: "Gladiator Beast Gaiodiaz"
+    id: 306
     why: "Return Spartacus and Hoplomus to the Deck to summon Gaiodiaz, which burns for what it destroys."
     cards: ["Gladiator Beast Spartacus", "Gladiator Beast Hoplomus", "Gladiator Beast Gaiodiaz"]
   - name: "Gladiator Beast Heraklinos"
+    id: 307
     why: "Return Laquari and two more Gladiator Beasts to the Deck for Heraklinos, which discards to negate Spells and Traps."
     cards: ["Gladiator Beast Laquari", "Gladiator Beast Bestiari", "Gladiator Beast Darius", "Gladiator Beast Heraklinos"]
   - name: "Dragon Master Knight"
+    id: 308
     why: "Black Luster Soldier and Blue-Eyes Ultimate Dragon fuse into Dragon Master Knight, a 5000 ATK finisher."
     cards: ["Black Luster Soldier", "Black Luster Ritual", "Polymerization", "Dragon Master Knight"]
     lockedUntil:
       bundles: ["Blue-Eyes Ultimate Dragon", "Blue-Eyes Ultimate Dragon (Dragon's Mirror)"]
   - name: "Five-Headed Dragon"
+    id: 309
     why: "Five Dragons fuse into Five-Headed Dragon, which only LIGHT monsters can destroy in battle; Masked Dragons bring out Dragons."
     cards: ["Five-Headed Dragon", "Polymerization", "Masked Dragon", "Masked Dragon"]
     lockedUntil:
@@ -1281,109 +1593,133 @@ bundles:
   # ---- Added in the bundle workshop ---------------------------------------------------------
 
   - name: "Bad Reaction to Simochi"
+    id: 310
     why: "Bad Reaction to Simochi turns your opponent's life gain into damage; Gift Card gives them 3000."
     cards: ["Bad Reaction to Simochi", "Gift Card", "Gift Card"]
   - name: "Bad Reaction to Simochi (plus)"
+    id: 311
     why: "Two Bad Reactions to Simochi, Gift Card, and The Paths of Destiny for a coin-flip 2000."
     cards: ["Bad Reaction to Simochi", "Bad Reaction to Simochi", "Gift Card", "The Paths of Destiny", "The Paths of Destiny"]
   - name: "Coin Toss"
+    id: 312
     starter: true
     strategy: "Gimmick"
     why: "Coin-flip cards: Gatling Dragon, Blowback Dragon and Sasuke Samurai #4 destroy monsters on a call, and Second Coin Toss gives you a reflip. Look for more coin-flip cards and Time Wizard luck."
     cards: ["Second Coin Toss", "Blowback Dragon", "Sasuke Samurai #4", "Fairy Box", "Gatling Dragon", "Time Wizard"]
   - name: "Crystal Beasts"
+    id: 313
     starter: true
     strategy: "Archetype"
     why: "Crystal Beasts stay on as Spells when destroyed, and Rainbow Ruins rewards having them there. Look for more Crystal Beasts."
     cards: ["Crystal Beast Sapphire Pegasus", "Crystal Beast Topaz Tiger", "Crystal Beast Amber Mammoth", "Crystal Beast Ruby Carbuncle", "Ancient City - Rainbow Ruins"]
   - name: "Cyber Dragon"
+    id: 314
     starter: true
     strategy: "Archetype"
     why: "Cyber Dragon summons itself when your opponent has a monster, and fuses into Cyber Twin Dragon or Chimeratech Overdragon. Look for Machines and Cyber Dragon support."
     cards: ["Cyber Dragon", "Proto-Cyber Dragon", "Cyber Twin Dragon", "Overload Fusion", "Limiter Removal", "Chimeratech Overdragon", "Polymerization"]
   - name: "Cyber-Stein"
+    id: 315
     why: "Cyber-Stein pays 5000 LP to summon Blue-Eyes Ultimate Dragon straight from the Extra Deck."
     cards: ["Cyber-Stein", "Blue-Eyes Ultimate Dragon"]
   - name: "Dark Armed Dragon"
+    id: 316
     starter: true
     strategy: "Attribute support"
     why: "Armageddon Knight, Dark Grepher and Necro Gardna fill the Graveyard with DARKs until exactly three are there to summon Dark Armed Dragon. Look for more DARK monsters."
     cards: ["Dark Armed Dragon", "Dark Grepher", "Armageddon Knight", "Necro Gardna", "Phantom of Chaos"]
   - name: "Dinosaurs"
+    id: 317
     starter: true
     strategy: "Type support"
     why: "Big Dinosaurs: Ultimate Tyranno attacks every monster, Super Conductor Tyranno burns, and Dark Driceratops pierces. Look for tribute fodder and more Dinosaurs."
     cards: ["Super Conductor Tyranno", "Destroyersaurus", "Black Stego", "Dark Driceratops", "Ultimate Tyranno"]
   - name: "Earth Chant"
+    id: 318
     why: "Earth Chant summons any EARTH Ritual Monster; here, Black Luster Soldier."
     cards: ["Earth Chant", "Black Luster Soldier"]
   - name: "Dragons"
+    id: 319
     starter: true
     strategy: "Type support"
     why: "Masked Dragon and Dragon's Mirror fuel Five-Headed Dragon; Luster Dragon, Exploder Dragon and Cave Dragon fill the board. Look for more Dragons."
     cards: ["Five-Headed Dragon", "Dragon's Mirror", "Masked Dragon", "Luster Dragon", "Exploder Dragon", "Cave Dragon"]
   - name: "Face-Down Flips"
+    id: 320
     starter: true
     strategy: "Flip"
     why: "Guardian Sphinx, Golem Sentry and Swarm of Scarabs flip face-down and back for bounce and removal; Stumbling keeps your opponent's monsters in Defense. Look for flip effects and Rocks."
     cards: ["Stumbling", "Stumbling", "Guardian Sphinx", "Golem Sentry", "Swarm of Scarabs"]
   - name: "Beasts"
+    id: 321
     starter: true
     strategy: "Type support"
     why: "Green Baboon comes out when a Beast falls, Berserk Gorilla hits hard, and Foolish Burial and Card Trooper fill the Graveyard. Look for more Beasts."
     cards: ["Green Baboon, Defender of the Forest", "Foolish Burial", "Berserk Gorilla", "Wild Nature's Release", "Card Trooper"]
   - name: "Horus Level-Up"
+    id: 322
     starter: true
     strategy: "Archetype"
     why: "Horus LV4 levels up to LV6 and then LV8, which negates your opponent's Spells. Look for ways to keep it alive and Level Up!"
     cards: ["Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV4", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
     exclusive: ["Horus the Black Flame Dragon LV6", "Horus the Black Flame Dragon LV8"]
   - name: "Magical Scientist"
+    id: 323
     why: "Magical Scientist pays 1000 LP to summon Thousand-Eyes Restrict straight from the Extra Deck."
     cards: ["Magical Scientist", "Thousand-Eyes Restrict"]
     exclusive: ["Thousand-Eyes Restrict"]
   - name: "Phantom of Chaos"
+    id: 324
     why: "Armageddon Knight sends Sky Scourge Norleras to the Graveyard, and Phantom of Chaos copies its wipe."
     cards: ["Phantom of Chaos", "Sky Scourge Norleras", "Armageddon Knight"]
   - name: "Reckless Greed"
+    id: 325
     why: "Two Reckless Greeds: draw two now, skip your next two Draw Phases."
     cards: ["Reckless Greed", "Reckless Greed"]
   - name: "Reckless Greed (plus)"
+    id: 326
     why: "Three Reckless Greeds: chain them to draw six at once."
     cards: ["Reckless Greed", "Reckless Greed", "Reckless Greed"]
   - name: "Red-Eyes and Armed Dragon"
+    id: 327
     starter: true
     strategy: "Named support"
     why: "Black Dragon's Chick brings out Red-Eyes Black Dragon, and the Armed Dragons level up from LV3 to LV7. Look for more Dragons."
     cards: ["Red-Eyes Black Dragon", "Black Dragon's Chick", "Armed Dragon LV3", "Armed Dragon LV5", "Armed Dragon LV7"]
     exclusive: ["Armed Dragon LV7"]
   - name: "Reverse Burn"
+    id: 328
     starter: true
     strategy: "Burn"
     why: "Turn your opponent's life gain into damage with Bad Reaction to Simochi or Darklord Nurse Reficule, then hand them Gift Card. Look for more cards that make your opponent gain LP."
     cards: ["Bad Reaction to Simochi", "Bad Reaction to Simochi", "Darklord Nurse Reficule", "Gift Card", "The Paths of Destiny"]
   - name: "Skill Drain Beatdown"
+    id: 329
     starter: true
     strategy: "Beatdown"
     why: "Skill Drain switches off the drawbacks of big Level 4s like Goblin Attack Force, Lei Lei and Chainsaw Insect. Look for more strong monsters with drawbacks."
     cards: ["Skill Drain", "Skill Drain", "Goblin Attack Force", "Indomitable Fighter Lei Lei", "Chainsaw Insect"]
   - name: "Sphinx Rocks"
+    id: 330
     starter: true
     strategy: "Flip"
     why: "Tribute a Sphinx for Exxod, which burns 1000 each time an EARTH monster is Flip Summoned; Guardian Sphinx and Golem Sentry flip for bounces, and Ordeal of a Traveler sends attackers back. Look for flip effects and Rocks."
     cards: ["Exxod, Master of The Guard", "Guardian Sphinx", "Criosphinx", "Golem Sentry", "Ordeal of a Traveler"]
     exclusive: ["Exxod, Master of The Guard"]
   - name: "Tribute Fodder"
+    id: 331
     starter: true
     strategy: "Other"
     why: "Monsters that keep coming back: Treeborn Frog, Marshmallon and three Giant Germs. Pair it with big monsters that need tributes."
     cards: ["Treeborn Frog", "Marshmallon", "Giant Germ", "Giant Germ", "Giant Germ"]
   - name: "Uria and Trap Monsters"
+    id: 332
     starter: true
     strategy: "Gimmick"
     why: "Trap monsters like Zoma the Spirit and Embodiment of Apophis go to the Graveyard to power Uria. Look for more Continuous Traps."
     cards: ["Uria, Lord of Searing Flames", "Zoma the Spirit", "Zoma the Spirit", "Metal Reflect Slime", "Embodiment of Apophis"]
   - name: "XYZ Unions"
+    id: 333
     starter: true
     strategy: "Archetype"
     why: "X, Y and Z combine into XY-Dragon Cannon, XZ-Tank Cannon and more; Frontline Base summons them and Limiter Removal doubles them. Look for Machines and the rest of the XYZ cards."
@@ -1392,9 +1728,50 @@ bundles:
   # ---- Added in the bundle workshop ---------------------------------------------------------
 
   - name: "Fusion Guard"
+    id: 334
     why: "Fusion Guard negates an effect that would damage you by sending a Fusion Monster from your Extra Deck; Amphibious Bugroth gives it one."
     cards: ["Fusion Guard", "Amphibious Bugroth"]
     exclusive: ["Amphibious Bugroth", "Fusion Guard"]
   - name: "Gatling Dragon (Hex-Sealed Fusion)"
+    id: 335
     why: "Blowback Dragon and The Dark - Hex-Sealed Fusion, which stands in for Barrel Dragon, to make Gatling Dragon."
     cards: ["Gatling Dragon", "Blowback Dragon", "The Dark - Hex-Sealed Fusion"]
+
+  # ---- Added in the bundle workshop ---------------------------------------------------------
+
+  - name: "Budget Trap Suite"
+    id: 340
+    starter: true
+    strategy: "Control"
+    why: "Lower tier trap suite."
+    cards: ["Divine Wrath", "Trap Hole", "Dark Bribe", "Shadow Spell", "Threatening Roar"]
+  - name: "Equip Mataza"
+    id: 341
+    starter: true
+    strategy: "Other"
+    why: "Mataza and a suite of equip spell cards."
+    cards: ["Mataza the Zapper", "Mataza the Zapper", "Axe of Despair", "Big Bang Shot", "Fusion Sword Murasame Blade"]
+  - name: "Flip Burn"
+    id: 338
+    starter: true
+    strategy: "Burn"
+    why: "Flip monster effects that can chunk opponent."
+    cards: ["Princess of Tsurugi", "Des Koala", "Stealth Bird", "Dice Jar", "Ceasefire"]
+  - name: "Ritual Support"
+    id: 336
+    starter: true
+    strategy: "Ritual"
+    why: "Manju searches a Ritual Monster or Spell, Advanced Ritual Art summons one with Normal Monsters from the Deck, and Fulfillment of the Contract brings it back. Look for Ritual Monsters and the Ritual Spells that summon them."
+    cards: ["Manju of the Ten Thousand Hands", "Manju of the Ten Thousand Hands", "Manju of the Ten Thousand Hands", "Advanced Ritual Art", "Fulfillment of the Contract"]
+  - name: "The Calculator"
+    id: 337
+    starter: true
+    strategy: "Other"
+    why: "The Calculator gains 300 ATK for each Level among your monsters, and Fusilier Dragon is a Level 7 you can Normal Summon without Tributes. Look for more high-Level monsters you can summon easily."
+    cards: ["The Calculator", "The Calculator", "The Calculator", "Fusilier Dragon, the Dual-Mode Beast", "Fusilier Dragon, the Dual-Mode Beast"]
+  - name: "Trap Suite"
+    id: 339
+    starter: true
+    strategy: "Control"
+    why: "Useful toolbox of traps."
+    cards: ["Bottomless Trap Hole", "Solemn Judgment", "Magic Cylinder", "Magic Jammer", "Dust Tornado"]

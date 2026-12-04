@@ -1620,3 +1620,26 @@ ul.match-list .row-actions { margin-top: 0.35rem; }
 .dispute-note { margin: 0.25rem 0 0; color: var(--text-2); font-style: italic; }
 .not-played { margin: 0.7rem 0 0; }
 ul.needs-you .button + .button { margin-left: 0; }
+
+/* Gauntlet stats (YGO-77): sortable tables of cards, bundles and players. */
+.stats-preset { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.stats-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0 0 0.9rem; }
+.stats-filters input[type="search"] { min-width: 14rem; flex: 0 1 20rem; }
+table.stats-table { min-width: 100%; }
+table.stats-table td:first-child, table.stats-table th:first-child { text-align: left; color: var(--text); }
+table.stats-table td:nth-child(2), table.stats-table th:nth-child(2) { text-align: center; }
+.stats-name { display: flex; align-items: center; gap: 0.5rem; max-width: 20rem; white-space: nowrap; }
+.stats-name > span:not(.badge):not(.tier-label) { overflow: hidden; text-overflow: ellipsis; }
+.stats-name .badge { margin-left: 0; }
+button.sort-head { all: unset; cursor: pointer; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+button.sort-head:hover { color: var(--text); }
+button.sort-head:focus-visible { outline: 2px solid var(--accent-line); border-radius: 3px; }
+.trend.up { color: var(--good); }
+.trend.down { color: var(--bad); }
+.stats-count { margin: 0.6rem 0 0; display: flex; align-items: center; gap: 0.6rem; }
+@media (max-width: 600px) {
+  table.stats-table .hide-phone { display: none; }
+  .stats-name { max-width: 8.5rem; }
+  table.stats-table td, table.stats-table th { padding: 0.5rem 0.3rem; font-size: 0.8rem; }
+  .stats-filters input[type="search"] { min-width: 0; flex: 1 1 100%; }
+}

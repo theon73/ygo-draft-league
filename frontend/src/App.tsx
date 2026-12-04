@@ -33,6 +33,7 @@ import StandingsPage from "./pages/leagues/StandingsPage";
 import PlayoffsRedirect from "./pages/leagues/PlayoffsPage";
 import InvitePage, { PendingInviteRedirect } from "./pages/InvitePage";
 import GauntletsPage from "./pages/gauntlet/GauntletsPage";
+import StatsPage from "./pages/gauntlet/StatsPage";
 import NewGauntletPage from "./pages/gauntlet/NewGauntletPage";
 import GauntletPage from "./pages/gauntlet/GauntletPage";
 import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
@@ -108,6 +109,7 @@ export default function App() {
           <Route path="/invite/:code" element={<InvitePage />} />
           <Route path="/gauntlets" element={<GauntletsPage />} />
           <Route path="/gauntlets/new" element={<NewGauntletPage />} />
+          <Route path="/gauntlets/stats" element={<StatsPage />} />
           <Route path="/gauntlets/ratings" element={<RatingSetsPage />} />
           <Route path="/gauntlets/ratings/:set" element={<RatingsPage />} />
           <Route path="/gauntlets/ratings/bundles/:set" element={<BundleRatingsPage />} />

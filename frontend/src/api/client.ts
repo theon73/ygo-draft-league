@@ -1152,6 +1152,28 @@ export interface GauntletInvitePreview {
   gauntletId: string | null;
 }
 
+// Gauntlet stats (YGO-77): cards, bundles and players across Gauntlets, for everyone signed in.
+/** A rate is null below its minimum sample (minOffers / minMatches); the recent ones cover the latest `recent` offers or matches. */
+export interface GauntletRates {
+  offered: number; picked: number; pickRate: number | null; recentPickRate: number | null;
+  decks: number; matches: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null;
+}
+export interface GauntletStatsView {
+  preset: string;
+  presets: { id: string; name: string; gauntlets: number }[];
+  totals: { gauntlets: number; decks: number; matches: number; offers: number };
+  tiers: { tier: number | null; offered: number; picked: number; pickRate: number | null }[];
+  cards: { cardId: number; name: string; passcode: number | null; kind: CardKind; tier: number | null; rates: GauntletRates }[];
+  bundles: { id: number | null; name: string; starter: boolean; tier: number | null; rates: GauntletRates }[];
+  players: {
+    name: string; avatarPasscode: number | null; you: boolean; gauntlets: number; decks: number; matches: number; wins: number; draws: number;
+    losses: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null; averageScore: number | null;
+  }[];
+  minOffers: number;
+  minMatches: number;
+  recent: number;
+}
+
 // Gauntlet results (YGO-76): any two players whose decks are done record matches; one reports, the other confirms.
 export interface GauntletPlayerRef { playerId: string; name: string; avatarPasscode: number | null; you: boolean }
 

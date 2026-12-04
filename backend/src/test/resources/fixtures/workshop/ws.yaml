@@ -3,8 +3,10 @@ bundles:
 
   # ---- From the file ----
   - name: "Bundled pair"
+    id: 1
     why: "In the file."
     cards: ["Bundled Monster", "Plain Spell"]
   - name: "To delete"
+    id: 2
     why: "Deleted in a test."
     cards: ["Plain Spell", "Plain Trap"]
