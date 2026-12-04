@@ -1736,3 +1736,42 @@ bundles:
     id: 335
     why: "Blowback Dragon and The Dark - Hex-Sealed Fusion, which stands in for Barrel Dragon, to make Gatling Dragon."
     cards: ["Gatling Dragon", "Blowback Dragon", "The Dark - Hex-Sealed Fusion"]
+
+  # ---- Added in the bundle workshop ---------------------------------------------------------
+
+  - name: "Budget Trap Suite"
+    id: 340
+    starter: true
+    strategy: "Control"
+    why: "Lower tier trap suite."
+    cards: ["Divine Wrath", "Trap Hole", "Dark Bribe", "Shadow Spell", "Threatening Roar"]
+  - name: "Equip Mataza"
+    id: 341
+    starter: true
+    strategy: "Other"
+    why: "Mataza and a suite of equip spell cards."
+    cards: ["Mataza the Zapper", "Mataza the Zapper", "Axe of Despair", "Big Bang Shot", "Fusion Sword Murasame Blade"]
+  - name: "Flip Burn"
+    id: 338
+    starter: true
+    strategy: "Burn"
+    why: "Flip monster effects that can chunk opponent."
+    cards: ["Princess of Tsurugi", "Des Koala", "Stealth Bird", "Dice Jar", "Ceasefire"]
+  - name: "Ritual Support"
+    id: 336
+    starter: true
+    strategy: "Ritual"
+    why: "Manju searches a Ritual Monster or Spell, Advanced Ritual Art summons one with Normal Monsters from the Deck, and Fulfillment of the Contract brings it back. Look for Ritual Monsters and the Ritual Spells that summon them."
+    cards: ["Manju of the Ten Thousand Hands", "Manju of the Ten Thousand Hands", "Manju of the Ten Thousand Hands", "Advanced Ritual Art", "Fulfillment of the Contract"]
+  - name: "The Calculator"
+    id: 337
+    starter: true
+    strategy: "Other"
+    why: "The Calculator gains 300 ATK for each Level among your monsters, and Fusilier Dragon is a Level 7 you can Normal Summon without Tributes. Look for more high-Level monsters you can summon easily."
+    cards: ["The Calculator", "The Calculator", "The Calculator", "Fusilier Dragon, the Dual-Mode Beast", "Fusilier Dragon, the Dual-Mode Beast"]
+  - name: "Trap Suite"
+    id: 339
+    starter: true
+    strategy: "Control"
+    why: "Useful toolbox of traps."
+    cards: ["Bottomless Trap Hole", "Solemn Judgment", "Magic Cylinder", "Magic Jammer", "Dust Tornado"]
