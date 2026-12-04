@@ -1,0 +1,8 @@
+{
+  "name": "ygo-draft-league-infra",
+  "private": true,
+  "description": "Only for .railway/railway.ts (Railway Infrastructure as Code, YGO-94): the railway SDK it imports. The app's own packages are in frontend/.",
+  "devDependencies": {
+    "railway": "3.20.3"
+  }
+}

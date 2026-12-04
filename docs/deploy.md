@@ -7,7 +7,7 @@ browser ──► ygodraftduel.com            Cloudflare Worker (frontend/worker
             www.ygodraftduel.com          www → apex redirect, /api/* forwarded to Railway
               │ /api/*
               ▼
-            Railway: backend service (backend/Dockerfile, backend/railway.json) ──► Railway Postgres
+            Railway: backend service (backend/Dockerfile; settings in .railway/railway.ts) ──► Railway Postgres
               │ fills
               ▼
             cards.ygodraftduel.com      R2 bucket "card-images" behind Cloudflare's cache (YGO-88)
@@ -19,7 +19,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 
 | Step | What | Status |
 |------|------|--------|
-| 0 | Code: Docker image and prod profile (YGO-87), R2 store and text-only switch (YGO-88), Worker, `railway.json` and this runbook (YGO-89) | Done, merged |
+| 0 | Code: Docker image and prod profile (YGO-87), R2 store and text-only switch (YGO-88), Worker and this runbook (YGO-89) | Done, merged |
 | 0 | Domain `ygodraftduel.com` bought on Cloudflare Registrar; Railway account (GitHub login) | Done (2026-12-04) |
 | 1 | R2 bucket, API token, `cards.` domain | Done (2026-12-04) |
 | 2 | Google production OAuth client | Done (2026-12-04) |
@@ -71,7 +71,6 @@ A separate client from the dev one, so its secret rotates on its own and it neve
 3. In the same project: **+ Create → Database → PostgreSQL**. Put it in the same region as the backend.
 4. Backend service → **Settings**:
    - **Source → Root Directory**: `/backend`
-   - **Config-as-code → Railway config file**: `/backend/railway.json` (it sets the Dockerfile build, the `/actuator/health` health check and restarts on failure)
    - **Source → Branch**: `main`; turn on **Wait for CI**, so a deploy waits for the GitHub checks to pass
    - **Deploy → Serverless**: off. The pick timer and result confirmation run inside the app, so it must always be up.
    - **Networking → Generate Domain** (port 8080). Note the `….up.railway.app` address for step 4.
@@ -123,11 +122,12 @@ Cloudflare dashboard → the domain → **Email → Email Routing** → turn it 
 
 The `Deploy frontend` job in `.github/workflows/ci.yml` runs `npm run deploy` on every push to `main`, once the backend tests, the Docker builds and the frontend build pass. It needs a Cloudflare API token.
 
-1. Cloudflare dashboard → **Manage Account → Account API Tokens → Create Token** → template **Edit Cloudflare Workers**:
-   - Account resources: your account
-   - Zone resources: **Specific zone → ygodraftduel.com**
+1. Cloudflare dashboard → your profile icon (top right) → **My Profile → API Tokens → Create Token** → template **Edit Cloudflare Workers** → **Use template**. (A user token: the templates are only offered there, not under Account API Tokens.)
+   - **Trim the permissions** to what a deploy needs. Keep: Account → Workers Scripts: Edit, Account Settings: Read, Workers Observability: Edit; Zone → Workers Routes: Edit; User → User Details: Read, Memberships: Read. Remove the rest, above all **Workers R2 Storage**: it would let a leaked CI token read or delete the backups.
+   - Account Resources: Include → your account
+   - Zone Resources: Include → **Specific zone → ygodraftduel.com**
    - TTL: forever
-   Copy the token (shown once).
+   Name it e.g. *ygodraftduel GitHub CI - Worker deploy* and copy the token (shown once). If a deploy is ever refused, the job's log names the missing permission: add it to the token and rerun the job (the secret stays the same).
 2. Your **Account ID**: Cloudflare dashboard → the domain's **Overview** page, right-hand column (or Workers & Pages → right-hand column). It isn't secret.
 3. GitHub → the repo → **Settings → Secrets and variables → Actions → New repository secret**, twice:
    - `CLOUDFLARE_API_TOKEN`: the token
@@ -145,7 +145,6 @@ A Railway cron service (`backup/`: `pg_dump`, then an upload to R2) runs every n
 3. **R2 API token** (R2 → **Manage API tokens → Create Account API token**): Object Read & Write, **only `db-backups`**, TTL forever. A separate token from the card images one, so neither can touch the other's bucket. Keep the Access Key ID and Secret Access Key in your password manager.
 4. Railway → the project → **+ Create → GitHub Repo** → `ygo-draft-league` again (a second service from the same repo). Rename it `backup`. Then in its **Settings**:
    - **Root Directory**: `/backup`
-   - **Railway config file**: `/backup/railway.json` (the Dockerfile build, the `0 9 * * *` cron schedule and no restarts)
    - **Branch**: `main`, **Wait for CI** on
    - No public domain: it serves nothing.
 5. Its **Variables** (Raw Editor), then **Deploy**:
@@ -166,6 +165,32 @@ A Railway cron service (`backup/`: `pg_dump`, then an upload to R2) runs every n
 - Into production, after losing data: stop the backend first (Railway → backend → Settings → scale to 0 replicas, or remove its deployment) so nothing writes meanwhile. Then, with the database's public URL (Postgres service → **Variables → DATABASE_PUBLIC_URL**, enabling its TCP proxy under Settings → Networking if needed): `pg_restore --clean --if-exists --no-owner --no-acl -d "<DATABASE_PUBLIC_URL>" ygoleague-….dump`, using pg_restore 18 or newer (`docker run --rm -i postgres:18-alpine pg_restore …` if yours is older). Start the backend again, and turn the TCP proxy back off.
 
 The dumps hold users' data: delete local copies when you're done with them.
+
+## Railway settings live in the repo (YGO-94)
+
+Railway retired config files (`railway.json`) on 2027-01-01. The project's settings are now declared in [`.railway/railway.ts`](../.railway/railway.ts), Railway's Infrastructure as Code: the services' sources (repo, branch, root directory, Wait for CI), Dockerfile builds, the backend's health check, the backup's cron schedule and "never restart", regions, and Postgres with its 5 GB volume. **Variables are not in it** (`variables: { managed: false }`): they stay in the Railway dashboard, so secrets never enter the repo and the file can't delete one.
+
+**Where to change what:**
+
+| Change | Where | How |
+|---|---|---|
+| Environment variables and secrets (Google client, R2 keys, `APP_ADMINS`, `CARD_IMAGES_ENABLED`, …) | **Dashboard**: service → Variables | as before; the file never touches them |
+| Build (Dockerfile), health check, cron schedule, restart policy, replicas, region | **Code**: `.railway/railway.ts` | edit, `railway config plan`, `railway config apply` |
+| Which repo, branch and folder a service deploys from, and Wait for CI | **Code** | same |
+| Postgres's volume size | **Code**: `sizeMB` on `postgres-volume` (grow only: shrinking is destructive) | same |
+| Adding or removing a service or database | **Code** | same; a removal shows as destructive in `plan` |
+| Railway's generated `….up.railway.app` domain, viewing logs and usage, rerunning a deploy or the backup | **Dashboard** | not in the file |
+
+If you change a code-managed setting in the dashboard, it works until the next `apply`, which sets it back to the file's value (the `plan` before it shows that as a change). So either make the change in the file, or run `railway config pull` afterwards to copy the dashboard's settings into the file, and commit that.
+
+To change a setting, edit the file, then from the repo root (once per machine: `brew install railway`, `railway login`, `railway link` to the project's `production` environment, `npm install`):
+
+- `railway config plan` shows what would change, and marks anything destructive. Read it: **anything the file leaves out is deleted**, Postgres and its volume included.
+- `railway config apply` makes the changes. It doesn't redeploy; each service picks them up on its next deploy.
+
+A setting changed in the dashboard instead shows up in the next `plan` as a change back to the file's value. Either copy it into the file, or let the next apply undo it. `railway config pull` writes the live settings into the file when you want to start from the dashboard.
+
+The steps in §3 and §8 above still describe setting up from scratch; after that, `railway config apply` sets everything the file declares.
 
 ## Day to day
 

@@ -26,3 +26,6 @@ frontend/.wrangler/
 
 # Python
 __pycache__/
+
+# Railway IaC SDK (root package.json exists only for .railway/railway.ts)
+node_modules/

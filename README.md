@@ -43,7 +43,7 @@ The live site is **https://ygodraftduel.com**, built from `main`:
 | Piece | Runs on | What it does |
 |---|---|---|
 | Frontend | Cloudflare Worker (`frontend/worker`, `frontend/wrangler.jsonc`) | Serves the built React app, redirects `www.` to the apex domain, and forwards `/api/*` to the backend |
-| Backend | Railway (`backend/Dockerfile`, `backend/railway.json`) | The Spring Boot app with the `prod` profile; required env vars are listed in `application-prod.yml` |
+| Backend | Railway (`backend/Dockerfile`; settings in `.railway/railway.ts`) | The Spring Boot app with the `prod` profile; required env vars are listed in `application-prod.yml` |
 | Database | Railway Postgres | In the same region as the backend |
 | Card images | Cloudflare R2 bucket `card-images`, public at `cards.ygodraftduel.com` | Browsers load images from Cloudflare's cache; the backend fetches each image from YGOPRODeck once and stores it there |
 | Backups | Railway cron service (`backup/`) and the private R2 bucket `db-backups` | `pg_dump` every night at 09:00 UTC; R2 deletes dumps after 30 days |

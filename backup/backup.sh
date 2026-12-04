@@ -1,6 +1,6 @@
 #!/bin/sh
 # Dumps the database and uploads it to a private R2 bucket (YGO-93). Railway runs this on a cron schedule
-# (railway.json); the bucket's lifecycle rule deletes dumps after 30 days, which the privacy page promises.
+# (.railway/railway.ts); the bucket's lifecycle rule deletes dumps after 30 days, which the privacy page promises.
 # A non-zero exit marks the run as failed in Railway.
 #
 # Env: DATABASE_URL (postgresql://user:pass@host:port/db), R2_ENDPOINT (https://<account id>.r2.cloudflarestorage.com),
