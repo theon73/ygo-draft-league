@@ -28,8 +28,10 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 1b | Cache rule: don't cache 404s on `cards.` | Not started |
 | 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
 | 6 | Email routing for `privacy@` | Not started |
+| 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Not started |
+| 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Not started |
 
-**After this (YGO-93):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
+**Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
 **Your local data:** production starts with an empty database. Your dev data is in the `ygo-draft-league_pgdata` Docker volume, exported to `backend/data/backups/ygoleague-2026-12-04.dump` (gitignored; restore with `docker compose exec -T db pg_restore -U ygoleague -d ygoleague --clean --if-exists < backend/data/backups/ygoleague-2026-12-04.dump`). Never run `docker compose down -v`.
 
@@ -117,9 +119,59 @@ Redeploy the frontend the same way after frontend changes. YGO-93 moves this int
 
 Cloudflare dashboard → the domain → **Email → Email Routing** → turn it on (it adds the MX records) → **Routing rules → Create address** `privacy` → send to your Gmail → verify the address from the email Google receives. Then send a test message to `privacy@ygodraftduel.com`.
 
+## 7. Frontend deploys from CI (YGO-93)
+
+The `Deploy frontend` job in `.github/workflows/ci.yml` runs `npm run deploy` on every push to `main`, once the backend tests, the Docker builds and the frontend build pass. It needs a Cloudflare API token.
+
+1. Cloudflare dashboard → **Manage Account → Account API Tokens → Create Token** → template **Edit Cloudflare Workers**:
+   - Account resources: your account
+   - Zone resources: **Specific zone → ygodraftduel.com**
+   - TTL: forever
+   Copy the token (shown once).
+2. Your **Account ID**: Cloudflare dashboard → the domain's **Overview** page, right-hand column (or Workers & Pages → right-hand column). It isn't secret.
+3. GitHub → the repo → **Settings → Secrets and variables → Actions → New repository secret**, twice:
+   - `CLOUDFLARE_API_TOKEN`: the token
+   - `CLOUDFLARE_ACCOUNT_ID`: the account ID
+4. The next merge to `main` deploys the frontend: GitHub → **Actions** → the run → **Deploy frontend**. The job also creates a `production` environment in the repo's settings, which lists past deploys.
+
+`npm run deploy` from your machine still works, e.g. to redeploy without a merge.
+
+## 8. Nightly backups (YGO-93)
+
+A Railway cron service (`backup/`: `pg_dump`, then an upload to R2) runs every night at 09:00 UTC. It reaches the database over Railway's private network, so the database never needs a public address. A lifecycle rule on the bucket deletes dumps after 30 days, as the privacy page promises. Railway Hobby has no backups of its own.
+
+1. **R2 bucket** (Cloudflare dashboard → R2 → **Create bucket**): name `db-backups`, Automatic location, Standard storage. **No custom domain and no public access**: it holds everyone's data.
+2. Bucket → **Settings → Object lifecycle rules → Add rule**: name *Delete after 30 days*, applies to all objects, **Delete objects 30 days after upload**.
+3. **R2 API token** (R2 → **Manage API tokens → Create Account API token**): Object Read & Write, **only `db-backups`**, TTL forever. A separate token from the card images one, so neither can touch the other's bucket. Keep the Access Key ID and Secret Access Key in your password manager.
+4. Railway → the project → **+ Create → GitHub Repo** → `ygo-draft-league` again (a second service from the same repo). Rename it `backup`. Then in its **Settings**:
+   - **Root Directory**: `/backup`
+   - **Railway config file**: `/backup/railway.json` (the Dockerfile build, the `0 9 * * *` cron schedule and no restarts)
+   - **Branch**: `main`, **Wait for CI** on
+   - No public domain: it serves nothing.
+5. Its **Variables** (Raw Editor), then **Deploy**:
+
+   ```
+   DATABASE_URL=${{Postgres.DATABASE_URL}}
+   R2_ENDPOINT=<the same S3 endpoint as the backend's R2_ENDPOINT>
+   R2_BUCKET=db-backups
+   R2_ACCESS_KEY_ID=<step 3>
+   R2_SECRET_ACCESS_KEY=<step 3>
+   ```
+
+6. Check it once without waiting for the night: the service → **Deployments** → the latest → **Run now** (or wait for 09:00 UTC). Its log ends `Backup uploaded: daily/ygoleague-….dump (… bytes)`, and the file is in the bucket (R2 → `db-backups` → Objects).
+
+**Restoring.** Download a dump from the bucket (R2 → `db-backups` → the file → Download), then:
+
+- Into your local Postgres, to look at production data: `docker compose exec -T db createdb -U ygoleague prodcopy`, then `docker compose exec -T db pg_restore -U ygoleague -d prodcopy --no-owner --no-acl < ygoleague-….dump`. Point a backend at it with `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/prodcopy`.
+- Into production, after losing data: stop the backend first (Railway → backend → Settings → scale to 0 replicas, or remove its deployment) so nothing writes meanwhile. Then, with the database's public URL (Postgres service → **Variables → DATABASE_PUBLIC_URL**, enabling its TCP proxy under Settings → Networking if needed): `pg_restore --clean --if-exists --no-owner --no-acl -d "<DATABASE_PUBLIC_URL>" ygoleague-….dump`, using pg_restore 18 or newer (`docker run --rm -i postgres:18-alpine pg_restore …` if yours is older). Start the backend again, and turn the TCP proxy back off.
+
+The dumps hold users' data: delete local copies when you're done with them.
+
 ## Day to day
 
 - **Backend deploys** happen automatically on every push to `main` once CI passes (Railway's GitHub integration). There are deliberately no watch paths: Railway judged a merge commit by its own (empty) file list and skipped a backend change (YGO-91). A docs-only merge rebuilds the backend too, which is harmless: the new version takes over only after its health check passes.
+- **Frontend deploys** happen in CI after the checks pass on `main` (the Deploy frontend job). A run that fails to deploy shows red under GitHub → Actions; rerun it from there.
+- **Backups**: nightly at 09:00 UTC, kept 30 days (R2 → `db-backups`). A failed run shows in the backup service's Deployments in Railway.
 - **Takedown switch**: set `CARD_IMAGES_ENABLED=false` on the Railway service (it redeploys), then empty the `card-images` bucket.
 - **Logs**: Railway service → Deployments → View logs. The Worker: Cloudflare → Workers → ygo-draft-duel → Logs.
 - **Cost**: Railway → Usage. Expect about $9–12 a month in total (PLANNING.md §2).

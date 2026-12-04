@@ -46,10 +46,12 @@ The live site is **https://ygodraftduel.com**, built from `main`:
 | Backend | Railway (`backend/Dockerfile`, `backend/railway.json`) | The Spring Boot app with the `prod` profile; required env vars are listed in `application-prod.yml` |
 | Database | Railway Postgres | In the same region as the backend |
 | Card images | Cloudflare R2 bucket `card-images`, public at `cards.ygodraftduel.com` | Browsers load images from Cloudflare's cache; the backend fetches each image from YGOPRODeck once and stores it there |
+| Backups | Railway cron service (`backup/`) and the private R2 bucket `db-backups` | `pg_dump` every night at 09:00 UTC; R2 deletes dumps after 30 days |
 | Sign-in | Google OAuth client for `ygodraftduel.com` | Separate from the localhost client used in development |
 
 - **Backend deploys** happen automatically on every push to `main` once CI passes.
-- **Frontend deploys** are manual for now: `cd frontend && npm run deploy` (needs `npx wrangler login` once per machine).
+- **Frontend deploys** happen in CI after the checks pass on `main`; `cd frontend && npm run deploy` deploys by hand (needs `npx wrangler login` once per machine).
+- **Backups:** the database is dumped nightly to a private R2 bucket and kept 30 days (`backup/`, a Railway cron service).
 - **Takedown switch:** `CARD_IMAGES_ENABLED=false` on Railway shows cards as text only.
 
 Setup steps, the variables each service needs, and day-to-day operations (logs, costs, redeploying) are in [docs/deploy.md](docs/deploy.md). Hosting decisions and costs are in [PLANNING.md](PLANNING.md) §2.

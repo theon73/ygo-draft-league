@@ -1,5 +1,6 @@
 # Runs on every pull request and on every push to main (i.e. each merge).
-# Needs no secrets: tests never load backend/.env and use a fake Google client.
+# The checks need no secrets: tests never load backend/.env and use a fake Google client. Only the deploy job, on
+# main, uses secrets (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID; see docs/deploy.md).
 name: CI
 
 on:
@@ -7,10 +8,11 @@ on:
   push:
     branches: [main]
 
-# A new push to the same PR cancels the run still going for the old one.
+# A new push to the same PR cancels the run still going for the old one. On main, runs queue instead, so a deploy is
+# never cut off halfway and the newest merge always deploys last.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -50,6 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t ygo-draft-duel:ci backend
+      # The nightly backup's image (backup/, YGO-93), a Railway cron service.
+      - run: docker build -t ygo-backup:ci backup
 
   frontend:
     name: Frontend typecheck and build
@@ -67,3 +71,28 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  deploy-frontend:
+    # The site itself (YGO-93): after every check passes on main, the same gate Railway waits for before deploying
+    # the backend. Builds with .env.production and runs `wrangler deploy` (frontend/wrangler.jsonc).
+    name: Deploy frontend
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, docker, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
