@@ -8,6 +8,7 @@ backend/data/
 # Node
 frontend/node_modules/
 frontend/dist/
+frontend/.wrangler/
 
 # IDE / OS
 .idea/
@@ -19,6 +20,8 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+# Public build settings for the hosted site (no secrets; see the file).
+!frontend/.env.production
 *.tsbuildinfo
 
 # Python

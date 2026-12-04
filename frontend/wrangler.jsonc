@@ -1,0 +1,26 @@
+// Cloudflare Worker for the site (YGO-89): the built frontend plus /api forwarded to Railway. See worker/index.ts
+// and docs/deploy.md. Deploy with `npm run deploy` (builds, then `wrangler deploy`).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ygo-draft-duel",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // App routes (/leagues/abc) get index.html, and React Router takes it from there.
+    "not_found_handling": "single-page-application",
+    // Every request goes through the Worker first, so it can redirect www. and forward /api.
+    "run_worker_first": true
+  },
+  "vars": {
+    // The backend service's public Railway domain (Railway > service > Settings > Networking). Not a secret.
+    "BACKEND_ORIGIN": "https://REPLACE-WITH-RAILWAY-DOMAIN.up.railway.app",
+    "CANONICAL_HOST": "ygodraftduel.com"
+  },
+  "routes": [
+    { "pattern": "ygodraftduel.com", "custom_domain": true },
+    { "pattern": "www.ygodraftduel.com", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}
