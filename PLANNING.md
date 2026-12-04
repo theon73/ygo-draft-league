@@ -86,12 +86,15 @@ The sheet works, but it depends on people following the rules and on manual upke
 | Realtime | SSE to start (draft room, activity feed) | Upgrade to WebSocket/STOMP only if two-way realtime is needed |
 | Card data | YGOPRODeck API, synced weekly into our DB | See §3 "Card catalog". Images: separate ticket (cache on first view) |
 | Notifications | Discord webhook | Picks on the clock, trades, results |
-| Hosting | Split: Cloudflare (frontend), Fly.io or Railway (backend), managed Postgres | See "Hosting" below. Budget: a few dollars a month |
+| Hosting | Split: Cloudflare (frontend, routing, images, backups), Railway (backend + Postgres) | See "Hosting" below. Budget: under $20/month, expected ~$9–12 |
 
 **Hosting (decided 2026-11-25).** Split hosting, keeping the Java/Spring + Postgres stack:
 - **Frontend:** static Vite build on Cloudflare (Workers static assets or Pages). Free.
-- **Backend:** the Spring Boot app as one Docker container on **Fly.io or Railway** (choose at deploy time). Paying a few dollars a month is fine. Size the instance for the JVM, which needs roughly 512 MB.
-- **Database:** managed Postgres with a free or cheap tier (Neon or Supabase, or the host's own Postgres). Keep it plain Postgres so the provider can be swapped.
+- **Backend:** the Spring Boot app as one Docker container (`backend/Dockerfile`, YGO-87) on **Railway** (chosen 2026-12-04; Theo had no preference). Railway bills memory and CPU actually used, by the second (Hobby: $5/month that counts toward usage; ~$10/GB-month of memory), and runs the app and Postgres side by side on a private network, deploying from GitHub. Fly.io was the alternative: reserved machine sizes, and its Managed Postgres starts at $38/month, over budget.
+- **Database:** Railway's Postgres in the same project. Plain Postgres, so the provider can be swapped by restoring a dump. **Backups are ours:** Railway Hobby has no volume backups, so a nightly `pg_dump` goes to a private R2 bucket, kept 30 days (the privacy page promises 30). **Serverless Postgres (Neon) is ruled out:** `DraftTimer` queries every 5 seconds, so the database would never sleep and we'd pay for always-on compute.
+- **Domain:** `ygodraftduel.com` (not bought yet), registered with Cloudflare Registrar (at cost, and its DNS must be on Cloudflare anyway). The apex is canonical, `www.` redirects to it, and images live at `cards.ygodraftduel.com`. The Google OAuth callback is tied to the one canonical host.
+- **No staging environment** for now (Theo, 2026-12-04): the first production deploy is the QA run, used only by Theo until it passes a smoke test. Railway can add a second environment later.
+- **Budget:** under $20/month (Theo, 2026-12-04). Expected ~$9–12: Railway app ~$5–7, Postgres ~$1–2, CPU ~$1–2; Cloudflare $0; domain ~$1/month.
 - **Ruled out:** running the backend on Cloudflare Workers. Workers can't run a JVM; it would mean rewriting the backend in TypeScript, or Cloudflare Containers on a paid plan, and D1 is SQLite, not Postgres.
 - **Same-origin API:** serve the API under the frontend's domain, either by having Cloudflare route `/api/*` to the backend or with an `api.` subdomain on the same domain. Session cookies then work without cross-site cookie or CORS problems, matching the dev proxy setup.
 - **Card images (YGO-10; sized 2026-11-25).** YGOPRODeck asks that images be downloaded, not hotlinked. We cache each image in our own storage behind an interface (local disk in dev, Cloudflare R2 in prod) and serve it from there. Images never go in Postgres: passcodes, already in the catalog, are the image ids.
@@ -106,12 +109,12 @@ The sheet works, but it depends on people following the rules and on manual upke
   - **At scale, hosting cost is driven by the backend and Postgres, not images:** SSE connections in the draft room, connection pooling, a paid Postgres tier and session-table growth. Plan that with Phase 3.
 
 **First deploy: what's missing (reviewed 2026-11-28; the next infrastructure ticket, before anyone outside Theo's league is invited).**
-1. **Dockerfile and a `prod` profile.** Neither exists yet.
+1. **Dockerfile and a `prod` profile (✓ YGO-87).** `backend/Dockerfile` (multi-stage: Gradle build, then a JRE-only image running as a non-root user, prod profile on, heap at 75% of the container's memory). `application-prod.yml` holds the production settings below; `ProductionSettings` refuses to start and names any missing variable; CI builds the image on every PR.
 2. **R2 image store** (the largest item). `ImageStoreGuard` refuses `app.images.store=local` under `prod` on purpose, so production can't start without it.
-3. **Production config:** `SESSION_COOKIE_SECURE=true`; `server.forward-headers-strategy: framework` (or Google's callback points at the backend's internal address); a separate production Google OAuth client; `APP_ADMINS`; `DB_URL` / `DB_USER` / `DB_PASSWORD` (already read from the environment). The `dev` profile must never be on.
+3. **Production config (✓ YGO-87, except the OAuth client itself):** secure session cookie, graceful shutdown, `PORT` from the host, Claude's Gauntlet review tools off (their pages 404); `server.forward-headers-strategy: framework` (or Google's callback points at the backend's internal address); a separate production Google OAuth client; `APP_ADMINS`; `DB_URL` / `DB_USER` / `DB_PASSWORD` (already read from the environment). The `dev` profile must never be on.
 4. **Always one instance running, no scale-to-zero.** The pick timer (`DraftTimer`), result auto-confirmation (`ResultConfirmer`) and the weekly catalog sync run inside the backend; a stopped machine means picks don't expire and results don't confirm.
-5. **First boot:** `syncCatalog` once (the ban list import on startup needs the catalog), then warm the images.
-6. **Deploy on merge** from the CI workflow, database backups (the managed Postgres's point-in-time restore), a domain, and a staging deploy first.
+5. **First boot (✓ YGO-87, except image warm-up):** with an empty catalog the app syncs from YGOPRODeck in the background at startup (`CatalogFirstBoot`, prod only) and the ban lists import when it's done; tested on an empty database, ~1 min. Then warm the images.
+6. **Deploy on merge** from the CI workflow, nightly `pg_dump` backups to R2, and the domain.
 7. **Make the privacy contact address real.** The privacy page tells people to email `privacy@ygodraftduel.com` (`CONTACT_EMAIL` in `PrivacyPage.tsx`) for a copy of their data or to delete their account, but nothing receives it yet. Once the domain is bought, forward it to Theo's inbox with Cloudflare Email Routing (free), send a test message, and change `CONTACT_EMAIL` if the address differs.
 
 **Scaling (2026-11-28).** One instance (about 512 MB to 1 GB of memory) should carry hundreds of active leagues: a league is about 10 people, and SSE streams are async, so they don't hold a request thread each. Grow the instance first. More than one instance needs:
@@ -867,7 +870,7 @@ The sheet remains useful as a **requirements reference**: it shows what a real s
 
 ## 8. Open questions
 
-- Own domain? (Hosting itself is decided; see §2.) Fly.io vs Railway, and which Postgres provider, are decided at first deploy.
+- ~~Own domain? Fly.io vs Railway?~~ Decided 2026-12-04: `ygodraftduel.com`, Railway with its Postgres (see §2).
 - A source for historical (pre-errata) card text, so `card_text_version` doesn't have to be curated by hand?
 - Where to get real-set pack data (rarity odds, pack composition) for pack drafts? YGOPRODeck has set lists and rarities but not pull rates.
 - Expose league data to Claude via an MCP server so the Claude Helper sheet isn't needed?

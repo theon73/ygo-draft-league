@@ -41,6 +41,16 @@ jobs:
           path: backend/build/reports/tests/test/
           retention-days: 7
 
+  docker:
+    # Builds the production image (backend/Dockerfile) without pushing it, so a broken Dockerfile fails the PR
+    # rather than the deploy.
+    name: Backend Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ygo-draft-duel:ci backend
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest
