@@ -67,10 +67,13 @@ function CardImageFor({ passcode, size, alt, className }: Props) {
 
   useEffect(() => {
     if (state !== "failed" || attempt >= MAX_RETRIES) return;
+    // A miss on the bucket (production's first try) just means nobody has viewed this image yet: go to the
+    // backend at once, which fills the bucket. Only the backend's own failures (e.g. YGOPRODeck down) wait.
+    const delay = attempt === 0 && BASE !== API_BASE ? 0 : 5000;
     const t = window.setTimeout(() => {
       setAttempt((a) => a + 1);
       setState("loading");
-    }, 5000);
+    }, delay);
     return () => window.clearTimeout(t);
   }, [state, attempt]);
 

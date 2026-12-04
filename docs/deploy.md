@@ -21,11 +21,12 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 |------|------|--------|
 | 0 | Code: Docker image and prod profile (YGO-87), R2 store and text-only switch (YGO-88), Worker, `railway.json` and this runbook (YGO-89) | Done, merged |
 | 0 | Domain `ygodraftduel.com` bought on Cloudflare Registrar; Railway account (GitHub login) | Done (2026-12-04) |
-| 1 | R2 bucket, API token, `cards.` domain | Not started |
-| 2 | Google production OAuth client | Not started |
-| 3 | Railway project, Postgres, variables, first boot | Not started |
-| 4 | `BACKEND_ORIGIN` in `wrangler.jsonc` (still the `REPLACE-WITH-RAILWAY-DOMAIN` placeholder; commit it under YGO-89 on a new branch), `wrangler login`, `npm run deploy` | Not started |
-| 5 | Smoke test | Not started |
+| 1 | R2 bucket, API token, `cards.` domain | Done (2026-12-04) |
+| 2 | Google production OAuth client | Done (2026-12-04) |
+| 3 | Railway project, Postgres, variables, first boot (`ygo-draft-league-production.up.railway.app`) | Done (2026-12-04) |
+| 4 | `BACKEND_ORIGIN` in `wrangler.jsonc`, `wrangler login`, `npm run deploy` | Done (2026-12-04) |
+| 1b | Cache rule: don't cache 404s on `cards.` | Not started |
+| 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
 | 6 | Email routing for `privacy@` | Not started |
 
 **After this (YGO-90):** deploy the Worker from CI on merge to `main` (a Cloudflare API token as a GitHub secret), and the nightly `pg_dump` of the Railway database to a private R2 bucket, kept 30 days (the privacy page promises 30; Railway Hobby has no backups of its own). **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
@@ -47,12 +48,13 @@ Do the steps in this order: Railway needs the R2 and Google values, and the Work
    - **Access Key ID** → `R2_ACCESS_KEY_ID`
    - **Secret Access Key** → `R2_SECRET_ACCESS_KEY`
    - **S3 endpoint** `https://<account id>.r2.cloudflarestorage.com` → `R2_ENDPOINT` (without the bucket name)
+6. **Don't cache misses.** An image the bucket doesn't have yet answers 404, and by default Cloudflare caches that (and tells browsers to keep it for 4 hours), so a freshly stored image keeps looking missing. The domain → **Caching → Cache Rules → Create rule**: hostname equals `cards.ygodraftduel.com`; Eligible for cache; Edge TTL "use cache-control header if present", with a status code TTL of **No store** for `404`; Browser TTL **Respect origin**. Stored images carry their own one-year `Cache-Control`.
 
 ## 2. Google sign-in: the production OAuth client (console.cloud.google.com)
 
-A separate project from the dev client, so its secret rotates on its own and it never accepts localhost.
+A separate client from the dev one, so its secret rotates on its own and it never accepts localhost. It can live in the dev client's project (the consent screen is per project, so dev sign-in then shows the same branding) or in a project of its own.
 
-1. New project: **YGO Draft Duel**.
+1. Pick the project: the dev client's, or a new one named **YGO Draft Duel**.
 2. **Google Auth Platform → Branding** (the consent screen): app name *YGO Draft Duel*, your support email, app home page `https://ygodraftduel.com`, privacy policy `https://ygodraftduel.com/privacy`, authorized domain `ygodraftduel.com`.
 3. **Audience**: External, then **Publish app** (to "In production"). The app only asks for basic sign-in scopes (openid, email, profile), so Google doesn't need to review it.
 4. **Clients → Create client** → Web application, name *ygodraftduel.com*:
