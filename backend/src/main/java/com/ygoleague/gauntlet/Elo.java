@@ -36,14 +36,18 @@ public final class Elo {
         public boolean provisional() { return games < PROVISIONAL_GAMES; }
     }
 
-    /** Ratings by user, and how much each sitting moved player A (B moved the opposite), by sitting id. */
-    public record Ladder(Map<Long, Rating> ratings, Map<Long, Double> changeA) {}
+    /**
+     * Ratings by user, how much each sitting moved player A (B moved the opposite), and A's and B's ratings after it
+     * (YGO-79: a player's history), by sitting id; and the sittings in the order they were replayed.
+     */
+    public record Ladder(Map<Long, Rating> ratings, Map<Long, Double> changeA, Map<Long, double[]> after, List<Sitting> order) {}
 
     public static Ladder replay(List<Sitting> sittings) {
         List<Sitting> ordered = new ArrayList<>(sittings);
         ordered.sort(Comparator.comparing(Sitting::at).thenComparingLong(Sitting::id));
         Map<Long, double[]> state = new LinkedHashMap<>();   // rating, games, won, lost
         Map<Long, Double> changes = new LinkedHashMap<>();
+        Map<Long, double[]> after = new LinkedHashMap<>();
         for (Sitting s : ordered) {
             double[] a = state.computeIfAbsent(s.userA(), k -> new double[] {START, 0, 0, 0});
             double[] b = state.computeIfAbsent(s.userB(), k -> new double[] {START, 0, 0, 0});
@@ -58,10 +62,11 @@ public final class Elo {
             b[2] += s.gamesB();
             b[3] += s.gamesA();
             changes.put(s.id(), change);
+            after.put(s.id(), new double[] {a[0], b[0]});
         }
         Map<Long, Rating> ratings = new LinkedHashMap<>();
         state.forEach((user, v) -> ratings.put(user, new Rating(user, v[0], (int) v[1], (int) v[2], (int) v[3])));
-        return new Ladder(ratings, changes);
+        return new Ladder(ratings, changes, after, List.copyOf(ordered));
     }
 
     /** A's expected share of games against B, from the rating gap and the decks' scores (a missing score counts as level). */

@@ -1236,9 +1236,22 @@ export interface GauntletResults {
   ratings: Record<string, GauntletRating>;
 }
 
+/**
+ * A player's ladder history (YGO-79): every confirmed result that moved their rating, newest first. A Gauntlet is named
+ * and linked only when the viewer plays in it.
+ */
+export interface GauntletHistory {
+  userId: string; name: string; avatarPasscode: number | null; you: boolean; rating: number | null; provisional: boolean;
+  games: number; won: number; lost: number; peak: number | null; rank: number | null; start: number;
+  entries: {
+    at: string; gauntletId: string | null; gauntlet: string | null; opponentId: string; opponent: string; opponentAvatar: number | null;
+    won: number; lost: number; deckScore: number | null; opponentDeckScore: number | null; change: number; ratingAfter: number; opponentRatingAfter: number;
+  }[];
+}
+
 /** The Elo ladder (YGO-78). */
 export interface GauntletLadder {
-  rows: { rank: number; name: string; avatarPasscode: number | null; you: boolean; rating: number; games: number; won: number; lost: number; provisional: boolean }[];
+  rows: { rank: number; userId: string; name: string; avatarPasscode: number | null; you: boolean; rating: number; games: number; won: number; lost: number; provisional: boolean }[];
   start: number;
   provisionalGames: number;
 }

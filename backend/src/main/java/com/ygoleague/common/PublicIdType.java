@@ -15,7 +15,8 @@ public enum PublicIdType {
     GAUNTLET(6),
     GAUNTLET_PLAYER(7),
     GAUNTLET_PRESET(8),
-    GAUNTLET_MATCH(9);
+    GAUNTLET_MATCH(9),
+    USER(10);
 
     private final long tag;
 

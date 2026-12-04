@@ -49,6 +49,7 @@ class GauntletResultsTest {
 
     @Autowired GauntletService gauntlets;
     @Autowired GauntletResults results;
+    @Autowired GauntletLadder ladder;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
 
@@ -114,6 +115,43 @@ class GauntletResultsTest {
         assertEquals(2, v.standings().get(1).gamesLost());
         assertEquals(HttpStatus.CONFLICT, status(() -> results.reportAgain(id, m.id(), new ScoreRequest(2, 0), bob)), "final: the creator corrects");
         assertEquals(0, gauntlets.mine(bob).getFirst().toConfirm());
+    }
+
+    @Test
+    void aPlayersHistoryListsEveryConfirmedResultNewestFirstAndHidesOtherPeoplesGauntlets() {
+        // YGO-79: Alice beats Bob 2-0, then Bob beats Alice 3-1; a pending one doesn't show.
+        String id = gauntlet(SMALL, bob);
+        draftAll(id, alice);
+        draftAll(id, bob);
+        String b = player(id, bob);
+        String a = player(id, alice);
+        results.confirm(id, results.report(id, new ReportRequest(b, 2, 0), alice).matches().getFirst().id(), bob);
+        results.confirm(id, results.report(id, new ReportRequest(a, 3, 1), bob).matches().getFirst().id(), alice);
+        results.report(id, new ReportRequest(b, 1, 0), alice);
+
+        String aliceId = ladder.ladder(alice).rows().stream().filter(r -> r.name().equals("Alice")).findFirst().orElseThrow().userId();
+        var h = ladder.history(aliceId, alice);
+        assertTrue(h.you());
+        assertEquals(2, h.entries().size());
+        var latest = h.entries().getFirst();
+        assertEquals("Bob", latest.opponent());
+        assertEquals(1, latest.won());
+        assertEquals(3, latest.lost());
+        var first = h.entries().get(1);
+        assertEquals(20, first.change(), "2-0 between equals");
+        assertEquals(1520, first.ratingAfter());
+        assertEquals(1480, first.opponentRatingAfter());
+        assertEquals(h.rating(), latest.ratingAfter(), "the latest entry ends on the rating now");
+        assertEquals(first.ratingAfter() + latest.change(), latest.ratingAfter(), 1, "changes add up (rounding aside)");
+        assertEquals(1520, h.peak());
+        assertEquals("Test Gauntlet", latest.gauntlet(), "her own Gauntlet is named and linked");
+        assertNotNull(latest.gauntletId());
+
+        var seenByDave = ladder.history(aliceId, dave);
+        assertFalse(seenByDave.you());
+        assertNull(seenByDave.entries().getFirst().gauntlet(), "Dave isn't in it: no name, no link");
+        assertNull(seenByDave.entries().getFirst().gauntletId());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> ladder.history("nonsense", alice)));
     }
 
     @Test

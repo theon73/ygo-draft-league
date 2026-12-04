@@ -351,7 +351,8 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
     <>
       <p className="muted small">
         Everyone starts at {ladder.start}. Each game won or lost moves your rating: more for beating a higher-rated player or
-        winning with a weaker deck. A ? marks a rating with fewer than {ladder.provisionalGames} games.
+        winning with a weaker deck. A ? marks a rating with fewer than {ladder.provisionalGames} games. Choose a name to see
+        their results and rating over time.
         <InfoTip label="How ratings work">
           Elo by games, K 20 per game: an even game won gains 10. The expected result counts the rating gap plus 100 points per
           tier of difference between the decks' scores, as they were when the result was reported. Every confirmed result in
@@ -364,11 +365,12 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
             <thead><tr><th>#</th><th>Player</th><th title="Ladder rating">Rating</th><th title="Games won – lost">Games</th></tr></thead>
             <tbody>
               {ladder.rows.map((r) => (
-                <tr key={r.name + r.rank} className={r.you ? "mine" : undefined}>
+                <tr key={r.userId} className={r.you ? "mine" : undefined}>
                   <td>{r.rank}</td>
                   <td className="standings-player">
                     <PlayerAvatar name={r.name} passcode={r.avatarPasscode} size="sm" />
-                    {r.name}{r.you && <span className="badge">you</span>}
+                    <Link to={`/gauntlets/players/${r.userId}`} title="Their results and rating over time">{r.name}</Link>
+                    {r.you && <span className="badge">you</span>}
                   </td>
                   <td><strong className={r.provisional ? "rating-tag provisional" : undefined}
                               title={r.provisional ? `Provisional: ${r.games} of ${ladder.provisionalGames} games` : undefined}>

@@ -67,6 +67,12 @@ public class GauntletController {
         return ladder.ladder(user);
     }
 
+    /** A player's ladder history (YGO-79): every result that moved their rating. */
+    @GetMapping("/api/gauntlet-ladder/players/{userId}")
+    public GauntletLadder.HistoryView history(@PathVariable String userId, @AuthenticationPrincipal CurrentUser user) {
+        return ladder.history(userId, user);
+    }
+
     /** Card, bundle and player stats across Gauntlets (YGO-77), for anyone signed in; {@code preset} narrows them to one. */
     @GetMapping("/api/gauntlet-stats")
     public GauntletStats.StatsView stats(@RequestParam(required = false) String preset, @AuthenticationPrincipal CurrentUser user) {
