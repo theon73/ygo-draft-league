@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiGet, apiPost, apiPut, type DevUser } from "../api/client";
 import AvatarPicker from "../components/AvatarPicker";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -48,10 +49,10 @@ export default function AccountMenu() {
                             await refresh();
                           }} />
           )}
-          <span className="account-name" title={user.identity}>
+          <Link className="account-name" to="/account" title="Your account: username and name">
             {user.displayName}
             {user.admin && <span className="badge neutral">admin</span>}
-          </span>
+          </Link>
           <button className="ghost sm" disabled={busy} onClick={() => run(() => apiPost("/auth/logout"))}>Sign out</button>
         </>
       ) : session.providers.includes("google") ? (

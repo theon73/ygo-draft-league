@@ -2,6 +2,8 @@ package com.ygoleague.auth;
 
 import com.ygoleague.user.AppUser;
 import com.ygoleague.user.AppUserRepository;
+import com.ygoleague.user.Profiles;
+import com.ygoleague.user.Usernames;
 import com.ygoleague.user.UserIdentity;
 import com.ygoleague.user.UserIdentityRepository;
 import java.util.Optional;
@@ -18,24 +20,29 @@ public class UserAccounts {
     private final AppUserRepository users;
     private final UserIdentityRepository identities;
     private final AdminAllowlist admins;
+    private final Profiles profiles;
 
-    public UserAccounts(AppUserRepository users, UserIdentityRepository identities, AdminAllowlist admins) {
+    public UserAccounts(AppUserRepository users, UserIdentityRepository identities, AdminAllowlist admins, Profiles profiles) {
+        this.profiles = profiles;
         this.users = users;
         this.identities = identities;
         this.admins = admins;
     }
 
     /**
-     * Signs in with an identity, creating the user and identity on first login. The display name
-     * is only taken from the provider the first time, so a name the user changes in the app sticks;
-     * the avatar follows the provider.
+     * Signs in with an identity, creating the user and identity on first login. The username starts from the
+     * provider's name the first time only (the player then picks their own, YGO-83), so a name changed in the app
+     * sticks; the avatar follows the provider.
      */
     @Transactional
     public CurrentUser login(LoginProfile p) {
         AppUser user = identities.findByProviderAndSubject(p.provider(), p.subject())
                 .map(UserIdentity::getUser)
                 .orElseGet(() -> {
-                    AppUser created = new AppUser(displayName(p));
+                    // A placeholder username from the sign-in name, made unique; the player picks their own before
+                    // anything else (YGO-83).
+                    AppUser created = new AppUser(profiles.freeName(Usernames.suggest(displayName(p))));
+                    created.setUsernameChosen(false);
                     created = users.save(created);
                     identities.save(new UserIdentity(created, p.provider(), p.subject(), p.email()));
                     return created;

@@ -30,6 +30,10 @@ public class AppUser {
     @Column(name = "avatar_passcode", insertable = false, updatable = false)
     private Long avatarPasscode;
 
+    /** False only until a player who signed up picks their username (YGO-83); the app asks before anything else. */
+    @Column(name = "username_chosen", nullable = false)
+    private boolean usernameChosen = true;
+
     protected AppUser() {}
 
     public AppUser(String displayName) {
@@ -45,4 +49,6 @@ public class AppUser {
 
     public void setDisplayName(String displayName) { this.displayName = displayName; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+    public boolean isUsernameChosen() { return usernameChosen; }
+    public void setUsernameChosen(boolean usernameChosen) { this.usernameChosen = usernameChosen; }
 }

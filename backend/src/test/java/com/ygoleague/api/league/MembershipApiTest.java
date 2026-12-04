@@ -124,10 +124,12 @@ class MembershipApiTest {
 
     @Test
     void joiningWithATakenNameGetsANumber() throws Exception {
-        AppUser otherYugi = users.save(new AppUser("Yugi"));
-        accept(invite("{}"), otherYugi).andExpect(status().isOk());
-        mvc.perform(get("/api/leagues/" + league).with(as(otherYugi)))
-                .andExpect(jsonPath("$.members[?(@.you == true)].displayName").value("Yugi 2"));
+        // Usernames are unique (YGO-83), but a league name can still clash: here with a placeholder's.
+        send(post("/api/leagues/" + league + "/members/placeholders"), yugi, "{\"displayName\":\"Bakura\"}").andExpect(status().isCreated());
+        AppUser bakura = users.save(new AppUser("Bakura"));
+        accept(invite("{}"), bakura).andExpect(status().isOk());
+        mvc.perform(get("/api/leagues/" + league).with(as(bakura)))
+                .andExpect(jsonPath("$.members[?(@.you == true)].displayName").value("Bakura 2"));
     }
 
     @Test
