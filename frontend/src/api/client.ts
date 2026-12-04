@@ -1046,9 +1046,17 @@ export interface GauntletSummary {
   createdAt: string;
   /** Results reported against you, waiting for you to confirm or dispute (YGO-76). */
   toConfirm: number;
-  /** A match has been recorded, so deleting it archives it instead (YGO-76). */
+  /** A match has been recorded (YGO-76). */
   hasResults: boolean;
+  /** Deleting it keeps it, archived: its drafting has ended or a result is recorded (YGO-80). */
+  keptOnDelete: boolean;
+  /** Deleted by its creator but kept: read-only, under Past (YGO-80). */
+  archived: boolean;
+  /** Which tab of Your Gauntlets it sits in, for you (YGO-80). */
+  tab: GauntletListTab;
 }
+
+export type GauntletListTab = "ACTIVE" | "DRAFTED" | "TO_CONFIRM" | "PAST";
 
 export interface GauntletPlayer {
   playerId: string;
@@ -1075,8 +1083,12 @@ export interface GauntletView {
   you: GauntletPlayer | null;
   createdAt: string;
   endedAt: string | null;
-  /** A match has been recorded, so deleting it archives it instead (YGO-76). */
+  /** A match has been recorded (YGO-76). */
   hasResults: boolean;
+  /** Deleting it keeps it, archived: its drafting has ended or a result is recorded (YGO-80). */
+  keptOnDelete: boolean;
+  /** When its creator deleted it, if it was kept: the page is read-only (YGO-80). */
+  archivedAt: string | null;
 }
 
 export interface GauntletOffer {

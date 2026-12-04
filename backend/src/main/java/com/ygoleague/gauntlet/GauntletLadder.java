@@ -30,7 +30,7 @@ public class GauntletLadder {
 
     /**
      * One confirmed result in a player's history (YGO-79), from their side, newest first. {@code gauntletId} and
-     * {@code gauntlet} are set only for a Gauntlet the viewer plays in and that isn't archived (others are private);
+     * {@code gauntlet} are set only for a Gauntlet the viewer plays in, archived or not (others are private);
      * {@code change} and {@code ratingAfter} are rounded.
      */
     public record HistoryEntry(Instant at, String gauntletId, String gauntlet, String opponentId, String opponent, Long opponentAvatar,
@@ -99,16 +99,16 @@ public class GauntletLadder {
 
         List<Elo.Sitting> mine = ladder.order().stream().filter(x -> x.userA() == userId || x.userB() == userId).toList();
         // Where each result was played, and whether the viewer may see that Gauntlet; and the opponents' names.
-        record Where(long gauntletId, String name, boolean archived) {}
+        record Where(long gauntletId, String name) {}
         Map<Long, Where> where = new HashMap<>();
         Set<Long> viewerIn = new HashSet<>();
         Map<Long, U> people = new HashMap<>();
         if (!mine.isEmpty()) {
             jdbc.sql("""
-                            select m.id, g.id, g.name, g.archived_at is not null from gauntlet_match m join gauntlet g on g.id = m.gauntlet_id
+                            select m.id, g.id, g.name from gauntlet_match m join gauntlet g on g.id = m.gauntlet_id
                             where m.id in (:m)""")
                     .param("m", mine.stream().map(Elo.Sitting::id).toList())
-                    .query((rs, n) -> Map.entry(rs.getLong(1), new Where(rs.getLong(2), rs.getString(3), rs.getBoolean(4))))
+                    .query((rs, n) -> Map.entry(rs.getLong(1), new Where(rs.getLong(2), rs.getString(3))))
                     .list().forEach(e -> where.put(e.getKey(), e.getValue()));
             viewerIn.addAll(jdbc.sql("select gauntlet_id from gauntlet_player where user_id = :u").param("u", viewer.userId())
                     .query(Long.class).list());
@@ -128,7 +128,8 @@ public class GauntletLadder {
             double mineAfter = a ? after[0] : after[1];
             peak = Math.max(peak, mineAfter);
             Where w = where.get(x.id());
-            boolean visible = w != null && !w.archived() && viewerIn.contains(w.gauntletId());
+            // Archived ones too since YGO-80: their players can still open them, read-only.
+            boolean visible = w != null && viewerIn.contains(w.gauntletId());
             U o = people.get(opp);
             entries.add(new HistoryEntry(x.at(), visible ? ids.encode(PublicIdType.GAUNTLET, w.gauntletId()) : null, visible ? w.name() : null,
                     ids.encode(PublicIdType.USER, opp), o == null ? "?" : o.name(), o == null ? null : o.avatar(),

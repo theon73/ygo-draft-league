@@ -15,10 +15,10 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
 | 7d | [Rating history](#7d-rating-history-ygo-79) | Yes | YGO-79 | Done |
-| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-80 to 81 | Not started |
+| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
-| 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Proposed | next free number | Not started |
+| 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -146,12 +146,13 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 
 There's a league-level notification system today (Discord webhooks per league, `notify/`), but nothing per user, and no friends.
 
-**8a. Friends (YGO-80)**
-- [ ] Friend requests by display name or a personal friend link; accept / decline / remove. A `friendship` table (requester, addressee, status, timestamps).
+**8a. Friends (YGO-81)** (Theo, 2026-12-03: no search by name, since display names aren't unique and it invites spam; a request needs accepting)
+- [ ] Find people two ways: a personal **friend link** (opening someone's link sends the request and counts as their acceptance, since they shared it), and one-click **Add** beside people you've shared a Gauntlet or league with.
+- [ ] Requests are accepted or declined; either side can remove a friend. A `friendship` table (requester, addressee, status, timestamps).
 - [ ] A friends list page.
 - [ ] The Elo ladder's "friends only" filter, and friends shown first when inviting to a Gauntlet or league.
 
-**8b. In-site notifications and invites (YGO-81)**
+**8b. In-site notifications and invites (YGO-82)**
 - [ ] A per-user notification inbox (bell in the header, unread count): friend requests, Gauntlet invites, league invites, "your opponent recorded a result", "it's your turn" for league drafts.
 - [ ] Invite a friend to a Gauntlet or league from the site; the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
 - [ ] Optional email for notifications later (needs a mail provider when hosted).
@@ -182,11 +183,13 @@ Theo (2026-12-03): someone should be able to try Gauntlet mode as an anonymous p
 
 ## 11. Your Gauntlets: tabs, and keeping deleted drafts
 
-Theo (2026-12-03), for a follow-up ticket: the **Your Gauntlets** list on the quick start page shows every Gauntlet in one list, but most players don't care about finished ones.
+Theo (2026-12-03): the **Your Gauntlets** list on the quick start page showed every Gauntlet in one list, but most players don't care about finished ones.
 
-- [ ] Tabs, **Active** by default (still drafting). Others: **Drafted** (drafting done, no games reported yet), **To confirm** (a result waiting on you; today a pill on the row), and **Past** (games played and done with, plus archived ones).
-- [ ] Decide what "past" means for a free-form Gauntlet with no end to its games: e.g. no result for N days, or the creator marks it finished.
-- [ ] **Deleting** today (YGO-76): a Gauntlet with any recorded result (even withdrawn or removed) is archived: hidden from every list and link, its offers, decks and results kept, still counted in stats and the ladder. One with **no** results is deleted outright, and its offers and picks go with it, so its pick rates leave the stats. Proposed: always archive once anyone has made a pick (only a Gauntlet nobody has drafted in is really deleted), and let its own players see archived ones under **Past** (today they're hidden from everyone).
+**Done in YGO-80** (Theo, 2026-12-03: past = quiet for 3 days; a Gauntlet whose drafting hasn't finished is deleted outright (unless it has results, which the ladder needs); deleted ones stay readable for their players):
+- [x] Tabs with counts: **Active** (you can still draft), **Drafted** (your deck is done: waiting for others, or playing), **To confirm** (a result waits on you; its count is highlighted) and **Past**. Active opens first; when it's empty, To confirm, then Drafted. The backend gives each row its tab (`GauntletSummary.tab`, rule in `GauntletService.tab`).
+- [x] **Past** = deleted (archived), or the drafting has ended and no result has been reported for 3 days (`app.gauntlet.past-after-days`), counted from the last report or, with none, from the end of the drafting. A new result brings it back to Drafted. Nothing is stored: it's worked out on each read.
+- [x] **Deleting:** a Gauntlet is kept (archived) once its drafting has ended or once any result is recorded (results count on the ladder); one still drafting with no result is deleted outright, picks and all (`keptOnDelete`, on the list and the page, so the confirm dialog says which).
+- [x] Archived Gauntlets show under their players' **Past**, marked Deleted, and open **read-only**: a note says who deleted it and when; decks, `.ydk`s and results can be read; no buttons, no invite link, no record form. Every change still gets a 404 (`GauntletService.require`), reads go through `requireReadable`. Outsiders still get a 404. Rating history now names and links an archived Gauntlet for its players.
 
 ## Not on this list, but needed to host
 
