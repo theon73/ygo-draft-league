@@ -3,6 +3,9 @@ package com.ygoleague.friend;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
+import com.ygoleague.inbox.Inbox;
+import com.ygoleague.inbox.Inbox.Kind;
+import com.ygoleague.inbox.Inbox.Note;
 import com.ygoleague.league.InviteCodes;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,10 +60,12 @@ public class Friends {
 
     private final JdbcClient jdbc;
     private final PublicIds ids;
+    private final Inbox inbox;
 
-    public Friends(JdbcClient jdbc, PublicIds ids) {
+    public Friends(JdbcClient jdbc, PublicIds ids, Inbox inbox) {
         this.jdbc = jdbc;
         this.ids = ids;
+        this.inbox = inbox;
     }
 
     // ---- Reading --------------------------------------------------------------------------------
@@ -192,8 +197,11 @@ public class Friends {
         if (row.isEmpty()) {
             jdbc.sql("insert into friendship (requester_id, addressee_id, status, accepted_at) values (:a, :b, 'ACCEPTED', now())")
                     .param("a", user.userId()).param("b", owner).update();
+            inbox.send(owner, Note.of(Kind.FRIEND_ACCEPTED, user.userId(), user.displayName() + " added you as a friend",
+                    "They opened your friend link.", profile(user.userId())));
         } else if (row.get().status().equals("PENDING")) {
             accept(row.get().id());
+            accepted(row.get().requester(), user);
         }
         return Relation.FRIENDS;
     }
@@ -220,6 +228,7 @@ public class Friends {
             Row f = row.get();
             if (f.status().equals("PENDING") && f.requester() == other) {
                 accept(f.id());
+                accepted(other, user);
                 return Relation.FRIENDS;
             }
             return relation(me, other);
@@ -229,6 +238,8 @@ public class Friends {
         }
         jdbc.sql("insert into friendship (requester_id, addressee_id, status) values (:a, :b, 'PENDING')")
                 .param("a", me).param("b", other).update();
+        inbox.send(other, Note.of(Kind.FRIEND_REQUEST, me, user.displayName() + " wants to be friends",
+                "Accept or decline on your Friends page.", "/friends"));
         return Relation.OUTGOING;
     }
 
@@ -239,6 +250,18 @@ public class Friends {
         Row f = row(user.userId(), other).filter(r -> r.status().equals("PENDING") && r.requester() == other)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "There's no request from them"));
         accept(f.id());
+        accepted(other, user);
+    }
+
+    /** Tells whoever asked that {@code by} accepted (YGO-82). */
+    private void accepted(long requester, CurrentUser by) {
+        inbox.send(requester, Note.of(Kind.FRIEND_ACCEPTED, by.userId(), by.displayName() + " accepted your friend request",
+                "You're friends now.", profile(by.userId())));
+    }
+
+    /** A player's page: their ladder history (a profile page later, plan item 12). */
+    private String profile(long userId) {
+        return "/gauntlets/players/" + ids.encode(PublicIdType.USER, userId);
     }
 
     /** Declines their request, cancels yours, or removes a friend: either way the pair has nothing between them after. */

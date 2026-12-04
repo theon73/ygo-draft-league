@@ -133,6 +133,9 @@ class ResultApiTest {
         report(kaiba, match("P1", "P3"), 2, 0).andExpect(status().isForbidden());   // not his match
 
         report(joey, kj, 1, 2).andExpect(status().isNoContent());   // Kaiba 1, Joey 2
+        mvc.perform(get("/api/inbox").with(as(kaiba)))   // the bell (YGO-82)
+                .andExpect(jsonPath("$.items[0].kind").value("RESULT_REPORTED"))
+                .andExpect(jsonPath("$.items[0].title").value("Joey reported your match"));
         // Once anything is reported, the schedule can't be redrawn (even before week 1).
         send(post(s("/schedule/draw")), yugi, null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("A result has been reported, so the schedule is fixed"));
@@ -149,6 +152,9 @@ class ResultApiTest {
 
         send(post(s("/matches/" + kj.id() + "/confirm")), kaiba, null).andExpect(status().isNoContent());
         Assertions.assertTrue(posts().getLast().contains("**Kaiba** beat **Joey** 2-1"), posts().getLast());
+        mvc.perform(get("/api/inbox").with(as(joey)))
+                .andExpect(jsonPath("$.items[0].title").value("Kaiba confirmed your result"))
+                .andExpect(jsonPath("$.items[0].detail").value(org.hamcrest.Matchers.containsString("You 1\u20132 Kaiba")));
         mvc.perform(get(s("/standings")).with(as(kaiba)))
                 .andExpect(jsonPath("$.rows[0].name").value("Kaiba"))
                 .andExpect(jsonPath("$.rows[0].wins").value(1))

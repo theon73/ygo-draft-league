@@ -1,6 +1,7 @@
 import InfoTip from "../../components/InfoTip";
 import { useState, type FormEvent } from "react";
 import { apiDelete, apiPost, apiPut, inviteLink, type InviteView, type LeagueMember } from "../../api/client";
+import InviteFriends from "../../components/InviteFriends";
 import { useApi } from "../../hooks/useApi";
 import InviteList, { copyText } from "./InviteList";
 import { useLeague } from "./LeagueLayout";
@@ -109,6 +110,10 @@ export default function MembersPage() {
             <h4>Invite people <InfoTip>
               Anyone with the link can join while it's valid. To hand a placeholder's seat to someone, use the claim link on their row instead.
             </InfoTip></h4>
+            <p className="invite-friends-line">
+              <InviteFriends base={`/leagues/${league.id}`} what={league.name} />
+              <span className="muted small">or make a link for anyone:</span>
+            </p>
             <CreateInvite leagueId={league.id} onCreated={invites.reload} />
             {invites.error && <p className="bad">Couldn't load invites ({invites.error})</p>}
             {invites.data && (

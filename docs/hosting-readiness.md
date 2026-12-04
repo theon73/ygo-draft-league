@@ -15,10 +15,11 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
 | 7d | [Rating history](#7d-rating-history-ygo-79) | Yes | YGO-79 | Done |
-| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | 8a done (YGO-81) |
+| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | Done (YGO-81, 82); email later |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
 | 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
+| 12 | [A profile page for players](#12-a-profile-page-for-players) | To decide | after YGO-82 | Brainstorm |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -155,10 +156,13 @@ There's a league-level notification system today (Discord webhooks per league, `
 - [x] The Ladder has **Everyone / Friends** (you and your friends, keeping overall ranks), and marks friends in the full list.
 - [ ] Friends shown first when inviting to a Gauntlet or league: moves to 8b, since inviting from the site is built there.
 
-**8b. In-site notifications and invites (YGO-82)**
-- [ ] A per-user notification inbox (bell in the header, unread count): friend requests, Gauntlet invites, league invites, "your opponent recorded a result", "it's your turn" for league drafts.
-- [ ] Invite a friend to a Gauntlet or league from the site, friends listed first (from 8a); the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
+**8b. In-site notifications and invites: done in YGO-82** (Theo, 2026-12-03: the bell carries friends and invites, results, and trades and messages, not league draft turns; invites from the site go to friends only; any player of a Gauntlet may invite, a league's owner for a league)
+- [x] **The bell** in the header (signed in): an unread count (polled once a minute, on focus and on each page change) and a panel of the latest 40, newest first; opening one marks it read and goes to it; Mark all read. `notification` table (V48): text written when sent, a link, the actor for their avatar, and a `group_key` so unread messages in one conversation fold into one entry with a count. Logic in `inbox/Inbox`; senders call `Inbox.send` in their own transaction, and nobody is told of their own doing.
+- [x] **What rings it:** friend requests and acceptances (also someone using your friend link); invites, and the inviter hears when they join; Gauntlet results reported against you, disputed, confirmed, set by the creator or auto-confirmed (both players); the same for league results (and a commissioner's entry, forfeits included); trade offers and counter-offers, accepted / declined / withdrawn, approved / rejected (both), and messages.
+- [x] **Invite friends** from the site: a button beside the Gauntlet's invite link (any player, while joining is open) and on a league's Members page (owner). A dialog lists your friends with who's already in or invited; anyone else still gets the link. `site_invite` table (V48), one pending per person per Gauntlet or league; `inbox/SiteInvites`.
+- [x] The invite shows in the bell and on Home's Needs you (Gauntlet or Leagues section) with **Join** / **Decline**. Joining adds them as a player or member (league display names made unique as with links) and opens it; declining tells nobody. An invite to a Gauntlet whose drafting has ended shows as no longer open.
 - [ ] Optional email for notifications later (needs a mail provider when hosted).
+- [ ] Later, if wanted: league draft turns in the bell (Theo left them out; Discord and Needs you cover them); clearing old notifications (none expire today).
 
 **To decide:** "messaging" is ambiguous: notifications and invites cover sending invites through the site. Direct messages between friends are a bigger feature (moderation, abuse reports) and are suggested for after hosting unless Theo wants them first.
 
@@ -194,6 +198,23 @@ Theo (2026-12-03): the **Your Gauntlets** list on the quick start page showed ev
 - [x] **Deleting:** a Gauntlet is kept (archived) once its drafting has ended or once any result is recorded (results count on the ladder); one still drafting with no result is deleted outright, picks and all (`keptOnDelete`, on the list and the page, so the confirm dialog says which).
 - [x] Stats count a draft on the same condition: only once its drafting has ended (see 7b).
 - [x] Archived Gauntlets show under their players' **Past**, marked Deleted, and open **read-only**: a note says who deleted it and when; decks, `.ydk`s and results can be read; no buttons, no invite link, no record form. Every change still gets a 404 (`GauntletService.require`), reads go through `requireReadable`. Outsiders still get a 404. Rating history now names and links an archived Gauntlet for its players.
+
+## 12. A profile page for players
+
+Theo (2026-12-03): a profile page per player; what it holds is still to brainstorm. Not before YGO-82 (notifications and invites).
+
+**Starting point:** the ladder history page (`/gauntlets/players/:userId`, YGO-79) is already a per-player page, with the friend button (YGO-81). The profile could grow out of it (`/players/:userId`, the history as one section) rather than being a second page.
+
+**Ideas to choose from:**
+- **Who they are:** name, avatar (YGO-30), member since; friend button and mutual friends.
+- **Gauntlet:** rating, rank, best, games won–lost, the rating chart (all already on the history page); Gauntlets played and decks finished; average deck score.
+- **Cards they like:** most-picked cards and starters, favourite bundles, pick rate by tier (from the YGO-77 stats, per player).
+- **Showcase:** their best deck by score (or one they choose to pin), with a `.ydk` download, from a concluded Gauntlet only.
+- **Leagues:** leagues they're in (only those the viewer can see), seasons played, records and titles.
+- **Head to head:** your record against them, from both Gauntlet results and league matches.
+- **Recent activity:** latest results and Gauntlets, within the usual privacy (a Gauntlet named only to its players).
+
+**To decide:** who can see a profile (everyone signed in, like the ladder, or friends and people you've played with); whether players can hide parts of it; whether to let players set their own display name (today it comes from Google sign-in), which a public profile makes more pressing; where it's linked from (ladder, player lists, friends, league members).
 
 ## Not on this list, but needed to host
 

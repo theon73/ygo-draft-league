@@ -202,6 +202,20 @@ public class LeagueMembership {
         return publicIds.encode(PublicIdType.LEAGUE, leagueId);
     }
 
+    /**
+     * Joins a league as a member through an invite sent from the site by its owner (YGO-82). Returns the league's public
+     * id; already a member is fine.
+     */
+    @Transactional
+    public String joinByInvite(long leagueId, long userId) {
+        League league = leagues.lockById(leagueId).orElseThrow(InviteNotFound::new);
+        if (members.findByLeagueIdAndUserId(leagueId, userId).isEmpty()) {
+            AppUser user = users.findById(userId).orElseThrow();
+            members.save(LeagueMember.forUser(league, user, uniqueDisplayName(leagueId, user.getDisplayName()), LeagueRole.MEMBER));
+        }
+        return publicIds.encode(PublicIdType.LEAGUE, leagueId);
+    }
+
     // ---- Helpers ------------------------------------------------------------------------------
 
     private League lockAsOwner(String publicLeagueId, CurrentUser caller) {

@@ -4,6 +4,9 @@ import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
 import com.ygoleague.competition.Standings;
+import com.ygoleague.inbox.Inbox;
+import com.ygoleague.inbox.Inbox.Kind;
+import com.ygoleague.inbox.Inbox.Note;
 import com.ygoleague.notify.DiscordText;
 import com.ygoleague.notify.NotificationEvent;
 import com.ygoleague.notify.TransactionAnnouncer;
@@ -64,10 +67,12 @@ public class ResultService {
     private final TransactionAnnouncer announcer;
     private final PlayoffService playoffs;
     private final JdbcClient jdbc;
+    private final Inbox inbox;
 
-    public ResultService(SeasonAccess access, SeasonRulesService rules, SeasonRepository seasons, PublicIds publicIds,
+    public ResultService(SeasonAccess access, SeasonRulesService rules, SeasonRepository seasons, PublicIds publicIds, Inbox inbox,
                          TransactionAnnouncer announcer, PlayoffService playoffs, JdbcClient jdbc) {
         this.playoffs = playoffs;
+        this.inbox = inbox;
         this.access = access;
         this.rules = rules;
         this.seasons = seasons;
@@ -131,6 +136,10 @@ public class ResultService {
                         values (:m, :s, :a, :b, cast(:r as text[]), cast(:n as text[]), 'PENDING', :u, :p)""")
                 .param("m", m.id()).param("s", season.getId()).param("a", req.gamesA()).param("b", req.gamesB())
                 .param("r", textArray(replays)).param("n", textArray(notes)).param("u", caller.userId()).param("p", me).update();
+        boolean iAmA = me.equals(m.a());
+        tell(season, iAmA ? m.bUser() : m.aUser(), Kind.RESULT_REPORTED, caller, (iAmA ? m.aName() : m.bName()) + " reported your match",
+                m.where() + ": " + score(iAmA ? req.gamesB() : req.gamesA(), iAmA ? req.gamesA() : req.gamesB(), iAmA ? m.aName() : m.bName())
+                        + ". Confirm it, or dispute it if it's wrong.");
     }
 
     @Transactional
@@ -144,6 +153,10 @@ public class ResultService {
                 .param("u", caller.userId()).param("r", r.id()).update();
         announceFinal(season, m, r.gamesA(), r.gamesB(), null, "");
         if (m.bracket()) playoffs.advance(season);
+        boolean reporterA = m.a().equals(r.reportedPlayer());
+        tell(season, reporterA ? m.aUser() : m.bUser(), Kind.RESULT_CONFIRMED, caller, (reporterA ? m.bName() : m.aName()) + " confirmed your result",
+                m.where() + ": " + score(reporterA ? r.gamesA() : r.gamesB(), reporterA ? r.gamesB() : r.gamesA(), reporterA ? m.bName() : m.aName())
+                        + ". It's final.");
     }
 
     @Transactional
@@ -157,6 +170,9 @@ public class ResultService {
         if (note != null && note.length() > 500) throw bad("Keep the note to 500 characters");
         jdbc.sql("update match_report set status = 'DISPUTED', dispute_note = :n, disputed_by = :u, disputed_at = now() where id = :r")
                 .param("n", note).param("u", caller.userId()).param("r", r.id()).update();
+        boolean reporterA = m.a().equals(r.reportedPlayer());
+        tell(season, reporterA ? m.aUser() : m.bUser(), Kind.RESULT_DISPUTED, caller, (reporterA ? m.bName() : m.aName()) + " disputed your result",
+                m.where() + ": " + (note != null ? "\u201c" + note + "\u201d " : "") + "A commissioner will settle it.");
         announcer.announce(season, NotificationEvent.RESULTS, "results", "⚠️ " + m.where() + ": **" + DiscordText.escape(m.aName()) + "** vs **"
                 + DiscordText.escape(m.bName()) + "**: the reported result is disputed; a commissioner will settle it.");
     }
@@ -198,6 +214,13 @@ public class ResultService {
                 .param("u", caller.userId()).update();
         announceFinal(season, m, a, b, forfeit, " (entered by " + DiscordText.escape(caller.displayName()) + ")");
         if (m.bracket()) playoffs.advance(season);
+        String how = forfeit == null ? null : forfeit.equals("BOTH") ? "both forfeited" : null;
+        tell(season, m.aUser(), Kind.RESULT_CONFIRMED, caller, "A commissioner entered your result",
+                m.where() + ": " + (forfeit != null ? (how != null ? "Both of you forfeited" : (forfeit.equals("A") ? "You" : m.bName()) + " forfeited")
+                        : score(a, b, m.bName())) + ". It's final.");
+        tell(season, m.bUser(), Kind.RESULT_CONFIRMED, caller, "A commissioner entered your result",
+                m.where() + ": " + (forfeit != null ? (how != null ? "Both of you forfeited" : (forfeit.equals("B") ? "You" : m.aName()) + " forfeited")
+                        : score(b, a, m.aName())) + ". It's final.");
     }
 
     // ---- Auto-confirm -------------------------------------------------------------------------
@@ -232,8 +255,28 @@ public class ResultService {
             Match m = matchById(season, d.matchId());
             announceFinal(season, m, d.a(), d.b(), null, " (auto-confirmed)");
             if (m.bracket()) playoffs.advance(season);
+            tell(season, m.aUser(), Kind.RESULT_CONFIRMED, null, "Your result counts now",
+                    m.where() + ": " + score(d.a(), d.b(), m.bName()) + ", confirmed with no answer in time.");
+            tell(season, m.bUser(), Kind.RESULT_CONFIRMED, null, "Your result counts now",
+                    m.where() + ": " + score(d.b(), d.a(), m.aName()) + ", confirmed with no answer in time.");
         }
         return done;
+    }
+
+    // ---- Notifications (YGO-82) ---------------------------------------------------------------
+
+    /** A notification about a result, linking to the season's schedule; the league and season lead the detail. */
+    private void tell(Season season, Long userId, Kind kind, CurrentUser actor, String title, String detail) {
+        if (userId == null) return;
+        String league = publicIds.encode(PublicIdType.LEAGUE, season.getLeague().getId());
+        String seasonId = publicIds.encode(PublicIdType.SEASON, season.getId());
+        inbox.send(userId, Note.of(kind, actor == null ? null : actor.userId(), title,
+                season.getLeague().getName() + ", " + season.getName() + ". " + detail, "/leagues/" + league + "/seasons/" + seasonId + "/schedule"));
+    }
+
+    /** "You 2–1 Bob", from the reader's side. */
+    private static String score(int yours, int theirs, String opponent) {
+        return "You " + yours + "\u2013" + theirs + " " + opponent;
     }
 
     // ---- Helpers ------------------------------------------------------------------------------

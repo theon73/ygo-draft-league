@@ -244,10 +244,18 @@ class TradeApiTest {
                 .andExpect(jsonPath("$[?(@.kind == 'MESSAGE')].title").value("Kaiba messaged you"))
                 .andExpect(jsonPath("$[?(@.kind == 'MESSAGE')].tab").value("messages?with=" + kaibaId));
         mvc.perform(get(s("")).with(as(kaiba))).andExpect(jsonPath("$.unreadMessages").value(0));   // your own don't count
+        // The bell (YGO-82): both messages fold into one entry.
+        mvc.perform(get("/api/inbox").with(as(joey)))
+                .andExpect(jsonPath("$.unread").value(1))
+                .andExpect(jsonPath("$.items[0].kind").value("TRADE_MESSAGE"))
+                .andExpect(jsonPath("$.items[0].title").value("Message from Kaiba"))
+                .andExpect(jsonPath("$.items[0].count").value(2))
+                .andExpect(jsonPath("$.items[0].link").value(org.hamcrest.Matchers.endsWith("/messages?with=" + kaibaId)));
 
         // An offer counts too; opening the conversation reads everything.
         offer(kaiba, null, joeyId, cards("Card 2"), cards("Card 4"), null, null).andExpect(status().isCreated());
         mvc.perform(get(s("")).with(as(joey))).andExpect(jsonPath("$.unreadMessages").value(3));
+        mvc.perform(get("/api/inbox").with(as(joey))).andExpect(jsonPath("$.items[0].title").value("Kaiba sent you a trade offer"));
         mvc.perform(get(s("/trades/threads/" + kaibaId)).with(as(joey))).andExpect(status().isOk());
         mvc.perform(get(s("")).with(as(joey))).andExpect(jsonPath("$.unreadMessages").value(0));
         mvc.perform(get(s("/trades")).with(as(joey))).andExpect(jsonPath("$.threads[0].unread").value(0));

@@ -5,6 +5,9 @@ import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
 import com.ygoleague.gauntlet.GauntletService.Row;
 import com.ygoleague.gauntlet.GauntletService.Status;
+import com.ygoleague.inbox.Inbox;
+import com.ygoleague.inbox.Inbox.Kind;
+import com.ygoleague.inbox.Inbox.Note;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -106,10 +109,12 @@ public class GauntletResults {
     private final PublicIds ids;
     private final int confirmHours;
     private final GauntletLadder ladder;
+    private final Inbox inbox;
 
-    public GauntletResults(GauntletService gauntlets, JdbcClient jdbc, PublicIds ids, GauntletLadder ladder,
+    public GauntletResults(GauntletService gauntlets, JdbcClient jdbc, PublicIds ids, GauntletLadder ladder, Inbox inbox,
                            @Value("${app.gauntlet.results.confirm-hours:72}") int confirmHours) {
         this.gauntlets = gauntlets;
+        this.inbox = inbox;
         this.ladder = ladder;
         this.jdbc = jdbc;
         this.ids = ids;
@@ -276,6 +281,8 @@ public class GauntletResults {
                 .param("g", g.id()).param("a", me.id).param("b", opp.id).param("bo", null, java.sql.Types.INTEGER)
                 .param("sa", scoreA).param("sb", scoreB).param("u", user.userId()).query(Long.class).single();
         insertPending(matchId, games[0], games[1], user, me.id);
+        tell(g, opp.userId, Kind.GAUNTLET_RESULT_REPORTED, user, user.displayName() + " reported a result",
+                score(games[1], games[0], user.displayName()) + ". Confirm it, or dispute it if it's wrong.");
         return view(g, user);
     }
 
@@ -301,6 +308,9 @@ public class GauntletResults {
         boolean iAmA = m.a == me.id;
         supersede(m.reportId);
         insertPending(m.id, iAmA ? games[0] : games[1], iAmA ? games[1] : games[0], user, me.id);
+        Map<Long, P> ps = players(g);
+        tell(g, ps.get(iAmA ? m.b : m.a).userId, Kind.GAUNTLET_RESULT_REPORTED, user, user.displayName() + " reported a result again",
+                score(games[1], games[0], user.displayName()) + ". Confirm it, or dispute it if it's wrong.");
         return view(g, user);
     }
 
@@ -310,6 +320,9 @@ public class GauntletResults {
         M m = pendingForOpponent(g, matchId, user, "confirm");
         jdbc.sql("update gauntlet_match_report set status = 'CONFIRMED', confirmed_by = :u, confirmed_at = now() where id = :r and status = 'PENDING'")
                 .param("u", user.userId()).param("r", m.reportId).update();
+        P reporter = players(g).get(m.reportedPlayer);
+        tell(g, reporter.userId, Kind.GAUNTLET_RESULT_CONFIRMED, user, user.displayName() + " confirmed your result",
+                scoreFor(m, reporter.id, user.displayName()) + ". It counts on the ladder now.");
         return view(g, user);
     }
 
@@ -321,6 +334,9 @@ public class GauntletResults {
         if (note != null && note.length() > MAX_NOTE_LENGTH) throw bad("Keep the note to " + MAX_NOTE_LENGTH + " characters");
         jdbc.sql("update gauntlet_match_report set status = 'DISPUTED', dispute_note = :n, disputed_by = :u, disputed_at = now() where id = :r")
                 .param("n", note).param("u", user.userId()).param("r", m.reportId).update();
+        P reporter = players(g).get(m.reportedPlayer);
+        tell(g, reporter.userId, Kind.GAUNTLET_RESULT_DISPUTED, user, user.displayName() + " disputed your result",
+                (note != null ? "\u201c" + note + "\u201d " : "") + "Report it again, or ask the creator to settle it.");
         return view(g, user);
     }
 
@@ -352,6 +368,12 @@ public class GauntletResults {
                         insert into gauntlet_match_report (match_id, games_a, games_b, status, by_owner, reported_by, confirmed_by, confirmed_at)
                         values (:m, :a, :b, 'CONFIRMED', true, :u, :u, now())""")
                 .param("m", m.id).param("a", games[0]).param("b", games[1]).param("u", user.userId()).update();
+        Map<Long, P> ps = players(g);
+        for (long[] side : new long[][] {{m.a, games[0], games[1], m.b}, {m.b, games[1], games[0], m.a}}) {
+            P who = ps.get(side[0]);
+            tell(g, who.userId, Kind.GAUNTLET_RESULT_CONFIRMED, user, user.displayName() + " set a result",
+                    score((int) side[1], (int) side[2], ps.get(side[3]).name) + ", entered by the Gauntlet's creator. It's final.");
+        }
         return view(g, user);
     }
 
@@ -370,10 +392,51 @@ public class GauntletResults {
     /** Confirms reports nobody answered within the delay ({@link GauntletResultConfirmer}). Returns how many. */
     @Transactional
     public int autoConfirmDue(Instant now) {
-        return jdbc.sql("""
+        List<Long> done = jdbc.sql("""
                         update gauntlet_match_report set status = 'CONFIRMED', confirmed_at = :now, auto_confirmed = true
-                        where status = 'PENDING' and reported_at <= :due""")
-                .param("now", Timestamp.from(now)).param("due", Timestamp.from(now.minus(confirmHours, ChronoUnit.HOURS))).update();
+                        where status = 'PENDING' and reported_at <= :due returning id""")
+                .param("now", Timestamp.from(now)).param("due", Timestamp.from(now.minus(confirmHours, ChronoUnit.HOURS)))
+                .query(Long.class).list();
+        if (!done.isEmpty()) {
+            // Both players hear of it (YGO-82); nobody acted, so nobody is left out.
+            record Auto(long gauntletId, String gauntlet, long userA, long userB, String nameA, String nameB, int a, int b) {}
+            jdbc.sql("""
+                            select g.id, g.name, pa.user_id, pb.user_id, ua.display_name, ub.display_name, r.games_a, r.games_b
+                            from gauntlet_match_report r join gauntlet_match m on m.id = r.match_id join gauntlet g on g.id = m.gauntlet_id
+                            join gauntlet_player pa on pa.id = m.player_a_id join gauntlet_player pb on pb.id = m.player_b_id
+                            join app_user ua on ua.id = pa.user_id join app_user ub on ub.id = pb.user_id
+                            where r.id in (:ids)""")
+                    .param("ids", done)
+                    .query((rs, n) -> new Auto(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getLong(4), rs.getString(5), rs.getString(6),
+                            rs.getInt(7), rs.getInt(8)))
+                    .list()
+                    .forEach(x -> {
+                        String link = "/gauntlets/" + ids.encode(PublicIdType.GAUNTLET, x.gauntletId());
+                        inbox.send(x.userA(), Note.of(Kind.GAUNTLET_RESULT_CONFIRMED, null, "A result in " + x.gauntlet() + " counts now",
+                                score(x.a(), x.b(), x.nameB()) + ", confirmed after " + confirmHours + " hours with no answer.", link));
+                        inbox.send(x.userB(), Note.of(Kind.GAUNTLET_RESULT_CONFIRMED, null, "A result in " + x.gauntlet() + " counts now",
+                                score(x.b(), x.a(), x.nameA()) + ", confirmed after " + confirmHours + " hours with no answer.", link));
+                    });
+        }
+        return done.size();
+    }
+
+    // ---- Notifications (YGO-82) -------------------------------------------------------------------
+
+    /** A notification about this Gauntlet's results, linking to it; the Gauntlet's name goes in the detail. */
+    private void tell(Row g, long userId, Kind kind, CurrentUser actor, String title, String detail) {
+        inbox.send(userId, Note.of(kind, actor.userId(), title, g.name() + ": " + detail,
+                "/gauntlets/" + ids.encode(PublicIdType.GAUNTLET, g.id())));
+    }
+
+    /** "You 2–1 Bob", from the reader's side. */
+    static String score(int yours, int theirs, String opponent) {
+        return "You " + yours + "\u2013" + theirs + " " + opponent;
+    }
+
+    /** A match's score from one player's side. */
+    private static String scoreFor(M m, long playerId, String opponent) {
+        return playerId == m.a ? score(m.gamesA, m.gamesB, opponent) : score(m.gamesB, m.gamesA, opponent);
     }
 
     // ---- Helpers ----------------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
 import { useDeleteGauntlet } from "./deleteGauntlet";
+import InviteFriends from "../../components/InviteFriends";
 import { fmtDay } from "../explore/Explore";
 import { copyText } from "../leagues/InviteList";
 import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
@@ -244,11 +245,15 @@ export default function GauntletPage() {
             <strong>Invite players</strong>
             <p className="muted small">Send them the link: they join, then draft at their own pace. You can start drafting now.</p>
           </div>
-          <button className="primary sm" onClick={() => void copyText(gauntletInviteLink(g.joinCode!)).then(() => toast("Invite link copied."))}>Copy invite link</button>
+          <div className="invite-callout-actions">
+            <InviteFriends base={`/gauntlets/${g.id}`} what={g.name} className="sm" />
+            <button className="primary sm" onClick={() => void copyText(gauntletInviteLink(g.joinCode!)).then(() => toast("Invite link copied."))}>Copy invite link</button>
+          </div>
         </div>
       ) : (
         <p className="invite-line small">
           <button className="sm" onClick={() => void copyText(gauntletInviteLink(g.joinCode!)).then(() => toast("Invite link copied."))}>Copy invite link</button>
+          {" "}<InviteFriends base={`/gauntlets/${g.id}`} what={g.name} className="sm" />
         </p>
       ))}
 

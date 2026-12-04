@@ -330,10 +330,12 @@ export interface SeasonRef {
 /** Something waiting on the viewer (YGO-31): from /me/needs-you (every league) or a season's /needs-you. */
 export interface NeedsYouItem {
   kind: "PICK" | "REPORT" | "CONFIRM" | "TRADE_OFFER" | "MESSAGE" | "DISPUTE" | "TRADE_APPROVAL" | "START_DRAFT" | "FINISH_SETUP"
-    | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED" | "FRIEND_REQUEST";
+    | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED" | "FRIEND_REQUEST"
+    | "GAUNTLET_INVITE" | "LEAGUE_INVITE";
   /**
    * For Gauntlet items (YGO-76) the league, season and tab are null, `league` holds the Gauntlet's name, and `gauntletId` is set.
-   * For FRIEND_REQUEST (YGO-81) all of them are null and `matchId` holds the asker's user id.
+   * For FRIEND_REQUEST (YGO-81) all of them are null and `matchId` holds the asker's user id. For GAUNTLET_INVITE and
+   * LEAGUE_INVITE (YGO-82) `league` holds the Gauntlet's or league's name and `matchId` the invite's id.
    */
   leagueId: string;
   league: string;
@@ -394,6 +396,36 @@ export interface FriendsView {
 }
 
 export interface FriendLinkPreview { userId: string; name: string; avatarPasscode: number | null; relation: FriendRelation }
+
+// ---- The bell and site invites (YGO-82) -----------------------------------------------------------
+
+export interface InboxItem {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string | null;
+  /** A path in the app to open. */
+  link: string | null;
+  actor: string | null;
+  actorAvatar: number | null;
+  /** How many folded into it (messages in one conversation). */
+  count: number;
+  at: string;
+  read: boolean;
+  /** An invite's Join / Decline, as it stands now. */
+  invite: { id: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "CLOSED" } | null;
+}
+
+export interface InboxView { unread: number; items: InboxItem[] }
+
+/** A friend in the invite picker: IN (already playing / a member), INVITED (waiting on them) or CAN_INVITE. */
+export interface Invitable { userId: string; name: string; avatarPasscode: number | null; state: "IN" | "INVITED" | "CAN_INVITE" }
+
+export interface InviteJoined { gauntletId: string | null; leagueId: string | null }
+
+export function joinedPath(j: InviteJoined): string {
+  return j.gauntletId ? `/gauntlets/${j.gauntletId}` : `/leagues/${j.leagueId}`;
+}
 
 export function friendLink(code: string): string {
   return `${window.location.origin}/friend/${code}`;

@@ -2,6 +2,7 @@ package com.ygoleague.api.season;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.friend.Friends;
+import com.ygoleague.inbox.SiteInvites;
 import com.ygoleague.gauntlet.GauntletResults;
 import com.ygoleague.season.overview.NeedsYouService;
 import com.ygoleague.season.overview.NeedsYouService.Item;
@@ -19,11 +20,13 @@ public class NeedsYouController {
     private final NeedsYouService needsYou;
     private final GauntletResults gauntletResults;
     private final Friends friends;
+    private final SiteInvites invites;
 
-    public NeedsYouController(NeedsYouService needsYou, GauntletResults gauntletResults, Friends friends) {
+    public NeedsYouController(NeedsYouService needsYou, GauntletResults gauntletResults, Friends friends, SiteInvites invites) {
         this.needsYou = needsYou;
         this.gauntletResults = gauntletResults;
         this.friends = friends;
+        this.invites = invites;
     }
 
     @GetMapping("/api/me/needs-you")
@@ -37,6 +40,14 @@ public class NeedsYouController {
         for (Friends.Person p : friends.incoming(user)) {
             out.add(new Item("FRIEND_REQUEST", null, null, null, null, p.name() + " wants to be friends",
                     "Accept, or see who it is on your Friends page.", null, null, p.userId(), false, null));
+        }
+        // Invites from friends (YGO-82): the invite's id rides in matchId, for one-press Join; GAUNTLET_INVITE files under
+        // Gauntlet and LEAGUE_INVITE under Leagues on Home, by kind.
+        for (SiteInvites.Pending p : invites.pending(user)) {
+            boolean g = p.kind().equals("GAUNTLET");
+            out.add(new Item(g ? "GAUNTLET_INVITE" : "LEAGUE_INVITE", null, p.name(), null, null,
+                    p.from() + " invited you to " + (g ? "the Gauntlet " : "the league ") + p.name(),
+                    g ? "Join and draft at your own pace." : "Join to play in its seasons.", null, null, p.id(), false, null));
         }
         out.sort(NeedsYouService.ORDER);
         return out;
