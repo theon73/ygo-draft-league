@@ -1,6 +1,7 @@
 package com.ygoleague.api.season;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.friend.Friends;
 import com.ygoleague.gauntlet.GauntletResults;
 import com.ygoleague.season.overview.NeedsYouService;
 import com.ygoleague.season.overview.NeedsYouService.Item;
@@ -17,10 +18,12 @@ public class NeedsYouController {
 
     private final NeedsYouService needsYou;
     private final GauntletResults gauntletResults;
+    private final Friends friends;
 
-    public NeedsYouController(NeedsYouService needsYou, GauntletResults gauntletResults) {
+    public NeedsYouController(NeedsYouService needsYou, GauntletResults gauntletResults, Friends friends) {
         this.needsYou = needsYou;
         this.gauntletResults = gauntletResults;
+        this.friends = friends;
     }
 
     @GetMapping("/api/me/needs-you")
@@ -29,6 +32,11 @@ public class NeedsYouController {
         for (GauntletResults.Waiting w : gauntletResults.waiting(user)) {
             out.add(new Item("GAUNTLET_" + w.kind(), null, w.gauntlet(), null, null, w.title(), w.detail(), null, w.due(), w.matchId(),
                     w.kind().equals("SETTLE"), w.gauntletId()));
+        }
+        // Friend requests (YGO-81): the person's user id rides in matchId, for the one-press Accept.
+        for (Friends.Person p : friends.incoming(user)) {
+            out.add(new Item("FRIEND_REQUEST", null, null, null, null, p.name() + " wants to be friends",
+                    "Accept, or see who it is on your Friends page.", null, null, p.userId(), false, null));
         }
         out.sort(NeedsYouService.ORDER);
         return out;

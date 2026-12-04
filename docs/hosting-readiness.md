@@ -15,7 +15,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
 | 7d | [Rating history](#7d-rating-history-ygo-79) | Yes | YGO-79 | Done |
-| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | Not started |
+| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | 8a done (YGO-81) |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
 | 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
@@ -135,7 +135,7 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 - [x] **Elo by games** (`gauntlet/Elo`, no Spring): start 1500, K = 20 per game, so a sitting moves A by `K × (games A won − games × expected)` and B the opposite. `expected` is the Elo expectation on `ratingA − ratingB + 100 × (deckA − deckB)`, deck scores as stored with the result (missing counts as level). Every confirmed result in every Gauntlet, archived included, in the order first reported; replayed on each read (`GauntletLadder`), never stored, so K and the deck weight can change. Provisional under 10 games.
 - [x] **Where:** a Ladder tab first on the Stats page (rank, rating, games won–lost, ? for provisional); the rating change on each confirmed result; each player's rating in a Gauntlet's player list and results table, and on the Stats Players tab.
 - [x] **Stats by games:** a win rate shows after 20 games; "Last" for win rates covers the latest 20 games (whole sittings); player records are games won–lost; the totals count games.
-- [ ] Friends-only ladder view (item 8).
+- [x] Friends-only ladder view (YGO-81).
 
 **7d. Rating history: done in YGO-79** (Theo, 2026-12-03, before friends):
 - [x] Choosing a name on the Ladder opens their history (`/gauntlets/players/:userId`, `GET /api/gauntlet-ladder/players/{userId}`): rating now, rank, games won–lost, best rating; a line of their rating after each result (hover or tap a point for it); and every confirmed result, newest first, with opponent (linked to their history), games, both deck scores, the change and the rating after.
@@ -146,15 +146,18 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 
 There's a league-level notification system today (Discord webhooks per league, `notify/`), but nothing per user, and no friends.
 
-**8a. Friends (YGO-81)** (Theo, 2026-12-03: no search by name, since display names aren't unique and it invites spam; a request needs accepting)
-- [ ] Find people two ways: a personal **friend link** (opening someone's link sends the request and counts as their acceptance, since they shared it), and one-click **Add** beside people you've shared a Gauntlet or league with.
-- [ ] Requests are accepted or declined; either side can remove a friend. A `friendship` table (requester, addressee, status, timestamps).
-- [ ] A friends list page.
-- [ ] The Elo ladder's "friends only" filter, and friends shown first when inviting to a Gauntlet or league.
+**8a. Friends: done in YGO-81** (Theo, 2026-12-03: no search by name, since display names aren't unique and it invites spam; a request needs accepting)
+- [x] A personal **friend link** (`/friend/<code>`, `app_user.friend_code`, V47; made the first time the Friends page opens): whoever opens it and signs in becomes your friend at once, since you shared it (a pending request either way is accepted). **New link** replaces it; friends made through the old one stay. The preview works signed out, like invite links.
+- [x] **Requests** only to people you share a Gauntlet or league with (others get a 403 and need your link). Asking someone who already asked you accepts theirs. They accept or decline; you can cancel; either side can remove a friend. Declining, cancelling and removing delete the pair's row, so either may ask again. `friendship` table (requester, addressee, PENDING / ACCEPTED, one row per pair either way round; an advisory lock on the pair stops two simultaneous adds both inserting). Logic in `friend/Friends`.
+- [x] A **Friends** page (header link, signed in): requests to you (Accept / Decline), your friend link (Copy / New link), your friends (Remove), requests you sent (Cancel), and **People you've played with** (one-click Add, with how many Gauntlets and leagues you share; up to 50).
+- [x] Home's **Needs you** lists each request to you, with a one-press Accept. Home's Needs you is now in sections, **Leagues**, **Gauntlet** and **Friends**, each shown only when it has something (Theo, 2026-12-03: headings rather than colour coding, to keep to the one accent).
+- [x] A player's ladder history page has Add friend (when you've played together), Asked, Accept friend request, or a Friends badge.
+- [x] The Ladder has **Everyone / Friends** (you and your friends, keeping overall ranks), and marks friends in the full list.
+- [ ] Friends shown first when inviting to a Gauntlet or league: moves to 8b, since inviting from the site is built there.
 
 **8b. In-site notifications and invites (YGO-82)**
 - [ ] A per-user notification inbox (bell in the header, unread count): friend requests, Gauntlet invites, league invites, "your opponent recorded a result", "it's your turn" for league drafts.
-- [ ] Invite a friend to a Gauntlet or league from the site; the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
+- [ ] Invite a friend to a Gauntlet or league from the site, friends listed first (from 8a); the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
 - [ ] Optional email for notifications later (needs a mail provider when hosted).
 
 **To decide:** "messaging" is ambiguous: notifications and invites cover sending invites through the site. Direct messages between friends are a bigger feature (moderation, abuse reports) and are suggested for after hosting unless Theo wants them first.

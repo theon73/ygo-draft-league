@@ -345,8 +345,12 @@ export default function StatsPage() {
 // The Elo ladder (YGO-78): everyone with a confirmed game, by rating. Ratings come from every game, weighed by the decks'
 // scores; under `provisionalGames` games a rating is marked provisional.
 function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: string | null }) {
+  // Friends only (YGO-81): you and your friends, keeping everyone's overall rank.
+  const [friendsOnly, setFriendsOnly] = useState(false);
   if (error) return <p className="bad">Couldn't load the ladder ({error})</p>;
   if (!ladder) return <Loading />;
+  const rows = friendsOnly ? ladder.rows.filter((r) => r.friend || r.you) : ladder.rows;
+  const friendCount = ladder.rows.filter((r) => r.friend).length;
   return (
     <>
       <p className="muted small">
@@ -359,18 +363,30 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
           every Gauntlet counts, in the order they were reported; correcting one replays the rest.
         </InfoTip>
       </p>
-      {ladder.rows.length === 0 ? <p className="muted">Nobody has a confirmed game yet.</p> : (
+      {ladder.rows.length > 0 && (
+        <nav className="tabs small" aria-label="Who">
+          <button className={!friendsOnly ? "active" : ""} aria-pressed={!friendsOnly} onClick={() => setFriendsOnly(false)}>Everyone</button>
+          <button className={friendsOnly ? "active" : ""} aria-pressed={friendsOnly} onClick={() => setFriendsOnly(true)}>
+            Friends{friendCount > 0 && <span className="tab-count">{friendCount}</span>}
+          </button>
+        </nav>
+      )}
+      {ladder.rows.length === 0 ? <p className="muted">Nobody has a confirmed game yet.</p>
+        : friendsOnly && friendCount === 0 ? (
+          <p className="muted">None of your friends has a confirmed game yet. <Link to="/friends">Add friends</Link></p>
+        ) : (
         <div className="table-scroll">
           <table className="standings ladder-table">
             <thead><tr><th>#</th><th>Player</th><th title="Ladder rating">Rating</th><th title="Games won – lost">Games</th></tr></thead>
             <tbody>
-              {ladder.rows.map((r) => (
+              {rows.map((r) => (
                 <tr key={r.userId} className={r.you ? "mine" : undefined}>
                   <td>{r.rank}</td>
                   <td className="standings-player">
                     <PlayerAvatar name={r.name} passcode={r.avatarPasscode} size="sm" />
                     <Link to={`/gauntlets/players/${r.userId}`} title="Their results and rating over time">{r.name}</Link>
                     {r.you && <span className="badge">you</span>}
+                    {r.friend && !friendsOnly && <span className="badge neutral" title="Your friend">friend</span>}
                   </td>
                   <td><strong className={r.provisional ? "rating-tag provisional" : undefined}
                               title={r.provisional ? `Provisional: ${r.games} of ${ladder.provisionalGames} games` : undefined}>

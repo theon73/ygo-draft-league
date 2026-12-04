@@ -53,7 +53,7 @@ function Dashboard({ name, identity }: { name: string; identity: string }) {
       {needs.error ? <p className="bad">Couldn't load what needs you ({needs.error})</p>
         : !needs.data ? <Loading />
         : needs.data.length === 0 ? <p className="muted all-clear">Nothing needs you right now.</p>
-        : <NeedsYou items={needs.data} showWhere onChanged={needs.reload} />}
+        : <NeedsYouSections items={needs.data} onChanged={needs.reload} />}
 
       <div className="section-head">
         <h4>Your leagues</h4>
@@ -65,5 +65,32 @@ function Dashboard({ name, identity }: { name: string; identity: string }) {
         </EmptyState>
       ) : <LeagueCards leagues={leagues.data} />)}
     </section>
+  );
+}
+
+/**
+ * Home's Needs you, in sections (YGO-81): leagues, Gauntlet and friends, each only when it has something. Headings rather
+ * than colours, to keep to the one gold accent. Order within a section is the server's (your own things, then by deadline).
+ */
+const NEEDS_SECTIONS: { label: string; test: (i: NeedsYouItem) => boolean }[] = [
+  { label: "Leagues", test: (i) => !i.gauntletId && i.kind !== "FRIEND_REQUEST" },
+  { label: "Gauntlet", test: (i) => !!i.gauntletId },
+  { label: "Friends", test: (i) => i.kind === "FRIEND_REQUEST" },
+];
+
+function NeedsYouSections({ items, onChanged }: { items: NeedsYouItem[]; onChanged: () => void }) {
+  return (
+    <div className="needs-sections">
+      {NEEDS_SECTIONS.map(({ label, test }) => {
+        const mine = items.filter(test);
+        if (mine.length === 0) return null;
+        return (
+          <section key={label} className="needs-section" aria-label={label}>
+            <h5>{label} <span className="muted">{mine.length}</span></h5>
+            <NeedsYou items={mine} showWhere onChanged={onChanged} />
+          </section>
+        );
+      })}
+    </div>
   );
 }

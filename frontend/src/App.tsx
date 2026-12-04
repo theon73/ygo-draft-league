@@ -39,22 +39,26 @@ import NewGauntletPage from "./pages/gauntlet/NewGauntletPage";
 import GauntletPage from "./pages/gauntlet/GauntletPage";
 import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
 import RatingsPage, { BundleRatingsPage, RatingSetsPage } from "./pages/gauntlet/RatingsPage";
+import FriendsPage, { FriendLinkPage } from "./pages/FriendsPage";
+import { useSession } from "./auth/session";
 
 const NAV = [
   { to: "/", label: "Home" },
   { to: "/leagues", label: "Leagues" },
   { to: "/gauntlets", label: "Gauntlet" },
   { to: "/cards", label: "Cards" },
+  { to: "/friends", label: "Friends", signedIn: true },   // YGO-81
 ];
 
 export default function App() {
+  const { session } = useSession();
   return (
     <>
       <header className="topbar">
         <div className="wrap">
           <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true" />YGO Draft Duel</Link>
           <nav className="topnav" aria-label="Main">
-            {NAV.map((n) => (
+            {NAV.filter((n) => !n.signedIn || session?.user).map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === "/"}>
                 {n.label}
               </NavLink>
@@ -119,6 +123,8 @@ export default function App() {
           <Route path="/gauntlets/ratings/review/:set" element={<CardReviewPage />} />
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/friend/:code" element={<FriendLinkPage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
       </main>
