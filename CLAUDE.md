@@ -18,7 +18,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Production image: `cd backend && docker build -t ygo-draft-duel .` (runs with the `prod` profile; required env vars are listed in `application-prod.yml`)
 - Frontend: `cd frontend && npm install && npm run dev`
 - Frontend typecheck/build: `npm run build`
-- Hosting: see `docs/deploy.md` (Cloudflare Worker in `frontend/worker` + `frontend/wrangler.jsonc`, Railway via `backend/railway.json`). Frontend deploy: `cd frontend && npm run deploy`
+- Hosting: see `docs/deploy.md` (Cloudflare Worker in `frontend/worker` + `frontend/wrangler.jsonc`, Railway via `backend/railway.json`). Frontend deploys from CI on `main` (the Deploy frontend job); by hand: `cd frontend && npm run deploy`. Nightly database backups: `backup/` (Railway cron service, `pg_dump` to the private R2 bucket `db-backups`, 30 days)
 - CI: `.github/workflows/ci.yml` runs the backend tests, the Docker image build and the frontend build on every PR and push to `main`.
 
 ## Conventions
