@@ -10,7 +10,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-71 | Done |
 | 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Done |
 | 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Done |
-| 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
+| 4b | [Core pool](#4b-core-pool) | Yes | YGO-85 | Flagging built; drafting from it later |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
@@ -80,7 +80,12 @@ Past Gauntlets keep the bundle names they were offered under. An unfinished Gaun
 
 A smaller card pool for simpler drafts (Theo, 2026-12-03): a pure random draft from it should still make decks that work, without synergy or bundles.
 
-- [ ] A per-card **core** flag (like `undraftable` / `locked`), **starting from an empty list**: Theo opts cards in on the card review page (a key and a filter), exported with the ratings CSV.
+**YGO-85** (Theo, 2026-12-04: "all I need is the ability to go through the list and flag things for inclusion"):
+- [x] A per-card **core** mark, like `done` (`gauntlet_card_core`, V50; a `core` column in the ratings CSV, added on export), **starting from an empty list**.
+- [x] **C** toggles it on the card rating page and the card review page (the card stays on screen); a **Core pool** tile with the count; a **Core pool: any / in it / not in it** filter on the rating page.
+- [x] The ratings home has a **Core pool** entry: the link opens the rating page on every card not in the pool yet (reviewed ones included, undraftable hidden), so the pass is **C** or **→** per card; "see them" lists the pool.
+
+Later, when Theo wants drafts from it:
 - [ ] A Gauntlet setting for the pool it draws from (`pool: "full" | "core"`, missing reads as `full`), and a **Core pool** preset.
 - [ ] The New Gauntlet page says how many cards the core pool has for the chosen cutoff, and refuses one too small for the deck.
 

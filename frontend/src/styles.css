@@ -1502,6 +1502,10 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .lock-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
 .lock-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }
 .lock-button kbd { margin-left: 0.35rem; }
+/* Core pool (YGO-85) */
+.core-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
+.core-button.on { border-color: var(--accent-line); background: var(--accent-wash); color: var(--accent); }
+.core-button kbd { margin-left: 0.35rem; }
 .card-search-results button.link:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* Bundle workshop: unlock rules (YGO-54). */

@@ -1399,6 +1399,7 @@ export interface RatingSetSummary {
   undraftable: number; // marked undraftable (YGO-51)
   locked: number; // locked until an unlock rule is met (YGO-54)
   done: number; // marked done on the card review page (YGO-55)
+  core: number; // in the core pool (YGO-85)
 }
 
 export interface RatedCard {
@@ -1426,6 +1427,9 @@ export interface RatedCard {
   /** Done (YGO-55): every decision about the card made, on the card review page. */
   done: boolean;
   fileDone: boolean;
+  /** In the core pool (YGO-85): a smaller pool for simpler drafts, flagged by hand. Nothing draws from it yet. */
+  core: boolean;
+  fileCore: boolean;
 }
 
 /** A card's place in the card review queue (YGO-55): related cards together; group null when it's linked to nothing. */
