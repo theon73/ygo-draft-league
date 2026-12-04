@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The header's brand mark (.brand-mark in styles.css): a card with a gold edge, a dark inner ring and a gold wash.
+       Drawn a little bolder than in the header so it still reads at 16px. -->
+  <defs>
+    <linearGradient id="wash" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#d9b46a" stop-opacity="0.3"/>
+      <stop offset="0.7" stop-color="#d9b46a" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="1" width="22" height="30" rx="3.5" fill="#d9b46a"/>
+  <rect x="7" y="3" width="18" height="26" rx="2" fill="#172121"/>
+  <rect x="8.5" y="4.5" width="15" height="23" rx="1.2" fill="#263333"/>
+  <rect x="8.5" y="4.5" width="15" height="23" rx="1.2" fill="url(#wash)"/>
+</svg>
