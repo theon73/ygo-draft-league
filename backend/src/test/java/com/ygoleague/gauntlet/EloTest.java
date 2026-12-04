@@ -42,6 +42,9 @@ class EloTest {
         var carol = ladder.ratings().get(3L);
         assertEquals(1520, bob.rating(), 1e-9, "2 even games won: +20");
         assertEquals(20, ladder.changeA().get(1L), 1e-9);
+        assertEquals(1520, ladder.after().get(1L)[0], 1e-9, "Bob after the first sitting");
+        assertEquals(1480, ladder.after().get(1L)[1], 1e-9, "Alice after it");
+        assertEquals(List.of(1L, 2L), ladder.order().stream().map(Sitting::id).toList(), "replayed oldest first");
         assertEquals(4500, alice.rating() + bob.rating() + carol.rating(), 1e-6, "zero-sum");
         assertEquals(6, alice.games());
         assertEquals(3, alice.won());

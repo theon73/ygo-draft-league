@@ -1,6 +1,14 @@
 package com.ygoleague.gauntlet;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.common.PublicIdType;
+import com.ygoleague.common.PublicIds;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -16,15 +24,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GauntletLadder {
 
-    /** One row of the ladder: players with at least one game. {@code rating} is rounded. */
-    public record Row(int rank, String name, Long avatarPasscode, boolean you, int rating, int games, int won, int lost, boolean provisional) {}
+    /** One row of the ladder: players with at least one game. {@code rating} is rounded; {@code userId} opens their history (YGO-79). */
+    public record Row(int rank, String userId, String name, Long avatarPasscode, boolean you, int rating, int games, int won, int lost,
+                      boolean provisional) {}
+
+    /**
+     * One confirmed result in a player's history (YGO-79), from their side, newest first. {@code gauntletId} and
+     * {@code gauntlet} are set only for a Gauntlet the viewer plays in and that isn't archived (others are private);
+     * {@code change} and {@code ratingAfter} are rounded.
+     */
+    public record HistoryEntry(Instant at, String gauntletId, String gauntlet, String opponentId, String opponent, Long opponentAvatar,
+                               int won, int lost, Double deckScore, Double opponentDeckScore, int change, int ratingAfter, int opponentRatingAfter) {}
+
+    /** A player's ladder history (YGO-79): their rating now, best, and every result that moved it. */
+    public record HistoryView(String userId, String name, Long avatarPasscode, boolean you, Integer rating, boolean provisional, int games,
+                              int won, int lost, Integer peak, Integer rank, int start, List<HistoryEntry> entries) {}
 
     public record LadderView(List<Row> rows, int start, int provisionalGames) {}
 
     private final JdbcClient jdbc;
+    private final PublicIds ids;
 
-    public GauntletLadder(JdbcClient jdbc) {
+    public GauntletLadder(JdbcClient jdbc, PublicIds ids) {
         this.jdbc = jdbc;
+        this.ids = ids;
     }
 
     /** Every confirmed sitting, as Elo reads it: by user, with the decks' scores when reported. */
@@ -59,8 +82,71 @@ public class GauntletLadder {
             int rating = (int) Math.round(r.rating());
             if (previous == null || rating != previous) rank = i + 1;   // ties share a rank
             previous = rating;
-            rows.add(new Row(rank, u.name(), u.avatar(), u.id() == user.userId(), rating, r.games(), r.won(), r.lost(), r.provisional()));
+            rows.add(new Row(rank, ids.encode(PublicIdType.USER, u.id()), u.name(), u.avatar(), u.id() == user.userId(), rating, r.games(), r.won(), r.lost(), r.provisional()));
         }
         return new LadderView(rows, (int) Elo.START, Elo.PROVISIONAL_GAMES);
+    }
+
+    /** A player's history: every confirmed result they played, newest first, with the rating it left them on. */
+    @Transactional(readOnly = true)
+    public HistoryView history(String userPublicId, CurrentUser viewer) {
+        long userId = ids.decode(PublicIdType.USER, userPublicId).orElseThrow(GauntletLadder::noSuchPlayer);
+        record U(String name, Long avatar) {}
+        U u = jdbc.sql("select display_name, avatar_passcode from app_user where id = :u").param("u", userId)
+                .query((rs, n) -> new U(rs.getString(1), (Long) rs.getObject(2))).optional().orElseThrow(GauntletLadder::noSuchPlayer);
+        Elo.Ladder ladder = replay();
+        Elo.Rating r = ladder.ratings().get(userId);
+
+        List<Elo.Sitting> mine = ladder.order().stream().filter(x -> x.userA() == userId || x.userB() == userId).toList();
+        // Where each result was played, and whether the viewer may see that Gauntlet; and the opponents' names.
+        record Where(long gauntletId, String name, boolean archived) {}
+        Map<Long, Where> where = new HashMap<>();
+        Set<Long> viewerIn = new HashSet<>();
+        Map<Long, U> people = new HashMap<>();
+        if (!mine.isEmpty()) {
+            jdbc.sql("""
+                            select m.id, g.id, g.name, g.archived_at is not null from gauntlet_match m join gauntlet g on g.id = m.gauntlet_id
+                            where m.id in (:m)""")
+                    .param("m", mine.stream().map(Elo.Sitting::id).toList())
+                    .query((rs, n) -> Map.entry(rs.getLong(1), new Where(rs.getLong(2), rs.getString(3), rs.getBoolean(4))))
+                    .list().forEach(e -> where.put(e.getKey(), e.getValue()));
+            viewerIn.addAll(jdbc.sql("select gauntlet_id from gauntlet_player where user_id = :u").param("u", viewer.userId())
+                    .query(Long.class).list());
+            Set<Long> opponents = new HashSet<>();
+            mine.forEach(x -> opponents.add(x.userA() == userId ? x.userB() : x.userA()));
+            jdbc.sql("select id, display_name, avatar_passcode from app_user where id in (:ids)").param("ids", opponents)
+                    .query((rs, n) -> Map.entry(rs.getLong(1), new U(rs.getString(2), (Long) rs.getObject(3))))
+                    .list().forEach(e -> people.put(e.getKey(), e.getValue()));
+        }
+        List<HistoryEntry> entries = new ArrayList<>();
+        double peak = Elo.START;
+        for (Elo.Sitting x : mine) {
+            boolean a = x.userA() == userId;
+            long opp = a ? x.userB() : x.userA();
+            double change = ladder.changeA().get(x.id()) * (a ? 1 : -1);
+            double[] after = ladder.after().get(x.id());
+            double mineAfter = a ? after[0] : after[1];
+            peak = Math.max(peak, mineAfter);
+            Where w = where.get(x.id());
+            boolean visible = w != null && !w.archived() && viewerIn.contains(w.gauntletId());
+            U o = people.get(opp);
+            entries.add(new HistoryEntry(x.at(), visible ? ids.encode(PublicIdType.GAUNTLET, w.gauntletId()) : null, visible ? w.name() : null,
+                    ids.encode(PublicIdType.USER, opp), o == null ? "?" : o.name(), o == null ? null : o.avatar(),
+                    a ? x.gamesA() : x.gamesB(), a ? x.gamesB() : x.gamesA(), a ? x.deckA() : x.deckB(), a ? x.deckB() : x.deckA(),
+                    (int) Math.round(change), (int) Math.round(mineAfter), (int) Math.round(a ? after[1] : after[0])));
+        }
+        java.util.Collections.reverse(entries);
+        Integer rank = null;
+        if (r != null) {
+            int rating = (int) Math.round(r.rating());
+            rank = 1 + (int) ladder.ratings().values().stream().filter(o -> Math.round(o.rating()) > rating).count();
+        }
+        return new HistoryView(userPublicId, u.name(), u.avatar(), userId == viewer.userId(), r == null ? null : (int) Math.round(r.rating()),
+                r != null && r.provisional(), r == null ? 0 : r.games(), r == null ? 0 : r.won(), r == null ? 0 : r.lost(),
+                r == null ? null : (int) Math.round(peak), rank, (int) Elo.START, entries);
+    }
+
+    private static ResponseStatusException noSuchPlayer() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "No such player");
     }
 }

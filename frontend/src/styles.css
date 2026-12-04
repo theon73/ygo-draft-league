@@ -1652,3 +1652,27 @@ strong.rating-tag { font-size: inherit; color: var(--text); }
 .rating-change { color: var(--text-2); font-variant-numeric: tabular-nums; }
 input.games-input { width: 4.5rem; min-width: 0; }
 table.ladder-table { min-width: min(100%, 28rem); }
+
+/* A player's ladder history (YGO-79): header, rating line, results table. */
+.history-head { display: flex; align-items: center; gap: 0.9rem; margin: 0.4rem 0 1rem; }
+.history-head h1 { margin: 0; display: flex; align-items: center; gap: 0.4rem; }
+.history-facts { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.25rem 0 0; color: var(--text-2); font-size: 0.9rem; }
+.history-facts strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.rating-chart { margin: 0 0 1.25rem; padding: 0.75rem 0.5rem 0.25rem; border: 1px solid var(--border-soft); border-radius: var(--radius);
+  background: var(--surface); }
+.rating-chart-box { position: relative; width: 100%; }
+.rating-chart svg { display: block; overflow: visible; }
+.chart-grid { stroke: var(--border-soft); stroke-width: 1; }
+.chart-start { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.chart-axis { fill: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart-crosshair { stroke: var(--text-3); stroke-width: 1; }
+.chart-tip { position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; white-space: nowrap; padding: 0.35rem 0.55rem;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 0.85rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
+table.history-table { min-width: 100%; }
+td.history-date { white-space: nowrap; color: var(--text-2); }
+td.history-gauntlet { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 600px) {
+  table.history-table .hide-phone { display: none; }
+}

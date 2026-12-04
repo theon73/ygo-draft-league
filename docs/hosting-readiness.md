@@ -14,9 +14,11 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
 | 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
-| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
+| 7d | [Rating history](#7d-rating-history-ygo-79) | Yes | YGO-79 | Done |
+| 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-80 to 81 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
+| 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Proposed | next free number | Not started |
 
 **Why this order:** the admin change is a config step. Bundle content and fairness change what a draft offers, so they come before presets are defined on top of them. Presets come before the quick start page and the config cleanup, because both pages are built around them. Stats need results, which Gauntlets don't record yet, so that's its own run of tickets. Friends come last before hosting because the ladder's "friends only" view depends on them.
 
@@ -135,16 +137,21 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 - [x] **Stats by games:** a win rate shows after 20 games; "Last" for win rates covers the latest 20 games (whole sittings); player records are games won–lost; the totals count games.
 - [ ] Friends-only ladder view (item 8).
 
+**7d. Rating history: done in YGO-79** (Theo, 2026-12-03, before friends):
+- [x] Choosing a name on the Ladder opens their history (`/gauntlets/players/:userId`, `GET /api/gauntlet-ladder/players/{userId}`): rating now, rank, games won–lost, best rating; a line of their rating after each result (hover or tap a point for it); and every confirmed result, newest first, with opponent (linked to their history), games, both deck scores, the change and the rating after.
+- [x] A Gauntlet is named and linked only for viewers who play in it (and not once archived); others see "another Gauntlet".
+- [x] `Elo.replay` keeps each sitting's ratings after it and the replay order; users get a public id (`PublicIdType.USER`).
+
 ## 8. Friends, invites and notifications
 
 There's a league-level notification system today (Discord webhooks per league, `notify/`), but nothing per user, and no friends.
 
-**8a. Friends (YGO-79)**
+**8a. Friends (YGO-80)**
 - [ ] Friend requests by display name or a personal friend link; accept / decline / remove. A `friendship` table (requester, addressee, status, timestamps).
 - [ ] A friends list page.
 - [ ] The Elo ladder's "friends only" filter, and friends shown first when inviting to a Gauntlet or league.
 
-**8b. In-site notifications and invites (YGO-80)**
+**8b. In-site notifications and invites (YGO-81)**
 - [ ] A per-user notification inbox (bell in the header, unread count): friend requests, Gauntlet invites, league invites, "your opponent recorded a result", "it's your turn" for league drafts.
 - [ ] Invite a friend to a Gauntlet or league from the site; the invite shows in their inbox with Join / Decline. Links keep working for people who aren't friends yet.
 - [ ] Optional email for notifications later (needs a mail provider when hosted).
@@ -172,6 +179,14 @@ Theo (2026-12-03): someone should be able to try Gauntlet mode as an anonymous p
 - [ ] What a guest can do: start and play their own Gauntlets, and join one by invite link. Likely not leagues, saved presets or rating pages.
 - [ ] Signing in later keeps the guest's Gauntlets (merge the guest user into the real one).
 - [ ] Limits and cleanup: how long guest data lives, and rate limits on creating Gauntlets, since guests are free to make.
+
+## 11. Your Gauntlets: tabs, and keeping deleted drafts
+
+Theo (2026-12-03), for a follow-up ticket: the **Your Gauntlets** list on the quick start page shows every Gauntlet in one list, but most players don't care about finished ones.
+
+- [ ] Tabs, **Active** by default (still drafting). Others: **Drafted** (drafting done, no games reported yet), **To confirm** (a result waiting on you; today a pill on the row), and **Past** (games played and done with, plus archived ones).
+- [ ] Decide what "past" means for a free-form Gauntlet with no end to its games: e.g. no result for N days, or the creator marks it finished.
+- [ ] **Deleting** today (YGO-76): a Gauntlet with any recorded result (even withdrawn or removed) is archived: hidden from every list and link, its offers, decks and results kept, still counted in stats and the ladder. One with **no** results is deleted outright, and its offers and picks go with it, so its pick rates leave the stats. Proposed: always archive once anyone has made a pick (only a Gauntlet nobody has drafted in is really deleted), and let its own players see archived ones under **Past** (today they're hidden from everyone).
 
 ## Not on this list, but needed to host
 
