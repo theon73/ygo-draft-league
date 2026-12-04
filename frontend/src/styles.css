@@ -1597,3 +1597,26 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .invite-callout p { margin: 0.2rem 0 0; }
 .rename-row { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
 .rename-row input { flex: 1; min-width: 0; max-width: 28rem; font-size: 1.2rem; }
+
+/* Gauntlet results (YGO-76): the "waiting for you" callout, the Results panel, its record form and match list. */
+ul.results-waiting { list-style: none; margin: 0; padding: 0; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.gauntlet-results h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; font-size: 1.15rem; }
+.record-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem 0.9rem; padding: 0.75rem; margin: 0 0 0.9rem;
+  border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface-2); }
+.record-form > strong { flex-basis: 100%; }
+.record-form label { display: flex; flex-direction: column; gap: 0.2rem; }
+.record-form.inline { padding: 0.5rem 0.6rem; margin: 0.4rem 0 0; align-items: center; }
+.record-form.inline label { flex-direction: row; align-items: center; gap: 0.4rem; }
+.record-form.inline input { flex: 1; min-width: 12rem; }
+.results-standings { margin-bottom: 0.9rem; }
+ul.match-list { list-style: none; margin: 0; padding: 0; }
+ul.match-list > li { padding: 0.55rem 0.6rem; border-top: 1px solid var(--border-soft); }
+ul.match-list > li.waiting { background: var(--accent-wash); border-radius: var(--radius-sm); }
+ul.match-list .row-actions { margin-top: 0.35rem; }
+.match-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
+.match-line .badge { margin-left: 0; }
+.match-score { font-weight: 600; }
+.dispute-note { margin: 0.25rem 0 0; color: var(--text-2); font-style: italic; }
+.not-played { margin: 0.7rem 0 0; }
+ul.needs-you .button + .button { margin-left: 0; }

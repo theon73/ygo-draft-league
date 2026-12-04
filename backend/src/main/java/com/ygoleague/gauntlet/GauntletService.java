@@ -45,18 +45,24 @@ public class GauntletService {
     /** The card pool: cards released by {@code tcgCutoff}. The ban list fields are always null since YGO-53 (kept for API shape). */
     public record Format(LocalDate tcgCutoff, Long banListId, String banList) {}
 
+    /**
+     * @param toConfirm  results reported against you, waiting for you to confirm or dispute (YGO-76)
+     * @param hasResults whether any match has been recorded, so deleting it archives it instead (YGO-76)
+     */
     public record GauntletSummary(String id, String name, String ownerName, Status status, Format format, int players,
-                                  int deckSize, int yourPicks, boolean youFinished, boolean youOwn, Instant createdAt) {}
+                                  int deckSize, int yourPicks, boolean youFinished, boolean youOwn, Instant createdAt,
+                                  int toConfirm, boolean hasResults) {}
 
     public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you) {}
 
     /**
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
      * @param joinCode     the invite link's code (every player may share it); null once ended
+     * @param hasResults   whether any match has been recorded, so deleting it archives it instead (YGO-76)
      */
     public record GauntletView(String id, String name, String ownerName, boolean youOwn, Status status, Format format,
                                GauntletSettings settings, boolean picksVisible, String joinCode, List<PlayerView> players,
-                               PlayerView you, Instant createdAt, Instant endedAt) {}
+                               PlayerView you, Instant createdAt, Instant endedAt, boolean hasResults) {}
 
     /**
      * The offer on the table: pick {@code pickNumber} of {@code deckSize}, with each card's text by
@@ -212,9 +218,14 @@ public class GauntletService {
                         select g.id, g.name, o.display_name as owner_name, g.owner_user_id, g.status, g.tcg_cutoff,
                                g.settings::text as settings, g.created_at, me.finished_at,
                                (select count(*) from gauntlet_player p where p.gauntlet_id = g.id) as players,
-                               (select count(*) from gauntlet_offer f where f.player_id = me.id and f.chosen_card_id is not null) as picks
+                               (select count(*) from gauntlet_offer f where f.player_id = me.id and f.chosen_card_id is not null) as picks,
+                               (select count(*) from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id
+                                where m.gauntlet_id = g.id and r.status = 'PENDING' and r.reported_player is not null
+                                  and r.reported_player <> me.id and me.id in (m.player_a_id, m.player_b_id)) as to_confirm,
+                               exists (select 1 from gauntlet_match m where m.gauntlet_id = g.id) as has_results
                         from gauntlet g join gauntlet_player me on me.gauntlet_id = g.id and me.user_id = :u
                         join app_user o on o.id = g.owner_user_id
+                        where g.archived_at is null
                         order by g.created_at desc""")
                 .param("u", user.userId())
                 .query((rs, n) -> new GauntletSummary(ids.encode(PublicIdType.GAUNTLET, rs.getLong("id")), rs.getString("name"),
@@ -222,7 +233,7 @@ public class GauntletService {
                         format(rs.getObject("tcg_cutoff", LocalDate.class)),
                         rs.getInt("players"), settings(rs.getString("settings")).deckSize(), rs.getInt("picks"),
                         rs.getTimestamp("finished_at") != null, rs.getLong("owner_user_id") == user.userId(),
-                        rs.getTimestamp("created_at").toInstant()))
+                        rs.getTimestamp("created_at").toInstant(), rs.getInt("to_confirm"), rs.getBoolean("has_results")))
                 .list();
     }
 
@@ -246,7 +257,7 @@ public class GauntletService {
         PlayerView you = players.stream().filter(PlayerView::you).findFirst().orElse(null);
         return new GauntletView(ids.encode(PublicIdType.GAUNTLET, g.id), g.name, g.ownerName, g.ownerId == user.userId(),
                 g.status, g.format, g.settings, picksVisible(g), g.status == Status.OPEN ? g.joinCode : null, players, you,
-                g.createdAt, g.endedAt);
+                g.createdAt, g.endedAt, hasResults(g.id));
     }
 
     /** A player's deck so far: always your own; someone else's when picks are public or it has ended. */
@@ -265,6 +276,20 @@ public class GauntletService {
         if (!own && !picksVisible(g)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Picks are private until the drafting ends");
         }
+        return buildDeck(g, pid, playerId, p.name(), p.finished());
+    }
+
+    /**
+     * A player's deck score as the deck page shows it now (YGO-76: stored with each match), whatever the picks'
+     * visibility: the score is shown with results, the cards aren't.
+     */
+    Double deckScore(Row g, long playerId) {
+        boolean finished = jdbc.sql("select finished_at is not null from gauntlet_player where id = :p and gauntlet_id = :g")
+                .param("p", playerId).param("g", g.id).query(Boolean.class).single();
+        return buildDeck(g, playerId, ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), "", finished).score();
+    }
+
+    private DeckView buildDeck(Row g, long pid, String playerId, String playerName, boolean finished) {
         record PickRow(int pickNumber, long cardId, String bundle) {}
         List<PickRow> picks = jdbc.sql("""
                         select pick_number, chosen_card_id, chosen_bundle from gauntlet_offer
@@ -275,7 +300,7 @@ public class GauntletService {
         // Unlocked tiers (YGO-54): as taken during the draft; from the whole deck once it's done.
         Map<Long, RuleCard> rules = ruleCards(g).stream().collect(Collectors.toMap(RuleCard::cardId, r -> r, (a, b) -> a));
         List<HeldRow> held = rules.isEmpty() ? List.of() : heldRows(pid);
-        boolean rescored = p.finished() || g.status == Status.ENDED;
+        boolean rescored = finished || g.status == Status.ENDED;
         Map<Long, Integer> tributes = tributes(cards.values());
         List<Pick> deck = picks.stream().map(x -> {
             CatalogCard card = cards.get(x.cardId());
@@ -296,7 +321,7 @@ public class GauntletService {
                 .param("p", pid).query((rs, n) -> new ExtraRow(rs.getLong(1), rs.getString(2), rs.getInt(3))).list();
         Map<Long, CatalogCard> extraCards = cards(extras.stream().map(ExtraRow::cardId).distinct().toList());
         List<ExtraCard> extraDeck = extras.stream().map(x -> new ExtraCard(extraCards.get(x.cardId()), x.bundle(), x.pickNumber())).toList();
-        return new DeckView(playerId, p.name(), p.finished(), g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
+        return new DeckView(playerId, playerName, finished, g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
                 packageName, extraDeck);
     }
 
@@ -489,14 +514,24 @@ public class GauntletService {
     }
 
     /**
-     * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade).
-     * Other players get a 404 from then on, like a Gauntlet they were never in.
+     * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade). One with recorded
+     * matches is archived instead (YGO-76): hidden from every list and link, its decks and results kept for stats and
+     * ratings. Either way, other players get a 404 from then on, like a Gauntlet they were never in.
      */
     @Transactional
     public void delete(String gauntletId, CurrentUser user) {
         Row g = require(gauntletId, user);
         if (g.ownerId != user.userId()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the Gauntlet's creator can delete it");
-        jdbc.sql("delete from gauntlet where id = :g").param("g", g.id).update();
+        if (hasResults(g.id)) {
+            jdbc.sql("update gauntlet set archived_at = now() where id = :g").param("g", g.id).update();
+        } else {
+            jdbc.sql("delete from gauntlet where id = :g").param("g", g.id).update();
+        }
+    }
+
+    private boolean hasResults(long gauntletId) {
+        return jdbc.sql("select exists (select 1 from gauntlet_match where gauntlet_id = :g)").param("g", gauntletId)
+                .query(Boolean.class).single();
     }
 
     private void endIfEveryoneFinished(long gauntletId) {
@@ -1095,20 +1130,21 @@ public class GauntletService {
     // ---- Rows and access ------------------------------------------------------------------------
 
     /** {@code seed}: the Gauntlet's own, for draws shared by its players (fair starters, YGO-72); null before V42. */
-    private record Row(long id, long ownerId, String ownerName, String name, Format format,
-                       GauntletSettings settings, String joinCode, Status status, Instant createdAt, Instant endedAt, Long seed) {}
+    record Row(long id, long ownerId, String ownerName, String name, Format format,
+               GauntletSettings settings, String joinCode, Status status, Instant createdAt, Instant endedAt, Long seed,
+               Instant archivedAt) {}
 
     private record Player(long id, long seed, Instant finishedAt) {}
 
-    /** The Gauntlet, if the caller plays in it; 404 otherwise (as for leagues). */
-    private Row require(String gauntletId, CurrentUser user) {
+    /** The Gauntlet, if the caller plays in it and it isn't archived; 404 otherwise (as for leagues). */
+    Row require(String gauntletId, CurrentUser user) {
         long id = ids.decode(PublicIdType.GAUNTLET, gauntletId).orElseThrow(GauntletService::notFound);
         if (playerId(id, user.userId()).isEmpty()) throw notFound();
-        return load(id).orElseThrow(GauntletService::notFound);
+        return load(id).filter(g -> g.archivedAt() == null).orElseThrow(GauntletService::notFound);
     }
 
     private Row byCode(String code) {
-        Long id = jdbc.sql("select id from gauntlet where join_code = :c").param("c", code).query(Long.class).optional()
+        Long id = jdbc.sql("select id from gauntlet where join_code = :c and archived_at is null").param("c", code).query(Long.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This invite link isn't valid"));
         return load(id).orElseThrow();
     }
@@ -1116,14 +1152,14 @@ public class GauntletService {
     private Optional<Row> load(long id) {
         return jdbc.sql("""
                         select g.id, g.owner_user_id, o.display_name as owner_name, g.name, g.tcg_cutoff,
-                               g.settings::text as settings, g.join_code, g.status, g.created_at, g.ended_at, g.seed
+                               g.settings::text as settings, g.join_code, g.status, g.created_at, g.ended_at, g.seed, g.archived_at
                         from gauntlet g join app_user o on o.id = g.owner_user_id where g.id = :id""")
                 .param("id", id)
                 .query((rs, n) -> {
                     return new Row(rs.getLong("id"), rs.getLong("owner_user_id"), rs.getString("owner_name"), rs.getString("name"),
                             format(rs.getObject("tcg_cutoff", LocalDate.class)), settings(rs.getString("settings")),
                             rs.getString("join_code"), Status.valueOf(rs.getString("status")), instant(rs, "created_at"),
-                            instant(rs, "ended_at"), (Long) rs.getObject("seed"));
+                            instant(rs, "ended_at"), (Long) rs.getObject("seed"), instant(rs, "archived_at"));
                 })
                 .optional();
     }

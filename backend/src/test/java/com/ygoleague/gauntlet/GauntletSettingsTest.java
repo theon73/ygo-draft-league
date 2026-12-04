@@ -81,6 +81,16 @@ class GauntletSettingsTest {
     }
 
     @Test
+    void matchesAreBestOfThreeUnlessSetAndOlderGauntletsReadThatWay() {
+        // Stored before YGO-76: no bestOf.
+        assertEquals(3, MAPPER.readValue("{\"deckSize\":40,\"packages\":true,\"unlocks\":true}", GauntletSettings.class).bestOf());
+        assertEquals(1, MAPPER.readValue("{\"bestOf\":1}", GauntletSettings.class).bestOf());
+        assertEquals(5, MAPPER.readValue("{\"bestOf\":5}", GauntletSettings.class).bestOf());
+        assertThrows(Exception.class, () -> MAPPER.readValue("{\"bestOf\":2}", GauntletSettings.class));
+        assertEquals(5, MAPPER.readValue("{\"bestOf\":5}", GauntletSettings.class).withoutUnlocks().bestOf(), "kept when unlocks go off");
+    }
+
+    @Test
     void bundleOddsHaveARange() {
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 1));
         assertThrows(IllegalArgumentException.class, () -> new GauntletSettings(null, null, null, null, null, null, null, null, null, true, 21));
