@@ -39,6 +39,8 @@ app:
       client-secret: ${GOOGLE_CLIENT_SECRET}
   images:
     store: r2   # a container's disk is wiped on every deploy; ImageStoreGuard refuses local here
+    # Every card's thumbnail and full image, fetched in the background at start and after catalog syncs (YGO-90).
+    warm-on-startup: true
   catalog:
     sync:
       # A fresh database fetches the catalog (and then imports ban lists) at first start: CatalogFirstBoot.

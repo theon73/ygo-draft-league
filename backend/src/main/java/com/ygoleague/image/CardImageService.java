@@ -3,8 +3,12 @@ package com.ygoleague.image;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -28,6 +32,8 @@ import org.springframework.stereotype.Service;
  *   <li><b>One throttle for the whole app</b> ({@code app.images.fetches-per-second}) keeps us well
  *       under YGOPRODeck's limits however many people load images at once.
  *   <li><b>Concurrent requests for the same image share one fetch.</b>
+ *   <li><b>Background fetches</b> (pool prefetches, the warm-up at start: {@link ImageWarmer}) run one at a time
+ *       from a queue and wait while anyone is waiting on an image, so page views always go first.
  *   <li>A caller waits at most {@link #MAX_WAIT}; after that it gets "unavailable, retry" while the
  *       fetch carries on and lands in the cache.
  *   <li><b>Text-only mode</b> ({@code app.images.enabled=false}, YGO-88): no image is served or fetched, and the
@@ -39,6 +45,8 @@ public class CardImageService {
 
     private static final Logger log = LoggerFactory.getLogger(CardImageService.class);
     static final Duration MAX_WAIT = Duration.ofSeconds(20);
+    private static final int LIST_ABOVE = 20;
+    private static final long YIELD_MILLIS = 25;
 
     private final ImageStore store;
     private final ImageSource source;
@@ -47,6 +55,9 @@ public class CardImageService {
     private final boolean enabled;
     private final ConcurrentHashMap<ImageKey, CompletableFuture<Optional<byte[]>>> inFlight = new ConcurrentHashMap<>();
     private final ExecutorService fetchers = Executors.newFixedThreadPool(4, Thread.ofPlatform().name("image-fetch-", 0).daemon().factory());
+    private final AtomicInteger foreground = new AtomicInteger();   // fetches someone is waiting for
+    private final Set<ImageKey> backlog = new LinkedHashSet<>();     // background fetches, oldest first; guarded by itself
+    private boolean draining;                                         // guarded by backlog
     private final ExecutorService prefetcher = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("image-prefetch").daemon().factory());
 
     CardImageService(ImageStore store, ImageSource source, JdbcClient jdbc,
@@ -68,8 +79,12 @@ public class CardImageService {
         Optional<byte[]> cached = store.get(key);
         if (cached.isPresent()) return cached;
         if (!inCatalog(key.passcode())) return Optional.empty();
+        // Counted until the fetch ends (even past MAX_WAIT): the background queue waits for it.
+        foreground.incrementAndGet();
+        CompletableFuture<Optional<byte[]>> fetch = fetchOnce(key);
+        fetch.whenComplete((r, e) -> foreground.decrementAndGet());
         try {
-            return fetchOnce(key).get(MAX_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            return fetch.get(MAX_WAIT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             throw new ImageUnavailableException("Still fetching " + key.path() + "; try again shortly");
         } catch (ExecutionException e) {
@@ -83,39 +98,72 @@ public class CardImageService {
 
     /**
      * Queues every artwork of every card released in the TCG on or before {@code tcgCutoff} for
-     * background fetching (a format's pool, until Phase 2 builds real pools). Already-cached images
-     * are skipped. Returns how many were queued.
+     * background fetching (the admin warm-up). Already-cached images are skipped. Returns how many were queued.
      */
     public int prefetchUpTo(LocalDate tcgCutoff, ImageVariant variant) {
         return prefetch(jdbc.sql("select distinct unnest(passcodes) from card where tcg_date <= :d order by 1")
                 .param("d", tcgCutoff).query(Long.class).list(), variant);
     }
 
-    /** Queues these passcodes' images for background fetching (e.g. a season's pool); cached ones are skipped. */
-    public int prefetch(java.util.Collection<Long> passcodes, ImageVariant variant) {
-        if (!enabled) return 0;
-        List<ImageKey> missing = passcodes.stream()
-                .distinct()
+    /**
+     * Queues these passcodes' images for background fetching (a season's pool, a Gauntlet's, the warm-up at start).
+     * Images already stored or already queued are skipped; returns how many were added. Background fetches give way
+     * to images someone is waiting for (YGO-90), so they never slow a page down.
+     */
+    public int prefetch(Collection<Long> passcodes, ImageVariant variant) {
+        if (!enabled || passcodes.isEmpty()) return 0;
+        Set<Long> distinct = new LinkedHashSet<>(passcodes);
+        // A big batch lists the store once (a few requests to R2); a card or two just asks about each.
+        Set<Long> stored = distinct.size() > LIST_ABOVE ? store.stored(variant) : null;
+        List<ImageKey> missing = distinct.stream()
                 .map(p -> new ImageKey(variant, p))
-                .filter(k -> !store.exists(k))
+                .filter(k -> stored != null ? !stored.contains(k.passcode()) : !store.exists(k))
                 .toList();
-        if (missing.isEmpty()) return 0;
-        AtomicInteger done = new AtomicInteger();
-        prefetcher.execute(() -> {
-            for (ImageKey key : missing) {
-                try {
-                    fetchOnce(key).get();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                } catch (ExecutionException e) {
-                    log.warn("Prefetch of {} failed: {}", key.path(), e.getCause().getMessage());
-                }
-                if (done.incrementAndGet() % 250 == 0) log.info("Image prefetch: {}/{}", done.get(), missing.size());
+        int added = 0;
+        synchronized (backlog) {
+            for (ImageKey key : missing) if (backlog.add(key)) added++;
+            if (added > 0 && !draining) {
+                draining = true;
+                prefetcher.execute(this::drain);
             }
-            log.info("Image prefetch finished: {} images ({})", missing.size(), variant.path());
-        });
-        return missing.size();
+        }
+        if (added > 0) log.info("Image prefetch: {} {} images queued", added, variant.path());
+        return added;
+    }
+
+    /** Images waiting to be fetched in the background (the admin status). */
+    public int backlog() {
+        synchronized (backlog) {
+            return backlog.size();
+        }
+    }
+
+    /** The background worker: one image at a time, each only when nobody is waiting on an image of their own. */
+    private void drain() {
+        int done = 0;
+        while (true) {
+            ImageKey key;
+            synchronized (backlog) {
+                Iterator<ImageKey> next = backlog.iterator();
+                if (!next.hasNext()) {
+                    draining = false;
+                    if (done > 0) log.info("Image prefetch finished: {} images", done);
+                    return;
+                }
+                key = next.next();
+                next.remove();
+            }
+            try {
+                while (foreground.get() > 0) Thread.sleep(YIELD_MILLIS);
+                fetchOnce(key).get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (ExecutionException e) {
+                log.warn("Prefetch of {} failed: {}", key.path(), e.getCause().getMessage());
+            }
+            if (++done % 250 == 0) log.info("Image prefetch: {} done, {} to go", done, backlog());
+        }
     }
 
     /** False in text-only mode: no card images anywhere (the frontend reads this from the session). */

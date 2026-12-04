@@ -1620,6 +1620,7 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .quick-list-head { margin: 0.5rem 0 0.6rem; font-size: 1.1rem; }
 .admin-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 2rem; padding-top: 0.9rem;
   border-top: 1px solid var(--border-soft); }
+.admin-tools .image-cache { flex-basis: 100%; }   /* its own row under the links (YGO-90) */
 .invite-callout { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 1rem;
   border-color: var(--accent-line); background: var(--accent-wash); }
 .invite-callout p { margin: 0.2rem 0 0; }

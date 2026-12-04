@@ -63,6 +63,18 @@ class R2ImageStoreTest {
         assertThat(store.get(key)).isEmpty();
     }
 
+    /** The warmer's listing (YGO-90): one size's passcodes, across pages, ignoring anything that isn't an image. */
+    @Test
+    void listsTheStoredPasscodesOfOneSize() {
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, 9};
+        for (long p = 1; p <= 1003; p++) store.put(new ImageKey(ImageVariant.ART, 70_000_000 + p), jpeg);   // over one page
+        store.put(new ImageKey(ImageVariant.SMALL, 70_000_001), jpeg);
+        s3.putObject(r -> r.bucket("card-images").key("art/notes.txt"), software.amazon.awssdk.core.sync.RequestBody.fromString("x"));
+
+        assertThat(store.stored(ImageVariant.ART)).hasSize(1003).contains(70_000_001L, 70_001_003L);
+        assertThat(store.stored(ImageVariant.SMALL)).contains(70_000_001L).doesNotContain(70_000_002L);
+    }
+
     /** Spring can build it from settings alone (a second constructor once made production fail to start). */
     @Test
     void springBuildsItFromSettings() {

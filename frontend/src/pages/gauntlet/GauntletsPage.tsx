@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { apiPost, type CreateGauntletRequest, type GauntletListTab, type GauntletPreset, type GauntletSummary } from "../../api/client";
+import { apiPost, type CreateGauntletRequest, type ImageCacheStatus, type GauntletListTab, type GauntletPreset, type GauntletSummary } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import { useApi } from "../../hooks/useApi";
@@ -152,8 +152,29 @@ export default function GauntletsPage() {
           <span className="pill">Admin</span>
           <Link to="/gauntlets/ratings">Card ratings</Link>
           <span className="muted">rate cards and bundles, edit bundles and unlock rules, review cards</span>
+          <ImageCache />
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * Admins only (YGO-90): how warm the card image store is. The backend fills it with every card's images on its own (at
+ * start and after catalog syncs), so this is just a way to see it's done. Each load lists the store, hence no polling.
+ */
+function ImageCache() {
+  const status = useApi<ImageCacheStatus>("/admin/card-images/status");
+  const s = status.data;
+  if (!s || !s.enabled) return null;
+  const n = (x: number) => x.toLocaleString();
+  const done = s.small.cached === s.small.wanted && s.full.cached === s.full.wanted;
+  return (
+    <span className="muted image-cache">
+      Card images: {done ? "all cached" : (
+        <>thumbnails {n(s.small.cached)}/{n(s.small.wanted)}, full {n(s.full.cached)}/{n(s.full.wanted)}{s.queued > 0 && `, ${n(s.queued)} queued`}</>
+      )}{" "}
+      <button type="button" className="link" onClick={status.reload}>Refresh</button>
+    </span>
   );
 }

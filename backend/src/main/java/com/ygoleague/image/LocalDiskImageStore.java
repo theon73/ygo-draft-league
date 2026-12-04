@@ -6,7 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -36,6 +39,19 @@ class LocalDiskImageStore implements ImageStore {
     @Override
     public boolean exists(ImageKey key) {
         return Files.isRegularFile(file(key));
+    }
+
+    @Override
+    public Set<Long> stored(ImageVariant variant) {
+        Path dir = root.resolve(variant.path());
+        if (!Files.isDirectory(dir)) return Set.of();
+        Set<Long> out = new HashSet<>();
+        try (Stream<Path> files = Files.list(dir)) {
+            files.forEach(f -> ImageKey.passcodeOf(f.getFileName().toString()).ifPresent(out::add));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out;
     }
 
     @Override
