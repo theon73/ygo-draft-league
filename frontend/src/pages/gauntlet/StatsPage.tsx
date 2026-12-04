@@ -9,6 +9,7 @@ import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
 import { TIER_LABEL, tierClass } from "./tiers";
+import PlayerLink from "../../components/PlayerLink";
 
 // Gauntlet stats (YGO-77): how often each card and bundle is offered and taken, how decks holding it do, and how players
 // do, across every Gauntlet or those made from one preset. Each rate also shows over its latest uses, so a card that was
@@ -302,7 +303,7 @@ export default function StatsPage() {
                     <tr key={p.name} className={p.you ? "mine" : undefined}>
                       <td className="standings-player">
                         <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
-                        {p.name}{p.you && <span className="badge">you</span>}
+                        <PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="badge">you</span>}
                       </td>
                       <td className="hide-phone">{p.gauntlets}</td>
                       <td className="hide-phone">{p.decks}</td>
@@ -384,7 +385,7 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
                   <td>{r.rank}</td>
                   <td className="standings-player">
                     <PlayerAvatar name={r.name} passcode={r.avatarPasscode} size="sm" />
-                    <Link to={`/gauntlets/players/${r.userId}`} title="Their results and rating over time">{r.name}</Link>
+                    <Link to={`/players/${r.userId}`} title="Their profile: results and rating over time">{r.name}</Link>
                     {r.you && <span className="badge">you</span>}
                     {r.friend && !friendsOnly && <span className="badge neutral" title="Your friend">friend</span>}
                   </td>

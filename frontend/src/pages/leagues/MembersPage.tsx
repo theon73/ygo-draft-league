@@ -9,6 +9,7 @@ import { roleLabel } from "./roles";
 import { useConfirm, useToast } from "../../components/Feedback";
 import AvatarPicker from "../../components/AvatarPicker";
 import PlayerAvatar from "../../components/PlayerAvatar";
+import PlayerLink from "../../components/PlayerLink";
 
 // The league's group of people. The owner invites and removes people; who commissions or plays
 // is chosen per season (on each season's Players tab).
@@ -79,7 +80,7 @@ export default function MembersPage() {
                 <PlayerAvatar name={m.displayName} passcode={m.avatar} size="md" />
                 <div className="member-text">
                   <div className="member-name">
-                    <strong>{m.displayName}</strong>
+                    <strong><PlayerLink userId={m.userId} name={m.displayName} /></strong>
                     {m.you && <span className="badge">you</span>}
                   </div>
                   <div className="member-sub">

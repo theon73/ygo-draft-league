@@ -1761,3 +1761,55 @@ a.friend-badge { text-decoration: none; }
 a.account-name { color: inherit; text-decoration: none; }
 a.account-name:hover { color: var(--text); text-decoration: underline; }
 @media (max-width: 600px) { .account-names { grid-template-columns: 1fr; } }
+
+/* Profiles (YGO-84) */
+.profile-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.profile-who h1 { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.profile-who p { margin: 0.2rem 0 0; }
+.profile-real { color: var(--text); }
+.profile-actions { margin-left: auto; }
+.profile-hint { margin: 0 0 1rem; }
+.profile-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1rem; margin-top: 1rem; align-items: start; }
+.profile-grid .widget { margin: 0; min-width: 0; }
+.widget h2 { font-size: 1rem; margin: 0 0 0.75rem; }
+.widget-gauntlet { grid-column: span 8; }
+.widget-cards { grid-column: span 4; }
+.widget-h2h { grid-column: span 4; }
+.widget-leagues { grid-column: span 8; }
+.widget-results { grid-column: span 12; }
+.widget-h2h ~ .widget-leagues { grid-column: span 8; }
+.profile-grid > .widget-leagues:nth-child(3) { grid-column: span 12; }
+.stat-row { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-bottom: 0.75rem; }
+.stat { display: flex; flex-direction: column; }
+.stat-value { font-size: 1.35rem; font-weight: 700; color: var(--text); line-height: 1.2; }
+.stat-label { font-size: 0.75rem; color: var(--text-2); }
+.top-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.top-card { display: grid; grid-template-columns: 2.6rem 1fr; grid-template-rows: auto auto; column-gap: 0.6rem; align-items: center; text-decoration: none; color: inherit; }
+.top-card .card-image-small { grid-row: span 2; width: 2.6rem; }
+.top-card-name { font-weight: 600; }
+.profile-leagues { list-style: none; margin: 0; padding: 0; }
+.profile-leagues li { padding: 0.6rem 0; border-top: 1px solid var(--border-soft); }
+.profile-leagues p { margin: 0.3rem 0 0; }
+.profile-leagues li:first-child { border-top: 0; padding-top: 0; }
+.profile-league-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.profile-league-body { display: flex; align-items: center; gap: 0.5rem 1.25rem; flex-wrap: wrap; margin-top: 0.35rem; }
+a.player-link { color: inherit; }
+@media (max-width: 800px) {
+  .profile-grid { grid-template-columns: 1fr; }
+  .profile-grid .widget { grid-column: auto !important; }
+  .profile-actions { margin-left: 0; }
+}
+
+/* Editing your own profile in place (YGO-84) */
+button.editable { background: none; border: 0; padding: 0; font: inherit; color: inherit; font-weight: inherit; cursor: pointer;
+  border-bottom: 1px dashed var(--border); border-radius: 0; }
+button.editable:hover, button.editable:focus-visible { border-bottom-color: var(--accent-line); color: var(--text); }
+button.editable-empty { color: var(--text-2); font-style: italic; }
+.profile-avatar-button { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.profile-avatar-button:hover { box-shadow: 0 0 0 2px var(--accent-line); }
+.profile-edit { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 0.4rem; margin: 0.2rem 0; }
+.profile-edit label.field { margin: 0; }
+.profile-edit input { min-width: 0; width: 16rem; }
+.profile-name-fields { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.profile-name-fields input { width: 11rem; }
+.profile-edit-actions { display: flex; gap: 0.4rem; }

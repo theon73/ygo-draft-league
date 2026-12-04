@@ -165,6 +165,16 @@ class ResultApiTest {
                 .andExpect(listAt("$.tiebreakers", List.of("GAME_DIFF", "GAMES_WON", "HEAD_TO_HEAD")));
         report(joey, kj, 2, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("This result is final; ask a commissioner to correct it"));
 
+        // Kaiba's profile, as Joey sees it (YGO-84): the shared league, his record, form and Joey's head to head.
+        String kaibaUser = com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/auth/session").with(as(kaiba))).andReturn()
+                .getResponse().getContentAsString(), "$.user.userId");
+        mvc.perform(get("/api/players/" + kaibaUser).with(as(joey)))
+                .andExpect(jsonPath("$.leagues[0].record.wins").value(1))
+                .andExpect(jsonPath("$.leagues[0].rank").value(1))
+                .andExpect(jsonPath("$.leagues[0].form[0]").value("W"))
+                .andExpect(jsonPath("$.leagues[0].headToHead.losses").value(1))
+                .andExpect(jsonPath("$.headToHead.leagues.losses").value(1));
+
         // Commissioners correct results (a draw here) and record forfeits.
         send(post(s("/matches/" + kj.id() + "/result")), kaiba, "{" + games(kj, 1, 1) + "}").andExpect(status().isForbidden());
         send(post(s("/matches/" + kj.id() + "/result")), yugi, "{" + games(kj, 1, 1) + "}").andExpect(status().isNoContent());

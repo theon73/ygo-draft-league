@@ -3,6 +3,7 @@ import { apiDelete, apiGet, apiPost, apiPut, type GauntletMatch, type GauntletPl
 import { useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
+import PlayerLink from "../../components/PlayerLink";
 
 // Gauntlet results (YGO-76). Any two players whose decks are done record the games they play, a sitting at a time (YGO-78:
 // any number of games, no best-of); one reports, the other confirms with one press (from the callout at the top of the
@@ -158,7 +159,7 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
                   <td>{i + 1}</td>
                   <td className="standings-player">
                     <PlayerAvatar name={s.player.name} passcode={s.player.avatarPasscode} size="sm" />
-                    {s.player.name}{s.player.you && <span className="badge">you</span>}
+                    <PlayerLink userId={s.player.userId} name={s.player.name} />{s.player.you && <span className="badge">you</span>}
                   </td>
                   <td><strong>{s.gamesWon}</strong></td><td>{s.gamesLost}</td><td><RatingTag rating={s.rating} /></td>
                 </tr>

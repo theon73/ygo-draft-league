@@ -240,6 +240,7 @@ export interface LeagueMember {
   you: boolean;
   avatar?: number | null; // shown in this league: the league's own for them, else their profile's (YGO-30)
   ownAvatar?: boolean; // it's this league's own, not the profile's
+  userId?: string | null; // their public user id, for their profile (YGO-84); null for a placeholder
 }
 
 export interface LeagueDetail {
@@ -419,6 +420,8 @@ export interface InboxItem {
   count: number;
   at: string;
   read: boolean;
+  /** Who caused it, for their profile (YGO-84). */
+  actorId?: string | null;
   /** An invite's Join / Decline, as it stands now. */
   invite: { id: string; status: "PENDING" | "ACCEPTED" | "DECLINED" | "CLOSED" } | null;
 }
@@ -689,6 +692,7 @@ export type Tiebreaker = "GAME_DIFF" | "GAMES_WON" | "HEAD_TO_HEAD";
 export interface StandingsRow {
   rank: number;
   memberId: string;
+  userId?: string | null; // their public user id, for their profile (YGO-84); null for a placeholder
   name: string;
   teamName: string | null;
   you: boolean;
@@ -1130,6 +1134,8 @@ export interface GauntletPlayer {
   picks: number;
   finished: boolean;
   you: boolean;
+  /** Their public user id, for their profile (YGO-84). */
+  userId?: string;
 }
 
 export interface GauntletView {
@@ -1245,6 +1251,7 @@ export interface GauntletStatsView {
   players: {
     name: string; avatarPasscode: number | null; you: boolean; gauntlets: number; decks: number; gamesWon: number; gamesLost: number;
     winRate: number | null; recentWinRate: number | null; averageScore: number | null; rating: number | null; provisional: boolean;
+    userId?: string;
   }[];
   minOffers: number;
   /** Games before a win rate shows (YGO-78: results are counted in games). */
@@ -1256,7 +1263,7 @@ export interface GauntletStatsView {
 }
 
 // Gauntlet results (YGO-76): any two players whose decks are done record matches; one reports, the other confirms.
-export interface GauntletPlayerRef { playerId: string; name: string; avatarPasscode: number | null; you: boolean }
+export interface GauntletPlayerRef { playerId: string; name: string; avatarPasscode: number | null; you: boolean; userId?: string }
 
 export interface GauntletMatch {
   id: string;
@@ -1327,6 +1334,37 @@ export interface GauntletHistory {
   /** Your relation to them, and whether you may ask them to be friends (you've played together) (YGO-81). */
   friend: { relation: FriendRelation; canRequest: boolean };
 }
+
+// ---- Profiles (YGO-84) ------------------------------------------------------------------------------
+
+/** Won–drawn–lost from one side, with games where known. */
+export interface WinRecord { wins: number; draws: number; losses: number; gamesWon: number; gamesLost: number }
+
+export interface PlayerProfile {
+  header: {
+    userId: string; username: string; avatarPasscode: number | null; memberSince: string;
+    /** First and last name: only for their friends and themselves. */
+    realName: string | null;
+    you: boolean;
+    friend: { relation: FriendRelation; canRequest: boolean };
+  };
+  gauntlet: { ladder: GauntletHistory; gauntlets: number; decks: number; averageScore: number | null };
+  topCards: { cardId: number; name: string; passcode: number | null; picks: number }[];
+  /** Leagues you share (all of theirs on your own profile). */
+  leagues: {
+    leagueId: string; league: string; nameThere: string; seasonId: string | null; season: string | null; seasonStatus: string | null;
+    rank: number | null; players: number; record: WinRecord;
+    /** Latest final results, newest first. */
+    form: ("W" | "D" | "L")[];
+    /** Your record against them in this league; null on your own profile. */
+    headToHead: WinRecord | null;
+  }[];
+  /** Your record against them; null on your own profile. */
+  headToHead: { gauntletGamesWon: number; gauntletGamesLost: number; leagues: WinRecord } | null;
+}
+
+/** A player's profile page. */
+export const profilePath = (userId: string) => `/players/${userId}`;
 
 /** The Elo ladder (YGO-78). */
 export interface GauntletLadder {

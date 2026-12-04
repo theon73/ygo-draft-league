@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { apiGet, apiPut, type MyProfile } from "../api/client";
+import { Navigate } from "react-router-dom";
+import { apiGet, apiPut } from "../api/client";
 import { useSession } from "../auth/session";
 import { Loading, useToast } from "../components/Feedback";
-import { useApi } from "../hooks/useApi";
 
 // Usernames (YGO-83, Theo 2026-12-03): every player picks a username, unique ignoring case, 3 to 24 letters, numbers,
-// spaces, _ - and .; a new player picks theirs before anything else (ChooseUsername). The Account page changes it, and
-// an optional first and last name that only friends see. League display names stay per league.
+// spaces, _ - and .; a new player picks theirs before anything else (ChooseUsername). Since YGO-84 you change it, your
+// first and last name (friends only) and your avatar in place on your own profile. League display names stay per league.
 
 const RULES = "3 to 24 letters, numbers, spaces, _ - and .";
 
 /** A username box that checks as you type (after a short pause) whether it can be yours. */
-function UsernameField({ value, current, onChange, onValid }: {
+export function UsernameField({ value, current, onChange, onValid }: {
   value: string; current?: string; onChange: (v: string) => void; onValid: (ok: boolean) => void;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
@@ -70,67 +70,10 @@ export function ChooseUsername({ suggested }: { suggested: string }) {
   );
 }
 
-/** Your account: username, and an optional first and last name for friends. */
+/** The old account page (YGO-83): since YGO-84 you edit your username, name and avatar on your own profile. */
 export default function AccountPage() {
-  const { session, refresh } = useSession();
-  const user = session?.user;
-  const profile = useApi<MyProfile>(user ? "/me/profile" : null, user?.identity);
-  const toast = useToast();
-  const [name, setName] = useState<string | null>(null);
-  const [first, setFirst] = useState("");
-  const [last, setLast] = useState("");
-  const [valid, setValid] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!profile.data) return;
-    setName(profile.data.username);
-    setFirst(profile.data.firstName ?? "");
-    setLast(profile.data.lastName ?? "");
-  }, [profile.data]);
-
+  const { session } = useSession();
   if (!session) return <Loading />;
-  if (!user) return <section><h1>Your account</h1><p>Sign in to see your account.</p></section>;
-  if (profile.error) return <p className="bad">Couldn't load your account ({profile.error})</p>;
-  const p = profile.data;
-  if (!p || name === null) return <Loading />;
-
-  const nameChanged = name.trim() !== p.username;
-  const changed = nameChanged || first.trim() !== (p.firstName ?? "") || last.trim() !== (p.lastName ?? "");
-  const save = async () => {
-    setBusy(true);
-    try {
-      await apiPut<MyProfile>("/me/profile", { ...(nameChanged ? { username: name } : {}), firstName: first, lastName: last });
-      profile.reload();
-      if (nameChanged) await refresh();
-      toast("Saved.", "good");
-    } catch (e) {
-      toast((e as Error).message, "bad");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="account-page">
-      <h1>Your account</h1>
-      <form className="panel account-form" onSubmit={(e) => { e.preventDefault(); if (changed && (!nameChanged || valid)) void save(); }}>
-        <UsernameField value={name} current={p.username} onChange={setName} onValid={setValid} />
-        <div className="account-names">
-          <label className="field">
-            <span>First name <span className="muted">(optional)</span></span>
-            <input value={first} maxLength={40} autoComplete="given-name" onChange={(e) => setFirst(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Last name <span className="muted">(optional)</span></span>
-            <input value={last} maxLength={40} autoComplete="family-name" onChange={(e) => setLast(e.target.value)} />
-          </label>
-        </div>
-        <p className="muted small">Only your friends see your first and last name, on your profile. Everyone sees your username.</p>
-        <div className="account-actions">
-          <button className="primary" type="submit" disabled={!changed || busy || (nameChanged && !valid)}>{busy ? "Saving…" : "Save"}</button>
-        </div>
-      </form>
-    </section>
-  );
+  const id = session.user?.userId;
+  return id ? <Navigate to={`/players/${id}`} replace /> : <section><h1>Your account</h1><p>Sign in to see your account.</p></section>;
 }
