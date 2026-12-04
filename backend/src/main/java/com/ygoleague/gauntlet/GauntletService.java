@@ -181,9 +181,9 @@ public class GauntletService {
             if (problem != null) throw bad(problem);
         }
         long id = jdbc.sql("""
-                        insert into gauntlet (owner_user_id, name, tcg_cutoff, settings, join_code, seed)
-                        values (:u, :n, :c, cast(:s as jsonb), :j, :seed) returning id""")
-                .param("u", user.userId()).param("n", name).param("c", req.tcgCutoff())
+                        insert into gauntlet (owner_user_id, name, tcg_cutoff, settings, join_code, seed, preset)
+                        values (:u, :n, :c, cast(:s as jsonb), :j, :seed, :preset) returning id""")
+                .param("u", user.userId()).param("n", name).param("c", req.tcgCutoff()).param("preset", GauntletPresets.classify(settings))
                 .param("s", json.writeValueAsString(settings)).param("seed", SEEDS.nextLong())
                 .param("j", InviteCodes.next()).query(Long.class).single();
         addPlayer(id, user.userId());
@@ -287,6 +287,11 @@ public class GauntletService {
         boolean finished = jdbc.sql("select finished_at is not null from gauntlet_player where id = :p and gauntlet_id = :g")
                 .param("p", playerId).param("g", g.id).query(Boolean.class).single();
         return buildDeck(g, playerId, ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), "", finished).score();
+    }
+
+    /** A deck's score now, by ids (YGO-77: stats, for decks finished before scores were stored); null for no rated cards. */
+    Double deckScore(long gauntletId, long playerId) {
+        return load(gauntletId).map(g -> deckScore(g, playerId)).orElse(null);
     }
 
     private DeckView buildDeck(Row g, long pid, String playerId, String playerName, boolean finished) {
@@ -399,8 +404,7 @@ public class GauntletService {
         jdbc.sql("update gauntlet_offer set chosen_card_id = :c, picked_at = now() where player_id = :p and pick_number = :n")
                 .param("c", cardId).param("p", me.id).param("n", pickNumber).update();
         if (pickNumber >= g.settings.deckSize()) {
-            jdbc.sql("update gauntlet_player set finished_at = now() where id = :p").param("p", me.id).update();
-            endIfEveryoneFinished(g.id);
+            finish(g, me);
             return Optional.empty();
         }
         return Optional.of(currentOffer(g, me));
@@ -442,8 +446,7 @@ public class GauntletService {
                     .param("c", new Long[] {id}).param("id", id).param("b", name).update();
         }
         if (n >= g.settings.deckSize()) {
-            jdbc.sql("update gauntlet_player set finished_at = now() where id = :p").param("p", me.id).update();
-            endIfEveryoneFinished(g.id);
+            finish(g, me);
             return Optional.empty();
         }
         return Optional.of(currentOffer(g, me));
@@ -532,6 +535,13 @@ public class GauntletService {
     private boolean hasResults(long gauntletId) {
         return jdbc.sql("select exists (select 1 from gauntlet_match where gauntlet_id = :g)").param("g", gauntletId)
                 .query(Boolean.class).single();
+    }
+
+    /** The last pick: the deck is done, with its score as it stands now (YGO-77), and the Gauntlet ends if everyone is done. */
+    private void finish(Row g, Player me) {
+        jdbc.sql("update gauntlet_player set finished_at = now() where id = :p").param("p", me.id).update();
+        jdbc.sql("update gauntlet_player set final_score = :s where id = :p").param("s", deckScore(g, me.id)).param("p", me.id).update();
+        endIfEveryoneFinished(g.id);
     }
 
     private void endIfEveryoneFinished(long gauntletId) {
@@ -632,15 +642,20 @@ public class GauntletService {
         Long guaranteed = guaranteedOwed(me.id, ruleCards, heldRows, pool, picked, pickNumber);
         if (guaranteed != null) cards = OfferGenerator.withGuaranteed(cards, guaranteed, unlocked.keySet(), size);
         if (cards.isEmpty() && bundle == null) throw conflict("The format has no cards left to offer");
+        OfferView view = offerView(g, me.id, pickNumber, kind, cards, drafted, bundle == null ? null : bundle.name(), bundle == null ? null : bundle.cardIds());
+        // As shown (YGO-77): each card's tier and the bundle's, so stats by tier stay exact after re-rating.
         jdbc.sql("""
-                        insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids)
-                        values (:p, :n, :k, :c, :b, :bc)""")
+                        insert into gauntlet_offer (player_id, pick_number, kind, card_ids, bundle_name, bundle_card_ids, card_tiers, bundle_id, bundle_tier)
+                        values (:p, :n, :k, :c, :b, :bc, :t, :bid, :bt)""")
                 .param("p", me.id).param("n", pickNumber).param("k", kind == null ? null : kind.name(), java.sql.Types.VARCHAR)
                 .param("c", cards.toArray(Long[]::new))
                 .param("b", bundle == null ? null : bundle.name(), java.sql.Types.VARCHAR)
                 .param("bc", bundle == null ? null : bundle.cardIds().toArray(Long[]::new))
+                .param("t", cards.stream().map(id -> view.tiers().get(id) == null ? null : view.tiers().get(id).shortValue()).toArray(Short[]::new))
+                .param("bid", bundle == null ? null : bundle.id(), java.sql.Types.INTEGER)
+                .param("bt", view.bundle() == null ? null : view.bundle().tier(), java.sql.Types.INTEGER)
                 .update();
-        return offerView(g, me.id, pickNumber, kind, cards, drafted, bundle == null ? null : bundle.name(), bundle == null ? null : bundle.cardIds());
+        return view;
     }
 
     /**
@@ -674,7 +689,7 @@ public class GauntletService {
             if (keep.isEmpty()) continue;
             GauntletBundles.Resolved trimmed = keep.size() == b.cardIds().size() ? b : new GauntletBundles.Resolved(b.set(), b.name(), b.why(),
                     keep.stream().map(b.cardIds()::get).toList(), keep.stream().map(b.kinds()::get).toList(), b.latestRelease(), b.family(),
-                    keep.stream().map(b.passcodes()::get).toList(), false, null, b.lockedUntil());
+                    keep.stream().map(b.passcodes()::get).toList(), false, null, b.lockedUntil(), b.id());
             if (trimmed.mainKinds().isEmpty() || extraDeck + trimmed.extraDeckCount() > OfferGenerator.EXTRA_DECK_MAX) continue;
             if (OfferGenerator.bundleFits(remaining, trimmed.mainKinds())) fitting.add(trimmed);
         }
@@ -735,8 +750,15 @@ public class GauntletService {
         return r.reviewed() ? Double.valueOf(r.tier()) : average;
     }
 
-    /** A package as offered and stored (gauntlet_package_offer.options). */
-    record StoredOption(String name, String strategy, String why, List<Long> cardIds) {}
+    /**
+     * A package as offered and stored (gauntlet_package_offer.options). {@code id} and {@code tier} (YGO-77) are the starter
+     * bundle's stable id and tier when offered; missing on options stored before.
+     */
+    record StoredOption(String name, String strategy, String why, List<Long> cardIds, Integer id, Integer tier) {
+        StoredOption(String name, String strategy, String why, List<Long> cardIds) {
+            this(name, strategy, why, cardIds, null, null);
+        }
+    }
 
     private static final int PACKAGES_OFFERED = 3;
 
@@ -754,7 +776,11 @@ public class GauntletService {
         Map<String, GauntletPackages.Resolved> byName = packages.all().stream()
                 .collect(Collectors.toMap(GauntletPackages.Resolved::name, Function.identity(), (a, b) -> a));
         return chosen.stream().map(c -> byName.get(c.name()))
-                .map(p -> new StoredOption(p.name(), p.strategy(), p.why(), p.cardIds())).toList();
+                .map(p -> {
+                    GauntletBundles.Resolved b = bundles.byName(p.name());
+                    return new StoredOption(p.name(), p.strategy(), p.why(), p.cardIds(), b == null ? null : b.id(),
+                            b == null ? null : bundleRatings.tier(b.set(), b.name(), b.passcodes()));
+                }).toList();
     }
 
     /**

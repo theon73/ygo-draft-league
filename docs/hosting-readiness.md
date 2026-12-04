@@ -13,7 +13,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
-| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | 7a done (YGO-76) |
+| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | 7a, 7b done (YGO-76, 77) |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
@@ -118,13 +118,14 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 
 **For 7b and 7c:** a match's players are `gauntlet_player` rows (so users and decks); its result is its live report's games when CONFIRMED; `reported_at` orders matches for Elo replays; the deck scores are on the match.
 
-**7b. Stats (YGO-77)**
-- [ ] Store each offered card's tier and each bundle's id with the offer from now on, so pick rate by tier is exact. Older offers count with the tier they have now.
-- [ ] A stable bundle id (bundles are keyed by name today).
-- [ ] **Cards:** pick rate when shown (taken ÷ offered), win rate of decks holding it, number of decks.
-- [ ] **Bundles** (starter and mid-draft): pick rate when shown, win rate.
-- [ ] **Players:** Gauntlets played, matches, win rate, average deck score.
-- [ ] A stats page (admin first, then public), with a minimum sample size before a rate is shown.
+**7b. Stats: done in YGO-77** (Theo, 2026-12-03: everyone signed in sees them; win rate counts games; a rate shows after 20 offers or 10 matches; every Gauntlet counts, with a preset filter and sorting; also how often each card is surfaced and picked, and each rate over its latest 10 uses next to all-time, to see whether a re-rated card plays differently):
+- [x] Each offer stores its cards' tiers as shown, its bundle's id and tier (`card_tiers`, `bundle_id`, `bundle_tier`, V45); starter options store their id and tier in `gauntlet_package_offer.options`. Older offers count with tiers as they are now.
+- [x] A stable bundle id: `id:` on every bundle in `gauntlet/bundles/*.yaml` (1 to 335), unique across files (a data test checks). The workshop keeps it on rename and gives a new bundle the next free one; the export writes it. Older offers that stored only a name are matched by the bundle's current name; names renamed before ids (YGO-71's, dev data only) show as "removed".
+- [x] `gauntlet.preset` (V45): the built-in whose settings a Gauntlet was made with (Pure random with or without its any-kind switch), else `custom`; older Gauntlets are classified from their settings the same way (`GauntletPresets.classify`).
+- [x] `gauntlet_player.final_score` (V45): a deck's score when finished, as it stood; older decks count with their score now.
+- [x] `/gauntlets/stats` (`GET /api/gauntlet-stats?preset=`), linked from the Gauntlet page: **Cards** and **Bundles** (offered, picked, pick rate, last 10, decks, games won–lost, win rate, last 10; tier now), **Players** (Gauntlets, decks, matches W–D–L, games, win rate, last 10, average deck score) and **By tier** (pick rate by tier when offered). Sortable columns, search, kind / starter filters, "only with a pick rate". A recent rate 10 points or more off all-time gets an arrow.
+- [x] Privacy: a Gauntlet still drafting with private picks adds nothing to card or bundle stats until its drafting ends (its players' match records count).
+- [x] Arithmetic in `gauntlet/StatsTally` (no Spring).
 - [ ] Later: flag cards whose pick rate is far from their tier, as input to re-rating.
 
 **7c. Elo ladder (YGO-78)**

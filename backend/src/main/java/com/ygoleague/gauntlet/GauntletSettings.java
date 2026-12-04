@@ -314,6 +314,12 @@ public record GauntletSettings(Integer deckSize, Integer offerSize, Boolean bala
                 bundles, bundleOdds, tierMix, synergyAttributes, starterFairness, starterTierMin, starterTierMax, starterOdds, false, bestOf);
     }
 
+    /** These settings with offers of one kind each (balanced) or any kind; Pure random's switch (YGO-73). */
+    public GauntletSettings withBalanced(boolean value) {
+        return new GauntletSettings(deckSize, offerSize, value, proportions, extraDeckPicks, picksPublic, synergy, synergyWeight, packages,
+                bundles, bundleOdds, tierMix, synergyAttributes, starterFairness, starterTierMin, starterTierMax, starterOdds, unlocks, bestOf);
+    }
+
     /** Whether starters are limited to a range of tiers (YGO-72). */
     public boolean starterRange() { return starterTierMin != null || starterTierMax != null; }
 

@@ -80,7 +80,13 @@ public class GauntletBundles {
      * {@code family}, or the whole family when it has no variants (then {@code name} equals {@code family}).
      */
     public record Definition(String set, String name, String why, List<String> cards, Set<String> exclusive, String family,
-                             boolean starter, String strategy, Unlocks.Condition lockedUntil) {
+                             boolean starter, String strategy, Unlocks.Condition lockedUntil, Integer id) {
+        /** Without an id (YGO-77). */
+        public Definition(String set, String name, String why, List<String> cards, Set<String> exclusive, String family,
+                          boolean starter, String strategy, Unlocks.Condition lockedUntil) {
+            this(set, name, why, cards, exclusive, family, starter, strategy, lockedUntil, null);
+        }
+
         public Definition(String set, String name, String why, List<String> cards, Set<String> exclusive, String family,
                           boolean starter, String strategy) {
             this(set, name, why, cards, exclusive, family, starter, strategy, null);
@@ -102,7 +108,14 @@ public class GauntletBundles {
      * (for its tier's seed), each card's kind, the latest release among them, and its family.
      */
     public record Resolved(String set, String name, String why, List<Long> cardIds, List<CardKind> kinds, LocalDate latestRelease,
-                           String family, List<Long> passcodes, boolean starter, String strategy, Unlocks.Condition lockedUntil) {
+                           String family, List<Long> passcodes, boolean starter, String strategy, Unlocks.Condition lockedUntil,
+                           Integer id) {
+
+        /** Without an id (YGO-77). */
+        public Resolved(String set, String name, String why, List<Long> cardIds, List<CardKind> kinds, LocalDate latestRelease,
+                        String family, List<Long> passcodes, boolean starter, String strategy, Unlocks.Condition lockedUntil) {
+            this(set, name, why, cardIds, kinds, latestRelease, family, passcodes, starter, strategy, lockedUntil, null);
+        }
 
         /** Whether the card at {@code i} is an Extra Deck card (YGO-52): its kind is null. Those come free, without a pick. */
         public boolean extraDeck(int i) {
@@ -146,9 +159,24 @@ public class GauntletBundles {
      * A {@code starter} bundle (one set of cards, exactly {@value #STARTER_CARDS}) is only offered as an
      * opening choice, never mid-draft; its {@code strategy} keeps the three opening choices different plans.
      * Missing {@code starter} reads as false (bundles from before starters).
+     *
+     * <p>{@code id} (YGO-77) is the bundle's stable number, unique across the files: it stays when the bundle is renamed, so
+     * stats follow it. Every bundle in a file has one; the workshop keeps it on rename and gives a new bundle the next free one.
+     * Stored workshop drafts from before ids read it as null and get the file's (by name) or a new one when loaded.
      */
     public record Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single, Boolean starter,
-                         String strategy, Unlocks.Condition lockedUntil) {
+                         String strategy, Unlocks.Condition lockedUntil, Integer id) {
+        /** Without an id (YGO-77). */
+        public Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single, Boolean starter,
+                      String strategy, Unlocks.Condition lockedUntil) {
+            this(name, why, exclusive, variants, single, starter, strategy, lockedUntil, null);
+        }
+
+        /** The same family with this id. */
+        public Family withId(Integer newId) {
+            return new Family(name, why, exclusive, variants, single, starter, strategy, lockedUntil, newId);
+        }
+
         /** A mid-draft family. */
         public Family(String name, String why, List<String> exclusive, List<Variant> variants, Boolean single) {
             this(name, why, exclusive, variants, single, false, null);
@@ -175,7 +203,7 @@ public class GauntletBundles {
         public List<Definition> definitions(String set) {
             if (single) {
                 Variant v = variants.getFirst();
-                return List.of(new Definition(set, name, why, v.cards(), new LinkedHashSet<>(exclusive), name, starter, strategy, lockedUntil));
+                return List.of(new Definition(set, name, why, v.cards(), new LinkedHashSet<>(exclusive), name, starter, strategy, lockedUntil, id));
             }
             List<Definition> out = new ArrayList<>();
             for (Variant v : variants) {
@@ -369,7 +397,8 @@ public class GauntletBundles {
                     Boolean.TRUE.equals(l.get("differentNames")));
         }
         return new Family(name, why, exclusive, List.of(new Variant(name, null, strings(b.get("cards")), List.of())), true,
-                Boolean.TRUE.equals(b.get("starter")), b.get("strategy") == null ? null : String.valueOf(b.get("strategy")), lockedUntil);
+                Boolean.TRUE.equals(b.get("starter")), b.get("strategy") == null ? null : String.valueOf(b.get("strategy")), lockedUntil,
+                b.get("id") instanceof Number id ? id.intValue() : null);
     }
 
     @SuppressWarnings("unchecked")
@@ -479,6 +508,7 @@ public class GauntletBundles {
      */
     public void save(String set, String previous, Family family, Long userId) {
         ensureLoaded();
+        family = family.withId(idFor(set, previous != null ? previous : family.name()));
         if (previous != null && !previous.equals(family.name())) delete(set, previous, userId);
         Family fromFile = fileFamily(set, family.name());
         if (family.equals(fromFile)) {
@@ -605,6 +635,7 @@ public class GauntletBundles {
     static String yaml(Family f) {
         StringBuilder out = new StringBuilder();
         out.append("  - name: ").append(quote(f.name())).append('\n');
+        if (f.id() != null) out.append("    id: ").append(f.id()).append('\n');
         if (f.starter()) out.append("    starter: true\n");
         if (f.strategy() != null) out.append("    strategy: ").append(quote(f.strategy())).append('\n');
         if (!f.why().isBlank()) out.append("    why: ").append(quote(f.why())).append('\n');
@@ -692,6 +723,8 @@ public class GauntletBundles {
                 for (Row r : rows) {
                     Family f = r.definition() == null ? null : json.readValue(r.definition(), Family.class);
                     Family fromFile = fileFamily(r.set(), r.family());
+                    // A draft stored before ids (YGO-77) compares with the file as if it had the file's.
+                    if (f != null && f.id() == null && fromFile != null) f = f.withId(fromFile.id());
                     if (Objects.equals(f, fromFile)) {
                         // The committed file already says this (an export was committed): the file is the source again.
                         cleanup.executeWithoutResult(t -> jdbc.sql("delete from gauntlet_bundle_draft where rating_set = :s and family = :f")
@@ -704,8 +737,48 @@ public class GauntletBundles {
             }
             if (!rows.isEmpty()) log.info("Gauntlet bundles: {} workshop change(s), {} already in the files and dropped", rows.size() - dropped, dropped);
             splitStoredVariants();
+            giveStoredIds();
             loaded = true;
             changed();
+        }
+    }
+
+    /**
+     * The id a saved bundle keeps (YGO-77): the one it had under {@code name} (a stored edit's, else the file's), or the
+     * next free one for a new bundle.
+     */
+    private Integer idFor(String set, String name) {
+        Family before;
+        synchronized (stored) {
+            before = stored.getOrDefault(set, Map.of()).get(name);
+        }
+        if (before == null) before = fileFamily(set, name);
+        return before != null && before.id() != null ? before.id() : nextId();
+    }
+
+    /** One more than the highest id in any file or stored edit. */
+    private int nextId() {
+        int max = files.values().stream().flatMap(f -> f.families().stream()).map(Family::id).filter(Objects::nonNull)
+                .mapToInt(Integer::intValue).max().orElse(0);
+        synchronized (stored) {
+            for (Map<String, Family> m : stored.values()) {
+                for (Family f : m.values()) if (f != null && f.id() != null) max = Math.max(max, f.id());
+            }
+        }
+        return max + 1;
+    }
+
+    /** Stored edits from before ids (YGO-77) get the file's id by name, or a new one (in memory; saved with the next edit). */
+    private void giveStoredIds() {
+        synchronized (stored) {
+            for (var set : stored.entrySet()) {
+                for (var e : set.getValue().entrySet()) {
+                    Family f = e.getValue();
+                    if (f == null || f.id() != null) continue;
+                    Family file = fileFamily(set.getKey(), e.getKey());
+                    e.setValue(f.withId(file != null && file.id() != null ? file.id() : nextId()));
+                }
+            }
         }
     }
 
@@ -797,7 +870,7 @@ public class GauntletBundles {
                 }
                 bundles.add(new Resolved(d.set(), d.name(), d.why(), cards.stream().map(Card::id).toList(),
                         cards.stream().map(Card::kind).toList(), cards.stream().map(Card::released).max(LocalDate::compareTo).orElseThrow(),
-                        d.family(), cards.stream().map(Card::passcode).toList(), d.starter(), d.strategy(), d.lockedUntil()));
+                        d.family(), cards.stream().map(Card::passcode).toList(), d.starter(), d.strategy(), d.lockedUntil(), d.id()));
                 // "Only in bundles" belongs to the card (Theo, 2026-11-30): marked in any bundle, starter or not, it's never offered loose.
                 d.exclusive().forEach(n -> { exclusive.add(byName.get(n).id()); starterExclusive.add(byName.get(n).id()); });
             }

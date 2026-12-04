@@ -4,6 +4,7 @@ import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.gauntlet.GauntletPresets;
 import com.ygoleague.gauntlet.GauntletResults;
 import com.ygoleague.gauntlet.GauntletResults.ResultsView;
+import com.ygoleague.gauntlet.GauntletStats;
 import com.ygoleague.gauntlet.GauntletService;
 import com.ygoleague.gauntlet.GauntletService.CreateRequest;
 import com.ygoleague.gauntlet.GauntletService.DeckView;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -46,11 +48,19 @@ public class GauntletController {
     private final GauntletService gauntlets;
     private final GauntletPresets presets;
     private final GauntletResults results;
+    private final GauntletStats stats;
 
-    public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results) {
+    public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results, GauntletStats stats) {
         this.gauntlets = gauntlets;
         this.presets = presets;
         this.results = results;
+        this.stats = stats;
+    }
+
+    /** Card, bundle and player stats across Gauntlets (YGO-77), for anyone signed in; {@code preset} narrows them to one. */
+    @GetMapping("/api/gauntlet-stats")
+    public GauntletStats.StatsView stats(@RequestParam(required = false) String preset, @AuthenticationPrincipal CurrentUser user) {
+        return stats.stats(preset, user);
     }
 
     // ---- Results (YGO-76): every call returns the Results section as it now stands ----------------------------------

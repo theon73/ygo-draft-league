@@ -1,21 +1,26 @@
 # Test bundles over GauntletServiceTest's cards (YGO-47).
 bundles:
   - name: "Knight Ritual pair"
+    id: 1
     why: "The ritual pair."
     cards: ["Ritual Knight", "Knight Ritual"]
     exclusive: ["Knight Ritual"]
   - name: "Monster 7 x3"
+    id: 2
     why: "Three copies."
     cards: ["Monster 7", "Monster 7", "Monster 7"]
   - name: "Trap pair"
+    id: 3
     why: "Trap 6 needs Trap 5."
     cards: ["Trap 5", "Trap 6"]
     exclusive: ["Trap 6"]
   - name: "From the future"
+    id: 4
     why: "Has a card released after the cutoff."
     cards: ["Future Card", "Monster 1"]
   # Locked until the deck holds Dark Magician (YGO-54).
   - name: "Locked pair"
+    id: 5
     why: "Comes once you have Dark Magician."
     cards: ["Monster 8", "Spell 4"]
     lockedUntil:
@@ -31,37 +36,44 @@ bundles:
         cards: ["Spell 5", "Spell 6", "Spell 6"]
   # Starter bundles (YGO-51; were fixtures/gauntlet-packages): the opening choice.
   - name: "Knight Ritual"
+    id: 6
     starter: true
     strategy: "Ritual"
     why: "The ritual pair and friends."
     cards: ["Ritual Knight", "Knight Ritual", "Monster 1", "Monster 2", "Spell 1"]
     exclusive: ["Ritual Knight", "Knight Ritual"]
   - name: "Beatdown"
+    id: 7
     starter: true
     strategy: "Beatdown"
     why: "Five monsters."
     cards: ["Monster 3", "Monster 4", "Monster 5", "Monster 6", "Monster 6"]
   - name: "Spells"
+    id: 8
     starter: true
     strategy: "Control"
     why: "Five spells."
     cards: ["Spell 2", "Spell 3", "Spell 4", "Spell 5", "Spell 6"]
   - name: "All traps"
+    id: 9
     starter: true
     strategy: "Traps"
     why: "Five traps: more than a 20-card deck's 4 trap picks."
     cards: ["Trap 1", "Trap 2", "Trap 3", "Trap 4", "Trap 5"]
   - name: "From the future (starter)"
+    id: 10
     starter: true
     strategy: "Future"
     why: "Has a card released after the cutoff."
     cards: ["Future Card", "Monster 1", "Monster 2", "Monster 3", "Monster 4"]
   - name: "Forbidden"
+    id: 11
     starter: true
     strategy: "Greed"
     why: "Has a Forbidden card."
     cards: ["Pot of Greed", "Spell 1", "Spell 2", "Spell 3", "Spell 4"]
   - name: "Too many Sangans"
+    id: 12
     starter: true
     strategy: "Sangan"
     why: "Two copies of a Limited card."

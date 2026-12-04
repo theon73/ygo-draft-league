@@ -105,6 +105,25 @@ class BundleWorkshopTest {
     }
 
     @Test
+    void aBundleKeepsItsIdThroughEditsAndRenamesAndANewOneTakesTheNext() {
+        // YGO-77: stats follow a bundle by its id. The file's are 1 and 2.
+        workshop.save("ws", save("Bundled pair", "Bundled pair (renamed)", "Bundled Monster", "Plain Spell"), alice);
+        workshop.save("ws", save(null, "Brand new", "Fusion Helper", "Flame Ghost Partner"), alice);
+        workshop.save("ws", save("Brand new", "Brand new, renamed", "Fusion Helper", "Flame Ghost Partner"), alice);
+        java.util.Map<String, Integer> ids = new java.util.HashMap<>();
+        bundles.definitions().forEach(d -> ids.put(d.name(), d.id()));
+        assertEquals(1, ids.get("Bundled pair (renamed)"));
+        assertEquals(2, ids.get("To delete"));
+        assertEquals(3, ids.get("Brand new, renamed"));
+        bundles.reload();
+        assertEquals(3, bundles.definitions().stream().filter(d -> d.name().equals("Brand new, renamed")).findFirst().orElseThrow().id(),
+                "kept across a restart");
+        String exported = bundles.export("ws");
+        assertTrue(exported.contains("  - name: \"Bundled pair (renamed)\"\n    id: 1\n"), exported);
+        assertTrue(exported.contains("  - name: \"Brand new, renamed\"\n    id: 3\n"), exported);
+    }
+
+    @Test
     void savingChecksTheBundle() {
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.save("ws", save(null, "Typo", "Plain Spell", "Plain Spel"), alice)));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> workshop.save("ws", save(null, "Small", "Plain Spell"), alice)));

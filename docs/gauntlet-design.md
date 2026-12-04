@@ -588,8 +588,8 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **What exists today:** every offer is stored with its cards, any bundle in it and what was chosen (`gauntlet_offer`, `gauntlet_package_offer`), so pick rates can already be computed. Results are recorded since YGO-76 (`gauntlet_match`, with both deck scores as they stood).
 - **To keep in mind until then:**
   - ~~Deleting a Gauntlet deletes its offers~~ Since YGO-76 a Gauntlet with results is archived instead; one without results is still deleted with its offers.
-  - An offer doesn't store each card's tier when shown; tiers change as ratings are edited, and conditional ratings (YGO-54) change them mid-draft. Pick rate by tier, or deck score as it stood at the time, needs the tier stored with the offer.
-  - Bundles are identified by name, and names change in the workshop (`BundleRatings.rename` already follows renames for ratings); metrics need the same, or a stable id.
+  - ~~Tiers when shown~~ Stored with each offer since YGO-77 (`card_tiers`, `bundle_tier`), and each finished deck's score (`final_score`).
+  - ~~Bundles identified by name~~ Stable ids in the bundles YAML since YGO-77.
   - These metrics are also how tiers could later be tuned from data (a card taken far more or less often than its tier suggests).
 
 ## Open questions
@@ -647,3 +647,4 @@ What the Gauntlet should keep and eventually show, in an ideal world. None of it
 - **2026-12-03:** YGO-67: "Other" is always a starter strategy choice, and doesn't count as a plan when the opening picks 3 different ones.
 - **2026-12-03:** YGO-68: the list of work before hosting (quick start, presets, starter fairness, bundle text, stats and Elo, friends; redrafts after) is tracked in [hosting-readiness.md](hosting-readiness.md).
 - **2026-12-03:** YGO-76: results. Any two players whose decks are done record matches (free-form, best of 3 by default, 1 / 3 / 5 a setting); one reports, the other confirms or disputes, unanswered reports count after 3 days, the creator corrects. Each match keeps both deck scores; a Gauntlet with results is archived, not deleted. Details in [hosting-readiness.md](hosting-readiness.md#7-results-stats-and-an-elo-ladder).
+- **2026-12-03:** YGO-77: stats for everyone signed in (cards, bundles, players, pick rate by tier), filterable by preset, with surfaced / picked counts and each rate over its latest 10 uses. Offers now keep their tiers and bundle ids; bundles have stable ids in the YAML. Details in [hosting-readiness.md](hosting-readiness.md#7-results-stats-and-an-elo-ladder).

@@ -47,6 +47,7 @@ export default function GauntletsPage() {
     <section className="gauntlets">
       <div className="section-head page-head">
         <h1>Gauntlet</h1>
+        {user && <Link className="button ghost" to="/gauntlets/stats">Stats</Link>}
       </div>
       <p className="muted lead">
         A quick deck draft, no league needed. Each pick you choose 1 of 3 cards from a format; when you've made all your picks,
