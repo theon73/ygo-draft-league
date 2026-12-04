@@ -126,7 +126,7 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 - [x] `gauntlet.preset` (V45): the built-in whose settings a Gauntlet was made with (Pure random with or without its any-kind switch), else `custom`; older Gauntlets are classified from their settings the same way (`GauntletPresets.classify`).
 - [x] `gauntlet_player.final_score` (V45): a deck's score when finished, as it stood; older decks count with their score now.
 - [x] `/gauntlets/stats` (`GET /api/gauntlet-stats?preset=`), linked from the Gauntlet page: **Cards** and **Bundles** (offered, picked, pick rate, last 10, decks, games won–lost, win rate, last 10; tier now), **Players** (Gauntlets, decks, matches W–D–L, games, win rate, last 10, average deck score) and **By tier** (pick rate by tier when offered). Sortable columns, search, kind / starter filters, "only with a pick rate". A recent rate 10 points or more off all-time gets an arrow.
-- [x] Privacy: a Gauntlet still drafting with private picks adds nothing to card or bundle stats until its drafting ends (its players' match records count).
+- [x] A draft counts once it has concluded (YGO-80; it was: once ended or with public picks, YGO-77): a Gauntlet still drafting adds nothing to card, bundle or by-tier stats, the preset counts and totals, or a player's Gauntlets, decks and average score, so nothing counted can later be deleted outright (Theo, 2026-12-03: "drafts aren't real until they've concluded"). Confirmed results count wherever they were played, as on the ladder.
 - [x] Arithmetic in `gauntlet/StatsTally` (no Spring).
 - [ ] Later: flag cards whose pick rate is far from their tier, as input to re-rating.
 
@@ -189,6 +189,7 @@ Theo (2026-12-03): the **Your Gauntlets** list on the quick start page showed ev
 - [x] Tabs with counts: **Active** (you can still draft), **Drafted** (your deck is done: waiting for others, or playing), **To confirm** (a result waits on you; its count is highlighted) and **Past**. Active opens first; when it's empty, To confirm, then Drafted. The backend gives each row its tab (`GauntletSummary.tab`, rule in `GauntletService.tab`).
 - [x] **Past** = deleted (archived), or the drafting has ended and no result has been reported for 3 days (`app.gauntlet.past-after-days`), counted from the last report or, with none, from the end of the drafting. A new result brings it back to Drafted. Nothing is stored: it's worked out on each read.
 - [x] **Deleting:** a Gauntlet is kept (archived) once its drafting has ended or once any result is recorded (results count on the ladder); one still drafting with no result is deleted outright, picks and all (`keptOnDelete`, on the list and the page, so the confirm dialog says which).
+- [x] Stats count a draft on the same condition: only once its drafting has ended (see 7b).
 - [x] Archived Gauntlets show under their players' **Past**, marked Deleted, and open **read-only**: a note says who deleted it and when; decks, `.ydk`s and results can be read; no buttons, no invite link, no record form. Every change still gets a 404 (`GauntletService.require`), reads go through `requireReadable`. Outsiders still get a 404. Rating history now names and links an archived Gauntlet for its players.
 
 ## Not on this list, but needed to host

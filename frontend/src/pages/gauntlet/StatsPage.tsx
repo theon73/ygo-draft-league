@@ -185,8 +185,8 @@ export default function StatsPage() {
             Offered counts each time a card was one of the choices on its own (not inside a bundle or package); picked, each time it
             was taken. Win rate is the share of games won by decks holding it, in confirmed results. A pick rate shows after
             {" "}{s.minOffers} offers and a win rate after {s.minGames} games; "Last" is the same rate over the latest {s.recent} offers
-            or {s.recentGames} games, with an arrow when it's 10 points or more from all-time (after a card is re-rated, say). Drafts
-            whose picks are still private add nothing until their drafting ends. Archived Gauntlets count.
+            or {s.recentGames} games, with an arrow when it's 10 points or more from all-time (after a card is re-rated, say). A draft
+            counts once its drafting has ended; games count wherever they were played. Deleted Gauntlets still count.
           </InfoTip>
         </p>
       )}
