@@ -35,3 +35,21 @@ The dev profile also seeds demo leagues named `[Demo] …` (owned by alice), one
 4. Restart the backend and use **Sign in with Google**. To make yourself a site admin, copy the identity shown when hovering your name (`google:<number>`) into `backend/.env` as `APP_ADMINS=google:<number>` and restart.
 
 Backend tests: `cd backend && ./gradlew test` (needs Docker running for Testcontainers). Prereqs: JDK 21, Docker, Node 22 LTS (Vite 7 needs 20.19+ or 22.12+). The Gradle wrapper downloads Gradle itself, so no separate install is needed.
+
+## Production
+
+The live site is **https://ygodraftduel.com**, built from `main`:
+
+| Piece | Runs on | What it does |
+|---|---|---|
+| Frontend | Cloudflare Worker (`frontend/worker`, `frontend/wrangler.jsonc`) | Serves the built React app, redirects `www.` to the apex domain, and forwards `/api/*` to the backend |
+| Backend | Railway (`backend/Dockerfile`, `backend/railway.json`) | The Spring Boot app with the `prod` profile; required env vars are listed in `application-prod.yml` |
+| Database | Railway Postgres | In the same region as the backend |
+| Card images | Cloudflare R2 bucket `card-images`, public at `cards.ygodraftduel.com` | Browsers load images from Cloudflare's cache; the backend fetches each image from YGOPRODeck once and stores it there |
+| Sign-in | Google OAuth client for `ygodraftduel.com` | Separate from the localhost client used in development |
+
+- **Backend deploys** happen automatically when `main` changes under `backend/` and CI passes.
+- **Frontend deploys** are manual for now: `cd frontend && npm run deploy` (needs `npx wrangler login` once per machine).
+- **Takedown switch:** `CARD_IMAGES_ENABLED=false` on Railway shows cards as text only.
+
+Setup steps, the variables each service needs, and day-to-day operations (logs, costs, redeploying) are in [docs/deploy.md](docs/deploy.md). Hosting decisions and costs are in [PLANNING.md](PLANNING.md) §2.
