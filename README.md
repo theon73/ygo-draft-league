@@ -48,7 +48,7 @@ The live site is **https://ygodraftduel.com**, built from `main`:
 | Card images | Cloudflare R2 bucket `card-images`, public at `cards.ygodraftduel.com` | Browsers load images from Cloudflare's cache; the backend fetches each image from YGOPRODeck once and stores it there |
 | Sign-in | Google OAuth client for `ygodraftduel.com` | Separate from the localhost client used in development |
 
-- **Backend deploys** happen automatically when `main` changes under `backend/` and CI passes.
+- **Backend deploys** happen automatically on every push to `main` once CI passes.
 - **Frontend deploys** are manual for now: `cd frontend && npm run deploy` (needs `npx wrangler login` once per machine).
 - **Takedown switch:** `CARD_IMAGES_ENABLED=false` on Railway shows cards as text only.
 
