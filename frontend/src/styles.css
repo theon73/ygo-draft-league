@@ -1643,3 +1643,12 @@ button.sort-head:focus-visible { outline: 2px solid var(--accent-line); border-r
   table.stats-table td, table.stats-table th { padding: 0.5rem 0.3rem; font-size: 0.8rem; }
   .stats-filters input[type="search"] { min-width: 0; flex: 1 1 100%; }
 }
+
+/* Gauntlet ladder (YGO-78): ratings beside names, and the change a result made. */
+.rating-tag { font-variant-numeric: tabular-nums; font-size: 0.8rem; color: var(--text-2); }
+strong.rating-tag { font-size: inherit; color: var(--text); }
+.rating-q { color: var(--text-3); margin-left: 1px; font-weight: 400; }
+.gauntlet-players .rating-tag { margin-left: auto; }
+.rating-change { color: var(--text-2); font-variant-numeric: tabular-nums; }
+input.games-input { width: 4.5rem; min-width: 0; }
+table.ladder-table { min-width: min(100%, 28rem); }

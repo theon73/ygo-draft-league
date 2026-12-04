@@ -13,7 +13,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 4b | [Core pool](#4b-core-pool) | Yes | next free number | Not started |
 | 5 | [Configuration menu cleanup](#5-configuration-menu-cleanup) | Yes | YGO-74 | Done |
 | 6 | [Quick start page](#6-quick-start-page) | Yes | YGO-75 | Done |
-| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | 7a, 7b done (YGO-76, 77) |
+| 7 | [Results, stats and an Elo ladder](#7-results-stats-and-an-elo-ladder) | Yes | YGO-76 to 78 | Done (YGO-76 to 78) |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-79 to 80 | Not started |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
 | 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
@@ -107,7 +107,7 @@ What `/gauntlets` opens on, for players who just want to draft. **Done in YGO-75
 
 The goals are already written down in [gauntlet-design.md, "Metrics and rating"](gauntlet-design.md#metrics-and-rating-goal-not-scheduled-theo-2026-11-30). Pick rates can be computed today; win rates and Elo need results first.
 
-**7a. Recording results: done in YGO-76** (Theo, 2026-12-03: once both decks are done; free-form, rematches allowed; a disputed result doesn't count, unanswered reports count after 3 days; best of 3 by default, the creator picks 1, 3 or 5; confirming must be one press and easy to find):
+**7a. Recording results: done in YGO-76** (results became sittings of games in YGO-78, see 7c) (Theo, 2026-12-03: once both decks are done; free-form, rematches allowed; a disputed result doesn't count, unanswered reports count after 3 days; best of 3 by default, the creator picks 1, 3 or 5; confirming must be one press and easy to find):
 - [x] Any two players whose decks are done record a match, even while others are still drafting (after the drafting ends, any deck with picks counts). Opponent and games won each, with the league's score rules (no more games than the best-of, nobody past a majority, not 0-0; a level score is a draw). Free-form: any pair, any number of times; the page lists pairs who haven't played as a hint.
 - [x] `gauntlet_match` + `gauntlet_match_report` (V44), modelled on league results: reports are append-only history (PENDING, CONFIRMED, DISPUTED, SUPERSEDED, VOIDED). One player reports, the other confirms or disputes (with a note); a report nobody answers confirms itself after 72 hours (`app.gauntlet.results.confirm-hours`). A disputed result doesn't count until either player reports again or the creator settles it. The reporter can withdraw a pending report. The creator can correct any result (final at once) or remove a match. A player can't record a new match against someone whose report is waiting for them (it'd count twice).
 - [x] `settings.bestOf` (1, 3 or 5; missing reads as 3), on the New Gauntlet form under **Matches** and in the rules pills.
@@ -128,10 +128,12 @@ The goals are already written down in [gauntlet-design.md, "Metrics and rating"]
 - [x] Arithmetic in `gauntlet/StatsTally` (no Spring).
 - [ ] Later: flag cards whose pick rate is far from their tier, as input to re-rating.
 
-**7c. Elo ladder (YGO-78)**
-- [ ] Every player starts at 1500. After each match, the expected result is the usual Elo expectation, with each side's rating adjusted by its deck score: `effective = elo + D × (deckScore − opponentDeckScore)`. Winning with the weaker deck gains more, losing with the stronger deck costs more. Starting values: K = 32, D = 100 points per tier of deck score, to tune once there are results.
-- [ ] Ratings are derived from the result events (replayable if K or D change), not stored as truth.
-- [ ] Ladder page: everyone, or friends only (item 8), with rank, rating, matches played, and a provisional mark under ~5 matches.
+**7c. Elo ladder: done in YGO-78** (Theo, 2026-12-03: players play as many games as they like and report them as games, not best-of matches; deck gap 1 tier = 100 points; every confirmed result counts equally; ratings shown everywhere):
+- [x] **Results are sittings:** a report is the games each player won, 1 to 20 in all, no best-of and no drawn games (`GauntletResults.MAX_GAMES`; V46 lets `best_of` be null and widens the games check). Best of 1/3/5 left the New Gauntlet form and the rules pills (`settings.bestOf` still reads, unused). YGO-76 matches read the same: games won each.
+- [x] **Elo by games** (`gauntlet/Elo`, no Spring): start 1500, K = 20 per game, so a sitting moves A by `K × (games A won − games × expected)` and B the opposite. `expected` is the Elo expectation on `ratingA − ratingB + 100 × (deckA − deckB)`, deck scores as stored with the result (missing counts as level). Every confirmed result in every Gauntlet, archived included, in the order first reported; replayed on each read (`GauntletLadder`), never stored, so K and the deck weight can change. Provisional under 10 games.
+- [x] **Where:** a Ladder tab first on the Stats page (rank, rating, games won–lost, ? for provisional); the rating change on each confirmed result; each player's rating in a Gauntlet's player list and results table, and on the Stats Players tab.
+- [x] **Stats by games:** a win rate shows after 20 games; "Last" for win rates covers the latest 20 games (whole sittings); player records are games won–lost; the totals count games.
+- [ ] Friends-only ladder view (item 8).
 
 ## 8. Friends, invites and notifications
 

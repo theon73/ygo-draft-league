@@ -31,8 +31,9 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li><b>Any two players whose decks are done</b> can record a match, even while others are still drafting (once the
  *       drafting has ended, any deck with picks counts as done). <b>Free-form:</b> any pair, any number of times.
- *   <li>Matches are <b>best of {@link GauntletSettings#bestOf()}</b> (1, 3 or 5; 3 by default), with the league's score
- *       rules: nobody past a majority, no more games than the best-of, not 0-0. A level score (1-1) is a draw.
+ *   <li>A result is a <b>sitting</b> (YGO-78; Theo, 2026-12-03): the games two players played, won by each, any number from
+ *       1 to {@value #MAX_GAMES} (no drawn games, no best-of). Play as many as you like and report each sitting. Results
+ *       recorded as best-of matches in YGO-76 read the same way: games won by each.
  *   <li><b>One player reports, the other confirms or disputes.</b> A report nobody answers confirms itself after
  *       {@code app.gauntlet.results.confirm-hours} (72). A disputed result doesn't count until either player reports
  *       again or the Gauntlet's creator settles it. The reporter can withdraw a report while it's pending.
@@ -45,6 +46,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class GauntletResults {
 
     public static final int MAX_NOTE_LENGTH = 500;
+    /** The most games one report can hold (YGO-78). */
+    public static final int MAX_GAMES = 20;
 
     public record PlayerRef(String playerId, String name, Long avatarPasscode, boolean you) {}
 
@@ -55,14 +58,20 @@ public class GauntletResults {
      *
      * @param canReport     a player of the match may report it again (it's disputed, or it's their own pending report)
      * @param autoConfirmAt when a pending report confirms itself
+     * @param bestOf        a YGO-76 best-of match's length; null for a sitting (YGO-78)
+     * @param changeA       how much a confirmed result moved A's ladder rating, rounded (B's moved the opposite); null otherwise
      */
-    public record MatchView(String id, PlayerRef a, PlayerRef b, int bestOf, Double scoreA, Double scoreB, int gamesA, int gamesB,
+    public record MatchView(String id, PlayerRef a, PlayerRef b, Integer bestOf, Double scoreA, Double scoreB, int gamesA, int gamesB,
                             String status, boolean autoConfirmed, boolean byOwner, String reportedBy, Instant reportedAt,
                             Instant confirmedAt, Instant autoConfirmAt, String disputeNote, String disputedBy,
-                            boolean canConfirm, boolean canDispute, boolean canWithdraw, boolean canReport, boolean canCorrect) {}
+                            boolean canConfirm, boolean canDispute, boolean canWithdraw, boolean canReport, boolean canCorrect,
+                            Integer changeA) {}
 
-    /** A player's confirmed record in this Gauntlet. */
-    public record Standing(PlayerRef player, int played, int wins, int draws, int losses, int gamesWon, int gamesLost) {}
+    /** A player's confirmed games in this Gauntlet (YGO-78: by games), with their ladder rating. */
+    public record Standing(PlayerRef player, int sittings, int gamesWon, int gamesLost, LadderRating rating) {}
+
+    /** A player's ladder rating across every Gauntlet (YGO-78), rounded; null before their first game. */
+    public record LadderRating(int rating, int games, boolean provisional) {}
 
     /**
      * Everything the Results section shows.
@@ -71,8 +80,8 @@ public class GauntletResults {
      * @param cantReport why you can't record one, when you can't (null when you can)
      * @param notPlayed  pairs of players whose decks are done and who haven't played each other yet (a hint)
      */
-    public record ResultsView(int bestOf, int confirmHours, List<PlayerRef> opponents, String cantReport, List<MatchView> matches,
-                              List<Standing> standings, List<List<PlayerRef>> notPlayed) {}
+    public record ResultsView(int maxGames, int confirmHours, List<PlayerRef> opponents, String cantReport, List<MatchView> matches,
+                              List<Standing> standings, List<List<PlayerRef>> notPlayed, Map<String, LadderRating> ratings) {}
 
     /** A new match, from the reporter's side. */
     public record ReportRequest(String opponentId, Integer yourGames, Integer theirGames) {}
@@ -96,10 +105,12 @@ public class GauntletResults {
     private final JdbcClient jdbc;
     private final PublicIds ids;
     private final int confirmHours;
+    private final GauntletLadder ladder;
 
-    public GauntletResults(GauntletService gauntlets, JdbcClient jdbc, PublicIds ids,
+    public GauntletResults(GauntletService gauntlets, JdbcClient jdbc, PublicIds ids, GauntletLadder ladder,
                            @Value("${app.gauntlet.results.confirm-hours:72}") int confirmHours) {
         this.gauntlets = gauntlets;
+        this.ladder = ladder;
         this.jdbc = jdbc;
         this.ids = ids;
         this.confirmHours = confirmHours;
@@ -117,7 +128,12 @@ public class GauntletResults {
         Map<Long, P> players = players(g);
         P me = players.values().stream().filter(p -> p.userId == user.userId()).findFirst().orElseThrow();
         List<M> matches = matches(g.id());
-        int bestOf = g.settings().bestOf();
+        Elo.Ladder elo = ladder.replay();
+        Map<String, LadderRating> ratings = new LinkedHashMap<>();
+        for (P p : players.values()) {
+            Elo.Rating r = elo.ratings().get(p.userId);
+            if (r != null) ratings.put(ids.encode(PublicIdType.GAUNTLET_PLAYER, p.id), new LadderRating((int) Math.round(r.rating()), r.games(), r.provisional()));
+        }
         boolean owner = g.ownerId() == user.userId();
 
         List<MatchView> views = matches.stream().filter(m -> !m.status.equals("VOIDED")).map(m -> {
@@ -128,33 +144,34 @@ public class GauntletResults {
             return new MatchView(ids.encode(PublicIdType.GAUNTLET_MATCH, m.id), ref(players.get(m.a), user), ref(players.get(m.b), user),
                     m.bestOf, m.scoreA, m.scoreB, m.gamesA, m.gamesB, m.status, m.autoConfirmed, m.byOwner, m.reportedByName, m.reportedAt,
                     m.confirmedAt, pending ? m.reportedAt.plus(confirmHours, ChronoUnit.HOURS) : null, m.disputeNote, m.disputedByName,
-                    mine && byOpponent, mine && byOpponent, mine && byMe, mine && (byMe || m.status.equals("DISPUTED")), owner);
+                    mine && byOpponent, mine && byOpponent, mine && byMe, mine && (byMe || m.status.equals("DISPUTED")), owner,
+                    m.status.equals("CONFIRMED") && elo.changeA().containsKey(m.id) ? (int) Math.round(elo.changeA().get(m.id)) : null);
         }).toList();
 
-        // Records from confirmed results, for every player whose deck is done (or who has a result).
-        Map<Long, int[]> rec = new LinkedHashMap<>();   // played, wins, draws, losses, games won, games lost
-        players.values().stream().filter(p -> ready(g, p)).forEach(p -> rec.put(p.id, new int[6]));
+        // Games from confirmed results, for every player whose deck is done (or who has a result).
+        Map<Long, int[]> rec = new LinkedHashMap<>();   // sittings, games won, games lost
+        players.values().stream().filter(p -> ready(g, p)).forEach(p -> rec.put(p.id, new int[3]));
         Set<String> played = new HashSet<>();
         for (M m : matches) {
             if (!m.status.equals("VOIDED")) played.add(pair(m.a, m.b));
             if (!m.status.equals("CONFIRMED")) continue;
-            int[] a = rec.computeIfAbsent(m.a, k -> new int[6]);
-            int[] b = rec.computeIfAbsent(m.b, k -> new int[6]);
+            int[] a = rec.computeIfAbsent(m.a, k -> new int[3]);
+            int[] b = rec.computeIfAbsent(m.b, k -> new int[3]);
             a[0]++;
             b[0]++;
-            int c = Integer.compare(m.gamesA, m.gamesB);
-            a[c > 0 ? 1 : c == 0 ? 2 : 3]++;
-            b[c < 0 ? 1 : c == 0 ? 2 : 3]++;
-            a[4] += m.gamesA;
-            a[5] += m.gamesB;
-            b[4] += m.gamesB;
-            b[5] += m.gamesA;
+            a[1] += m.gamesA;
+            a[2] += m.gamesB;
+            b[1] += m.gamesB;
+            b[2] += m.gamesA;
         }
         List<Standing> standings = rec.entrySet().stream()
-                .map(e -> { int[] r = e.getValue(); return new Standing(ref(players.get(e.getKey()), user), r[0], r[1], r[2], r[3], r[4], r[5]); })
-                .sorted(Comparator.comparingDouble((Standing s) -> -(s.wins() + s.draws() / 2.0))
-                        .thenComparingInt(s -> -(s.gamesWon() - s.gamesLost()))
-                        .thenComparingInt(s -> -s.played()))
+                .map(e -> {
+                    int[] r = e.getValue();
+                    PlayerRef ref = ref(players.get(e.getKey()), user);
+                    return new Standing(ref, r[0], r[1], r[2], ratings.get(ref.playerId()));
+                })
+                .sorted(Comparator.comparingInt((Standing s) -> -(s.gamesWon() - s.gamesLost()))
+                        .thenComparingInt(s -> -s.gamesWon()))
                 .toList();
 
         List<P> ready = players.values().stream().filter(p -> ready(g, p)).toList();
@@ -168,11 +185,11 @@ public class GauntletResults {
         }
 
         String cantReport = !ready(g, me)
-                ? (g.status() == Status.ENDED ? "You made no picks, so you have no deck to play with." : "Finish your deck to record matches.")
+                ? (g.status() == Status.ENDED ? "You made no picks, so you have no deck to play with." : "Finish your deck to record games.")
                 : ready.size() < 2 ? "Nobody else's deck is done yet." : null;
         List<PlayerRef> opponents = cantReport != null ? List.of()
                 : ready.stream().filter(p -> p.id != me.id).map(p -> ref(p, user)).toList();
-        return new ResultsView(bestOf, confirmHours, opponents, cantReport, views, standings, notPlayed);
+        return new ResultsView(MAX_GAMES, confirmHours, opponents, cantReport, views, standings, notPlayed, ratings);
     }
 
     /** What's waiting on the user across their Gauntlets: results to confirm, and disputes to settle as a creator. */
@@ -239,7 +256,7 @@ public class GauntletResults {
         if (opp.id == me.id) throw bad("Choose someone else: you can't play yourself");
         if (!ready(g, me)) throw conflict("Finish your deck before recording matches");
         if (!ready(g, opp)) throw conflict(opp.name + "'s deck isn't done yet");
-        int[] games = games(req.yourGames(), req.theirGames(), g.settings().bestOf());
+        int[] games = games(req.yourGames(), req.theirGames());
         // Their report of the same match is most likely waiting for you already: answer it rather than add a second one.
         boolean theirsWaiting = jdbc.sql("""
                         select exists (select 1 from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id
@@ -253,7 +270,7 @@ public class GauntletResults {
         long matchId = jdbc.sql("""
                         insert into gauntlet_match (gauntlet_id, player_a_id, player_b_id, best_of, score_a, score_b, created_by)
                         values (:g, :a, :b, :bo, :sa, :sb, :u) returning id""")
-                .param("g", g.id()).param("a", me.id).param("b", opp.id).param("bo", g.settings().bestOf())
+                .param("g", g.id()).param("a", me.id).param("b", opp.id).param("bo", null, java.sql.Types.INTEGER)
                 .param("sa", scoreA).param("sb", scoreB).param("u", user.userId()).query(Long.class).single();
         insertPending(matchId, games[0], games[1], user, me.id);
         return view(g, user);
@@ -277,7 +294,7 @@ public class GauntletResults {
             default -> { /* DISPUTED: either player reports again */ }
         }
         if (req == null) throw bad("Enter the games each player won");
-        int[] games = games(req.yourGames(), req.theirGames(), m.bestOf);
+        int[] games = games(req.yourGames(), req.theirGames());
         boolean iAmA = m.a == me.id;
         supersede(m.reportId);
         insertPending(m.id, iAmA ? games[0] : games[1], iAmA ? games[1] : games[0], user, me.id);
@@ -326,7 +343,7 @@ public class GauntletResults {
         requireOwner(g, user, "correct results");
         M m = match(g, matchId);
         if (req == null) throw bad("Enter the games each player won");
-        int[] games = games(req.gamesA(), req.gamesB(), m.bestOf);
+        int[] games = games(req.gamesA(), req.gamesB());
         supersede(m.reportId);
         jdbc.sql("""
                         insert into gauntlet_match_report (match_id, games_a, games_b, status, by_owner, reported_by, confirmed_by, confirmed_at)
@@ -362,7 +379,7 @@ public class GauntletResults {
     private record P(long id, long userId, String name, Long avatar, boolean finished, int picks) {}
 
     /** A match with its live report (the latest that isn't superseded). */
-    private record M(long id, long a, long b, int bestOf, Double scoreA, Double scoreB, long reportId, int gamesA, int gamesB, String status,
+    private record M(long id, long a, long b, Integer bestOf, Double scoreA, Double scoreB, long reportId, int gamesA, int gamesB, String status,
                      boolean byOwner, Long reportedPlayer, String reportedByName, Instant reportedAt, Instant confirmedAt, boolean autoConfirmed,
                      String disputeNote, String disputedByName) {}
 
@@ -418,7 +435,7 @@ public class GauntletResults {
             left join app_user du on du.id = r.disputed_by""";
 
     private static M toMatch(java.sql.ResultSet rs) throws java.sql.SQLException {
-        return new M(rs.getLong("id"), rs.getLong("player_a_id"), rs.getLong("player_b_id"), rs.getInt("best_of"),
+        return new M(rs.getLong("id"), rs.getLong("player_a_id"), rs.getLong("player_b_id"), (Integer) rs.getObject("best_of"),
                 dbl(rs.getBigDecimal("score_a")), dbl(rs.getBigDecimal("score_b")), rs.getLong("report_id"), rs.getInt("games_a"),
                 rs.getInt("games_b"), rs.getString("status"), rs.getBoolean("by_owner"), (Long) rs.getObject("reported_player"),
                 rs.getString("reported_by"), rs.getTimestamp("reported_at").toInstant(),
@@ -457,17 +474,12 @@ public class GauntletResults {
                 .param("u", user.userId()).param("r", m.reportId).update();
     }
 
-    /** {yourGames, theirGames} checked against the best-of: the league's rules ({@code ResultService.checkScore}). */
-    static int[] games(Integer yours, Integer theirs, int bestOf) {
+    /** {yourGames, theirGames} for a sitting (YGO-78): 1 to {@value #MAX_GAMES} games in all, each won by one of you. */
+    static int[] games(Integer yours, Integer theirs) {
         if (yours == null || theirs == null) throw bad("Enter the games each player won");
-        int majority = bestOf / 2 + 1;
         if (yours < 0 || theirs < 0) throw bad("Games can't be negative");
-        if (yours == 0 && theirs == 0) throw bad("Enter the games each player won");
-        if (yours > majority || theirs > majority) {
-            throw bad("In a best of " + bestOf + ", the first to " + majority + " wins, so nobody wins more than " + majority);
-        }
-        if (yours == majority && theirs == majority) throw bad("Only one player can reach " + majority);
-        if (yours + theirs > bestOf) throw bad("A best of " + bestOf + " has at most " + bestOf + " games");
+        if (yours + theirs == 0) throw bad("Enter the games each player won");
+        if (yours + theirs > MAX_GAMES) throw bad("Report at most " + MAX_GAMES + " games at a time");
         return new int[] {yours, theirs};
     }
 

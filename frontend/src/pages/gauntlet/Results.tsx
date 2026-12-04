@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { apiDelete, apiGet, apiPost, apiPut, type GauntletMatch, type GauntletPlayerRef, type GauntletResults } from "../../api/client";
+import { apiDelete, apiGet, apiPost, apiPut, type GauntletMatch, type GauntletPlayerRef, type GauntletRating, type GauntletResults } from "../../api/client";
 import { useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 
-// Gauntlet results (YGO-76). Any two players whose decks are done record the matches they play; one reports, the other
-// confirms with one press (from the callout at the top of the Gauntlet page, the Results list, or Home), and a report
-// nobody answers confirms itself after 3 days. The creator can correct or remove any result.
+// Gauntlet results (YGO-76). Any two players whose decks are done record the games they play, a sitting at a time (YGO-78:
+// any number of games, no best-of); one reports, the other confirms with one press (from the callout at the top of the
+// Gauntlet page, the Results list, or Home), and a report nobody answers confirms itself after 3 days. The creator can
+// correct or remove any result. Each confirmed result moves both players' ladder ratings (YGO-78), shown beside it.
 
 /** The Results section's data, refetched every 20 s while the tab is visible (no live push yet). */
 export function useGauntletResults(gauntletId: string, enabled: boolean) {
@@ -30,6 +31,22 @@ export function scoreLine(m: GauntletMatch): string {
   if (m.b.you) return `You ${m.gamesB}–${m.gamesA} ${m.a.name}`;
   const a = name(m.a);
   return `${a.charAt(0).toUpperCase() + a.slice(1)} ${m.gamesA}–${m.gamesB} ${m.b.name}`;
+}
+
+/** A ladder rating, with a ? while it's provisional. */
+export function RatingTag({ rating, provisionalGames = 10 }: { rating?: GauntletRating | null; provisionalGames?: number }) {
+  if (!rating) return null;
+  return (
+    <span className={`rating-tag${rating.provisional ? " provisional" : ""}`}
+          title={rating.provisional ? `Ladder rating, provisional until ${provisionalGames} games (${rating.games} so far)` : `Ladder rating, ${rating.games} games`}>
+      {rating.rating}{rating.provisional && <span className="rating-q">?</span>}
+    </span>
+  );
+}
+
+/** "+12" / "−12". */
+function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "±0";
 }
 
 function when(iso: string): string {
@@ -114,24 +131,26 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
   return (
     <section className="panel gauntlet-results" id="results">
       <h2>
-        Results <span className="pill">Best of {r.bestOf}</span>
+        Results
         <InfoTip label="How results work">
-          Played a match? Record it here: choose your opponent and the games each of you won. Your opponent confirms it (or
-          disputes it if it's wrong); if nobody answers, it counts after {Math.round(r.confirmHours / 24)} days. A disputed
-          result doesn't count until one of you reports it again or the Gauntlet's creator settles it. You can play the same
-          person more than once.
+          Played some games? Record them here: choose your opponent and how many games each of you won, as many as you played
+          (up to {r.maxGames} at a time). Play more later and record them too. Your opponent confirms (or disputes it if
+          it's wrong); if nobody answers, it counts after {Math.round(r.confirmHours / 24)} days. A disputed result doesn't
+          count until one of you reports it again or the Gauntlet's creator settles it. Every game counts for the ladder
+          rating (on the Stats page): beating a stronger player, or winning with a weaker deck, gains more.
         </InfoTip>
       </h2>
 
       {r.cantReport ? <p className="muted small">{r.cantReport}</p>
-        : <RecordForm bestOf={r.bestOf} opponents={r.opponents} busy={busy}
+        : <RecordForm maxGames={r.maxGames} opponents={r.opponents} busy={busy}
                       onRecord={(opponentId, yourGames, theirGames) => act(() => apiPost<GauntletResults>(base, { opponentId, yourGames, theirGames }), "Result recorded. Your opponent confirms it.")} />}
 
       {showStandings && (
         <div className="table-scroll">
           <table className="standings results-standings">
             <thead>
-              <tr><th>#</th><th>Player</th><th title="Matches played">P</th><th title="Wins">W</th><th title="Draws">D</th><th title="Losses">L</th><th title="Games won – games lost">Games</th></tr>
+              <tr><th>#</th><th>Player</th><th title="Games won in this Gauntlet">Won</th><th title="Games lost in this Gauntlet">Lost</th>
+                <th title="Ladder rating, across every Gauntlet">Rating</th></tr>
             </thead>
             <tbody>
               {r.standings.map((s, i) => (
@@ -141,7 +160,7 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
                     <PlayerAvatar name={s.player.name} passcode={s.player.avatarPasscode} size="sm" />
                     {s.player.name}{s.player.you && <span className="badge">you</span>}
                   </td>
-                  <td>{s.played}</td><td><strong>{s.wins}</strong></td><td>{s.draws}</td><td>{s.losses}</td><td>{s.gamesWon}–{s.gamesLost}</td>
+                  <td><strong>{s.gamesWon}</strong></td><td>{s.gamesLost}</td><td><RatingTag rating={s.rating} /></td>
                 </tr>
               ))}
             </tbody>
@@ -156,6 +175,12 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
               <div className="match-line">
                 <span className="match-score">{scoreLine(m)}</span>
                 <MatchStatus m={m} />
+                {m.changeA !== null && (
+                  <span className="small rating-change" title="How much it moved each player's ladder rating">
+                    {m.b.you ? `you ${signed(-m.changeA)}, ${m.a.name} ${signed(m.changeA)}`
+                      : `${m.a.you ? "you" : m.a.name} ${signed(m.changeA)}, ${m.b.name} ${signed(-m.changeA)}`}
+                  </span>
+                )}
                 {(m.scoreA !== null || m.scoreB !== null) && (
                   <span className="muted small" title="Each deck's score when the match was reported">
                     {/* In the score line's order: yours first when you played. */}
@@ -212,40 +237,39 @@ function MatchStatus({ m }: { m: GauntletMatch }) {
   }
 }
 
-/** 0 to the majority: the most games one player can win. */
-function gameOptions(bestOf: number): number[] {
-  return Array.from({ length: Math.floor(bestOf / 2) + 2 }, (_, i) => i);
-}
-
-/** Whether a score fits the best-of (as the backend checks it). */
-function scoreProblem(x: number, y: number, bestOf: number): string | null {
-  const majority = Math.floor(bestOf / 2) + 1;
-  if (x === 0 && y === 0) return "Enter the games each player won";
-  if (x === majority && y === majority) return `Only one player can reach ${majority}`;
-  if (x + y > bestOf) return `A best of ${bestOf} has at most ${bestOf} games`;
+/** Whether a sitting's score works (as the backend checks it): 1 to maxGames games in all. */
+function scoreProblem(x: number, y: number, maxGames: number): string | null {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) return "Enter the games each of you won";
+  if (x + y === 0) return "Enter the games each of you won";
+  if (x + y > maxGames) return `Record at most ${maxGames} games at a time`;
   return null;
 }
 
-function outcome(x: number, y: number, who = "You"): string {
-  return x > y ? `${who} won` : x < y ? `${who} lost` : "A draw";
+function outcome(x: number, y: number): string {
+  return `You won ${x} of ${x + y === 1 ? "1 game" : `${x + y} games`}`;
 }
 
-function RecordForm({ bestOf, opponents, busy, onRecord }: {
-  bestOf: number; opponents: GauntletPlayerRef[]; busy: boolean; onRecord: (opponentId: string, yours: number, theirs: number) => Promise<boolean>;
+/** A small number box for games won. */
+function GamesInput({ value, onChange, maxGames, label }: { value: number; onChange: (n: number) => void; maxGames: number; label: string }) {
+  return <input type="number" className="games-input" min={0} max={maxGames} value={Number.isNaN(value) ? "" : value} aria-label={label}
+                onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))} />;
+}
+
+function RecordForm({ maxGames, opponents, busy, onRecord }: {
+  maxGames: number; opponents: GauntletPlayerRef[]; busy: boolean; onRecord: (opponentId: string, yours: number, theirs: number) => Promise<boolean>;
 }) {
   const [opponent, setOpponent] = useState(opponents.length === 1 ? opponents[0].playerId : "");
-  const majority = Math.floor(bestOf / 2) + 1;
-  const [yours, setYours] = useState(bestOf === 1 ? 1 : majority);
+  const [yours, setYours] = useState(1);
   const [theirs, setTheirs] = useState(0);
   useEffect(() => { if (opponents.length === 1) setOpponent(opponents[0].playerId); }, [opponents]);
-  const problem = scoreProblem(yours, theirs, bestOf);
+  const problem = scoreProblem(yours, theirs, maxGames);
   const name = opponents.find((o) => o.playerId === opponent)?.name;
   return (
     <form className="record-form" onSubmit={(e) => {
       e.preventDefault();
-      if (opponent && !problem) void onRecord(opponent, yours, theirs).then((ok) => { if (ok) { setYours(bestOf === 1 ? 1 : majority); setTheirs(0); } });
+      if (opponent && !problem) void onRecord(opponent, yours, theirs).then((ok) => { if (ok) { setYours(1); setTheirs(0); } });
     }}>
-      <strong className="small">Record a match</strong>
+      <strong className="small">Record games</strong>
       <label>
         <span className="muted small">Against</span>
         <select value={opponent} onChange={(e) => setOpponent(e.target.value)}>
@@ -255,14 +279,14 @@ function RecordForm({ bestOf, opponents, busy, onRecord }: {
       </label>
       <label>
         <span className="muted small">You won</span>
-        <select value={yours} onChange={(e) => setYours(Number(e.target.value))}>{gameOptions(bestOf).map((n) => <option key={n}>{n}</option>)}</select>
+        <GamesInput value={yours} onChange={setYours} maxGames={maxGames} label="Games you won" />
       </label>
       <label>
         <span className="muted small">{name ? `${name} won` : "They won"}</span>
-        <select value={theirs} onChange={(e) => setTheirs(Number(e.target.value))}>{gameOptions(bestOf).map((n) => <option key={n}>{n}</option>)}</select>
+        <GamesInput value={theirs} onChange={setTheirs} maxGames={maxGames} label="Games they won" />
       </label>
       <button className="primary" disabled={busy || !opponent || !!problem}>Record result</button>
-      <span className={`small ${problem ? "bad" : "muted"}`}>{problem ?? (opponent ? `${outcome(yours, theirs)} ${yours}–${theirs}` : "")}</span>
+      <span className={`small ${problem ? "bad" : "muted"}`}>{problem ?? (opponent ? outcome(yours, theirs) : "")}</span>
     </form>
   );
 }
@@ -277,14 +301,14 @@ function ScoreEditor({ m, mode, busy, onSave, onCancel }: {
   const [y, setY] = useState(youAreB ? m.gamesA : m.gamesB);
   const first = mode === "report" ? "You" : m.a.name;
   const second = mode === "report" ? (youAreB ? m.a.name : m.b.name) : m.b.name;
-  const problem = scoreProblem(x, y, m.bestOf);
+  const problem = scoreProblem(x, y, 20);
   return (
     <form className="record-form inline" onSubmit={(e) => { e.preventDefault(); if (!problem) onSave(x, y); }}>
       <label><span className="muted small">{first} won</span>
-        <select value={x} onChange={(e) => setX(Number(e.target.value))}>{gameOptions(m.bestOf).map((n) => <option key={n}>{n}</option>)}</select>
+        <GamesInput value={x} onChange={setX} maxGames={20} label={`Games ${first} won`} />
       </label>
       <label><span className="muted small">{second} won</span>
-        <select value={y} onChange={(e) => setY(Number(e.target.value))}>{gameOptions(m.bestOf).map((n) => <option key={n}>{n}</option>)}</select>
+        <GamesInput value={y} onChange={setY} maxGames={20} label={`Games ${second} won`} />
       </label>
       <button className="primary sm" disabled={busy || !!problem}>{mode === "correct" ? "Save as final" : "Report"}</button>
       <button type="button" className="ghost sm" onClick={onCancel}>Cancel</button>

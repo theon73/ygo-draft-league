@@ -98,7 +98,6 @@ export default function NewGauntletPage() {
   const [premiumEvery, setPremiumEvery] = useState(10);
   const [premiumTimes, setPremiumTimes] = useState(3);   // YGO-58: picks 10, 20 and 30 of 40, not 40
   const [unlocksOn, setUnlocksOn] = useState(true);   // YGO-73: Pure random turns them off
-  const [bestOf, setBestOf] = useState(3);   // YGO-76: games per match
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -165,7 +164,6 @@ export default function NewGauntletPage() {
     ...(balanced && { proportions: props }),
     tierMix: tiered && odds ? { ...odds, premiumEvery, premiumTimes } : null,
     unlocks: unlocksOn,
-    bestOf,
   });
   const selectedPreset = presets.find((p) => p.id === selected) ?? null;
   // A built-in preset leaves the card pool alone, so only a saved one counts it as a change.
@@ -189,7 +187,6 @@ export default function NewGauntletPage() {
     setSynergy(s.synergy);
     setWeight(s.synergyWeight ?? 3);
     setUnlocksOn(s.unlocks ?? true);
-    setBestOf(s.bestOf ?? 3);
     const mix = s.tierMix;
     if (!mix) {
       setTierPreset("pool");
@@ -588,19 +585,6 @@ export default function NewGauntletPage() {
               <label className="check">
                 <input type="radio" name="visibility" checked={picksPublic} onChange={() => setPicksPublic(true)} />
                 <span>Public as they're made</span>
-              </label>
-            </fieldset>
-
-            <fieldset>
-              <legend>Matches <InfoTip>
-                Once their decks are done, players record the matches they play on the Gauntlet's page: one reports, the other
-                confirms. A match is this many games; the first to win most of them wins it.
-              </InfoTip></legend>
-              <label className="inline-row"><span>Best of</span>
-                <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
-                  {[1, 3, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-                </select>
-                <span className="muted small">games a match</span>
               </label>
             </fieldset>
           </div>

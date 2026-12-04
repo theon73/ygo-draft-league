@@ -32,10 +32,11 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <ul>
  *   <li><b>Cards:</b> how often each was offered on its own (not inside a bundle or package) and taken, the decks holding
- *       it, and the games those decks won and lost in confirmed matches.
+ *       it, and the games those decks won and lost in confirmed results.
  *   <li><b>Bundles</b> (starter and mid-draft): the same, by their stable id ({@link GauntletBundles.Family#id()}); older
  *       offers, which stored only a name, are matched by the bundle's current name.
- *   <li><b>Players:</b> Gauntlets, finished decks, confirmed matches, games, and the average score of their finished decks
+ *   <li><b>Players:</b> Gauntlets, finished decks, games won and lost, their ladder rating ({@link GauntletLadder}, across every
+ *       Gauntlet whatever the filter), and the average score of their finished decks
  *       (as it stood when finished; decks finished before that was stored count with their score now).
  *   <li><b>By tier:</b> pick rate by the tier a card had when it was offered (offers from before YGO-77 use its tier now).
  * </ul>
@@ -49,7 +50,8 @@ public class GauntletStats {
     /** A preset filter option: its id ({@code all}, a built-in's, or {@code custom}), name and how many Gauntlets it has. */
     public record PresetCount(String id, String name, int gauntlets) {}
 
-    public record Totals(int gauntlets, int decks, int matches, int offers) {}
+    /** {@code games}: games in confirmed results (YGO-78: results are sittings of games). */
+    public record Totals(int gauntlets, int decks, int games, int offers) {}
 
     /** Pick rate by the tier cards had when offered; {@code tier} null is unrated. */
     public record TierRow(Integer tier, int offered, int picked, Double pickRate) {}
@@ -60,14 +62,16 @@ public class GauntletStats {
     public record BundleRow(Integer id, String name, boolean starter, Integer tier, Rates rates) {}
 
     /**
-     * @param winRate       share of games won, shown from {@value StatsTally#MIN_MATCHES} matches
+     * @param winRate       share of games won, shown from {@value StatsTally#MIN_GAMES} games
      * @param averageScore  the average score of their finished decks
+     * @param rating        their ladder rating (YGO-78), rounded; null before their first game
      */
-    public record PlayerRow(String name, Long avatarPasscode, boolean you, int gauntlets, int decks, int matches, int wins, int draws,
-                            int losses, int gamesWon, int gamesLost, Double winRate, Double recentWinRate, Double averageScore) {}
+    public record PlayerRow(String name, Long avatarPasscode, boolean you, int gauntlets, int decks, int gamesWon, int gamesLost,
+                            Double winRate, Double recentWinRate, Double averageScore, Integer rating, boolean provisional) {}
 
+    /** {@code recent}: the offers the recent pick rate covers; {@code recentGames}: the games the recent win rate covers. */
     public record StatsView(String preset, List<PresetCount> presets, Totals totals, List<TierRow> tiers, List<CardRow> cards,
-                            List<BundleRow> bundles, List<PlayerRow> players, int minOffers, int minMatches, int recent) {}
+                            List<BundleRow> bundles, List<PlayerRow> players, int minOffers, int minGames, int recent, int recentGames) {}
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
@@ -76,8 +80,11 @@ public class GauntletStats {
     private final GauntletBundles bundles;
     private final BundleRatings bundleRatings;
 
+    private final GauntletLadder ladder;
+
     public GauntletStats(JdbcClient jdbc, ObjectMapper json, GauntletService gauntlets, CardRatings ratings, GauntletBundles bundles,
-                         BundleRatings bundleRatings) {
+                         BundleRatings bundleRatings, GauntletLadder ladder) {
+        this.ladder = ladder;
         this.jdbc = jdbc;
         this.json = json;
         this.gauntlets = gauntlets;
@@ -259,26 +266,28 @@ public class GauntletStats {
         // ---- Players ----
         Map<Long, List<P>> byUser = players.stream().collect(Collectors.groupingBy(P::userId, LinkedHashMap::new, Collectors.toList()));
         List<PlayerRow> playerRows = new ArrayList<>();
+        Map<Long, Elo.Rating> elo = ladder.replay().ratings();
         byUser.forEach((userId, rows) -> {
             P first = rows.getFirst();
             List<Played> played = rows.stream().flatMap(p -> playedBy.getOrDefault(p.id(), List.of()).stream()).toList();
             Rates r = StatsTally.rates(List.of(), 0, played);
-            int wins = (int) played.stream().filter(x -> x.won() > x.lost()).count();
-            int draws = (int) played.stream().filter(x -> x.won() == x.lost()).count();
             List<Double> scores = rows.stream().filter(P::finished)
                     .map(p -> p.finalScore() != null ? Double.valueOf(p.finalScore().doubleValue()) : gauntlets.deckScore(p.gauntletId(), p.id()))
                     .filter(java.util.Objects::nonNull).toList();
             Double average = scores.isEmpty() ? null : Math.round(scores.stream().mapToDouble(Double::doubleValue).average().orElseThrow() * 100) / 100.0;
             playerRows.add(new PlayerRow(first.name(), first.avatar(), userId == user.userId(),
                     (int) rows.stream().filter(p -> p.picks() > 0).count(), (int) rows.stream().filter(P::finished).count(),
-                    played.size(), wins, draws, played.size() - wins - draws, r.gamesWon(), r.gamesLost(), r.winRate(), r.recentWinRate(), average));
+                    r.gamesWon(), r.gamesLost(), r.winRate(), r.recentWinRate(), average,
+                    elo.containsKey(userId) ? (int) Math.round(elo.get(userId).rating()) : null,
+                    elo.containsKey(userId) && elo.get(userId).provisional()));
         });
         playerRows.removeIf(p -> p.gauntlets() == 0);
         playerRows.sort(java.util.Comparator.comparing(PlayerRow::name, String.CASE_INSENSITIVE_ORDER));
 
-        Totals totals = new Totals(scope.size(), (int) players.stream().filter(P::finished).count(), matches.size(), offerCount);
-        return new StatsView(filter, presets, totals, tiers, cards, bundleRows, playerRows, StatsTally.MIN_OFFERS, StatsTally.MIN_MATCHES,
-                StatsTally.RECENT);
+        Totals totals = new Totals(scope.size(), (int) players.stream().filter(P::finished).count(),
+                matches.stream().mapToInt(m -> m.gamesA() + m.gamesB()).sum(), offerCount);
+        return new StatsView(filter, presets, totals, tiers, cards, bundleRows, playerRows, StatsTally.MIN_OFFERS, StatsTally.MIN_GAMES,
+                StatsTally.RECENT, StatsTally.RECENT_GAMES);
     }
 
     /** A bundle's key: its id when known ("#12"), else its name ("n:Black Luster Soldier"). Remembers a name for each. */
