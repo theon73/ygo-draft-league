@@ -5,6 +5,7 @@ import { useSession } from "../../auth/session";
 import { Loading } from "../../components/Feedback";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
+import { FriendButton } from "../FriendsPage";
 
 // A player's ladder history (YGO-79): their rating now and at its best, a line of their rating after each result, and
 // every confirmed result that moved it, newest first. Opened from a name on the Ladder. A Gauntlet is named and linked
@@ -39,7 +40,10 @@ export default function PlayerHistoryPage() {
       <div className="history-head">
         <PlayerAvatar name={h.name} passcode={h.avatarPasscode} size="lg" />
         <div>
-          <h1>{h.name}{h.you && <span className="badge">you</span>}</h1>
+          <div className="history-name">
+            <h1>{h.name}{h.you && <span className="badge">you</span>}</h1>
+            <FriendButton userId={h.userId} name={h.name} relation={h.friend.relation} canRequest={h.friend.canRequest} onChanged={history.reload} />
+          </div>
           {h.rating === null ? <p className="muted">No confirmed games yet.</p> : (
             <p className="history-facts">
               <span><strong>{h.rating}</strong>{h.provisional && <span className="rating-q" title="Provisional: fewer than 10 games">?</span>} rating</span>

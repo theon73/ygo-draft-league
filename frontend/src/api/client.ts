@@ -330,8 +330,11 @@ export interface SeasonRef {
 /** Something waiting on the viewer (YGO-31): from /me/needs-you (every league) or a season's /needs-you. */
 export interface NeedsYouItem {
   kind: "PICK" | "REPORT" | "CONFIRM" | "TRADE_OFFER" | "MESSAGE" | "DISPUTE" | "TRADE_APPROVAL" | "START_DRAFT" | "FINISH_SETUP"
-    | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED";
-  /** For Gauntlet items (YGO-76) the league, season and tab are null, `league` holds the Gauntlet's name, and `gauntletId` is set. */
+    | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED" | "FRIEND_REQUEST";
+  /**
+   * For Gauntlet items (YGO-76) the league, season and tab are null, `league` holds the Gauntlet's name, and `gauntletId` is set.
+   * For FRIEND_REQUEST (YGO-81) all of them are null and `matchId` holds the asker's user id.
+   */
   leagueId: string;
   league: string;
   seasonId: string;
@@ -371,6 +374,29 @@ export interface InvitePreview {
 
 export function inviteLink(code: string): string {
   return `${window.location.origin}/invite/${code}`;
+}
+
+// ---- Friends (YGO-81) ------------------------------------------------------------------------------
+
+/** Your relation to someone: friends, a request you sent (OUTGOING) or one they sent you (INCOMING). */
+export type FriendRelation = "NONE" | "FRIENDS" | "OUTGOING" | "INCOMING" | "YOU";
+
+export interface FriendPerson { userId: string; name: string; avatarPasscode: number | null; since: string }
+
+export interface FriendsView {
+  /** Your friend link's code: whoever opens /friend/<code> becomes your friend. */
+  linkCode: string;
+  friends: FriendPerson[];
+  incoming: FriendPerson[];
+  outgoing: FriendPerson[];
+  /** People you share Gauntlets or leagues with, not yet friends or asked. */
+  suggestions: { userId: string; name: string; avatarPasscode: number | null; gauntlets: number; leagues: number }[];
+}
+
+export interface FriendLinkPreview { userId: string; name: string; avatarPasscode: number | null; relation: FriendRelation }
+
+export function friendLink(code: string): string {
+  return `${window.location.origin}/friend/${code}`;
 }
 
 // Season rules (versioned; each save is a new version)
@@ -1259,11 +1285,15 @@ export interface GauntletHistory {
     at: string; gauntletId: string | null; gauntlet: string | null; opponentId: string; opponent: string; opponentAvatar: number | null;
     won: number; lost: number; deckScore: number | null; opponentDeckScore: number | null; change: number; ratingAfter: number; opponentRatingAfter: number;
   }[];
+  /** Your relation to them, and whether you may ask them to be friends (you've played together) (YGO-81). */
+  friend: { relation: FriendRelation; canRequest: boolean };
 }
 
 /** The Elo ladder (YGO-78). */
 export interface GauntletLadder {
-  rows: { rank: number; userId: string; name: string; avatarPasscode: number | null; you: boolean; rating: number; games: number; won: number; lost: number; provisional: boolean }[];
+  rows: { rank: number; userId: string; name: string; avatarPasscode: number | null; you: boolean; rating: number; games: number; won: number; lost: number; provisional: boolean;
+    /** Your friend (YGO-81), for the friends-only view. */
+    friend: boolean }[];
   start: number;
   provisionalGames: number;
 }

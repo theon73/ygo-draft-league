@@ -65,7 +65,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         // Invite previews work signed out (the code itself is the secret); accepting needs a login.
-                        .requestMatchers(HttpMethod.GET, "/api/invites/*", "/api/gauntlet-invites/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/invites/*", "/api/gauntlet-invites/*", "/api/friend-links/*").permitAll()
                         .requestMatchers("/api/health", "/api/auth/session", "/api/explore/**", "/api/dev/**",
                                 "/actuator/health", "/error").permitAll()
                         .anyRequest().authenticated())

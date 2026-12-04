@@ -12,8 +12,14 @@ const ACTION: Record<NeedsYouItem["kind"], string> = {
   PICK: "Pick now", REPORT: "Report", CONFIRM: "Review", TRADE_OFFER: "Open it", MESSAGE: "Read", DISPUTE: "Settle",
   TRADE_APPROVAL: "Review", START_DRAFT: "Go to the draft", FINISH_SETUP: "Continue setup", START_PLAYOFFS: "Start them",
   COMPLETE_SEASON: "Complete it", GAUNTLET_CONFIRM: "Review", GAUNTLET_SETTLE: "Settle",
-  GAUNTLET_DISPUTED: "Report again",
+  GAUNTLET_DISPUTED: "Report again", FRIEND_REQUEST: "Review",
 };
+
+/** Where an item's main button goes. */
+function target(i: NeedsYouItem): string {
+  if (i.kind === "FRIEND_REQUEST") return "/friends";
+  return i.gauntletId ? `/gauntlets/${i.gauntletId}` : `/leagues/${i.leagueId}/seasons/${i.seasonId}/${i.tab}`;
+}
 
 export default function NeedsYou({ items, showWhere = false, onChanged }: { items: NeedsYouItem[]; showWhere?: boolean; onChanged?: () => void }) {
   const toast = useToast();
@@ -31,6 +37,19 @@ export default function NeedsYou({ items, showWhere = false, onChanged }: { item
       setBusy(null);
     }
   };
+  // A friend request (YGO-81): one press to accept, like confirming a result.
+  const acceptFriend = async (i: NeedsYouItem) => {
+    setBusy(i.matchId);
+    try {
+      await apiPost(`/friends/${i.matchId}/accept`);
+      toast("You're friends now.", "good");
+      onChanged?.();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <ul className="needs-you" aria-label="Needs you">
       {items.map((i, n) => (
@@ -41,15 +60,18 @@ export default function NeedsYou({ items, showWhere = false, onChanged }: { item
             <span className="needs-detail">
               {i.detail}
               {i.due && <> · {i.kind === "START_DRAFT" ? "planned for" : i.gauntletId ? "counts from" : "due"} {when(i.due)}</>}
-              {showWhere && (i.gauntletId ? <> · Gauntlet: {i.league}</> : <> · {i.league}, {i.season}</>)}
+              {showWhere && i.kind !== "FRIEND_REQUEST" && (i.gauntletId ? <> · Gauntlet: {i.league}</> : <> · {i.league}, {i.season}</>)}
             </span>
           </span>
           {i.commissioner && <span className="badge neutral">{i.gauntletId ? "creator" : "commissioner"}</span>}
           {i.kind === "GAUNTLET_CONFIRM" && (
             <button className="button sm primary" disabled={busy !== null} onClick={() => void confirmResult(i)}>Confirm</button>
           )}
-          <Link className={`button sm${i.kind === "GAUNTLET_CONFIRM" ? " ghost" : i.kind === "PICK" || !i.commissioner ? " primary" : ""}`}
-                to={i.gauntletId ? `/gauntlets/${i.gauntletId}` : `/leagues/${i.leagueId}/seasons/${i.seasonId}/${i.tab}`}>
+          {i.kind === "FRIEND_REQUEST" && (
+            <button className="button sm primary" disabled={busy !== null} onClick={() => void acceptFriend(i)}>Accept</button>
+          )}
+          <Link className={`button sm${i.kind === "GAUNTLET_CONFIRM" || i.kind === "FRIEND_REQUEST" ? " ghost" : i.kind === "PICK" || !i.commissioner ? " primary" : ""}`}
+                to={target(i)}>
             {ACTION[i.kind]}
           </Link>
         </li>

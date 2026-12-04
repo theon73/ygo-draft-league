@@ -3,6 +3,7 @@ package com.ygoleague.gauntlet;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
+import com.ygoleague.friend.Friends;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,9 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GauntletLadder {
 
-    /** One row of the ladder: players with at least one game. {@code rating} is rounded; {@code userId} opens their history (YGO-79). */
+    /**
+     * One row of the ladder: players with at least one game. {@code rating} is rounded; {@code userId} opens their history
+     * (YGO-79); {@code friend}: the viewer's friend, for the friends-only view (YGO-81).
+     */
     public record Row(int rank, String userId, String name, Long avatarPasscode, boolean you, int rating, int games, int won, int lost,
-                      boolean provisional) {}
+                      boolean provisional, boolean friend) {}
 
     /**
      * One confirmed result in a player's history (YGO-79), from their side, newest first. {@code gauntletId} and
@@ -36,18 +40,23 @@ public class GauntletLadder {
     public record HistoryEntry(Instant at, String gauntletId, String gauntlet, String opponentId, String opponent, Long opponentAvatar,
                                int won, int lost, Double deckScore, Double opponentDeckScore, int change, int ratingAfter, int opponentRatingAfter) {}
 
-    /** A player's ladder history (YGO-79): their rating now, best, and every result that moved it. */
+    /**
+     * A player's ladder history (YGO-79): their rating now, best, and every result that moved it. {@code friend} is the
+     * viewer's relation to them and whether they may ask them to be friends (YGO-81).
+     */
     public record HistoryView(String userId, String name, Long avatarPasscode, boolean you, Integer rating, boolean provisional, int games,
-                              int won, int lost, Integer peak, Integer rank, int start, List<HistoryEntry> entries) {}
+                              int won, int lost, Integer peak, Integer rank, int start, List<HistoryEntry> entries, Friends.Status friend) {}
 
     public record LadderView(List<Row> rows, int start, int provisionalGames) {}
 
     private final JdbcClient jdbc;
     private final PublicIds ids;
+    private final Friends friends;
 
-    public GauntletLadder(JdbcClient jdbc, PublicIds ids) {
+    public GauntletLadder(JdbcClient jdbc, PublicIds ids, Friends friends) {
         this.jdbc = jdbc;
         this.ids = ids;
+        this.friends = friends;
     }
 
     /** Every confirmed sitting, as Elo reads it: by user, with the decks' scores when reported. */
@@ -73,6 +82,7 @@ public class GauntletLadder {
                 .param("ids", ratings.keySet()).query((rs, n) -> new U(rs.getLong(1), rs.getString(2), (Long) rs.getObject(3))).list();
         List<U> sorted = new ArrayList<>(users);
         sorted.sort(Comparator.comparingDouble((U u) -> -ratings.get(u.id()).rating()).thenComparing(U::name, String.CASE_INSENSITIVE_ORDER));
+        Set<Long> friendIds = friends.friendIds(user.userId());
         List<Row> rows = new ArrayList<>();
         int rank = 0;
         Integer previous = null;
@@ -82,7 +92,8 @@ public class GauntletLadder {
             int rating = (int) Math.round(r.rating());
             if (previous == null || rating != previous) rank = i + 1;   // ties share a rank
             previous = rating;
-            rows.add(new Row(rank, ids.encode(PublicIdType.USER, u.id()), u.name(), u.avatar(), u.id() == user.userId(), rating, r.games(), r.won(), r.lost(), r.provisional()));
+            rows.add(new Row(rank, ids.encode(PublicIdType.USER, u.id()), u.name(), u.avatar(), u.id() == user.userId(), rating, r.games(), r.won(), r.lost(), r.provisional(),
+                    friendIds.contains(u.id())));
         }
         return new LadderView(rows, (int) Elo.START, Elo.PROVISIONAL_GAMES);
     }
@@ -144,7 +155,7 @@ public class GauntletLadder {
         }
         return new HistoryView(userPublicId, u.name(), u.avatar(), userId == viewer.userId(), r == null ? null : (int) Math.round(r.rating()),
                 r != null && r.provisional(), r == null ? 0 : r.games(), r == null ? 0 : r.won(), r == null ? 0 : r.lost(),
-                r == null ? null : (int) Math.round(peak), rank, (int) Elo.START, entries);
+                r == null ? null : (int) Math.round(peak), rank, (int) Elo.START, entries, friends.status(viewer.userId(), userId));
     }
 
     private static ResponseStatusException noSuchPlayer() {
