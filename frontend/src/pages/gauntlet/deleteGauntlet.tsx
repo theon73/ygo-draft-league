@@ -3,8 +3,8 @@ import { useConfirm, useToast } from "../../components/Feedback";
 
 /**
  * Deleting a Gauntlet (YGO-49), shared by its page and its row in the list: a confirm that says whose
- * decks go with it, then the delete and a toast. Resolves true once it's deleted. One whose drafting has ended or that
- * has results is kept instead (YGO-76, YGO-80): read-only under its players' Past tab, its decks and results kept for stats.
+ * decks go with it, then the delete and a toast. Resolves true once it's deleted. One that has results is kept instead
+ * (YGO-76, YGO-80, YGO-96): read-only under its players' Past tab, its decks and results kept for stats.
  */
 export function useDeleteGauntlet() {
   const confirm = useConfirm();

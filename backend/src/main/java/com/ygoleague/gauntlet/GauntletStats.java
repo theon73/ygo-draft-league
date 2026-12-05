@@ -41,11 +41,13 @@ import tools.jackson.databind.ObjectMapper;
  *   <li><b>By tier:</b> pick rate by the tier a card had when it was offered (offers from before YGO-77 use its tier now).
  * </ul>
  *
- * <p>A draft counts once it has concluded (YGO-80, Theo 2026-12-03: "drafts aren't real until they've concluded"): a
- * Gauntlet still drafting adds nothing to card, bundle or by-tier stats, the preset counts and totals, or a player's
- * Gauntlets, decks and average deck score, even with public picks, until its drafting ends. That's also when deleting it
- * starts keeping it ({@link GauntletService#keptOnDelete}), so nothing counted here can be deleted outright. Confirmed
- * results count wherever they were played, as on the ladder (a Gauntlet with one is always kept).
+ * <p>A player's draft counts once its drafting has ended <b>and</b> that player has a confirmed result in it (YGO-96,
+ * Theo 2026-12-04, sharpening YGO-80's "drafts aren't real until they've concluded"): a test draft nobody plays never
+ * counts. Until then it adds nothing to card, bundle or by-tier stats, the totals, or the player's Gauntlets, decks and
+ * average deck score; a Gauntlet counts in the preset counts and totals once one of its drafts does. Judged per player:
+ * in a Gauntlet where one player never plays, only theirs is left out. A Gauntlet with a result is kept when deleted
+ * ({@link GauntletService#keptOnDelete}), so nothing counted here can be deleted outright. Confirmed results count
+ * wherever they were played, as on the ladder.
  */
 @Service
 public class GauntletStats {
@@ -98,7 +100,7 @@ public class GauntletStats {
         this.bundleRatings = bundleRatings;
     }
 
-    /** {@code ended}: its drafting has concluded, so its draft counts (YGO-80). */
+    /** {@code ended}: its drafting has concluded (YGO-80); a player's draft in it counts once they've played (YGO-96). */
     private record G(long id, String preset, boolean ended) {}
 
     private record P(long id, long gauntletId, long userId, String name, Long avatar, boolean finished, BigDecimal finalScore, int picks) {}
@@ -122,7 +124,15 @@ public class GauntletStats {
             String preset = rs.getString(3) != null ? rs.getString(3) : GauntletPresets.classify(s);
             return new G(rs.getLong(1), preset, "ENDED".equals(rs.getString(4)));
         }).list();
-        List<G> concluded = all.stream().filter(G::ended).toList();
+        // Players with a confirmed result (YGO-96): their drafts are the ones that count, in Gauntlets whose drafting ended.
+        Set<Long> playedPlayers = new HashSet<>(jdbc.sql("""
+                        select m.player_a_id from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
+                        union
+                        select m.player_b_id from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'""")
+                .query(Long.class).list());
+        Set<Long> playedGauntlets = playedPlayers.isEmpty() ? Set.of() : new HashSet<>(jdbc.sql(
+                        "select distinct gauntlet_id from gauntlet_player where id in (:p)").param("p", playedPlayers).query(Long.class).list());
+        List<G> concluded = all.stream().filter(g -> g.ended() && playedGauntlets.contains(g.id())).toList();
         List<PresetCount> presets = new ArrayList<>();
         presets.add(new PresetCount("all", "All Gauntlets", concluded.size()));
         for (GauntletPresets.Preset p : GauntletPresets.BUILT_IN) {
@@ -130,10 +140,10 @@ public class GauntletStats {
         }
         presets.add(new PresetCount(GauntletPresets.CUSTOM, "Custom", (int) concluded.stream().filter(g -> g.preset().equals(GauntletPresets.CUSTOM)).count()));
 
-        // Results count from every Gauntlet in scope; drafts only from concluded ones.
+        // Results count from every Gauntlet in scope; drafts only from concluded ones, and only players who've played.
         List<G> scope = all.stream().filter(g -> filter.equals("all") || g.preset().equals(filter)).toList();
         Set<Long> scopeIds = scope.stream().map(G::id).collect(Collectors.toSet());
-        Set<Long> visible = scope.stream().filter(G::ended).map(G::id).collect(Collectors.toSet());
+        Set<Long> visible = scope.stream().filter(g -> g.ended() && playedGauntlets.contains(g.id())).map(G::id).collect(Collectors.toSet());
 
         List<P> players = scopeIds.isEmpty() ? List.of() : jdbc.sql("""
                         select p.id, p.gauntlet_id, p.user_id, u.display_name, u.avatar_passcode, p.finished_at is not null, p.final_score,
@@ -144,7 +154,8 @@ public class GauntletStats {
                         rs.getBigDecimal(7), rs.getInt(8)))
                 .list();
         Map<Long, P> playerById = players.stream().collect(Collectors.toMap(P::id, Function.identity()));
-        Set<Long> visiblePlayers = players.stream().filter(p -> visible.contains(p.gauntletId())).map(P::id).collect(Collectors.toSet());
+        Set<Long> visiblePlayers = players.stream().filter(p -> visible.contains(p.gauntletId()) && playedPlayers.contains(p.id()))
+                .map(P::id).collect(Collectors.toSet());
 
         List<Offer> offers = visiblePlayers.isEmpty() ? List.of() : jdbc.sql("""
                         select player_id, offered_at, card_ids, card_tiers, chosen_card_id, chosen_bundle, bundle_name, bundle_id, bundle_part,
@@ -279,7 +290,7 @@ public class GauntletStats {
             P first = rows.getFirst();
             List<Played> played = rows.stream().flatMap(p -> playedBy.getOrDefault(p.id(), List.of()).stream()).toList();
             Rates r = StatsTally.rates(List.of(), 0, played);
-            List<P> drafted = rows.stream().filter(p -> visible.contains(p.gauntletId())).toList();
+            List<P> drafted = rows.stream().filter(p -> visiblePlayers.contains(p.id())).toList();
             List<Double> scores = drafted.stream().filter(P::finished)
                     .map(p -> p.finalScore() != null ? Double.valueOf(p.finalScore().doubleValue()) : gauntlets.deckScore(p.gauntletId(), p.id()))
                     .filter(java.util.Objects::nonNull).toList();
@@ -293,7 +304,7 @@ public class GauntletStats {
         playerRows.removeIf(p -> p.gauntlets() == 0 && p.gamesWon() + p.gamesLost() == 0);
         playerRows.sort(java.util.Comparator.comparing(PlayerRow::name, String.CASE_INSENSITIVE_ORDER));
 
-        Totals totals = new Totals(visible.size(), (int) players.stream().filter(p -> visible.contains(p.gauntletId()) && p.finished()).count(),
+        Totals totals = new Totals(visible.size(), (int) players.stream().filter(p -> visiblePlayers.contains(p.id()) && p.finished()).count(),
                 matches.stream().mapToInt(m -> m.gamesA() + m.gamesB()).sum(), offerCount);
         return new StatsView(filter, presets, totals, tiers, cards, bundleRows, playerRows, StatsTally.MIN_OFFERS, StatsTally.MIN_GAMES,
                 StatsTally.RECENT, StatsTally.RECENT_GAMES);

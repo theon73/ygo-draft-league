@@ -53,6 +53,7 @@ class GauntletServiceTest {
     static final GauntletSettings SMALL = new GauntletSettings(20, null, null, null, null, null);
 
     @Autowired GauntletService gauntlets;
+    @Autowired GauntletResults results;
     @Autowired BundleRatings bundleRatings;
     @Autowired CardRatings cardRatings;
     @Autowired OfficialBanListImporter importer;
@@ -798,13 +799,15 @@ class GauntletServiceTest {
     }
 
     @Test
-    void onceTheDraftingHasEndedDeletingKeepsItForItsPlayersUnderPast() {
+    void onceAResultIsRecordedDeletingKeepsItForItsPlayersUnderPast() {
         String id = create(alice, SMALL);
         gauntlets.join(gauntlets.view(id, alice).joinCode(), bob);
         draftAll(id, alice);
         assertFalse(gauntlets.view(id, alice).keptOnDelete(), "still drafting: deleted outright");
         draftAll(id, bob);
-        assertTrue(gauntlets.view(id, alice).keptOnDelete(), "drafting ended, no results: kept");
+        assertFalse(gauntlets.view(id, alice).keptOnDelete(), "drafting ended, no results: still deleted outright (YGO-96)");
+        results.report(id, new GauntletResults.ReportRequest(gauntlets.view(id, bob).you().playerId(), 2, 1), alice);
+        assertTrue(gauntlets.view(id, alice).keptOnDelete(), "a result is recorded: kept");
         assertTrue(gauntlets.mine(alice).getFirst().keptOnDelete());
 
         gauntlets.delete(id, alice);
@@ -818,6 +821,17 @@ class GauntletServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.view(id, carol)));
         assertEquals(40, jdbc.queryForObject("select count(*) from gauntlet_offer where chosen_card_id is not null", Integer.class),
                 "picks are kept for stats");
+    }
+
+    /** YGO-96: a test draft nobody plays can be removed completely, even after its drafting has ended. */
+    @Test
+    void anEndedGauntletWithNoResultsIsDeletedOutright() {
+        String id = create(alice, SMALL);
+        draftAll(id, alice);   // alone, so finishing ends the drafting
+        assertEquals(GauntletService.Status.ENDED, gauntlets.view(id, alice).status());
+        gauntlets.delete(id, alice);
+        assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_offer", Integer.class), "its picks go with it");
     }
 
     @Test

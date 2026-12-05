@@ -57,7 +57,7 @@ public class GauntletService {
     /**
      * @param toConfirm  results reported against you, waiting for you to confirm or dispute (YGO-76)
      * @param hasResults whether any match has been recorded (YGO-76)
-     * @param keptOnDelete whether deleting it archives it rather than deleting it (YGO-80: drafting ended, or a result)
+     * @param keptOnDelete whether deleting it archives it rather than deleting it (YGO-96: once it has a result)
      * @param archived   deleted by its creator but kept (YGO-80): its players see it under Past, read-only
      * @param tab        where Your Gauntlets lists it (YGO-80)
      */
@@ -72,7 +72,7 @@ public class GauntletService {
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
      * @param joinCode     the invite link's code (every player may share it); null once ended
      * @param hasResults   whether any match has been recorded (YGO-76)
-     * @param keptOnDelete whether deleting it archives it rather than deleting it (YGO-80: drafting ended, or a result)
+     * @param keptOnDelete whether deleting it archives it rather than deleting it (YGO-96: once it has a result)
      * @param archivedAt   when its creator deleted it, if it was kept (YGO-80): read-only from then on
      */
     public record GauntletView(String id, String name, String ownerName, boolean youOwn, Status status, Format format,
@@ -297,11 +297,12 @@ public class GauntletService {
     }
 
     /**
-     * Whether deleting keeps the Gauntlet, archived (YGO-80, Theo 2026-12-03): once its drafting has ended, or once any
-     * result is recorded (results count on the ladder). One still drafting with no results is deleted outright.
+     * Whether deleting keeps the Gauntlet, archived: once any result is recorded (results count on the ladder, and a
+     * draft counts in stats only with one: YGO-96, Theo 2026-12-04). One with no results is deleted outright, even after
+     * its drafting has ended (until YGO-96 that kept it too), so a test Gauntlet nobody played can be removed.
      */
     static boolean keptOnDelete(Status status, boolean hasResults) {
-        return status == Status.ENDED || hasResults;
+        return hasResults;
     }
 
     @Transactional(readOnly = true)
@@ -586,8 +587,8 @@ public class GauntletService {
     }
 
     /**
-     * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade). One whose drafting
-     * has ended or that has a recorded match is archived instead ({@link #keptOnDelete}; YGO-76, YGO-80): its invite link
+     * The creator deletes the Gauntlet: its players, offers and decks go with it (the tables cascade). One that has a
+     * recorded match is archived instead ({@link #keptOnDelete}; YGO-76, YGO-80, YGO-96): its invite link
      * stops working and nothing more can be changed, its decks and results are kept for stats and ratings, and its own
      * players still find it, read-only, under Past.
      */
