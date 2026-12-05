@@ -101,6 +101,7 @@ class CardImageApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired CardImageService images;
     @Autowired ImageWarmer warmer;
+    @Autowired com.ygoleague.league.AvatarService avatars;
 
     @BeforeEach
     void reset() throws IOException {
@@ -251,6 +252,24 @@ class CardImageApiTest {
                 .andExpect(jsonPath("$.full.cached").value(3))
                 .andExpect(jsonPath("$.queued").value(0));
         assertEquals(0, warmer.warmAll(), "nothing left to fetch");
+    }
+
+    /** YGO-98: a chosen avatar's art crop is fetched as soon as it's saved, and the warm-up covers every chosen one. */
+    @Test
+    void avatarArtIsFetchedWhenChosenAndWarmedAtStart() throws Exception {
+        long userId = jdbc.queryForObject("insert into app_user (display_name) values ('avatar-picker') returning id", Long.class);
+        long cardId = jdbc.queryForObject("select id from card where name = 'Pot of Greed'", Long.class);
+        CurrentUser picker = new CurrentUser(userId, "avatar-picker", null, "dev", "avatar-picker", false);
+        avatars.setProfileAvatar(new com.ygoleague.league.AvatarService.AvatarRequest(cardId, null), picker);
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/55144522.jpg")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("art/55144522.jpg")), "fetched straight away, without anyone viewing it");
+
+        // Someone chose an artwork before this existed (or it was lost): the warm-up fetches it.
+        jdbc.update("update app_user set avatar_passcode = 46986415 where id = ?", userId);
+        assertTrue(warmer.warmAll() >= 1);
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/46986415.jpg")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("art/46986415.jpg")), "an alternate artwork, because it's someone's avatar");
+        jdbc.update("update app_user set avatar_card_id = null, avatar_passcode = null where id = ?", userId);
     }
 
     private void card(String name, long passcode, Long altPasscode, String tcgDate) {
