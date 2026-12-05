@@ -1338,6 +1338,10 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .tribute-tally > span { display: inline-flex; align-items: center; gap: 0.15rem; }
 .download-line { display: flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; }
 .download-line .button { margin: 0; }
+/* The deck's name above its download (YGO-100); long names wrap rather than push the button off a phone. */
+.deck-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; }
+.deck-name-line strong { overflow-wrap: anywhere; }
+.deck-name-line.rename-row input { font-size: 1rem; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
 /* "every [10] picks, up to [3] times" on one line (YGO-58). */
 .top-every-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }

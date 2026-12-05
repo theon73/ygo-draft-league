@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  apiPatch,
+  apiPatch, apiPut,
   ApiError, apiGet, apiPost, type CardKind, type CatalogCard, type GauntletBundleOption, type GauntletDeck, type GauntletLockProgress, type GauntletOffer,
   type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
@@ -284,7 +284,7 @@ export default function GauntletPage() {
             : offer === undefined ? <Loading />
             : offer?.packages ? <PackageChoice offer={offer} busy={busy} onChoose={(o) => void choosePackage(o)} />
             : offer ? <Offer offer={offer} busy={busy} onTake={(c) => void take(c)} onTakeBundle={(b) => void takeBundle(b)} />
-            : <Done gauntlet={g} />}
+            : <Done gauntlet={g} onRenamed={view.reload} />}
           {offer === null && <ResultsSection gauntletId={g.id} results={results} editing={editingMatch} setEditing={setEditingMatch} />}
           {/* Not drafting: the deck gets the main column's width. */}
           {offer === null && deckPanel("wide")}
@@ -498,9 +498,28 @@ function LockProgress({ locks }: { locks: GauntletLockProgress[] }) {
   );
 }
 
-function Done({ gauntlet: g }: { gauntlet: GauntletView }) {
+function Done({ gauntlet: g, onRenamed }: { gauntlet: GauntletView; onRenamed: () => void }) {
   const me = g.you;
   const finished = me?.finished;
+  const toast = useToast();
+  // YGO-100: the deck's name is the .ydk's file name. `editing` is the name being typed; null: not editing.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const saveName = async () => {
+    if (editing === null || saving) return;
+    const name = editing.trim();
+    if (name === (me?.deckNameSet ? me.deckName : "")) { setEditing(null); return; }
+    setSaving(true);
+    try {
+      await apiPut(`/gauntlets/${g.id}/deck-name`, { name });
+      setEditing(null);
+      onRenamed();
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <section className="panel gauntlet-done">
       <h2>{finished ? "Your deck is complete" : "The drafting has ended"}</h2>
@@ -510,9 +529,24 @@ function Done({ gauntlet: g }: { gauntlet: GauntletView }) {
       </p>
       {me && me.picks > 0 && (
         <>
+          {editing !== null ? (
+            <div className="deck-name-line rename-row">
+              <span className="muted">Deck name</span>
+              <input value={editing} maxLength={60} autoFocus aria-label="Deck name" placeholder="Empty: the default name"
+                     onChange={(e) => setEditing(e.target.value)}
+                     onKeyDown={(e) => { if (e.key === "Enter") void saveName(); if (e.key === "Escape") setEditing(null); }} />
+              <button className="primary sm" disabled={saving} onClick={() => void saveName()}>Save</button>
+              <button className="ghost sm" onClick={() => setEditing(null)}>Cancel</button>
+            </div>
+          ) : (
+            <p className="deck-name-line">
+              <span className="muted">Deck name</span> <strong>{me.deckName}</strong>
+              {!g.archivedAt && <button className="ghost sm" onClick={() => setEditing(me.deckNameSet ? me.deckName : "")}>Rename</button>}
+            </p>
+          )}
           <p className="download-line">
             <a className="button primary" href={`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`} download>Download .ydk</a>
-            <InfoTip>On Dueling Nexus: Deck Builder → Import, then choose the file.</InfoTip>
+            <InfoTip>Saved as the deck's name. On Dueling Nexus: Deck Builder → Import, then choose the file.</InfoTip>
           </p>
         </>
       )}

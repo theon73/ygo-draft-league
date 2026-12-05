@@ -70,7 +70,9 @@ public class GauntletService {
                                   int toConfirm, boolean hasResults, boolean keptOnDelete, boolean archived, ListTab tab) {}
 
     /** {@code userId}: their public user id, for their profile (YGO-84). */
-    public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you, String userId) {}
+    /** deckName (YGO-100): the player's name for their deck, or the default; deckNameSet: they chose it. */
+    public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you, String userId,
+                             String deckName, boolean deckNameSet) {}
 
     /**
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
@@ -136,7 +138,7 @@ public class GauntletService {
      * so averages compare fairly; the Extra Deck ({@code extraDeck}) doesn't count (Theo, 2026-11-30).
      */
     public record DeckView(String playerId, String name, boolean finished, int deckSize, List<Pick> picks, Double score,
-                           String packageName, List<ExtraCard> extraDeck) {}
+                           String packageName, List<ExtraCard> extraDeck, String deckName) {}
 
     public record InvitePreview(String name, String ownerName, Status status, Format format, int players,
                                 GauntletSettings settings, String gauntletId) {}
@@ -320,7 +322,7 @@ public class GauntletService {
 
     private GauntletView view(Row g, CurrentUser user) {
         List<PlayerView> players = jdbc.sql("""
-                        select p.id, u.id as user_id, u.display_name, u.avatar_passcode, p.finished_at,
+                        select p.id, u.id as user_id, u.display_name, u.avatar_passcode, p.finished_at, p.deck_name,
                                (select count(*) from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null) as picks
                         from gauntlet_player p join app_user u on u.id = p.user_id
                         where p.gauntlet_id = :g order by p.joined_at, p.id""")
@@ -328,7 +330,8 @@ public class GauntletService {
                 .query((rs, n) -> new PlayerView(ids.encode(PublicIdType.GAUNTLET_PLAYER, rs.getLong("id")),
                         rs.getString("display_name"), (Long) rs.getObject("avatar_passcode"), rs.getInt("picks"),
                         rs.getTimestamp("finished_at") != null, rs.getLong("user_id") == user.userId(),
-                        ids.encode(PublicIdType.USER, rs.getLong("user_id"))))
+                        ids.encode(PublicIdType.USER, rs.getLong("user_id")),
+                        deckName(rs.getString("deck_name"), rs.getString("display_name"), rs.getLong("id")), rs.getString("deck_name") != null))
                 .list();
         PlayerView you = players.stream().filter(PlayerView::you).findFirst().orElse(null);
         boolean hasResults = hasResults(g.id);
@@ -342,18 +345,19 @@ public class GauntletService {
     public DeckView deck(String gauntletId, String playerId, CurrentUser user) {
         Row g = requireReadable(gauntletId, user);
         long pid = ids.decode(PublicIdType.GAUNTLET_PLAYER, playerId).orElseThrow(GauntletService::notFound);
-        record Owner(long userId, String name, boolean finished) {}
+        record Owner(long userId, String name, boolean finished, String deckName) {}
         Owner p = jdbc.sql("""
-                        select p.user_id, u.display_name, p.finished_at from gauntlet_player p join app_user u on u.id = p.user_id
+                        select p.user_id, u.display_name, p.finished_at, p.deck_name from gauntlet_player p join app_user u on u.id = p.user_id
                         where p.id = :p and p.gauntlet_id = :g""")
                 .param("p", pid).param("g", g.id)
-                .query((rs, n) -> new Owner(rs.getLong("user_id"), rs.getString("display_name"), rs.getTimestamp("finished_at") != null))
+                .query((rs, n) -> new Owner(rs.getLong("user_id"), rs.getString("display_name"), rs.getTimestamp("finished_at") != null,
+                        rs.getString("deck_name")))
                 .optional().orElseThrow(GauntletService::notFound);
         boolean own = p.userId() == user.userId();
         if (!own && !picksVisible(g)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Picks are private until the drafting ends");
         }
-        return buildDeck(g, pid, playerId, p.name(), p.finished());
+        return buildDeck(g, pid, playerId, p.name(), p.finished(), deckName(p.deckName(), p.name(), pid));
     }
 
     /**
@@ -363,7 +367,7 @@ public class GauntletService {
     Double deckScore(Row g, long playerId) {
         boolean finished = jdbc.sql("select finished_at is not null from gauntlet_player where id = :p and gauntlet_id = :g")
                 .param("p", playerId).param("g", g.id).query(Boolean.class).single();
-        return buildDeck(g, playerId, ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), "", finished).score();
+        return buildDeck(g, playerId, ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), "", finished, "").score();
     }
 
     /** A deck's score now, by ids (YGO-77: stats, for decks finished before scores were stored); null for no rated cards. */
@@ -371,7 +375,7 @@ public class GauntletService {
         return load(gauntletId).map(g -> deckScore(g, playerId)).orElse(null);
     }
 
-    private DeckView buildDeck(Row g, long pid, String playerId, String playerName, boolean finished) {
+    private DeckView buildDeck(Row g, long pid, String playerId, String playerName, boolean finished, String deckName) {
         record PickRow(int pickNumber, long cardId, String bundle) {}
         List<PickRow> picks = jdbc.sql("""
                         select pick_number, chosen_card_id, chosen_bundle from gauntlet_offer
@@ -404,7 +408,33 @@ public class GauntletService {
         Map<Long, CatalogCard> extraCards = cards(extras.stream().map(ExtraRow::cardId).distinct().toList());
         List<ExtraCard> extraDeck = extras.stream().map(x -> new ExtraCard(extraCards.get(x.cardId()), x.bundle(), x.pickNumber())).toList();
         return new DeckView(playerId, playerName, finished, g.settings.deckSize(), deck, average(deck.stream().map(Pick::tier).toList()),
-                packageName, extraDeck);
+                packageName, extraDeck, deckName);
+    }
+
+    /**
+     * A deck's name (YGO-100): the player's own, or "<player> - Gauntlet <deck id>". The deck id is the player's public
+     * id in this Gauntlet, so every deck's default (and its .ydk file name) is different.
+     */
+    private String deckName(String chosen, String playerName, long playerId) {
+        return chosen != null ? chosen : playerName + " - Gauntlet " + ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId);
+    }
+
+    /** Characters a deck name can't have: Windows refuses them in file names, and the name is the .ydk's file name. */
+    public static final java.util.regex.Pattern NOT_IN_FILE_NAMES = java.util.regex.Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+
+    /**
+     * Names your own deck (YGO-100); blank goes back to the default. Any time while the Gauntlet isn't deleted, since it
+     * only changes the label and the .ydk's file name.
+     */
+    @Transactional
+    public void renameDeck(String gauntletId, String name, CurrentUser user) {
+        Row g = require(gauntletId, user);
+        Player me = player(g.id, user.userId());
+        String n = name == null ? "" : name.strip();
+        if (n.length() > 60) throw bad("A deck name can be at most 60 characters");
+        if (NOT_IN_FILE_NAMES.matcher(n).find()) throw bad("A deck name can't contain \\ / : * ? \" < > |, since it's the file's name");
+        if (n.startsWith(".")) throw bad("A deck name can't start with a dot");
+        jdbc.sql("update gauntlet_player set deck_name = :n where id = :p").param("n", n.isEmpty() ? null : n).param("p", me.id()).update();
     }
 
     /** Tributes needed per card (YGO-69), for the cards that are Tribute Summoned; others are absent. */
