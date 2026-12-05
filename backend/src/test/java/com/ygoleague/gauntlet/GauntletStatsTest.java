@@ -84,7 +84,9 @@ class GauntletStatsTest {
         // YGO-80: and one with public picks that's still drafting counts no more than that, until it ends.
         String drafting = gauntlets.create(new CreateRequest("Still drafting", CUTOFF, null, PUBLIC_WITH_PACKAGES), carol);
         gauntlets.join(gauntlets.view(drafting, carol).joinCode(), dave);
+        gauntlets.join(gauntlets.view(drafting, carol).joinCode(), alice);
         draftAll(drafting, carol);
+        draftAll(drafting, alice);
 
         String bobId = gauntlets.view(id, bob).you().playerId();
         String m = results.report(id, new GauntletResults.ReportRequest(bobId, 2, 1), alice).matches().getFirst().id();
@@ -141,11 +143,34 @@ class GauntletStatsTest {
         assertTrue(v.players().stream().noneMatch(p -> p.name().equals("Carol")), "nothing of Carol's has concluded, and she has no games");
         assertEquals(1, v.presets().getFirst().gauntlets(), "the preset counts agree");
 
-        gauntlets.end(drafting, carol);
+        // YGO-96: its drafting ending isn't enough; a player's draft counts once they've played a confirmed game.
+        draftAll(drafting, dave);   // the last deck: its drafting ends
+        assertEquals(GauntletService.Status.ENDED, gauntlets.view(drafting, carol).status());
+        StatsView ended = stats.stats(null, alice);
+        assertEquals(1, ended.totals().gauntlets(), "ended, but nobody has played in it");
+        assertEquals(shown, ended.cards().stream().mapToInt(c -> c.rates().offered()).sum());
+        assertTrue(ended.players().stream().noneMatch(p -> p.name().equals("Carol")));
+
+        String daveId = gauntlets.view(drafting, dave).you().playerId();
+        String m2 = results.report(drafting, new GauntletResults.ReportRequest(daveId, 2, 0), carol).matches().getFirst().id();
+        StatsView reported = stats.stats(null, alice);
+        assertEquals(1, reported.totals().gauntlets(), "reported but not confirmed: still not counted");
+        results.confirm(drafting, m2, dave);
+
         StatsView after = stats.stats(null, alice);
-        assertEquals(2, after.totals().gauntlets(), "once its drafting ends, it counts");
+        assertEquals(2, after.totals().gauntlets(), "once a game in it is confirmed, it counts");
         assertEquals(1, after.players().stream().filter(p -> p.name().equals("Carol")).findFirst().orElseThrow().decks());
         assertTrue(after.cards().stream().mapToInt(c -> c.rates().offered()).sum() > shown);
+        PlayerRow alicesAfter = after.players().stream().filter(p -> p.name().equals("Alice")).findFirst().orElseThrow();
+        assertEquals(1, alicesAfter.gauntlets(), "per player: Alice drafted there too but never played, so hers doesn't count");
+        assertEquals(1, alicesAfter.decks());
+        long carolsCards = jdbc.queryForObject("""
+                select coalesce(sum((select count(distinct c) from unnest(o.card_ids) c)), 0) from gauntlet_offer o
+                join gauntlet_player p on p.id = o.player_id join gauntlet g on g.id = p.gauntlet_id join app_user u on u.id = p.user_id
+                where g.name = 'Still drafting' and u.display_name in ('Carol', 'Dave') and o.chosen_card_id is not null
+                  and not o.bundle_part and o.package_name is null""", Long.class);
+        assertEquals(shown + carolsCards, after.cards().stream().mapToInt(c -> c.rates().offered()).sum(),
+                "Carol's and Dave's offers join the stats; Alice's in the same Gauntlet don't");
     }
 
     @Test
@@ -173,9 +198,15 @@ class GauntletStatsTest {
         assertEquals(GauntletPresets.CUSTOM, GauntletPresets.classify(PRIVATE));
 
         String one = gauntlets.create(new CreateRequest("One", CUTOFF, null, PRIVATE), alice);
+        gauntlets.join(gauntlets.view(one, alice).joinCode(), bob);
         jdbc.update("update gauntlet set preset = null");   // as if made before presets were stored
         assertEquals(0, stats.stats("custom", alice).totals().gauntlets(), "still drafting: not counted yet");
-        gauntlets.end(one, alice);
+        draftAll(one, alice);
+        draftAll(one, bob);   // both decks done: its drafting ends
+        assertEquals(0, stats.stats("custom", alice).totals().gauntlets(), "ended, no games: not counted yet (YGO-96)");
+        String m = results.report(one, new GauntletResults.ReportRequest(gauntlets.view(one, bob).you().playerId(), 2, 0), alice)
+                .matches().getFirst().id();
+        results.confirm(one, m, bob);
         StatsView custom = stats.stats("custom", alice);
         assertEquals(1, custom.totals().gauntlets());
         assertEquals(0, stats.stats("standard", alice).totals().gauntlets());
