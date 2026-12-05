@@ -196,6 +196,7 @@ The steps in §3 and §8 above still describe setting up from scratch; after tha
 
 - **Backend deploys** happen automatically on every push to `main` once CI passes (Railway's GitHub integration). There are deliberately no watch paths: Railway judged a merge commit by its own (empty) file list and skipped a backend change (YGO-91). A docs-only merge rebuilds the backend too, which is harmless: the new version takes over only after its health check passes.
 - **Frontend deploys** happen in CI after the checks pass on `main` (the Deploy frontend job). A run that fails to deploy shows red under GitHub → Actions; rerun it from there.
+- **A failed CI run blocks both deploys**: Deploy frontend waits for every check, and Railway's Wait for CI holds the backend. Turn on GitHub's email for failed workflows (GitHub → Settings → Notifications → Actions) so a red run doesn't go unnoticed. A download error such as `429 Too Many Requests` is the package servers, not the code: GitHub → Actions → the run → **Re-run failed jobs** (YGO-97 made these rare: a Maven Central mirror and cached Docker layers).
 - **Backups**: nightly at 09:00 UTC, kept 30 days (R2 → `db-backups`). A failed run shows in the backup service's Deployments in Railway.
 - **Takedown switch**: set `CARD_IMAGES_ENABLED=false` on the Railway service (it redeploys), then empty the `card-images` bucket.
 - **Logs**: Railway service → Deployments → View logs. The Worker: Cloudflare → Workers → ygo-draft-duel → Logs.

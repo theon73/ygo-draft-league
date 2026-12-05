@@ -51,9 +51,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t ygo-draft-duel:ci backend
+      # Layers are cached in GitHub's Actions cache (YGO-97), so the dependency download only reruns when build.gradle
+      # changes: downloading everything on every run got CI rate-limited by Maven Central (429).
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          tags: ygo-draft-duel:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
       # The nightly backup's image (backup/, YGO-93), a Railway cron service.
-      - run: docker build -t ygo-backup:ci backup
+      - uses: docker/build-push-action@v6
+        with:
+          context: backup
+          tags: ygo-backup:ci
+          cache-from: type=gha,scope=backup
+          cache-to: type=gha,mode=max,scope=backup
 
   frontend:
     name: Frontend typecheck and build

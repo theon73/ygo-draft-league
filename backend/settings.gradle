@@ -1,1 +1,10 @@
+// Plugins and libraries come from Google's mirror of Maven Central first, then the usual places (YGO-97): Maven
+// Central rate-limits shared build machines (GitHub Actions, Railway) with 429 Too Many Requests, which failed CI.
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        gradlePluginPortal()
+    }
+}
+
 rootProject.name = 'ygo-league-backend'
