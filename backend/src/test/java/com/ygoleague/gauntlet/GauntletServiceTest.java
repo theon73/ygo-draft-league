@@ -885,6 +885,45 @@ class GauntletServiceTest {
         return gauntlets.create(new CreateRequest("Test Gauntlet", CUTOFF, goat, settings), who);
     }
 
+    /**
+     * YGO-95: rehearsing every choice predicts exactly the next offer whichever is taken, and keeps nothing: the offer
+     * on the table, the picks and the saved offers are as before. Through a whole draft with bundles, taking the bundle
+     * when there is one and otherwise rotating through the cards, so every kind of choice is checked.
+     */
+    @Test
+    void upcomingPredictsTheNextOfferForEveryChoiceAndSavesNothing() {
+        String id = create(alice, SMALL_WITH_BUNDLES);
+        Optional<OfferView> offer = gauntlets.offer(id, alice);
+        int turn = 0;
+        while (offer.isPresent()) {
+            OfferView o = offer.get();
+            int savedBefore = jdbc.queryForObject("select count(*) from gauntlet_offer", Integer.class);
+            GauntletService.Upcoming upcoming = gauntlets.upcoming(id, alice);
+            assertEquals(savedBefore, jdbc.queryForObject("select count(*) from gauntlet_offer", Integer.class), "nothing saved");
+            assertEquals(o, gauntlets.offer(id, alice).orElseThrow(), "the offer on the table is unchanged");
+            o.cards().forEach(c -> assertTrue(upcoming.small().contains(c.passcode()), "the choices' thumbnails, for the deck list"));
+
+            if (o.bundle() != null) offer = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
+            else offer = gauntlets.pick(id, o.pickNumber(), o.cards().get(turn++ % o.cards().size()).cardId(), alice);
+            offer.ifPresent(next -> {
+                next.cards().forEach(c -> assertTrue(upcoming.full().contains(c.passcode()), c.name() + " was predicted"));
+                if (next.bundle() != null) next.bundle().cards().forEach(c -> assertTrue(
+                        upcoming.small().contains(c.passcode()) || upcoming.full().contains(c.passcode()), c.name() + " (bundle) was predicted"));
+            });
+        }
+        assertTrue(gauntlets.upcoming(id, alice).full().isEmpty(), "nothing after the deck is complete");
+    }
+
+    @Test
+    void upcomingCoversThePackagesAtTheStart() {
+        String id = create(alice, SMALL_WITH_PACKAGES);
+        OfferView opening = gauntlets.offer(id, alice).orElseThrow();
+        assertNotNull(opening.packages());
+        GauntletService.Upcoming upcoming = gauntlets.upcoming(id, alice);
+        OfferView next = gauntlets.choosePackage(id, opening.packages().getFirst().name(), alice).orElseThrow();
+        next.cards().forEach(c -> assertTrue(upcoming.full().contains(c.passcode()), c.name() + " was predicted"));
+    }
+
     private void pickOnce(String id, CurrentUser who) {
         OfferView o = gauntlets.offer(id, who).orElseThrow();
         gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), who);

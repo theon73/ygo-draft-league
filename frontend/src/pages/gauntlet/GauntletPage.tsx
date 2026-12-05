@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   apiPatch,
@@ -6,7 +6,7 @@ import {
   type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
-import CardImage from "../../components/CardImage";
+import CardImage, { cardImageUrl, useCardImages } from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
 import { cardStats } from "../../components/cardStats";
 import { Loading, useConfirm, useToast } from "../../components/Feedback";
@@ -72,6 +72,26 @@ export default function GauntletPage() {
   useEffect(() => {
     if (user && g) loadOffer();
   }, [user?.identity, g?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // YGO-95: while you choose, the server works out the next offer for each choice (nothing is picked) and the browser
+  // loads those images, so whatever you take, the next offer's cards are already here. `new Image()` warms the
+  // browser's cache; the list keeps the requests referenced until they finish.
+  const images = useCardImages();
+  const preloading = useRef<HTMLImageElement[]>([]);
+  const offerPick = offer?.pickNumber;
+  const offerIsPackages = !!offer?.packages;
+  useEffect(() => {
+    if (!user || !images || offerPick === undefined) return;
+    let cancelled = false;
+    apiGet<{ full: number[]; small: number[] }>(`/gauntlets/${id}/offer/upcoming`)
+      .then((u) => {
+        if (cancelled) return;
+        const load = (src: string) => { const img = new Image(); img.decoding = "async"; img.src = src; return img; };
+        preloading.current = [...u.full.map((p) => load(cardImageUrl(p, "full"))), ...u.small.map((p) => load(cardImageUrl(p, "small")))];
+      })
+      .catch(() => { /* only a head start: the next offer still loads normally */ });
+    return () => { cancelled = true; };
+  }, [id, user?.identity, images, offerPick, offerIsPackages]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const take = async (card: CatalogCard) => {
     if (!offer || busy) return;

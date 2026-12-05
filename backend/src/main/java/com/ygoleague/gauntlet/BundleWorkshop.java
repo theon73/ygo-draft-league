@@ -1,6 +1,7 @@
 package com.ygoleague.gauntlet;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.catalog.CatalogVersion;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -101,9 +102,11 @@ public class BundleWorkshop {
     private final JdbcClient jdbc;
     private final UnlockRules unlockRules;
     private final SynergyIndexCache synergy;
+    private final CatalogVersion catalogVersion;
 
     BundleWorkshop(GauntletBundles bundles, BundleRatings bundleRatings, CardRatings cardRatings, JdbcClient jdbc, UnlockRules unlockRules,
-                   SynergyIndexCache synergy) {
+                   SynergyIndexCache synergy, CatalogVersion catalogVersion) {
+        this.catalogVersion = catalogVersion;
         this.bundles = bundles;
         this.bundleRatings = bundleRatings;
         this.cardRatings = cardRatings;
@@ -475,7 +478,7 @@ public class BundleWorkshop {
 
     /** Catalog card ids by (first) passcode, reloaded after a catalog change. */
     private Map<Long, Long> cardIds() {
-        String version = jdbc.sql("select count(*) || ':' || coalesce(max(updated_at)::text, '') from card").query(String.class).single();
+        String version = catalogVersion.current();
         Ids current = ids;
         if (current != null && current.version().equals(version)) return current.byPasscode();
         Map<Long, Long> map = new HashMap<>();
