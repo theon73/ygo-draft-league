@@ -13,7 +13,9 @@ import com.ygoleague.gauntlet.GauntletService.GauntletSummary;
 import com.ygoleague.gauntlet.GauntletService.GauntletView;
 import com.ygoleague.gauntlet.GauntletService.InvitePreview;
 import com.ygoleague.gauntlet.GauntletService.OfferView;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
@@ -227,11 +229,35 @@ public class GauntletController {
     @GetMapping("/api/gauntlets/{id}/players/{playerId}/deck.ydk")
     public ResponseEntity<String> ydk(@PathVariable String id, @PathVariable String playerId, @AuthenticationPrincipal CurrentUser user) {
         DeckView deck = gauntlets.deck(id, playerId, user);
-        String file = deck.name().replaceAll("[^A-Za-z0-9 _-]", "").trim();
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_PLAIN)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + (file.isEmpty() ? "deck" : file) + " - Gauntlet.ydk\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition(ydkFileName(deck.deckName())))
                 .body(gauntlets.ydk(id, playerId, user));
+    }
+
+    /**
+     * The deck's name as the file name (YGO-100). A chosen name is already valid; the default holds the player's display
+     * name, which may have characters a file name can't, so those are dropped here. UTF-8, so names in any script work.
+     */
+    static String ydkFileName(String deckName) {
+        String file = GauntletService.NOT_IN_FILE_NAMES.matcher(deckName).replaceAll("").strip().replaceFirst("^\\.+", "");
+        return (file.isEmpty() ? "deck" : file) + ".ydk";
+    }
+
+    /** A plain {@code filename} for an ASCII name; with UTF-8 ({@code filename*}, which browsers prefer) otherwise. */
+    static String contentDisposition(String file) {
+        var d = ContentDisposition.attachment();
+        boolean ascii = file.chars().allMatch(c -> c >= 0x20 && c < 0x7f);
+        return (ascii ? d.filename(file) : d.filename(file, StandardCharsets.UTF_8)).build().toString();
+    }
+
+        public record DeckName(String name) {}
+
+    /** Names your own deck (YGO-100), which also names its .ydk file; blank goes back to the default. */
+    @PutMapping("/api/gauntlets/{id}/deck-name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void renameDeck(@PathVariable String id, @RequestBody DeckName body, @AuthenticationPrincipal CurrentUser user) {
+        gauntlets.renameDeck(id, body.name(), user);
     }
 
     @GetMapping("/api/gauntlet-invites/{code}")

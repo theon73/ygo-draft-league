@@ -1146,6 +1146,10 @@ export interface GauntletPlayer {
   you: boolean;
   /** Their public user id, for their profile (YGO-84). */
   userId?: string;
+  /** YGO-100: the deck's name (also its .ydk file's name): the player's own, or "<name> - Gauntlet <deck id>". */
+  deckName: string;
+  /** The player chose deckName (false: it's the default). */
+  deckNameSet: boolean;
 }
 
 export interface GauntletView {
@@ -1232,6 +1236,8 @@ export interface GauntletDeck {
   packageName: string | null;
   /** Extra Deck cards (YGO-52), which came free with bundles; not in the score. */
   extraDeck: { card: CatalogCard; bundle: string; pickNumber: number }[];
+  /** YGO-100: the deck's name, as in GauntletPlayer. */
+  deckName: string;
 }
 
 export interface GauntletInvitePreview {

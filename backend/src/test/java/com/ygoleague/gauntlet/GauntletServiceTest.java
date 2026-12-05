@@ -254,6 +254,44 @@ class GauntletServiceTest {
     }
 
     @Test
+    void everyDeckHasItsOwnDefaultName() {
+        String one = create(alice, SMALL), two = create(alice, SMALL);
+        gauntlets.join(gauntlets.view(one, alice).joinCode(), bob);
+        var a1 = gauntlets.view(one, alice).you();
+        var a2 = gauntlets.view(two, alice).you();
+        assertEquals("Alice - Gauntlet " + a1.playerId(), a1.deckName(), "no name chosen (as for every deck before YGO-100)");
+        assertFalse(a1.deckNameSet());
+        assertNotEquals(a1.deckName(), a2.deckName(), "two Gauntlets, two names");
+        var b1 = gauntlets.view(one, bob).you();
+        assertNotEquals(a1.deckName(), b1.deckName());
+        assertEquals(a1.deckName(), gauntlets.deck(one, a1.playerId(), alice).deckName());
+    }
+
+    @Test
+    void aPlayerNamesTheirOwnDeck() {
+        String id = create(alice, SMALL);
+        gauntlets.join(gauntlets.view(id, alice).joinCode(), bob);
+        String player = gauntlets.view(id, alice).you().playerId();
+        gauntlets.renameDeck(id, "  Frog Stall v2 ", alice);
+        var you = gauntlets.view(id, alice).you();
+        assertEquals("Frog Stall v2", you.deckName());
+        assertTrue(you.deckNameSet());
+        assertEquals("Frog Stall v2", gauntlets.deck(id, player, alice).deckName());
+        assertTrue(gauntlets.view(id, bob).you().deckName().startsWith("Bob - Gauntlet "), "only your own deck");
+
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.renameDeck(id, "a/b", alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.renameDeck(id, "x".repeat(61), alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> gauntlets.renameDeck(id, ".hidden", alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.renameDeck(id, "Mine", carol)), "not a player");
+
+        gauntlets.renameDeck(id, " ", alice);
+        assertEquals("Alice - Gauntlet " + player, gauntlets.view(id, alice).you().deckName(), "blank: back to the default");
+
+        jdbc.update("update gauntlet set archived_at = now()");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> gauntlets.renameDeck(id, "Late", alice)), "a deleted Gauntlet is read-only");
+    }
+
+    @Test
     void settingsStoredBeforeAFieldExistedReadAsDefaults() {
         String id = create(alice, SMALL);
         jdbc.update("update gauntlet set settings = '{}'::jsonb");

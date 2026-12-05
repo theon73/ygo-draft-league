@@ -25,11 +25,12 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 2 | Google production OAuth client | Done (2026-12-04) |
 | 3 | Railway project, Postgres, variables, first boot (`ygo-draft-league-production.up.railway.app`) | Done (2026-12-04) |
 | 4 | `BACKEND_ORIGIN` in `wrangler.jsonc`, `wrangler login`, `npm run deploy` | Done (2026-12-04) |
-| 1b | Cache rule: don't cache 404s on `cards.` | Not started |
+| 1b | Cache rule: don't cache 404s on `cards.` | Done (2026-12-04) |
 | 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
 | 6 | Email routing for `privacy@` | Not started |
-| 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Not started |
-| 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Not started |
+| — | Cloudflare SSL/TLS → Always Use HTTPS | Done (2026-12-04) |
+| 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Done (2026-12-04) |
+| 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Done (2026-12-04; first backup ran) |
 
 **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 

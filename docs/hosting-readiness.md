@@ -6,7 +6,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 
 | # | Item | Before hosting? | Ticket | Status |
 |---|------|-----------------|--------|--------|
-| 1 | [Theo's primary account as a site admin](#1-theos-primary-account-as-a-site-admin) | Yes | (config, no ticket) | Not started |
+| 1 | [Theo's primary account as a site admin](#1-theos-primary-account-as-a-site-admin) | Yes | (config, no ticket) | Done (2026-12-04) |
 | 2 | [Starter and mid-draft bundle cleanup](#2-starter-and-mid-draft-bundle-cleanup) | Yes | YGO-71 | Done |
 | 3 | [Starter fairness and a rating range](#3-starter-fairness-and-a-rating-range) | Yes | YGO-72 | Done |
 | 4 | [Gauntlet presets](#4-gauntlet-presets) | Yes | YGO-73 | Done |
