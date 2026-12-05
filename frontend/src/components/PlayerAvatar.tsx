@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cardImageRetryUrl, cardImageUrl, useCardImages } from "./CardImage";
+import { cardImageRetryUrl, cardImageUrl, FROM_BUCKET, useCardImages } from "./CardImage";
 
 // A player's avatar (YGO-30): a card's artwork, cropped round, or their initials when they haven't
 // chosen one (or the art can't load, or card images are off: text-only mode, YGO-88). Sizes: xs (inline, e.g. the bracket), sm (match tiles,
@@ -15,14 +15,15 @@ export function initials(name: string): string {
 
 export default function PlayerAvatar({ name, passcode, size = "sm" }: { name: string; passcode?: number | null; size?: AvatarSize }) {
   // The image cache answers 503 while it fetches an artwork for the first time, so a failed load
-  // shows initials for a few seconds and tries again (twice). The state belongs to one passcode,
+  // shows initials for a few seconds and tries again (twice). A miss on the bucket (production's first try) goes to the
+  // backend at once instead (YGO-98): it only means the artwork isn't stored yet. The state belongs to one passcode,
   // so choosing another starts fresh.
   const images = useCardImages();
   const [tries, setTries] = useState<{ passcode: number; failed: number; waiting: boolean } | null>(null);
   const t = passcode && tries?.passcode === passcode ? tries : { passcode: passcode ?? 0, failed: 0, waiting: false };
   useEffect(() => {
     if (!t.waiting || t.failed > 2) return;
-    const timer = window.setTimeout(() => setTries({ ...t, waiting: false }), 4000);
+    const timer = window.setTimeout(() => setTries({ ...t, waiting: false }), t.failed === 1 && FROM_BUCKET ? 0 : 4000);
     return () => window.clearTimeout(timer);
   }, [t.passcode, t.failed, t.waiting]); // eslint-disable-line react-hooks/exhaustive-deps
   if (images && passcode && !t.waiting && t.failed <= 2) {

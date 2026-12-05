@@ -3,11 +3,15 @@ package com.ygoleague.league;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
+import com.ygoleague.image.CardImageService;
+import com.ygoleague.image.ImageVariant;
 import com.ygoleague.season.SeasonAccess;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -34,8 +38,11 @@ public class AvatarService {
     private final SeasonAccess seasonAccess;
     private final PublicIds publicIds;
     private final JdbcClient jdbc;
+    private final CardImageService images;
 
-    public AvatarService(LeagueAccess leagueAccess, SeasonAccess seasonAccess, PublicIds publicIds, JdbcClient jdbc) {
+    public AvatarService(LeagueAccess leagueAccess, SeasonAccess seasonAccess, PublicIds publicIds, JdbcClient jdbc,
+                         CardImageService images) {
+        this.images = images;
         this.leagueAccess = leagueAccess;
         this.seasonAccess = seasonAccess;
         this.publicIds = publicIds;
@@ -94,6 +101,27 @@ public class AvatarService {
 
     /** {card id, passcode}, both null to clear; the passcode must be one of the card's artworks. */
     private Long[] art(AvatarRequest body) {
+        Long[] art = checkedArt(body);
+        if (art[1] != null) fetchArtSoon(art[1]);
+        return art;
+    }
+
+    /**
+     * The chosen artwork's crop, fetched straight away once the change is saved (YGO-98), ahead of the background
+     * warm-up: otherwise the first page to show the new avatar waits on the fetch.
+     */
+    private void fetchArtSoon(long passcode) {
+        Runnable fetch = () -> images.fetchSoon(ImageVariant.ART, passcode);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() { fetch.run(); }
+            });
+        } else {
+            fetch.run();
+        }
+    }
+
+    private Long[] checkedArt(AvatarRequest body) {
         if (body == null || body.cardId() == null) return new Long[] {null, null};
         Long passcode = jdbc.sql("""
                         select case when cast(:p as bigint) is null then passcodes[1]

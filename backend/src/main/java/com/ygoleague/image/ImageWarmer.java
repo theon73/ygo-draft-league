@@ -21,7 +21,9 @@ import com.ygoleague.catalog.CatalogSyncedEvent;
  *
  * <p>Every card's first artwork, oldest release first (so the classic formats fill before newer cards), thumbnails
  * before full cards. That's ~14k cards, about 2.6 GB and an hour and a half of fetching the first time; after that
- * only the weekly sync's new cards. Alternate artworks and art crops (avatars) stay on demand.
+ * only the weekly sync's new cards. Art crops go first, but only for the avatars people have chosen (YGO-98): a
+ * handful, and a new one is fetched as soon as it's chosen ({@code AvatarService}). Other alternate artworks and art
+ * crops stay on demand.
  *
  * <p>{@link #warmAll()} compares the catalog against one listing of the store and queues what's missing, so a full
  * store costs a few listing requests. It runs at startup and after each catalog sync when
@@ -73,7 +75,8 @@ public class ImageWarmer {
     public int warmAll() {
         if (!images.enabled()) return 0;
         List<Long> cards = catalog();
-        return images.prefetch(cards, ImageVariant.SMALL) + images.prefetch(cards, ImageVariant.FULL);
+        return images.prefetch(avatars(), ImageVariant.ART) + images.prefetch(cards, ImageVariant.SMALL)
+                + images.prefetch(cards, ImageVariant.FULL);
     }
 
     public Status status() {
@@ -96,6 +99,15 @@ public class ImageWarmer {
             // e.g. the store unreachable: pages still fetch on demand, and the next start or sync tries again.
             log.warn("Image warm-up failed: {}", e.toString());
         }
+    }
+
+    /** Every avatar chosen anywhere: profiles, league defaults and season overrides (YGO-98). */
+    private List<Long> avatars() {
+        return jdbc.sql("""
+                        select avatar_passcode from app_user where avatar_passcode is not null
+                        union select avatar_passcode from league_member where avatar_passcode is not null
+                        union select avatar_passcode from season_player where avatar_passcode is not null""")
+                .query(Long.class).list();
     }
 
     /** Every card's first artwork, oldest TCG release first; cards never released in the TCG last. */

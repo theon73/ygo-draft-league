@@ -131,6 +131,16 @@ public class CardImageService {
         return added;
     }
 
+    /**
+     * Fetches one image now, ahead of the background queue, without waiting for it (YGO-98): an avatar just chosen, so
+     * it's in the store by the time a page shows it. Counts as someone waiting, so the background warm-up gives way.
+     */
+    public void fetchSoon(ImageVariant variant, long passcode) {
+        if (!enabled || passcode <= 0) return;
+        foreground.incrementAndGet();
+        fetchOnce(new ImageKey(variant, passcode)).whenComplete((r, e) -> foreground.decrementAndGet());
+    }
+
     /** Images waiting to be fetched in the background (the admin status). */
     public int backlog() {
         synchronized (backlog) {

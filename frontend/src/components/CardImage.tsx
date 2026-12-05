@@ -11,6 +11,8 @@ import { useSession } from "../auth/session";
 // and serves it.
 const API_BASE = "/api/card-images";
 const BASE = (import.meta.env.VITE_CARD_IMAGE_BASE ?? API_BASE).replace(/\/$/, "");
+/** True when images load from the bucket first (production): a miss there only means "not stored yet". */
+export const FROM_BUCKET = BASE !== API_BASE;
 
 export type CardImageSize = "small" | "full" | "art"; // art: the artwork alone, cropped (avatars)
 
@@ -69,7 +71,7 @@ function CardImageFor({ passcode, size, alt, className }: Props) {
     if (state !== "failed" || attempt >= MAX_RETRIES) return;
     // A miss on the bucket (production's first try) just means nobody has viewed this image yet: go to the
     // backend at once, which fills the bucket. Only the backend's own failures (e.g. YGOPRODeck down) wait.
-    const delay = attempt === 0 && BASE !== API_BASE ? 0 : 5000;
+    const delay = attempt === 0 && FROM_BUCKET ? 0 : 5000;
     const t = window.setTimeout(() => {
       setAttempt((a) => a + 1);
       setState("loading");
