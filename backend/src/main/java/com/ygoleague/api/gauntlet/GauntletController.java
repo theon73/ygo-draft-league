@@ -173,6 +173,15 @@ public class GauntletController {
         return gauntlets.offer(id, user).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
+    /**
+     * The images the next offer will show, whatever you choose (YGO-95): the page loads them while you decide, so the
+     * next offer appears at once. Nothing is picked or saved.
+     */
+    @GetMapping("/api/gauntlets/{id}/offer/upcoming")
+    public GauntletService.Upcoming upcoming(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.upcoming(id, user);
+    }
+
     @PostMapping("/api/gauntlets/{id}/picks")
     public Picked pick(@PathVariable String id, @RequestBody PickRequest body, @AuthenticationPrincipal CurrentUser user) {
         if (body.bundle() != null) return new Picked(gauntlets.pickBundle(id, body.pickNumber(), body.bundle(), user).orElse(null));

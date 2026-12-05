@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,7 +27,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -156,11 +160,14 @@ public class GauntletService {
     private final BundleRatings bundleRatings;
     private final UnlockRules unlockRules;
     private final CustomArchetypes customArchetypes;
+    private final TransactionTemplate rehearsal;
     private final int pastAfterDays;
 
     public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
                            GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules,
-                           CustomArchetypes customArchetypes, @Value("${app.gauntlet.past-after-days:3}") int pastAfterDays) {
+                           CustomArchetypes customArchetypes, PlatformTransactionManager tx,
+                           @Value("${app.gauntlet.past-after-days:3}") int pastAfterDays) {
+        this.rehearsal = new TransactionTemplate(tx);
         this.pastAfterDays = pastAfterDays;
         this.jdbc = jdbc;
         this.json = json;
@@ -477,6 +484,86 @@ public class GauntletService {
             return Optional.empty();
         }
         return Optional.of(currentOffer(g, me));
+    }
+
+    /**
+     * The images the next offer will show, for each choice on the table (YGO-95), so the browser can load them while
+     * the player is still choosing and the next offer appears at once. {@code full}: the cards of every possible next
+     * offer (offers show full cards); {@code small}: thumbnails of the current choices (they join the deck list) and of
+     * any bundle those next offers hold.
+     */
+    public record Upcoming(List<Long> full, List<Long> small) {}
+
+    /**
+     * Rehearses every choice: each in its own transaction that runs the real pick and is then rolled back, so the
+     * answer is exactly the offer the real pick will make (offers follow from the seed and the picks so far,
+     * {@link OfferGenerator}) and nothing is kept. Gives way to the player: if a real pick holds the player's row
+     * lock, it stops and returns what it has. Never part of the pick itself, so it can't slow a pick down by more
+     * than one rehearsal waiting on the lock.
+     */
+    public Upcoming upcoming(String gauntletId, CurrentUser user) {
+        Set<Long> full = new LinkedHashSet<>();
+        Set<Long> small = new LinkedHashSet<>();
+        OfferView shown;
+        try {
+            shown = rehearse(gauntletId, user, () -> offer(gauntletId, user).orElse(null));
+        } catch (CannotRehearse e) {
+            shown = null;
+        }
+        if (shown == null) return new Upcoming(List.of(), List.of());
+        OfferView current = shown;
+        List<java.util.function.Supplier<Optional<OfferView>>> choices = new ArrayList<>();
+        if (current.packages() != null) {
+            for (PackageOption p : current.packages()) choices.add(() -> choosePackage(gauntletId, p.name(), user));
+        } else {
+            for (CatalogCard c : current.cards()) {
+                small.add(c.passcode());
+                choices.add(() -> pick(gauntletId, current.pickNumber(), c.cardId(), user));
+            }
+            if (current.bundle() != null) choices.add(() -> pickBundle(gauntletId, current.pickNumber(), current.bundle().name(), user));
+        }
+        for (var choice : choices) {
+            Optional<OfferView> next;
+            try {
+                next = rehearse(gauntletId, user, choice);
+            } catch (CannotRehearse e) {
+                break;   // the player is picking: stop
+            } catch (RuntimeException e) {
+                continue;   // only a preview: a choice that can't be rehearsed just isn't preloaded
+            }
+            if (next == null || next.isEmpty()) continue;   // the deck would be complete, or the choice was refused
+            OfferView o = next.get();
+            if (o.cards() != null) o.cards().forEach(c -> full.add(c.passcode()));
+            if (o.bundle() != null) o.bundle().cards().forEach(c -> small.add(c.passcode()));
+            if (o.packages() != null) o.packages().forEach(p -> p.cards().forEach(c -> small.add(c.passcode())));
+        }
+        full.removeIf(p -> p <= 0);
+        small.removeIf(p -> p <= 0);
+        return new Upcoming(List.copyOf(full), List.copyOf(small));
+    }
+
+    private static final class CannotRehearse extends RuntimeException {
+        CannotRehearse() { super(null, null, false, false); }
+    }
+
+    /** Runs {@code step} in a transaction that is always rolled back; null if the step refused (e.g. the offer moved on). */
+    private <T> T rehearse(String gauntletId, CurrentUser user, java.util.function.Supplier<T> step) {
+        return rehearsal.execute(status -> {
+            status.setRollbackOnly();
+            Row g = require(gauntletId, user);
+            Player me = player(g.id, user.userId());
+            try {
+                // The real pick's lock, but without waiting: a player picking now goes first.
+                jdbc.sql("select id from gauntlet_player where id = :p for update nowait").param("p", me.id).query(Long.class).single();
+            } catch (DataAccessException busy) {
+                throw new CannotRehearse();
+            }
+            try {
+                return step.get();
+            } catch (ResponseStatusException refused) {
+                return null;
+            }
+        });
     }
 
     /**

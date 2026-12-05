@@ -1,5 +1,6 @@
 package com.ygoleague.gauntlet;
 
+import com.ygoleague.catalog.CatalogVersion;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -303,10 +304,12 @@ public class GauntletBundles {
     private volatile List<Definition> merged;
     private volatile long changes;
     private volatile Built built;
+    private final CatalogVersion catalogVersion;
 
-    GauntletBundles(JdbcClient jdbc, ObjectMapper json, PlatformTransactionManager tx,
+    GauntletBundles(JdbcClient jdbc, ObjectMapper json, PlatformTransactionManager tx, CatalogVersion catalogVersion,
                     @Value("${app.gauntlet.bundles:classpath*:gauntlet/bundles/*.yaml}") String location) throws IOException {
         this.jdbc = jdbc;
+        this.catalogVersion = catalogVersion;
         this.json = json;
         this.cleanup = CardRatings.cleanupTransaction(tx);
         Map<String, BundleFile> all = new LinkedHashMap<>();
@@ -826,7 +829,7 @@ public class GauntletBundles {
     }
 
     private Built build() {
-        String version = jdbc.sql("select count(*) || ':' || coalesce(max(updated_at)::text, '') from card").query(String.class).single()
+        String version = catalogVersion.current()
                 + ":" + changes;
         Built b = built;
         if (b != null && b.version().equals(version)) return b;

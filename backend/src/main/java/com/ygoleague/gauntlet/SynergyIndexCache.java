@@ -1,5 +1,6 @@
 package com.ygoleague.gauntlet;
 
+import com.ygoleague.catalog.CatalogVersion;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -15,15 +16,17 @@ class SynergyIndexCache {
 
     private final JdbcClient jdbc;
     private final CustomArchetypes custom;
+    private final CatalogVersion catalogVersion;
     private volatile Built built;
 
-    SynergyIndexCache(JdbcClient jdbc, CustomArchetypes custom) {
+    SynergyIndexCache(JdbcClient jdbc, CustomArchetypes custom, CatalogVersion catalogVersion) {
+        this.catalogVersion = catalogVersion;
         this.jdbc = jdbc;
         this.custom = custom;
     }
 
     SynergyIndex get() {
-        String version = jdbc.sql("select count(*) || ':' || coalesce(max(updated_at)::text, '') from card").query(String.class).single();
+        String version = catalogVersion.current();
         Built b = built;
         if (b != null && b.version().equals(version)) return b.index();
         synchronized (this) {
