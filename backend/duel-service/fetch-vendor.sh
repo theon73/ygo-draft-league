@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"; mkdir -p vendor; cd vendor
 pin() {   # repo, commit
   local dir; dir="$(basename "$1")"
-  [ -d "$dir/.git" ] || git clone -q --filter=blob:none --no-checkout "https://github.com/$1.git" "$dir"
+  [ -d "$dir/.git" ] || git clone -q --filter=blob:none "https://github.com/$1.git" "$dir"
   [ "$(git -C "$dir" rev-parse -q --verify HEAD || true)" = "$2" ] && return   # already there: no network
   git -C "$dir" fetch -q --depth 1 origin "$2" && git -C "$dir" checkout -q "$2"
 }
