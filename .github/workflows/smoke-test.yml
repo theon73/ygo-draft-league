@@ -1,0 +1,30 @@
+# The production smoke test (YGO-101, scripts/smoke-test.sh) on a schedule, so an outage or a broken setting shows
+# up as a failed run (and GitHub's email for failed workflows) even when nobody is merging. Also runnable by hand:
+# GitHub → Actions → Smoke test → Run workflow, optionally with a commit to wait for (e.g. a merge to main).
+name: Smoke test
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'   # every 6 hours, off the hour (GitHub's scheduler is busiest at :00)
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Wait until the backend runs this commit (or a later one) first; empty = check as it is'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Smoke test production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # --commit compares commits on main
+      - run: scripts/smoke-test.sh ${COMMIT:+--commit "$COMMIT" --wait 1200}
+        env:
+          COMMIT: ${{ inputs.commit }}

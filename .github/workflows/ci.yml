@@ -109,3 +109,20 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  smoke-test:
+    # The live site after the frontend deploy (YGO-101, scripts/smoke-test.sh). It doesn't wait for the backend's
+    # deploy of this commit: Railway's Wait for CI holds that deploy until this run finishes, so waiting here would
+    # never end. The backend's new version is checked by Railway's health check, and by the scheduled run
+    # (smoke-test.yml), or by hand with `scripts/smoke-test.sh --commit <sha>`.
+    # A failure here shows on this job but never fails the run: a failed run makes Railway skip the backend deploy,
+    # and when production is broken, that deploy may be the fix. The scheduled run is the one that alerts.
+    name: Smoke test production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [deploy-frontend]
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/smoke-test.sh
