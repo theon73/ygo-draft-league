@@ -17,7 +17,7 @@ Theo's list (2026-12-03) of what to finish before the site is hosted for other p
 | 7d | [Rating history](#7d-rating-history-ygo-79) | Yes | YGO-79 | Done |
 | 8 | [Friends, invites and notifications](#8-friends-invites-and-notifications) | Yes | YGO-81 to 82 | Done (YGO-81, 82); email later |
 | 9 | [Redrafts](#9-redrafts-after-hosting) | No, tracking only | later | Not started |
-| 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | Yes (Theo, 2026-12-03) | later | Not started |
+| 10 | [Play Gauntlet without an account](#10-play-gauntlet-without-an-account) | No (Theo, 2026-12-05) | | Dropped |
 | 11 | [Your Gauntlets: tabs, and keeping deleted drafts](#11-your-gauntlets-tabs-and-keeping-deleted-drafts) | Yes | YGO-80 | Done |
 | 12 | [A profile page for players](#12-a-profile-page-for-players) | Yes | YGO-83 to 84 | Done (YGO-83, 84) |
 
@@ -183,15 +183,9 @@ Agreed earlier (gauntlet-design.md, open question 10), not needed before hosting
 
 ## 10. Play Gauntlet without an account
 
-Theo (2026-12-03): someone should be able to try Gauntlet mode as an anonymous player, without signing in. Noted for before launch; not started.
-
-**Today:** every API call except the invite preview needs a Google sign-in (`SecurityConfig`), and a Gauntlet's owner and players are `app_user` rows, so nothing works signed out.
-
-**To work out when it starts:**
-- [ ] A guest session: a server-made `app_user` marked as a guest (no identity), kept in a cookie, so Gauntlets, players and picks need no new shape.
-- [ ] What a guest can do: start and play their own Gauntlets, and join one by invite link. Likely not leagues, saved presets or rating pages.
-- [ ] Signing in later keeps the guest's Gauntlets (merge the guest user into the real one).
-- [ ] Limits and cleanup: how long guest data lives, and rate limits on creating Gauntlets, since guests are free to make.
+**Dropped** (Theo, 2026-12-05): not wanted; signing in with Google stays required for everything but the invite preview.
+Raised 2026-12-03 as a way to try Gauntlet mode signed out (a server-made guest `app_user` in a cookie, merged into the
+real account on sign-in); see this file's history if it ever comes back.
 
 ## 11. Your Gauntlets: tabs, and keeping deleted drafts
 

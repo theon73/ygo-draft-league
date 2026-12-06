@@ -34,7 +34,7 @@ The dev profile also seeds demo leagues named `[Demo] …` (owned by alice), one
    ```
 4. Restart the backend and use **Sign in with Google**. To make yourself a site admin, copy the identity shown when hovering your name (`google:<number>`) into `backend/.env` as `APP_ADMINS=google:<number>` and restart.
 
-Backend tests: `cd backend && ./gradlew test` (needs Docker running for Testcontainers). Prereqs: JDK 21, Docker, Node 22 LTS (Vite 7 needs 20.19+ or 22.12+). The Gradle wrapper downloads Gradle itself, so no separate install is needed.
+Backend tests: `cd backend && ./gradlew test` (needs Docker running for Testcontainers). Prereqs: JDK 25 (Gradle downloads it if missing), Docker, Node 22 LTS (Vite 7 needs 20.19+ or 22.12+). The Gradle wrapper downloads Gradle itself, so no separate install is needed.
 
 ## Production
 
