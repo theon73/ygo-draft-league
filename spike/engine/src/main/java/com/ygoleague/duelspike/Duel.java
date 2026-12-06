@@ -1,0 +1,250 @@
+package com.ygoleague.duelspike;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+
+/**
+ * One duel in the core: created from a seed and two decks, then stepped with {@link #process()} and answered with
+ * {@link #respond(byte[])}. Not thread-safe; the core calls back into this object on the calling thread.
+ */
+final class Duel implements AutoCloseable {
+
+    /** A message from the core: its type ({@code MSG_*}) and its body, little-endian. */
+    record Message(int type, ByteBuffer body) {}
+
+    private final Ocg ocg;
+    private final CardDb db;
+    private final Scripts scripts;
+    private final Arena arena = Arena.ofConfined();
+    private final MemorySegment handle;
+
+    final Set<Integer> missingData = new LinkedHashSet<>();
+    final Set<String> missingScripts = new LinkedHashSet<>();
+    final List<String> errors = new ArrayList<>();
+
+    Duel(Ocg ocg, CardDb db, Scripts scripts, long seed, long flags, int lp, List<Integer> deck0, List<Integer> extra0,
+         List<Integer> deck1, List<Integer> extra1) {
+        this.ocg = ocg;
+        this.db = db;
+        this.scripts = scripts;
+        try {
+            var lookup = MethodHandles.lookup();
+            MemorySegment cardReader = Ocg.LINKER.upcallStub(lookup.findVirtual(Duel.class, "readCard",
+                    MethodType.methodType(void.class, MemorySegment.class, int.class, MemorySegment.class)).bindTo(this), Ocg.DATA_READER, arena);
+            MemorySegment cardReaderDone = Ocg.LINKER.upcallStub(lookup.findStatic(Duel.class, "readCardDone",
+                    MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class)), Ocg.DATA_READER_DONE, arena);
+            MemorySegment scriptReader = Ocg.LINKER.upcallStub(lookup.findVirtual(Duel.class, "readScript",
+                    MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class)).bindTo(this), Ocg.SCRIPT_READER, arena);
+            MemorySegment logHandler = Ocg.LINKER.upcallStub(lookup.findVirtual(Duel.class, "log",
+                    MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class, int.class)).bindTo(this), Ocg.LOG_HANDLER, arena);
+
+            MemorySegment opts = arena.allocate(Ocg.DUEL_OPTIONS);
+            // The core's RNG wants 256 bits of seed; spread one long with SplitMix64 so neighbouring seeds differ.
+            long s = seed;
+            for (int i = 0; i < 4; i++) {
+                s += 0x9E3779B97F4A7C15L;
+                long z = s;
+                z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+                z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+                opts.set(JAVA_LONG, 8L * i, z ^ (z >>> 31));
+            }
+            opts.set(JAVA_LONG, off("flags"), flags);
+            for (String team : new String[]{"team1", "team2"}) {
+                long base = off(team);
+                opts.set(JAVA_INT, base, lp);
+                opts.set(JAVA_INT, base + 4, 5);
+                opts.set(JAVA_INT, base + 8, 1);
+            }
+            opts.set(ADDRESS, off("cardReader"), cardReader);
+            opts.set(ADDRESS, off("scriptReader"), scriptReader);
+            opts.set(ADDRESS, off("logHandler"), logHandler);
+            opts.set(ADDRESS, off("cardReaderDone"), cardReaderDone);
+            opts.set(JAVA_BYTE, off("enableUnsafeLibraries"), (byte) 0);
+
+            MemorySegment out = arena.allocate(ADDRESS);
+            int status = (int) ocg.createDuel.invokeExact(out, opts);
+            if (status != 0) throw new IllegalStateException("OCG_CreateDuel failed with status " + status);
+            handle = out.get(ADDRESS, 0);
+
+            for (String global : List.of("constant.lua", "utility.lua")) {
+                if (readScript(MemorySegment.NULL, handle, arena.allocateFrom(global)) == 0)
+                    throw new IllegalStateException("could not load " + global);
+            }
+            var rng = new java.util.Random(seed);   // the host shuffles the starting deck; the core doesn't
+            addCards(0, shuffled(deck0, rng), Ocg.LOCATION_DECK);
+            addCards(0, extra0, Ocg.LOCATION_EXTRA);
+            addCards(1, shuffled(deck1, rng), Ocg.LOCATION_DECK);
+            addCards(1, extra1, Ocg.LOCATION_EXTRA);
+        } catch (RuntimeException e) {
+            arena.close();
+            throw e;
+        } catch (Throwable t) {
+            arena.close();
+            throw new IllegalStateException(t);
+        }
+    }
+
+    private static List<Integer> shuffled(List<Integer> deck, java.util.Random rng) {
+        List<Integer> copy = new ArrayList<>(deck);
+        java.util.Collections.shuffle(copy, rng);
+        return copy;
+    }
+
+    private static long off(String name) {
+        return Ocg.DUEL_OPTIONS.byteOffset(java.lang.foreign.MemoryLayout.PathElement.groupElement(name));
+    }
+
+    private void addCards(int team, List<Integer> codes, int location) throws Throwable {
+        MemorySegment info = arena.allocate(Ocg.NEW_CARD_INFO);
+        for (int code : codes) {
+            info.fill((byte) 0);
+            info.set(JAVA_BYTE, 0, (byte) team);
+            info.set(JAVA_BYTE, 1, (byte) 0);   // duelist: the tag partner's index; 0 is the team's only duelist
+            info.set(JAVA_INT, 4, code);
+            info.set(JAVA_BYTE, 8, (byte) team);
+            info.set(JAVA_INT, 12, location);
+            info.set(JAVA_INT, 16, 0);
+            info.set(JAVA_INT, 20, Ocg.POS_FACEDOWN_DEFENSE);
+            ocg.duelNewCard.invokeExact(handle, info);
+        }
+    }
+
+    void start() {
+        try {
+            ocg.startDuel.invokeExact(handle);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    int process() {
+        try {
+            return (int) ocg.duelProcess.invokeExact(handle);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** Messages since the last call to {@link #process()}, copied out of the core's buffer. */
+    List<Message> messages() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment len = a.allocate(JAVA_INT);
+            MemorySegment buf = (MemorySegment) ocg.duelGetMessage.invokeExact(handle, len);
+            int n = len.get(JAVA_INT, 0);
+            ByteBuffer all = ByteBuffer.wrap(buf.reinterpret(n).toArray(JAVA_BYTE)).order(ByteOrder.LITTLE_ENDIAN);
+            List<Message> out = new ArrayList<>();
+            while (all.remaining() >= 4) {
+                int size = all.getInt();
+                ByteBuffer m = all.slice(all.position(), size).order(ByteOrder.LITTLE_ENDIAN);
+                all.position(all.position() + size);
+                int type = Byte.toUnsignedInt(m.get());
+                out.add(new Message(type, m.slice().order(ByteOrder.LITTLE_ENDIAN)));
+            }
+            return out;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    void respond(byte[] answer) {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment buf = a.allocate(Math.max(answer.length, 1));
+            MemorySegment.copy(answer, 0, buf, JAVA_BYTE, 0, answer.length);
+            ocg.duelSetResponse.invokeExact(handle, buf, answer.length);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    // ---- callbacks from the core. They must never throw: an exception in an upcall kills the JVM.
+
+    @SuppressWarnings("unused")
+    private void readCard(MemorySegment payload, int code, MemorySegment data) {
+        try {
+            data = data.reinterpret(Ocg.CARD_DATA.byteSize());
+            CardDb.Card c = db.get(code);
+            if (c == null) {
+                missingData.add(code);
+                return;   // the core keeps the zeroed struct: a card with no type, which can't do anything
+            }
+            MemorySegment setcodes = arena.allocate(JAVA_SHORT, c.setcodes().length + 1);
+            for (int i = 0; i < c.setcodes().length; i++) setcodes.setAtIndex(JAVA_SHORT, i, (short) c.setcodes()[i]);
+            data.set(JAVA_INT, 0, c.code());
+            data.set(JAVA_INT, 4, c.alias());
+            data.set(ADDRESS, 8, setcodes);
+            data.set(JAVA_INT, 16, c.type());
+            data.set(JAVA_INT, 20, c.level());
+            data.set(JAVA_INT, 24, c.attribute());
+            data.set(JAVA_LONG, 32, c.race());
+            data.set(JAVA_INT, 40, c.attack());
+            data.set(JAVA_INT, 44, c.defense());
+            data.set(JAVA_INT, 48, c.lscale());
+            data.set(JAVA_INT, 52, c.rscale());
+            data.set(JAVA_INT, 56, c.linkMarker());
+        } catch (Throwable t) {
+            errors.add("readCard " + code + ": " + t);
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private static void readCardDone(MemorySegment payload, MemorySegment data) {
+        // setcodes live in the duel's arena and are freed with it; nothing to do per card
+    }
+
+    @SuppressWarnings("unused")
+    private int readScript(MemorySegment payload, MemorySegment duel, MemorySegment namePtr) {
+        try {
+            String name = namePtr.reinterpret(Integer.MAX_VALUE).getString(0);
+            Optional<byte[]> script = scripts.read(name);
+            if (script.isEmpty()) {
+                missingScripts.add(name);
+                return 0;
+            }
+            byte[] bytes = script.get();
+            try (Arena a = Arena.ofConfined()) {
+                MemorySegment buf = a.allocate(bytes.length);
+                MemorySegment.copy(bytes, 0, buf, JAVA_BYTE, 0, bytes.length);
+                return (int) ocg.loadScript.invokeExact(duel, buf, bytes.length, a.allocateFrom(name));
+            }
+        } catch (Throwable t) {
+            errors.add("readScript: " + t);
+            return 0;
+        }
+    }
+
+    @SuppressWarnings("unused")
+    private void log(MemorySegment payload, MemorySegment text, int type) {
+        try {
+            String s = text.reinterpret(Integer.MAX_VALUE).getString(0);
+            if (type == 0 || type == 3) errors.add(s);   // OCG_LOG_TYPE_ERROR, OCG_LOG_TYPE_UNDEFINED
+        } catch (Throwable t) {
+            errors.add("log: " + t);
+        }
+    }
+
+    @Override
+    public void close() {
+        try {
+            ocg.destroyDuel.invokeExact(handle);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            arena.close();
+        }
+    }
+}

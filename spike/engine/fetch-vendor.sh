@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Fetches the engine, card scripts and card database at the commits the spike was run with (2026-12-06) into vendor/.
+# Not vendored in git: BabelCDB has no licence file (see docs/duel-sim-plan.md, "Engine spike results").
+set -euo pipefail
+cd "$(dirname "$0")"; mkdir -p vendor; cd vendor
+pin() {   # repo, commit
+  local dir; dir="$(basename "$1")"
+  [ -d "$dir/.git" ] || git clone -q --filter=blob:none "https://github.com/$1.git" "$dir"
+  git -C "$dir" fetch -q --depth 1 origin "$2" && git -C "$dir" checkout -q "$2"
+}
+pin edo9300/ygopro-core e7f3e9b461c09c1aca63a291883bb33ac21d6f58   # core API 11.0
+git -C ygopro-core submodule update -q --init --depth 1             # Lua 5.4 (lua/src)
+pin ProjectIgnis/CardScripts 8071a13edfefa20069e61a01154a6e63e73c574f
+pin ProjectIgnis/BabelCDB 3db6346d0e56aca4b3b9e123b625710e7423357d
+echo "vendor/ ready"

@@ -2,7 +2,7 @@
 
 The plan for playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Scheduled since 2026-12-05: see [Tickets](#tickets). PLANNING.md's non-goals link here (PvP stays on Dueling Nexus).
 
-Status (2026-12-05): planned, tickets cut through the first practice duel. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
+Status (2026-12-06): engine spike done (YGO-105): the EDOPro core runs from Java 25 through FFM, see [Engine spike results](#engine-spike-results-ygo-105). Tickets cut through the first practice duel. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
 
 ## Contents
 
@@ -18,8 +18,9 @@ Status (2026-12-05): planned, tickets cut through the first practice duel. Appro
 10. [Risks](#risks)
 11. [Staging](#staging)
 12. [Tickets](#tickets)
-13. [Open questions](#open-questions)
-13. [Sources](#sources)
+13. [Engine spike results (YGO-105)](#engine-spike-results-ygo-105)
+14. [Open questions](#open-questions)
+15. [Sources](#sources)
 
 ## Why
 
@@ -186,7 +187,7 @@ The rule is: reuse the engine, the card scripts and (as a start) a bot's ideas; 
 
 | Piece | What it is | Licence | Use to us |
 |---|---|---|---|
-| **EDOPro core** (`edo9300/ygopro-core`, "ocgcore") | The rules engine: C++ with a Lua 5.3 interpreter. A deterministic state machine: create a duel (seed, rule flags, LP, starting cards), then loop "process → read messages → send the player's answer". | AGPL-3.0+ | The core of everything. Not rebuilt. |
+| **EDOPro core** (`edo9300/ygopro-core`, "ocgcore") | The rules engine: C++ with a Lua 5.4 interpreter. A deterministic state machine: create a duel (seed, rule flags, LP, starting cards), then loop "process → read messages → send the player's answer". | AGPL-3.0+ | The core of everything. Not rebuilt. |
 | **CardScripts** (ProjectIgnis) | One Lua script per card, plus shared helpers. Maintained against current rulings. | AGPL-3.0 | Card effects for free. Our effects library is written the same way. |
 | **ocgcore-wasm** (`@n1xx1/ocgcore-wasm`, npm and JSR) | The EDOPro core compiled to WebAssembly with TypeScript types. Runs in browsers, Node and Deno. The async variant needs JSPI (JS Promise Integration). | To check | Not our main path now (it needs a JavaScript runtime). Useful as a reference for building the core to WASM, if we take the WASM-in-the-JVM fallback. |
 | **koishipro-core.js** | A TypeScript WASM wrapper around the *YGOPro* core (the MyCard line), with replay playback and loaders. | To check | An alternative, but the YGOPro and EDOPro lines aren't compatible (scripts differ). Prefer the EDOPro line. |
@@ -301,20 +302,49 @@ Theo's call. A second Railway service is needed from YGO-110.
 
 | Ticket | Milestone | What | Ends in | Status |
 |---|---|---|---|---|
-| YGO-104 | prerequisite | Java 21 → 25 (Gradle toolchain, Dockerfile, CI). FFM needs 22+. | The league app on 25, deployed, nothing else changed | In progress |
-| YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM (`jextract`), load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | |
-| YGO-106 | 1 | Split the Gradle build: league app, `duel-service`, a small shared module (name and folder settled in the spike) | Two apps, one build, CI green | |
+| YGO-104 | prerequisite | Java 21 → 25 (Gradle toolchain, Dockerfile, CI). FFM needs 22+. | The league app on 25, deployed, nothing else changed | Done (PR #97) |
+| YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM, load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | Done: yes, see [results](#engine-spike-results-ygo-105) |
+| YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | |
 | YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | |
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
 | YGO-111+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
 
+## Engine spike results (YGO-105)
+
+Run 2026-12-06. Code in `spike/engine/` (its README says how to rerun it). **Verdict: yes.** The native core through FFM
+works on macOS arm64 and Linux x64, so the WASM fallback (Chicory) isn't needed.
+
+| Question | Answer |
+|---|---|
+| Native build | `spike/engine/build-core.sh`: the compiler alone, no premake or meson. 2.2 MB shared library, about 10 s on a Mac, 47 s for Linux x64 under emulation (g++ 15). No warnings. |
+| Binding | Hand-written FFM (`Ocg.java`, about 100 lines): the C API is 13 functions and 6 structs, so `jextract` would add a build tool for nothing. Upcalls (card data, scripts, log) work, including calling back into the core from inside a callback. |
+| Playing duels | 1,000 random duels between three finished Gauntlet decks (one with a Fusion Extra Deck): all ended (63% LP, 36% deck-out, 0.6% draws). **0 answers rejected** by the core. 49 turns and about 900 answers on average. |
+| Speed | 26 ms per random duel on the Mac, 36 ms on emulated Linux. The engine's CPU cost is negligible next to a human's think time. |
+| Determinism | The same seed and answers give the **byte-identical message stream**: 20 of 20 seeds replayed, and one digest over 200 duels is identical on macOS arm64 (clang) and Linux x64 (g++). Resume by replay works across machines and deploys. The host shuffles the starting deck (the core doesn't), from the duel's seed. |
+| Prompt types | All 21 decoded and answered legally by bot level 0. 20 came up in play; the core's own rock-paper-scissors never did. |
+| Card coverage, TCG pool to 2008-03-01 (2,715 cards from our catalog) | 2,707 have data in `cards.cdb` and a script (or are Normal Monsters), and every one loads with no Lua error. 2,000 duels with random 40-card decks from the whole pool used all 2,707 with no rejected answers. |
+| The 8 without data | World Championship 2004/2007 prize cards (Ulevo, Meteo the Matchless, Chimaera, the Master of Beasts, …). They're in `cards-unofficial.cdb` with scripts in `unofficial/`; Get Your Game On! is there as 511000561, not our 111000561. YGO-107's coverage check needs a decision for them (load `cards-unofficial.cdb` too, or treat prize cards as out of pool). |
+| Script bugs | One in 2,000 random duels: Rivalry of Warlords (90846359) logs a Lua error in a corner case. The core logs it and the duel continues; errors don't crash it. Worth reporting upstream. |
+| Licences | Core: AGPL-3.0-or-later. CardScripts: AGPL-3.0. **BabelCDB: no licence file**, so we fetch it at a pinned commit instead of committing it (`spike/engine/fetch-vendor.sh`); same for the other two for now, to keep the repo small (CardScripts is 115 MB). |
+
+Learned on the way:
+
+- The core's message buffer is a list of `[u32 length][u8 type][body]`; prompt layouts and answer formats are in its `playerop.cpp`, and the answer checks there are what our session layer (YGO-110) must mirror.
+- `OCG_NewCardInfo.duelist` is the tag partner's index, so it's 0 for both players. Getting it wrong silently gave player 1 an empty deck.
+- Cards can be put straight onto the field at setup (`OCG_DuelNewCard` with a zone and position), which is what the DuelSpec's `startingBoard` needs.
+- The core has rule presets beside Master Rule 5, including `DUEL_MODE_GOAT` (the 2005 GOAT format's rulings). The spike used MR5 (modern rules, as decided).
+- An exception thrown in an upcall kills the JVM, so every callback catches everything. A native crash still ends the process (the reason for a separate duel service, unchanged).
+- Not measured: memory per open duel. Measure it in YGO-108, before deciding how many idle duels stay in memory.
+
+**Layout for YGO-106** (decided here): the league app stays the root project in `backend/` (Railway, the Dockerfile and CI keep their paths), with two subprojects included from `backend/settings.gradle`: `backend/duel-service` (the Spring Boot duel service, with the engine binding) and `backend/duel-api` (DuelSpec, result types, shared by both apps).
+
 ## Open questions
 
 - Which mode first, and its rules (later, after the foundation).
-- BabelCDB's licence, before vendoring `cards.cdb`.
-- Layout: the duel service as a subproject of the existing Gradle build in this repo (my suggestion: one repo, one licence, one CI). Name and folder to settle in the spike.
+- BabelCDB has no licence file (checked 2026-12-06): fetch it at a pinned commit, don't commit it. Asking ProjectIgnis is optional.
+- The 8 World Championship prize cards in the 2008 pool: load `cards-unofficial.cdb`, or keep prize cards out of pools (YGO-107).
 
 ## Sources
 
