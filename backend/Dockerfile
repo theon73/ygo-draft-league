@@ -2,7 +2,7 @@
 # Runs with the prod profile; application-prod.yml lists the environment variables it needs.
 
 # --- Build: compile the Spring Boot jar with the Gradle wrapper. ---
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 # The wrapper and build scripts first, so the downloaded dependencies stay cached until build.gradle changes.
 COPY gradlew settings.gradle build.gradle ./
@@ -16,7 +16,7 @@ RUN ./gradlew --no-daemon bootJar -x test
 RUN java -Djarmode=tools -jar build/libs/app.jar extract --destination /out
 
 # --- Run: a JRE only, no compiler or build tools. ---
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /out/lib lib

@@ -1,8 +1,8 @@
-# Single-player duel sim: prospective plan
+# Single-player duel sim: plan
 
-A brainstorming doc for a possible development path: playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Nothing here is scheduled. PLANNING.md still lists duels as a non-goal; if we go ahead, update that decision there and link this doc.
+The plan for playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Scheduled since 2026-12-05: see [Tickets](#tickets). PLANNING.md's non-goals link here (PvP stays on Dueling Nexus).
 
-Status (2026-12-05): exploring. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
+Status (2026-12-05): planned, tickets cut through the first practice duel. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
 
 ## Contents
 
@@ -17,7 +17,8 @@ Status (2026-12-05): exploring. Approach agreed with Theo: design the **shared c
 9. [What it will take](#what-it-will-take)
 10. [Risks](#risks)
 11. [Staging](#staging)
-12. [Open questions](#open-questions)
+12. [Tickets](#tickets)
+13. [Open questions](#open-questions)
 13. [Sources](#sources)
 
 ## Why
@@ -288,6 +289,26 @@ Each milestone ends in something usable.
 4. **Run layer**, proved with a tiny test mode (a ladder of three fixed duelists, a card reward after each win). *Usable:* the foundation is ready for a real mode.
 5. **Meta layer** when the first real mode wants rewards.
 6. **Pick and design the first real mode** with Theo.
+
+## Tickets
+
+Agreed with Theo, 2026-12-05: milestones 1–3 cut into tickets. Milestones 4–6 get theirs once practice duels work.
+Update the Status column as tickets land; numbers after YGO-104 are provisional (whatever is next when each starts).
+
+**Before code:** check the licences of BabelCDB (`cards.cdb`) and CardScripts in the spike's first hour; if either
+can't be vendored, fetch a pinned version at build time instead. Milestone 0 (desktop EDOPro prototype) is optional,
+Theo's call. A second Railway service is needed from YGO-110.
+
+| Ticket | Milestone | What | Ends in | Status |
+|---|---|---|---|---|
+| YGO-104 | prerequisite | Java 21 → 25 (Gradle toolchain, Dockerfile, CI). FFM needs 22+. | The league app on 25, deployed, nothing else changed | In progress |
+| YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM (`jextract`), load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | |
+| YGO-106 | 1 | Split the Gradle build: league app, `duel-service`, a small shared module (name and folder settled in the spike) | Two apps, one build, CI green | |
+| YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | |
+| YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | |
+| YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
+| YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
+| YGO-111+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
 
 ## Open questions
 

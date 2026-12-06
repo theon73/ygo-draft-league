@@ -7,4 +7,9 @@ pluginManagement {
     }
 }
 
+// Downloads the toolchain's JDK (build.gradle) into ~/.gradle/jdks when the machine doesn't have it (YGO-104).
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'ygo-league-backend'
