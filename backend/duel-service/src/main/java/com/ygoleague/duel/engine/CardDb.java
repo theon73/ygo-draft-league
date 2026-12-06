@@ -10,7 +10,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** EDOPro's card database ({@code cards.cdb}, SQLite), read once into memory. */
+/**
+ * EDOPro's card databases (BabelCDB, SQLite), read once into memory. When files share a code, the first one wins.
+ */
 final class CardDb {
 
     static final int TYPE_MONSTER = 0x1, TYPE_SPELL = 0x2, TYPE_TRAP = 0x4, TYPE_FUSION = 0x40, TYPE_RITUAL = 0x80,
@@ -23,6 +25,14 @@ final class CardDb {
         boolean isExtra() {
             return (type & TYPE_MONSTER) != 0 && (type & EXTRA_TYPES) != 0;
         }
+    }
+
+    /**
+     * The databases duels load, in order: the official cards, then the unofficial ones for the World Championship
+     * prize cards our TCG pools include (Ulevo, Meteo the Matchless, …; Theo's call, YGO-107). The two share no code.
+     */
+    static List<Path> standard(Path babelCdb) {
+        return List.of(babelCdb.resolve("cards.cdb"), babelCdb.resolve("cards-unofficial.cdb"));
     }
 
     private final Map<Integer, Card> cards = new HashMap<>();
@@ -47,7 +57,7 @@ final class CardDb {
                     long level = rs.getLong(7);
                     boolean link = (type & TYPE_LINK) != 0;
                     int def = rs.getInt(6);
-                    cards.put(rs.getInt(1), new Card(rs.getInt(1), rs.getInt(2), java.util.Arrays.copyOf(setcodes, n), type,
+                    cards.putIfAbsent(rs.getInt(1), new Card(rs.getInt(1), rs.getInt(2), java.util.Arrays.copyOf(setcodes, n), type,
                             (int) (level & 0xff), rs.getInt(9), rs.getLong(8), rs.getInt(5), link ? 0 : def,
                             (int) ((level >> 24) & 0xff), (int) ((level >> 16) & 0xff), link ? def : 0, rs.getString(10)));
                 }

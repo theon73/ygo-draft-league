@@ -15,12 +15,13 @@ import java.util.TreeMap;
  * checks that a seed replays the same duel, and reports engine coverage of a card pool.
  * <p>
  * Usage: {@code ./gradlew :duel-service:engineSpike --args="[duels] [pool.tsv] [pool duels]"} (defaults: 200,
- * src/spike/decks/pool-tcg-2008-03-01.tsv, 500).
+ * pools/tcg-2008-03-01.tsv, 500).
  */
 public final class Spike {
 
     static final int MSG_RETRY = 1, MSG_WIN = 5, MSG_NEW_TURN = 40;
     static final int TURN_LIMIT = 200;
+    static final Passcodes PASSCODES = Passcodes.load();
     /** How often each prompt type came up across all duels, to show which answer paths were exercised. */
     static final Map<Integer, Integer> PROMPTS = new TreeMap<>();
 
@@ -29,14 +30,14 @@ public final class Spike {
 
     public static void main(String[] args) throws Exception {
         int duels = args.length > 0 ? Integer.parseInt(args[0]) : 200;
-        Path poolFile = Path.of(args.length > 1 ? args[1] : "src/spike/decks/pool-tcg-2008-03-01.tsv");
+        Path poolFile = Path.of(args.length > 1 ? args[1] : "pools/tcg-2008-03-01.tsv");
         boolean mac = System.getProperty("os.name").toLowerCase().contains("mac");
         Path lib = Path.of(System.getProperty("ocg.lib", "build/native/" + (mac ? "libocgcore.dylib" : "libocgcore.so"))).toAbsolutePath();
 
         long t0 = System.nanoTime();
         Ocg ocg = new Ocg(lib);
         int[] v = ocg.version();
-        CardDb db = new CardDb(List.of(Path.of("vendor/BabelCDB/cards.cdb")));
+        CardDb db = new CardDb(CardDb.standard(Path.of("vendor/BabelCDB")));
         Scripts scripts = new Scripts(Path.of("vendor/CardScripts"));
         System.out.printf("core API %d.%d, %d cards in cards.cdb, loaded in %d ms%n", v[0], v[1], db.all().size(),
                 (System.nanoTime() - t0) / 1_000_000);
@@ -61,7 +62,8 @@ public final class Spike {
         List<Integer> main = new ArrayList<>(), extra = new ArrayList<>();
         for (String l : Files.readAllLines(poolFile)) {
             if (l.isBlank()) continue;
-            CardDb.Card c = db.get(Integer.parseInt(l.split("\t")[0]));
+            if (l.startsWith("#")) continue;
+            CardDb.Card c = db.get(PASSCODES.engineCode(Integer.parseInt(l.split("\t")[0])));
             if (c == null) continue;
             (c.isExtra() ? extra : main).add(c.code());
         }
@@ -207,37 +209,14 @@ public final class Spike {
     // ---- 3. coverage of a card pool
 
     static void coverage(Ocg ocg, CardDb db, Scripts scripts, Path poolFile, Map<String, Deck> decks) throws Exception {
-        List<String[]> pool = Files.readAllLines(poolFile).stream().filter(l -> !l.isBlank()).map(l -> l.split("\t", 3)).toList();
-        List<String> noData = new ArrayList<>(), noScript = new ArrayList<>(), loadErrors = new ArrayList<>();
-        List<Integer> loadable = new ArrayList<>();
-        for (String[] row : pool) {
-            int code = Integer.parseInt(row[0]);
-            CardDb.Card c = db.get(code);
-            String label = row[2] + " (" + code + ", " + row[1] + ")";
-            if (c == null) {
-                noData.add(label);
-                continue;
-            }
-            boolean normal = (c.type() & 0x10) != 0 && (c.type() & 0x20) == 0;   // TYPE_NORMAL without TYPE_EFFECT
-            if (!normal && !scripts.hasCardScript(code)) noScript.add(label);
-            else loadable.add(code);
-        }
-        // Load every card's script in a duel and catch Lua errors at load time (initial_effect).
-        for (int code : loadable) {
-            CardDb.Card c = db.get(code);
-            List<Integer> one = List.of(code);
-            try (Duel d = c.isExtra()
-                    ? new Duel(ocg, db, scripts, 1, Ocg.DUEL_MODE_MR5, 8000, List.of(), one, List.of(), List.of())
-                    : new Duel(ocg, db, scripts, 1, Ocg.DUEL_MODE_MR5, 8000, one, List.of(), List.of(), List.of())) {
-                if (!d.errors.isEmpty()) loadErrors.add(c.name() + " (" + code + "): " + firstLine(d.errors.getFirst()));
-            }
-        }
+        PoolCoverage.Report r = PoolCoverage.check(ocg, db, scripts, PASSCODES, poolFile);
         System.out.printf("%n== coverage: %s ==%n", poolFile.getFileName());
         System.out.printf("  %d cards; %d with engine data, %d with a script or a Normal Monster, %d load with no Lua error%n",
-                pool.size(), pool.size() - noData.size(), loadable.size(), loadable.size() - loadErrors.size());
-        print("no data in cards.cdb", noData);
-        print("no script", noScript);
-        print("script error on load", loadErrors);
+                r.cards(), r.cards() - r.noData().size(), r.cards() - r.noData().size() - r.noScript().size(),
+                r.cards() - r.noData().size() - r.noScript().size() - r.loadErrors().size());
+        print("no engine data", r.noData());
+        print("no script", r.noScript());
+        print("script error on load", r.loadErrors());
 
         for (var e : decks.entrySet()) {
             List<String> missing = new ArrayList<>();

@@ -9,7 +9,7 @@ public final class Dump {
     public static void main(String[] args) throws Exception {
         boolean mac = System.getProperty("os.name").toLowerCase().contains("mac");
         Ocg ocg = new Ocg(Path.of("build/native", mac ? "libocgcore.dylib" : "libocgcore.so").toAbsolutePath());
-        CardDb db = new CardDb(List.of(Path.of("vendor/BabelCDB/cards.cdb")));
+        CardDb db = new CardDb(CardDb.standard(Path.of("vendor/BabelCDB")));
         Scripts scripts = new Scripts(Path.of("vendor/CardScripts"));
         Spike.Deck a = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-19.ydk")), b = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-20.ydk"));
         RandomPlayer bot = new RandomPlayer(1, db);

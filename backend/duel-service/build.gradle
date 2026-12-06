@@ -47,13 +47,48 @@ tasks.named('test') {
     jvmArgs nativeAccess
 }
 
+// ---- The native core and its data (YGO-107). Needs git and a C++17 compiler; README.md.
+
+def nativeLib = file("build/native/" + (System.getProperty('os.name').toLowerCase().contains('mac') ? 'libocgcore.dylib' : 'libocgcore.so'))
+
+// The core, CardScripts and BabelCDB at the commits pinned in fetch-vendor.sh. Runs every time, but does nothing
+// (no network) when vendor/ is already at the pins.
+tasks.register('fetchEngineSources', Exec) {
+    group = 'duel engine'
+    description = 'Fetch the engine, card scripts and card databases at their pinned commits into vendor/.'
+    commandLine './fetch-vendor.sh'
+}
+
+tasks.register('buildEngineCore', Exec) {
+    group = 'duel engine'
+    description = 'Build the native core (build/native/libocgcore.*) with the compiler alone.'
+    dependsOn 'fetchEngineSources'
+    inputs.file 'build-core.sh'
+    inputs.files fileTree('vendor/ygopro-core') { exclude '.git/**' }
+    outputs.file nativeLib
+    commandLine './build-core.sh'
+}
+
+// The coverage gate: fails if a card in a duel pool (pools/*.tsv) has no engine data or script, or its script errors
+// on load. CI runs it on Linux x64 and macOS arm64.
+tasks.register('checkEngineCoverage', JavaExec) {
+    group = 'verification'
+    description = 'Check that every card of every duel pool in pools/ is playable in the engine.'
+    dependsOn 'buildEngineCore'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.engine.PoolCoverage'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    args nativeLib.path, 'vendor/BabelCDB', 'vendor/CardScripts', 'pools'
+}
+
 // The YGO-105 runs: pool coverage, a determinism check, Gauntlet decks and random pool decks with random answers.
-// Needs ./fetch-vendor.sh and ./build-core.sh first.
 tasks.register('engineSpike', JavaExec) {
     group = 'duel engine'
     description = 'Run the engine spike (README.md).'
     classpath = sourceSets.spike.runtimeClasspath
     mainClass = 'com.ygoleague.duel.engine.Spike'
+    dependsOn 'buildEngineCore'
     jvmArgs nativeAccess
     workingDir = projectDir
 }
@@ -64,6 +99,7 @@ tasks.register('engineDump', JavaExec) {
     description = 'Print the raw engine messages of a duel\'s first steps.'
     classpath = sourceSets.spike.runtimeClasspath
     mainClass = 'com.ygoleague.duel.engine.Dump'
+    dependsOn 'buildEngineCore'
     jvmArgs nativeAccess
     workingDir = projectDir
 }
