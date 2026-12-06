@@ -234,7 +234,7 @@ playoffs:
 | Week start | the day and local time each league week starts (e.g. Monday 00:00, or Tuesday 20:30); weeks follow daylight saving (`calendar.WeekBoundary`). A season takes the league's week start as its own when it begins, so later changes never re-bucket a running season | League (season copy at start) | ✓ YGO-11; season copy in YGO-12 |
 | Notifications | Discord webhook URL; which events (draft news and on-the-clock now; trades, FA, results later) | League | ✓ YGO-21 (draft); the rest with Phase 4 |
 | New-season defaults | clone the last season's rules, or start from a preset ("Goat", "Edison") | League | later, Phase 2 / 6 |
-| Archive / delete / transfer ownership | | League | later |
+| Archive / delete / transfer ownership | the owner deletes a league: outright if no result was ever reported, otherwise archived, read-only for its members under Past leagues (like Gauntlets) | League | ✓ YGO-103 (delete/archive); transfer later |
 
 *Season setup*
 

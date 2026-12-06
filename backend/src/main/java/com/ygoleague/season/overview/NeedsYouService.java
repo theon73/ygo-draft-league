@@ -90,6 +90,7 @@ public class NeedsYouService {
     public List<Item> forUser(CurrentUser caller) {
         List<Item> out = new ArrayList<>();
         for (LeagueMember m : members.findMembershipsOfUser(caller.userId())) {
+            if (m.getLeague().isArchived()) continue;   // read-only (YGO-103): nothing can be done there
             String leagueId = publicIds.encode(PublicIdType.LEAGUE, m.getLeague().getId());
             for (Season s : seasons.findByLeagueIdOrderByCreatedAtDesc(m.getLeague().getId())) {
                 if (s.getStatus() == SeasonStatus.COMPLETE) continue;
@@ -102,7 +103,9 @@ public class NeedsYouService {
 
     @Transactional(readOnly = true)
     public List<Item> forSeason(String leagueId, String seasonId, CurrentUser caller) {
-        Season s = access.member(leagueId, seasonId, caller).season();
+        var ctx = access.member(leagueId, seasonId, caller);
+        if (ctx.season().getLeague().isArchived()) return List.of();
+        Season s = ctx.season();
         List<Item> out = new ArrayList<>(items(leagueId, s, caller));
         out.sort(ORDER);
         return out;

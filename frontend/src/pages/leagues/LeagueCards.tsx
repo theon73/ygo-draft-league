@@ -11,10 +11,13 @@ export default function LeagueCards({ leagues }: { leagues: LeagueSummary[] }) {
       {leagues.map((l) => (
         <li key={l.id}>
           <Link to={`/leagues/${l.id}`}>
-            <strong>{l.name}<CountBadge count={l.unread} label={`${l.unread} unread trade messages`} /></strong>
+            <strong>{l.name}{!l.archivedAt && <CountBadge count={l.unread} label={`${l.unread} unread trade messages`} />}</strong>
             <span className="badge neutral">{roleLabel[l.myRole]}</span>
             <span className="muted">{l.memberCount} member{l.memberCount === 1 ? "" : "s"}</span>
-            {l.currentSeason ? (
+            {l.archivedAt ? (
+              // Deleted by its owner, kept read-only (YGO-103): where it stood no longer matters.
+              <span className="league-season muted">Deleted {new Date(l.archivedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+            ) : l.currentSeason ? (
               <span className="league-season">
                 {l.currentSeason.name} <span className={`pill status-${l.currentSeason.status}`}>{seasonStatusLabel[l.currentSeason.status]}</span>
               </span>

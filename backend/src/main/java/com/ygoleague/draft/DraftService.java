@@ -454,8 +454,8 @@ public class DraftService {
      */
     public void expireDue(Instant now) {
         List<Long> running = jdbc.sql("""
-                        select season_id from draft
-                        where completed_at is null""")
+                        select d.season_id from draft d join season s on s.id = d.season_id join league l on l.id = s.league_id
+                        where d.completed_at is null and l.archived_at is null""")
                 .query(Long.class).list();
         for (long seasonId : running) {
             try {

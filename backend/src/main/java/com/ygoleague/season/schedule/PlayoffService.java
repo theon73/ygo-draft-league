@@ -234,7 +234,8 @@ public class PlayoffService {
                 .param("s", season.getId()).query(rs -> { seedOf.put(rs.getLong(1), rs.getInt(2)); });
 
         Instant now = Instant.now();
-        boolean active = season.getStatus() == SeasonStatus.ACTIVE;
+        // A deleted league kept read-only (YGO-103) offers no buttons, as if the season were over.
+        boolean active = season.getStatus() == SeasonStatus.ACTIVE && !season.getLeague().isArchived();
         List<BracketMatch> out = new ArrayList<>();
         for (Row r : rows) {
             PlayerRef a = r.a() == null ? null : players.get(r.a());

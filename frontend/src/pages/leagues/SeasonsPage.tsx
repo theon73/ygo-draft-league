@@ -32,7 +32,7 @@ export default function SeasonsPage() {
             </tbody>
           </table>
         ))}
-      {league.myRole === "OWNER" && (
+      {league.myRole === "OWNER" && !league.archivedAt && (
         <p><Link className="button primary" to="new">New season</Link>{" "}
           <span className="muted small">Start blank or from an earlier season, then a short guided setup.</span></p>
       )}

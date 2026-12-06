@@ -18,7 +18,7 @@ import PlayerLink from "../../components/PlayerLink";
 // panel: invite links, then placeholders. Each placeholder row offers its own claim link.
 export default function MembersPage() {
   const { league, reload } = useLeague();
-  const isOwner = league.myRole === "OWNER";
+  const isOwner = league.myRole === "OWNER" && !league.archivedAt;   // a deleted league is read-only (YGO-103)
   // Invites are owner-only; skip the request for everyone else.
   const invites = useApi<InviteView[]>(isOwner ? `/leagues/${league.id}/invites` : null);
   const [error, setError] = useState<string | null>(null);

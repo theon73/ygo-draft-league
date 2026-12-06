@@ -232,6 +232,7 @@ export interface LeagueSummary {
   memberCount: number;
   currentSeason?: SeasonLink | null; // the season the league opens on (YGO-31)
   unread?: number; // your unread trade messages and offers in the league's seasons (YGO-34)
+  archivedAt?: string | null; // its owner deleted it but it was kept, read-only (YGO-103): listed under Past leagues
 }
 
 export interface LeagueMember {
@@ -257,6 +258,8 @@ export interface LeagueDetail {
   members: LeagueMember[];
   seasons: SeasonLink[]; // newest first
   currentSeasonId: string | null; // the season the league page opens on
+  archivedAt?: string | null; // deleted by its owner but kept, read-only (YGO-103)
+  keptOnDelete?: boolean; // deleting it archives it rather than deleting it: a result was reported (YGO-103)
 }
 
 export type Weekday = "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
