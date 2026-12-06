@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: duel-service
+
+server:
+  # Not 8080, so it runs next to the league app locally.
+  port: ${PORT:8090}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

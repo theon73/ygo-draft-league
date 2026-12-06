@@ -1,4 +1,4 @@
-package com.ygoleague.duelspike;
+package com.ygoleague.duel.engine;
 
 import java.nio.file.Files;
 import java.nio.file.Path;

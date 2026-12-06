@@ -1,0 +1,11 @@
+// Types shared by the league app and the duel service (YGO-106): duel specs and results from YGO-108. Plain Java, no
+// Spring, so either app can depend on it.
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}

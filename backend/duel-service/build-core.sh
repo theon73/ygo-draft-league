@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 core="$here/vendor/ygopro-core"
-out="${OUT:-$here/build}"; obj="$out/obj"; mkdir -p "$obj/lua" "$obj/core"
+out="${OUT:-$here/build/native}"; obj="$out/obj"; mkdir -p "$obj/lua" "$obj/core"
 CXX="${CXX:-clang++}"
 case "$(uname -s)" in Darwin) lib=libocgcore.dylib; shared="-dynamiclib -install_name @rpath/$lib"; extra="-D_LIBCPP_NO_EXCEPTIONS" ;;
                      *)      lib=libocgcore.so;    shared="-shared -Wl,--no-undefined"; extra="" ;; esac

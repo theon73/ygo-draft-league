@@ -12,4 +12,17 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
+// Repositories for every project: Google's mirror of Maven Central first (YGO-97), Central itself for anything it lacks.
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        mavenCentral()
+    }
+}
+
 rootProject.name = 'ygo-league-backend'
+
+// The league app is this root project (Railway, the Dockerfile and CI keep their paths). Next to it (YGO-106):
+// duel-service, the duel engine's own Spring Boot app, and duel-api, the types both apps share. docs/duel-sim-plan.md.
+include 'duel-api', 'duel-service'

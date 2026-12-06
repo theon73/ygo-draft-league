@@ -1,4 +1,4 @@
-package com.ygoleague.duelspike;
+package com.ygoleague.duel.engine;
 
 import java.nio.file.Path;
 import java.util.HexFormat;
@@ -8,10 +8,10 @@ import java.util.List;
 public final class Dump {
     public static void main(String[] args) throws Exception {
         boolean mac = System.getProperty("os.name").toLowerCase().contains("mac");
-        Ocg ocg = new Ocg(Path.of("build", mac ? "libocgcore.dylib" : "libocgcore.so").toAbsolutePath());
+        Ocg ocg = new Ocg(Path.of("build/native", mac ? "libocgcore.dylib" : "libocgcore.so").toAbsolutePath());
         CardDb db = new CardDb(List.of(Path.of("vendor/BabelCDB/cards.cdb")));
         Scripts scripts = new Scripts(Path.of("vendor/CardScripts"));
-        Spike.Deck a = Spike.Deck.read(Path.of("decks/gauntlet-player-19.ydk")), b = Spike.Deck.read(Path.of("decks/gauntlet-player-20.ydk"));
+        Spike.Deck a = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-19.ydk")), b = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-20.ydk"));
         RandomPlayer bot = new RandomPlayer(1, db);
         int limit = Integer.parseInt(args.length > 0 ? args[0] : "40");
         try (Duel d = new Duel(ocg, db, scripts, 7, Ocg.DUEL_MODE_MR5, 8000, a.main(), a.extra(), b.main(), b.extra())) {

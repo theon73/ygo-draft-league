@@ -13,12 +13,6 @@ java {
     }
 }
 
-repositories {
-    // Google's mirror of Maven Central first (see settings.gradle, YGO-97), Central itself for anything it lacks.
-    maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
-    mavenCentral()
-}
-
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

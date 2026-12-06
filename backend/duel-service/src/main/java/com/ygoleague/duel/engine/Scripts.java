@@ -1,4 +1,4 @@
-package com.ygoleague.duelspike;
+package com.ygoleague.duel.engine;
 
 import java.io.IOException;
 import java.nio.file.Files;

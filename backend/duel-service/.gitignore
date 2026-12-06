@@ -1,0 +1,4 @@
+# The engine, CardScripts and BabelCDB at pinned commits (fetch-vendor.sh). BabelCDB has no licence: never commit it.
+vendor/
+# The Linux x64 core built in Docker (README.md).
+build-linux/
