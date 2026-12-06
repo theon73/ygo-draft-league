@@ -1,0 +1,312 @@
+# Single-player duel sim: prospective plan
+
+A brainstorming doc for a possible development path: playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Nothing here is scheduled. PLANNING.md still lists duels as a non-goal; if we go ahead, update that decision there and link this doc.
+
+Status (2026-12-05): exploring. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
+
+## Contents
+
+1. [Why](#why)
+2. [Decisions so far](#decisions-so-far)
+3. [The foundation](#the-foundation)
+4. [How a mode plugs in](#how-a-mode-plugs-in)
+5. [What the foundation enables](#what-the-foundation-enables)
+6. [What exists to build on](#what-exists-to-build-on)
+7. [Where the engine runs](#where-the-engine-runs)
+8. [Bots](#bots)
+9. [What it will take](#what-it-will-take)
+10. [Risks](#risks)
+11. [Staging](#staging)
+12. [Open questions](#open-questions)
+13. [Sources](#sources)
+
+## Why
+
+Dueling Nexus is good for player-vs-player duels, but it is closed: we can't add our own bots, set up custom boards or rules, or get results back. That rules out PvE and single-player modes, which would give the app something to do between league matches and give drafted decks a use when no opponent is around.
+
+## Decisions so far
+
+Decided with Theo, 2026-12-05.
+
+| Topic | Decision |
+|---|---|
+| Players | Single-player only: one human against bots. PvP stays on Dueling Nexus. |
+| Approach | Foundation first: shared capabilities any PvE mode can use. Modes are chosen and designed afterwards. |
+| Trust | Rewards are likely, so results must be trustworthy: the server runs the duel (see [Where the engine runs](#where-the-engine-runs)). |
+| Saving and resuming | Runs persist on the server and can be paused and resumed, both between duels and mid-duel. |
+| Rewards (later) | Keep room for two kinds: **unlocks within a mode** and **XP towards a site-wide battle pass** (cosmetics, titles). Not needed for the foundation's first version. |
+| Rulings | Classic cards play by modern rulings and Master Rules (whatever the card scripts do). |
+| Card data for the engine | A copy we hold locally: a pinned snapshot of EDOPro's card database (see [Card data and scripts](#card-data-and-scripts)). |
+| Duel service language | **Java** (2026-12-05), not Node: the bot and duel logic are most of the code and sit best beside the rest of the domain code, in Theo's strongest language. A separate Spring Boot app in the same Gradle build. See [Where the engine runs](#where-the-engine-runs). |
+| Licence | The repository is public and now **AGPL-3.0** (`LICENSE` at the root, added 2026-12-05), matching the engine. |
+| Mode direction | Roguelikes over story or long campaigns. Inspirations: Slay the Spire, Pokémon, Battle City (win a duelist's signature card). In-run currency for card packs and duplicators. |
+| Run decks | Cards gained go into the run's **collection**; the player builds a **40-card deck** from it (copies owned, up to 3 of a card), editing it between duels. Runs start from a fixed starter deck. |
+| Later | Card pool per mode, Extra Deck, the cost of a loss, and other mode rules. |
+
+## The foundation
+
+Four layers. Each is useful without the ones above it, and none of them knows about any particular mode.
+
+```
+ ┌───────────────────────────────────────────────────────────────┐
+ │ 4. Meta layer (Spring)      reward ledger → unlocks, XP       │
+ ├───────────────────────────────────────────────────────────────┤
+ │ 3. Run layer (Spring)       runs, seeded randomness,          │
+ │                             collection + deck, card sources,  │
+ │                             content catalog, the Mode API     │
+ ├───────────────────────────────────────────────────────────────┤
+ │ 2. Duel client (React)      the duel screen, deck editor      │
+ ├───────────────────────────────────────────────────────────────┤
+ │ 1. Duel layer (Java)        engine, card data and scripts,    │
+ │                             DuelSpec, bots, sessions, logs,   │
+ │                             headless runner                   │
+ └───────────────────────────────────────────────────────────────┘
+```
+
+### 1. Duel layer (the duel service)
+
+A separate Spring Boot app (its own process and Railway service, built from the same Gradle build) that runs duels. Engine binding, bots and duel logic are plain Java, free of Spring, tested with JUnit. It knows nothing about runs, modes or users beyond "this token may answer for player 0 of duel X".
+
+| Capability | What it does |
+|---|---|
+| **Engine host** | Runs the EDOPro core through its small C API (create a duel, add cards, step it, read messages, send answers, callbacks for card data and scripts), behind a Java interface so the binding can change. |
+| **Card data and scripts** | The pinned card database and card scripts, plus **our own Lua** (boss rules, relic effects, custom setups) in a folder of its own. |
+| **DuelSpec** | Every duel is described by data, so modes never touch the engine. See below. |
+| **Effects library** | Reusable Lua effects that a DuelSpec can attach to either side: "+N LP", "draw an extra card each turn", "this Field Spell can't be destroyed", and the like. Written as Skills or as cards placed outside the game. New effects are added here, not in modes. |
+| **Bots** | Pluggable **bot profiles** (generic heuristic, plus optional per-deck tuning), chosen by name in the DuelSpec. Deterministic: their randomness comes from the duel's seed. |
+| **Sessions** | A WebSocket per player. Sends each player only what they may see; checks every answer is legal for the current prompt. |
+| **Answer log** | Every answer saved to Postgres as it happens. Spec plus log is the whole duel: **resume = replay**, so duels survive closed tabs, other devices and deploys, and idle duels needn't stay in memory. |
+| **Results** | When a duel ends, it reports to Spring: winner, reason, turns, LP left, and simple stats (cards used, damage dealt). Signed, so only the duel service can report. |
+| **Replays** | Any finished duel can be played back from its log. |
+| **Headless runner** | Bot vs bot with no UI, in bulk: balance data, and testing content ("does the starter deck beat this boss about half the time?"). |
+
+**DuelSpec**, the one interface everything above uses (a sketch):
+
+```jsonc
+{
+  "seed": "…",
+  "rules": { "masterRule": 3, "startingLp": 8000, "startingHand": 5, "drawPerTurn": 1 },
+  "players": [
+    { "kind": "human", "deck": { "main": [/* passcodes */], "extra": [] },
+      "lp": 8000, "effects": ["relic.extra-draw-turn-1"] },
+    { "kind": "bot", "bot": "generic", "difficulty": 2,
+      "deck": { "main": [], "extra": [] },
+      "lp": 16000, "effects": ["boss.field-lock"],
+      "startingBoard": [{ "card": 89631139, "zone": "monster", "position": "attack" }] }
+  ],
+  "firstPlayer": "human"                       // or "coin"
+}
+```
+
+New fields are optional with defaults, like the app's other stored JSON, so old duels still replay.
+
+### Card data and scripts
+
+The engine asks for card data by passcode: type, attribute, race, level, ATK and DEF as bit flags and numbers, plus **setcodes** (numeric archetype codes the scripts check, such as "is this a HERO?") and aliases (alternative artworks).
+
+- Our catalog has most of this, but as text, and not the setcodes in the engine's numbering. Getting those right for every archetype is fiddly.
+- EDOPro's card database (`cards.cdb`, SQLite, from ProjectIgnis's BabelCDB repository) has exactly what the engine wants.
+
+**Plan:** a pinned snapshot of `cards.cdb` and of CardScripts inside the duel service, updated deliberately like a dependency. Our catalog stays the source for display, images and formats; the passcode joins the two. A check (like `importBanLists`) fails if a card in a pool has no engine data or no script.
+
+### 2. Duel client (frontend)
+
+| Capability | What it does |
+|---|---|
+| **Duel screen** | Field, hands, Graveyard and banished, chain, LP and phase, a card detail panel (reusing the app's card images and detail view), and **every prompt type** the engine can ask (select cards, zone, position, attribute, type, number, yes/no, chain or not, battle commands, sums, ordering…). |
+| **Mode-agnostic, with slots** | The screen takes a duel id and a token; a mode can add a header (run info, the opponent's name and portrait) and decide what happens when the duel ends. |
+| **Deck editor** | A 40-card deck from a limited collection: copies owned, copy cap, validity shown live. Reusable outside runs (practice, a league roster check). |
+| **Replay viewer** | The duel screen driven by a log instead of a live session. |
+
+### 3. Run layer (Spring)
+
+Generic run machinery. Domain logic stays free of Spring (like `draft/SnakeOrder`), so modes are unit-testable.
+
+| Capability | What it does |
+|---|---|
+| **Runs** | A table for all modes: user, mode key, **mode version**, seed, status (active / won / lost / abandoned), state as JSON, the open duel if any. One API to list, resume and abandon runs. Paused **between duels** = the run's state; paused **mid-duel** = its open duel. Both wait indefinitely. |
+| **Seeded randomness** | Named random streams from the run seed plus a counter (the way Gauntlet offers come from a player's seed and pick number). Reloading can't reroll a shop or a reward. |
+| **Collection and deck** | A run's collection (cards and copy counts) and current deck, with configurable deck rules: size, copy cap, a ban list if the pool has one. Checked before each duel. |
+| **Card sources** | "Give me N cards from this pool, weighted like this", generalized from Gauntlet's `OfferGenerator`: pick-1-of-3 rewards, packs, shop stock. Pools from a format (cutoff plus ban list), a card list, or tiers from the ratings work. |
+| **Content catalog** | Duelists (name, portrait, deck, signature cards, bot profile, effects), starter decks, bosses, relics, packs: **versioned YAML** in resources, imported and checked at startup like the ban lists. New content is data, not code. |
+| **Duel bridge** | Turns a run's situation into a DuelSpec, starts the duel on the duel service, hands the browser its token, and receives the result. |
+| **Mode API** | The interface a mode implements. See [How a mode plugs in](#how-a-mode-plugs-in). |
+
+### 4. Meta layer (later)
+
+| Capability | What it does |
+|---|---|
+| **Reward ledger** | Append-only events (`user, source (mode, run), kind, amount, details`), like the app's other events. Written when a run ends. |
+| **Unlocks** | Per-mode unlocks derived from the ledger: more starter decks, packs, duelists, harder difficulty levels. |
+| **XP and battle pass** | Site-wide XP derived from the ledger; a battle pass added later still counts XP earned before it existed. |
+| **Cosmetics and titles** | Where XP leads: avatar frames, card sleeves in the duel screen, profile titles. |
+
+Nothing from PvE carries into league play.
+
+## How a mode plugs in
+
+A mode is a Java class plus a frontend screen for its between-duel view (map, shop, rewards). The foundation handles saving, randomness, duels, decks and rewards. A sketch:
+
+```java
+interface PveMode<S> {                       // S: the mode's own run state (a record, stored as JSON)
+    String key();                            // "climb", "circuit", …
+    int version();                           // bump when S changes shape; old runs still load
+    S start(RunContext ctx, ModeConfig cfg);              // starter deck, first choices
+    View view(S state);                                   // what the between-duel screen shows
+    S act(RunContext ctx, S state, Action action);        // pick a node, buy a pack, take a card
+    DuelSpec duelFor(RunContext ctx, S state);            // when the run enters a fight
+    S onDuelResult(RunContext ctx, S state, DuelResult r);// rewards, progress, maybe the end
+    List<RewardEvent> onRunEnd(S state);                  // for the meta layer
+}
+```
+
+`RunContext` gives the mode its random streams, its collection and deck, card sources and the content catalog. A new mode is mostly this class, its content YAML and its screen.
+
+## What the foundation enables
+
+Uses that need **no mode at all**, available as soon as layers 1–2 exist:
+
+- **Practice duels:** any of your decks (a Gauntlet deck, a league roster, a pasted `.ydk`) against a bot playing another deck.
+- **Puzzles:** a DuelSpec with a starting board and a goal.
+- **Balance data:** the headless runner on Gauntlet decks and packages, for the YGO-99 balance work and the Gauntlet metrics goal.
+
+**Mode ideas** for later, each mostly content plus a `PveMode` class:
+
+- **Roguelike climb** (Slay the Spire-like): a map of fights, elites and bosses; card rewards, a shop with packs and duplicators, relics as effects.
+- **Duelist circuit** (Pokémon gyms meet Battle City): named duelists with themed decks; beat them to take their signature cards.
+- **Daily run:** one shared seed a day, one attempt, a small leaderboard.
+- **Boss rush, survival, sealed against bots.**
+
+We borrow mechanics, not other games' names, characters or art. Mode rules are Theo's to decide when we pick one.
+
+## What exists to build on
+
+The rule is: reuse the engine, the card scripts and (as a start) a bot's ideas; build the duel service, the web UI, the run layer and the bridge to our app.
+
+| Piece | What it is | Licence | Use to us |
+|---|---|---|---|
+| **EDOPro core** (`edo9300/ygopro-core`, "ocgcore") | The rules engine: C++ with a Lua 5.3 interpreter. A deterministic state machine: create a duel (seed, rule flags, LP, starting cards), then loop "process → read messages → send the player's answer". | AGPL-3.0+ | The core of everything. Not rebuilt. |
+| **CardScripts** (ProjectIgnis) | One Lua script per card, plus shared helpers. Maintained against current rulings. | AGPL-3.0 | Card effects for free. Our effects library is written the same way. |
+| **ocgcore-wasm** (`@n1xx1/ocgcore-wasm`, npm and JSR) | The EDOPro core compiled to WebAssembly with TypeScript types. Runs in browsers, Node and Deno. The async variant needs JSPI (JS Promise Integration). | To check | Not our main path now (it needs a JavaScript runtime). Useful as a reference for building the core to WASM, if we take the WASM-in-the-JVM fallback. |
+| **koishipro-core.js** | A TypeScript WASM wrapper around the *YGOPro* core (the MyCard line), with replay playback and loaders. | To check | An alternative, but the YGOPro and EDOPro lines aren't compatible (scripts differ). Prefer the EDOPro line. |
+| **CardScripts "Extra Rules"** | Built-in alternative modes (Sealed, Booster Draft, Battle City, Turbo Duel and others) and the "Skill" mechanism from Speed Duels. | AGPL-3.0 | Ready examples of rule changes; Skills are a ready-made shape for boss powers and relics. |
+| **Puzzles** (ProjectIgnis) | Lua scripts that set up a board and a goal; EDOPro's puzzle mode. | AGPL-3.0 | A model for starting boards in the DuelSpec. |
+| **WindBot Ignite** (ProjectIgnis) | EDOPro's bot: C#, one hand-written "executor" per deck plus generic default logic. | AGPL-3.0+ | Prototyping in desktop EDOPro; its decision logic is a reference for our bot. We won't run C#. |
+| **ygo-agent** (`sbl1996/ygo-agent`) | A reinforcement-learning Yu-Gi-Oh AI on ygopro-core, with published checkpoints. Training needs a lot of hardware. | To check | Maybe later, for a stronger bot. |
+| **EDOpro-server-ts** (`diangogav`) | An EDOPro-compatible server in TypeScript. | To check | Reference for driving the core and for the message protocol. |
+| **Java FFM API and `jextract`** | Java's Foreign Function & Memory API (final since Java 22) calls C libraries directly; `jextract` generates the Java bindings from a C header. | JDK (GPL with Classpath Exception) | The main way to call the engine from Java. Needs Java 22+; we're on 21, so move to Java 25 (current LTS, supported by Spring Boot 4). |
+| **Chicory** | A pure-Java WebAssembly runtime: no native code. | Apache-2.0 (to check) | The fallback: run a WASM build of the core inside the JVM, sandboxed, with no native builds. Unproven with this engine. |
+| **EDOPro desktop** | The full client, with bots and puzzles. | AGPL-3.0 | No-code prototyping. |
+| **Our app** | Card catalog and images, ban lists and formats, Gauntlet (seeded offers, packages, ratings), rosters, `.ydk` export, accounts. | AGPL-3.0 | Decks, card display, card sources, and where runs and rewards live. |
+
+"To check" means I haven't read the licence file yet. Confirm the ProjectIgnis licences from their LICENSE files too.
+
+## Where the engine runs
+
+Considered: (A) engine and bot in the browser, (B) engine on a server, (C) play in the browser and verify on the server by replaying the log.
+
+**Chosen: B, server-authoritative.** With rewards, A can be tampered with, and C can't stop peeking (the browser would hold the bot's hand and the deck order). Saving and resuming need server calls anyway.
+
+- **Browser:** a thin client. It shows what the duel service sends and sends back answers. No engine or scripts in the browser.
+- **Duel service:** a separate Spring Boot app in the same Gradle build: the engine, the bots, the answer log. One more Railway service.
+- **Spring:** accounts, runs, content, rewards. Starts duels through the duel bridge and issues the browser a short-lived token for the duel service's WebSocket.
+
+```
+ Browser ──REST──▶ Spring ──"start duel (DuelSpec)"──▶ Duel service
+    │                ▲                                   │
+    └──WebSocket (token)─────────────────────────────────┘
+                     └──────── signed result ────────────┘
+```
+
+### Why Java, and why a separate process
+
+Node was considered because `ocgcore-wasm` gives a first duel within days. Java won (2026-12-05):
+
+- **The engine binding is thin;** the bot, DuelSpec handling, answer log and headless runner are the bulk, and they're Theo's to maintain. In Java they follow the app's conventions (plain domain classes, JUnit).
+- **Less new infrastructure:** Postgres access, Flyway, configuration, logging and CI already exist for Spring. A Node server would duplicate them.
+
+**How Java calls the engine** (the engine spike decides):
+
+| Option | How | Trade-off |
+|---|---|---|
+| **FFM, native build** (try first) | The FFM API calls the native core; `jextract` generates bindings from its header. | Most mature: EDOPro's own native core. Needs Java 22+ (move to 25), and a native build per platform: Linux x64 for Docker and Railway, macOS arm64 for local work, built in CI. A crash in C++ or Lua code kills the process. |
+| **WASM inside the JVM** (fallback) | Chicory runs a WASM build of the core. | No native builds; crashes become Java exceptions. We'd probably build the core to standalone WASM ourselves (without the JavaScript glue), and the combination is unproven. |
+
+**Why a separate process:** with a native engine, a bug in the core or in one card's script could crash the JVM. In its own process that ends a few duels (which resume by replay) instead of taking the league site down. It costs one Gradle subproject and one Railway service. Shared code (for example DuelSpec and result types) lives in a small common module both apps use.
+
+## Bots
+
+Bot strength and difficulty are separate. A boss can be an ordinary bot with an unfair DuelSpec.
+
+| Level | How | Good for |
+|---|---|---|
+| 0. Random legal | A random legal answer to every prompt | Engine tests, smoke runs |
+| 1. Generic heuristics | Rules of thumb: summon the strongest monster, attack when favourable, remove the biggest threat, chain when targeted. Ideas from WindBot's default logic. | Any deck, including drafted ones: the default |
+| 2. Per-deck tuning | Priorities and combos for a known deck (WindBot's executor idea), as an optional layer over level 1 | Bosses with hand-built decks |
+| 3. Search | Look ahead by replaying from the log | Later, if level 1 is too weak |
+| 4. Learned | ygo-agent's checkpoints or our own training | Probably never needed |
+
+Difficulty dials that need no AI work, all in the DuelSpec: LP, starting hand, starting board, effects, deck quality, extra draws.
+
+## What it will take
+
+Rough sizes for one developer, assuming the FFM binding works without surprises.
+
+| Layer | Work | Size |
+|---|---|---|
+| 1 | Java 25 upgrade, native build of the core in CI, FFM binding, card data and scripts, DuelSpec, message parsing | 2–3 weeks |
+| 1 | Splitting the Gradle build into subprojects (app, duel service, shared types) | days |
+| 1 | Bots, levels 0–1 | 1–3 weeks |
+| 1 | Sessions, answer log, resume, hidden information, results, headless runner, Railway setup | 2–3 weeks |
+| 1 | Effects library (first handful) | days, then ongoing |
+| 2 | **Duel screen, every prompt type** | **the bulk: 1–3 months** |
+| 2 | Deck editor, replay viewer | 1–2 weeks |
+| 3 | Runs, seeded streams, collection and deck rules, card sources, content catalog, duel bridge, Mode API | 3–4 weeks |
+| 4 | Reward ledger and unlocks (XP and battle pass later still) | 1–2 weeks |
+| Modes | Each mode: its class, content and screen | 1–3 weeks each, mostly content |
+
+## Risks
+
+- **AGPL.** Settled: the repository is AGPL-3.0, matching the engine. Remaining step when the duel service ships: a "source code" link in the site footer pointing to the public repo, as AGPL asks of network services. Not legal advice.
+- **Konami's rights.** A playable simulator draws more attention than an organizer. We already serve card images; this adds card text in a playable game. Low risk for a small invite-only site, but a real step up.
+- **Script coverage.** Modern rulings are fine; check in the engine spike that every card in the pool has data and a working script.
+- **Native builds.** Building the core (C++ plus Lua) for Linux and macOS in CI is new to this repo. EDOPro builds it routinely, so it's known work; the WASM-in-the-JVM fallback avoids it.
+- **Engine crashes.** A native crash ends the duel service process; duels resume by replay. Keep the service separate so the league site stays up.
+- **Java 25 upgrade.** Needed for FFM. Small, but it touches the build, the Docker image and CI.
+- **The duel screen.** The prompt surface is easy to underestimate; this is where scope creeps.
+- **Bot quality.** A weak generic bot makes modes dull. DuelSpec dials and per-deck tuning compensate.
+- **Building a platform with no game.** Foundation-first can drift. Each milestone below ends in something usable, and the run layer is proved by a deliberately tiny test mode.
+
+## Staging
+
+Each milestone ends in something usable.
+
+0. **Optional: prototype in desktop EDOPro** (days, no code here): a boss deck with a WindBot executor and a puzzle-style board, to get a feel for bot play.
+1. **Engine spike** (about a week). In Java 25: build the core natively, bind it with FFM, load the pinned data and scripts and two of our decks, and play a duel to the end with random answers. Proves the binding, the native build and card coverage. If the native build fights back, try the WASM-in-the-JVM fallback.
+2. **Duel layer.** DuelSpec, bot level 1, sessions, answer log, resume, results, headless runner. *Usable:* balance sims of Gauntlet decks.
+3. **Duel client.** The duel screen and deck editor. *Usable:* **practice duels** against a bot, and puzzles. The first user-facing feature, needing no mode design.
+4. **Run layer**, proved with a tiny test mode (a ladder of three fixed duelists, a card reward after each win). *Usable:* the foundation is ready for a real mode.
+5. **Meta layer** when the first real mode wants rewards.
+6. **Pick and design the first real mode** with Theo.
+
+## Open questions
+
+- Which mode first, and its rules (later, after the foundation).
+- BabelCDB's licence, before vendoring `cards.cdb`.
+- Layout: the duel service as a subproject of the existing Gradle build in this repo (my suggestion: one repo, one licence, one CI). Name and folder to settle in the spike.
+
+## Sources
+
+- EDOPro core: https://github.com/edo9300/ygopro-core
+- ProjectIgnis (CardScripts, Puzzles, WindBot Ignite, BabelCDB): https://github.com/ProjectIgnis
+- CardScripts Extra Rules: https://github.com/ProjectIgnis/CardScripts/wiki/Extra-Rules
+- ocgcore-wasm: https://github.com/n1xx1/ocgcore-wasm
+- JEP 454, Foreign Function & Memory API (final in Java 22): https://openjdk.org/jeps/454
+- jextract: https://github.com/openjdk/jextract
+- Chicory: https://github.com/dylibso/chicory
+- koishipro-core.js: https://www.pkgstats.com/pkg:koishipro-core.js
+- WindBot Ignite: https://github.com/ProjectIgnis/WindBot-Ignite
+- ygo-agent: https://github.com/sbl1996/ygo-agent
+- EDOpro-server-ts: https://github.com/diangogav/EDOpro-server-ts
+- ProjectIgnis FAQ: https://projectignis.github.io/faq.html
+- AGPL-3.0 text: https://www.gnu.org/licenses/agpl-3.0.txt
