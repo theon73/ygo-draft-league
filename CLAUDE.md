@@ -19,6 +19,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Frontend: `cd frontend && npm install && npm run dev`
 - Frontend typecheck/build: `npm run build`
 - Hosting: see `docs/deploy.md` (Cloudflare Worker in `frontend/worker` + `frontend/wrangler.jsonc`, Railway settings in `.railway/railway.ts`: Railway's Infrastructure as Code, applied with `railway config plan` / `apply`; variables stay in the dashboard). Frontend deploys from CI on `main` (the Deploy frontend job); by hand: `cd frontend && npm run deploy`. Nightly database backups: `backup/` (Railway cron service, `pg_dump` to the private R2 bucket `db-backups`, 30 days)
+- Production smoke test: `scripts/smoke-test.sh` (read-only checks of the live site; `--commit <sha>` waits for a deploy; also runs in CI after the frontend deploy and every 6 hours, `.github/workflows/smoke-test.yml`). See `docs/deploy.md` §5.
 - CI: `.github/workflows/ci.yml` runs the backend tests, the Docker image build and the frontend build on every PR and push to `main`.
 
 ## Conventions

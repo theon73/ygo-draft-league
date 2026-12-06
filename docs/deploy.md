@@ -26,7 +26,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 3 | Railway project, Postgres, variables, first boot (`ygo-draft-league-production.up.railway.app`) | Done (2026-12-04) |
 | 4 | `BACKEND_ORIGIN` in `wrangler.jsonc`, `wrangler login`, `npm run deploy` | Done (2026-12-04) |
 | 1b | Cache rule: don't cache 404s on `cards.` | Done (2026-12-04) |
-| 5 | Smoke test | In progress: site, sign-in, admin and a Gauntlet work; images slow until warmed |
+| 5 | Smoke test: `scripts/smoke-test.sh` (YGO-101), then the manual list | Script passes (22 checks, 2026-12-04); manual: sign-in, admin and a Gauntlet confirmed; the rest of the list not yet |
 | 6 | Email routing for `privacy@` | Not started |
 | — | Cloudflare SSL/TLS → Always Use HTTPS | Done (2026-12-04) |
 | 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Done (2026-12-04) |
@@ -108,12 +108,29 @@ Redeploy the frontend the same way after frontend changes. YGO-93 moves this int
 
 ## 5. Smoke test
 
-1. `https://www.ygodraftduel.com` redirects to `https://ygodraftduel.com`, and the home page loads with the footer.
-2. **Sign in with Google** → back on the site, signed in, asked to pick a username.
-3. `https://ygodraftduel.com/api/auth/session` shows `"admin":true` for you (APP_ADMINS worked).
-4. The Cards page shows card images. The first view of each comes through the backend, and later views come straight from `cards.ygodraftduel.com`. Refresh, then check in the browser's dev tools that images now load from `cards.ygodraftduel.com`.
-5. Create a test league and season and set its pool. Generating a pool queues its thumbnails (about 2.8k for a 2008 pool, ~10 minutes at 5 per second). The backend also warms every card's images at each start (YGO-90; ~1.5 h the first time, oldest cards first); the bottom of the Gauntlets page shows admins how far along it is.
-6. Open a draft room in two browsers: picks show up live in both.
+**Automated (YGO-101):** `scripts/smoke-test.sh` checks the live site from outside in a few seconds and changes nothing, so run it whenever something feels off. It covers:
+- the redirects (http, www.), the app and its app routes, and the script bundle being a production build;
+- the API through the Worker: health, signed-out session, dev login off, sign-in required where it should be, and the Google sign-in redirect coming back to `ygodraftduel.com` (the forwarded headers) with a Secure, HttpOnly cookie;
+- the data: catalog loaded, last sync succeeded, every official ban list in the repo imported, and Railway's database health check;
+- card images: the backend serves one, `cards.` serves it cached for a year, a missing image is a 404 that isn't cached (step 1b). Skipped in text-only mode.
+
+```sh
+scripts/smoke-test.sh                          # the site as it is now
+scripts/smoke-test.sh --commit <sha>           # first wait (15 min max) until the backend runs that merge or later
+SMOKE_SESSION=<cookie> scripts/smoke-test.sh   # plus signed-in checks: you're an admin, admin pages answer
+```
+
+For `SMOKE_SESSION`, copy the value of the `SESSION` cookie on ygodraftduel.com (dev tools → Application → Cookies). It is your sign-in: pass it on the command line only, never in a file, chat or CI.
+
+It also runs:
+- **after every frontend deploy** (CI's Smoke test production job). That job doesn't wait for the backend's new version (Railway holds it until CI finishes), and it can't fail the run, since a failed run makes Railway skip the backend deploy, which could be the fix. Read its result on the run.
+- **every 6 hours** (`.github/workflows/smoke-test.yml`), which emails on failure if GitHub's failed-workflow email is on (see Day to day). Run it by hand from GitHub → Actions → Smoke test, optionally with a commit to wait for.
+
+**By hand, after a change to sign-in, live updates or the hosting setup:**
+1. **Sign in with Google** → back on the site, signed in (a new account is asked to pick a username).
+2. Cards page: images show. In the browser's dev tools, they load from `cards.ygodraftduel.com`.
+3. Create a test league and season and set its pool. Generating a pool queues its thumbnails. The backend also warms every card's images at each start (YGO-90; ~1.5 h the first time, oldest cards first); the bottom of the Gauntlets page shows admins how far along it is.
+4. Open a draft room in two browsers: picks show up live in both. Same for a Gauntlet with a friend, and Messages.
 
 ## 6. Email: privacy@ygodraftduel.com
 
@@ -198,6 +215,7 @@ The steps in §3 and §8 above still describe setting up from scratch; after tha
 - **Backend deploys** happen automatically on every push to `main` once CI passes (Railway's GitHub integration). There are deliberately no watch paths: Railway judged a merge commit by its own (empty) file list and skipped a backend change (YGO-91). A docs-only merge rebuilds the backend too, which is harmless: the new version takes over only after its health check passes.
 - **Frontend deploys** happen in CI after the checks pass on `main` (the Deploy frontend job). A run that fails to deploy shows red under GitHub → Actions; rerun it from there.
 - **A failed CI run blocks both deploys**: Deploy frontend waits for every check, and Railway's Wait for CI holds the backend. Turn on GitHub's email for failed workflows (GitHub → Settings → Notifications → Actions) so a red run doesn't go unnoticed. A download error such as `429 Too Many Requests` is the package servers, not the code: GitHub → Actions → the run → **Re-run failed jobs** (YGO-97 made these rare: a Maven Central mirror and cached Docker layers).
+- **Smoke test**: `scripts/smoke-test.sh` any time (§5). It runs after each frontend deploy and every 6 hours in GitHub Actions; a red scheduled run means the live site broke.
 - **Backups**: nightly at 09:00 UTC, kept 30 days (R2 → `db-backups`). A failed run shows in the backup service's Deployments in Railway.
 - **Takedown switch**: set `CARD_IMAGES_ENABLED=false` on the Railway service (it redeploys), then empty the `card-images` bucket.
 - **Logs**: Railway service → Deployments → View logs. The Worker: Cloudflare → Workers → ygo-draft-duel → Logs.
