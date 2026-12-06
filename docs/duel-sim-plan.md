@@ -305,7 +305,7 @@ Theo's call. A second Railway service is needed from YGO-110.
 | YGO-104 | prerequisite | Java 21 → 25 (Gradle toolchain, Dockerfile, CI). FFM needs 22+. | The league app on 25, deployed, nothing else changed | Done (PR #97) |
 | YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM, load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | Done: yes, see [results](#engine-spike-results-ygo-105) |
 | YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | Done: `backend/duel-service` (the spike's binding, a health check on 8090) and `backend/duel-api` (empty until YGO-108) |
-| YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | |
+| YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | Done: `buildEngineCore`, `checkEngineCoverage`, CI job Duel engine (Linux x64, macOS arm64); prize cards from `cards-unofficial.cdb` |
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
@@ -325,8 +325,8 @@ works on macOS arm64 and Linux x64, so the WASM fallback (Chicory) isn't needed.
 | Determinism | The same seed and answers give the **byte-identical message stream**: 20 of 20 seeds replayed, and one digest over 200 duels is identical on macOS arm64 (clang) and Linux x64 (g++). Resume by replay works across machines and deploys. The host shuffles the starting deck (the core doesn't), from the duel's seed. |
 | Prompt types | All 21 decoded and answered legally by bot level 0. 20 came up in play; the core's own rock-paper-scissors never did. |
 | Card coverage, TCG pool to 2008-03-01 (2,715 cards from our catalog) | 2,707 have data in `cards.cdb` and a script (or are Normal Monsters), and every one loads with no Lua error. 2,000 duels with random 40-card decks from the whole pool used all 2,707 with no rejected answers. |
-| The 8 without data | World Championship 2004/2007 prize cards (Ulevo, Meteo the Matchless, Chimaera, the Master of Beasts, …). They're in `cards-unofficial.cdb` with scripts in `unofficial/`; Get Your Game On! is there as 511000561, not our 111000561. YGO-107's coverage check needs a decision for them (load `cards-unofficial.cdb` too, or treat prize cards as out of pool). |
-| Script bugs | One in 2,000 random duels: Rivalry of Warlords (90846359) logs a Lua error in a corner case. The core logs it and the duel continues; errors don't crash it. Worth reporting upstream. |
+| The 8 without data | World Championship 2004/2007 prize cards (Ulevo, Meteo the Matchless, Chimaera, the Master of Beasts, …). They're in `cards-unofficial.cdb` with scripts in `unofficial/`; Get Your Game On! is there as 511000561, not our 111000561. Decided (Theo, YGO-107): load `cards-unofficial.cdb` too, with a passcode map (`engine/passcodes.tsv`) for the ones numbered differently; pools stay what the league app shows. |
+| Script bugs | One in 2,000 random duels: Rivalry of Warlords (90846359) logs a Lua error in a corner case; Serial Spell (49398568) another, seen in YGO-107's 400 pool duels. The core logs it and the duel continues; errors don't crash it. Worth reporting upstream. |
 | Licences | Core: AGPL-3.0-or-later. CardScripts: AGPL-3.0. **BabelCDB: no licence file**, so we fetch it at a pinned commit instead of committing it (`fetch-vendor.sh`); same for the other two for now, to keep the repo small (CardScripts is 115 MB). |
 
 Learned on the way:
@@ -344,7 +344,6 @@ Learned on the way:
 
 - Which mode first, and its rules (later, after the foundation).
 - BabelCDB has no licence file (checked 2026-12-06): fetch it at a pinned commit, don't commit it. Asking ProjectIgnis is optional.
-- The 8 World Championship prize cards in the 2008 pool: load `cards-unofficial.cdb`, or keep prize cards out of pools (YGO-107).
 
 ## Sources
 

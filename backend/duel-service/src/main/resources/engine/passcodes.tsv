@@ -1,0 +1,4 @@
+# Catalog passcode (YGOPRODeck, what the league app knows) -> engine code (BabelCDB), where they differ.
+# Prize and promo cards YGOPRODeck numbers on its own; the check (checkEngineCoverage) fails until each is mapped here.
+# catalog	engine	name
+111000561	511000561	Get Your Game On!
