@@ -55,3 +55,7 @@ The live site is **https://ygodraftduel.com**, built from `main`:
 - **Takedown switch:** `CARD_IMAGES_ENABLED=false` on Railway shows cards as text only.
 
 Setup steps, the variables each service needs, and day-to-day operations (logs, costs, redeploying) are in [docs/deploy.md](docs/deploy.md). Hosting decisions and costs are in [PLANNING.md](PLANNING.md) §2.
+
+## Licence
+
+[GNU AGPL-3.0](LICENSE). Card names, text and images belong to Konami; this project is not affiliated with or endorsed by Konami.

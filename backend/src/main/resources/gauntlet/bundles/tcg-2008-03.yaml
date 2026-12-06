@@ -1213,9 +1213,9 @@ bundles:
     exclusive: ["Toon Goblin Attack Force"]
   - name: "Toon World (plus)"
     id: 224
-    why: "Two Toon Worlds, Toon Summoned Skull and Gemini Elf, and Field Barrier to keep the Toon World up."
-    cards: ["Toon World", "Toon World", "Field Barrier", "Toon Summoned Skull", "Gemini Elf"]
-    exclusive: ["Toon Summoned Skull", "Gemini Elf"]
+    why: "Two Toon Worlds, Toon Summoned Skull and Toon Gemini Elf, and Field Barrier to keep the Toon World up."
+    cards: ["Toon World", "Toon World", "Field Barrier", "Toon Summoned Skull", "Toon Gemini Elf"]
+    exclusive: ["Toon Summoned Skull", "Toon Gemini Elf"]
   - name: "Toon Summoned Skull"
     id: 225
     why: "Toon World and Toon Summoned Skull, which attacks directly."
