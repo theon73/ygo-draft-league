@@ -1,8 +1,8 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.engine.Message.*;
+
 import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,18 +11,13 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Bot level 0: a random legal answer to every prompt the core can ask. Message layouts and answer formats come from
- * the core's {@code playerop.cpp}; each prompt's answer passes the same checks the core makes, so a MSG_RETRY means a
- * bug here. Slightly biased towards moving the duel on (attacking, ending phases) so random duels finish.
+ * Bot level 0: a random legal answer to every prompt the core can ask. Answer formats come from the core's
+ * {@code playerop.cpp}; each answer passes the same checks the core makes, so a {@link Retry} means a bug here.
+ * Slightly biased towards moving the duel on (attacking, ending phases) so random duels finish.
+ * <p>
+ * Its random draws are in a fixed order per prompt: changing that order changes every random duel's digest.
  */
 final class RandomPlayer {
-
-    static final int MSG_SELECT_BATTLECMD = 10, MSG_SELECT_IDLECMD = 11, MSG_SELECT_EFFECTYN = 12, MSG_SELECT_YESNO = 13,
-            MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16, MSG_SELECT_PLACE = 18,
-            MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21, MSG_SELECT_COUNTER = 22,
-            MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25, MSG_SELECT_UNSELECT_CARD = 26,
-            MSG_ROCK_PAPER_SCISSORS = 132, MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142,
-            MSG_ANNOUNCE_NUMBER = 143;
 
     private static final int LOCATION_MZONE = 0x04, LOCATION_SZONE = 0x08;
 
@@ -34,106 +29,74 @@ final class RandomPlayer {
         this.db = db;
     }
 
-    static boolean isPrompt(int type) {
-        return switch (type) {
-            case MSG_SELECT_BATTLECMD, MSG_SELECT_IDLECMD, MSG_SELECT_EFFECTYN, MSG_SELECT_YESNO, MSG_SELECT_OPTION,
-                 MSG_SELECT_CARD, MSG_SELECT_CHAIN, MSG_SELECT_PLACE, MSG_SELECT_POSITION, MSG_SELECT_TRIBUTE,
-                 MSG_SORT_CHAIN, MSG_SELECT_COUNTER, MSG_SELECT_SUM, MSG_SELECT_DISFIELD, MSG_SORT_CARD,
-                 MSG_SELECT_UNSELECT_CARD, MSG_ROCK_PAPER_SCISSORS, MSG_ANNOUNCE_RACE, MSG_ANNOUNCE_ATTRIB,
-                 MSG_ANNOUNCE_CARD, MSG_ANNOUNCE_NUMBER -> true;
-            default -> false;
-        };
-    }
-
-    byte[] answer(Duel.Message m) {
-        ByteBuffer b = m.body().duplicate().order(ByteOrder.LITTLE_ENDIAN);
-        int player = u8(b);
-        return switch (m.type()) {
-            case MSG_SELECT_BATTLECMD -> battle(b);
-            case MSG_SELECT_IDLECMD -> idle(b);
-            case MSG_SELECT_EFFECTYN, MSG_SELECT_YESNO -> int32(rng.nextInt(4) == 0 ? 0 : 1);
-            case MSG_SELECT_OPTION -> int32(rng.nextInt(u8(b)));
-            case MSG_SELECT_CARD -> selectCard(b);
-            case MSG_SELECT_TRIBUTE -> tribute(b);
-            case MSG_SELECT_UNSELECT_CARD -> unselect(b);
-            case MSG_SELECT_CHAIN -> chain(b);
-            case MSG_SELECT_PLACE, MSG_SELECT_DISFIELD -> place(b, player);
-            case MSG_SELECT_POSITION -> position(b);
-            case MSG_SELECT_COUNTER -> counter(b);
-            case MSG_SELECT_SUM -> sum(b);
-            case MSG_SORT_CARD, MSG_SORT_CHAIN -> new byte[]{-1};   // keep the default order
-            case MSG_ROCK_PAPER_SCISSORS -> int32(1 + rng.nextInt(3));
-            case MSG_ANNOUNCE_RACE -> announceBits(b, true);
-            case MSG_ANNOUNCE_ATTRIB -> announceBits(b, false);
-            case MSG_ANNOUNCE_CARD -> announceCard(b);
-            case MSG_ANNOUNCE_NUMBER -> int32(rng.nextInt(u8(b)));
-            default -> throw new IllegalArgumentException("not a prompt: " + m.type());
+    byte[] answer(Prompt p) {
+        return switch (p) {
+            case SelectBattleCmd m -> battle(m);
+            case SelectIdleCmd m -> idle(m);
+            case SelectEffectYesNo m -> Answers.yesNo(rng.nextInt(4) != 0);
+            case SelectYesNo m -> Answers.yesNo(rng.nextInt(4) != 0);
+            case SelectOption m -> Answers.index(rng.nextInt(m.options().size()));
+            case SelectCard m -> selectCard(m);
+            case SelectTribute m -> tribute(m);
+            case SelectUnselectCard m -> unselect(m);
+            case SelectChain m -> chain(m);
+            case SelectPlace m -> place(m);
+            case SelectPosition m -> position(m);
+            case SelectCounter m -> counter(m);
+            case SelectSum m -> sum(m);
+            case SortCards m -> Answers.defaultOrder();
+            case RockPaperScissors m -> Answers.index(1 + rng.nextInt(3));
+            case AnnounceRace m -> Answers.race(randomBits(m.count(), m.available()));
+            case AnnounceAttribute m -> Answers.attribute((int) randomBits(m.count(), Integer.toUnsignedLong(m.available())));
+            case AnnounceCard m -> announceCard(m);
+            case AnnounceNumber m -> Answers.index(rng.nextInt(m.options().size()));
         };
     }
 
     // ---- battle and main phase
 
-    private byte[] battle(ByteBuffer b) {
-        int chains = b.getInt();
-        skip(b, chains * 19);
-        int attacks = b.getInt();
-        skip(b, attacks * 8);
-        boolean m2 = u8(b) != 0, ep = u8(b) != 0;
+    private byte[] battle(SelectBattleCmd m) {
+        int attacks = m.attackers().size(), chains = m.activatable().size();
         List<int[]> options = new ArrayList<>();   // {t, s}
         for (int i = 0; i < attacks; i++) options.add(new int[]{1, i});
         if (attacks > 0) options.addAll(List.copyOf(options));   // attacking is twice as likely as anything else
         for (int i = 0; i < chains; i++) options.add(new int[]{0, i});
-        if (m2) options.add(new int[]{2, 0});
-        if (ep) options.add(new int[]{3, 0});
+        if (m.canMain2()) options.add(new int[]{2, 0});
+        if (m.canEnd()) options.add(new int[]{3, 0});
         int[] o = options.get(rng.nextInt(options.size()));
-        return int32((o[1] << 16) | o[0]);
+        return Answers.command(o[0], o[1]);
     }
 
-    private byte[] idle(ByteBuffer b) {
-        int[] sizes = {10, 10, 7, 10, 10, 19};   // summon, special summon, reposition, monster set, spell/trap set, activate
-        int[] counts = new int[6];
-        for (int t = 0; t < 6; t++) {
-            counts[t] = b.getInt();
-            skip(b, counts[t] * sizes[t]);
-        }
-        boolean bp = u8(b) != 0, ep = u8(b) != 0;
+    private byte[] idle(SelectIdleCmd m) {
+        int[] counts = {m.summonable().size(), m.specialSummonable().size(), m.repositionable().size(),
+                m.monsterSettable().size(), m.spellSettable().size(), m.activatable().size()};
         List<int[]> options = new ArrayList<>();
         for (int t = 0; t < 6; t++) for (int i = 0; i < counts[t]; i++) options.add(new int[]{t, i});
         // Moving on is as likely as one action, so a turn does a few things on average and always ends.
-        if (bp) options.add(new int[]{6, 0});
-        if (ep) options.add(new int[]{7, 0});
+        if (m.canBattle()) options.add(new int[]{6, 0});
+        if (m.canEnd()) options.add(new int[]{7, 0});
         int[] o = options.get(rng.nextInt(options.size()));
-        return int32((o[1] << 16) | o[0]);
+        return Answers.command(o[0], o[1]);
     }
 
-    private byte[] chain(ByteBuffer b) {
-        u8(b);   // spe_count
-        boolean forced = u8(b) != 0;
-        b.getInt();
-        b.getInt();
-        int count = b.getInt();
-        if (count == 0) return int32(-1);
-        if (!forced && rng.nextInt(2) == 0) return int32(-1);
-        return int32(rng.nextInt(count));
+    private byte[] chain(SelectChain m) {
+        int count = m.chains().size();
+        if (count == 0) return Answers.none();
+        if (!m.forced() && rng.nextInt(2) == 0) return Answers.none();
+        return Answers.index(rng.nextInt(count));
     }
 
     // ---- card selections
 
-    private byte[] selectCard(ByteBuffer b) {
-        boolean cancelable = u8(b) != 0;
-        int min = b.getInt(), max = b.getInt(), count = b.getInt();
-        if (cancelable && min == 0 && rng.nextInt(4) == 0) return int32(-1);
-        return indices(pick(count, Math.max(min, 1) + rng.nextInt(Math.max(1, max - Math.max(min, 1) + 1))));
+    private byte[] selectCard(SelectCard m) {
+        int min = m.min(), max = m.max(), count = m.cards().size();
+        if (m.cancelable() && min == 0 && rng.nextInt(4) == 0) return Answers.none();
+        return Answers.cards(pick(count, Math.max(min, 1) + rng.nextInt(Math.max(1, max - Math.max(min, 1) + 1))));
     }
 
-    private byte[] tribute(ByteBuffer b) {
-        boolean cancelable = u8(b) != 0;
-        int min = b.getInt(), max = b.getInt(), count = b.getInt();
-        int[] release = new int[count];
-        for (int i = 0; i < count; i++) {
-            skip(b, 10);
-            release[i] = u8(b);
-        }
+    private byte[] tribute(SelectTribute m) {
+        int min = m.min(), max = m.max(), count = m.cards().size();
+        int[] release = m.cards().stream().mapToInt(TributeCard::releaseParam).toArray();
         // The core checks: at most max cards, and their tribute values add up to at least min.
         for (int attempt = 0; attempt < 200; attempt++) {
             List<Integer> order = pick(count, count);
@@ -144,34 +107,22 @@ final class RandomPlayer {
                 chosen.add(i);
                 total += release[i];
             }
-            if (total >= min && chosen.size() <= max && !chosen.isEmpty()) return indices(chosen);
+            if (total >= min && chosen.size() <= max && !chosen.isEmpty()) return Answers.cards(chosen);
         }
-        if (cancelable) return int32(-1);
+        if (m.cancelable()) return Answers.none();
         throw new IllegalStateException("no legal tribute");
     }
 
-    private byte[] unselect(ByteBuffer b) {
-        boolean finishable = u8(b) != 0, cancelable = u8(b) != 0;
-        b.getInt();
-        b.getInt();
-        int select = b.getInt();
-        skip(b, select * 14);
-        int unselect = b.getInt();
+    private byte[] unselect(SelectUnselectCard m) {
+        int select = m.select().size(), unselect = m.unselect().size();
         // Finishing or cancelling when allowed; otherwise add a card. Never take a card back out, which could loop.
-        if ((finishable || cancelable) && (select == 0 || rng.nextInt(3) == 0)) return int32(-1);
-        int idx = select > 0 ? rng.nextInt(select) : select + rng.nextInt(unselect);
-        return concat(int32(1), int32(idx));
+        if ((m.finishable() || m.cancelable()) && (select == 0 || rng.nextInt(3) == 0)) return Answers.none();
+        return Answers.pickOne(select > 0 ? rng.nextInt(select) : select + rng.nextInt(unselect));
     }
 
-    private byte[] counter(ByteBuffer b) {
-        b.getShort();
-        int need = Short.toUnsignedInt(b.getShort());
-        int count = b.getInt();
-        int[] has = new int[count];
-        for (int i = 0; i < count; i++) {
-            skip(b, 7);
-            has[i] = Short.toUnsignedInt(b.getShort());
-        }
+    private byte[] counter(SelectCounter m) {
+        int need = m.count(), count = m.cards().size();
+        int[] has = m.cards().stream().mapToInt(CounterCard::counters).toArray();
         int[] take = new int[count];
         while (need > 0) {
             int i = rng.nextInt(count);
@@ -180,32 +131,19 @@ final class RandomPlayer {
                 need--;
             }
         }
-        ByteBuffer out = ByteBuffer.allocate(2 * count).order(ByteOrder.LITTLE_ENDIAN);
-        for (int t : take) out.putShort((short) t);
-        return out.array();
+        return Answers.counters(take);
     }
 
-    private byte[] sum(ByteBuffer b) {
-        boolean atLeast = u8(b) != 0;   // 0: the sum must be exact (with min..max cards); 1: reach acc with no spare card
-        int acc = b.getInt(), min = b.getInt(), max = b.getInt();
-        int must = b.getInt();
-        List<Integer> mustParams = new ArrayList<>();
-        for (int i = 0; i < must; i++) {
-            skip(b, 14);
-            mustParams.add(b.getInt());
-        }
-        int count = b.getInt();
-        int[] params = new int[count];
-        for (int i = 0; i < count; i++) {
-            skip(b, 14);
-            params[i] = b.getInt();
-        }
+    private byte[] sum(SelectSum m) {
+        List<Integer> mustParams = m.mustSelect().stream().map(SumCard::param).toList();
+        int[] params = m.cards().stream().mapToInt(SumCard::param).toArray();
         // Depth-first over random orders of the cards, with a node budget: hands are small, so this finds an answer.
-        List<Integer> order = pick(count, count);
+        List<Integer> order = pick(params.length, params.length);
         Deque<Integer> chosen = new ArrayDeque<>();
         int[] budget = {200_000};
-        if (searchSum(order, 0, chosen, mustParams, params, acc, min, max, atLeast, budget)) return indices(new ArrayList<>(chosen));
-        throw new IllegalStateException("no legal sum for acc=" + acc);
+        if (searchSum(order, 0, chosen, mustParams, params, m.target(), m.min(), m.max(), m.atLeast(), budget))
+            return Answers.cards(new ArrayList<>(chosen));
+        throw new IllegalStateException("no legal sum for target=" + m.target());
     }
 
     private boolean searchSum(List<Integer> order, int from, Deque<Integer> chosen, List<Integer> must, int[] params, int acc,
@@ -249,9 +187,8 @@ final class RandomPlayer {
 
     // ---- zones, positions, declarations
 
-    private byte[] place(ByteBuffer b, int player) {
-        int count = u8(b);
-        int flag = b.getInt();   // a set bit is a zone that can't be chosen
+    private byte[] place(SelectPlace m) {
+        int player = m.player(), flag = m.blockedZones();
         List<byte[]> free = new ArrayList<>();
         for (int bit = 0; bit < 32; bit++) {
             if ((flag & (1 << bit)) != 0) continue;
@@ -264,72 +201,36 @@ final class RandomPlayer {
         }
         Collections.shuffle(free, rng);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        for (int i = 0; i < count; i++) out.writeBytes(free.get(i));
+        for (int i = 0; i < m.count(); i++) out.writeBytes(free.get(i));
         return out.toByteArray();
     }
 
-    private byte[] position(ByteBuffer b) {
-        b.getInt();
-        int positions = u8(b);
+    private byte[] position(SelectPosition m) {
         List<Integer> options = new ArrayList<>();
-        for (int p : new int[]{0x1, 0x2, 0x4, 0x8}) if ((positions & p) != 0) options.add(p);
-        return int32(options.get(rng.nextInt(options.size())));
+        for (int p : new int[]{0x1, 0x2, 0x4, 0x8}) if ((m.positions() & p) != 0) options.add(p);
+        return Answers.index(options.get(rng.nextInt(options.size())));
     }
 
-    private byte[] announceBits(ByteBuffer b, boolean race) {
-        int count = u8(b);
-        long available = race ? b.getLong() : Integer.toUnsignedLong(b.getInt());
+    private long randomBits(int count, long available) {
         List<Long> bits = new ArrayList<>();
         for (int i = 0; i < 64; i++) if ((available & (1L << i)) != 0) bits.add(1L << i);
         Collections.shuffle(bits, rng);
         long chosen = 0;
         for (int i = 0; i < count; i++) chosen |= bits.get(i);
-        if (race) return ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(chosen).array();
-        return int32((int) chosen);
+        return chosen;
     }
 
-    private byte[] announceCard(ByteBuffer b) {
-        int count = u8(b);
-        long[] ops = new long[count];
-        for (int i = 0; i < count; i++) ops[i] = b.getLong();
+    private byte[] announceCard(AnnounceCard m) {
+        long[] ops = m.opcodes().stream().mapToLong(Long::longValue).toArray();
         List<CardDb.Card> ok = db.all().stream().filter(c -> Declarable.test(c, ops)).toList();
         if (ok.isEmpty()) throw new IllegalStateException("no declarable card");
-        return int32(ok.get(rng.nextInt(ok.size())).code());
+        return Answers.index(ok.get(rng.nextInt(ok.size())).code());
     }
-
-    // ---- helpers
 
     private List<Integer> pick(int n, int k) {
         List<Integer> all = new ArrayList<>();
         for (int i = 0; i < n; i++) all.add(i);
         Collections.shuffle(all, rng);
         return new ArrayList<>(all.subList(0, Math.min(k, n)));
-    }
-
-    /** The core's card-list answer: type 0, a count, then 32-bit indices. */
-    private static byte[] indices(List<Integer> idx) {
-        ByteBuffer out = ByteBuffer.allocate(8 + 4 * idx.size()).order(ByteOrder.LITTLE_ENDIAN);
-        out.putInt(0).putInt(idx.size());
-        idx.forEach(out::putInt);
-        return out.array();
-    }
-
-    static byte[] int32(int v) {
-        return ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array();
-    }
-
-    private static byte[] concat(byte[] a, byte[] b) {
-        byte[] out = new byte[a.length + b.length];
-        System.arraycopy(a, 0, out, 0, a.length);
-        System.arraycopy(b, 0, out, a.length, b.length);
-        return out;
-    }
-
-    private static int u8(ByteBuffer b) {
-        return Byte.toUnsignedInt(b.get());
-    }
-
-    private static void skip(ByteBuffer b, int n) {
-        b.position(b.position() + n);
     }
 }

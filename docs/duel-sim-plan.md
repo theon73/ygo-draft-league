@@ -82,7 +82,8 @@ A separate Spring Boot app (its own process and Railway service, built from the 
 | **Replays** | Any finished duel can be played back from its log. |
 | **Headless runner** | Bot vs bot with no UI, in bulk: balance data, and testing content ("does the starter deck beat this boss about half the time?"). |
 
-**DuelSpec**, the one interface everything above uses (a sketch):
+**DuelSpec**, the one interface everything above uses (a sketch; the real one, from YGO-108, is
+`backend/duel-api/.../DuelSpec.java`):
 
 ```jsonc
 {
@@ -306,7 +307,7 @@ Theo's call. A second Railway service is needed from YGO-110.
 | YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM, load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | Done: yes, see [results](#engine-spike-results-ygo-105) |
 | YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | Done: `backend/duel-service` (the spike's binding, a health check on 8090) and `backend/duel-api` (empty until YGO-108) |
 | YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | Done: `buildEngineCore`, `checkEngineCoverage`, CI job Duel engine (Linux x64, macOS arm64); prize cards from `cards-unofficial.cdb` |
-| YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | |
+| YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | Done: see [Duel host results](#duel-host-results-ygo-108) |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
 | YGO-111+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
@@ -336,9 +337,22 @@ Learned on the way:
 - Cards can be put straight onto the field at setup (`OCG_DuelNewCard` with a zone and position), which is what the DuelSpec's `startingBoard` needs.
 - The core has rule presets beside Master Rule 5, including `DUEL_MODE_GOAT` (the 2005 GOAT format's rulings). The spike used MR5 (modern rules, as decided).
 - An exception thrown in an upcall kills the JVM, so every callback catches everything. A native crash still ends the process (the reason for a separate duel service, unchanged).
-- Not measured: memory per open duel. Measure it in YGO-108, before deciding how many idle duels stay in memory.
+- Memory per open duel: measured in YGO-108, about 2 MB (see [Duel host results](#duel-host-results-ygo-108)).
 
 **Layout for YGO-106** (decided here): the league app stays the root project in `backend/` (Railway, the Dockerfile and CI keep their paths), with two subprojects included from `backend/settings.gradle`: `backend/duel-service` (the Spring Boot duel service, with the engine binding) and `backend/duel-api` (DuelSpec, result types, shared by both apps).
+
+## Duel host results (YGO-108)
+
+Run 2026-12-06. `DuelEngine.start(spec)` gives a running `EngineDuel`; the duel-service README shows the API.
+
+| Question | Answer |
+|---|---|
+| A duel from data alone | Yes: a JSON DuelSpec (seed and two decks; everything else defaults) plays to the end with random answers (`EngineDuelTest`, run in CI on both platforms). |
+| Message parsing | All 21 prompt types parsed into records, plus win, new turn, new phase and retry; the rest kept raw. Proof: the spike's random bot, rewritten over the parsed prompts, gives a **byte-identical digest** over 40 Gauntlet and 40 random-pool duels (every message and answer). |
+| Who goes first | The core always starts with its first player, so the host seats the spec's players: seat 0 goes first (`firstPlayer`, or a coin toss from the seed). Messages name seats. |
+| Rules in the spec | The core's presets (MR1 to MR5, GOAT; MR5 by default), LP, starting hand and draws per turn, each overridable per player; starting board in any zone. |
+| **Memory per open duel** | **About 2 MB** on Linux x64 (the core's Lua state with every card's script loaded; the Java side is 6 KB). 300 open duels: 416 MB to 1,032 MB. No leak: 4,800 duels opened and closed in a row level off (glibc keeps freed memory, so the process doesn't shrink back). macOS numbers are unreliable (memory compression). |
+| What that means for YGO-110 | A Railway service with 1 GB holds a few hundred open duels. Idle duels (a player away) should be closed and **resumed by replay** when the player returns, as planned; how long "idle" is gets decided there. |
 
 ## Open questions
 

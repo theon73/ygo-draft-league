@@ -19,8 +19,9 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
 
 /**
- * One duel in the core: created from a seed and two decks, then stepped with {@link #process()} and answered with
- * {@link #respond(byte[])}. Not thread-safe; the core calls back into this object on the calling thread.
+ * One duel in the core, at the level of its C API: created with options, given cards, then stepped with
+ * {@link #process()} and answered with {@link #respond(byte[])}. {@link EngineDuel} is the host's view on top.
+ * Not thread-safe: one thread at a time (any thread; the core calls back into this object on the calling thread).
  */
 final class Duel implements AutoCloseable {
 
@@ -30,15 +31,30 @@ final class Duel implements AutoCloseable {
     private final Ocg ocg;
     private final CardDb db;
     private final Scripts scripts;
-    private final Arena arena = Arena.ofConfined();
+    // Shared, not confined: a duel is stepped by whichever thread handles its player's answer (one at a time).
+    private final Arena arena = Arena.ofShared();
     private final MemorySegment handle;
 
     final Set<Integer> missingData = new LinkedHashSet<>();
     final Set<String> missingScripts = new LinkedHashSet<>();
     final List<String> errors = new ArrayList<>();
 
+    /** The core's per-player options ({@code OCG_Player}). */
+    record Team(int startingLp, int startingHand, int drawPerTurn) {}
+
+    /** The spike's duel: both players with {@code lp}, 5 cards, 1 a turn; decks shuffled from the seed. */
     Duel(Ocg ocg, CardDb db, Scripts scripts, long seed, long flags, int lp, List<Integer> deck0, List<Integer> extra0,
          List<Integer> deck1, List<Integer> extra1) {
+        this(ocg, db, scripts, seed, flags, new Team(lp, 5, 1), new Team(lp, 5, 1));
+        var rng = new java.util.Random(seed);   // the host shuffles the starting deck; the core doesn't
+        addCards(0, shuffled(deck0, rng), Ocg.LOCATION_DECK);
+        addCards(0, extra0, Ocg.LOCATION_EXTRA);
+        addCards(1, shuffled(deck1, rng), Ocg.LOCATION_DECK);
+        addCards(1, extra1, Ocg.LOCATION_EXTRA);
+    }
+
+    /** An empty duel: add cards with {@link #addCard}, then {@link #start()}. */
+    Duel(Ocg ocg, CardDb db, Scripts scripts, long seed, long flags, Team team0, Team team1) {
         this.ocg = ocg;
         this.db = db;
         this.scripts = scripts;
@@ -64,11 +80,12 @@ final class Duel implements AutoCloseable {
                 opts.set(JAVA_LONG, 8L * i, z ^ (z >>> 31));
             }
             opts.set(JAVA_LONG, off("flags"), flags);
-            for (String team : new String[]{"team1", "team2"}) {
-                long base = off(team);
-                opts.set(JAVA_INT, base, lp);
-                opts.set(JAVA_INT, base + 4, 5);
-                opts.set(JAVA_INT, base + 8, 1);
+            Team[] teams = {team0, team1};
+            for (int t = 0; t < 2; t++) {
+                long base = off(t == 0 ? "team1" : "team2");
+                opts.set(JAVA_INT, base, teams[t].startingLp());
+                opts.set(JAVA_INT, base + 4, teams[t].startingHand());
+                opts.set(JAVA_INT, base + 8, teams[t].drawPerTurn());
             }
             opts.set(ADDRESS, off("cardReader"), cardReader);
             opts.set(ADDRESS, off("scriptReader"), scriptReader);
@@ -85,11 +102,6 @@ final class Duel implements AutoCloseable {
                 if (readScript(MemorySegment.NULL, handle, arena.allocateFrom(global)) == 0)
                     throw new IllegalStateException("could not load " + global);
             }
-            var rng = new java.util.Random(seed);   // the host shuffles the starting deck; the core doesn't
-            addCards(0, shuffled(deck0, rng), Ocg.LOCATION_DECK);
-            addCards(0, extra0, Ocg.LOCATION_EXTRA);
-            addCards(1, shuffled(deck1, rng), Ocg.LOCATION_DECK);
-            addCards(1, extra1, Ocg.LOCATION_EXTRA);
         } catch (RuntimeException e) {
             arena.close();
             throw e;
@@ -109,18 +121,33 @@ final class Duel implements AutoCloseable {
         return Ocg.DUEL_OPTIONS.byteOffset(java.lang.foreign.MemoryLayout.PathElement.groupElement(name));
     }
 
-    private void addCards(int team, List<Integer> codes, int location) throws Throwable {
-        MemorySegment info = arena.allocate(Ocg.NEW_CARD_INFO);
-        for (int code : codes) {
-            info.fill((byte) 0);
+    private void addCards(int team, List<Integer> codes, int location) {
+        for (int code : codes) addCard(team, code, location, 0, Ocg.POS_FACEDOWN_DEFENSE);
+    }
+
+    /** Puts a card in a location before the duel starts ({@code OCG_DuelNewCard}). */
+    void addCard(int team, int code, int location, int sequence, int position) {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment info = a.allocate(Ocg.NEW_CARD_INFO);
             info.set(JAVA_BYTE, 0, (byte) team);
             info.set(JAVA_BYTE, 1, (byte) 0);   // duelist: the tag partner's index; 0 is the team's only duelist
             info.set(JAVA_INT, 4, code);
             info.set(JAVA_BYTE, 8, (byte) team);
             info.set(JAVA_INT, 12, location);
-            info.set(JAVA_INT, 16, 0);
-            info.set(JAVA_INT, 20, Ocg.POS_FACEDOWN_DEFENSE);
+            info.set(JAVA_INT, 16, sequence);
+            info.set(JAVA_INT, 20, position);
             ocg.duelNewCard.invokeExact(handle, info);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** How many cards a player has in a location ({@code OCG_DuelQueryCount}). */
+    int count(int team, int location) {
+        try {
+            return (int) ocg.duelQueryCount.invokeExact(handle, (byte) team, location);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
         }
     }
 

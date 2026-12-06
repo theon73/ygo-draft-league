@@ -42,8 +42,9 @@ tasks.named('bootRun') {
     jvmArgs nativeAccess
 }
 
+// Tests tagged "engine" need the native core, so they run in engineTest (CI's Duel engine job), not here.
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'engine' }
     jvmArgs nativeAccess
 }
 
@@ -82,6 +83,19 @@ tasks.register('checkEngineCoverage', JavaExec) {
     args nativeLib.path, 'vendor/BabelCDB', 'vendor/CardScripts', 'pools'
 }
 
+// The tests that run duels in the real engine (@Tag("engine"); support.TestEngine finds the engine from these).
+tasks.register('engineTest', Test) {
+    group = 'verification'
+    description = 'Run the tests that need the native core.'
+    dependsOn 'buildEngineCore'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'engine' }
+    jvmArgs nativeAccess
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 // The YGO-105 runs: pool coverage, a determinism check, Gauntlet decks and random pool decks with random answers.
 tasks.register('engineSpike', JavaExec) {
     group = 'duel engine'
@@ -91,6 +105,18 @@ tasks.register('engineSpike', JavaExec) {
     dependsOn 'buildEngineCore'
     jvmArgs nativeAccess
     workingDir = projectDir
+}
+
+// Memory per open duel (Memory.java): how many idle duels the service can keep in memory.
+tasks.register('engineMemory', JavaExec) {
+    group = 'duel engine'
+    description = 'Measure the memory each open duel takes.'
+    classpath = sourceSets.spike.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.engine.Memory'
+    // A fixed Java heap, so resident memory only changes with the core's own (native) memory.
+    jvmArgs nativeAccess, '-Xms256m', '-Xmx256m', '-XX:+AlwaysPreTouch'
+    workingDir = projectDir
+    dependsOn 'buildEngineCore'
 }
 
 // The raw messages of a duel's first steps, for debugging the protocol.

@@ -1,0 +1,117 @@
+package com.ygoleague.duel.engine;
+
+import com.ygoleague.duel.engine.Message.*;
+
+import static com.ygoleague.duel.engine.Message.*;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
+/**
+ * Parses the core's messages into {@link Message}s. Layouts are the core's (API 11.0): prompts in {@code playerop.cpp},
+ * events in {@code processor.cpp}. A card's place is either the long form ({@code loc_info}: controller, location,
+ * 32-bit sequence, position) or one of several short forms, which differ per message.
+ */
+final class MessageParser {
+
+    private MessageParser() {}
+
+    static Message parse(int type, ByteBuffer body) {
+        ByteBuffer b = body.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+        return switch (type) {
+            case MSG_RETRY -> new Retry();
+            case MSG_WIN -> new Win(u8(b), u8(b));
+            case MSG_NEW_TURN -> new NewTurn(u8(b));
+            case MSG_NEW_PHASE -> new NewPhase(u16(b));
+            case MSG_SELECT_BATTLECMD -> new SelectBattleCmd(u8(b), list(b, MessageParser::activatableShort),
+                    list(b, x -> new Attacker(new CardRef(x.getInt(), u8(x), u8(x), u8(x), 0), u8(x) != 0)),
+                    u8(b) != 0, u8(b) != 0);
+            case MSG_SELECT_IDLECMD -> new SelectIdleCmd(u8(b), list(b, MessageParser::cardSeq32), list(b, MessageParser::cardSeq32),
+                    list(b, MessageParser::cardSeq8), list(b, MessageParser::cardSeq32), list(b, MessageParser::cardSeq32),
+                    list(b, MessageParser::activatableShort), u8(b) != 0, u8(b) != 0, u8(b) != 0);
+            case MSG_SELECT_EFFECTYN -> new SelectEffectYesNo(u8(b), cardLong(b), b.getLong());
+            case MSG_SELECT_YESNO -> new SelectYesNo(u8(b), b.getLong());
+            case MSG_SELECT_OPTION -> new SelectOption(u8(b), longs(b, u8(b)));
+            case MSG_SELECT_CARD -> new SelectCard(u8(b), u8(b) != 0, b.getInt(), b.getInt(), list(b, MessageParser::cardLong));
+            case MSG_SELECT_UNSELECT_CARD -> new SelectUnselectCard(u8(b), u8(b) != 0, u8(b) != 0, b.getInt(), b.getInt(),
+                    list(b, MessageParser::cardLong), list(b, MessageParser::cardLong));
+            case MSG_SELECT_CHAIN -> new SelectChain(u8(b), u8(b), u8(b) != 0, b.getInt(), b.getInt(),
+                    list(b, x -> new Activatable(cardLong(x), x.getLong(), u8(x))));
+            case MSG_SELECT_PLACE, MSG_SELECT_DISFIELD -> new SelectPlace(u8(b), u8(b), b.getInt(), type == MSG_SELECT_DISFIELD);
+            case MSG_SELECT_POSITION -> new SelectPosition(u8(b), b.getInt(), u8(b));
+            case MSG_SELECT_TRIBUTE -> new SelectTribute(u8(b), u8(b) != 0, b.getInt(), b.getInt(),
+                    list(b, x -> new TributeCard(cardSeq32(x), u8(x))));
+            case MSG_SELECT_COUNTER -> new SelectCounter(u8(b), u16(b), u16(b),
+                    list(b, x -> new CounterCard(cardSeq8(x), u16(x))));
+            case MSG_SELECT_SUM -> new SelectSum(u8(b), u8(b) != 0, b.getInt(), b.getInt(), b.getInt(),
+                    list(b, x -> new SumCard(cardLong(x), x.getInt())), list(b, x -> new SumCard(cardLong(x), x.getInt())));
+            case MSG_SORT_CARD, MSG_SORT_CHAIN -> new SortCards(u8(b), type == MSG_SORT_CHAIN,
+                    list(b, x -> new CardRef(x.getInt(), u8(x), x.getInt(), x.getInt(), 0)));
+            case MSG_ANNOUNCE_RACE -> new AnnounceRace(u8(b), u8(b), b.getLong());
+            case MSG_ANNOUNCE_ATTRIB -> new AnnounceAttribute(u8(b), u8(b), b.getInt());
+            case MSG_ANNOUNCE_CARD -> new AnnounceCard(u8(b), longs(b, u8(b)));
+            case MSG_ANNOUNCE_NUMBER -> new AnnounceNumber(u8(b), longs(b, u8(b)));
+            case MSG_ROCK_PAPER_SCISSORS -> new RockPaperScissors(u8(b));
+            default -> {
+                byte[] raw = new byte[b.remaining()];
+                b.get(raw);
+                yield new Other(type, raw);
+            }
+        };
+    }
+
+    static boolean isPrompt(int type) {
+        return switch (type) {
+            case MSG_SELECT_BATTLECMD, MSG_SELECT_IDLECMD, MSG_SELECT_EFFECTYN, MSG_SELECT_YESNO, MSG_SELECT_OPTION,
+                 MSG_SELECT_CARD, MSG_SELECT_CHAIN, MSG_SELECT_PLACE, MSG_SELECT_POSITION, MSG_SELECT_TRIBUTE,
+                 MSG_SORT_CHAIN, MSG_SELECT_COUNTER, MSG_SELECT_SUM, MSG_SELECT_DISFIELD, MSG_SORT_CARD,
+                 MSG_SELECT_UNSELECT_CARD, MSG_ROCK_PAPER_SCISSORS, MSG_ANNOUNCE_RACE, MSG_ANNOUNCE_ATTRIB,
+                 MSG_ANNOUNCE_CARD, MSG_ANNOUNCE_NUMBER -> true;
+            default -> false;
+        };
+    }
+
+    // ---- card forms. Java evaluates arguments left to right, so each reads its fields in order.
+
+    /** {@code loc_info}: code, controller, location, sequence (32), position (32). */
+    private static CardRef cardLong(ByteBuffer b) {
+        return new CardRef(b.getInt(), u8(b), u8(b), b.getInt(), b.getInt());
+    }
+
+    private static CardRef cardSeq32(ByteBuffer b) {
+        return new CardRef(b.getInt(), u8(b), u8(b), b.getInt(), 0);
+    }
+
+    private static CardRef cardSeq8(ByteBuffer b) {
+        return new CardRef(b.getInt(), u8(b), u8(b), u8(b), 0);
+    }
+
+    /** The battle and idle commands' activatable effects: a card without position, the description, the client mode. */
+    private static Activatable activatableShort(ByteBuffer b) {
+        return new Activatable(cardSeq32(b), b.getLong(), u8(b));
+    }
+
+    private static <T> List<T> list(ByteBuffer b, Function<ByteBuffer, T> item) {
+        int n = b.getInt();
+        List<T> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(item.apply(b));
+        return List.copyOf(out);
+    }
+
+    private static List<Long> longs(ByteBuffer b, int n) {
+        List<Long> out = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) out.add(b.getLong());
+        return List.copyOf(out);
+    }
+
+    private static int u8(ByteBuffer b) {
+        return Byte.toUnsignedInt(b.get());
+    }
+
+    private static int u16(ByteBuffer b) {
+        return Short.toUnsignedInt(b.getShort());
+    }
+}

@@ -23,12 +23,12 @@ public final class Dump {
                     byte[] body = new byte[m.body().remaining()];
                     m.body().duplicate().get(body);
                     System.out.printf("  msg %3d %s%n", m.type(), HexFormat.of().formatHex(body, 0, Math.min(body.length, 40)));
-                    if (RandomPlayer.isPrompt(m.type())) prompt = m;
+                    if (MessageParser.isPrompt(m.type())) prompt = m;
                 }
                 System.out.println("status " + status + " errors " + d.errors);
                 if (status == Ocg.STATUS_END) break;
                 if (status == Ocg.STATUS_AWAITING && prompt != null) {
-                    byte[] ans = bot.answer(prompt);
+                    byte[] ans = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()));
                     System.out.println("  -> " + HexFormat.of().formatHex(ans));
                     d.respond(ans);
                 }

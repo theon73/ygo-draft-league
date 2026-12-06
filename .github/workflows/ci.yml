@@ -45,8 +45,9 @@ jobs:
 
   engine:
     # The duel engine (YGO-107): builds the native core from the pinned sources on both platforms we run it on, Linux
-    # x64 (Railway) and macOS arm64 (development), then the coverage gate: every card of every duel pool in
-    # backend/duel-service/pools must load in the engine. See backend/duel-service/README.md.
+    # x64 (Railway) and macOS arm64 (development), then the coverage gate (every card of every duel pool in
+    # backend/duel-service/pools must load in the engine) and the tests that play duels in it (@Tag("engine")).
+    # See backend/duel-service/README.md.
     name: Duel engine (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -69,7 +70,7 @@ jobs:
         with:
           path: backend/duel-service/vendor
           key: engine-vendor-${{ runner.os }}-${{ hashFiles('backend/duel-service/fetch-vendor.sh') }}
-      - run: ./gradlew :duel-service:checkEngineCoverage
+      - run: ./gradlew :duel-service:checkEngineCoverage :duel-service:engineTest
 
   docker:
     # Builds the production image (backend/Dockerfile) without pushing it, so a broken Dockerfile fails the PR
