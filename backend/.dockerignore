@@ -8,3 +8,7 @@ tools/
 .env
 .env.*
 *.iml
+# The other projects' outputs and the duel engine's fetched sources (YGO-106).
+*/build/
+*/.gradle/
+duel-service/vendor/

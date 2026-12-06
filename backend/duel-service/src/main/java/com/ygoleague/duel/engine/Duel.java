@@ -1,4 +1,4 @@
-package com.ygoleague.duelspike;
+package com.ygoleague.duel.engine;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;

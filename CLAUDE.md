@@ -3,7 +3,7 @@
 General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football style: users create accounts, create leagues (a group of people they own), and run seasons in them, configuring card pool and rules per season. Theo's classic-format league is the first tenant, not the spec (see PLANNING.md §0). **Read `PLANNING.md` first**: it covers goals, domain model, rules config, feature backlog and phases.
 
 ## Layout
-- `backend/`: Spring Boot 4, Java 25, Gradle (Groovy DSL, wrapper committed). Package root `com.ygoleague`.
+- `backend/`: Spring Boot 4, Java 25, Gradle (Groovy DSL, wrapper committed). Package root `com.ygoleague`. The root project is the league app; two subprojects (YGO-106): `backend/duel-service` (the duel engine's own Spring Boot app, port 8090; see its README) and `backend/duel-api` (types both apps share). Plan: `docs/duel-sim-plan.md`.
 - `frontend/`: React + TypeScript + Vite. Dev server proxies `/api` to `localhost:8080`.
 - `docker-compose.yml`: local Postgres 17 (db/user/pass: `ygoleague`).
 

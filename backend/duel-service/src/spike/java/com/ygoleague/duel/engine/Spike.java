@@ -1,4 +1,4 @@
-package com.ygoleague.duelspike;
+package com.ygoleague.duel.engine;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,7 +14,8 @@ import java.util.TreeMap;
  * YGO-105 engine spike. Loads the native core through FFM, plays Gauntlet decks against each other with random answers,
  * checks that a seed replays the same duel, and reports engine coverage of a card pool.
  * <p>
- * Usage: {@code run --args="[duels] [pool.tsv] [pool duels]"} (defaults: 200, decks/pool-tcg-2008-03-01.tsv, 500).
+ * Usage: {@code ./gradlew :duel-service:engineSpike --args="[duels] [pool.tsv] [pool duels]"} (defaults: 200,
+ * src/spike/decks/pool-tcg-2008-03-01.tsv, 500).
  */
 public final class Spike {
 
@@ -28,9 +29,9 @@ public final class Spike {
 
     public static void main(String[] args) throws Exception {
         int duels = args.length > 0 ? Integer.parseInt(args[0]) : 200;
-        Path poolFile = Path.of(args.length > 1 ? args[1] : "decks/pool-tcg-2008-03-01.tsv");
+        Path poolFile = Path.of(args.length > 1 ? args[1] : "src/spike/decks/pool-tcg-2008-03-01.tsv");
         boolean mac = System.getProperty("os.name").toLowerCase().contains("mac");
-        Path lib = Path.of(System.getProperty("ocg.lib", "build/" + (mac ? "libocgcore.dylib" : "libocgcore.so"))).toAbsolutePath();
+        Path lib = Path.of(System.getProperty("ocg.lib", "build/native/" + (mac ? "libocgcore.dylib" : "libocgcore.so"))).toAbsolutePath();
 
         long t0 = System.nanoTime();
         Ocg ocg = new Ocg(lib);
@@ -41,7 +42,7 @@ public final class Spike {
                 (System.nanoTime() - t0) / 1_000_000);
 
         Map<String, Deck> decks = new LinkedHashMap<>();
-        try (var files = Files.list(Path.of("decks"))) {
+        try (var files = Files.list(Path.of("src/spike/decks"))) {
             for (Path f : files.filter(p -> p.toString().endsWith(".ydk")).sorted().toList())
                 decks.put(f.getFileName().toString().replace(".ydk", ""), Deck.read(f));
         }

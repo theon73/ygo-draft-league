@@ -1,0 +1,69 @@
+// The duel service (YGO-106): its own Spring Boot app, which runs duels in the EDOPro core through FFM
+// (engine.Ocg). Built here, deployed as a second Railway service from YGO-110. README.md says how to build the core.
+plugins {
+    id 'java'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// The engine spike's runners (Spike, Dump): dev tools, kept out of the app's jar.
+sourceSets {
+    spike {
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+dependencies {
+    implementation project(':duel-api')
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.xerial:sqlite-jdbc:3.50.3.0'   // reads EDOPro's cards.cdb (engine.CardDb)
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// FFM calls into native code; without this, Java 25 warns on the first call (and a later Java refuses).
+def nativeAccess = '--enable-native-access=ALL-UNNAMED'
+
+tasks.named('bootJar') {
+    archiveFileName = 'duel-service.jar'
+    manifest { attributes 'Enable-Native-Access': 'ALL-UNNAMED' }
+}
+
+tasks.named('bootRun') {
+    jvmArgs nativeAccess
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    jvmArgs nativeAccess
+}
+
+// The YGO-105 runs: pool coverage, a determinism check, Gauntlet decks and random pool decks with random answers.
+// Needs ./fetch-vendor.sh and ./build-core.sh first.
+tasks.register('engineSpike', JavaExec) {
+    group = 'duel engine'
+    description = 'Run the engine spike (README.md).'
+    classpath = sourceSets.spike.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.engine.Spike'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+}
+
+// The raw messages of a duel's first steps, for debugging the protocol.
+tasks.register('engineDump', JavaExec) {
+    group = 'duel engine'
+    description = 'Print the raw engine messages of a duel\'s first steps.'
+    classpath = sourceSets.spike.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.engine.Dump'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+}

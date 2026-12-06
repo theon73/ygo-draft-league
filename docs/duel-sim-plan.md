@@ -304,7 +304,7 @@ Theo's call. A second Railway service is needed from YGO-110.
 |---|---|---|---|---|
 | YGO-104 | prerequisite | Java 21 → 25 (Gradle toolchain, Dockerfile, CI). FFM needs 22+. | The league app on 25, deployed, nothing else changed | Done (PR #97) |
 | YGO-105 | 1. Engine spike | Build the EDOPro core on macOS, bind it with FFM, load the pinned data and scripts, play two Gauntlet decks to the end with random answers; report March 2008 pool coverage. Fallback: Chicory (WASM in the JVM). | A yes/no on the binding, a coverage report | Done: yes, see [results](#engine-spike-results-ygo-105) |
-| YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | |
+| YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | Done: `backend/duel-service` (the spike's binding, a health check on 8090) and `backend/duel-api` (empty until YGO-108) |
 | YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | |
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
@@ -313,12 +313,12 @@ Theo's call. A second Railway service is needed from YGO-110.
 
 ## Engine spike results (YGO-105)
 
-Run 2026-12-06. Code in `spike/engine/` (its README says how to rerun it). **Verdict: yes.** The native core through FFM
+Run 2026-12-06. Code in `spike/engine/`, moved to `backend/duel-service` in YGO-106 (its README says how to rerun it). **Verdict: yes.** The native core through FFM
 works on macOS arm64 and Linux x64, so the WASM fallback (Chicory) isn't needed.
 
 | Question | Answer |
 |---|---|
-| Native build | `spike/engine/build-core.sh`: the compiler alone, no premake or meson. 2.2 MB shared library, about 10 s on a Mac, 47 s for Linux x64 under emulation (g++ 15). No warnings. |
+| Native build | `build-core.sh`: the compiler alone, no premake or meson. 2.2 MB shared library, about 10 s on a Mac, 47 s for Linux x64 under emulation (g++ 15). No warnings. |
 | Binding | Hand-written FFM (`Ocg.java`, about 100 lines): the C API is 13 functions and 6 structs, so `jextract` would add a build tool for nothing. Upcalls (card data, scripts, log) work, including calling back into the core from inside a callback. |
 | Playing duels | 1,000 random duels between three finished Gauntlet decks (one with a Fusion Extra Deck): all ended (63% LP, 36% deck-out, 0.6% draws). **0 answers rejected** by the core. 49 turns and about 900 answers on average. |
 | Speed | 26 ms per random duel on the Mac, 36 ms on emulated Linux. The engine's CPU cost is negligible next to a human's think time. |
@@ -327,7 +327,7 @@ works on macOS arm64 and Linux x64, so the WASM fallback (Chicory) isn't needed.
 | Card coverage, TCG pool to 2008-03-01 (2,715 cards from our catalog) | 2,707 have data in `cards.cdb` and a script (or are Normal Monsters), and every one loads with no Lua error. 2,000 duels with random 40-card decks from the whole pool used all 2,707 with no rejected answers. |
 | The 8 without data | World Championship 2004/2007 prize cards (Ulevo, Meteo the Matchless, Chimaera, the Master of Beasts, …). They're in `cards-unofficial.cdb` with scripts in `unofficial/`; Get Your Game On! is there as 511000561, not our 111000561. YGO-107's coverage check needs a decision for them (load `cards-unofficial.cdb` too, or treat prize cards as out of pool). |
 | Script bugs | One in 2,000 random duels: Rivalry of Warlords (90846359) logs a Lua error in a corner case. The core logs it and the duel continues; errors don't crash it. Worth reporting upstream. |
-| Licences | Core: AGPL-3.0-or-later. CardScripts: AGPL-3.0. **BabelCDB: no licence file**, so we fetch it at a pinned commit instead of committing it (`spike/engine/fetch-vendor.sh`); same for the other two for now, to keep the repo small (CardScripts is 115 MB). |
+| Licences | Core: AGPL-3.0-or-later. CardScripts: AGPL-3.0. **BabelCDB: no licence file**, so we fetch it at a pinned commit instead of committing it (`fetch-vendor.sh`); same for the other two for now, to keep the repo small (CardScripts is 115 MB). |
 
 Learned on the way:
 
