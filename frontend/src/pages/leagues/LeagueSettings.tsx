@@ -1,6 +1,7 @@
 import InfoTip from "../../components/InfoTip";
 import { useState } from "react";
-import { apiPatch, apiPost, apiPut, type MyPings, type NotificationEvent, type NotificationSettings, type Weekday } from "../../api/client";
+import { useNavigate } from "react-router-dom";
+import { apiDelete, apiPatch, apiPost, apiPut, type MyPings, type NotificationEvent, type NotificationSettings, type Weekday } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import { useConfirm, useToast } from "../../components/Feedback";
@@ -25,7 +26,8 @@ export default function LeagueSettings() {
 
   // Every member gets their own Discord pings; the league settings are the owner's (YGO-38: each
   // group is its own panel with its own save, so it's clear what a button saves).
-  if (league.myRole !== "OWNER") {
+  // A deleted league kept for its results is read-only for everyone, its owner included (YGO-103).
+  if (league.myRole !== "OWNER" || league.archivedAt) {
     return (
       <>
         <h3>Settings</h3>
@@ -36,9 +38,9 @@ export default function LeagueSettings() {
               Times are in <strong>{league.timeZone.replaceAll("_", " ")}</strong>; weeks start{" "}
               <strong>{dayLabel(league.weekStartsOn)}s at {fmtTime(league.weekStartsAt)}</strong>.
             </p>
-            <p className="muted small">Only the league owner can change these.</p>
+            <p className="muted small">{league.archivedAt ? "This league was deleted, so nothing can be changed." : "Only the league owner can change these."}</p>
           </section>
-          <section className="panel"><MyDiscordPings leagueId={league.id} /></section>
+          {!league.archivedAt && <section className="panel"><MyDiscordPings leagueId={league.id} /></section>}
         </div>
       </>
     );
@@ -98,6 +100,7 @@ export default function LeagueSettings() {
 
       <section className="panel"><DiscordSettings leagueId={league.id} /></section>
       <section className="panel settings-wide"><MyDiscordPings leagueId={league.id} /></section>
+      <section className="panel settings-wide"><DeleteLeague /></section>
       </div>
     </>
   );
@@ -247,6 +250,53 @@ function DiscordSettings({ leagueId }: { leagueId: string }) {
         </>
       )}
       {message && <p className={message.ok ? "good" : "bad"}>{message.text}</p>}
+    </>
+  );
+}
+
+// Deleting the league (YGO-103), the owner's call. Like a Gauntlet: with no result reported it's deleted outright;
+// once one is, it's kept read-only for its members instead, under their Past leagues.
+function DeleteLeague() {
+  const { league } = useLeague();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const others = league.members.filter((m) => !m.you && !m.placeholder).length;
+  const seasons = league.seasons.length;
+  const kept = !!league.keptOnDelete;
+
+  const remove = async () => {
+    if (!(await confirm({
+      title: `Delete ${league.name}?`,
+      message: kept
+        ? <>A result has been reported, so the league is kept, read-only: nothing in it can be changed, its invite links stop
+            working, and you{others > 0 && <> and its {others} other member{others === 1 ? "" : "s"}</>} can still open it under{" "}
+            <strong>Past leagues</strong> to look back at its seasons. It can't be undone.</>
+        : <>This deletes the league and everything in it{seasons === 1 && <>: its season, with its pool, draft and trades</>}
+            {seasons > 1 && <>: {seasons} seasons, with their pools, drafts and trades</>}
+            {others > 0 && <>, for its {others} other member{others === 1 ? "" : "s"} too</>}. It can't be undone.</>,
+      confirmLabel: "Delete league", danger: true,
+    }))) return;
+    try {
+      await apiDelete(`/leagues/${league.id}`);
+      toast(kept ? `Deleted ${league.name}; it's kept under Past leagues` : `Deleted ${league.name}`, "good");
+      navigate("/leagues");
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
+
+  return (
+    <>
+      <h4>Delete league</h4>
+      <p className="muted small">
+        {kept
+          ? "A result has been reported, so deleting keeps the league read-only for its members instead of removing it."
+          : "No result has been reported yet, so deleting removes the league and everything in it, for everyone."}
+      </p>
+      <div className="panel-foot">
+        <button className="danger" onClick={() => void remove()}>Delete league…</button>
+      </div>
     </>
   );
 }

@@ -366,7 +366,7 @@ public class SeasonService {
     // ---- Helpers ------------------------------------------------------------------------------
 
     private SeasonDetail detail(Season season, LeagueMember me) {
-        boolean canManage = commissions(season, me);
+        boolean canManage = commissions(season, me) && !season.getLeague().isArchived();   // read-only once deleted (YGO-103)
         List<SeasonPlayer> seated = players.findBySeasonIdOrderBySeat(season.getId());
         List<Participant> participants = seated.stream()
                 .map(p -> new Participant(memberId(p.getMember()), p.getMember().getDisplayName(), p.getSeat(),

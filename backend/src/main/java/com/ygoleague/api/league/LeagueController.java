@@ -9,7 +9,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import com.ygoleague.league.LeagueDeletion;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,9 +34,11 @@ public class LeagueController {
     public record ErrorBody(String message) {}
 
     private final LeagueService leagues;
+    private final LeagueDeletion deletion;
 
-    public LeagueController(LeagueService leagues) {
+    public LeagueController(LeagueService leagues, LeagueDeletion deletion) {
         this.leagues = leagues;
+        this.deletion = deletion;
     }
 
     @GetMapping
@@ -58,6 +62,17 @@ public class LeagueController {
                                @AuthenticationPrincipal CurrentUser user) {
         return leagues.updateSettings(leagueId, body, user);
     }
+
+    /**
+     * Deletes the league (the owner only, YGO-103): outright when no result was ever reported, otherwise it's archived,
+     * read-only for its members. Returns which.
+     */
+    @DeleteMapping("/{leagueId}")
+    public DeleteResult delete(@PathVariable String leagueId, @AuthenticationPrincipal CurrentUser user) {
+        return new DeleteResult(deletion.delete(leagueId, user));
+    }
+
+    public record DeleteResult(LeagueDeletion.Outcome outcome) {}
 
     /** Validation failures from the service (e.g. a blank name) become 400 with a readable message. */
     @ExceptionHandler(IllegalArgumentException.class)

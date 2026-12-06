@@ -59,11 +59,11 @@ function Dashboard({ name, identity }: { name: string; identity: string }) {
         <h4>Your leagues</h4>
         <Link className="button sm" to="/leagues/new">Create a league</Link>
       </div>
-      {leagues.data && (leagues.data.length === 0 ? (
+      {leagues.data && (leagues.data.every((l) => l.archivedAt) ? (
         <EmptyState title="No leagues yet" actions={<Link className="button primary" to="/leagues/new">Create a league</Link>}>
           <p>Create one, or ask a league owner for an invite link.</p>
         </EmptyState>
-      ) : <LeagueCards leagues={leagues.data} />)}
+      ) : <LeagueCards leagues={leagues.data.filter((l) => !l.archivedAt)} />)}
     </section>
   );
 }

@@ -213,7 +213,8 @@ public class ScheduleService {
         Map<Integer, SeasonRulesService.WeekView> dates = new LinkedHashMap<>();
         for (SeasonRulesService.WeekView w : rules.weeks(season)) dates.put(w.number(), w);
         Instant now = Instant.now();
-        boolean active = season.getStatus() == SeasonStatus.ACTIVE;
+        // A deleted league kept read-only (YGO-103) offers no buttons, as if the season were over.
+        boolean active = season.getStatus() == SeasonStatus.ACTIVE && !season.getLeague().isArchived();
 
         Map<Integer, List<MatchView>> byWeek = new LinkedHashMap<>();
         jdbc.sql("""

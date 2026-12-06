@@ -32,6 +32,8 @@ export function useLeague(): LeagueContext {
   return ctx;
 }
 
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
 export default function LeagueLayout() {
   const { leagueId } = useParams();
   const { session } = useSession();
@@ -63,8 +65,15 @@ export default function LeagueLayout() {
           <h1><Link to={`/leagues/${l.id}`}>{l.name}</Link></h1>
           <span className="badge neutral">{roleLabel[l.myRole]}</span>
         </div>
-        <LeagueMenu owner={l.myRole === "OWNER"} />
+        <LeagueMenu owner={l.myRole === "OWNER" && !l.archivedAt} />
       </div>
+      {l.archivedAt && (
+        // Kept for its results (YGO-103, like a deleted Gauntlet): members can look back, nobody can change anything.
+        <p className="panel archived-note small">
+          This league was deleted on {fmtDate(l.archivedAt)}. It's kept read-only so its members can look back at its
+          seasons, drafts and results; nothing in it can be changed.
+        </p>
+      )}
       <LeagueCtx.Provider value={{ league: l, reload: league.reload }}>
         <Outlet />
       </LeagueCtx.Provider>

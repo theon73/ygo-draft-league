@@ -52,6 +52,10 @@ public class League {
     @Column(name = "week_starts_at", nullable = false)
     private LocalTime weekStartsAt = LocalTime.MIDNIGHT;
 
+    /** When its owner deleted it, if it was kept (YGO-103: it had results): read-only for its members from then on. */
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     protected League() {}
 
     public League(String name, AppUser createdBy) {
@@ -63,6 +67,9 @@ public class League {
     public String getName() { return name; }
     public AppUser getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public Instant getArchivedAt() { return archivedAt; }
+    public boolean isArchived() { return archivedAt != null; }
 
     public String getTimeZone() { return timeZone; }
     public DayOfWeek getWeekStartsOn() { return weekStartsOn; }

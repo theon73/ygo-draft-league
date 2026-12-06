@@ -33,7 +33,9 @@ public class LeagueService {
     /** A league in "My leagues". {@code id} is the public id. */
     /** @param currentSeason the season the league opens on (see {@link LeagueDetail}), or null; for the Home dashboard (YGO-31) */
     /** @param unread unread trade messages and offers for the caller in the league's seasons (YGO-34) */
-    public record LeagueSummary(String id, String name, LeagueRole myRole, long memberCount, SeasonLink currentSeason, int unread) {}
+    /** @param archivedAt when its owner deleted it, if it was kept read-only (YGO-103); null for a league in play */
+    public record LeagueSummary(String id, String name, LeagueRole myRole, long memberCount, SeasonLink currentSeason, int unread,
+                                Instant archivedAt) {}
 
     /**
      * A league's page. Member user ids are never exposed.
@@ -45,10 +47,13 @@ public class LeagueService {
      * @param weekStartsOn    day each league week starts, in {@code timeZone}
      * @param weekStartsAt    local time it starts, "HH:mm"
      * @param currentWeek     the week containing now, as offsets in the league's zone (for display)
+     * @param archivedAt      when its owner deleted it, if it was kept (YGO-103): read-only from then on
+     * @param keptOnDelete    deleting it would archive it rather than delete it: a result was reported (YGO-103)
      */
     public record LeagueDetail(String id, String name, LeagueRole myRole, Instant createdAt, String timeZone,
                                DayOfWeek weekStartsOn, String weekStartsAt, WeekView currentWeek,
-                               List<MemberView> members, List<SeasonLink> seasons, String currentSeasonId) {}
+                               List<MemberView> members, List<SeasonLink> seasons, String currentSeasonId,
+                               Instant archivedAt, boolean keptOnDelete) {}
 
     public record WeekView(OffsetDateTime start, OffsetDateTime end) {}
 
@@ -77,10 +82,13 @@ public class LeagueService {
     private final PublicIds publicIds;
     private final SeasonRepository seasons;
     private final TradeInbox inbox;
+    private final LeagueDeletion deletion;
 
     public LeagueService(LeagueRepository leagues, LeagueMemberRepository members, AppUserRepository users,
-                         LeagueAccess access, PublicIds publicIds, SeasonRepository seasons, TradeInbox inbox) {
+                         LeagueAccess access, PublicIds publicIds, SeasonRepository seasons, TradeInbox inbox,
+                         LeagueDeletion deletion) {
         this.inbox = inbox;
+        this.deletion = deletion;
         this.leagues = leagues;
         this.members = members;
         this.users = users;
@@ -104,7 +112,7 @@ public class LeagueService {
         league.setTimeZone(zone);
         league = leagues.save(league);
         members.save(LeagueMember.forUser(league, creator, creator.getDisplayName(), LeagueRole.OWNER));
-        return new LeagueSummary(publicId(league), league.getName(), LeagueRole.OWNER, 1, null, 0);
+        return new LeagueSummary(publicId(league), league.getName(), LeagueRole.OWNER, 1, null, 0, null);
     }
 
     @Transactional(readOnly = true)
@@ -123,7 +131,7 @@ public class LeagueService {
                                 .map(s -> new SeasonLink(publicIds.encode(PublicIdType.SEASON, s.getId()), s.getName(), s.getStatus(),
                                         unreadIn(unread, null, s.getId())))
                                 .orElse(null),
-                        unreadIn(unread, m.getLeague().getId(), null)))
+                        unreadIn(unread, m.getLeague().getId(), null), m.getLeague().getArchivedAt()))
                 .toList();
     }
 
@@ -151,7 +159,7 @@ public class LeagueService {
         return new LeagueDetail(publicId(league), league.getName(), me.getRole(), league.getCreatedAt(), league.getTimeZone(),
                 league.getWeekStartsOn(), league.getWeekStartsAt().toString(),
                 new WeekView(week.start().toOffsetDateTime(), week.end().toOffsetDateTime()),
-                roster, links, current);
+                roster, links, current, league.getArchivedAt(), deletion.keptOnDelete(league.getId()));
     }
 
     /**

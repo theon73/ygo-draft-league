@@ -581,13 +581,13 @@ public class TradeService {
                 });
 
         return rows.stream().map(r -> {
-            boolean open = r.status().equals("OPEN");
+            boolean open = r.status().equals("OPEN") && !season.getLeague().isArchived();   // read-only once deleted (YGO-103)
             boolean toMe = viewer != null && viewer.id() == r.toId();
             boolean fromMe = viewer != null && viewer.id() == r.fromId();
             return new OfferView(offerId(r.id()), memberId(r.fromMember()), r.from(), memberId(r.toMember()), r.to(), r.status(),
                     r.counterOf() == null ? null : offerId(r.counterOf()), r.at(),
                     fromGives.getOrDefault(r.id(), List.of()), toGives.getOrDefault(r.id(), List.of()), r.cancelReason(),
-                    open && toMe, open && toMe, open && fromMe, commissioner && r.status().equals("PENDING_APPROVAL"));
+                    open && toMe, open && toMe, open && fromMe, commissioner && r.status().equals("PENDING_APPROVAL") && !season.getLeague().isArchived());
         }).toList();
     }
 

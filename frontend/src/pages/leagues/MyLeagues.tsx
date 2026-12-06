@@ -32,7 +32,16 @@ export default function MyLeagues() {
             <p>Create one and you'll be its owner: you invite people, create seasons and commission them. Or ask a league owner for an invite link.</p>
           </EmptyState>
         ) : (
-          <LeagueCards leagues={leagues.data} />
+          <>
+            <LeagueCards leagues={leagues.data.filter((l) => !l.archivedAt)} />
+            {leagues.data.some((l) => l.archivedAt) && (
+              // Deleted by their owners but kept for their results (YGO-103): read-only.
+              <>
+                <h4>Past leagues</h4>
+                <LeagueCards leagues={leagues.data.filter((l) => l.archivedAt)} />
+              </>
+            )}
+          </>
         ))}
     </section>
   );
