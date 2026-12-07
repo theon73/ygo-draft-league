@@ -1,0 +1,251 @@
+package com.ygoleague.duel.session;
+
+import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.support.PostgresTestConfig;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * A human against a bot over the real socket, with the answer log in a real Postgres (YGO-110): play, leave, come
+ * back after the duel left memory, play on to the end. Needs the native core and Docker (skipped without Docker:
+ * CI's macOS runner has none; the Linux one runs it).
+ */
+@Tag("engine")
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "app.secret=test-secret",
+        "app.engine.library=${duel.engine.library}",
+        "app.engine.vendor=${duel.engine.vendor}",
+        "app.sessions.idle=0s",
+        "app.sessions.sweep=1h",
+        "app.sessions.allowed-origins=*"})
+@Import(PostgresTestConfig.class)
+class DuelSocketTest {
+
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    DuelSessions sessions;
+
+    final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void aHumanPlaysABotLeavesComesBackAndFinishes() throws Exception {
+        JsonNode created = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201);
+        String id = created.get("id").asString();
+
+        Client client = connect(id, 0);
+        JsonNode state = client.next("state");
+        assertThat(state.get("seat").intValue()).isZero();
+        assertThat(state.get("waitingFor").asString()).isEqualTo("you");
+        assertThat(state.at("/prompt/kind").asString()).isEqualTo("SelectIdleCmd");
+        assertThat(state.at("/board/opponent/hand").size()).isZero();          // hidden
+        assertThat(state.at("/board/opponent/handCount").intValue()).isEqualTo(5);
+
+        // A stale answer is refused, and the state resent.
+        client.send(answerMessage(state.get("seq").intValue() + 1, JSON.readTree("{\"action\": 7}")));
+        assertThat(client.next("error").get("message").asString()).contains("out of date");
+        state = client.next("state");
+
+        for (int i = 0; i < 6 && !finished(state); i++) state = play(client, state);
+        int seqBefore = state.get("seq").intValue();
+        JsonNode boardBefore = state.get("board");
+        client.close();
+
+        // Away long enough for the duel to leave memory; it comes back by replay.
+        Thread.sleep(200);
+        sessions.closeIdle();
+        assertThat(sessions.inMemory()).isZero();
+        client = connect(id, 0);
+        state = client.next("state");
+        assertThat(state.get("seq").intValue()).isEqualTo(seqBefore);
+        assertThat(state.get("board")).isEqualTo(boardBefore);
+
+        for (int i = 0; i < 500 && !finished(state); i++) state = play(client, state);
+        assertThat(finished(state)).isTrue();
+        assertThat(state.get("prompt").isNull()).isTrue();
+        JsonNode summary = internal("GET", "/internal/duels/" + id, null, 200);
+        assertThat(summary.get("status").asString()).isEqualTo("FINISHED");
+        assertThat(summary.at("/result/winner").intValue()).isEqualTo(1);   // the human only ever ends their turn
+        assertThat(summary.get("answers").intValue()).isEqualTo(state.get("seq").intValue());
+        client.close();
+    }
+
+    @Test
+    void conceding() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
+        Client client = connect(id, 0);
+        client.next("state");
+        client.send("{\"type\": \"concede\"}");
+        JsonNode state = client.next("state");
+        assertThat(state.get("status").asString()).isEqualTo("FINISHED");
+        assertThat(state.at("/result/reason").asString()).isEqualTo("CONCEDED");
+        assertThat(internal("GET", "/internal/duels/" + id, null, 200).at("/result/winner").intValue()).isEqualTo(1);
+        client.close();
+    }
+
+    @Test
+    void theInternalApiGuardsItsDuels() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
+        internal("POST", "/internal/duels/" + id + "/tokens", "{\"player\": 1}", 404);   // the bot needs no token
+        DuelSpec botsOnly = new DuelSpec(1L, null, java.util.List.of(LiveDuelTest.humanVsBot(0).players().get(1),
+                LiveDuelTest.humanVsBot(0).players().get(1)), 0);
+        internal("POST", "/internal/duels", JSON.writeValueAsString(botsOnly), 400);
+        HttpResponse<String> noSecret = http.send(HttpRequest.newBuilder(URI.create(base() + "/internal/duels/" + id)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(noSecret.statusCode()).isEqualTo(401);
+
+        Client forged = new Client();
+        http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket?token=forged"), forged).join();
+        assertThat(forged.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(1008);   // policy violation
+    }
+
+    // ---- a scripted human: ends every turn, passes every chain, takes the first legal choice otherwise
+
+    JsonNode play(Client client, JsonNode state) throws Exception {
+        if ("you".equals(state.path("waitingFor").asString(""))) {
+            client.send(answerMessage(state.get("seq").intValue(), answerTo(state.get("prompt"))));
+        }
+        while (true) {
+            JsonNode m = client.next(null);
+            if (m.get("type").asString().equals("error")) throw new AssertionError("refused: " + m + " to " + state.get("prompt"));
+            return m;
+        }
+    }
+
+    static JsonNode answerTo(JsonNode p) {
+        ObjectNode a = JSON.createObjectNode();
+        switch (p.get("kind").asString()) {
+            case "SelectIdleCmd" -> a.put("action", p.get("canEnd").booleanValue() ? 7 : 6);
+            case "SelectBattleCmd" -> a.put("action", p.get("canEnd").booleanValue() ? 3 : 2);
+            case "SelectChain" -> {
+                if (p.get("forced").booleanValue()) a.put("index", 0);
+                else a.put("pass", true);
+            }
+            case "SelectEffectYesNo", "SelectYesNo" -> a.put("yes", true);
+            case "SelectOption", "AnnounceNumber" -> a.put("index", 0);
+            case "SelectCard", "SelectTribute" -> {
+                var cards = a.putArray("cards");
+                for (int i = 0; i < Math.max(1, p.get("min").intValue()); i++) cards.add(i);
+            }
+            case "SelectUnselectCard" -> {
+                if (p.get("finishable").booleanValue() || p.get("cancelable").booleanValue()) a.put("finish", true);
+                else a.put("card", 0);
+            }
+            case "SelectPlace" -> {
+                int blocked = p.get("blockedZones").intValue(), player = p.get("player").intValue();
+                var zones = a.putArray("zones");
+                for (int bit = 0; bit < 16 && zones.size() < p.get("count").intValue(); bit++) {
+                    if ((blocked & (1 << bit)) != 0 || bit == 7) continue;
+                    ObjectNode z = zones.addObject();
+                    z.put("player", player);
+                    z.put("location", bit < 7 ? 4 : 8);
+                    z.put("sequence", bit < 7 ? bit : bit - 8);
+                }
+            }
+            case "SelectPosition" -> a.put("position", Integer.lowestOneBit(p.get("positions").intValue()));
+            case "SortCards" -> a.put("default", true);
+            case "RockPaperScissors" -> a.put("choice", 1);
+            default -> throw new AssertionError("the scripted human can't answer " + p);
+        }
+        return a;
+    }
+
+    static boolean finished(JsonNode state) {
+        return state.get("status").asString().equals("FINISHED");
+    }
+
+    static String answerMessage(int seq, JsonNode answer) {
+        ObjectNode m = JSON.createObjectNode();
+        m.put("type", "answer");
+        m.put("seq", seq);
+        m.set("answer", answer);
+        return JSON.writeValueAsString(m);
+    }
+
+    // ---- plumbing
+
+    String base() {
+        return "http://localhost:" + port;
+    }
+
+    JsonNode internal(String method, String path, String body, int expected) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base() + path)).header("Authorization", "Bearer test-secret")
+                .header("Content-Type", "application/json");
+        b.method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(expected);
+        return r.body().isEmpty() ? null : JSON.readTree(r.body());
+    }
+
+    Client connect(String id, int player) throws Exception {
+        String token = internal("POST", "/internal/duels/" + id + "/tokens", "{\"player\": " + player + "}", 200).get("token").asString();
+        Client c = new Client();
+        c.ws = http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket?token=" + token), c).join();
+        return c;
+    }
+
+    static final class Client implements WebSocket.Listener {
+        final BlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
+        final BlockingQueue<Integer> closed = new LinkedBlockingQueue<>();
+        final StringBuilder partial = new StringBuilder();
+        WebSocket ws;
+
+        @Override
+        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+            partial.append(data);
+            if (last) {
+                messages.add(JSON.readTree(partial.toString()));
+                partial.setLength(0);
+            }
+            webSocket.request(1);
+            return null;
+        }
+
+        @Override
+        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+            closed.add(statusCode);
+            return null;
+        }
+
+        /** The next message, of {@code type} if given (others are skipped). */
+        JsonNode next(String type) throws InterruptedException {
+            while (true) {
+                JsonNode m = messages.poll(10, TimeUnit.SECONDS);
+                if (m == null) throw new AssertionError("no " + (type == null ? "message" : type) + " within 10 s");
+                if (type == null || m.get("type").asString().equals(type)) return m;
+            }
+        }
+
+        void send(String text) {
+            ws.sendText(text, true).join();
+        }
+
+        void close() {
+            ws.sendClose(WebSocket.NORMAL_CLOSURE, "bye").join();
+        }
+    }
+}

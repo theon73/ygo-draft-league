@@ -24,7 +24,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - CI: `.github/workflows/ci.yml` runs the backend tests, the Docker image build and the frontend build on every PR and push to `main`.
 
 ## Conventions
-- Schema changes only via new Flyway migrations in `backend/src/main/resources/db/migration` (never edit an applied one).
+- Schema changes only via new Flyway migrations in `backend/src/main/resources/db/migration` (never edit an applied one). The duel service has its own schema (`duel`) and migrations in `backend/duel-service/src/main/resources/db/duel`, same rule.
 - League rules (card pool, copy limits, ban list, draft rounds, transaction limits, tiebreakers) come from season config. Don't hardcode 10 players / 25 rounds / March 2008; our league's values belong in dev seed data and examples only. Migrating the current league from its sheet is not a goal.
 - Design wide, build narrow: schema and interfaces must allow every option in PLANNING.md §0 "Scope decisions", but only implement the v1 column unless asked.
 - Everything is league-scoped: season data hangs off a `League`. A league is a group of people: one `OWNER` and `MEMBER`s. Commissioner and player are **per-season** roles (the owner commissions every season). Every league-scoped endpoint starts with `LeagueAccess.require(publicId, user, minimumRole)` (non-members get 404, not 403); season endpoints go through `SeasonAccess.member` / `SeasonAccess.commissioner` (403 for members who don't commission that season). Never query league data by id without these.

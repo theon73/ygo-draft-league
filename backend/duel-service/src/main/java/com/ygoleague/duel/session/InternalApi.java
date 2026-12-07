@@ -1,0 +1,81 @@
+package com.ygoleague.duel.session;
+
+import com.ygoleague.duel.api.DuelResult;
+import com.ygoleague.duel.api.DuelSpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * What the league app calls ({@link InternalAuth}: its shared secret as a bearer token). Results are read here, over
+ * this authenticated call, so only the duel service can report them.
+ * <ul>
+ *   <li>{@code POST /internal/duels} with a DuelSpec: starts a duel, {@code 201 {"id": ...}}</li>
+ *   <li>{@code POST /internal/duels/{id}/tokens} with {@code {"player": 0}}: a token for that player's socket</li>
+ *   <li>{@code GET /internal/duels/{id}}: status and, once finished, the result</li>
+ * </ul>
+ */
+@RestController
+@RequestMapping("/internal/duels")
+public class InternalApi {
+
+    public record Created(UUID id) {}
+
+    public record TokenRequest(Integer player) {}
+
+    public record Token(String token, Instant expiresAt) {}
+
+    public record Summary(UUID id, DuelStore.Status status, DuelResult result, int answers) {}
+
+    private final DuelSessions sessions;
+    private final Optional<DuelTokens> tokens;
+    private final Duration tokenTtl;
+
+    public InternalApi(DuelSessions sessions, Optional<DuelTokens> tokens, @Value("${app.sessions.token-ttl}") Duration tokenTtl) {
+        this.sessions = sessions;
+        this.tokens = tokens;
+        this.tokenTtl = tokenTtl;
+    }
+
+    @PostMapping
+    public ResponseEntity<Created> create(@RequestBody DuelSpec spec) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Created(sessions.create(spec)));
+    }
+
+    @PostMapping("/{id}/tokens")
+    public Token token(@PathVariable UUID id, @RequestBody TokenRequest request) {
+        int player = request.player() == null ? -1 : request.player();
+        sessions.requireHuman(id, player);
+        DuelTokens t = tokens.orElseThrow(() -> new IllegalStateException("no secret configured"));
+        return new Token(t.issue(id, player, tokenTtl), Instant.now().plus(tokenTtl));
+    }
+
+    @GetMapping("/{id}")
+    public Summary get(@PathVariable UUID id) {
+        DuelStore.Row r = sessions.find(id).orElseThrow(() -> new DuelSessions.NotFound("no duel " + id));
+        return new Summary(r.id(), r.status(), r.result(), r.answers());
+    }
+
+    @ExceptionHandler(DuelSessions.NotFound.class)
+    ResponseEntity<Map<String, String>> notFound(DuelSessions.NotFound e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<Map<String, String>> badSpec(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
+}
