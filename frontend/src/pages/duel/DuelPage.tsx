@@ -13,6 +13,7 @@ import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptD
 import {
   type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
+import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
 
@@ -27,6 +28,11 @@ export default function DuelPage() {
   const { duelId = "" } = useParams();
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
+  const [volume, setVolume] = useVolumeSetting();
+  const [shake, setShake] = useShakeSetting();
+  // One sound player for the page (YGO-117); the slider sets its volume.
+  const [sfx] = useState(() => new Sfx());
+  sfx.volume = motion ? volume / 100 : 0;
   const animate = motion;
   const scale = speedScale(speed);
   // How long a state holds the screen before the next one and before your prompt (YGO-115): its animations, or at
@@ -37,7 +43,8 @@ export default function DuelPage() {
     clearError } = useDuelSocket(duelId, speed, holdFor);
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
-  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages());
+  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages(),
+    { sfx, shake });
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [pile, setPile] = useState<{ seat: number; pile: Pile } | null>(null);
@@ -68,7 +75,7 @@ export default function DuelPage() {
   const lastAttack = log.find((e) => e.attack)?.id ?? null;
   const inBattle = board !== null && board.phase >= 0x8 && board.phase <= 0x80;
   const quiet = quietAttack !== null && quietAttack === lastAttack && inBattle && (board?.chain.length ?? 0) === 0;
-  const banner = useTurnBanner(board);
+  const banner = useTurnBanner(board, sfx);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
@@ -285,7 +292,8 @@ export default function DuelPage() {
           </nav>
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings speed={speed} setSpeed={setSpeed} motion={motion} setMotion={setMotion} />}
+          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
+            preview={() => sfx.play("summon")} />}
         </aside>
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
@@ -507,7 +515,7 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
  * "Your turn" / "Opponent's turn" across the board for a moment when the turn changes (not when the page opens). Its
  * key restarts the CSS animation if turns change quickly (a skip).
  */
-function useTurnBanner(board: Board | null): { text: string; mine: boolean; key: number } | null {
+function useTurnBanner(board: Board | null, sfx: Sfx): { text: string; mine: boolean; key: number } | null {
   const [banner, setBanner] = useState<{ text: string; mine: boolean; key: number } | null>(null);
   const seen = useRef<number | null>(null);
   const turn = board?.turn ?? null;
@@ -519,9 +527,10 @@ function useTurnBanner(board: Board | null): { text: string; mine: boolean; key:
     seen.current = turn;
     if (first) return;
     setBanner({ text: mine ? "Your turn" : "Opponent's turn", mine, key: turn });
+    sfx.play(mine ? "yourTurn" : "theirTurn");
     const t = setTimeout(() => setBanner(null), BANNER_MS);
     return () => clearTimeout(t);
-  }, [turn, mine]);
+  }, [turn, mine, sfx]);
   return banner;
 }
 
@@ -749,8 +758,9 @@ function cachedDetail(passcode: number): Promise<CardDetail> {
 type SideTab = "card" | "log" | "settings";
 const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["settings", "Settings"]];
 
-function Settings({ speed, setSpeed, motion, setMotion }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+  volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
 }) {
   return (
     <section className="duel-settings">
@@ -771,11 +781,54 @@ function Settings({ speed, setSpeed, motion, setMotion }: {
         Cards moving, flipping and attacking, LP counting, chain links.
         {prefersReducedMotion() && " Your device asks for reduced motion, so they start off here; switch them on if you like."}
       </p>
+      <label className="duel-settings-sound">
+        <span className="duel-settings-label">Sound <strong>{volume ? `${volume}%` : "Off"}</strong></span>
+        <input type="range" min={0} max={100} step={5} value={volume} disabled={!motion}
+          onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={preview} onKeyUp={preview}
+          aria-valuetext={volume ? `${volume}%` : "Off"} />
+      </label>
+      <label className="duel-settings-check">
+        <input type="checkbox" checked={shake} disabled={!motion} onChange={(e) => setShake(e.target.checked)} />
+        <span>Shake the board on big hits</span>
+      </label>
+      <p className="muted">
+        Sounds and the shake (2000 damage or more) play with the animations. All remembered in this browser.
+      </p>
     </section>
   );
 }
 
-// ---- the speed of the opponent's moves, and the animations switch
+// ---- the speed of the opponent's moves, and the animations, sound and shake settings
+
+/** A setting remembered in this browser under `key`; `read` turns the stored text back (null when unset). */
+function useStored<T>(key: string, read: (stored: string | null) => T, write: (v: T) => string): [T, (v: T) => void] {
+  const [value, set] = useState<T>(() => {
+    try {
+      return read(localStorage.getItem(key));
+    } catch {
+      return read(null);
+    }
+  });
+  const setValue = useCallback((v: T) => {
+    set(v);
+    try { localStorage.setItem(key, write(v)); } catch { /* fine: not remembered */ }
+  }, [key, write]);
+  return [value, setValue];
+}
+
+const readVolume = (s: string | null) => (s !== null && Number(s) >= 0 && Number(s) <= 100 ? Number(s) : 50);
+const writeNumber = (n: number) => String(n);
+/** The sound volume in percent, 50 by default; 0 is off (YGO-117). */
+function useVolumeSetting() {
+  return useStored("duel.volume", readVolume, writeNumber);
+}
+
+const readShake = (s: string | null) => (s ? s !== "off" : !prefersReducedMotion());
+const writeOnOff = (on: boolean) => (on ? "on" : "off");
+/** Whether a big hit shakes the board: on unless the device asks for reduced motion, until you choose (YGO-117). */
+function useShakeSetting() {
+  return useStored("duel.shake", readShake, writeOnOff);
+}
 
 const MOTION_KEY = "duel.animations";
 

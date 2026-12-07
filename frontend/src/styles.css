@@ -2079,6 +2079,8 @@ nav.tabs.duel-tabs { margin: 0; }
 .duel-settings p { font-size: 0.8rem; margin: 0.6rem 0 0; }
 .duel-settings label.duel-settings-check { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; }
 .duel-settings-check input { accent-color: var(--accent); }
+.duel-settings label.duel-settings-sound { margin-top: 1rem; }
+.duel-settings input:disabled { opacity: 0.45; }
 
 /* "Your turn" / "Opponent's turn" across the board when the turn changes: in, a moment, out. */
 .duel-turn-banner { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;

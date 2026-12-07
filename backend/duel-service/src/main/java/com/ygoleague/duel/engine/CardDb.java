@@ -96,10 +96,48 @@ final class CardDb {
     }
 
     /**
-     * The core's system strings that prompts show (EDOPro's {@code strings.conf}, which isn't vendored): calling a coin
-     * toss (YGO-116). More as they come up.
+     * The core's system strings (code 0) that scripts in our pools show as options or descriptions, worded as EDOPro's
+     * {@code config/strings.conf} has them (Project Ignis; not vendored): calling a coin (YGO-116), calling Monster /
+     * Spell / Trap (Ominous Fortunetelling, YGO-117), summon methods, and the "cannot ..." notes effects carry. 96's
+     * card name placeholder is left out. Found by scanning the pool's scripts for numeric {@code SelectOption},
+     * {@code SelectYesNo} and {@code SetDescription} arguments; add more as new pools need them.
      */
-    static final java.util.Map<Integer, String> SYSTEM = java.util.Map.of(60, "Heads", 61, "Tails");
+    static final java.util.Map<Integer, String> SYSTEM = java.util.Map.ofEntries(
+            java.util.Map.entry(5, "Special Summoned"),
+            java.util.Map.entry(6, "Flip Summoned"),
+            java.util.Map.entry(60, "Heads"),
+            java.util.Map.entry(61, "Tails"),
+            java.util.Map.entry(65, "Use Effect"),
+            java.util.Map.entry(70, "Monster Cards"),
+            java.util.Map.entry(71, "Spell Cards"),
+            java.util.Map.entry(72, "Trap Cards"),
+            java.util.Map.entry(94, "Activate this card's effect now?"),
+            java.util.Map.entry(96, "Use an effect to avoid destruction?"),
+            java.util.Map.entry(98, "Apply a cost replacing effect?"),
+            java.util.Map.entry(573, "Add the card(s) to your hand"),
+            java.util.Map.entry(1068, "Equip"),
+            java.util.Map.entry(1105, "Send to Hand"),
+            java.util.Map.entry(1160, "Activate it as a Pendulum Spell"),
+            java.util.Map.entry(1163, "Pendulum Summon"),
+            java.util.Map.entry(1170, "Fusion Summon"),
+            java.util.Map.entry(1171, "Ritual Summon"),
+            java.util.Map.entry(1172, "Synchro Summon"),
+            java.util.Map.entry(1173, "Xyz Summon"),
+            java.util.Map.entry(1174, "Link Summon"),
+            java.util.Map.entry(1213, "Yes"),
+            java.util.Map.entry(1214, "No"),
+            java.util.Map.entry(3001, "Cannot be destroyed by card effects"),
+            java.util.Map.entry(3061, "Cannot be targeted by opponent's card effects"),
+            java.util.Map.entry(3205, "Can attack directly"),
+            java.util.Map.entry(3206, "Cannot attack"),
+            java.util.Map.entry(3207, "Cannot attack directly"),
+            java.util.Map.entry(3208, "Inflicts piercing battle damage"),
+            java.util.Map.entry(3302, "Cannot activate its effects"),
+            java.util.Map.entry(3303, "Cannot be Tributed"),
+            java.util.Map.entry(3304, "Cannot be Tributed for a Tribute Summon"),
+            java.util.Map.entry(3308, "Cannot be negated"),
+            java.util.Map.entry(3313, "Cannot change its battle position"),
+            java.util.Map.entry(3314, "Cannot apply its effects"));
 
     String name(int code) {
         Card c = cards.get(code);

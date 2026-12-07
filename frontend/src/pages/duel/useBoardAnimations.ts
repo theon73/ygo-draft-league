@@ -2,6 +2,7 @@ import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { DuelState } from "../../api/duel";
 import { cardImageUrl } from "../../components/CardImage";
 import { type Anchor, type Cue, type Look, plan } from "./animations";
+import type { Sfx, SoundName } from "./sound";
 
 /** A chain link's badge on the card that activated it, while it's on the chain. */
 export interface LinkBadge { link: number; state: "active" | "solving" | "negated" }
@@ -32,7 +33,10 @@ export interface Toss { id: number; player: number; coins: boolean; results: num
  * badges and LP, no motion.
  */
 export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: RefObject<HTMLElement | null>,
-  state: DuelState | null, instant: boolean, scale: number, enabled: boolean, images: boolean): Animated {
+  state: DuelState | null, instant: boolean, scale: number, enabled: boolean, images: boolean,
+  extras: Extras): Animated {
+  const more = useRef(extras);
+  more.current = extras;
   const [lp, setLp] = useState<(number | null)[]>([null, null]);
   const [pops, setPops] = useState<Animated["pops"]>([]);
   const [links, setLinks] = useState<Map<Anchor, LinkBadge>>(new Map());
@@ -62,7 +66,10 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
     setLp(prev ? [...prev.board.lp] : [null, null]);
     // Moves first: a monster destroyed after its attack lunges as its ghost, which must exist by then.
     const ordered = [...p.cues.filter((c) => c.kind === "move"), ...p.cues.filter((c) => c.kind !== "move")];
+    const { sfx, shake } = more.current;
+    for (const [at, name, strength] of soundsFor(p.cues, state)) r.later(at, () => sfx?.play(name, strength));
     for (const c of ordered) {
+      if (c.kind === "lp" && shake && c.change <= -SHAKE_DAMAGE) r.shake(c.at, Math.min(2, -c.change / SHAKE_DAMAGE));
       if (c.kind === "lp") {
         r.later(c.at, () => {
           setLp((cur) => cur.map((v, s) => (s === c.seat ? c.lp : v)));
@@ -96,6 +103,47 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   useLayoutEffect(() => () => running.current?.cancel(), []);
 
   return { lp, pops, links, toss, ending };
+}
+
+/** Sounds and the screen shake (YGO-117): played on the animations' timeline, so they follow the speed too. */
+export interface Extras {
+  sfx: Sfx | null;
+  /** The board shakes on a big hit. */
+  shake: boolean;
+}
+
+/** Damage from this much up shakes the board (twice this, twice as hard). */
+const SHAKE_DAMAGE = 2000;
+
+/** When each cue sounds, and how hard: a card lands, an attack hits, LP change, a chain link, a coin spins. */
+function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][] {
+  const out: [number, SoundName, number][] = [];
+  for (const c of cues) {
+    switch (c.kind) {
+      case "move": {
+        const landed = c.at + c.shake + c.dur;
+        if (c.from.startsWith("deck:") && c.to.startsWith("hand:")) out.push([c.at, "draw", 1]);
+        else if (c.land === "field") out.push([landed, c.flash ? "summon" : c.look.faceDown ? "set" : "land", 1]);
+        else if (c.land === "pile") out.push([landed, "toGrave", 1]);
+        break;
+      }
+      case "flip": out.push([c.at + c.dur / 2, "flip", 1]); break;
+      case "turn": out.push([c.at, "turn", 1]); break;
+      case "attack": out.push([c.at, "attack", 1], [c.at + c.dur * 0.5, "hit", 1]); break;
+      case "lp": out.push([c.at, c.change < 0 ? "damage" : "gain", Math.max(0.6, Math.min(2, Math.abs(c.change) / 1500))]); break;
+      case "chain": out.push([c.at, "chain", 1]); break;
+      case "link": if (c.state === "negated") out.push([c.at, "negate", 1]); break;
+      case "toss": out.push([c.at, c.coins ? "coin" : "dice", 1]); break;
+      case "shuffle": out.push([c.at, "shuffle", 1]); break;
+      case "end": {
+        const r = state.result;
+        if (r && r.winner !== null) out.push([c.at, r.winner === 0 ? "victory" : "defeat", 1]);
+        break;
+      }
+      default: break;
+    }
+  }
+  return out;
 }
 
 /** The badges after these cues: a link appears on its card, pulses, is struck through, and goes when resolved. */
@@ -275,6 +323,14 @@ class Running {
     };
     glow(card.querySelector(".duel-stat-atk"), c.atk);
     glow(card.querySelector(".duel-stat-def"), c.def);
+  }
+
+  /** The whole board jolts (a big hit). `strength` 1 to 2. */
+  shake(at: number, strength: number) {
+    const d = 7 * strength;
+    this.run(this.board, [0, -d, d, -d * 0.7, d * 0.6, -d * 0.3, 0].map((x, i) => ({
+      transform: `translate(${x}px, ${i % 2 ? d * 0.3 : -d * 0.2}px)`,
+    })), { duration: 380, delay: at, easing: "ease-out" });
   }
 
   glow(anchor: Anchor, at: number, dur: number) {
