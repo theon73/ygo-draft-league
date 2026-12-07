@@ -13,7 +13,13 @@ export interface Animated {
   pops: { id: number; seat: number; change: number }[];
   /** Chain badges by anchor (the activating card's zone). */
   links: Map<Anchor, LinkBadge>;
+  /** Coins or dice on show over the board (YGO-116); `ms` is how long they're up. */
+  toss: Toss | null;
+  /** Victory / Defeat is on show: the result waits for it. */
+  ending: boolean;
 }
+
+export interface Toss { id: number; player: number; coins: boolean; results: number[]; ms: number }
 
 /**
  * Plays each new state's animations on the board (YGO-115): `board` is the board's element, `layer` an empty element
@@ -33,12 +39,16 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   const shown = useRef<DuelState | null>(null);
   const running = useRef<Running | null>(null);
   const popId = useRef(0);
+  const [toss, setToss] = useState<Toss | null>(null);
+  const [ending, setEnding] = useState(false);
 
   useLayoutEffect(() => {
     running.current?.cancel();
     running.current = null;
     const prev = shown.current;
     shown.current = state;
+    setToss(null);
+    setEnding(false);
     if (!state) return;
     const p = plan(prev, state, scale);
     const chainOver = state.board.chain.length === 0;
@@ -64,6 +74,13 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
       } else if (c.kind === "chain" || c.kind === "link" || c.kind === "chainEnd") {
         r.later(c.at, () => setLinks((m) => applyLinks(m, [c])), true);
         if (c.kind === "chain" && c.anchor) r.glow(c.anchor, c.at, c.dur);
+      } else if (c.kind === "toss") {
+        const id = popId.current++;
+        r.later(c.at, () => setToss({ id, player: c.player, coins: c.coins, results: c.results, ms: c.dur }));
+        r.later(c.at + c.dur, () => setToss((x) => (x?.id === id ? null : x)), true);
+      } else if (c.kind === "end") {
+        r.later(c.at, () => setEnding(true));
+        r.later(c.at + c.dur, () => setEnding(false), true);
       } else {
         r.play(c);
       }
@@ -78,7 +95,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   // Leaving the page: stop everything.
   useLayoutEffect(() => () => running.current?.cancel(), []);
 
-  return { lp, pops, links };
+  return { lp, pops, links, toss, ending };
 }
 
 /** The badges after these cues: a link appears on its card, pulses, is struck through, and goes when resolved. */
@@ -140,6 +157,13 @@ class Running {
       case "flip": return this.flip(c);
       case "turn": return this.turn(c);
       case "attack": return this.attack(c);
+      case "shuffle": {
+        const deck = this.find(c.anchor);
+        if (deck) this.run(deck, [0, -6, 6, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px) rotate(${x / 2}deg)` })),
+          { duration: c.dur, delay: c.at });
+        return;
+      }
+      case "stat": return this.stat(c);
       default: return;
     }
   }
@@ -234,6 +258,23 @@ class Running {
     const target = this.card(c.to) ?? this.find(c.to);
     if (target) this.run(target, [{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(0)" }],
       { duration: c.dur * 0.25, delay: c.at + c.dur * 0.5 });
+  }
+
+  private stat(c: Extract<Cue, { kind: "stat" }>) {
+    const card = this.card(c.anchor);
+    if (!card) return;
+    const glow = (el: Element | null, dir: number) => {
+      if (!el || !dir) return;
+      const color = dir > 0 ? "#7cc49a" : "#e57373";
+      this.run(el as HTMLElement, [
+        { color, textShadow: `0 0 8px ${color}`, transform: "scale(1)" },
+        { color, textShadow: `0 0 12px ${color}`, transform: "scale(1.35)", offset: 0.25 },
+        { color, textShadow: `0 0 8px ${color}`, transform: "scale(1)", offset: 0.6 },
+        { color: "inherit", textShadow: "none", transform: "scale(1)" },
+      ], { duration: c.dur, delay: c.at });
+    };
+    glow(card.querySelector(".duel-stat-atk"), c.atk);
+    glow(card.querySelector(".duel-stat-def"), c.def);
   }
 
   glow(anchor: Anchor, at: number, dur: number) {

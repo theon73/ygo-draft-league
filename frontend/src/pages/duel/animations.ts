@@ -61,7 +61,15 @@ export type Cue =
   /** A chain link: activated on a card (a badge appears; `anchor` null when the card isn't on the field), resolving, negated, or done. */
   | { kind: "chain"; at: number; dur: number; link: number; anchor: Anchor | null }
   | { kind: "link"; at: number; dur: number; link: number; state: "solving" | "negated" | "solved" }
-  | { kind: "chainEnd"; at: number; dur: number };
+  | { kind: "chainEnd"; at: number; dur: number }
+  /** Coins tossed or dice rolled (YGO-116): shown over the board before the effect carries out. */
+  | { kind: "toss"; at: number; dur: number; player: number; coins: boolean; results: number[] }
+  /** A Deck shuffled: its count wiggles. */
+  | { kind: "shuffle"; at: number; dur: number; anchor: Anchor }
+  /** A monster's ATK or DEF changed: each glows green (up) or red (down); 0 is unchanged. */
+  | { kind: "stat"; at: number; dur: number; anchor: Anchor; atk: number; def: number }
+  /** The duel just ended: Victory / Defeat over the board before the result. */
+  | { kind: "end"; at: number; dur: number };
 
 export interface Plan {
   cues: Cue[];
@@ -77,7 +85,11 @@ const MS = {
   chain: 650, solving: 500, negated: 700, solved: 200,
   /** A pause after a card lands or turns, so each action reads as its own beat. */
   beat: 250,
+  /** Coins spin, then their results stay up to be read. */
+  toss: 2200, shuffle: 500, stat: 1100,
 };
+/** How long Victory / Defeat stays before the result (fixed, like the turn banner). */
+export const END_MS = 2600;
 /** How long the "Your turn" / "Opponent's turn" banner stays (its CSS animation): a new turn's actions wait for it. */
 export const BANNER_MS = 1600;
 /** Your own actions play a little faster: you know what you did. */
@@ -201,6 +213,16 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
       case "ChainEnd":
         cues.push({ kind: "chainEnd", at: t, dur: 0 });
         break;
+      case "Toss": {
+        const dur = MS.toss * scale;
+        cues.push({ kind: "toss", at: t, dur, player: e.player, coins: e.type === MSG.TOSS_COIN, results: e.results });
+        t += dur;
+        break;
+      }
+      case "ShuffleDeck":
+        cues.push({ kind: "shuffle", at: t, dur: MS.shuffle * k, anchor: anchors.deck(e.player) });
+        t += MS.stagger * k;
+        break;
       default:
         break;
     }
@@ -213,6 +235,24 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
       cues.push({ kind: "lp", at: t, dur: MS.lp * scale, seat: s, change: target - lp[s], lp: target });
       t += MS.lpGap * scale;
     }
+  }
+  // ATK/DEF that changed on a monster that stayed put (equips, field spells, effects): no event names them, so the
+  // boards are compared, and they glow once everything else has played.
+  let glowed = false;
+  for (const side of ["me", "opponent"] as const) {
+    next.board[side].monsters.forEach((c, i) => {
+      const was = prev.board[side].monsters[i];
+      if (!c || !was || !c.known || !was.known || c.code !== was.code || isFaceDown(c.position) || isFaceDown(was.position)) return;
+      const atk = Math.sign(c.attack - was.attack), def = Math.sign(c.defense - was.defense);
+      if (!atk && !def) return;
+      cues.push({ kind: "stat", at: t, dur: MS.stat * scale, anchor: anchors.zone(c.controller, LOCATION.MZONE, c.sequence), atk, def });
+      glowed = true;
+    });
+  }
+  if (glowed) t += MS.stat * 0.5 * scale;
+  if (prev.status === "ACTIVE" && next.status === "FINISHED") {
+    cues.push({ kind: "end", at: t, dur: END_MS });
+    t += END_MS;
   }
   const duration = cues.reduce((m, c) => Math.max(m, c.at + c.dur + (c.kind === "move" ? c.shake : 0)), t);
   return { cues, duration };
@@ -232,6 +272,7 @@ function actor(e: DuelEvent): number | null {
     case "Attack": return e.attacker.controller;
     case "Chaining": return e.player;
     case "Summoning": return e.card.controller;
+    case "ShuffleDeck": return e.player;
     default: return null;
   }
 }

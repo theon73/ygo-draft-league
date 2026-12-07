@@ -16,10 +16,11 @@ public sealed interface Message {
             MSG_SELECT_YESNO = 13, MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16,
             MSG_SELECT_PLACE = 18, MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21,
             MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
-            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_MOVE = 50, MSG_POS_CHANGE = 53,
+            MSG_SELECT_UNSELECT_CARD = 26, MSG_SHUFFLE_DECK = 32, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_MOVE = 50, MSG_POS_CHANGE = 53,
             MSG_SUMMONING = 60, MSG_SPSUMMONING = 62, MSG_FLIPSUMMONING = 64, MSG_CHAINING = 70, MSG_CHAIN_SOLVING = 72,
             MSG_CHAIN_SOLVED = 73, MSG_CHAIN_END = 74, MSG_CHAIN_NEGATED = 75, MSG_CHAIN_DISABLED = 76, MSG_DRAW = 90,
-            MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_ROCK_PAPER_SCISSORS = 132,
+            MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_TOSS_COIN = 130, MSG_TOSS_DICE = 131,
+            MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
 
     /** The core's message type ({@code MSG_*}). */
@@ -101,6 +102,19 @@ public sealed interface Message {
     /** The chain has fully resolved. */
     record ChainEnd() implements Message {
         public int type() { return MSG_CHAIN_END; }
+    }
+
+    /**
+     * Coins tossed ({@link #MSG_TOSS_COIN}: each result 1 heads, 0 tails) or dice rolled ({@link #MSG_TOSS_DICE}: 1-6)
+     * for {@code player}, before the effect uses them (YGO-116).
+     */
+    record Toss(int type, int player, List<Integer> results) implements Message {
+        public boolean coins() { return type == MSG_TOSS_COIN; }
+    }
+
+    /** {@code player}'s Deck was shuffled. */
+    record ShuffleDeck(int player) implements Message {
+        public int type() { return MSG_SHUFFLE_DECK; }
     }
 
     /** Any message not parsed yet: its type and its body as the core sent it (little-endian). */

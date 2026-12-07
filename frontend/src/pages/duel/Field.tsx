@@ -152,7 +152,9 @@ function CardSlot(props: Props & { card: BoardCard }) {
     >
       {faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
-        <span className="duel-stats">{card.attack}/{card.defense}</span>
+        <span className="duel-stats">
+          <span className="duel-stat-atk">{card.attack}</span>/<span className="duel-stat-def">{card.defense}</span>
+        </span>
       )}
       {link && <span className={`duel-link ${link.state}`} title={`Chain Link ${link.link}`}>{link.link}</span>}
     </button>

@@ -1,8 +1,8 @@
-import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
-  type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, type Prompt, isFaceDown,
+  type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt, isFaceDown,
   phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
@@ -13,7 +13,7 @@ import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptD
 import {
   type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
-import { useBoardAnimations } from "./useBoardAnimations";
+import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
 
 /**
@@ -186,7 +186,8 @@ export default function DuelPage() {
   // The dialog over the board, if the prompt is answered in one.
   let dialog: ReactNode = null;
   if (finished) {
-    dialog = <ResultDialog state={state} />;
+    // After the last moves and Victory / Defeat have played (YGO-116).
+    if (!animating) dialog = <ResultDialog state={state} />;
   } else if (prompt?.kind === "SelectChain" && !chainPicking && prompt.chains.length > 0 && prompt.specialCount > 0 && !quiet) {
     const count = new Set(prompt.chains.map((c) => cardKey(c.card))).size;
     dialog = (
@@ -249,7 +250,7 @@ export default function DuelPage() {
       </div>
 
       <div className="duel-layout">
-        <div className="duel-board" ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
+        <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
           <LifeBar label="Opponent" seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             deck={board.opponent.deckCount} extra={board.opponent.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
@@ -268,6 +269,8 @@ export default function DuelPage() {
               <span>{banner.text}</span>
             </div>
           )}
+          {fx.toss && <TossStrip toss={fx.toss} mine={fx.toss.player === board.seat} />}
+          {fx.ending && <EndOverlay state={state} />}
         </div>
 
         <aside className="duel-sidebar">
@@ -314,8 +317,23 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
     EP: idle?.canEnd ? { action: 7 } : battle?.canEnd ? { action: 3 } : null,
   };
   const mine = board.turnPlayer === board.seat;
+  // A light behind the current phase that slides to the next (YGO-116), measured after each render.
+  const list = useRef<HTMLOListElement>(null);
+  const light = useRef<HTMLLIElement>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const el = light.current, cur = list.current?.querySelector<HTMLElement>("li.current");
+    if (!el) return;
+    if (!cur) { el.style.opacity = "0"; return; }
+    if (!placed.current) el.style.transition = "none"; // the first place: no slide in from the left
+    el.style.opacity = "1";
+    el.style.width = `${cur.offsetWidth}px`;
+    el.style.transform = `translateX(${cur.offsetLeft}px)`;
+    if (!placed.current) { void el.offsetWidth; el.style.transition = ""; placed.current = true; }
+  });
   return (
-    <ol className={`duel-phases ${mine ? "mine" : "theirs"}`} aria-label="Phases">
+    <ol ref={list} className={`duel-phases ${mine ? "mine" : "theirs"}`} aria-label="Phases">
+      <li ref={light} className="duel-phase-light" aria-hidden="true" />
       {PHASES.map((p) => {
         const current = p.is(board.phase);
         const to = go[p.short];
@@ -505,6 +523,40 @@ function useTurnBanner(board: Board | null): { text: string; mine: boolean; key:
     return () => clearTimeout(t);
   }, [turn, mine]);
   return banner;
+}
+
+/**
+ * Coins or dice over the board (YGO-116): each spins, then shows its result, before the effect uses them. Whose toss
+ * it is in the corner. The log keeps the results.
+ */
+function TossStrip({ toss, mine }: { toss: Toss; mine: boolean }) {
+  const n = toss.results.length;
+  const what = toss.coins ? (n === 1 ? "Coin toss" : `${n} coin tosses`) : (n === 1 ? "Die roll" : `${n} dice`);
+  return (
+    <div key={toss.id} className="duel-toss" role="status" style={{ "--toss-ms": `${toss.ms}ms` } as CSSProperties}>
+      <span className="duel-toss-title">{mine ? "Your" : "Opponent's"} {what.toLowerCase()}</span>
+      <span className="duel-toss-items">
+        {toss.results.map((r, i) => (
+          <span key={i} className={`duel-toss-item ${toss.coins ? (r ? "heads" : "tails") : "die"}`}
+            style={{ animationDelay: `${i * 120}ms` } as CSSProperties}>
+            {toss.coins ? (r ? "Heads" : "Tails") : r}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** "Victory" / "Defeat" across the board when the duel ends, before the result dialog (YGO-116). */
+function EndOverlay({ state }: { state: DuelState }) {
+  const r = state.result;
+  const text = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === 0 ? "Victory" : "Defeat";
+  const kind = !r || r.winner === null ? "draw" : r.winner === 0 ? "win" : "lose";
+  return (
+    <div className={`duel-end ${kind}`} aria-live="polite">
+      <span>{text}</span>
+    </div>
+  );
 }
 
 function LifeBar({ label, seat, lp, active, deck, extra, pops, countMs }: {
@@ -810,6 +862,20 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
         text: `${who(e.player)} activated ${e.card.name ?? "a card"}${e.descriptionText ? `: ${e.descriptionText}` : ""}`,
         mine: e.player === board.seat,
       };
+    case "LifePoints": {
+      const you = e.player === board.seat;
+      const text = e.type === MSG.RECOVER ? `${you ? "You" : "Opponent"} gained ${e.amount} LP`
+        : e.type === MSG.PAY_LPCOST ? `${you ? "You" : "Opponent"} paid ${e.amount} LP`
+        : `${you ? "You" : "Opponent"} took ${e.amount} damage`;
+      return { text, mine: you };
+    }
+    case "Toss": {
+      const coins = e.type === MSG.TOSS_COIN;
+      const n = e.results.length;
+      const what = coins ? (n === 1 ? "a coin" : `${n} coins`) : (n === 1 ? "a die" : `${n} dice`);
+      const results = e.results.map((r) => (coins ? (r ? "Heads" : "Tails") : String(r))).join(", ");
+      return { text: `${who(e.player)} ${coins ? "tossed" : "rolled"} ${what}: ${results}`, mine: e.player === board.seat };
+    }
     case "Attack": {
       const attacker = findCard(board, cardKey(e.attacker));
       const target = e.target ? findCard(board, cardKey(e.target)) : null;

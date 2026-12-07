@@ -58,6 +58,13 @@ final class MessageParser {
             case MSG_DAMAGE, MSG_RECOVER, MSG_PAY_LPCOST -> new LifePoints(type, u8(b), b.getInt());
             case MSG_CHAIN_SOLVING, MSG_CHAIN_SOLVED, MSG_CHAIN_NEGATED, MSG_CHAIN_DISABLED -> new ChainLink(type, u8(b));
             case MSG_CHAIN_END -> new ChainEnd();
+            case MSG_TOSS_COIN, MSG_TOSS_DICE -> {
+                int player = u8(b), n = u8(b);
+                List<Integer> results = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) results.add(u8(b));
+                yield new Toss(type, player, List.copyOf(results));
+            }
+            case MSG_SHUFFLE_DECK -> new ShuffleDeck(u8(b));
             case MSG_SELECT_BATTLECMD -> new SelectBattleCmd(u8(b), list(b, MessageParser::activatableShort),
                     list(b, x -> new Attacker(new CardRef(x.getInt(), u8(x), u8(x), u8(x), 0), u8(x) != 0)),
                     u8(b) != 0, u8(b) != 0);

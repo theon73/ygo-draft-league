@@ -92,7 +92,10 @@ export type DuelEvent =
   | { kind: "Draw"; player: number; cards: CardRef[] }
   | { kind: "LifePoints"; type: number; player: number; amount: number } // type 91 damage, 92 recover, 100 a cost
   | { kind: "ChainLink"; type: number; link: number } // type 72 resolving, 73 resolved, 75 negated, 76 effect negated
-  | { kind: "ChainEnd" };
+  | { kind: "ChainEnd" }
+  // YGO-116: coins (1 heads, 0 tails; type 130) or dice (1-6; type 131), and a Deck shuffled.
+  | { kind: "Toss"; type: number; player: number; results: number[] }
+  | { kind: "ShuffleDeck"; player: number };
 
 export interface Board {
   seat: number;
@@ -175,7 +178,7 @@ export const POS = { FACEUP_ATTACK: 0x1, FACEDOWN_ATTACK: 0x2, FACEUP_DEFENSE: 0
 export const TYPE = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, FUSION: 0x40, RITUAL: 0x80, QUICKPLAY: 0x10000, FIELD: 0x80000 } as const;
 
 export const REASON = { DESTROY: 0x1, BATTLE: 0x20, SPSUMMON: 0x800 } as const;
-export const MSG = { RECOVER: 92, CHAIN_SOLVING: 72, CHAIN_SOLVED: 73, CHAIN_NEGATED: 75, CHAIN_DISABLED: 76 } as const;
+export const MSG = { DAMAGE: 91, RECOVER: 92, PAY_LPCOST: 100, TOSS_COIN: 130, TOSS_DICE: 131, CHAIN_SOLVING: 72, CHAIN_SOLVED: 73, CHAIN_NEGATED: 75, CHAIN_DISABLED: 76 } as const;
 
 export function isFaceDown(position: number): boolean {
   return (position & (POS.FACEDOWN_ATTACK | POS.FACEDOWN_DEFENSE)) !== 0;
