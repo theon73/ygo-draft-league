@@ -1,0 +1,50 @@
+package com.ygoleague.duel.engine;
+
+import com.ygoleague.duel.engine.Message.CardRef;
+import com.ygoleague.duel.engine.Message.Draw;
+import com.ygoleague.duel.engine.Message.Move;
+import com.ygoleague.duel.engine.Message.PosChange;
+
+/**
+ * What a seat may know of an event (YGO-115): the core sends every card's code to both players, and a client must not
+ * learn the opponent's draws, searches or Set cards from them. A seat sees the code of a card that is or was its own,
+ * and of the opponent's cards only where they are public: in the Graveyard, or face-up on the field, banished or in
+ * the Extra Deck. Hands and decks are private; a card drawn face-up (the core's "public" draw) isn't.
+ */
+final class Sight {
+
+    private Sight() {}
+
+    /** {@code m} as {@code seat} may see it: the same message, with codes blanked where the seat can't see the card. */
+    static Message of(Message m, int seat) {
+        return switch (m) {
+            case Move v -> {
+                boolean seen = v.from().controller() == seat || v.to().controller() == seat
+                        || isPublic(v.from()) || isPublic(v.to());
+                yield seen ? v : new Move(blank(v.from()), blank(v.to()), v.reason());
+            }
+            case PosChange p -> {
+                boolean seen = p.card().controller() == seat || (p.card().position() & Board.POS_FACEUP) != 0
+                        || (p.previousPosition() & Board.POS_FACEUP) != 0;
+                yield seen ? p : new PosChange(blank(p.card()), p.previousPosition());
+            }
+            case Draw d -> d.player() == seat ? d : new Draw(d.player(), d.cards().stream()
+                    .map(c -> (c.position() & Board.POS_FACEUP) != 0 ? c : blank(c)).toList());
+            default -> m;
+        };
+    }
+
+    /** Whether everyone may know which card is at this place. */
+    static boolean isPublic(CardRef c) {
+        return switch (c.location()) {
+            case Board.LOCATION_GRAVE -> true;
+            case Board.LOCATION_MZONE, Board.LOCATION_SZONE, Board.LOCATION_REMOVED, Board.LOCATION_EXTRA ->
+                    (c.position() & Board.POS_FACEUP) != 0;
+            default -> false;   // hand, deck, Xyz material and anything else
+        };
+    }
+
+    private static CardRef blank(CardRef c) {
+        return new CardRef(0, c.controller(), c.location(), c.sequence(), c.position());
+    }
+}

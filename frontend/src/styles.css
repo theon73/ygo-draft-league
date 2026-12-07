@@ -1958,6 +1958,34 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-menu .duel-menu-cancel { color: var(--text-2); border-top: 1px solid var(--border-soft); margin-top: 0.2rem; font-size: 0.85rem; }
 
 /* A question over the board: no backdrop, so the cards around it can still be hovered. */
+/* Animations (YGO-115): flying copies of cards over the board, chain link badges, LP changes floating up. */
+.duel-fx { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: visible; }
+.duel-ghost { position: absolute; left: 0; top: 0; width: var(--card-w); aspect-ratio: 59 / 86; will-change: transform, opacity;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
+.duel-ghost > * { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
+.duel-ghost.defense > * { transform: rotate(90deg); }
+.duel-ghost-name { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.55rem;
+  padding: 0.2rem; background: var(--surface-2); border: 1px solid var(--accent-line); color: var(--text); box-sizing: border-box; }
+.duel-link { position: absolute; top: -7px; right: -7px; z-index: 2; min-width: 1.35rem; height: 1.35rem; padding: 0 0.25rem;
+  border-radius: 999px; background: var(--accent); color: #1b1a14; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem;
+  text-align: center; box-shadow: 0 0 0 2px var(--bg); animation: duel-link-in 0.25s ease-out; }
+.duel-link.solving { animation: duel-link-pulse 0.5s ease-in-out infinite alternate; }
+.duel-link.negated { background: var(--bad); color: #fff; text-decoration: line-through; }
+.duel-card:has(.duel-link.negated) .duel-card-face { filter: grayscale(0.85) brightness(0.7); }
+@keyframes duel-link-in { from { transform: scale(0.2); opacity: 0; } }
+@keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(232, 198, 130, 0.8); } }
+.duel-lp { position: relative; }
+.duel-lp-pop { position: absolute; right: calc(100% + 1.1rem); top: 50%; font-size: 1.35rem; font-weight: 800; pointer-events: none;
+  white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); animation: duel-lp-pop calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
+.duel-lp-pop.down { color: var(--bad); }
+.duel-lp-pop.up { color: var(--good, #7fc99a); }
+/* Sideways, not up: the board clips anything above its top edge, where the opponent's LP sit. */
+@keyframes duel-lp-pop { 0% { opacity: 0; transform: translateY(-50%) scale(1.6); } 12% { opacity: 1; transform: translateY(-50%) scale(1); }
+  75% { opacity: 1; } 100% { opacity: 0; transform: translate(-1.5rem, -50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .duel-link, .duel-link.solving { animation: none; }
+  .duel-lp-pop { animation-name: duel-banner-fade; transform: translateY(-50%); }
+}
 .duel-dialog-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem;
   pointer-events: none; z-index: 10; }
 .duel-dialog-layer > * { pointer-events: auto; }
@@ -2014,6 +2042,8 @@ nav.tabs.duel-tabs { margin: 0; }
 .duel-settings-label { display: flex; justify-content: space-between; font-size: 0.9rem; }
 .duel-settings input[type="range"] { min-width: 0; width: 100%; accent-color: var(--accent); padding: 0; }
 .duel-settings p { font-size: 0.8rem; margin: 0.6rem 0 0; }
+.duel-settings label.duel-settings-check { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; }
+.duel-settings-check input { accent-color: var(--accent); }
 
 /* "Your turn" / "Opponent's turn" across the board when the turn changes: in, a moment, out. */
 .duel-turn-banner { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;

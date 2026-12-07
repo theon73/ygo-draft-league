@@ -1,17 +1,19 @@
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
   type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, type Prompt, isFaceDown,
   phaseName,
 } from "../../api/duel";
-import CardImage from "../../components/CardImage";
+import CardImage, { useCardImages } from "../../components/CardImage";
 import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
+import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
 import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptDialog";
 import {
   type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
+import { useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
 
 /**
@@ -24,8 +26,18 @@ import { useDuelSocket } from "./useDuelSocket";
 export default function DuelPage() {
   const { duelId = "" } = useParams();
   const [speed, setSpeed] = useSpeed();
-  const { state, error, connection, answer: send, concede, playing, skip, declarable, searchDeclarable, clearError } =
-    useDuelSocket(duelId, speed);
+  const [motion, setMotion] = useMotionSetting();
+  const animate = motion;
+  const scale = speedScale(speed);
+  // How long a state holds the screen before the next one and before your prompt (YGO-115): its animations, or at
+  // least the new turn's banner, so nothing happens under it.
+  const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
+    (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
+  const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
+    clearError } = useDuelSocket(duelId, speed, holdFor);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const fxRef = useRef<HTMLDivElement>(null);
+  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages());
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [pile, setPile] = useState<{ seat: number; pile: Pile } | null>(null);
@@ -46,7 +58,7 @@ export default function DuelPage() {
   }, [tab, newestId]);
   const unseen = log.filter((e) => e.id > seenId).length;
 
-  const prompt = playing ? null : state?.prompt ?? null;
+  const prompt = playing || animating ? null : state?.prompt ?? null;
   const board = state?.board ?? null;
   /**
    * "No, not this attack": the attack (its log line) during which "respond?" stays quiet. A free-chain card hinted for
@@ -237,12 +249,15 @@ export default function DuelPage() {
       </div>
 
       <div className="duel-layout">
-        <div className="duel-board">
-          <LifeBar label="Opponent" lp={board.lp[1 - board.seat]} active={!myTurn} deck={board.opponent.deckCount} extra={board.opponent.extraCount} />
+        <div className="duel-board" ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
+          <LifeBar label="Opponent" seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
+            deck={board.opponent.deckCount} extra={board.opponent.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
-            onHover={setHovered} onZone={onZone} middle={middle}
+            onHover={setHovered} onZone={onZone} middle={middle} links={fx.links}
             onPile={(seat, p) => setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }))} />
-          <LifeBar label="You" lp={board.lp[board.seat]} active={myTurn} deck={board.me.deckCount} extra={board.me.extraCount} />
+          <LifeBar label="You" seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
+            deck={board.me.deckCount} extra={board.me.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+          <div className="duel-fx" ref={fxRef} aria-hidden="true" />
           {pile && (
             <PileDialog board={board} {...pile} actions={actions} actionMark={actionMark} onClose={() => setPile(null)}
               onHover={setHovered} openActions={openActions} />
@@ -267,7 +282,7 @@ export default function DuelPage() {
           </nav>
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings speed={speed} setSpeed={setSpeed} />}
+          {tab === "settings" && <Settings speed={speed} setSpeed={setSpeed} motion={motion} setMotion={setMotion} />}
         </aside>
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
@@ -486,20 +501,59 @@ function useTurnBanner(board: Board | null): { text: string; mine: boolean; key:
     seen.current = turn;
     if (first) return;
     setBanner({ text: mine ? "Your turn" : "Opponent's turn", mine, key: turn });
-    const t = setTimeout(() => setBanner(null), 1600);
+    const t = setTimeout(() => setBanner(null), BANNER_MS);
     return () => clearTimeout(t);
   }, [turn, mine]);
   return banner;
 }
 
-function LifeBar({ label, lp, active, deck, extra }: { label: string; lp: number; active: boolean; deck: number; extra: number }) {
+function LifeBar({ label, seat, lp, active, deck, extra, pops, countMs }: {
+  label: string; seat: number; lp: number; active: boolean; deck: number; extra: number;
+  pops: { id: number; seat: number; change: number }[];
+  /** How long the LP take to count to a new value; 0 jumps (a skip, or animations off). */
+  countMs: number;
+}) {
+  const shown = useCountTo(Math.max(0, lp), countMs);
   return (
     <div className={`duel-lifebar ${active ? "active" : ""}`}>
       <span>{label}</span>
-      <small className="duel-counts">Deck {deck} · Extra Deck {extra}</small>
-      <strong>{Math.max(0, lp)} LP</strong>
+      <small className="duel-counts">
+        <span data-anchor={anchors.deck(seat)}>Deck {deck}</span> · <span data-anchor={anchors.extra(seat)}>Extra Deck {extra}</span>
+      </small>
+      <strong data-anchor={anchors.lp(seat)} className="duel-lp">
+        {shown} LP
+        {pops.filter((p) => p.seat === seat).map((p) => (
+          <span key={p.id} className={`duel-lp-pop ${p.change < 0 ? "down" : "up"}`}>
+            {p.change < 0 ? "−" : "+"}{Math.abs(p.change)}
+          </span>
+        ))}
+      </strong>
     </div>
   );
+}
+
+/** A number that counts to `target` over `ms` instead of jumping (the LP, YGO-115). */
+function useCountTo(target: number, ms: number): number {
+  const [value, setValue] = useState(target);
+  const from = useRef(target);
+  from.current = value;
+  useEffect(() => {
+    const start = from.current;
+    if (start === target) return;
+    if (ms <= 0) {
+      setValue(target);
+      return;
+    }
+    const t0 = performance.now();
+    let frame = requestAnimationFrame(function tick(now) {
+      const p = Math.min(1, (now - t0) / ms);
+      const eased = 1 - (1 - p) ** 3;
+      setValue(Math.round(start + (target - start) * eased));
+      if (p < 1) frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, ms]);
+  return value;
 }
 
 function ResultDialog({ state }: { state: DuelState }) {
@@ -643,7 +697,9 @@ function cachedDetail(passcode: number): Promise<CardDetail> {
 type SideTab = "card" | "log" | "settings";
 const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["settings", "Settings"]];
 
-function Settings({ speed, setSpeed }: { speed: number; setSpeed: (n: number) => void }) {
+function Settings({ speed, setSpeed, motion, setMotion }: {
+  speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+}) {
   return (
     <section className="duel-settings">
       <label>
@@ -652,14 +708,43 @@ function Settings({ speed, setSpeed }: { speed: number; setSpeed: (n: number) =>
           onDoubleClick={() => setSpeed(100)} aria-valuetext={`${speed}%`} />
       </label>
       <p className="muted">
-        How fast your opponent&apos;s moves play: 200% is twice as fast. Double-click the slider for 100%. Remembered in
-        this browser.
+        How fast your opponent&apos;s moves and the animations play: 200% is twice as fast. Double-click the slider for
+        100%. Remembered in this browser.
+      </p>
+      <label className="duel-settings-check">
+        <input type="checkbox" checked={motion} onChange={(e) => setMotion(e.target.checked)} />
+        <span>Animations</span>
+      </label>
+      <p className="muted">
+        Cards moving, flipping and attacking, LP counting, chain links.
+        {prefersReducedMotion() && " Your device asks for reduced motion, so they start off here; switch them on if you like."}
       </p>
     </section>
   );
 }
 
-// ---- the speed of the opponent's moves
+// ---- the speed of the opponent's moves, and the animations switch
+
+const MOTION_KEY = "duel.animations";
+
+/**
+ * Whether animations play, remembered in this browser. Until you choose, on unless the device asks for reduced motion
+ * (an accessibility setting); your choice wins either way.
+ */
+function useMotionSetting(): [boolean, (on: boolean) => void] {
+  const [on, set] = useState(() => {
+    try {
+      const stored = localStorage.getItem(MOTION_KEY);
+      if (stored) return stored !== "off";
+    } catch { /* not remembered: the default */ }
+    return !prefersReducedMotion();
+  });
+  const setOn = useCallback((v: boolean) => {
+    set(v);
+    try { localStorage.setItem(MOTION_KEY, v ? "on" : "off"); } catch { /* fine: not remembered */ }
+  }, []);
+  return [on, setOn];
+}
 
 const SPEED_KEY = "duel.speed";
 
@@ -698,16 +783,12 @@ interface LogEntry {
  */
 function useEventLog(state: DuelState | null): LogEntry[] {
   const [entries, setEntries] = useState<LogEntry[]>([]);
-  const last = useRef<string[]>([]);
+  const last = useRef<DuelEvent[] | null>(null);
   const nextId = useRef(0);
   useEffect(() => {
     if (!state) return;
-    const recent = state.board.recent.map((e) => JSON.stringify(e));
-    const prev = last.current;
-    // The list grows until you answer, then starts over: new entries are what's past the part already shown.
-    const continues = prev.length <= recent.length && prev.every((r, i) => recent[i] === r);
-    const fresh = continues ? state.board.recent.slice(prev.length) : state.board.recent;
-    last.current = recent;
+    const fresh = freshEvents(last.current, state.board.recent);
+    last.current = state.board.recent;
     const lines = fresh.map((e) => describe(e, state.board)).filter((x): x is Omit<LogEntry, "id"> => x !== null);
     // The whole duel since the page opened: no cap (a long duel is a few hundred lines).
     if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es]);

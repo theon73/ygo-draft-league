@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import CardImage from "../../components/CardImage";
 import { type Board, type BoardCard, type CardRef, LOCATION, type Side, isDefense, isFaceDown } from "../../api/duel";
+import type { LinkBadge } from "./useBoardAnimations";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
 export function placeKey(controller: number, location: number, sequence: number): string {
@@ -34,6 +35,8 @@ interface Props {
   onPile: (seat: number, pile: Pile, e: MouseEvent) => void;
   /** Between the two sides: what's asked and the phases (YGO-114). */
   middle: ReactNode;
+  /** Chain links on the field, by the activating card's place key (YGO-115). */
+  links?: Map<string, LinkBadge>;
 }
 
 /**
@@ -51,7 +54,7 @@ export default function Field(props: Props) {
 
   return (
     <div className="duel-field">
-      <HandBacks count={board.opponent.handCount} />
+      <HandBacks count={board.opponent.handCount} seat={them} />
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {showExtraZones && (
         <div className="duel-row duel-extra-zones">
@@ -67,7 +70,7 @@ export default function Field(props: Props) {
       )}
       {props.middle}
       <SideRows side={board.me} seat={me} mine {...props} />
-      <div className="duel-hand" aria-label="Your hand">
+      <div className="duel-hand" aria-label="Your hand" data-anchor={`hand:${me}`}>
         {board.me.hand.map((c) => (
           <CardSlot key={c.sequence} card={c} {...props} />
         ))}
@@ -88,7 +91,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
       ))}
-      <PileButton label="Graveyard" cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
+      <PileButton label="Graveyard" anchor={`pile:${seat}:graveyard`} cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
         onClick={(e) => props.onPile(seat, "graveyard", e)} onHover={props.onHover} />
     </div>
   );
@@ -98,7 +101,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Spell/Trap" {...props} />
       ))}
-      <PileButton label="Banished" cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
+      <PileButton label="Banished" anchor={`pile:${seat}:banished`} cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
         onClick={(e) => props.onPile(seat, "banished", e)} onHover={props.onHover} />
     </div>
   );
@@ -118,6 +121,7 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
     <button
       type="button"
       className={`duel-zone ${pickable ? "pickable" : ""} ${picked ? "picked" : ""}`}
+      data-anchor={zone}
       disabled={!pickable}
       onClick={() => props.onZone(zone)}
       aria-label={pickable ? `Pick this ${props.label} Zone` : `Empty ${props.label} Zone`}
@@ -133,10 +137,14 @@ function CardSlot(props: Props & { card: BoardCard }) {
   const faceDown = onField && isFaceDown(card.position);
   // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
   const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
+  // The animations find cards on the field by place (not in your hand: its cards shift as it changes).
+  const anchor = onField ? cardKey(card) : undefined;
+  const link = anchor ? props.links?.get(anchor) : undefined;
   return (
     <button
       type="button"
       className={`duel-card ${mark ?? ""} ${defense ? "defense" : ""}`}
+      data-anchor={anchor}
       onClick={(e) => props.onCard(card, e)}
       onMouseEnter={() => props.onHover(card)}
       onFocus={() => props.onHover(card)}
@@ -146,6 +154,7 @@ function CardSlot(props: Props & { card: BoardCard }) {
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">{card.attack}/{card.defense}</span>
       )}
+      {link && <span className={`duel-link ${link.state}`} title={`Chain Link ${link.link}`}>{link.link}</span>}
     </button>
   );
 }
@@ -160,9 +169,9 @@ export function CardFace({ card }: { card: CardRef & { known?: boolean } }) {
   );
 }
 
-function HandBacks({ count }: { count: number }) {
+function HandBacks({ count, seat }: { count: number; seat: number }) {
   return (
-    <div className="duel-hand duel-hand-theirs" aria-label={`Opponent's hand: ${count} cards`}>
+    <div className="duel-hand duel-hand-theirs" aria-label={`Opponent's hand: ${count} cards`} data-anchor={`hand:${seat}`}>
       {Array.from({ length: count }, (_, i) => (
         <span key={i} className="duel-card-back small" />
       ))}
@@ -170,12 +179,12 @@ function HandBacks({ count }: { count: number }) {
   );
 }
 
-function PileButton({ label, cards, mark, onClick, onHover }: {
-  label: string; cards: BoardCard[]; mark?: Mark; onClick: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
+function PileButton({ label, anchor, cards, mark, onClick, onHover }: {
+  label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
 }) {
   const top = cards[cards.length - 1];
   return (
-    <button type="button" className={`duel-pile ${mark ?? ""}`} onClick={onClick} title={`${label}: ${cards.length}`}
+    <button type="button" className={`duel-pile ${mark ?? ""}`} onClick={onClick} title={`${label}: ${cards.length}`} data-anchor={anchor}
       onMouseEnter={() => top && onHover(top)}>
       {top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
       <span className="duel-pile-label">{label} {cards.length}</span>
