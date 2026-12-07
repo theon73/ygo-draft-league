@@ -53,7 +53,8 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
      * player only: difficulty dials, like a boss with 16000 LP.
      *
      * @param controller    who answers this player's prompts
-     * @param bot           the bot profile, for a bot (YGO-109); ignored for a human
+     * @param bot           the bot profile for a bot: "generic" (level 1, the default when absent) or "random" (level 0);
+     *                      ignored for a human
      * @param deck          catalog passcodes, as the league app knows them
      * @param effects       effects from the effects library attached to this player; none exist yet, so any is refused
      * @param startingBoard cards on the field (or in the hand, Graveyard, banished) before the duel starts

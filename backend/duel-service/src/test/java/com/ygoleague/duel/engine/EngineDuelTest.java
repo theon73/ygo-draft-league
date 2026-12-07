@@ -1,6 +1,7 @@
 package com.ygoleague.duel.engine;
 
 import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.bot.RandomBot;
 import com.ygoleague.duel.api.DuelSpec.BoardCard;
 import com.ygoleague.duel.api.DuelSpec.Deck;
 import com.ygoleague.duel.api.DuelSpec.Player;
@@ -93,7 +94,7 @@ class EngineDuelTest {
             // Player 0 ends their turn; the boss draws 2 in their Draw Phase.
             duel.answer(Answers.command(7, 0));
             while (duel.prompt().filter(p -> p instanceof SelectIdleCmd && p.player() == duel.seatOf(1)).isEmpty())
-                duel.answer(new RandomPlayer(1, null).answer(duel.prompt().orElseThrow()));
+                duel.answer(new RandomBot(1, null).answer(duel.prompt().orElseThrow(), null));
             assertThat(duel.count(duel.seatOf(1), Ocg.LOCATION_HAND)).isEqualTo(9);
         }
     }
@@ -163,7 +164,7 @@ class EngineDuelTest {
 
     /** Plays a duel to the end with a random bot on each seat, seeded from the spec. */
     static Played play(DuelSpec spec) throws Exception {
-        RandomPlayer[] bots = {new RandomPlayer(spec.seed(), TestEngine.cards()), new RandomPlayer(spec.seed() + 1, TestEngine.cards())};
+        RandomBot[] bots = {new RandomBot(spec.seed(), TestEngine.cards()), new RandomBot(spec.seed() + 1, TestEngine.cards())};
         List<String> fingerprint = new ArrayList<>();
         int prompts = 0, retries = 0;
         try (EngineDuel duel = TestEngine.get().start(spec)) {
@@ -176,7 +177,7 @@ class EngineDuelTest {
                 if (duel.finished() || duel.turn() > 200) break;
                 Prompt p = duel.prompt().orElseThrow();
                 prompts++;
-                messages = duel.answer(bots[p.player()].answer(p));
+                messages = duel.answer(bots[p.player()].answer(p, null));
             }
             return new Played(duel.result().orElse(null), prompts, retries, fingerprint);
         }

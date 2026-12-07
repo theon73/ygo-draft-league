@@ -2,7 +2,7 @@
 
 The duel engine's own Spring Boot app (YGO-106), next to the league app in the same Gradle build. Plan and decisions:
 [docs/duel-sim-plan.md](../../docs/duel-sim-plan.md). For now it's the app with a health check (port 8090) plus the
-engine host (YGO-108); bots come in YGO-109, sessions and its Railway service in YGO-110.
+engine host (YGO-108) and the bots with their headless runner (YGO-109); sessions and its Railway service come in YGO-110.
 
 Run it: `./gradlew :duel-service:bootRun` from `backend/`. Its tests run with the rest (`./gradlew test`).
 
@@ -35,6 +35,33 @@ try (EngineDuel duel = engine.start(spec)) {                         // checks t
 
 Tests: `./gradlew :duel-service:test` (no engine needed) and `./gradlew :duel-service:engineTest` (the tests tagged
 `engine`, which play real duels; builds the core first).
+
+## Bots and bot duels
+
+A bot (`bot.Bot`) answers one player's prompts from what that seat may see: `EngineDuel.board(seat)` gives a `Board`
+with both sides' field, Graveyard and banished cards (stats after effects), LP, the phase, the chain, and what happened
+since the seat last answered; the opponent's hand and face-down cards are hidden. Asking for the board never changes the
+duel, so replays are unaffected. Bots take their randomness from a seed (`Bots.seed(spec, player)`), so duels replay.
+
+| Profile (`DuelSpec` `bot`) | Class | How it plays |
+|---|---|---|
+| `generic` (default) | `GenericBot` | Level 1: rules of thumb from ATK/DEF and position, for any deck (its Javadoc lists them). The fallback under smarter bots. |
+| `random` | `RandomBot` | Level 0: a random legal answer to everything. |
+
+Smarter play comes as `Layer`s over level 1 (`LayeredBot`): per-card rules, an NPC's deck plan. Each answers the prompts
+it knows and leaves the rest to the next.
+
+**The headless runner** plays two decks against each other many times; from `backend/`:
+
+```sh
+./gradlew :duel-service:duelSim --args="src/spike/decks/gauntlet-player-19.ydk src/spike/decks/gauntlet-player-20.ydk duels=400"
+```
+
+Options: `duels=200`, `botA=generic`, `botB=generic`, `seed=1`, `threads=<cores>`, `ruleset=MR5`. Duel `i` has seed
+`seed + i` and the decks alternate going first, so a run is reproducible and the same with any number of threads. It
+prints A's win rate with a 95% interval, wins going first and second, turns, how duels ended, and refused answers (a bot
+bug; a refused answer is replaced by a random legal one so the duel goes on). About 20 ms a duel on one core.
+`Simulation.run` does the same from code.
 
 ## The native core
 
@@ -98,10 +125,12 @@ run `com.ygoleague.duel.engine.Memory 300 6 16`.
 | `build-core.sh` | The core and its Lua 5.4 as one shared library, same flags as the core's `meson.build`; no premake |
 | `engine/DuelEngine.java`, `engine/EngineDuel.java` | The host: a spec in, a running duel out |
 | `engine/Message.java`, `engine/MessageParser.java`, `engine/Answers.java` | Parsed messages, and answers encoded for the core |
-| `engine/Ocg.java` | Hand-written FFM binding: 13 functions, 6 structs (no jextract) |
+| `engine/Ocg.java` | Hand-written FFM binding: 15 functions, 7 structs (no jextract) |
 | `engine/Duel.java` | One duel at the C API's level: options, callbacks for card data and scripts, adding cards, process / messages / respond |
 | `engine/CardDb.java`, `engine/Scripts.java` | The card databases read into memory; script lookup in a CardScripts checkout |
 | `engine/Passcodes.java`, `resources/engine/passcodes.tsv` | Catalog passcode to engine code, for the few cards they differ on |
 | `engine/PoolCoverage.java`, `pools/` | The coverage gate and the pools it checks |
-| `engine/RandomPlayer.java`, `engine/Declarable.java` | Bot level 0: a legal random answer to each of the 21 prompt types |
+| `engine/Board.java` | What one seat sees of a duel, for bots (and later the duel screen) |
+| `engine/Declarable.java` | Which cards an announce-card prompt allows |
+| `bot/` | `Bot`, `Layer`, `LayeredBot`; level 0 `RandomBot` and level 1 `GenericBot`; `BotDuel` (one bot-vs-bot duel) and `Simulation` (the headless runner) |
 | `src/spike/` | The spike's runners (`Spike`, `Dump`, `Memory`), kept out of the app's jar, and its decks: three finished Gauntlet decks from the dev database |

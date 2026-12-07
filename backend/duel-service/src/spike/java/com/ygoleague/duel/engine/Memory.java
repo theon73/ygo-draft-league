@@ -1,5 +1,7 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.bot.RandomBot;
+
 import com.ygoleague.duel.api.DuelSpec;
 
 import java.nio.file.Files;
@@ -64,9 +66,9 @@ public final class Memory {
         Spike.Deck a = decks.get((int) (seed % decks.size())), b = decks.get((int) ((seed + 1) % decks.size()));
         DuelSpec spec = new DuelSpec(seed, null, List.of(player(a), player(b)), null);
         EngineDuel d = engine.start(spec);
-        RandomPlayer bot = new RandomPlayer(seed, db);
+        RandomBot bot = new RandomBot(seed, SpikeCards.of(db));
         d.advance();
-        while (!d.finished() && d.turn() <= turns) d.answer(bot.answer(d.prompt().orElseThrow()));
+        while (!d.finished() && d.turn() <= turns) d.answer(bot.answer(d.prompt().orElseThrow(), null));
         return d;
     }
 

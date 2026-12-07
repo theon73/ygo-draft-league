@@ -1,12 +1,12 @@
-package com.ygoleague.duel.engine;
+package com.ygoleague.duel.bot;
 
+import com.ygoleague.duel.engine.Answers;
+import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.Message.*;
 
 import java.io.ByteArrayOutputStream;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
 import java.util.List;
 import java.util.Random;
 
@@ -15,21 +15,24 @@ import java.util.Random;
  * {@code playerop.cpp}; each answer passes the same checks the core makes, so a {@link Retry} means a bug here.
  * Slightly biased towards moving the duel on (attacking, ending phases) so random duels finish.
  * <p>
- * Its random draws are in a fixed order per prompt: changing that order changes every random duel's digest.
+ * Its random draws are in a fixed order per prompt: changing that order changes every random duel's digest (the
+ * spike's determinism check, {@code engineSpike}, prints it). It ignores the board.
  */
-final class RandomPlayer {
+public final class RandomBot implements Bot {
 
     private static final int LOCATION_MZONE = 0x04, LOCATION_SZONE = 0x08;
 
     private final Random rng;
-    private final CardDb db;
+    private final Cards cards;
 
-    RandomPlayer(long seed, CardDb db) {
+    /** {@code cards} is only asked which cards may be declared; it may be {@code null} if no prompt will ask. */
+    public RandomBot(long seed, Cards cards) {
         this.rng = new Random(seed);
-        this.db = db;
+        this.cards = cards;
     }
 
-    byte[] answer(Prompt p) {
+    @Override
+    public byte[] answer(Prompt p, Board board) {
         return switch (p) {
             case SelectBattleCmd m -> battle(m);
             case SelectIdleCmd m -> idle(m);
@@ -135,54 +138,10 @@ final class RandomPlayer {
     }
 
     private byte[] sum(SelectSum m) {
-        List<Integer> mustParams = m.mustSelect().stream().map(SumCard::param).toList();
-        int[] params = m.cards().stream().mapToInt(SumCard::param).toArray();
-        // Depth-first over random orders of the cards, with a node budget: hands are small, so this finds an answer.
-        List<Integer> order = pick(params.length, params.length);
-        Deque<Integer> chosen = new ArrayDeque<>();
-        int[] budget = {200_000};
-        if (searchSum(order, 0, chosen, mustParams, params, m.target(), m.min(), m.max(), m.atLeast(), budget))
-            return Answers.cards(new ArrayList<>(chosen));
-        throw new IllegalStateException("no legal sum for target=" + m.target());
-    }
-
-    private boolean searchSum(List<Integer> order, int from, Deque<Integer> chosen, List<Integer> must, int[] params, int acc,
-                              int min, int max, boolean atLeast, int[] budget) {
-        if (--budget[0] < 0) return false;
-        if (!chosen.isEmpty() && sumOk(chosen, must, params, acc, min, max, atLeast)) return true;
-        if (!atLeast && chosen.size() >= max) return false;
-        for (int k = from; k < order.size(); k++) {
-            chosen.addLast(order.get(k));
-            if (searchSum(order, k + 1, chosen, must, params, acc, min, max, atLeast, budget)) return true;
-            chosen.removeLast();
-        }
-        return false;
-    }
-
-    private static boolean sumOk(Deque<Integer> chosen, List<Integer> must, int[] params, int acc, int min, int max, boolean atLeast) {
-        List<Integer> all = new ArrayList<>(must);
-        for (int i : chosen) all.add(params[i]);
-        if (!atLeast) {
-            if (chosen.size() < min || chosen.size() > max) return false;
-            return check1(all, 0, acc);
-        }
-        int sum = 0, mx = 0, mn = Integer.MAX_VALUE;
-        for (int op : all) {
-            int o1 = op & 0xffff, o2 = op >>> 16;
-            int ms = (o2 != 0 && o2 < o1) ? o2 : o1;
-            sum += ms;
-            mx += Math.max(o1, o2);
-            mn = Math.min(mn, ms);
-        }
-        return !(mx < acc || sum - mn >= acc);
-    }
-
-    /** The core's select_sum_check1: each card counts as its first or (if set) second value, and they add up to acc. */
-    private static boolean check1(List<Integer> p, int index, int acc) {
-        if (acc == 0 || index == p.size()) return false;
-        int o1 = p.get(index) & 0xffff, o2 = p.get(index) >>> 16;
-        if (index == p.size() - 1) return acc == o1 || acc == o2;
-        return (acc > o1 && check1(p, index + 1, acc - o1)) || (o2 > 0 && acc > o2 && check1(p, index + 1, acc - o2));
+        // Random orders of the cards, searched depth-first: hands are small, so this finds an answer.
+        List<Integer> chosen = Sums.find(m, pick(m.cards().size(), m.cards().size()));
+        if (chosen == null) throw new IllegalStateException("no legal sum for target=" + m.target());
+        return Answers.cards(chosen);
     }
 
     // ---- zones, positions, declarations
@@ -221,10 +180,9 @@ final class RandomPlayer {
     }
 
     private byte[] announceCard(AnnounceCard m) {
-        long[] ops = m.opcodes().stream().mapToLong(Long::longValue).toArray();
-        List<CardDb.Card> ok = db.all().stream().filter(c -> Declarable.test(c, ops)).toList();
+        List<Integer> ok = cards.declarable(m.opcodes());
         if (ok.isEmpty()) throw new IllegalStateException("no declarable card");
-        return Answers.index(ok.get(rng.nextInt(ok.size())).code());
+        return Answers.index(ok.get(rng.nextInt(ok.size())));
     }
 
     private List<Integer> pick(int n, int k) {

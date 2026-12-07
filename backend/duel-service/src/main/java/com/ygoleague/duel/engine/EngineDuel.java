@@ -1,5 +1,6 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.engine.Message.NewPhase;
 import com.ygoleague.duel.engine.Message.NewTurn;
 import com.ygoleague.duel.engine.Message.Prompt;
 import com.ygoleague.duel.engine.Message.Retry;
@@ -22,8 +23,11 @@ public final class EngineDuel implements AutoCloseable {
     private final int[] playerAt;
     private Prompt prompt, lastPrompt;
     private Win result;
-    private int turn;
+    private int turn, turnPlayer, phase;
     private boolean closed;
+    /** By seat: the messages since that seat last answered, for {@link Board#recent()}. */
+    @SuppressWarnings("unchecked")
+    private final List<Message>[] recent = new List[]{new ArrayList<>(), new ArrayList<>()};
 
     EngineDuel(Duel duel, int[] playerAt) {
         this.duel = duel;
@@ -42,9 +46,17 @@ public final class EngineDuel implements AutoCloseable {
             for (Duel.Message raw : duel.messages()) {
                 Message m = MessageParser.parse(raw.type(), raw.body());
                 out.add(m);
+                if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other)) {
+                    recent[0].add(m);
+                    recent[1].add(m);
+                }
                 switch (m) {
                     case Win w -> result = w;
-                    case NewTurn t -> turn++;
+                    case NewTurn t -> {
+                        turn++;
+                        turnPlayer = t.player();
+                    }
+                    case NewPhase p -> phase = p.phase();
                     case Prompt p -> prompt = lastPrompt = p;
                     case Retry r -> prompt = lastPrompt;   // the core waits again without repeating the prompt
                     default -> {}
@@ -66,6 +78,7 @@ public final class EngineDuel implements AutoCloseable {
         if (closed) throw new IllegalStateException("the duel is closed");
         if (prompt == null) throw new IllegalStateException("no prompt is waiting for an answer");
         duel.respond(answer);
+        recent[prompt.player()].clear();
         prompt = null;
         return advance();
     }
@@ -102,6 +115,47 @@ public final class EngineDuel implements AutoCloseable {
     /** How many cards a seat has in a location (the core's {@code LOCATION_*} bits). */
     public int count(int seat, int location) {
         return duel.count(seat, location);
+    }
+
+    /**
+     * The duel as {@code seat} may see it: the opponent's hand and face-down cards are hidden. Reads the duel, never
+     * changes it, so asking doesn't change a replay.
+     */
+    public Board board(int seat) {
+        Duel.Field field = duel.field();
+        List<Board.Link> chain = field.chain().stream().map(l -> new Board.Link(l.code(), l.controller(), l.description())).toList();
+        return new Board(seat, turnPlayer, phase, turn, field.lp(), side(seat, seat), side(1 - seat, seat), chain, recent[seat]);
+    }
+
+    private Board.Side side(int player, int viewer) {
+        boolean mine = player == viewer;
+        List<Board.Card> monsters = cards(player, Ocg.LOCATION_MZONE, mine);
+        List<Board.Card> spells = cards(player, Ocg.LOCATION_SZONE, mine);
+        List<Board.Card> hand = mine ? cards(player, Ocg.LOCATION_HAND, true) : List.of();
+        List<Board.Card> grave = cards(player, Ocg.LOCATION_GRAVE, true);
+        List<Board.Card> banished = cards(player, Ocg.LOCATION_REMOVED, mine);
+        return new Board.Side(monsters, spells, hand, duel.count(player, Ocg.LOCATION_HAND), grave, banished,
+                duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA));
+    }
+
+    /** A location's cards by sequence ({@code null} for an empty zone), face-down ones hidden unless {@code seeAll}. */
+    private List<Board.Card> cards(int player, int location, boolean seeAll) {
+        List<Duel.Queried> raw = duel.query(player, location);
+        List<Board.Card> out = new ArrayList<>(raw.size());
+        for (int seq = 0; seq < raw.size(); seq++) {
+            Duel.Queried q = raw.get(seq);
+            if (q == null) {
+                out.add(null);
+            } else if (seeAll || (q.position() & Ocg.POS_FACEUP) != 0) {
+                int level = q.rank() > 0 ? q.rank() : q.level();
+                out.add(new Board.Card(q.code(), player, location, seq, q.position(), true, q.type(), level,
+                        q.attribute(), q.race(), q.attack(), q.defense()));
+            } else {
+                int type = location == Ocg.LOCATION_MZONE ? Board.TYPE_MONSTER : 0;
+                out.add(new Board.Card(0, player, location, seq, q.position(), false, type, 0, 0, 0, 0, 0));
+            }
+        }
+        return out;
     }
 
     /** Lua errors the core logged (a card script's bug); the duel goes on regardless. */

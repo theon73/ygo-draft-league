@@ -1,0 +1,75 @@
+package com.ygoleague.duel.bot;
+
+import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.engine.DuelEngine;
+import com.ygoleague.duel.engine.EngineDuel;
+import com.ygoleague.duel.engine.Message;
+import com.ygoleague.duel.engine.Message.Prompt;
+import com.ygoleague.duel.engine.Message.Retry;
+import com.ygoleague.duel.engine.Message.Win;
+
+import java.util.List;
+
+/**
+ * One duel between two bots, start to finish, with no one watching: the headless runner's unit ({@link Simulation}).
+ * <p>
+ * A bot whose answer the core refuses (a bug in the bot) gets a level-0 answer for that prompt instead, so the duel
+ * goes on; {@link Outcome#refused()} counts them, and should stay 0.
+ */
+public final class BotDuel {
+
+    /** Duels that run longer are stopped and count as unfinished (a loop, or two bots that can't hurt each other). */
+    public static final int MAX_TURNS = 300, MAX_ANSWERS = 100_000;
+
+    private BotDuel() {}
+
+    /**
+     * How a duel went. Players are the spec's (0 and 1), not seats.
+     *
+     * @param winner      0 or 1; -1 for a draw or an unfinished duel
+     * @param reason      the core's {@code WIN_REASON_*} (1 LP, 2 deck-out, 0x10 and up a card's own win), -1 if unfinished
+     * @param lp          Life Points left, by player
+     * @param firstPlayer who took the first turn
+     */
+    public record Outcome(int winner, boolean finished, int reason, int turns, int[] lp, int firstPlayer, int answers,
+                          int refused, List<String> scriptErrors) {}
+
+    /** Plays {@code spec} with the bots its players name ({@link Bots}). */
+    public static Outcome play(DuelEngine engine, DuelSpec spec) {
+        Cards cards = Cards.of(engine);
+        Bot[] bots = new Bot[2];
+        for (int p = 0; p < 2; p++) bots[p] = Bots.create(spec.players().get(p).bot(), Bots.seed(spec, p), cards);
+        return play(engine, spec, bots[0], bots[1]);
+    }
+
+    /** Plays {@code spec} with {@code bot0} for its player 0 and {@code bot1} for player 1. */
+    public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1) {
+        Cards cards = Cards.of(engine);
+        try (EngineDuel duel = engine.start(spec)) {
+            Bot[] bySeat = new Bot[2];
+            Bot[] fallback = new Bot[2];
+            for (int seat = 0; seat < 2; seat++) {
+                int player = duel.playerAt(seat);
+                bySeat[seat] = player == 0 ? bot0 : bot1;
+                fallback[seat] = new RandomBot(Bots.seed(spec, player) ^ 0x5DEECE66DL, cards);
+            }
+            List<Message> messages = duel.advance();
+            int answers = 0, refused = 0;
+            while (!duel.finished() && duel.turn() <= MAX_TURNS && answers < MAX_ANSWERS) {
+                Prompt p = duel.prompt().orElseThrow();
+                boolean wasRefused = !messages.isEmpty() && messages.getLast() instanceof Retry;
+                if (wasRefused) refused++;
+                Bot bot = wasRefused ? fallback[p.player()] : bySeat[p.player()];
+                messages = duel.answer(bot.answer(p, duel.board(p.player())));
+                answers++;
+            }
+            int[] lp = new int[2];
+            int[] bySeatLp = duel.board(0).lp();
+            for (int seat = 0; seat < 2; seat++) lp[duel.playerAt(seat)] = bySeatLp[seat];
+            Win win = duel.result().orElse(null);
+            int winner = win == null || win.draw() ? -1 : duel.playerAt(win.player());
+            return new Outcome(winner, win != null, win == null ? -1 : win.reason(), duel.turn(), lp, duel.playerAt(0),
+                    answers, refused, duel.scriptErrors());
+        }
+    }
+}

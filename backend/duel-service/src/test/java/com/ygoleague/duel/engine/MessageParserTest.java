@@ -28,6 +28,16 @@ class MessageParserTest {
     }
 
     @Test
+    void parsesADirectAttack() {
+        ByteBuffer b = ByteBuffer.allocate(20).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 1).put((byte) 0x04).putInt(2).putInt(1);   // attacker: player 1, Monster Zone 2, face-up attack
+        b.put((byte) 0).put((byte) 0).putInt(0).putInt(0);      // no target
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_ATTACK, b))
+                .isEqualTo(new Message.Attack(new CardRef(0, 1, 0x04, 2, 1), null));
+    }
+
+    @Test
     void parsesAWin() {
         assertThat(MessageParser.parse(Message.MSG_WIN, ByteBuffer.wrap(new byte[]{1, 1}))).isEqualTo(new Win(1, 1));
     }

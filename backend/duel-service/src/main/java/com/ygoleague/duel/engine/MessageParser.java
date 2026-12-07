@@ -26,6 +26,18 @@ final class MessageParser {
             case MSG_WIN -> new Win(u8(b), u8(b));
             case MSG_NEW_TURN -> new NewTurn(u8(b));
             case MSG_NEW_PHASE -> new NewPhase(u16(b));
+            case MSG_SUMMONING, MSG_SPSUMMONING, MSG_FLIPSUMMONING -> new Summoning(type, cardLong(b));
+            case MSG_CHAINING -> {
+                CardRef card = cardLong(b);
+                int player = u8(b);
+                u8(b);         // where it was activated: location,
+                b.getInt();    // sequence
+                yield new Chaining(card, player, b.getLong(), b.getInt());
+            }
+            case MSG_ATTACK -> {
+                CardRef attacker = place(b), target = place(b);
+                yield new Attack(attacker, target.location() == 0 ? null : target);
+            }
             case MSG_SELECT_BATTLECMD -> new SelectBattleCmd(u8(b), list(b, MessageParser::activatableShort),
                     list(b, x -> new Attacker(new CardRef(x.getInt(), u8(x), u8(x), u8(x), 0), u8(x) != 0)),
                     u8(b) != 0, u8(b) != 0);
@@ -79,6 +91,11 @@ final class MessageParser {
     /** {@code loc_info}: code, controller, location, sequence (32), position (32). */
     private static CardRef cardLong(ByteBuffer b) {
         return new CardRef(b.getInt(), u8(b), u8(b), b.getInt(), b.getInt());
+    }
+
+    /** {@code loc_info} without a code: controller, location, sequence (32), position (32). All zero is no card. */
+    private static CardRef place(ByteBuffer b) {
+        return new CardRef(0, u8(b), u8(b), b.getInt(), b.getInt());
     }
 
     private static CardRef cardSeq32(ByteBuffer b) {

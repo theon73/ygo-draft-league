@@ -244,7 +244,8 @@ Bot strength and difficulty are separate. A boss can be an ordinary bot with an 
 | Level | How | Good for |
 |---|---|---|
 | 0. Random legal | A random legal answer to every prompt | Engine tests, smoke runs |
-| 1. Generic heuristics | Rules of thumb: summon the strongest monster, attack when favourable, remove the biggest threat, chain when targeted. Ideas from WindBot's default logic. | Any deck, including drafted ones: the default |
+| 1. Generic heuristics | Rules of thumb: summon the strongest monster, attack when favourable, remove the biggest threat, chain when targeted. Ideas from WindBot's default logic. | Any deck, including drafted ones: the fallback under everything smarter (alone it's too weak to be much fun, Theo, 2026-12-06) |
+| 1½. Card knowledge | Rules for individual cards ("Dark Hole only when behind on board"), as a layer over level 1; the common staples of a pool first | Every deck that runs the card, drafted ones included: better balance sims and practice duels |
 | 2. Per-deck tuning | Priorities and combos for a known deck (WindBot's executor idea), as an optional layer over level 1 | Bosses with hand-built decks |
 | 3. Search | Look ahead by replaying from the log | Later, if level 1 is too weak |
 | 4. Learned | ygo-agent's checkpoints or our own training | Probably never needed |
@@ -308,7 +309,7 @@ Theo's call. A second Railway service is needed from YGO-110.
 | YGO-106 | 1 | Split the Gradle build: the league app stays the root of `backend/`, plus `backend/duel-service` and `backend/duel-api` (see the spike results) | Two apps, one build, CI green | Done: `backend/duel-service` (the spike's binding, a health check on 8090) and `backend/duel-api` (empty until YGO-108) |
 | YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | Done: `buildEngineCore`, `checkEngineCoverage`, CI job Duel engine (Linux x64, macOS arm64); prize cards from `cards-unofficial.cdb` |
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | Done: see [Duel host results](#duel-host-results-ygo-108) |
-| YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | |
+| YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | Done: see [Bot results](#bot-results-ygo-109) |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
 | YGO-111+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
 
@@ -353,6 +354,21 @@ Run 2026-12-06. `DuelEngine.start(spec)` gives a running `EngineDuel`; the duel-
 | Rules in the spec | The core's presets (MR1 to MR5, GOAT; MR5 by default), LP, starting hand and draws per turn, each overridable per player; starting board in any zone. |
 | **Memory per open duel** | **About 2 MB** on Linux x64 (the core's Lua state with every card's script loaded; the Java side is 6 KB). 300 open duels: 416 MB to 1,032 MB. No leak: 4,800 duels opened and closed in a row level off (glibc keeps freed memory, so the process doesn't shrink back). macOS numbers are unreliable (memory compression). |
 | What that means for YGO-110 | A Railway service with 1 GB holds a few hundred open duels. Idle duels (a player away) should be closed and **resumed by replay** when the player returns, as planned; how long "idle" is gets decided there. |
+
+## Bot results (YGO-109)
+
+Run 2026-12-06 on the three Gauntlet decks in `src/spike/decks/`. Code in `backend/duel-service/.../bot/`; the README shows the runner.
+
+| Question | Answer |
+|---|---|
+| What a bot sees | `Board`: both fields with current stats, Graveyards, banished cards, LP, phase, the chain, and the events since the seat last answered (summons, activations, attacks). The opponent's hand and face-down cards are hidden. Read through two more core calls (`OCG_DuelQueryLocation`, `OCG_DuelQueryField`) that never change the duel. |
+| Level 1 rules | The list in `GenericBot`'s Javadoc (proposed in YGO-109; Theo agreed to level 1 as the fallback, not the product): activate everything, summon the strongest, Set when outclassed, attack only what it beats, Spells and Traps only in answer to the opponent, costs from its least valuable cards, targets the opponent's most valuable. |
+| Level 1 vs level 0 | Level 1 wins **89% and 98%** (200 duels each, each bot on each deck). Game length drops from about 49 turns to 13. |
+| Level 1 vs itself | 400 duels per pair of Gauntlet decks: 55/45, 51/49 and 42/58; going first wins 45-52%. All end by LP (deck-outs under 0.5%), none unfinished. |
+| Robustness | 0 refused answers in every run, including 60 duels of random 40-card decks from the whole March 2008 pool (an engine test). |
+| Speed | About 20 ms a duel on one core; 400 duels take 1.8 s on a 10-core Mac. Results are identical whatever the thread count. |
+| Determinism | Unchanged for level 0: the spike's digest over its 80 duels is still `60856f98…`. A bot's randomness comes from the duel's seed. |
+| Layering | Smarter knowledge plugs in as `Layer`s over level 1 (`LayeredBot`): next, per-card rules (Theo's to decide) that help every deck, drafted ones included; then NPC deck plans. |
 
 ## Open questions
 

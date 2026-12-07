@@ -7,8 +7,8 @@ import java.util.List;
  * second ({@link EngineDuel#seatOf} maps them to the spec's players). Locations, positions, phases and descriptions
  * are the core's own numbers ({@code ocgapi_constants.h}).
  * <p>
- * Every prompt (what a player must answer) is parsed in full, plus the few events the host needs; everything else
- * arrives as {@link Other} with its raw body, until the duel screen (YGO-111) needs it.
+ * Every prompt (what a player must answer) is parsed in full, plus the few events the host and the bots need;
+ * everything else arrives as {@link Other} with its raw body, until the duel screen (YGO-111) needs it.
  */
 public sealed interface Message {
 
@@ -16,7 +16,8 @@ public sealed interface Message {
             MSG_SELECT_YESNO = 13, MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16,
             MSG_SELECT_PLACE = 18, MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21,
             MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
-            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_ROCK_PAPER_SCISSORS = 132,
+            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_SUMMONING = 60,
+            MSG_SPSUMMONING = 62, MSG_FLIPSUMMONING = 64, MSG_CHAINING = 70, MSG_ATTACK = 110, MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
 
     /** The core's message type ({@code MSG_*}). */
@@ -43,6 +44,23 @@ public sealed interface Message {
     /** {@code phase} is the core's {@code PHASE_*} bit, e.g. 0x4 Main Phase 1, 0x8 Battle Start. */
     record NewPhase(int phase) implements Message {
         public int type() { return MSG_NEW_PHASE; }
+    }
+
+    /**
+     * A monster is being summoned ({@code type} {@link #MSG_SUMMONING}, {@link #MSG_SPSUMMONING} or
+     * {@link #MSG_FLIPSUMMONING}): the moment the opponent can respond to it. {@code card.code()} is 0 when it's
+     * Special Summoned face-down.
+     */
+    record Summoning(int type, CardRef card) implements Message {}
+
+    /** A card or effect is activated: link {@code link} of the chain, by {@code player}. */
+    record Chaining(CardRef card, int player, long description, int link) implements Message {
+        public int type() { return MSG_CHAINING; }
+    }
+
+    /** An attack is declared; {@code target} is {@code null} for a direct attack. Neither has a code. */
+    record Attack(CardRef attacker, CardRef target) implements Message {
+        public int type() { return MSG_ATTACK; }
     }
 
     /** Any message not parsed yet: its type and its body as the core sent it (little-endian). */

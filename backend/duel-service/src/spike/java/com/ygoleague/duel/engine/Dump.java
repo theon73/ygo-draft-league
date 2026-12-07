@@ -1,5 +1,7 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.bot.RandomBot;
+
 import java.nio.file.Path;
 import java.util.HexFormat;
 import java.util.List;
@@ -12,7 +14,7 @@ public final class Dump {
         CardDb db = new CardDb(CardDb.standard(Path.of("vendor/BabelCDB")));
         Scripts scripts = new Scripts(Path.of("vendor/CardScripts"));
         Spike.Deck a = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-19.ydk")), b = Spike.Deck.read(Path.of("src/spike/decks/gauntlet-player-20.ydk"));
-        RandomPlayer bot = new RandomPlayer(1, db);
+        RandomBot bot = new RandomBot(1, SpikeCards.of(db));
         int limit = Integer.parseInt(args.length > 0 ? args[0] : "40");
         try (Duel d = new Duel(ocg, db, scripts, 7, Ocg.DUEL_MODE_MR5, 8000, a.main(), a.extra(), b.main(), b.extra())) {
             d.start();
@@ -28,7 +30,7 @@ public final class Dump {
                 System.out.println("status " + status + " errors " + d.errors);
                 if (status == Ocg.STATUS_END) break;
                 if (status == Ocg.STATUS_AWAITING && prompt != null) {
-                    byte[] ans = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()));
+                    byte[] ans = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()), null);
                     System.out.println("  -> " + HexFormat.of().formatHex(ans));
                     d.respond(ans);
                 }

@@ -129,3 +129,16 @@ tasks.register('engineDump', JavaExec) {
     jvmArgs nativeAccess
     workingDir = projectDir
 }
+
+// The headless runner (bot.Simulation): bot-vs-bot duels between two decks, summed up. README.md, "Bot duels".
+tasks.register('duelSim', JavaExec) {
+    group = 'duel engine'
+    description = 'Run bot-vs-bot duels between two .ydk decks: --args="a.ydk b.ydk duels=200 botA=generic botB=random"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.Simulation'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
