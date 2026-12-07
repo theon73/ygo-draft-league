@@ -14,6 +14,11 @@ public interface Cards {
     /** For an announce-card prompt: the declarable cards, always in the same order. */
     List<Integer> declarable(List<Long> opcodes);
 
+    /** The engine's code for a catalog passcode (they differ for a few prize cards); the same number otherwise. */
+    default int engineCode(int catalogPasscode) {
+        return catalogPasscode;
+    }
+
     static Cards of(DuelEngine engine) {
         return new Cards() {
             public Optional<CardData> card(int code) {
@@ -22,6 +27,10 @@ public interface Cards {
 
             public List<Integer> declarable(List<Long> opcodes) {
                 return engine.declarable(opcodes);
+            }
+
+            public int engineCode(int catalogPasscode) {
+                return engine.engineCode(catalogPasscode);
             }
         };
     }

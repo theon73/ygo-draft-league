@@ -85,6 +85,13 @@ class ExploreControllerTest {
     }
 
     @Test
+    void aCardIsFoundByItsPasscodeToo() {
+        assertEquals("Sangan", explore.cardByPasscode(26202165L).name());
+        var missing = assertThrows(ResponseStatusException.class, () -> explore.cardByPasscode(12345L));
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+    }
+
+    @Test
     void banListShowsEntriesButHidesCustomLists() {
         long officialId = explore.summary().banLists().getFirst().id();
         var detail = explore.banList(officialId);

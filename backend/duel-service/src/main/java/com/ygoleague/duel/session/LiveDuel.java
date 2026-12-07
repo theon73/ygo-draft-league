@@ -6,12 +6,14 @@ import com.ygoleague.duel.bot.Bot;
 import com.ygoleague.duel.bot.Bots;
 import com.ygoleague.duel.bot.Cards;
 import com.ygoleague.duel.bot.RandomBot;
+import com.ygoleague.duel.engine.Answers;
 import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.DuelEngine;
 import com.ygoleague.duel.engine.EngineDuel;
 import com.ygoleague.duel.engine.Message;
 import com.ygoleague.duel.engine.Message.Prompt;
 import com.ygoleague.duel.engine.Message.Retry;
+import com.ygoleague.duel.engine.Message.SelectChain;
 import com.ygoleague.duel.engine.Message.Win;
 
 import java.util.ArrayList;
@@ -64,19 +66,13 @@ public final class LiveDuel implements AutoCloseable {
     }
 
     /**
-     * Starts a new duel and lets bots play until a human must answer. The bots' answers are in {@code log}.
+     * Starts a new duel. Bots don't play yet: {@link #runBots} does that when a player is watching, so they see the
+     * bot's moves (a bot that goes first plays its turn when its opponent connects).
      *
      * @throws IllegalArgumentException if the spec can't be played
      */
-    public static LiveDuel start(DuelSpec spec, DuelEngine engine, List<Logged> log) {
-        LiveDuel d = new LiveDuel(spec, engine);
-        try {
-            log.addAll(d.runBots());
-            return d;
-        } catch (RuntimeException e) {
-            d.close();
-            throw e;
-        }
+    public static LiveDuel start(DuelSpec spec, DuelEngine engine) {
+        return new LiveDuel(spec, engine);
     }
 
     /** Rebuilds a duel from its spec and every answer given, in order. Bots don't play past the log. */
@@ -108,31 +104,52 @@ public final class LiveDuel implements AutoCloseable {
      * @throws IllegalStateException if no prompt waits for that player
      */
     public List<Logged> answer(int player, byte[] answer) {
+        return answer(player, answer, () -> {});
+    }
+
+    /** {@link #answer(int, byte[])}, calling {@code afterEach} after the human's answer and after each bot answer. */
+    public List<Logged> answer(int player, byte[] answer, Runnable afterEach) {
         Prompt p = promptFor(player).orElseThrow(() -> new IllegalStateException("nothing is waiting for player " + player));
         if (bots[player] != null) throw new IllegalStateException("player " + player + " is a bot");
         if (refused(duel.answer(answer))) return List.of();
         List<Logged> out = new ArrayList<>();
         out.add(new Logged(answers++, player, answer));
-        out.addAll(runBots());
+        afterEach.run();
+        out.addAll(runBots(afterEach));
         return out;
     }
 
     /**
-     * Lets bots answer until a human must, or the duel ends; the answers to log. After a replay, in case the log
-     * stopped on a bot's prompt.
+     * Lets bots answer until a human must, or the duel ends; the answers to log. A human's "respond?" with nothing to
+     * respond with is passed for them on the way. After a start, or a replay that stopped on a bot's prompt.
      */
     public List<Logged> runBots() {
+        return runBots(() -> {});
+    }
+
+    /** {@link #runBots()}, calling {@code afterEach} after each bot answer (to show the bot's moves one by one). */
+    public List<Logged> runBots(Runnable afterEach) {
         List<Logged> out = new ArrayList<>();
         boolean lastRefused = false;
         while (!finished()) {
             Prompt p = duel.prompt().orElseThrow();
             int player = duel.playerAt(p.player());
-            if (bots[player] == null) break;
+            if (bots[player] == null) {
+                // A human asked whether to respond with nothing that can: pass for them, as EDOPro's client does, so the
+                // opponent's turn isn't split into a round trip per moment. Logged like any answer.
+                if (!(p instanceof SelectChain c) || !c.chains().isEmpty() || c.forced()) break;
+                if (refused(duel.answer(Answers.none()))) break;
+                out.add(new Logged(answers++, player, Answers.none()));
+                continue;
+            }
             if (out.size() >= MAX_BOT_ANSWERS) throw new IllegalStateException("bots answered " + MAX_BOT_ANSWERS + " prompts in a row");
             Bot bot = lastRefused ? fallbacks[player] : bots[player];
             byte[] a = bot.answer(p, duel.board(p.player()));
             lastRefused = refused(duel.answer(a));
-            if (!lastRefused) out.add(new Logged(answers++, player, a));
+            if (!lastRefused) {
+                out.add(new Logged(answers++, player, a));
+                afterEach.run();
+            }
         }
         return out;
     }

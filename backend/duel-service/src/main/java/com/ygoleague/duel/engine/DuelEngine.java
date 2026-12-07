@@ -73,6 +73,27 @@ public final class DuelEngine {
         return Declarable.candidates(db, opcodes);
     }
 
+    /** The text of an effect description a prompt names (an activatable effect, an option), when the card has one. */
+    public java.util.Optional<String> describe(long description) {
+        return java.util.Optional.ofNullable(db.describe(description));
+    }
+
+    /** The engine's code for a catalog passcode; usually the same number. */
+    public int engineCode(int catalogPasscode) {
+        return passcodes.engineCode(catalogPasscode);
+    }
+
+    /** The catalog passcode (the league app's numbering) of a card the engine names; usually the same number. */
+    public int catalogCode(int engineCode) {
+        return passcodes.catalogCode(engineCode);
+    }
+
+    /** A card's name, by engine code. */
+    public java.util.Optional<String> name(int code) {
+        CardDb.Card c = db.get(code);
+        return c == null ? java.util.Optional.empty() : java.util.Optional.ofNullable(c.name());
+    }
+
     /** The core's API version, e.g. {11, 0}. */
     public int[] version() {
         return ocg.version();

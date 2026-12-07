@@ -44,6 +44,8 @@ import AccountPage, { ChooseUsername } from "./pages/AccountPage";
 import ProfilePage from "./pages/ProfilePage";
 import PrivacyPage from "./pages/PrivacyPage";
 import SiteFooter from "./components/SiteFooter";
+import DuelsPage from "./pages/duel/DuelsPage";
+import DuelPage from "./pages/duel/DuelPage";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 
@@ -51,6 +53,7 @@ const NAV = [
   { to: "/", label: "Home" },
   { to: "/leagues", label: "Leagues" },
   { to: "/gauntlets", label: "Gauntlet" },
+  { to: "/duels", label: "Duels", signedIn: true },   // YGO-112
   { to: "/cards", label: "Cards" },
   { to: "/friends", label: "Friends", signedIn: true },   // YGO-81
 ];
@@ -134,6 +137,8 @@ export default function App() {
           <Route path="/gauntlets/ratings/review/:set" element={<CardReviewPage />} />
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
+          <Route path="/duels" element={<DuelsPage />} />
+          <Route path="/duels/:duelId" element={<DuelPage />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/friend/:code" element={<FriendLinkPage />} />
           <Route path="/account" element={<AccountPage />} />

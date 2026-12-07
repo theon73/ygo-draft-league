@@ -64,6 +64,8 @@ class DuelSocketTest {
         assertThat(state.at("/prompt/kind").asString()).isEqualTo("SelectIdleCmd");
         assertThat(state.at("/board/opponent/hand").size()).isZero();          // hidden
         assertThat(state.at("/board/opponent/handCount").intValue()).isEqualTo(5);
+        assertThat(state.at("/board/me/hand/0/name").asString()).isNotBlank();               // names for the screen
+        assertThat(state.at("/prompt/summonable/0/name").asString()).isNotBlank();
 
         // A stale answer is refused, and the state resent.
         client.send(answerMessage(state.get("seq").intValue() + 1, JSON.readTree("{\"action\": 7}")));
@@ -91,6 +93,42 @@ class DuelSocketTest {
         assertThat(summary.get("status").asString()).isEqualTo("FINISHED");
         assertThat(summary.at("/result/winner").intValue()).isEqualTo(1);   // the human only ever ends their turn
         assertThat(summary.get("answers").intValue()).isEqualTo(state.get("seq").intValue());
+        client.close();
+    }
+
+    @Test
+    void theBotsMovesComeAsStepsBeforeTheFinalState() throws Exception {
+        // The bot goes first: nothing is played until you connect, so you see its turn.
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(1)), 201).get("id").asString();
+        assertThat(internal("GET", "/internal/duels/" + id, null, 200).get("answers").intValue()).isZero();
+
+        Client client = connect(id, 0);
+        JsonNode state = client.next("state");
+        assertThat(state.get("waitingFor").asString()).isEqualTo("opponent");
+
+        // Play on (ending every turn) and collect what arrives: steps, each followed by a state.
+        int stepMessages = 0, steps = 0;
+        for (int i = 0; i < 200 && !finished(state); i++) {
+            JsonNode m = client.next(null);
+            switch (m.get("type").asString()) {
+                case "steps" -> {
+                    stepMessages++;
+                    for (JsonNode step : m.get("steps")) {
+                        steps++;
+                        assertThat(step.get("prompt").isNull()).isTrue();             // nothing to answer mid-playback
+                        assertThat(step.get("board").get("me").get("hand")).isNotNull();
+                    }
+                    JsonNode after = client.next(null);
+                    assertThat(after.get("type").asString()).isEqualTo("state");      // the final state follows at once
+                    state = after;
+                }
+                case "state" -> state = m;
+                default -> throw new AssertionError("unexpected " + m);
+            }
+            if ("you".equals(state.path("waitingFor").asString(""))) client.send(answerMessage(state.get("seq").intValue(), answerTo(state.get("prompt"))));
+        }
+        assertThat(stepMessages).isPositive();
+        assertThat(steps).isGreaterThan(stepMessages);   // the bot's turns come in several steps
         client.close();
     }
 
@@ -131,7 +169,9 @@ class DuelSocketTest {
         }
         while (true) {
             JsonNode m = client.next(null);
-            if (m.get("type").asString().equals("error")) throw new AssertionError("refused: " + m + " to " + state.get("prompt"));
+            String type = m.get("type").asString();
+            if (type.equals("error")) throw new AssertionError("refused: " + m + " to " + state.get("prompt"));
+            if (type.equals("steps")) continue;   // the bot's moves, for the screen to play back
             return m;
         }
     }

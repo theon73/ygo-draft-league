@@ -94,7 +94,8 @@ public final class AnswerCodec {
             case AnnounceRace m -> Answers.race(bits(a, m.count(), m.available()));
             case AnnounceAttribute m -> Answers.attribute((int) bits(a, m.count(), Integer.toUnsignedLong(m.available())));
             case AnnounceCard m -> {
-                int code = integer(a, "code");
+                // The client names cards by catalog passcode (what "declarable" search results carry).
+                int code = cards.engineCode(integer(a, "code"));
                 if (!cards.declarable(m.opcodes()).contains(code)) throw new InvalidAnswer("that card can't be declared");
                 yield Answers.index(code);
             }

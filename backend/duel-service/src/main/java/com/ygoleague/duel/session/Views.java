@@ -22,6 +22,33 @@ public final class Views {
 
     private Views() {}
 
+    /** What the client is told about cards and effects: names, effect texts, and the catalog's numbering. */
+    public interface Texts {
+        /** The catalog passcode for an engine code (the league app's images and card pages use those). */
+        int catalogCode(int engineCode);
+
+        String name(int engineCode);
+
+        /** An effect description's text, or null. */
+        String describe(long description);
+
+        static Texts of(com.ygoleague.duel.engine.DuelEngine engine) {
+            return new Texts() {
+                public int catalogCode(int code) {
+                    return engine.catalogCode(code);
+                }
+
+                public String name(int code) {
+                    return engine.name(code).orElse(null);
+                }
+
+                public String describe(long description) {
+                    return engine.describe(description).orElse(null);
+                }
+            };
+        }
+    }
+
     /**
      * The {@code state} message: sent on connecting and after every change.
      *
@@ -30,7 +57,8 @@ public final class Views {
      *  "result": {...} or null}</pre>
      * An answer must echo {@code seq}, so a resent or stale answer is refused rather than applied twice.
      */
-    public static ObjectNode state(JsonMapper json, UUID id, LiveDuel duel, int player, String status, DuelResult result) {
+    public static ObjectNode state(JsonMapper json, Texts texts, UUID id, LiveDuel duel, int player, String status,
+                                   DuelResult result) {
         Board board = duel.board(player);
         ObjectNode out = json.createObjectNode();
         out.put("type", "state");
@@ -45,7 +73,45 @@ public final class Views {
         if (waiting == null) out.putNull("waitingFor");
         else out.put("waitingFor", waiting == player ? "you" : "opponent");
         out.set("result", result == null ? null : json.valueToTree(result));
+        label(out.get("board"), texts);
+        if (out.get("prompt") != null && !out.get("prompt").isNull()) label(out.get("prompt"), texts);
         return out;
+    }
+
+    /**
+     * Adds what a client shows to every card and effect in {@code node}: a card's {@code code} becomes its catalog
+     * passcode with its {@code name}, a {@code description} gets its {@code descriptionText}, and an option list
+     * ({@code options} of SelectOption) gets {@code optionTexts}. Hidden cards (code 0) stay nameless.
+     */
+    static void label(JsonNode node, Texts texts) {
+        if (node.isArray()) {
+            for (JsonNode e : node) label(e, texts);
+            return;
+        }
+        if (!node.isObject()) return;
+        ObjectNode o = (ObjectNode) node;
+        JsonNode code = o.get("code");
+        if (code != null && code.isIntegralNumber() && code.intValue() != 0) {
+            String name = texts.name(code.intValue());
+            o.put("code", texts.catalogCode(code.intValue()));
+            if (name != null) o.put("name", name);
+        }
+        JsonNode description = o.get("description");
+        if (description != null && description.isIntegralNumber()) {
+            String text = texts.describe(description.longValue());
+            if (text != null) o.put("descriptionText", text);
+        }
+        if ("SelectOption".equals(o.path("kind").asString(""))) {
+            var optionTexts = o.putArray("optionTexts");
+            for (JsonNode opt : o.get("options")) {
+                String text = texts.describe(opt.longValue());
+                if (text == null) optionTexts.addNull();
+                else optionTexts.add(text);
+            }
+        }
+        for (Map.Entry<String, JsonNode> e : o.properties()) {
+            if (!e.getValue().isValueNode()) label(e.getValue(), texts);
+        }
     }
 
     public static ObjectNode error(JsonMapper json, String message) {

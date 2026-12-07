@@ -1,0 +1,53 @@
+package com.ygoleague.duel.session;
+
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** What players are told about cards and effects (YGO-112). */
+class ViewsTest {
+
+    static final JsonMapper JSON = JsonMapper.builder().build();
+
+    static final Views.Texts TEXTS = new Views.Texts() {
+        public int catalogCode(int code) {
+            return code == 511000561 ? 111000561 : code;   // engine/passcodes.tsv's one renumbered card
+        }
+
+        public String name(int code) {
+            return code == 12580477 ? "Raigeki" : code == 511000561 ? "Get Your Game On!" : null;
+        }
+
+        public String describe(long description) {
+            return description == (12580477L << 20) ? "Destroy all monsters your opponent controls" : null;
+        }
+    };
+
+    @Test
+    void cardsGetNamesAndTheCatalogsNumbersEffectsTheirText() {
+        JsonNode node = JSON.readTree("""
+                {"kind": "SelectChain", "chains": [
+                  {"card": {"code": 12580477, "controller": 0, "location": 2, "sequence": 0}, "description": %d},
+                  {"card": {"code": 511000561, "controller": 0, "location": 8, "sequence": 1}, "description": 5},
+                  {"card": {"code": 0, "controller": 1, "location": 8, "sequence": 2}, "description": 0}]}"""
+                .formatted(12580477L << 20));
+        Views.label(node, TEXTS);
+        JsonNode chains = node.get("chains");
+        assertThat(chains.at("/0/card/name").asString()).isEqualTo("Raigeki");
+        assertThat(chains.at("/0/descriptionText").asString()).isEqualTo("Destroy all monsters your opponent controls");
+        assertThat(chains.at("/1/card/code").intValue()).isEqualTo(111000561);
+        assertThat(chains.at("/1/card/name").asString()).isEqualTo("Get Your Game On!");
+        assertThat(chains.at("/1/descriptionText").isMissingNode()).isTrue();   // a system string: no text yet
+        assertThat(chains.at("/2/card/name").isMissingNode()).isTrue();          // hidden stays nameless
+    }
+
+    @Test
+    void optionsGetTheirTexts() {
+        JsonNode node = JSON.readTree("{\"kind\": \"SelectOption\", \"player\": 0, \"options\": [%d, 7]}".formatted(12580477L << 20));
+        Views.label(node, TEXTS);
+        assertThat(node.at("/optionTexts/0").asString()).isEqualTo("Destroy all monsters your opponent controls");
+        assertThat(node.at("/optionTexts/1").isNull()).isTrue();
+    }
+}

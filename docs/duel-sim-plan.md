@@ -312,7 +312,8 @@ Theo's call. A second Railway service is needed from YGO-111 (split from YGO-110
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | Done: see [Bot results](#bot-results-ygo-109) |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, results over the internal API | Duels that survive closed tabs and restarts (locally) | Done: see [Session results](#session-results-ygo-110) |
 | YGO-111 | 2 | The duel service on Railway (Dockerfile with the native core, private networking, variables), and the league app's side: start a duel, get tokens, read results | Duels that survive deploys, in production | Built: deploy steps in docs/deploy.md §9 (Theo's dashboard part pending) |
-| YGO-112+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
+| YGO-112 | 3. Duel client | The duel screen with every prompt type answerable, and practice duels: one of your finished Gauntlet decks against the generic bot playing a random finished Gauntlet deck of the same pool (Theo, 2026-12-06; other players' decks only from ended Gauntlets) | Practice duels against a bot: the first player-facing feature | Done: see [Duel screen results](#duel-screen-results-ygo-112) |
+| YGO-113+ | 3 | Polish from play: system strings for yes/no prompts, chain and equip display, viewing your Extra Deck, reordering cards, animations; then the deck editor | | |
 
 ## Engine spike results (YGO-105)
 
@@ -386,6 +387,19 @@ Built 2026-12-06. Code in `backend/duel-service/.../session/`; the duel-service 
 | Answer checks | Shape checks before the core sees an answer (indices in range, counts within min and max, allowed positions, free zones, declarable cards); the core's rule checks catch the rest and the client is asked again. Each answer echoes the state's `seq`, so a resent or stale answer is refused. |
 | Saving | An answer and the bot answers it triggers are saved in one transaction before anyone is told. If saving fails, the duel is dropped from memory and players reconnect to the last saved state. |
 | Limits | One instance: duels in memory aren't shared (the log's primary key stops two instances writing one duel). No turn timer yet: a duel waits for its player indefinitely, as planned for runs. |
+
+## Duel screen results (YGO-112)
+
+Built 2026-12-06. Frontend in `frontend/src/pages/duel/`; the league app's practice duels in `duels.Practice`.
+
+| Question | Answer |
+|---|---|
+| How a duel starts | **Duels** in the top bar: pick one of your finished Gauntlet decks, "Duel the bot". The bot (generic, level 1) plays a random finished deck of the same TCG cutoff: yours, or another player's from an *ended* Gauntlet (a running one's picks are private). No other deck: a mirror match. Who goes first is a coin toss. |
+| The screen | Both fields (the opponent's mirrored, as across a table), hands, Graveyards and banished cards, LP and Deck counts, the phase, a log of what happened, and the card you're looking at with its text. Cards you can act with have a gold outline; click one for its actions. On a phone the prompt sits above the field. |
+| Prompts | All 21 answerable. Effects and options show the card's own text (BabelCDB `str1..str16`, added by the duel service with each card's name). Tributes count by value (some monsters count as two) and sum selections (Ritual Levels) show a running total and only confirm when they add up. "Declare a card name" searches only the cards the effect allows (the duel service filters). |
+| The opponent's turn | Played back, not jumped over (Theo, after first play): the duel service records your view after each bot move that changes something you can see (a card, LP, the chain, a summon, an attack; not a phase change alone) and sends them as `steps` before the state that waits for you; the screen shows each for 0.55 s, with a Skip button. A "respond?" prompt when you have nothing that can respond is passed for you on the server (logged like any answer), as EDOPro's client does, so the bot's turn isn't split into a round trip per moment. A bot that goes first plays its turn when you connect, so you see it. |
+| Tested | Scripted clicking through 25+ practice duels on the dev data to the end: summons, tributes (double tributes included), Ritual sums, zones, positions, battles, chains, effects, number, card-name and Monster Type declarations; no refused answers. The duel service restarted mid-duel: the page reconnected by itself to the same state and played on. |
+| Not yet | The core's own system strings (some yes/no questions show a generic "Yes or no?"), chain and equip display, your Extra Deck's contents, reordering cards (only "keep this order"), animations. |
 
 ## Open questions
 

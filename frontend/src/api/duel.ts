@@ -1,0 +1,204 @@
+// The duel protocol (YGO-112): what the duel service sends over a duel's socket, and the league app's duel endpoints.
+// The shapes mirror backend/duel-service (session.Views, engine.Board, engine.Message); its README describes them.
+// Players in a board and in prompts are seats: 0 took the first turn. `seat` in the state says which one is you.
+
+import { apiGet, apiPost } from "./client";
+
+// ---- the league app's endpoints
+
+export interface DuelResult {
+  winner: number | null; // the spec's player (you are 0); null for a draw
+  reason: "LP" | "DECK_OUT" | "CARD_EFFECT" | "DRAW" | "CONCEDED";
+  coreReason: number | null;
+  turns: number;
+  lp: number[];
+}
+
+export interface DuelSummary {
+  id: string;
+  player: number;
+  purpose: string; // PRACTICE, TEST
+  opponent: string | null;
+  status: "ACTIVE" | "FINISHED" | "VOID";
+  result: DuelResult | null;
+  createdAt: string;
+}
+
+export interface PracticeDeck {
+  id: string;
+  name: string;
+  gauntlet: string;
+  tcgCutoff: string;
+  cards: number;
+}
+
+export const duelApi = {
+  list: () => apiGet<DuelSummary[]>("/duels"),
+  get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
+  practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
+  startPractice: (deck: string) => apiPost<{ id: string }>("/duels/practice", { deck }),
+  connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
+};
+
+// ---- the socket's messages
+
+export interface CardRef {
+  code: number; // the catalog passcode; 0 when you can't see the card
+  name?: string;
+  controller: number;
+  location: number;
+  sequence: number;
+  position: number;
+}
+
+export interface BoardCard extends CardRef {
+  known: boolean;
+  type: number;
+  level: number;
+  attribute: number;
+  race: number;
+  attack: number;
+  defense: number;
+  monster: boolean;
+  spell: boolean;
+  trap: boolean;
+}
+
+export interface Side {
+  monsters: (BoardCard | null)[]; // by zone: 5 Main Monster Zones, then the 2 Extra Monster Zones
+  spells: (BoardCard | null)[]; // by zone: 5 Spell & Trap Zones, the Field Zone, 2 Pendulum Zones
+  hand: BoardCard[]; // empty for the opponent: see handCount
+  handCount: number;
+  graveyard: BoardCard[];
+  banished: BoardCard[];
+  deckCount: number;
+  extraCount: number;
+}
+
+export type DuelEvent =
+  | { kind: "NewTurn"; player: number }
+  | { kind: "NewPhase"; phase: number }
+  | { kind: "Summoning"; type: number; card: CardRef }
+  | { kind: "Chaining"; card: CardRef; player: number; description: number; descriptionText?: string; link: number }
+  | { kind: "Attack"; attacker: CardRef; target: CardRef | null }
+  | { kind: "Win"; player: number; reason: number };
+
+export interface Board {
+  seat: number;
+  turnPlayer: number;
+  phase: number;
+  turn: number;
+  lp: number[]; // by seat
+  me: Side;
+  opponent: Side;
+  chain: { code: number; name?: string; player: number; description: number; descriptionText?: string }[];
+  recent: DuelEvent[];
+}
+
+export interface Activatable {
+  card: CardRef;
+  description: number;
+  descriptionText?: string;
+  clientMode: number;
+}
+
+export type Prompt =
+  | { kind: "SelectIdleCmd"; player: number; summonable: CardRef[]; specialSummonable: CardRef[]; repositionable: CardRef[];
+      monsterSettable: CardRef[]; spellSettable: CardRef[]; activatable: Activatable[]; canBattle: boolean; canEnd: boolean;
+      canShuffle: boolean }
+  | { kind: "SelectBattleCmd"; player: number; activatable: Activatable[]; attackers: { card: CardRef; canAttackDirectly: boolean }[];
+      canMain2: boolean; canEnd: boolean }
+  | { kind: "SelectEffectYesNo"; player: number; card: CardRef; description: number; descriptionText?: string }
+  | { kind: "SelectYesNo"; player: number; description: number; descriptionText?: string }
+  | { kind: "SelectOption"; player: number; options: number[]; optionTexts: (string | null)[] }
+  | { kind: "SelectCard"; player: number; cancelable: boolean; min: number; max: number; cards: CardRef[] }
+  | { kind: "SelectUnselectCard"; player: number; finishable: boolean; cancelable: boolean; min: number; max: number;
+      select: CardRef[]; unselect: CardRef[] }
+  | { kind: "SelectChain"; player: number; specialCount: number; forced: boolean; hintTiming: number;
+      opponentHintTiming: number; chains: Activatable[] }
+  | { kind: "SelectPlace"; player: number; count: number; blockedZones: number; disableField: boolean }
+  | { kind: "SelectPosition"; player: number; code: number; name?: string; positions: number }
+  | { kind: "SelectTribute"; player: number; cancelable: boolean; min: number; max: number;
+      cards: { card: CardRef; releaseParam: number }[] }
+  | { kind: "SelectCounter"; player: number; counterType: number; count: number; cards: { card: CardRef; counters: number }[] }
+  | { kind: "SelectSum"; player: number; atLeast: boolean; target: number; min: number; max: number;
+      mustSelect: { card: CardRef; param: number }[]; cards: { card: CardRef; param: number }[] }
+  | { kind: "SortCards"; player: number; chain: boolean; cards: CardRef[] }
+  | { kind: "AnnounceRace"; player: number; count: number; available: number }
+  | { kind: "AnnounceAttribute"; player: number; count: number; available: number }
+  | { kind: "AnnounceCard"; player: number; opcodes: number[] }
+  | { kind: "AnnounceNumber"; player: number; options: number[] }
+  | { kind: "RockPaperScissors"; player: number };
+
+export interface DuelState {
+  type: "state";
+  duel: string;
+  seat: number;
+  seq: number;
+  status: "ACTIVE" | "FINISHED" | "VOID";
+  board: Board;
+  prompt: Prompt | null;
+  waitingFor: "you" | "opponent" | null;
+  result: DuelResult | null;
+}
+
+/** The opponent's moves, your view after each, to play back before the state that follows (YGO-112). */
+export interface Declarable {
+  query: string;
+  cards: { code: number; name: string }[];
+}
+
+export type ServerMessage =
+  | DuelState
+  | { type: "steps"; steps: DuelState[] }
+  | ({ type: "declarable" } & Declarable) // the answer to a card-name search for an AnnounceCard prompt
+  | { type: "error"; message: string };
+
+/** An answer's JSON (its shape per prompt: the duel service's AnswerCodec). */
+export type Answer = Record<string, unknown>;
+
+// ---- the core's numbers (ocgapi_constants.h)
+
+export const LOCATION = { DECK: 0x01, HAND: 0x02, MZONE: 0x04, SZONE: 0x08, GRAVE: 0x10, REMOVED: 0x20, EXTRA: 0x40 } as const;
+export const POS = { FACEUP_ATTACK: 0x1, FACEDOWN_ATTACK: 0x2, FACEUP_DEFENSE: 0x4, FACEDOWN_DEFENSE: 0x8 } as const;
+export const TYPE = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, FUSION: 0x40, RITUAL: 0x80, QUICKPLAY: 0x10000, FIELD: 0x80000 } as const;
+
+export function isFaceDown(position: number): boolean {
+  return (position & (POS.FACEDOWN_ATTACK | POS.FACEDOWN_DEFENSE)) !== 0;
+}
+
+export function isDefense(position: number): boolean {
+  return (position & (POS.FACEUP_DEFENSE | POS.FACEDOWN_DEFENSE)) !== 0;
+}
+
+export function phaseName(phase: number): string {
+  if (phase === 0x1) return "Draw Phase";
+  if (phase === 0x2) return "Standby Phase";
+  if (phase === 0x4) return "Main Phase 1";
+  if (phase >= 0x8 && phase <= 0x80) return "Battle Phase";
+  if (phase === 0x100) return "Main Phase 2";
+  if (phase === 0x200) return "End Phase";
+  return "";
+}
+
+export const LOCATION_NAMES: Record<number, string> = {
+  [LOCATION.DECK]: "Deck", [LOCATION.HAND]: "hand", [LOCATION.MZONE]: "Monster Zone", [LOCATION.SZONE]: "Spell & Trap Zone",
+  [LOCATION.GRAVE]: "Graveyard", [LOCATION.REMOVED]: "banished", [LOCATION.EXTRA]: "Extra Deck",
+};
+
+export const ATTRIBUTES: [number, string][] = [
+  [0x01, "EARTH"], [0x02, "WATER"], [0x04, "FIRE"], [0x08, "WIND"], [0x10, "LIGHT"], [0x20, "DARK"], [0x40, "DIVINE"],
+];
+
+export const RACES: [number, string][] = [
+  [0x1, "Warrior"], [0x2, "Spellcaster"], [0x4, "Fairy"], [0x8, "Fiend"], [0x10, "Zombie"], [0x20, "Machine"],
+  [0x40, "Aqua"], [0x80, "Pyro"], [0x100, "Rock"], [0x200, "Winged Beast"], [0x400, "Plant"], [0x800, "Insect"],
+  [0x1000, "Thunder"], [0x2000, "Dragon"], [0x4000, "Beast"], [0x8000, "Beast-Warrior"], [0x10000, "Dinosaur"],
+  [0x20000, "Fish"], [0x40000, "Sea Serpent"], [0x80000, "Reptile"], [0x100000, "Psychic"], [0x200000, "Divine-Beast"],
+  [0x400000, "Creator God"], [0x800000, "Wyrm"], [0x1000000, "Cyberse"], [0x2000000, "Illusion"],
+];
+
+/** The same card in a prompt and on the board: same controller, place and zone. */
+export function sameCard(a: CardRef, b: CardRef): boolean {
+  return a.controller === b.controller && a.location === b.location && a.sequence === b.sequence;
+}

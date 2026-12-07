@@ -20,7 +20,7 @@ import java.util.UUID;
  * A player's socket: {@code /duel-socket?token=...}, the token from the league app (it names the duel and the
  * player). The service sends {@code state} messages ({@link Views}) and {@code error}s; the player sends
  * <pre>{"type": "answer", "seq": n, "answer": {...}}</pre> (the answer's shape: {@link AnswerCodec}) or
- * <pre>{"type": "concede"}</pre>
+ * <pre>{"type": "concede"}</pre> or, for a "declare a card name" prompt, <pre>{"type": "declarable", "query": "pot"}</pre>
  */
 @Component
 public class DuelSocket extends TextWebSocketHandler {
@@ -81,6 +81,7 @@ public class DuelSocket extends TextWebSocketHandler {
                 sessions.answer(duel, c, seq.intValue(), m.get("answer"));
             }
             case "concede" -> sessions.concede(duel, c);
+            case "declarable" -> sessions.searchDeclarable(duel, c, m.path("query").asString(""));
             default -> c.send(Views.error(json, "unknown message type '" + type + "'"));
         }
     }

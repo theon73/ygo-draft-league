@@ -21,13 +21,14 @@ import java.util.UUID;
 @Service
 public class Duels {
 
-    /** Purposes: what a duel is for. Modes (practice, runs) add theirs. */
-    public static final String TEST = "TEST";
+    /** Purposes: what a duel is for. Modes (runs) add theirs. */
+    public static final String TEST = "TEST", PRACTICE = "PRACTICE";
 
     /** Where the browser connects (same origin: the site's Worker forwards it, Vite does locally) and with what. */
     public record Connection(String socketPath, String token, Instant expiresAt) {}
 
-    public record View(UUID id, int player, String purpose, String status, DuelResult result, Instant createdAt) {}
+    public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
+                       Instant createdAt) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -47,10 +48,20 @@ public class Duels {
     public UUID startTest(long userId, DuelSpec spec) {
         if (spec.players().getFirst().controller() != DuelSpec.Controller.HUMAN)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player 0 is you, so must be HUMAN");
+        return start(userId, spec, TEST, null);
+    }
+
+    /** Starts {@code spec} on the duel service with the user at player 0, and remembers it as theirs. */
+    UUID start(long userId, DuelSpec spec, String purpose, String opponent) {
         UUID id = service.start(spec);
-        db.sql("insert into player_duel (duel_id, player, user_id, purpose) values (?, 0, ?, ?)")
-                .params(id, userId, TEST).update();
+        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent) values (?, 0, ?, ?, ?)")
+                .params(id, userId, purpose, opponent).update();
         return id;
+    }
+
+    /** The user's duels, newest first (statuses as last seen; opening one refreshes it). */
+    public java.util.List<View> list(long userId) {
+        return db.sql(SELECT + " where user_id = ? order by created_at desc limit 50").param(userId).query(this::row).list();
     }
 
     /** A fresh token for the user's socket to one of their duels. */
@@ -68,16 +79,18 @@ public class Duels {
         if (s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), s.status(), s.result(), v.createdAt());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt());
     }
 
+    private static final String SELECT = "select duel_id, player, purpose, opponent, status, result::text, created_at from player_duel";
+
     private View seat(UUID duel, long userId) {
-        return db.sql("""
-                        select duel_id, player, purpose, status, result::text, created_at from player_duel
-                        where duel_id = ? and user_id = ?""").params(duel, userId)
-                .query((rs, n) -> new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4),
-                        rs.getString(5) == null ? null : json.readValue(rs.getString(5), DuelResult.class),
-                        rs.getTimestamp(6).toInstant()))
+        return db.sql(SELECT + " where duel_id = ? and user_id = ?").params(duel, userId).query(this::row)
                 .optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel"));
+    }
+
+    private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant());
     }
 }

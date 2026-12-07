@@ -54,6 +54,7 @@ tasks.named('bootRun') {
 tasks.named('test') {
     useJUnitPlatform { excludeTags 'engine' }
     jvmArgs nativeAccess
+    systemProperty 'app.env-file', 'build/tests-have-no-env-file'   // never a developer's backend/.env
 }
 
 // ---- The native core and its data (YGO-107). Needs git and a C++17 compiler; README.md.
@@ -102,6 +103,7 @@ tasks.register('engineTest', Test) {
     jvmArgs nativeAccess
     systemProperty 'duel.engine.library', nativeLib.path
     systemProperty 'duel.engine.vendor', file('vendor').path
+    systemProperty 'app.env-file', 'build/tests-have-no-env-file'
 }
 
 // The YGO-105 runs: pool coverage, a determinism check, Gauntlet decks and random pool decks with random answers.

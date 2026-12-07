@@ -2,6 +2,7 @@ package com.ygoleague.duel.session;
 
 import com.ygoleague.duel.api.DuelSpec;
 import com.ygoleague.duel.bot.RandomBot;
+import com.ygoleague.duel.engine.Answers;
 import com.ygoleague.duel.bot.Ydk;
 import com.ygoleague.duel.engine.Message.Prompt;
 import com.ygoleague.duel.engine.TestEngine;
@@ -27,8 +28,12 @@ class LiveDuelTest {
         DuelSpec spec = humanVsBot(1);   // the bot goes first, so the log starts with its answers
         List<LiveDuel.Logged> log = new ArrayList<>();
         RandomBot human = new RandomBot(7, TestEngine.cards());
-        try (LiveDuel live = LiveDuel.start(spec, TestEngine.get(), log)) {
-            assertThat(log).isNotEmpty().allSatisfy(l -> assertThat(l.player()).isEqualTo(1));
+        try (LiveDuel live = LiveDuel.start(spec, TestEngine.get())) {
+            assertThat(live.waitingFor()).contains(1);   // the bot plays only when asked to
+            log.addAll(live.runBots());
+            // The bot's answers, and passes for you where you were asked to respond with nothing that could.
+            assertThat(log).isNotEmpty().anySatisfy(l -> assertThat(l.player()).isEqualTo(1));
+            assertThat(log).filteredOn(l -> l.player() == 0).allSatisfy(l -> assertThat(l.answer()).isEqualTo(Answers.none()));
             assertThat(live.waitingFor()).contains(0);
             for (int i = 0; i < 60 && !live.finished(); i++) log.addAll(live.answer(0, human.answer(prompt(live), live.board(0))));
             assertThat(log).extracting(LiveDuel.Logged::seq).containsExactlyElementsOf(range(log.size()));
@@ -55,7 +60,7 @@ class LiveDuelTest {
     void aDamagedLogIsRefused() throws Exception {
         DuelSpec spec = humanVsBot(0);
         List<LiveDuel.Logged> log = new ArrayList<>();
-        try (LiveDuel live = LiveDuel.start(spec, TestEngine.get(), log)) {
+        try (LiveDuel live = LiveDuel.start(spec, TestEngine.get())) {
             RandomBot human = new RandomBot(1, TestEngine.cards());
             while (log.size() < 3) log.addAll(live.answer(0, human.answer(prompt(live), live.board(0))));
         }
@@ -69,7 +74,7 @@ class LiveDuelTest {
 
     @Test
     void aConcessionEndsTheDuel() {
-        try (LiveDuel live = LiveDuel.start(humanVsBot(0), TestEngine.get(), new ArrayList<>())) {
+        try (LiveDuel live = LiveDuel.start(humanVsBot(0), TestEngine.get())) {
             var result = live.concede(0);
             assertThat(result.winner()).isEqualTo(1);
             assertThat(live.finished()).isTrue();
