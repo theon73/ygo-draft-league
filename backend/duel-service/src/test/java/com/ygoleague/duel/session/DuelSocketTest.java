@@ -146,6 +146,18 @@ class DuelSocketTest {
     }
 
     @Test
+    void deletingADuelErasesItAndDisconnectsItsPlayers() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
+        Client client = connect(id, 0);
+        client.next("state");
+        internal("DELETE", "/internal/duels/" + id, null, 204);
+        assertThat(client.next("error").get("message").asString()).contains("deleted");
+        assertThat(client.closed.poll(5, TimeUnit.SECONDS)).isNotNull();
+        internal("GET", "/internal/duels/" + id, null, 404);
+        internal("DELETE", "/internal/duels/" + id, null, 404);
+    }
+
+    @Test
     void theInternalApiGuardsItsDuels() throws Exception {
         String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
         internal("POST", "/internal/duels/" + id + "/tokens", "{\"player\": 1}", 404);   // the bot needs no token

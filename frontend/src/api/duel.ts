@@ -2,7 +2,7 @@
 // The shapes mirror backend/duel-service (session.Views, engine.Board, engine.Message); its README describes them.
 // Players in a board and in prompts are seats: 0 took the first turn. `seat` in the state says which one is you.
 
-import { apiGet, apiPost } from "./client";
+import { apiDelete, apiGet, apiPost } from "./client";
 
 // ---- the league app's endpoints
 
@@ -22,6 +22,7 @@ export interface DuelSummary {
   status: "ACTIVE" | "FINISHED" | "VOID";
   result: DuelResult | null;
   createdAt: string;
+  archived: boolean;
 }
 
 export interface PracticeDeck {
@@ -33,7 +34,10 @@ export interface PracticeDeck {
 }
 
 export const duelApi = {
-  list: () => apiGet<DuelSummary[]>("/duels"),
+  list: (archived = false) => apiGet<DuelSummary[]>(`/duels${archived ? "?archived=true" : ""}`),
+  archive: (id: string) => apiPost(`/duels/${id}/archive`),
+  unarchive: (id: string) => apiDelete(`/duels/${id}/archive`),
+  remove: (id: string) => apiDelete(`/duels/${id}`),
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
   startPractice: (deck: string) => apiPost<{ id: string }>("/duels/practice", { deck }),

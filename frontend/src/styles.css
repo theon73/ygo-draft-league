@@ -1982,3 +1982,10 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
   .duel-board { padding: 0.35rem 0.15rem; }
   .duel-row { gap: 0.2rem; }
 }
+.duel-row-actions { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+button.danger-text { color: var(--bad); }
+button.danger-text:hover:not(:disabled) { color: var(--bad); background: var(--bad-wash); }
+@media (max-width: 600px) {
+  .duel-list-item { flex-wrap: wrap; }
+  .duel-list-item > .duel-row-actions { flex: 1 0 100%; justify-content: flex-start; }
+}

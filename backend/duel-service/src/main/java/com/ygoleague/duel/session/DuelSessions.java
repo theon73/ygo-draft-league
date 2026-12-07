@@ -134,6 +134,25 @@ public class DuelSessions {
             throw new NotFound("player " + player + " is a bot");
     }
 
+    /**
+     * Erases a duel: out of memory (anyone connected is told and disconnected), then its spec and every answer.
+     *
+     * @throws NotFound if there's no such duel
+     */
+    public void delete(UUID id) {
+        Live l = live.get(id);
+        if (l != null) {
+            synchronized (l) {
+                for (Connection c : l.connections) {
+                    c.send(Views.error(json, "this duel was deleted"));
+                    c.close("deleted");
+                }
+                drop(l);
+            }
+        }
+        if (!store.delete(id)) throw new NotFound("no duel " + id);
+    }
+
     // ---- players' sockets
 
     public void connect(UUID id, Connection c) {
