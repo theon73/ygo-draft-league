@@ -16,4 +16,12 @@ class CardDbTest {
         assertThat(db.describe(61)).isEqualTo("Tails");
         assertThat(db.describe(1234)).isNull();
     }
+
+    /** Ominous Fortunetelling calls a card type with system strings 70 to 72 (YGO-117). */
+    @Test
+    void namesTheCardTypeCall() throws Exception {
+        CardDb db = new CardDb(List.of());
+        assertThat(List.of(db.describe(70), db.describe(71), db.describe(72)))
+                .containsExactly("Monster Cards", "Spell Cards", "Trap Cards");
+    }
 }
