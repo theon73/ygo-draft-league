@@ -53,7 +53,7 @@ const NAV = [
   { to: "/", label: "Home" },
   { to: "/leagues", label: "Leagues" },
   { to: "/gauntlets", label: "Gauntlet" },
-  { to: "/duels", label: "Duels", signedIn: true },   // YGO-112
+  { to: "/duels", label: "Duels", signedIn: true, admin: true },   // YGO-112: site admins only while it's built
   { to: "/cards", label: "Cards" },
   { to: "/friends", label: "Friends", signedIn: true },   // YGO-81
 ];
@@ -69,7 +69,7 @@ export default function App() {
         <div className="wrap">
           <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true" />YGO Draft Duel</Link>
           <nav className="topnav" aria-label="Main">
-            {NAV.filter((n) => !n.signedIn || session?.user).map((n) => (
+            {NAV.filter((n) => (!n.signedIn || session?.user) && (!n.admin || session?.user?.admin)).map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === "/"}>
                 {n.label}
               </NavLink>
@@ -137,8 +137,8 @@ export default function App() {
           <Route path="/gauntlets/ratings/review/:set" element={<CardReviewPage />} />
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
-          <Route path="/duels" element={<DuelsPage />} />
-          <Route path="/duels/:duelId" element={<DuelPage />} />
+          <Route path="/duels" element={<AdminOnly><DuelsPage /></AdminOnly>} />
+          <Route path="/duels/:duelId" element={<AdminOnly><DuelPage /></AdminOnly>} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/friend/:code" element={<FriendLinkPage />} />
           <Route path="/account" element={<AccountPage />} />
@@ -158,4 +158,11 @@ function OldExploreLink() {
   const { pathname, search } = useLocation();
   const to = pathname.replace(/^\/explore\/cards\//, "/cards/").replace(/^\/explore/, "/cards");
   return <Navigate to={to + search} replace />;
+}
+
+/** Pages only site admins see for now (duels, while they're built: YGO-112); anyone else gets "Not found". */
+function AdminOnly({ children }: { children: React.ReactNode }) {
+  const { session } = useSession();
+  if (!session) return null; // still loading
+  return session.user?.admin ? <>{children}</> : <Placeholder title="Not found" />;
 }

@@ -148,7 +148,8 @@ class PracticeApiTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {
-        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), false);
+        // Site admins: duels are admins-only while they're built (YGO-112).
+        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), true);
         req.with(csrf()).with(authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "dev")));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         return mvc.perform(req);
