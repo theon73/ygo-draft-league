@@ -31,7 +31,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | — | Cloudflare SSL/TLS → Always Use HTTPS | Done (2026-12-04) |
 | 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Done (2026-12-04) |
 | 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Done (2026-12-04; first backup ran) |
-| 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Service, variables and domain done (`duel-service-production.up.railway.app`, 2026-12-06); `DUEL_ORIGIN` pushed; backend variables and the test duel next (test duel waits for the duel screen) |
+| 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Done except the test duel (2026-12-06): service at `duel-service-production.up.railway.app`, smoke test's duel socket check passes. The test duel waits for the duel screen (YGO-112) |
 
 **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
