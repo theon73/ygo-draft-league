@@ -6,6 +6,8 @@ export type Connection = "connecting" | "open" | "reconnecting" | "closed";
 /** How long each of the opponent's moves stays on screen during playback, at 100% speed. */
 const STEP_MS = 550;
 
+const NOT_CONNECTED = "Not connected. Reconnecting…";
+
 /**
  * A duel's socket (YGO-112). Asks the league app for a token, connects, and keeps the latest state. If the socket
  * drops (a closed laptop, a deploy), it reconnects with a fresh token after a short wait: the duel service replays the
@@ -91,7 +93,10 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
           const m = JSON.parse(e.data as string) as ServerMessage;
           if (m.type === "state") {
             stateRef.current = m;
-            setError(null);
+            // A new state clears "not connected", but not what the service said: an error it sends before closing
+            // (YGO-118: the duel went back to its last saved move) must still be readable after the reconnect. Your
+            // next answer, or OK, clears it.
+            setError((e) => (e === NOT_CONNECTED ? null : e));
             enqueue([m]);
           } else if (m.type === "steps") {
             enqueue(m.steps);
@@ -133,7 +138,7 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
   const send = useCallback((message: Record<string, unknown>) => {
     const ws = socket.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setError("Not connected. Reconnecting…");
+      setError(NOT_CONNECTED);
       return;
     }
     setError(null);

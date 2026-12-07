@@ -168,12 +168,17 @@ public class DuelSessions {
             // Not your move (a bot goes first, or the log stopped before a bot's or a passed prompt): play on now,
             // with someone watching. runBots stops at once if it's another human's move.
             if (l.status == Status.ACTIVE && l.duel.waitingFor().isPresent() && l.duel.promptFor(c.player()).isEmpty()) {
-                Steps steps = new Steps(l);
-                List<LiveDuel.Logged> logged = l.duel.runBots(steps);
-                if (!save(l, logged)) return;
-                finishIfOver(l);
-                steps.send();
-                broadcast(l);
+                try {
+                    Steps steps = new Steps(l);
+                    List<LiveDuel.Logged> logged = l.duel.runBots(steps);
+                    if (!save(l, logged)) return;
+                    finishIfOver(l);
+                    steps.send();
+                    broadcast(l);
+                } catch (RuntimeException | LinkageError e) {
+                    // Not closed: the reconnect would only meet the same failure. A reload tries again.
+                    failed(l, "the bots' moves", e, false);
+                }
             }
         });
     }
@@ -212,17 +217,21 @@ public class DuelSessions {
                 c.send(Views.error(json, e.getMessage()));
                 return;
             }
-            Steps steps = new Steps(l);
-            List<LiveDuel.Logged> logged = l.duel.answer(c.player(), bytes, steps);
-            if (logged.isEmpty()) {
-                c.send(Views.error(json, "the rules don't allow that answer"));
-                c.send(state(l, c.player()));
-                return;
+            try {
+                Steps steps = new Steps(l);
+                List<LiveDuel.Logged> logged = l.duel.answer(c.player(), bytes, steps);
+                if (logged.isEmpty()) {
+                    c.send(Views.error(json, "the rules don't allow that answer"));
+                    c.send(state(l, c.player()));
+                    return;
+                }
+                if (!save(l, logged)) return;
+                finishIfOver(l);
+                steps.send();
+                broadcast(l);
+            } catch (RuntimeException | LinkageError e) {
+                failed(l, "an answer", e, true);
             }
-            if (!save(l, logged)) return;
-            finishIfOver(l);
-            steps.send();
-            broadcast(l);
         });
     }
 
@@ -306,7 +315,40 @@ public class DuelSessions {
         }
     }
 
-    /** Rebuilds a duel from the database: spec plus answers. */
+    /**
+     * A round failed part-way (YGO-118): a bot that couldn't answer, or any other error. The duel in memory has moved
+     * past its saved log, so it's dropped: the next connection replays it from the log, back to the last saved move.
+     * Logged with the duel and the prompt it stopped at; its players are told, and with {@code reconnect} their
+     * sockets close so their screens reconnect and show that move again (a failure while connecting doesn't: it
+     * would meet the same failure at once). A {@link LinkageError} counts too: Theo's Soul Exchange round died of a
+     * {@code NoClassDefFoundError} when the service's classes were rebuilt under it (a dev's {@code bootRun}).
+     */
+    private void failed(Live l, String what, Throwable e, boolean reconnect) {
+        String waiting;
+        try {
+            waiting = l.duel.waiting();
+        } catch (RuntimeException ignored) {
+            waiting = "unknown";
+        }
+        log.error("Duel {} failed during {} at answer {}, waiting for {}; dropped back to its saved log",
+                l.id, what, l.duel.answers(), waiting, e);
+        List<Connection> players = List.copyOf(l.connections);
+        drop(l);
+        String message = e instanceof LiveDuel.BotStuck
+                ? "Your opponent couldn't find a move the rules allow here. The duel went back to its last saved move; the problem is logged."
+                : "Something went wrong on the duel server. The duel went back to its last saved move; the problem is logged.";
+        for (Connection c : players) {
+            c.send(Views.error(json, message));
+            if (reconnect) c.close("back to the last saved move");
+        }
+    }
+
+    /** For tests: something done to a duel in memory, under its lock (its bots swapped for failing ones, say). */
+    void inMemory(UUID id, Consumer<LiveDuel> f) {
+        withLive(id, l -> f.accept(l.duel));
+    }
+
+        /** Rebuilds a duel from the database: spec plus answers. */
     private Live load(UUID id) {
         DuelStore.Row row = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));
         if (row.status() == Status.VOID) return new Live(id, null, Status.VOID, null, clock.instant());
