@@ -16,6 +16,9 @@ import com.ygoleague.duel.engine.Message.Retry;
 import com.ygoleague.duel.engine.Message.SelectChain;
 import com.ygoleague.duel.engine.Message.Win;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -34,6 +37,24 @@ public final class LiveDuel implements AutoCloseable {
 
     /** Bot answers in a row before the duel counts as stuck (two bots that never end it, a loop). */
     static final int MAX_BOT_ANSWERS = 20_000;
+
+    /**
+     * Answers the random fallback tries for one prompt after the bot's was refused (YGO-118). It draws a new answer
+     * each time, so a prompt with any legal answer gets one long before this.
+     */
+    static final int MAX_FALLBACK_TRIES = 500;
+
+    private static final Logger LOG = LoggerFactory.getLogger(LiveDuel.class);
+
+    /**
+     * No bot could answer a prompt: every answer was refused or the bots failed (YGO-118). The duel can't go on from
+     * here; the answers accepted before it are still good.
+     */
+    public static final class BotStuck extends RuntimeException {
+        BotStuck(String message) {
+            super(message);
+        }
+    }
 
     /** An accepted answer: the {@code seq}-th of the duel, by the spec's {@code player}. */
     public record Logged(int seq, int player, byte[] answer) {}
@@ -85,7 +106,14 @@ public final class LiveDuel implements AutoCloseable {
                 int player = d.duel.playerAt(p.player());
                 if (player != l.player())
                     throw new ReplayFailed("answer " + l.seq() + " by player " + l.player() + ", but player " + player + " was asked");
-                if (d.bots[player] != null) d.bots[player].answer(p, d.duel.board(p.player()));   // keeps the bot's state
+                if (d.bots[player] != null) {
+                    try {
+                        d.bots[player].answer(p, d.duel.board(p.player()));   // keeps the bot's state
+                    } catch (RuntimeException e) {
+                        // As it did live (YGO-118): its answer is thrown away anyway, so a failing bot can't stop a replay.
+                        LOG.warn("Bot for player {} failed on replay at {}: {}", player, p, e.toString());
+                    }
+                }
                 // A pass the service gave for a human keeps what they haven't seen, as it did live.
                 boolean onTheirBehalf = d.bots[player] == null && p instanceof SelectChain c && notWorthAsking(c)
                         && java.util.Arrays.equals(l.answer(), Answers.none());
@@ -134,7 +162,6 @@ public final class LiveDuel implements AutoCloseable {
     /** {@link #runBots()}, calling {@code afterEach} after each bot answer (to show the bot's moves one by one). */
     public List<Logged> runBots(Runnable afterEach) {
         List<Logged> out = new ArrayList<>();
-        boolean lastRefused = false;
         while (!finished()) {
             Prompt p = duel.prompt().orElseThrow();
             int player = duel.playerAt(p.player());
@@ -147,16 +174,60 @@ public final class LiveDuel implements AutoCloseable {
                 out.add(new Logged(answers++, player, Answers.none()));
                 continue;
             }
-            if (out.size() >= MAX_BOT_ANSWERS) throw new IllegalStateException("bots answered " + MAX_BOT_ANSWERS + " prompts in a row");
-            Bot bot = lastRefused ? fallbacks[player] : bots[player];
-            byte[] a = bot.answer(p, duel.board(p.player()));
-            lastRefused = refused(duel.answer(a));
-            if (!lastRefused) {
-                out.add(new Logged(answers++, player, a));
-                afterEach.run();
-            }
+            if (out.size() >= MAX_BOT_ANSWERS) throw new BotStuck("bots answered " + MAX_BOT_ANSWERS + " prompts in a row");
+            byte[] a = botAnswer(player, p);
+            out.add(new Logged(answers++, player, a));
+            afterEach.run();
         }
         return out;
+    }
+
+    /**
+     * A bot's answer to its prompt, given to the core and accepted (YGO-118). The bot first; if it fails or the core
+     * refuses its answer, the random fallback, up to {@link #MAX_FALLBACK_TRIES} times; then no answer (cancel, pass),
+     * which some prompts take. Failures are logged with the prompt, so a card the bots can't handle can be found.
+     *
+     * @throws BotStuck if nothing was accepted
+     */
+    private byte[] botAnswer(int player, Prompt p) {
+        byte[] a = attempt(bots[player], player, p);
+        if (a != null) return a;
+        for (int i = 0; i < MAX_FALLBACK_TRIES; i++) {
+            a = attempt(fallbacks[player], player, p);
+            if (a != null) {
+                if (i > 0) LOG.warn("Bot for player {} needed {} random answers for {}", player, i + 1, p);
+                return a;
+            }
+        }
+        byte[] none = Answers.none();
+        if (!refused(duel.answer(none))) {
+            LOG.warn("Bot for player {} found no answer for {}; cancelled it", player, p);
+            return none;
+        }
+        throw new BotStuck("no answer the rules accept for player " + player + "'s " + p);
+    }
+
+    /** One bot's answer, if the bot gave one and the core accepted it; null otherwise (and the prompt waits again). */
+    private byte[] attempt(Bot bot, int player, Prompt p) {
+        byte[] a;
+        try {
+            a = bot.answer(p, duel.board(p.player()));
+        } catch (RuntimeException e) {
+            LOG.warn("{} for player {} failed on {}", bot.getClass().getSimpleName(), player, p, e);
+            return null;
+        }
+        return a != null && !refused(duel.answer(a)) ? a : null;
+    }
+
+    /** For tests: a bot of the test's in a seat (a bot that fails, say). */
+    void useBots(int player, Bot bot, Bot fallback) {
+        bots[player] = bot;
+        fallbacks[player] = fallback;
+    }
+
+    /** What's waiting to be answered, for an error report. */
+    public String waiting() {
+        return duel.prompt().map(Object::toString).orElse(finished() ? "nothing: the duel is over" : "nothing");
     }
 
     /**

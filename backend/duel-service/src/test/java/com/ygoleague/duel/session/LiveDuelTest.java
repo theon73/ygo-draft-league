@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /** Resume = replay: a duel rebuilt from its spec and answer log is the same duel (YGO-110). Needs the native core. */
 @Tag("engine")
@@ -124,6 +125,32 @@ class LiveDuelTest {
             assertThat(result.winner()).isEqualTo(1);
             assertThat(live.finished()).isTrue();
             assertThat(live.waitingFor()).isEmpty();
+        }
+    }
+
+    @Test
+    void aBotThatFailsIsCoveredByTheFallback() {
+        // YGO-118: a bot that throws (a card it can't handle) mustn't stop the duel: the random fallback answers.
+        try (LiveDuel live = LiveDuel.start(humanVsBot(1), TestEngine.get())) {
+            live.useBots(1, (p, b) -> { throw new IllegalStateException("a card this bot can't handle"); },
+                    new RandomBot(5, TestEngine.cards()));
+            List<LiveDuel.Logged> logged = live.runBots();
+            assertThat(logged).anySatisfy(l -> assertThat(l.player()).isEqualTo(1));
+            assertThat(live.waitingFor()).contains(0);   // the bot's turn played through to yours
+        }
+    }
+
+    @Test
+    void botsWithNoLegalAnswerStopWithAnErrorInsteadOfSpinning() {
+        // YGO-118: every answer refused used to loop forever (and the player saw "Waiting for your opponent"). Now a
+        // bounded number of tries, then BotStuck, with the prompt still waiting: the answers before it stay good.
+        try (LiveDuel live = LiveDuel.start(humanVsBot(1), TestEngine.get())) {
+            byte[] nonsense = Answers.command(99, 99);
+            live.useBots(1, (p, b) -> nonsense, (p, b) -> nonsense);
+            assertTimeoutPreemptively(java.time.Duration.ofSeconds(30), () ->
+                    assertThatThrownBy(live::runBots).isInstanceOf(LiveDuel.BotStuck.class).hasMessageContaining("SelectIdleCmd"));
+            assertThat(live.waitingFor()).contains(1);
+            assertThat(live.waiting()).contains("SelectIdleCmd");
         }
     }
 

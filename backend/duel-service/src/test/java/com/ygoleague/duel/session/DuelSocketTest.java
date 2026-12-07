@@ -230,6 +230,30 @@ class DuelSocketTest {
         return state.get("status").asString().equals("FINISHED");
     }
 
+    @Test
+    void aRoundTheBotCantFinishGoesBackToTheLastSavedMove() throws Exception {
+        // YGO-118: Theo's Soul Exchange duel sat on "Waiting for your opponent" after a round failed. Now the player
+        // is told, the socket closes, and reconnecting shows the last saved move again.
+        JsonNode created = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201);
+        String id = created.get("id").asString();
+        Client client = connect(id, 0);
+        JsonNode state = client.next("state");
+        int seq = state.get("seq").intValue();
+        byte[] nonsense = com.ygoleague.duel.engine.Answers.command(99, 99);
+        sessions.inMemory(java.util.UUID.fromString(id), d -> d.useBots(1, (p, b) -> nonsense, (p, b) -> nonsense));
+
+        client.send(answerMessage(seq, JSON.readTree("{\"action\": 7}")));   // end the turn: the bot's turn fails
+        assertThat(client.next("error").get("message").asString()).contains("couldn't find a move").contains("last saved move");
+        assertThat(client.closed.poll(10, java.util.concurrent.TimeUnit.SECONDS)).isNotNull();
+
+        Client again = connect(id, 0);   // a fresh duel from the log: your end of turn wasn't saved, so it's asked again
+        JsonNode back = again.next("state");
+        assertThat(back.get("seq").intValue()).isEqualTo(seq);
+        assertThat(back.get("waitingFor").asString()).isEqualTo("you");
+        assertThat(back.at("/prompt/kind").asString()).isEqualTo("SelectIdleCmd");
+        again.close();
+    }
+
     static String answerMessage(int seq, JsonNode answer) {
         ObjectNode m = JSON.createObjectNode();
         m.put("type", "answer");
