@@ -3,7 +3,7 @@ import { type Answer, type Declarable, type DuelState, type ServerMessage, duelA
 
 export type Connection = "connecting" | "open" | "reconnecting" | "closed";
 
-/** How long each of the opponent's moves stays on screen during playback. */
+/** How long each of the opponent's moves stays on screen during playback, at 100% speed. */
 const STEP_MS = 550;
 
 /**
@@ -12,10 +12,13 @@ const STEP_MS = 550;
  * duel from its log, so nothing is lost. An answer carries the state's `seq`, so a resent one can't apply twice.
  *
  * Playback: the service sends the opponent's moves as `steps` (your view after each one) before the state that waits
- * for you. They're shown one by one, STEP_MS apart, then that state; `skip` jumps to the end. Your prompt only appears
+ * for you. They're shown one by one, STEP_MS apart at 100% `speed` (a percentage: 200 is twice as fast), then that
+ * state; `skip` jumps to the end. Your prompt only appears
  * once playback is over, so you never answer a board you haven't seen.
  */
-export function useDuelSocket(duelId: string) {
+export function useDuelSocket(duelId: string, speed = 100) {
+  const stepMs = useRef(STEP_MS);
+  stepMs.current = STEP_MS * 100 / Math.max(10, speed);
   const [state, setState] = useState<DuelState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
@@ -26,7 +29,7 @@ export function useDuelSocket(duelId: string) {
   const [playing, setPlaying] = useState(false);
   const [declarable, setDeclarable] = useState<Declarable | null>(null);
 
-  // Shows the next queued state now, then the one after it STEP_MS later, until the queue is empty.
+  // Shows the next queued state now, then the one after it a step later, until the queue is empty.
   const playNext = useCallback(() => {
     const next = queue.current.shift();
     if (!next) {
@@ -37,7 +40,7 @@ export function useDuelSocket(duelId: string) {
     setState(next);
     if (queue.current.length) {
       setPlaying(true);
-      timer.current = setTimeout(playNext, STEP_MS);
+      timer.current = setTimeout(playNext, stepMs.current);
     } else {
       timer.current = null;
       setPlaying(false);

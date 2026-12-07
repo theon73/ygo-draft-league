@@ -75,10 +75,18 @@ public final class EngineDuel implements AutoCloseable {
      * messages hold a {@link Retry} and the same prompt waits again.
      */
     public List<Message> answer(byte[] answer) {
+        return answer(answer, false);
+    }
+
+    /**
+     * {@link #answer(byte[])}; with {@code keepRecent}, what the asked seat hasn't seen yet stays in its
+     * {@link Board#recent()}: for an answer given on a player's behalf (YGO-114), which they never saw the board for.
+     */
+    public List<Message> answer(byte[] answer, boolean keepRecent) {
         if (closed) throw new IllegalStateException("the duel is closed");
         if (prompt == null) throw new IllegalStateException("no prompt is waiting for an answer");
         duel.respond(answer);
-        recent[prompt.player()].clear();
+        if (!keepRecent) recent[prompt.player()].clear();
         prompt = null;
         return advance();
     }

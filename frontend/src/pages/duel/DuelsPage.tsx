@@ -15,8 +15,8 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 
 /**
  * Duels (YGO-112): start a practice duel with one of your finished Gauntlet decks against the bot, who plays a random
- * finished Gauntlet deck from the same card pool; and your duels, to carry on, look back at, archive (finished ones,
- * YGO-113) or delete.
+ * finished Gauntlet deck from the same card pool; and your duels, to carry on (only those in progress, YGO-114), archive
+ * (finished ones, YGO-113) or delete.
  */
 export default function DuelsPage() {
   const { session } = useSession();
@@ -161,9 +161,8 @@ function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }
       </div>
       <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome}</span>
       <div className="duel-row-actions">
-        {duel.status !== "VOID" && (
-          <Link to={`/duels/${duel.id}`} className={`button sm${active ? " primary" : ""}`}>{active ? "Resume" : "View"}</Link>
-        )}
+        {/* Only a duel in progress opens: a finished one can't be played on (replays may come later). */}
+        {active && <Link to={`/duels/${duel.id}`} className="button sm primary">Resume</Link>}
         {!active && (duel.archived
           ? <button type="button" className="sm ghost" disabled={busy} onClick={() => act(() => duelApi.unarchive(duel.id), "Moved back to Finished")}>Unarchive</button>
           : <button type="button" className="sm ghost" disabled={busy} onClick={() => act(() => duelApi.archive(duel.id), "Archived")}>Archive</button>)}

@@ -1,16 +1,19 @@
 import { type Answer, type Board, type CardRef, LOCATION, type Prompt } from "../../api/duel";
 import { cardKey, placeKey } from "./Field";
 
-/** Something you can do with a card now: a button's label and the answer it sends. */
+/** Something you can do with a card now: a menu item's label and the answer it sends. */
 export interface Action {
   label: string;
   answer: Answer;
   card: CardRef;
+  /** An attack: the answer is followed by a target to pick (YGO-114: the screen titles that pick). */
+  attack?: boolean;
 }
 
 /**
- * What the Main and Battle Phase prompts let you do, per card: clicking a card on the field or in your hand shows its
- * actions. The core numbers each action by kind and position in that kind's list (the duel service's AnswerCodec).
+ * What the Main and Battle Phase prompts and a "respond?" prompt let you do, per card: clicking the card opens a menu
+ * of its actions. The core numbers each action by kind and position in that kind's list (the duel service's
+ * AnswerCodec); a chain is answered with the effect's index.
  */
 export function cardActions(prompt: Prompt | null): Action[] {
   if (!prompt) return [];
@@ -27,9 +30,11 @@ export function cardActions(prompt: Prompt | null): Action[] {
       out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { action: 5, index } }));
   } else if (prompt.kind === "SelectBattleCmd") {
     prompt.attackers.forEach((a, index) =>
-      out.push({ label: a.canAttackDirectly ? "Attack (can attack directly)" : "Attack", card: a.card, answer: { action: 1, index } }));
+      out.push({ label: "Attack", card: a.card, answer: { action: 1, index }, attack: true }));
     prompt.activatable.forEach((a, index) =>
       out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { action: 0, index } }));
+  } else if (prompt.kind === "SelectChain") {
+    prompt.chains.forEach((a, index) => out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { index } }));
   }
   return out;
 }
@@ -38,9 +43,20 @@ function activateLabel(text?: string): string {
   return text ? `Activate: ${text}` : "Activate";
 }
 
-/** Cards on the field or in your hand: their actions are reached by clicking them; the rest get buttons in the panel. */
-export function onBoard(c: CardRef): boolean {
-  return c.location === LOCATION.HAND || c.location === LOCATION.MZONE || c.location === LOCATION.SZONE;
+/** Where a card shows on the screen: as itself on the field or in your hand, in a pile, or nowhere (Deck, Extra Deck). */
+export type Spot = { kind: "board" } | { kind: "pile"; key: string } | { kind: "none" };
+
+export function spotOf(c: CardRef, board: Board): Spot {
+  const location = c.location & 0x7f; // without the overlay bit
+  if (location === LOCATION.MZONE || location === LOCATION.SZONE) return { kind: "board" };
+  if (location === LOCATION.HAND && c.controller === board.seat) return { kind: "board" };
+  if (location === LOCATION.GRAVE) return { kind: "pile", key: pileKey(c.controller, "graveyard") };
+  if (location === LOCATION.REMOVED) return { kind: "pile", key: pileKey(c.controller, "banished") };
+  return { kind: "none" };
+}
+
+export function pileKey(seat: number, pile: "graveyard" | "banished"): string {
+  return `pile:${seat}:${pile}`;
 }
 
 /**
@@ -66,22 +82,99 @@ export function zoneAnswer(key: string): { player: number; location: number; seq
   return { player, location, sequence };
 }
 
-/** What the prompt asks, in a line: the panel's heading. */
-export function promptTitle(prompt: Prompt, board: Board): string {
+// ---- choosing cards
+
+/**
+ * A "choose cards" prompt, whichever kind: the cards, how many, and when the picks are complete. The same picks work
+ * on the field (the cards light up where they are) or in a dialog (cards from a Graveyard or the Deck).
+ */
+export interface PickSpec {
+  cards: CardRef[];
+  min: number;
+  max: number;
+  cancelable: boolean;
+  /** A line under each card: "counts as 2", "Level 4". */
+  notes?: string[];
+  /** Whether these picks can be confirmed. */
+  ok: (picked: number[]) => boolean;
+  /** A line about the picks so far, when there's more to it than a count. */
+  status?: (picked: number[]) => string;
+}
+
+export function pickSpec(prompt: Prompt | null): PickSpec | null {
+  if (!prompt) return null;
+  switch (prompt.kind) {
+    case "SelectCard": {
+      const { min, max } = prompt;
+      return { cards: prompt.cards, min, max, cancelable: prompt.cancelable,
+        ok: (p) => p.length >= Math.max(min, 1) && p.length <= max };
+    }
+    case "SelectTribute": {
+      // Tributes are counted by value, not cards: some monsters count as two. `min` is the value needed.
+      const weights = prompt.cards.map((c) => c.releaseParam);
+      const total = (p: number[]) => p.reduce((sum, i) => sum + weights[i], 0);
+      const { min, max } = prompt;
+      return {
+        cards: prompt.cards.map((c) => c.card), min: 1, max, cancelable: prompt.cancelable,
+        notes: weights.map((w) => (w > 1 ? `counts as ${w}` : "")),
+        ok: (p) => p.length >= 1 && p.length <= max && total(p) >= min,
+        status: weights.some((w) => w > 1) ? (p) => `Tributes ${total(p)} of ${min}` : undefined,
+      };
+    }
+    case "SelectSum": {
+      const must = prompt.mustSelect.map((c) => c.param);
+      const params = prompt.cards.map((c) => c.param);
+      const { target, atLeast } = prompt;
+      return {
+        cards: prompt.cards.map((c) => c.card),
+        min: atLeast ? 1 : prompt.min, max: atLeast ? prompt.cards.length : prompt.max, cancelable: false,
+        notes: params.map((p) => `Level ${sumValue(p)}`),
+        ok: (p) => sumOk([...must, ...p.map((i) => params[i])], target, atLeast),
+        status: (p) => `Total ${sumRange([...must, ...p.map((i) => params[i])])} of ${target}${atLeast ? " or more" : ""}`,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Adds or removes a pick, keeping at most {@code max}; with one to pick, a new pick replaces the old. */
+export function togglePick(picked: number[], i: number, max: number): number[] {
+  if (picked.includes(i)) return picked.filter((x) => x !== i);
+  if (max === 1) return [i];
+  return picked.length < max ? [...picked, i] : picked;
+}
+
+// ---- words
+
+/**
+ * The core's own strings for the yes/no questions it asks most (EDOPro's strings.conf `!system`); BabelCDB only has
+ * the cards' strings, so the duel service can't label these.
+ */
+const SYSTEM_QUESTIONS: Record<number, string> = {
+  30: "Continue the attack?",
+  31: "Attack directly?",
+};
+
+/** What the prompt asks, in a line. */
+export function promptTitle(prompt: Prompt, board: Board, attacking = false): string {
   switch (prompt.kind) {
     case "SelectIdleCmd":
       return board.phase === 0x100 ? "Main Phase 2: your move" : "Main Phase 1: your move";
     case "SelectBattleCmd":
       return "Battle Phase: attack or move on";
     case "SelectChain":
-      return "Respond with a card?";
+      return prompt.forced ? "Choose the next effect to chain" : "Respond with a card?";
     case "SelectEffectYesNo":
-      return "Use this effect?";
+      return "Use this card's effect?";
     case "SelectYesNo":
-      return prompt.descriptionText ?? "Yes or no?";
+      return prompt.descriptionText ?? SYSTEM_QUESTIONS[prompt.description] ?? "Yes or no?";
     case "SelectOption":
       return "Choose one";
     case "SelectCard":
+      if (attacking) return "Choose the monster to attack";
+      if (handLimitDiscard(prompt, board)) return `Discard down to 6 cards: choose ${range(prompt.min, prompt.max)}`;
+      return `Choose ${range(prompt.min, prompt.max)} card${prompt.max === 1 ? "" : "s"}`;
     case "SelectUnselectCard":
       return `Choose ${range(prompt.min, prompt.max)} card${prompt.max === 1 ? "" : "s"}`;
     case "SelectTribute":
@@ -97,7 +190,7 @@ export function promptTitle(prompt: Prompt, board: Board): string {
     case "SelectCounter":
       return `Remove ${prompt.count} counter${prompt.count === 1 ? "" : "s"}`;
     case "SortCards":
-      return prompt.chain ? "Order these effects in the chain" : "Order these cards";
+      return prompt.chain ? "Order these effects" : "Order these cards";
     case "AnnounceRace":
       return `Declare ${prompt.count} Monster Type${prompt.count === 1 ? "" : "s"}`;
     case "AnnounceAttribute":
@@ -111,8 +204,62 @@ export function promptTitle(prompt: Prompt, board: Board): string {
   }
 }
 
+/**
+ * The End Phase discard for the hand size limit: the core doesn't say why it asks (its hint isn't passed on), but in
+ * your End Phase, with more than 6 cards in hand and every choice from your hand, that's what it is.
+ */
+function handLimitDiscard(prompt: Extract<Prompt, { kind: "SelectCard" }>, board: Board): boolean {
+  return board.phase === 0x200 && board.turnPlayer === board.seat && board.me.hand.length > 6
+    && prompt.cards.every((c) => c.location === LOCATION.HAND && c.controller === board.seat);
+}
+
 function range(min: number, max: number): string {
   return min === max ? `${min}` : `${min} to ${max}`;
+}
+
+// ---- sums (Ritual Levels)
+
+/**
+ * Whether picked values add up as a sum selection needs (the core's select_sum checks, also in the duel service's Sums):
+ * exactly {@code target}, each card counting as either of its values; or, when {@code atLeast}, reaching it with no card
+ * to spare.
+ */
+function sumOk(params: number[], target: number, atLeast: boolean): boolean {
+  if (params.length === 0) return false;
+  if (!atLeast) {
+    const reach = (i: number, left: number): boolean => {
+      if (i === params.length) return left === 0;
+      const a = params[i] & 0xffff, b = params[i] >>> 16;
+      return (left >= a && reach(i + 1, left - a)) || (b > 0 && left >= b && reach(i + 1, left - b));
+    };
+    return reach(0, target);
+  }
+  let sum = 0, most = 0, smallest = Infinity;
+  for (const p of params) {
+    const a = p & 0xffff, b = p >>> 16;
+    const low = b && b < a ? b : a;
+    sum += low;
+    most += Math.max(a, b);
+    smallest = Math.min(smallest, low);
+  }
+  return most >= target && sum - smallest < target;
+}
+
+/** The total picked values can make: one number, or a range when a card counts two ways. */
+function sumRange(params: number[]): string {
+  let low = 0, high = 0;
+  for (const p of params) {
+    const a = p & 0xffff, b = p >>> 16;
+    low += b ? Math.min(a, b) : a;
+    high += b ? Math.max(a, b) : a;
+  }
+  return low === high ? `${low}` : `${low}–${high}`;
+}
+
+/** A sum selection's value: a Level, or two possible ones. */
+function sumValue(param: number): string {
+  const a = param & 0xffff, b = param >>> 16;
+  return b ? `${a} or ${b}` : `${a}`;
 }
 
 export { cardKey };

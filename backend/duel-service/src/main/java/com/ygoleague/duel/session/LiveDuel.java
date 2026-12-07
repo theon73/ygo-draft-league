@@ -86,7 +86,10 @@ public final class LiveDuel implements AutoCloseable {
                 if (player != l.player())
                     throw new ReplayFailed("answer " + l.seq() + " by player " + l.player() + ", but player " + player + " was asked");
                 if (d.bots[player] != null) d.bots[player].answer(p, d.duel.board(p.player()));   // keeps the bot's state
-                if (refused(d.duel.answer(l.answer())))
+                // A pass the service gave for a human keeps what they haven't seen, as it did live.
+                boolean onTheirBehalf = d.bots[player] == null && p instanceof SelectChain c && notWorthAsking(c)
+                        && java.util.Arrays.equals(l.answer(), Answers.none());
+                if (refused(d.duel.answer(l.answer(), onTheirBehalf)))
                     throw new ReplayFailed("answer " + l.seq() + " was refused on replay");
                 d.answers++;
             }
@@ -120,8 +123,9 @@ public final class LiveDuel implements AutoCloseable {
     }
 
     /**
-     * Lets bots answer until a human must, or the duel ends; the answers to log. A human's "respond?" with nothing to
-     * respond with is passed for them on the way. After a start, or a replay that stopped on a bot's prompt.
+     * Lets bots answer until a human must, or the duel ends; the answers to log. A human's "respond?" that isn't worth
+     * asking ({@link #notWorthAsking}) is passed for them on the way. After a start, or a replay that stopped on a bot's
+     * prompt.
      */
     public List<Logged> runBots() {
         return runBots(() -> {});
@@ -135,10 +139,11 @@ public final class LiveDuel implements AutoCloseable {
             Prompt p = duel.prompt().orElseThrow();
             int player = duel.playerAt(p.player());
             if (bots[player] == null) {
-                // A human asked whether to respond with nothing that can: pass for them, as EDOPro's client does, so the
-                // opponent's turn isn't split into a round trip per moment. Logged like any answer.
-                if (!(p instanceof SelectChain c) || !c.chains().isEmpty() || c.forced()) break;
-                if (refused(duel.answer(Answers.none()))) break;
+                // A "respond?" not worth asking: pass for them, as EDOPro's client does, so the opponent's turn isn't
+                // split into a round trip per moment. Logged like any answer, so replays don't depend on this rule.
+                if (!(p instanceof SelectChain c) || !notWorthAsking(c)) break;
+                // Their "what happened" keeps growing: they haven't seen this moment (the start of their turn, say).
+                if (refused(duel.answer(Answers.none(), true))) break;
                 out.add(new Logged(answers++, player, Answers.none()));
                 continue;
             }
@@ -152,6 +157,17 @@ public final class LiveDuel implements AutoCloseable {
             }
         }
         return out;
+    }
+
+    /**
+     * Whether a "respond?" is passed without asking (YGO-114): nothing can respond, or nothing's timing hints say now is
+     * the moment. The core counts those in {@code specialCount}: optional triggers, effects whose hint timing matches
+     * (a Trap that answers attacks, at an attack), and every effect during a chain or at an attack declaration. EDOPro's
+     * client passes the same ones by default; otherwise a card that could be activated at any moment (a free-chain Trap)
+     * asks at every step of every phase. A forced chain (mandatory effects) is always asked.
+     */
+    static boolean notWorthAsking(SelectChain c) {
+        return !c.forced() && (c.chains().isEmpty() || c.specialCount() == 0);
     }
 
     private static boolean refused(List<Message> messages) {
