@@ -16,6 +16,12 @@ final class Declarable {
             GETTYPE = 0x4000010700000000L, GETRACE = 0x4000010800000000L, GETATTRIBUTE = 0x4000010900000000L;
     private static final int MARINE_DOLPHIN = 78734254, TWINKLE_MOSS = 13857930;
 
+    /** Every card that passes, in the card database's order. */
+    static java.util.List<Integer> candidates(CardDb db, java.util.List<Long> opcodes) {
+        long[] ops = opcodes.stream().mapToLong(Long::longValue).toArray();
+        return db.all().stream().filter(c -> test(c, ops)).map(CardDb.Card::code).toList();
+    }
+
     static boolean test(CardDb.Card cd, long[] ops) {
         Deque<Long> st = new ArrayDeque<>();
         boolean alias = false, token = false;

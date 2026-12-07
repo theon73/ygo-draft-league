@@ -1,0 +1,36 @@
+package com.ygoleague.duel.bot;
+
+import com.ygoleague.duel.api.DuelSpec;
+
+import java.util.List;
+import java.util.SplittableRandom;
+
+/** The bot profiles a {@link DuelSpec.Player#bot()} can name. */
+public final class Bots {
+
+    /** Level 0: a random legal answer to everything. */
+    public static final String RANDOM = "random";
+    /** Level 1: generic rules of thumb ({@link GenericBot}); the default. */
+    public static final String GENERIC = "generic";
+
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM);
+
+    private Bots() {}
+
+    /** A new bot for one seat of one duel. {@code null} is the default profile. */
+    public static Bot create(String profile, long seed, Cards cards) {
+        return switch (profile == null ? GENERIC : profile) {
+            case GENERIC -> new GenericBot(seed, cards);
+            case RANDOM -> new RandomBot(seed, cards);
+            default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
+        };
+    }
+
+    /**
+     * The seed for the bot playing a spec's player: from the duel's seed, so a duel replays exactly, and different per
+     * player, so two bots of one profile don't mirror each other.
+     */
+    public static long seed(DuelSpec spec, int player) {
+        return new SplittableRandom(spec.seed() * 2 + player).nextLong();
+    }
+}

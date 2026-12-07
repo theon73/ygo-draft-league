@@ -1,25 +1,25 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.bot.Cards;
+
 import java.nio.file.Path;
 
 /** The one engine the engine tests share (loading the card data takes a second); paths come from Gradle's engineTest. */
-final class TestEngine {
+public final class TestEngine {
 
     private static DuelEngine engine;
-    private static CardDb db;
 
     private TestEngine() {}
 
-    static synchronized DuelEngine get() {
+    public static synchronized DuelEngine get() {
         if (engine == null) engine = DuelEngine.load(Path.of(property("duel.engine.library")),
                 vendor().resolve("BabelCDB"), vendor().resolve("CardScripts"));
         return engine;
     }
 
-    /** The card data on its own, for bots that need it (RandomPlayer declares card names from it). */
-    static synchronized CardDb cards() throws Exception {
-        if (db == null) db = new CardDb(CardDb.standard(vendor().resolve("BabelCDB")));
-        return db;
+    /** The card lookups bots need, from the shared engine. */
+    public static Cards cards() {
+        return Cards.of(get());
     }
 
     private static Path vendor() {

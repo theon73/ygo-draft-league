@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.SplittableRandom;
 import java.util.TreeSet;
@@ -52,6 +53,24 @@ public final class DuelEngine {
         } catch (Exception e) {
             throw new IllegalStateException("could not load the duel engine: " + e.getMessage(), e);
         }
+    }
+
+    /** A card's printed data, as the engine knows it (engine codes, which a duel's messages use). */
+    public record CardData(int code, String name, int type, int level, int attribute, long race, int attack, int defense) {}
+
+    /** A card by its engine code, e.g. one a prompt names. */
+    public Optional<CardData> card(int code) {
+        CardDb.Card c = db.get(code);
+        return c == null ? Optional.empty() : Optional.of(new CardData(c.code(), c.name(), c.type(), c.level(),
+                c.attribute(), c.race(), c.attack(), c.defense()));
+    }
+
+    /**
+     * The cards that may be declared for an {@link Message.AnnounceCard} prompt (its {@code opcodes}), by engine code.
+     * Always in the same order, so a bot picking from it stays deterministic.
+     */
+    public List<Integer> declarable(List<Long> opcodes) {
+        return Declarable.candidates(db, opcodes);
     }
 
     /** The core's API version, e.g. {11, 0}. */

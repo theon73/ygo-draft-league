@@ -151,6 +151,101 @@ final class Duel implements AutoCloseable {
         }
     }
 
+    /** A card as a query read it: {@code null} fields weren't asked for. Stats are current (after effects). */
+    record Queried(int code, int position, int type, int level, int rank, int attribute, long race, int attack,
+                   int defense) {}
+
+    /** The properties the board view reads. */
+    static final int BOARD_QUERY = Ocg.QUERY_CODE | Ocg.QUERY_POSITION | Ocg.QUERY_TYPE | Ocg.QUERY_LEVEL
+            | Ocg.QUERY_RANK | Ocg.QUERY_ATTRIBUTE | Ocg.QUERY_RACE | Ocg.QUERY_ATTACK | Ocg.QUERY_DEFENSE;
+
+    /**
+     * Every card in one of a player's locations ({@code OCG_DuelQueryLocation}), in sequence order; for the Monster and
+     * Spell &amp; Trap Zones, an empty zone is {@code null}. Reads the duel, never changes it.
+     */
+    List<Queried> query(int team, int location) {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment info = a.allocate(Ocg.QUERY_INFO);
+            info.set(JAVA_INT, 0, BOARD_QUERY);
+            info.set(JAVA_BYTE, 4, (byte) team);
+            info.set(JAVA_INT, 8, location);
+            MemorySegment len = a.allocate(JAVA_INT);
+            MemorySegment buf = (MemorySegment) ocg.duelQueryLocation.invokeExact(handle, len, info);
+            ByteBuffer b = ByteBuffer.wrap(buf.reinterpret(len.get(JAVA_INT, 0)).toArray(JAVA_BYTE)).order(ByteOrder.LITTLE_ENDIAN);
+            List<Queried> out = new ArrayList<>();
+            if (b.remaining() < 4) return out;
+            int end = 4 + b.getInt();
+            while (b.position() < end) out.add(queried(b));
+            return out;
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
+    /** One card's records ({@code card::get_infos}): {@code [u16 size][u32 flag][value]} until QUERY_END; size 0 is no card. */
+    private static Queried queried(ByteBuffer b) {
+        int size = Short.toUnsignedInt(b.getShort());
+        if (size == 0) return null;
+        int code = 0, position = 0, type = 0, level = 0, rank = 0, attribute = 0, attack = 0, defense = 0;
+        long race = 0;
+        while (true) {
+            int flag = b.getInt();
+            if (flag == Ocg.QUERY_END) return new Queried(code, position, type, level, rank, attribute, race, attack, defense);
+            int next = b.position() + size - 4;
+            switch (flag) {
+                case Ocg.QUERY_CODE -> code = b.getInt();
+                case Ocg.QUERY_POSITION -> position = b.getInt();
+                case Ocg.QUERY_TYPE -> type = b.getInt();
+                case Ocg.QUERY_LEVEL -> level = b.getInt();
+                case Ocg.QUERY_RANK -> rank = b.getInt();
+                case Ocg.QUERY_ATTRIBUTE -> attribute = b.getInt();
+                case Ocg.QUERY_RACE -> race = b.getLong();
+                case Ocg.QUERY_ATTACK -> attack = b.getInt();
+                case Ocg.QUERY_DEFENSE -> defense = b.getInt();
+                default -> {}
+            }
+            b.position(next);
+            size = Short.toUnsignedInt(b.getShort());
+        }
+    }
+
+    /** A link of the chain being built: the card, and who activated it. */
+    record Link(int code, int controller, int location, int sequence, long description) {}
+
+    /** Life Points and the current chain ({@code OCG_DuelQueryField}). */
+    record Field(int[] lp, List<Link> chain) {}
+
+    Field field() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment len = a.allocate(JAVA_INT);
+            MemorySegment buf = (MemorySegment) ocg.duelQueryField.invokeExact(handle, len);
+            ByteBuffer b = ByteBuffer.wrap(buf.reinterpret(len.get(JAVA_INT, 0)).toArray(JAVA_BYTE)).order(ByteOrder.LITTLE_ENDIAN);
+            b.getInt();   // the duel's options
+            int[] lp = new int[2];
+            for (int p = 0; p < 2; p++) {
+                lp[p] = b.getInt();
+                for (int zone = 0; zone < 7 + 8; zone++) {   // Monster Zones (5 + 2 Extra), Spell & Trap Zones (5 + Field + 2 Pendulum)
+                    if (b.get() != 0) {
+                        b.get();       // position
+                        b.getInt();    // Xyz materials
+                    }
+                }
+                for (int i = 0; i < 6; i++) b.getInt();   // deck, hand, Graveyard, banished, Extra Deck, face-up Pendulums
+            }
+            int links = b.getInt();
+            List<Link> chain = new ArrayList<>(links);
+            for (int i = 0; i < links; i++) {
+                int code = b.getInt();
+                b.get(); b.get(); b.getInt(); b.getInt();   // where the card is now
+                int controller = Byte.toUnsignedInt(b.get()), location = Byte.toUnsignedInt(b.get()), sequence = b.getInt();
+                chain.add(new Link(code, controller, location, sequence, b.getLong()));
+            }
+            return new Field(lp, List.copyOf(chain));
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
+    }
+
     void start() {
         try {
             ocg.startDuel.invokeExact(handle);

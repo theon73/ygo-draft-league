@@ -16,7 +16,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 /**
- * Hand-written FFM binding for the EDOPro core's C API ({@code ocgapi.h}, API 11.0): 13 functions and 6 structs, small
+ * Hand-written FFM binding for the EDOPro core's C API ({@code ocgapi.h}, API 11.0): 15 functions and 7 structs, small
  * enough that jextract would add a build tool for little gain. Struct layouts follow C's natural alignment, which is
  * the same on macOS arm64 and Linux x64.
  */
@@ -55,6 +55,12 @@ final class Ocg {
             JAVA_BYTE.withName("con"), MemoryLayout.paddingLayout(3),
             JAVA_INT.withName("loc"), JAVA_INT.withName("seq"), JAVA_INT.withName("pos"));
 
+    /** OCG_QueryInfo: which cards a query reads, and which of their properties ({@code QUERY_*} flags). */
+    static final StructLayout QUERY_INFO = MemoryLayout.structLayout(
+            JAVA_INT.withName("flags"),
+            JAVA_BYTE.withName("con"), MemoryLayout.paddingLayout(3),
+            JAVA_INT.withName("loc"), JAVA_INT.withName("seq"), JAVA_INT.withName("overlay_seq"));
+
     // Callback signatures
     static final FunctionDescriptor DATA_READER = FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT, ADDRESS);
     static final FunctionDescriptor DATA_READER_DONE = FunctionDescriptor.ofVoid(ADDRESS, ADDRESS);
@@ -65,6 +71,8 @@ final class Ocg {
     static final int STATUS_END = 0, STATUS_AWAITING = 1, STATUS_CONTINUE = 2;
     static final int LOCATION_DECK = 0x01, LOCATION_HAND = 0x02, LOCATION_MZONE = 0x04, LOCATION_SZONE = 0x08,
             LOCATION_GRAVE = 0x10, LOCATION_REMOVED = 0x20, LOCATION_EXTRA = 0x40;
+    static final int QUERY_CODE = 0x1, QUERY_POSITION = 0x2, QUERY_TYPE = 0x8, QUERY_LEVEL = 0x10, QUERY_RANK = 0x20,
+            QUERY_ATTRIBUTE = 0x40, QUERY_RACE = 0x80, QUERY_ATTACK = 0x100, QUERY_DEFENSE = 0x200, QUERY_END = 0x80000000;
     static final int POS_FACEUP_ATTACK = 0x1, POS_FACEDOWN_ATTACK = 0x2, POS_FACEUP_DEFENSE = 0x4,
             POS_FACEDOWN_DEFENSE = 0x8, POS_FACEUP = 0x5, POS_FACEDOWN = 0xa;
 
@@ -95,7 +103,7 @@ final class Ocg {
             | DUEL_TRIGGER_ONLY_IN_LOCATION;
 
     final MethodHandle getVersion, createDuel, destroyDuel, duelNewCard, startDuel, duelProcess, duelGetMessage,
-            duelSetResponse, loadScript, duelQueryCount;
+            duelSetResponse, loadScript, duelQueryCount, duelQueryLocation, duelQueryField;
 
     Ocg(Path library) {
         SymbolLookup lib = SymbolLookup.libraryLookup(library, Arena.global());
@@ -109,6 +117,8 @@ final class Ocg {
         duelSetResponse = fn(lib, "OCG_DuelSetResponse", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT));
         loadScript = fn(lib, "OCG_LoadScript", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
         duelQueryCount = fn(lib, "OCG_DuelQueryCount", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_BYTE, JAVA_INT));
+        duelQueryLocation = fn(lib, "OCG_DuelQueryLocation", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+        duelQueryField = fn(lib, "OCG_DuelQueryField", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
     }
 
     private static MethodHandle fn(SymbolLookup lib, String name, FunctionDescriptor fd) {

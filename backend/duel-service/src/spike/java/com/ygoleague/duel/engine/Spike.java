@@ -1,5 +1,7 @@
 package com.ygoleague.duel.engine;
 
+import com.ygoleague.duel.bot.RandomBot;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -148,7 +150,7 @@ public final class Spike {
 
     static Result play(Ocg ocg, CardDb db, Scripts scripts, long seed, String nameA, Deck a, String nameB, Deck b) {
         long start = System.nanoTime();
-        RandomPlayer bot = new RandomPlayer(seed, db);
+        RandomBot bot = new RandomBot(seed, SpikeCards.of(db));
         int winner = -1, reason = -1, turns = 0, answers = 0, retries = 0;
         MessageDigest digest = sha256();
         try (Duel duel = new Duel(ocg, db, scripts, seed, Ocg.DUEL_MODE_MR5, 8000, a.main, a.extra, b.main, b.extra)) {
@@ -178,7 +180,7 @@ public final class Spike {
                 if (status == Ocg.STATUS_AWAITING) {
                     if (prompt == null) throw new IllegalStateException("awaiting an answer but no prompt");
                     PROMPTS.merge(prompt.type(), 1, Integer::sum);
-                    byte[] answer = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()));
+                    byte[] answer = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()), null);
                     digest.update(answer);
                     duel.respond(answer);
                     answers++;
