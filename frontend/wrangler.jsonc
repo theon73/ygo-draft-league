@@ -16,7 +16,9 @@
   "vars": {
     // The backend service's public Railway domain (Railway > service > Settings > Networking). Not a secret.
     "BACKEND_ORIGIN": "https://ygo-draft-league-production.up.railway.app",
-    "CANONICAL_HOST": "ygodraftduel.com"
+    "CANONICAL_HOST": "ygodraftduel.com",
+    // The duel service's public Railway domain (YGO-111, docs/deploy.md section 9). Empty: no duels, /duel-socket answers 503.
+    "DUEL_ORIGIN": ""
   },
   "routes": [
     { "pattern": "ygodraftduel.com", "custom_domain": true },

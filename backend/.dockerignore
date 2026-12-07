@@ -12,3 +12,4 @@ tools/
 */build/
 */.gradle/
 duel-service/vendor/
+duel-service/build-linux/

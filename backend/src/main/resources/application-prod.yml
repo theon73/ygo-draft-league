@@ -10,6 +10,9 @@
 #   APP_ADMINS                               site admins as provider:subject, comma-separated
 #   PORT                                     set by the host (Railway); 8080 otherwise
 #   CARD_IMAGES_ENABLED                      false = text-only cards, the takedown switch (default true)
+#   DUEL_SERVICE_URL, DUEL_SERVICE_SECRET    the duel service on the private network, e.g.
+#                                            http://duel-service.railway.internal:8090, and the secret shared with it;
+#                                            without them, duel endpoints answer 503 (YGO-111)
 
 spring:
   datasource:
@@ -33,6 +36,8 @@ server:
         secure: true   # HTTPS only, not configurable here
 
 app:
+  duels:
+    url: ${DUEL_SERVICE_URL:}   # no localhost default in production
   auth:
     google:
       client-id: ${GOOGLE_CLIENT_ID}

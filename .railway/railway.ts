@@ -26,8 +26,20 @@ export default defineRailway(() => {
     networking: { privateNetworkEndpoint: "ygo-draft-league" },
   });
 
+  // The duel service (YGO-111): its own process, so a crash in the engine or a card script can't take the site down.
+  // Built from backend/ (it shares the Gradle build) with its own Dockerfile. Reached by the backend over the private
+  // network (duel-service.railway.internal:8090) and by browsers' duel sockets through the Worker (DUEL_ORIGIN).
+  const duelService = service("duel-service", {
+    source: github("theon73/ygo-draft-league", { branch: "main", checkSuites: true, rootDirectory: "/backend" }),
+    build: { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "duel-service/Dockerfile" },
+    healthcheck: "/actuator/health",
+    healthcheckTimeout: 180,
+    replicas: { "us-west2": 1 },
+    networking: { privateNetworkEndpoint: "duel-service" },
+  });
+
   return project("ideal-enchantment", {
     variables: { managed: false },
-    resources: [backup, Postgres, ygoDraftLeagueBackend, postgresVolume],
+    resources: [backup, Postgres, ygoDraftLeagueBackend, duelService, postgresVolume],
   });
 });

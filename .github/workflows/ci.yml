@@ -77,7 +77,7 @@ jobs:
     # rather than the deploy.
     name: Backend Docker image
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       # Layers are cached in GitHub's Actions cache (YGO-97), so the dependency download only reruns when build.gradle
@@ -89,6 +89,15 @@ jobs:
           tags: ygo-draft-duel:ci
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
+      # The duel service's image (YGO-111): it fetches the pinned engine sources and builds the core for Linux, so that
+      # stage is cached on its own and only reruns when fetch-vendor.sh or build-core.sh change.
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/duel-service/Dockerfile
+          tags: ygo-duel-service:ci
+          cache-from: type=gha,scope=duel-service
+          cache-to: type=gha,mode=max,scope=duel-service
       # The nightly backup's image (backup/, YGO-93), a Railway cron service.
       - uses: docker/build-push-action@v6
         with:

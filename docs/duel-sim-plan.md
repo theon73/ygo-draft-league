@@ -311,7 +311,7 @@ Theo's call. A second Railway service is needed from YGO-111 (split from YGO-110
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | Done: see [Duel host results](#duel-host-results-ygo-108) |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | Done: see [Bot results](#bot-results-ygo-109) |
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, results over the internal API | Duels that survive closed tabs and restarts (locally) | Done: see [Session results](#session-results-ygo-110) |
-| YGO-111 | 2 | The duel service on Railway (Dockerfile with the native core, private networking, variables), and the league app's side: start a duel, get tokens, read results | Duels that survive deploys, in production | |
+| YGO-111 | 2 | The duel service on Railway (Dockerfile with the native core, private networking, variables), and the league app's side: start a duel, get tokens, read results | Duels that survive deploys, in production | Built: deploy steps in docs/deploy.md §9 (Theo's dashboard part pending) |
 | YGO-112+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
 
 ## Engine spike results (YGO-105)

@@ -43,6 +43,11 @@ management:
         include: health,info
 
 app:
+  duels:
+    # The duel service (backend/duel-service, YGO-111) and the secret shared with it (its DUEL_SERVICE_SECRET).
+    # Without the secret, duel endpoints answer 503 and the rest of the site works as before.
+    url: ${DUEL_SERVICE_URL:http://localhost:8090}
+    secret: ${DUEL_SERVICE_SECRET:}
   auth:
     google:
       # "Sign in with Google" is enabled only when the client id is set (see auth.GoogleLogin).
