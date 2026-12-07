@@ -2,9 +2,12 @@
 
 The duel engine's own Spring Boot app (YGO-106), next to the league app in the same Gradle build. Plan and decisions:
 [docs/duel-sim-plan.md](../../docs/duel-sim-plan.md). For now it's the app with a health check (port 8090) plus the
-engine host (YGO-108) and the bots with their headless runner (YGO-109); sessions and its Railway service come in YGO-110.
+engine host (YGO-108), the bots with their headless runner (YGO-109), and sessions: players' sockets, the answer log and
+resume by replay (YGO-110). Its Railway service comes in YGO-111.
 
-Run it: `./gradlew :duel-service:bootRun` from `backend/`. Its tests run with the rest (`./gradlew test`).
+Run it: `DUEL_SERVICE_SECRET=<anything> ./gradlew :duel-service:bootRun` from `backend/` (port 8090). It uses the
+league's database (`docker compose up -d`), in its own schema `duel`, and loads the engine at the first duel. Its tests
+run with the rest (`./gradlew test`).
 
 ## Starting a duel
 
@@ -35,6 +38,38 @@ try (EngineDuel duel = engine.start(spec)) {                         // checks t
 
 Tests: `./gradlew :duel-service:test` (no engine needed) and `./gradlew :duel-service:engineTest` (the tests tagged
 `engine`, which play real duels; builds the core first).
+
+## Sessions: playing a saved duel
+
+For duels with a human. Everything a duel is lives in the database (schema `duel`, migrations in
+`src/main/resources/db/duel`): the spec, and every answer given, bots' included. A duel is in memory while a player is
+connected (and `DUEL_IDLE`, 10 minutes, after); the next connection replays it from the log. Bot-only duels aren't
+saved (the headless runner plays those).
+
+**The league app's side** (`session.InternalApi`), with `Authorization: Bearer $DUEL_SERVICE_SECRET`:
+
+| Call | What |
+|---|---|
+| `POST /internal/duels` with a DuelSpec | Starts it (bots play until a human must answer): `201 {"id": ...}`. 400 if the spec can't be played or has no human. |
+| `POST /internal/duels/{id}/tokens` with `{"player": 0}` | A token for that human's socket: `{"token", "expiresAt"}` (10 minutes to connect). |
+| `GET /internal/duels/{id}` | `{"id", "status": ACTIVE / FINISHED / VOID, "result", "answers"}`; the result is a `DuelResult` (duel-api). |
+
+**A player's socket:** `ws://localhost:8090/duel-socket?token=...` (origins in `DUEL_ALLOWED_ORIGINS`). The service
+sends a `state` after connecting and after every change: the duel as the player's seat sees it (`board`), their `prompt`
+if one waits for them (cards they can't see have code 0), `waitingFor` (`you` / `opponent`), `seq`, `status` and
+`result`. The player sends `{"type": "answer", "seq": <state's seq>, "answer": {...}}` (shapes per prompt in
+`AnswerCodec`'s Javadoc, e.g. `{"action": 7}` to end the turn, `{"cards": [0, 2]}`, `{"pass": true}`) or
+`{"type": "concede"}`. A bad answer gets `{"type": "error", "message"}` and the prompt stands. Players in `board` and
+prompts are seats (0 went first); `seat` says which is yours.
+
+| Variable | Default | What |
+|---|---|---|
+| `DUEL_SERVICE_SECRET` | none: internal API refuses everything | Shared with the league app; also signs tokens |
+| `DB_URL`, `DB_USER`, `DB_PASSWORD` | the local docker-compose database | The league's database |
+| `DUEL_ENGINE_LIBRARY`, `DUEL_ENGINE_VENDOR` | `build/native/libocgcore.*`, `vendor` | The native core and its data |
+| `DUEL_ENGINE_PRELOAD` | false | Load the engine at startup rather than at the first duel |
+| `DUEL_IDLE` | 10m | How long a duel no one is connected to stays in memory |
+| `DUEL_ALLOWED_ORIGINS` | `http://localhost:5173` | Browser origins allowed to open a socket |
 
 ## Bots and bot duels
 
@@ -132,5 +167,6 @@ run `com.ygoleague.duel.engine.Memory 300 6 16`.
 | `engine/PoolCoverage.java`, `pools/` | The coverage gate and the pools it checks |
 | `engine/Board.java` | What one seat sees of a duel, for bots (and later the duel screen) |
 | `engine/Declarable.java` | Which cards an announce-card prompt allows |
+| `session/` | `LiveDuel` (a duel with its bots and log, no Spring), `DuelSessions` (duels in memory, replay, saving), `DuelSocket`, `InternalApi`, `AnswerCodec` (answer checks), `Views` (what a player is sent), `DuelTokens`, `DuelStore` |
 | `bot/` | `Bot`, `Layer`, `LayeredBot`; level 0 `RandomBot` and level 1 `GenericBot`; `BotDuel` (one bot-vs-bot duel) and `Simulation` (the headless runner) |
 | `src/spike/` | The spike's runners (`Spike`, `Dump`, `Memory`), kept out of the app's jar, and its decks: three finished Gauntlet decks from the dev database |

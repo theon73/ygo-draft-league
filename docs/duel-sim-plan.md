@@ -300,7 +300,7 @@ Update the Status column as tickets land; numbers after YGO-104 are provisional 
 
 **Before code:** check the licences of BabelCDB (`cards.cdb`) and CardScripts in the spike's first hour; if either
 can't be vendored, fetch a pinned version at build time instead. Milestone 0 (desktop EDOPro prototype) is optional,
-Theo's call. A second Railway service is needed from YGO-110.
+Theo's call. A second Railway service is needed from YGO-111 (split from YGO-110 on 2026-12-06: sessions first, hosting second).
 
 | Ticket | Milestone | What | Ends in | Status |
 |---|---|---|---|---|
@@ -310,8 +310,9 @@ Theo's call. A second Railway service is needed from YGO-110.
 | YGO-107 | 1 | Native core built in CI (Linux x64, macOS arm64); data and scripts pinned; a check task that fails if a pool card has no data or script (like `importBanLists`) | Reproducible builds and the coverage gate | Done: `buildEngineCore`, `checkEngineCoverage`, CI job Duel engine (Linux x64, macOS arm64); prize cards from `cards-unofficial.cdb` |
 | YGO-108 | 2. Duel layer | DuelSpec and the engine host: start a duel from a spec, step it, parse messages | A duel from data alone | Done: see [Duel host results](#duel-host-results-ygo-108) |
 | YGO-109 | 2 | Bots level 0 (random) and 1 (generic heuristics); headless bot-vs-bot runner | Balance sims of Gauntlet decks | Done: see [Bot results](#bot-results-ygo-109) |
-| YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, signed results, Railway service | Duels that survive closed tabs and deploys | |
-| YGO-111+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
+| YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, results over the internal API | Duels that survive closed tabs and restarts (locally) | Done: see [Session results](#session-results-ygo-110) |
+| YGO-111 | 2 | The duel service on Railway (Dockerfile with the native core, private networking, variables), and the league app's side: start a duel, get tokens, read results | Duels that survive deploys, in production | |
+| YGO-112+ | 3. Duel client | Duel screen (several tickets, split by prompt type), then the deck editor | Practice duels against a bot: the first player-facing feature | |
 
 ## Engine spike results (YGO-105)
 
@@ -369,6 +370,22 @@ Run 2026-12-06 on the three Gauntlet decks in `src/spike/decks/`. Code in `backe
 | Speed | About 20 ms a duel on one core; 400 duels take 1.8 s on a 10-core Mac. Results are identical whatever the thread count. |
 | Determinism | Unchanged for level 0: the spike's digest over its 80 duels is still `60856f98…`. A bot's randomness comes from the duel's seed. |
 | Layering | Smarter knowledge plugs in as `Layer`s over level 1 (`LayeredBot`): next, per-card rules (Theo's to decide) that help every deck, drafted ones included; then NPC deck plans. |
+
+## Session results (YGO-110)
+
+Built 2026-12-06. Code in `backend/duel-service/.../session/`; the duel-service README shows the API and the socket protocol.
+
+| Question | Answer |
+|---|---|
+| Where duels are saved | The league's database, in a schema of its own (`duel`, own Flyway history): one row per duel (spec, status, result) and every answer in order (`duel_answer`, append-only). Covered by the nightly backups with everything else. Bot-vs-bot duels aren't saved: their spec alone replays them. |
+| What's logged | Every answer, the bots' too, so a replay never runs a bot: a duel resumes exactly even after the bot code changes. |
+| Resume | A duel stays in memory while a player is connected, plus 10 minutes (`DUEL_IDLE`); then it's closed, and the next connection replays it (a few ms for a typical duel). Tested: replayed duels match the original board for board and play on to the same result. If a log can't be replayed (a pin bump changed the engine under it), the duel becomes VOID. |
+| How the league app talks to it | `/internal/**` with a shared secret (`DUEL_SERVICE_SECRET`): start a duel from a DuelSpec, get a player's token, read status and result. Results are trusted because only the duel service answers that call, so no separate result signature. |
+| How a browser joins | `wss://…/duel-socket?token=…`: the token (HMAC, 10 minutes to connect) names the duel and the player; the league app gets one from the internal API when the player opens the duel. |
+| Hidden information | A player is sent only their seat's `Board` and their own prompts, with the code of any card they can't see blanked. |
+| Answer checks | Shape checks before the core sees an answer (indices in range, counts within min and max, allowed positions, free zones, declarable cards); the core's rule checks catch the rest and the client is asked again. Each answer echoes the state's `seq`, so a resent or stale answer is refused. |
+| Saving | An answer and the bot answers it triggers are saved in one transaction before anyone is told. If saving fails, the duel is dropped from memory and players reconnect to the last saved state. |
+| Limits | One instance: duels in memory aren't shared (the log's primary key stops two instances writing one duel). No turn timer yet: a duel waits for its player indefinitely, as planned for runs. |
 
 ## Open questions
 

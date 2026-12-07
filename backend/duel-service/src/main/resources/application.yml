@@ -1,6 +1,16 @@
 spring:
   application:
     name: duel-service
+  # The league's database (same as the league app's), in a schema of its own: duel.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/ygoleague}
+    username: ${DB_USER:ygoleague}
+    password: ${DB_PASSWORD:ygoleague}
+  flyway:
+    schemas: duel
+    default-schema: duel
+    create-schemas: true
+    locations: classpath:db/duel
 
 server:
   # Not 8080, so it runs next to the league app locally.
@@ -11,3 +21,20 @@ management:
     web:
       exposure:
         include: health
+
+app:
+  # Shared with the league app: it authenticates the league app's calls to /internal/** and signs players' tokens.
+  # Unset, the internal API refuses every call (and no one can join a duel).
+  secret: ${DUEL_SERVICE_SECRET:}
+  engine:
+    # The native core and vendor/ (BabelCDB, CardScripts), from ./gradlew :duel-service:buildEngineCore.
+    library: ${DUEL_ENGINE_LIBRARY:}   # empty: build/native/libocgcore.dylib (or .so on Linux)
+    vendor: ${DUEL_ENGINE_VENDOR:vendor}
+    preload: ${DUEL_ENGINE_PRELOAD:false}   # load the engine at startup instead of at the first duel
+  sessions:
+    # A duel no one is connected to is closed after this long, and replayed from its answers when someone returns.
+    idle: ${DUEL_IDLE:10m}
+    # Browser origins allowed to open a duel's socket (the site); * for any (local work only).
+    allowed-origins: ${DUEL_ALLOWED_ORIGINS:http://localhost:5173}
+    # How long a token from the league app may be used to connect.
+    token-ttl: 10m
