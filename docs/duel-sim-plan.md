@@ -313,7 +313,8 @@ Theo's call. A second Railway service is needed from YGO-111 (split from YGO-110
 | YGO-110 | 2 | Sessions (WebSocket per player, hidden information, answer checks), answer log in Postgres, resume by replay, results over the internal API | Duels that survive closed tabs and restarts (locally) | Done: see [Session results](#session-results-ygo-110) |
 | YGO-111 | 2 | The duel service on Railway (Dockerfile with the native core, private networking, variables), and the league app's side: start a duel, get tokens, read results | Duels that survive deploys, in production | Built: deploy steps in docs/deploy.md §9 (Theo's dashboard part pending) |
 | YGO-112 | 3. Duel client | The duel screen with every prompt type answerable, and practice duels: one of your finished Gauntlet decks against the generic bot playing a random finished Gauntlet deck of the same pool (Theo, 2026-12-06; other players' decks only from ended Gauntlets) | Practice duels against a bot: the first player-facing feature | Done: see [Duel screen results](#duel-screen-results-ygo-112) |
-| YGO-113+ | 3 | Polish from play: system strings for yes/no prompts, chain and equip display, viewing your Extra Deck, reordering cards, animations; then the deck editor | | |
+| YGO-113 | 3 | Delete and archive duels: delete any of yours (an unfinished one ends; its saved moves are erased on the duel service once no other player has it), archive finished ones (hidden under Archived, kept); no automatic clean-up yet. The list checks duels last seen in progress with the duel service. Duels stay site admins only. | Tidy duel lists | Done |
+| YGO-114+ | 3 | Card knowledge for the bot (brainstorm the general card rules together: equips on its own monsters, Dark Hole only when behind, ...); polish from play (UX list from Theo, system strings, chain and equip display, your Extra Deck, reordering cards); opening duels to everyone; then the deck editor | | |
 
 ## Engine spike results (YGO-105)
 

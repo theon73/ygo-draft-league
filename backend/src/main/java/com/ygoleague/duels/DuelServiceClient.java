@@ -67,6 +67,13 @@ public class DuelServiceClient {
         return call(() -> http.get().uri("/internal/duels/{id}", duel).retrieve().body(Summary.class));
     }
 
+    /** Erases the duel and its saved answers on the duel service. Already gone is fine. */
+    public void delete(UUID duel) {
+        call(() -> http.delete().uri("/internal/duels/{id}", duel).retrieve()
+                .onStatus(HttpStatus.NOT_FOUND::equals, (req, res) -> {})
+                .toBodilessEntity());
+    }
+
     private <T> T call(java.util.function.Supplier<T> request) {
         if (!configured) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         try {

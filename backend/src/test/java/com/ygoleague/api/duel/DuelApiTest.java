@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -112,6 +113,58 @@ class DuelApiTest {
                 .andExpect(jsonPath("$.result.winner").value(0)).andExpect(jsonPath("$.result.reason").value("LP"));
         send(get("/api/duels/" + duel), admin, true, null).andExpect(jsonPath("$.result.lp[0]").value(2100));
         verify(service, times(2)).get(duel);   // the finished result came from the database the second time
+    }
+
+    @Test
+    void aFinishedDuelCanBeArchivedAndBroughtBack() throws Exception {
+        send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "ACTIVE", null, 3));
+        send(post("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isConflict());   // still playing
+
+        DuelResult won = new DuelResult(0, DuelResult.Reason.LP, 1, 7, List.of(2100, 0));
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "FINISHED", won, 120));
+        send(post("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isNoContent());
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$.length()").value(0));
+        send(get("/api/duels?archived=true"), admin, true, null).andExpect(jsonPath("$[0].id").value(duel.toString()))
+                .andExpect(jsonPath("$[0].archived").value(true));
+
+        send(delete("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isNoContent());
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$[0].archived").value(false));
+        send(post("/api/duels/" + duel + "/archive"), other, true, null).andExpect(status().isNotFound());   // not theirs
+    }
+
+    @Test
+    void theListNoticesADuelThatEnded() throws Exception {
+        when(service.configured()).thenReturn(true);
+        send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "ACTIVE", null, 3));
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$[0].status").value("ACTIVE"));
+
+        // Conceded on the duel screen: only the duel service knows, until the list asks.
+        DuelResult conceded = new DuelResult(1, DuelResult.Reason.CONCEDED, null, 3, List.of(8000, 8000));
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "FINISHED", conceded, 3));
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$[0].status").value("FINISHED"))
+                .andExpect(jsonPath("$[0].result.reason").value("CONCEDED"));
+    }
+
+    @Test
+    void deletingADuelErasesItOnTheDuelServiceToo() throws Exception {
+        send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
+        send(delete("/api/duels/" + duel), other, true, null).andExpect(status().isNotFound());   // not theirs
+        verify(service, never()).delete(any());
+
+        send(delete("/api/duels/" + duel), admin, true, null).andExpect(status().isNoContent());
+        verify(service).delete(duel);
+        send(get("/api/duels/" + duel), admin, true, null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whenTheDuelServiceCantBeReachedNothingIsDeleted() throws Exception {
+        send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "The duel service didn't answer")).when(service).delete(duel);
+        send(delete("/api/duels/" + duel), admin, true, null).andExpect(status().isServiceUnavailable());
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$.length()").value(1));
     }
 
     private ResultActions send(MockHttpServletRequestBuilder req, AppUser user, boolean siteAdmin, String body) throws Exception {

@@ -28,7 +28,7 @@ public class Duels {
     public record Connection(String socketPath, String token, Instant expiresAt) {}
 
     public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
-                       Instant createdAt) {}
+                       Instant createdAt, boolean archived) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -59,9 +59,49 @@ public class Duels {
         return id;
     }
 
-    /** The user's duels, newest first (statuses as last seen; opening one refreshes it). */
-    public java.util.List<View> list(long userId) {
-        return db.sql(SELECT + " where user_id = ? order by created_at desc limit 50").param(userId).query(this::row).list();
+    /**
+     * The user's duels, newest first: archived ones, or the rest. Duels last seen in progress are checked with the duel
+     * service (a duel can end while no one asks the league app: a concession, the last attack); if it can't be reached,
+     * their last known status stands.
+     */
+    public java.util.List<View> list(long userId, boolean archived) {
+        java.util.List<View> rows = db.sql(SELECT + " where user_id = ? and (archived_at is not null) = ? order by created_at desc limit 100")
+                .params(userId, archived).query(this::row).list();
+        if (!service.configured()) return rows;
+        return rows.stream().map(v -> {
+            if (!"ACTIVE".equals(v.status())) return v;
+            try {
+                return view(v.id(), userId);
+            } catch (ResponseStatusException e) {
+                return v;
+            }
+        }).toList();
+    }
+
+    /**
+     * Archives a finished duel of the user's (YGO-113): out of their list, kept until they delete it.
+     *
+     * @throws ResponseStatusException 409 for a duel still being played
+     */
+    public void archive(UUID duel, long userId, boolean archived) {
+        View v = view(duel, userId);   // refreshes the status from the duel service
+        if (archived && "ACTIVE".equals(v.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only finished duels can be archived");
+        db.sql("update player_duel set archived_at = case when ? then coalesce(archived_at, now()) end where duel_id = ? and user_id = ?")
+                .params(archived, duel, userId).update();
+    }
+
+    /**
+     * Deletes the user's duel (YGO-113), finished or not. When no other player still has it, the duel service erases
+     * it too, its saved answers included; until then it stays for them.
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public void delete(UUID duel, long userId) {
+        seat(duel, userId);   // 404 unless it's theirs
+        boolean others = db.sql("select count(*) from player_duel where duel_id = ? and user_id <> ?")
+                .params(duel, userId).query(Integer.class).single() > 0;
+        if (!others) service.delete(duel);   // first: if the duel service can't be reached, nothing is deleted
+        db.sql("delete from player_duel where duel_id = ? and user_id = ?").params(duel, userId).update();
     }
 
     /** A fresh token for the user's socket to one of their duels. */
@@ -76,13 +116,14 @@ public class Duels {
         View v = seat(duel, userId);
         if (!"ACTIVE".equals(v.status())) return v;
         DuelServiceClient.Summary s = service.get(duel);
-        if (s.status().equals(v.status())) return v;
+        if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.archived());
     }
 
-    private static final String SELECT = "select duel_id, player, purpose, opponent, status, result::text, created_at from player_duel";
+    private static final String SELECT =
+            "select duel_id, player, purpose, opponent, status, result::text, created_at, archived_at is not null from player_duel";
 
     private View seat(UUID duel, long userId) {
         return db.sql(SELECT + " where duel_id = ? and user_id = ?").params(duel, userId).query(this::row)
@@ -91,6 +132,7 @@ public class Duels {
 
     private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant());
+                rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant(),
+                rs.getBoolean(8));
     }
 }

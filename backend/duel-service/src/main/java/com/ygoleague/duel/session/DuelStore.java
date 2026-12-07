@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** The duels and their answer logs (schema {@code duel}, V1__duels.sql). Answers are only ever appended. */
+/**
+ * The duels and their answer logs (schema {@code duel}, V1__duels.sql). Answers are only ever appended; a whole duel
+ * can be erased when its players delete it.
+ */
 @Repository
 public class DuelStore {
 
@@ -64,6 +67,11 @@ public class DuelStore {
     public void finish(UUID id, DuelResult result) {
         db.sql("update duel.duel set status = 'FINISHED', result = ?::jsonb, updated_at = now() where id = ? and status = 'ACTIVE'")
                 .params(json.writeValueAsString(result), id).update();
+    }
+
+    /** Erases a duel and its answers (YGO-113: a player deleted it). False if there was none. */
+    public boolean delete(UUID id) {
+        return db.sql("delete from duel.duel where id = ?").param(id).update() > 0;   // answers go with it (cascade)
     }
 
     /** The log can't be replayed any more; the duel can't go on. */

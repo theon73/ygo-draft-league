@@ -32,10 +32,31 @@ public class DuelController {
         this.practice = practice;
     }
 
-    /** Your duels, newest first. */
+    /** Your duels, newest first: the archived ones with {@code ?archived=true}, the rest otherwise. */
     @GetMapping
-    public java.util.List<Duels.View> list(@AuthenticationPrincipal CurrentUser user) {
-        return duels.list(user.userId());
+    public java.util.List<Duels.View> list(@org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean archived,
+                                           @AuthenticationPrincipal CurrentUser user) {
+        return duels.list(user.userId(), archived);
+    }
+
+    /** Archives a finished duel of yours (YGO-113); DELETE on the same path brings it back. */
+    @PostMapping("/{id}/archive")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void archive(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
+        duels.archive(id, user.userId(), true);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}/archive")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void unarchive(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
+        duels.archive(id, user.userId(), false);
+    }
+
+    /** Deletes a duel of yours, finished or not, with its saved moves (YGO-113). Can't be undone. */
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
+        duels.delete(id, user.userId());
     }
 
     /** Your finished Gauntlet decks, to practice with. */

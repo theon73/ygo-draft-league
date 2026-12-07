@@ -67,6 +67,7 @@ class PracticeApiTest {
         ultimate = card("Blue-Eyes Ultimate Dragon", 23995346);
         when(service.configured()).thenReturn(true);
         when(service.start(any())).thenReturn(duel);
+        when(service.get(any())).thenAnswer(i -> new DuelServiceClient.Summary(i.getArgument(0), "ACTIVE", null, 0));
     }
 
     @Test

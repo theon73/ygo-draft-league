@@ -26,6 +26,7 @@ import java.util.UUID;
  *   <li>{@code POST /internal/duels} with a DuelSpec: starts a duel, {@code 201 {"id": ...}}</li>
  *   <li>{@code POST /internal/duels/{id}/tokens} with {@code {"player": 0}}: a token for that player's socket</li>
  *   <li>{@code GET /internal/duels/{id}}: status and, once finished, the result</li>
+ *   <li>{@code DELETE /internal/duels/{id}}: erases the duel and its answers (its players deleted it)</li>
  * </ul>
  */
 @RestController
@@ -67,6 +68,12 @@ public class InternalApi {
     public Summary get(@PathVariable UUID id) {
         DuelStore.Row r = sessions.find(id).orElseThrow(() -> new DuelSessions.NotFound("no duel " + id));
         return new Summary(r.id(), r.status(), r.result(), r.answers());
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id) {
+        sessions.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
     @ExceptionHandler(DuelSessions.NotFound.class)
