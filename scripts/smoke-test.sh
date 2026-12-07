@@ -160,14 +160,17 @@ req "$SITE/api/auth/session"
 check "Session endpoint: signed out, Google sign-in offered" "expected 200 with \"user\":null and google, $(got)" \
   eval 'is "$CODE" 200 && body_has "\"user\":null" && body_has "\"google\""'
 check "Dev login is off (no dev profile)" "the session says devLogin is not false" body_has '"devLogin":false'
-# A duel's socket (YGO-111): the Worker forwards /duel-socket to the duel service, which accepts the WebSocket and
-# closes it at once for a bad token. Skipped while duels aren't set up (no DUEL_ORIGIN: the Worker answers 503).
-req "$SITE/duel-socket?token=smoke-test" --max-time 10 -H "Connection: Upgrade" -H "Upgrade: websocket" \
-  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: c21va2UtdGVzdC1rZXkxMg==" -H "Origin: $SITE"
+# A duel's socket (YGO-111): the Worker forwards /duel-socket to the duel service, which accepts the WebSocket (101)
+# and sends a close frame at once for a bad token. curl doesn't answer the close, so it waits out --max-time: the
+# status is read from -w whatever curl's exit code. HTTP/1.1, as browsers open sockets (over HTTP/2 the Upgrade
+# header is dropped and the Worker answers 426). Skipped while duels aren't set up (the Worker answers 503).
+CODE=$(curl -s --http1.1 --max-time 5 -o /dev/null -w '%{http_code}' -H "Connection: Upgrade" -H "Upgrade: websocket" \
+  -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: c21va2UtdGVzdC1rZXkxMg==" -H "Origin: $SITE" \
+  "$SITE/duel-socket?token=smoke-test" 2>/dev/null) || :
 if is "$CODE" 503; then
   note "duels aren't set up (no DUEL_ORIGIN in wrangler.jsonc): duel socket not checked"
 else
-  check "A duel socket reaches the duel service" "expected 101 Switching Protocols, $(got)" is "$CODE" 101
+  check "A duel socket reaches the duel service" "expected 101 Switching Protocols, got HTTP $CODE" is "$CODE" 101
 fi
 
 images=on
