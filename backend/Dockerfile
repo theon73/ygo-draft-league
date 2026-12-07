@@ -7,11 +7,12 @@ WORKDIR /src
 # The wrapper and build scripts first, so the downloaded dependencies stay cached until build.gradle changes.
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
-# The other projects' build scripts too (YGO-106): settings.gradle includes them. Only the league app's (root) tasks
-# run here; the duel service gets its own image in YGO-110.
+# The other projects' build scripts too (YGO-106): settings.gradle includes them. The league app uses duel-api's
+# types (YGO-111); the duel service has its own image (duel-service/Dockerfile).
 COPY duel-api/build.gradle duel-api/
 COPY duel-service/build.gradle duel-service/
 RUN ./gradlew --no-daemon --quiet :dependencies > /dev/null
+COPY duel-api/src duel-api/src
 COPY src src
 # Tests run in CI, not here (they need Docker for Testcontainers).
 RUN ./gradlew --no-daemon :bootJar -x test

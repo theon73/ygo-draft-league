@@ -31,6 +31,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | — | Cloudflare SSL/TLS → Always Use HTTPS | Done (2026-12-04) |
 | 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Done (2026-12-04) |
 | 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Done (2026-12-04; first backup ran) |
+| 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Not started |
 
 **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
@@ -184,9 +185,73 @@ A Railway cron service (`backup/`: `pg_dump`, then an upload to R2) runs every n
 
 The dumps hold users' data: delete local copies when you're done with them.
 
+## 9. The duel service (YGO-111)
+
+The duel engine runs as its own Railway service (`backend/duel-service`, its README explains it), so a crash in the
+engine or a card script can't take the site down. The backend calls it over the private network with a shared secret;
+browsers reach a duel's WebSocket through the Worker at `/duel-socket`. Its tables live in the same Postgres, in schema
+`duel`, so the nightly backups cover them. Until these steps are done the site works as before, and duel endpoints
+answer 503.
+
+1. **A secret** both services share, from your terminal: `openssl rand -base64 48`. Keep it for steps 3 and 5 only.
+2. **Create the service** from the repo root: `railway config plan`. It should only **add** `duel-service`; if it
+   shows anything removed or changed that you didn't expect, stop and ask. Then `railway config apply`.
+3. duel-service → **Variables** (Raw Editor):
+
+   ```
+   DB_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
+   DB_USER=${{Postgres.PGUSER}}
+   DB_PASSWORD=${{Postgres.PGPASSWORD}}
+   DUEL_SERVICE_SECRET=<step 1>
+   DUEL_ALLOWED_ORIGINS=https://ygodraftduel.com
+   PORT=8090
+   JAVA_TOOL_OPTIONS=-Xmx256m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+   ```
+
+   `PORT` is fixed so the backend's private URL (step 5) stays right. The heap is capped low on purpose: each open duel
+   also takes about 2 MB of native memory outside it.
+4. duel-service → **Settings → Networking → Generate Domain** (port 8090). Put the `https://….up.railway.app` address in
+   `DUEL_ORIGIN` in `frontend/wrangler.jsonc` and push it (CI deploys the Worker), or send it to Claude.
+5. **Backend** service → **Variables**, add:
+
+   ```
+   DUEL_SERVICE_URL=http://duel-service.railway.internal:8090
+   DUEL_SERVICE_SECRET=${{duel-service.DUEL_SERVICE_SECRET}}
+   ```
+
+   The reference keeps the secret in one place. The backend redeploys with the new variables.
+6. **First boot** (duel-service → Deployments → View logs): Flyway creating schema `duel` and applying `V1__duels`,
+   `Duel engine loaded from /app/native/libocgcore.so`, `Started DuelServiceApplication`. The first build takes a few
+   minutes (it compiles the engine); later builds reuse that layer unless the engine pins change.
+7. **Check it:** `scripts/smoke-test.sh` now includes "A duel socket reaches the duel service". Then a real duel, as a
+   site admin on ygodraftduel.com, in the browser console:
+
+   ```js
+   const h = {"Content-Type": "application/json",
+     "X-XSRF-TOKEN": decodeURIComponent(document.cookie.match(/XSRF-TOKEN=([^;]+)/)[1])};
+   const deck = (code) => ({main: Array(40).fill(code)});
+   const spec = {seed: 1, players: [{controller: "HUMAN", deck: deck(69140098)}, {controller: "BOT", deck: deck(15025844)}]};
+   const {id} = await (await fetch("/api/admin/duels", {method: "POST", headers: h, body: JSON.stringify(spec)})).json();
+   const {socketPath, token} = await (await fetch(`/api/duels/${id}/connection`, {method: "POST", headers: h})).json();
+   const ws = new WebSocket(`wss://${location.host}${socketPath}?token=${token}`);
+   ws.onmessage = (e) => console.log(JSON.parse(e.data));
+   ```
+
+   A `state` message arrives with your hand and a `SelectIdleCmd` prompt. Redeploy the duel service, then run the last
+   three lines again (a new token, a new socket): the same `seq` and board come back, replayed from the log. Finish:
+
+   ```js
+   ws.send(JSON.stringify({type: "concede"}));
+   await (await fetch(`/api/duels/${id}`)).json();   // status FINISHED, result.reason CONCEDED
+   ```
+
+If the backend can't reach the duel service (503 "The duel service didn't answer"), check `DUEL_SERVICE_URL`'s port
+matches `PORT`. **Optional hardening:** the duel service's Railway domain is public; `/internal/**` needs the secret and
+sockets need a token and the site's origin, but only `/duel-socket` has to be reachable from outside.
+
 ## Railway settings live in the repo (YGO-94)
 
-Railway retired config files (`railway.json`) on 2027-01-01. The project's settings are now declared in [`.railway/railway.ts`](../.railway/railway.ts), Railway's Infrastructure as Code: the services' sources (repo, branch, root directory, Wait for CI), Dockerfile builds, the backend's health check, the backup's cron schedule and "never restart", regions, and Postgres with its 5 GB volume. **Variables are not in it** (`variables: { managed: false }`): they stay in the Railway dashboard, so secrets never enter the repo and the file can't delete one.
+Railway retired config files (`railway.json`) on 2027-01-01. The project's settings are now declared in [`.railway/railway.ts`](../.railway/railway.ts), Railway's Infrastructure as Code: the services' sources (repo, branch, root directory, Wait for CI), Dockerfile builds, the backend's health check, the backup's cron schedule and "never restart", regions, and Postgres with its 5 GB volume, and the duel service (YGO-111). **Variables are not in it** (`variables: { managed: false }`): they stay in the Railway dashboard, so secrets never enter the repo and the file can't delete one.
 
 **Where to change what:**
 

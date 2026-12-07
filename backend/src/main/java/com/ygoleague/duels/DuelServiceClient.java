@@ -1,0 +1,80 @@
+package com.ygoleague.duels;
+
+import com.ygoleague.duel.api.DuelResult;
+import com.ygoleague.duel.api.DuelSpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * The duel service's internal API (its README, "Sessions"), over Railway's private network: start a duel, get a
+ * player's socket token, read the result. Authenticated with the shared secret ({@code DUEL_SERVICE_SECRET}).
+ * <p>
+ * Without {@code DUEL_SERVICE_URL} every call answers 503: the site runs without duels.
+ */
+@Component
+public class DuelServiceClient {
+
+    public record Created(UUID id) {}
+
+    public record Token(String token, Instant expiresAt) {}
+
+    public record Summary(UUID id, String status, DuelResult result, int answers) {}
+
+    private record TokenRequest(int player) {}
+
+    private final RestClient http;
+    private final boolean configured;
+
+    public DuelServiceClient(@Value("${app.duels.url:}") String url, @Value("${app.duels.secret:}") String secret) {
+        this.configured = !url.isBlank() && !secret.isBlank();
+        HttpClient jdk = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(jdk);
+        factory.setReadTimeout(Duration.ofSeconds(30));   // starting a duel loads the engine once, then is quick
+        this.http = RestClient.builder().requestFactory(factory).baseUrl(configured ? url : "http://unset")
+                .defaultHeader("Authorization", "Bearer " + secret).build();
+    }
+
+    public boolean configured() {
+        return configured;
+    }
+
+    /** Starts a duel; 400 (with the duel service's reason) if the spec can't be played. */
+    public UUID start(DuelSpec spec) {
+        return call(() -> http.post().uri("/internal/duels").contentType(MediaType.APPLICATION_JSON).body(spec)
+                .retrieve().onStatus(HttpStatus.BAD_REQUEST::equals, (req, res) -> {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, new String(res.getBody().readAllBytes()));
+                }).body(Created.class)).id();
+    }
+
+    public Token token(UUID duel, int player) {
+        return call(() -> http.post().uri("/internal/duels/{id}/tokens", duel).contentType(MediaType.APPLICATION_JSON)
+                .body(new TokenRequest(player)).retrieve().body(Token.class));
+    }
+
+    public Summary get(UUID duel) {
+        return call(() -> http.get().uri("/internal/duels/{id}", duel).retrieve().body(Summary.class));
+    }
+
+    private <T> T call(java.util.function.Supplier<T> request) {
+        if (!configured) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
+        try {
+            return request.get();
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The duel service didn't answer", e);
+        }
+    }
+}

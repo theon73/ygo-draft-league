@@ -1,0 +1,29 @@
+# Production (YGO-111). The Docker image turns this profile on. Everything secret or per-environment comes from
+# environment variables.
+#
+# Required (startup fails with "Could not resolve placeholder" if one is missing, rather than running half-configured):
+#   DB_URL, DB_USER, DB_PASSWORD   the league's database (the same as the league app's); tables go in schema duel
+#   DUEL_SERVICE_SECRET            shared with the league app (its DUEL_SERVICE_SECRET): a long random string
+#   DUEL_ALLOWED_ORIGINS           the site, e.g. https://ygodraftduel.com: browsers elsewhere can't open a socket
+# Optional:
+#   PORT                           8090 unless set; the league app's DUEL_SERVICE_URL must use the same port
+#   DUEL_IDLE                      how long a duel no one is connected to stays in memory (default 10m)
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  lifecycle:
+    # A deploy stops the old container. Duels resume by replay in the new one, so there's little to wait for.
+    timeout-per-shutdown-phase: 10s
+
+server:
+  shutdown: graceful
+
+app:
+  secret: ${DUEL_SERVICE_SECRET}
+  engine:
+    preload: true   # load the engine while starting, not during the first player's request
+  sessions:
+    allowed-origins: ${DUEL_ALLOWED_ORIGINS}
