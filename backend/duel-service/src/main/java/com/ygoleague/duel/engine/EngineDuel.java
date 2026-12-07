@@ -47,8 +47,8 @@ public final class EngineDuel implements AutoCloseable {
                 Message m = MessageParser.parse(raw.type(), raw.body());
                 out.add(m);
                 if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other)) {
-                    recent[0].add(m);
-                    recent[1].add(m);
+                    recent[0].add(Sight.of(m, 0));   // each seat's own copy: no codes it can't see
+                    recent[1].add(Sight.of(m, 1));
                 }
                 switch (m) {
                     case Win w -> result = w;

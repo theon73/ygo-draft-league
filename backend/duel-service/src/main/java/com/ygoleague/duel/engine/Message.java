@@ -7,8 +7,8 @@ import java.util.List;
  * second ({@link EngineDuel#seatOf} maps them to the spec's players). Locations, positions, phases and descriptions
  * are the core's own numbers ({@code ocgapi_constants.h}).
  * <p>
- * Every prompt (what a player must answer) is parsed in full, plus the few events the host and the bots need;
- * everything else arrives as {@link Other} with its raw body, until the duel screen (YGO-111) needs it.
+ * Every prompt (what a player must answer) is parsed in full, plus the events the host, the bots and the duel screen's
+ * log and animations (YGO-115) need; everything else arrives as {@link Other} with its raw body.
  */
 public sealed interface Message {
 
@@ -16,8 +16,10 @@ public sealed interface Message {
             MSG_SELECT_YESNO = 13, MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16,
             MSG_SELECT_PLACE = 18, MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21,
             MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
-            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_SUMMONING = 60,
-            MSG_SPSUMMONING = 62, MSG_FLIPSUMMONING = 64, MSG_CHAINING = 70, MSG_ATTACK = 110, MSG_ROCK_PAPER_SCISSORS = 132,
+            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_MOVE = 50, MSG_POS_CHANGE = 53,
+            MSG_SUMMONING = 60, MSG_SPSUMMONING = 62, MSG_FLIPSUMMONING = 64, MSG_CHAINING = 70, MSG_CHAIN_SOLVING = 72,
+            MSG_CHAIN_SOLVED = 73, MSG_CHAIN_END = 74, MSG_CHAIN_NEGATED = 75, MSG_CHAIN_DISABLED = 76, MSG_DRAW = 90,
+            MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
 
     /** The core's message type ({@code MSG_*}). */
@@ -61,6 +63,44 @@ public sealed interface Message {
     /** An attack is declared; {@code target} is {@code null} for a direct attack. Neither has a code. */
     record Attack(CardRef attacker, CardRef target) implements Message {
         public int type() { return MSG_ATTACK; }
+    }
+
+    /**
+     * A card moved: drawn by effect, summoned, Set, sent to the Graveyard, banished, returned, or moved between zones.
+     * Both places carry the card's code (0 where the seat can't see it: {@link Sight}). {@code reason} is the core's
+     * {@code REASON_*} bits, e.g. {@link #REASON_BATTLE} with {@link #REASON_DESTROY} for a monster destroyed by battle.
+     */
+    record Move(CardRef from, CardRef to, long reason) implements Message {
+        public int type() { return MSG_MOVE; }
+    }
+
+    long REASON_DESTROY = 0x1, REASON_BATTLE = 0x20, REASON_SPSUMMON = 0x800;
+
+    /** A card on the field changed position (flipped, or between Attack and Defense): {@code card.position()} is the new one. */
+    record PosChange(CardRef card, int previousPosition) implements Message {
+        public int type() { return MSG_POS_CHANGE; }
+    }
+
+    /** {@code player} drew {@code cards} (in their hand, without sequences; a code is 0 where the seat can't see it). */
+    record Draw(int player, List<CardRef> cards) implements Message {
+        public int type() { return MSG_DRAW; }
+    }
+
+    /** {@code player}'s Life Points went down by damage ({@link #MSG_DAMAGE}) or a cost ({@link #MSG_PAY_LPCOST}), or up ({@link #MSG_RECOVER}). */
+    record LifePoints(int type, int player, int amount) implements Message {
+        /** The change, signed: negative for damage and costs. */
+        public int change() { return type == MSG_RECOVER ? amount : -amount; }
+    }
+
+    /**
+     * A chain link: starts to resolve ({@link #MSG_CHAIN_SOLVING}), has resolved ({@link #MSG_CHAIN_SOLVED}), had its
+     * activation negated ({@link #MSG_CHAIN_NEGATED}) or its effect negated ({@link #MSG_CHAIN_DISABLED}).
+     */
+    record ChainLink(int type, int link) implements Message {}
+
+    /** The chain has fully resolved. */
+    record ChainEnd() implements Message {
+        public int type() { return MSG_CHAIN_END; }
     }
 
     /** Any message not parsed yet: its type and its body as the core sent it (little-endian). */

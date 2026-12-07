@@ -1,0 +1,247 @@
+import { type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, REASON, isDefense, isFaceDown } from "../../api/duel";
+import { placeKey } from "./Field";
+
+/**
+ * The duel's animations, planned (YGO-115). A state carries what happened since you last answered (`board.recent`);
+ * the events new since the state before become a timeline of cues: a card flying between two places, a flip, an
+ * attack's lunge, an LP change, a chain link's badge. `useBoardAnimations` plays a plan on the board. Planning is pure
+ * (no DOM), so the socket can ask how long a state's animations take before it shows the next one.
+ *
+ * Places on screen are anchors: the `data-anchor` of an element in the board. A zone's anchor is its place key; piles,
+ * hands, decks and LP have their own.
+ */
+export type Anchor = string;
+
+export const anchors = {
+  zone: (controller: number, location: number, sequence: number) => placeKey(controller, location, sequence),
+  pile: (seat: number, pile: "graveyard" | "banished") => `pile:${seat}:${pile}`,
+  hand: (seat: number) => `hand:${seat}`,
+  deck: (seat: number) => `deck:${seat}`,
+  extra: (seat: number) => `extra:${seat}`,
+  lp: (seat: number) => `lp:${seat}`,
+};
+
+/** Where a card is drawn on screen; null for a place the board doesn't show (a token's nowhere, Xyz material). */
+export function anchorOf(c: CardRef): Anchor | null {
+  switch (c.location & 0x7f) {
+    case LOCATION.MZONE: case LOCATION.SZONE: return anchors.zone(c.controller, c.location & 0x7f, c.sequence);
+    case LOCATION.HAND: return anchors.hand(c.controller);
+    case LOCATION.GRAVE: return anchors.pile(c.controller, "graveyard");
+    case LOCATION.REMOVED: return anchors.pile(c.controller, "banished");
+    case LOCATION.DECK: return anchors.deck(c.controller);
+    case LOCATION.EXTRA: return anchors.extra(c.controller);
+    default: return null;
+  }
+}
+
+function onField(c: CardRef): boolean {
+  const loc = c.location & 0x7f;
+  return (c.location & 0x80) === 0 && (loc === LOCATION.MZONE || loc === LOCATION.SZONE);
+}
+
+/** How a flying card looks: its face (code 0 is a back), and turned sideways in Defense Position. */
+export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean }
+
+/** One thing to animate. Times are milliseconds from the state's arrival, already scaled by the speed. */
+export type Cue =
+  /**
+   * A card flies from one place to another. `hold`: it was on the field, so it stays drawn where it was until it
+   * leaves (the board already shows it gone). `shake`: destroyed by battle. `land`: on the field (the card there is
+   * hidden until it lands), into a pile (which bumps), or away (a hand or deck: it fades).
+   */
+  | { kind: "move"; at: number; dur: number; from: Anchor; to: Anchor; look: Look; hold: boolean; shake: number;
+      land: "field" | "pile" | "away"; flash: boolean }
+  /** A card on the field turns over; `before` is how it looked. */
+  | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look }
+  /** A card on the field turns between Attack and Defense Position. */
+  | { kind: "turn"; at: number; dur: number; anchor: Anchor; wasDefense: boolean; defense: boolean }
+  /** An attack: the attacker lunges at its target, a monster or the opponent's LP. */
+  | { kind: "attack"; at: number; dur: number; from: Anchor; to: Anchor }
+  | { kind: "lp"; at: number; dur: number; seat: number; change: number; lp: number }
+  /** A chain link: activated on a card (a badge appears; `anchor` null when the card isn't on the field), resolving, negated, or done. */
+  | { kind: "chain"; at: number; dur: number; link: number; anchor: Anchor | null }
+  | { kind: "link"; at: number; dur: number; link: number; state: "solving" | "negated" | "solved" }
+  | { kind: "chainEnd"; at: number; dur: number };
+
+export interface Plan {
+  cues: Cue[];
+  /** When the last cue ends. */
+  duration: number;
+}
+
+const EMPTY: Plan = { cues: [], duration: 0 };
+
+/** How long each kind of cue takes at 100% speed. */
+const MS = {
+  move: 650, shake: 420, draw: 520, stagger: 160, flip: 600, turn: 500, attack: 800, lp: 900, lpGap: 700,
+  chain: 650, solving: 500, negated: 700, solved: 200,
+  /** A pause after a card lands or turns, so each action reads as its own beat. */
+  beat: 250,
+};
+/** How long the "Your turn" / "Opponent's turn" banner stays (its CSS animation): a new turn's actions wait for it. */
+export const BANNER_MS = 1600;
+/** Your own actions play a little faster: you know what you did. */
+const MINE = 0.75;
+
+/**
+ * The events in `next` that weren't in `prev`. The list grows until you answer, then starts over: the new ones are
+ * what's past the part already seen, or all of it if it started over.
+ */
+export function freshEvents(prev: DuelEvent[] | null, next: DuelEvent[]): DuelEvent[] {
+  if (!prev) return next;
+  const a = prev.map((e) => JSON.stringify(e));
+  const continues = a.length <= next.length && a.every((s, i) => JSON.stringify(next[i]) === s);
+  return continues ? next.slice(a.length) : next;
+}
+
+/**
+ * The animations for going from `prev` (the state on screen) to `next`. `scale` stretches every duration: 2 at 50%
+ * speed, 0.5 at 200%. Nothing animates on the first state (opening the page, or after a reconnect).
+ */
+export function plan(prev: DuelState | null, next: DuelState, scale: number): Plan {
+  if (!prev || prev === next || prev.duel !== next.duel) return EMPTY;
+  const seat = next.board.seat;
+  const events = freshEvents(prev.board.recent, next.board.recent);
+  const cues: Cue[] = [];
+  const lp = [...prev.board.lp];
+  // A new turn's banner covers the board first: everything waits for it.
+  let t = bannerWait(prev, next);
+  let lastMove: { at: number; end: number } | null = null; // a run of moves overlaps (Dark Hole's five cards)
+
+  for (const e of events) {
+    const k = scale * (actor(e) === seat ? MINE : 1);
+    if (e.kind !== "Move" && e.kind !== "Draw") lastMove = null;
+    switch (e.kind) {
+      case "Move": {
+        const a = anchorOf(e.from), b = anchorOf(e.to);
+        if (!a && !b) break;
+        const from: Anchor = a ?? b!, to: Anchor = b ?? a!; // a token appears or vanishes in place
+        if (from === to && !onField(e.to)) break; // shuffled within a hand or deck
+        if (from === to && (e.from.location & 0x7f) === (e.to.location & 0x7f) && e.from.sequence === e.to.sequence) break;
+        const fieldTo = onField(e.to), fieldFrom = onField(e.from);
+        const land = fieldTo ? "field" : (e.to.location & 0x7f) === LOCATION.GRAVE || (e.to.location & 0x7f) === LOCATION.REMOVED ? "pile" : "away";
+        const shown = fieldTo ? e.to : fieldFrom ? e.from : e.to;
+        const look: Look = {
+          code: e.to.code, name: e.to.name,
+          faceDown: !e.to.code || ((fieldTo || fieldFrom) && isFaceDown(shown.position)),
+          defense: (shown.location & 0x7f) === LOCATION.MZONE && isDefense(shown.position),
+        };
+        const battle = (e.reason & REASON.DESTROY) !== 0 && (e.reason & REASON.BATTLE) !== 0;
+        const shake = battle && fieldFrom ? MS.shake * k : 0;
+        const dur = MS.move * k;
+        const at: number = lastMove ? Math.min(t, lastMove.at + MS.stagger * k) : t;
+        cues.push({
+          kind: "move", at, dur, from, to, look, hold: fieldFrom, shake, land,
+          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0,
+        });
+        lastMove = { at, end: at + shake + dur };
+        t = Math.max(t, at + shake + dur + (fieldTo ? MS.beat * k : 0));
+        break;
+      }
+      case "Draw": {
+        e.cards.forEach((c, i) => {
+          const at = t + i * MS.stagger * k;
+          cues.push({
+            kind: "move", at, dur: MS.draw * k, from: anchors.deck(e.player), to: anchors.hand(e.player),
+            look: { code: c.code, name: c.name, faceDown: !c.code, defense: false }, hold: false, shake: 0, land: "away", flash: false,
+          });
+        });
+        t += (MS.draw + Math.max(0, e.cards.length - 1) * MS.stagger) * k;
+        break;
+      }
+      case "PosChange": {
+        const anchor = anchorOf(e.card);
+        if (!anchor || !onField(e.card)) break;
+        const wasDown = isFaceDown(e.previousPosition), down = isFaceDown(e.card.position);
+        const wasDefense = isDefense(e.previousPosition), defense = isDefense(e.card.position);
+        const monster = (e.card.location & 0x7f) === LOCATION.MZONE;
+        if (wasDown !== down) {
+          const dur = MS.flip * k;
+          cues.push({ kind: "flip", at: t, dur, anchor,
+            before: { code: e.card.code, name: e.card.name, faceDown: wasDown, defense: monster && wasDefense } });
+          t += dur + MS.beat * k;
+        } else if (monster && wasDefense !== defense) {
+          const dur = MS.turn * k;
+          cues.push({ kind: "turn", at: t, dur, anchor, wasDefense, defense });
+          t += dur + MS.beat * k;
+        }
+        break;
+      }
+      case "Attack": {
+        const from = anchorOf(e.attacker);
+        if (!from) break;
+        const to = e.target ? anchorOf(e.target) : anchors.lp(1 - e.attacker.controller);
+        if (!to) break;
+        const dur = MS.attack * k;
+        cues.push({ kind: "attack", at: t, dur, from, to });
+        t += dur + MS.beat * k;
+        break;
+      }
+      case "LifePoints": {
+        const change = e.type === MSG.RECOVER ? e.amount : -e.amount;
+        lp[e.player] += change;
+        cues.push({ kind: "lp", at: t, dur: MS.lp * k, seat: e.player, change, lp: lp[e.player] });
+        t += MS.lpGap * k;
+        break;
+      }
+      case "Chaining": {
+        const anchor = onField(e.card) ? anchorOf(e.card) : null;
+        const dur = MS.chain * k;
+        cues.push({ kind: "chain", at: t, dur, link: e.link, anchor });
+        t += dur;
+        break;
+      }
+      case "ChainLink": {
+        const state = e.type === MSG.CHAIN_SOLVING ? "solving" : e.type === MSG.CHAIN_SOLVED ? "solved" : "negated";
+        const dur = (state === "solving" ? MS.solving : state === "negated" ? MS.negated : MS.solved) * scale;
+        cues.push({ kind: "link", at: t, dur, link: e.link, state });
+        t += dur;
+        break;
+      }
+      case "ChainEnd":
+        cues.push({ kind: "chainEnd", at: t, dur: 0 });
+        break;
+      default:
+        break;
+    }
+  }
+
+  // LP set outright (a card that sets them, not damage): count to the new value at the end.
+  for (const s of [0, 1]) {
+    const target = next.board.lp[s];
+    if (target !== lp[s]) {
+      cues.push({ kind: "lp", at: t, dur: MS.lp * scale, seat: s, change: target - lp[s], lp: target });
+      t += MS.lpGap * scale;
+    }
+  }
+  const duration = cues.reduce((m, c) => Math.max(m, c.at + c.dur + (c.kind === "move" ? c.shake : 0)), t);
+  return { cues, duration };
+}
+
+/** How long a state waits for the turn banner: it shows when the turn changes (not on the first state). */
+export function bannerWait(prev: DuelState | null, next: DuelState): number {
+  return prev && prev.duel === next.duel && prev.board.turn !== next.board.turn ? BANNER_MS : 0;
+}
+
+/** Whose action an event is, to play your own a little faster. */
+function actor(e: DuelEvent): number | null {
+  switch (e.kind) {
+    case "Move": return e.from.controller;
+    case "Draw": return e.player;
+    case "PosChange": return e.card.controller;
+    case "Attack": return e.attacker.controller;
+    case "Chaining": return e.player;
+    case "Summoning": return e.card.controller;
+    default: return null;
+  }
+}
+
+/** The speed slider (a percentage) as a factor on durations: 200% halves them. */
+export function speedScale(speed: number): number {
+  return 100 / Math.max(10, speed);
+}
+
+/** Whether the browser asks for less motion. */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}

@@ -406,12 +406,16 @@ public class DuelSessions {
         /**
          * What a player sees, for "did anything change": the board without the phase, plus how many events (other than
          * phase changes) happened. A phase change alone isn't worth a step: during your Draw and Standby Phase the bot
-         * passes on responding at each, and those would play back as a second of nothing.
+         * passes on responding at each, and those would play back as a second of nothing. The chain's end (YGO-115)
+         * isn't either: it changes nothing on the board by itself.
          */
         private static String signature(JsonNode state) {
             tools.jackson.databind.node.ObjectNode board = (tools.jackson.databind.node.ObjectNode) state.get("board").deepCopy();
             int events = 0;
-            for (JsonNode e : board.get("recent")) if (!"NewPhase".equals(e.path("kind").asString(""))) events++;
+            for (JsonNode e : board.get("recent")) {
+                String kind = e.path("kind").asString("");
+                if (!"NewPhase".equals(kind) && !"ChainEnd".equals(kind)) events++;
+            }
             board.remove("recent");
             board.remove("phase");
             return board + "#" + events + "#" + state.get("status").asString();

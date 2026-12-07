@@ -160,6 +160,44 @@ class EngineDuelTest {
 
     // ---- helpers
 
+    /**
+     * YGO-115: a whole duel's events reach each seat's board, and none names a card the seat couldn't see (the
+     * opponent's draws, searches, hand or Set cards).
+     */
+    @Test
+    void eventsNeverShowTheOpponentsHiddenCards() throws Exception {
+        DuelSpec spec = gauntletSpec();
+        RandomBot[] bots = {new RandomBot(spec.seed(), TestEngine.cards()), new RandomBot(spec.seed() + 1, TestEngine.cards())};
+        Set<String> kinds = new HashSet<>();
+        try (EngineDuel duel = TestEngine.get().start(spec)) {
+            duel.advance();
+            while (!duel.finished() && duel.turn() <= 200) {
+                for (int seat = 0; seat < 2; seat++) {
+                    for (Message e : duel.board(seat).recent()) {
+                        kinds.add(e.getClass().getSimpleName());
+                        for (Message.CardRef c : refs(e)) {
+                            if (c.controller() != seat && !Sight.isPublic(c) && !(e instanceof Message.Move v
+                                    && (v.from().controller() == seat || v.to().controller() == seat || Sight.isPublic(v.from()) || Sight.isPublic(v.to()))))
+                                assertThat(c.code()).as("%s seen by seat %d", e, seat).isZero();
+                        }
+                    }
+                }
+                Prompt p = duel.prompt().orElseThrow();
+                duel.answer(bots[p.player()].answer(p, null));
+            }
+        }
+        assertThat(kinds).contains("Move", "Draw", "LifePoints", "ChainLink", "ChainEnd");
+    }
+
+    private static List<Message.CardRef> refs(Message e) {
+        return switch (e) {
+            case Message.Move v -> List.of(v.from(), v.to());
+            case Message.PosChange p -> List.of(p.card());
+            case Message.Draw d -> d.cards();
+            default -> List.of();
+        };
+    }
+
     record Played(Message.Win result, int prompts, int retries, List<String> fingerprint) {}
 
     /** Plays a duel to the end with a random bot on each seat, seeded from the spec. */

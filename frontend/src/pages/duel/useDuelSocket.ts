@@ -13,13 +13,18 @@ const STEP_MS = 550;
  *
  * Playback: the service sends the opponent's moves as `steps` (your view after each one) before the state that waits
  * for you. They're shown one by one, STEP_MS apart at 100% `speed` (a percentage: 200 is twice as fast), then that
- * state; `skip` jumps to the end. Your prompt only appears
- * once playback is over, so you never answer a board you haven't seen.
+ * state; `skip` jumps to the end. A state whose animations take longer (YGO-115: `holdFor`, given the state on screen
+ * and the next) is held until they're done, your own included: `animating` is true meanwhile. Your prompt only appears
+ * once playback and animations are over, so you never answer a board you haven't seen.
  */
-export function useDuelSocket(duelId: string, speed = 100) {
+export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number) {
   const stepMs = useRef(STEP_MS);
   stepMs.current = STEP_MS * 100 / Math.max(10, speed);
-  const [state, setState] = useState<DuelState | null>(null);
+  const hold = useRef(holdFor);
+  hold.current = holdFor;
+  /** The state on screen, and whether it came from a skip (shown at once, no animations). */
+  const [shown, setShown] = useState<{ state: DuelState | null; instant: boolean }>({ state: null, instant: false });
+  const onScreen = useRef<DuelState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connection, setConnection] = useState<Connection>("connecting");
   const socket = useRef<WebSocket | null>(null);
@@ -27,24 +32,27 @@ export function useDuelSocket(duelId: string, speed = 100) {
   const queue = useRef<DuelState[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [animating, setAnimating] = useState(false);
   const [declarable, setDeclarable] = useState<Declarable | null>(null);
 
-  // Shows the next queued state now, then the one after it a step later, until the queue is empty.
+  // Shows the next queued state now, then the one after it once its step (and its animations) are over.
   const playNext = useCallback(() => {
     const next = queue.current.shift();
     if (!next) {
       timer.current = null;
       setPlaying(false);
+      setAnimating(false);
       return;
     }
-    setState(next);
-    if (queue.current.length) {
-      setPlaying(true);
-      timer.current = setTimeout(playNext, stepMs.current);
-    } else {
-      timer.current = null;
-      setPlaying(false);
-    }
+    const wait = hold.current?.(onScreen.current, next) ?? 0;
+    onScreen.current = next;
+    setShown({ state: next, instant: false });
+    const more = queue.current.length > 0;
+    const delay = more ? Math.max(stepMs.current, wait) : wait;
+    setPlaying(more);
+    setAnimating(wait > 0);
+    timer.current = delay > 0 ? setTimeout(playNext, delay) : null;
+    if (!timer.current) setAnimating(false);
   }, []);
 
   const enqueue = useCallback((states: DuelState[]) => {
@@ -55,10 +63,12 @@ export function useDuelSocket(duelId: string, speed = 100) {
   const skip = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    const last = queue.current[queue.current.length - 1];
+    const last = queue.current[queue.current.length - 1] ?? onScreen.current;
     queue.current = [];
-    if (last) setState(last);
+    onScreen.current = last;
+    if (last) setShown({ state: last, instant: true });
     setPlaying(false);
+    setAnimating(false);
   }, []);
 
   useEffect(() => {
@@ -142,5 +152,5 @@ export function useDuelSocket(duelId: string, speed = 100) {
   /** For "declare a card name": the duel service answers with the allowed cards matching `query` (`declarable`). */
   const searchDeclarable = useCallback((query: string) => send({ type: "declarable", query }), [send]);
 
-  return { state, error, connection, answer, concede, playing, skip, declarable, searchDeclarable, clearError: () => setError(null) };
+  return { state: shown.state, instant: shown.instant, error, connection, answer, concede, playing, animating, skip, declarable, searchDeclarable, clearError: () => setError(null) };
 }

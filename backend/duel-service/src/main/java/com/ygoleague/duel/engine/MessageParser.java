@@ -38,6 +38,26 @@ final class MessageParser {
                 CardRef attacker = place(b), target = place(b);
                 yield new Attack(attacker, target.location() == 0 ? null : target);
             }
+            case MSG_MOVE -> {
+                int code = b.getInt();
+                CardRef from = place(b), to = place(b);
+                long reason = b.remaining() >= 4 ? Integer.toUnsignedLong(b.getInt()) : 0;   // every core path writes one; be safe
+                yield new Move(withCode(from, code), withCode(to, code), reason);
+            }
+            case MSG_POS_CHANGE -> {
+                int code = b.getInt(), controller = u8(b), location = u8(b), sequence = u8(b), previous = u8(b);
+                yield new PosChange(new CardRef(code, controller, location, sequence, u8(b)), previous);
+            }
+            case MSG_DRAW -> {
+                int player = u8(b);
+                int n = b.getInt();
+                List<CardRef> cards = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) cards.add(new CardRef(b.getInt(), player, Board.LOCATION_HAND, 0, b.getInt()));
+                yield new Draw(player, List.copyOf(cards));
+            }
+            case MSG_DAMAGE, MSG_RECOVER, MSG_PAY_LPCOST -> new LifePoints(type, u8(b), b.getInt());
+            case MSG_CHAIN_SOLVING, MSG_CHAIN_SOLVED, MSG_CHAIN_NEGATED, MSG_CHAIN_DISABLED -> new ChainLink(type, u8(b));
+            case MSG_CHAIN_END -> new ChainEnd();
             case MSG_SELECT_BATTLECMD -> new SelectBattleCmd(u8(b), list(b, MessageParser::activatableShort),
                     list(b, x -> new Attacker(new CardRef(x.getInt(), u8(x), u8(x), u8(x), 0), u8(x) != 0)),
                     u8(b) != 0, u8(b) != 0);
@@ -96,6 +116,10 @@ final class MessageParser {
     /** {@code loc_info} without a code: controller, location, sequence (32), position (32). All zero is no card. */
     private static CardRef place(ByteBuffer b) {
         return new CardRef(0, u8(b), u8(b), b.getInt(), b.getInt());
+    }
+
+    private static CardRef withCode(CardRef c, int code) {
+        return new CardRef(code, c.controller(), c.location(), c.sequence(), c.position());
     }
 
     private static CardRef cardSeq32(ByteBuffer b) {

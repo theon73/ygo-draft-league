@@ -85,7 +85,14 @@ export type DuelEvent =
   | { kind: "Summoning"; type: number; card: CardRef }
   | { kind: "Chaining"; card: CardRef; player: number; description: number; descriptionText?: string; link: number }
   | { kind: "Attack"; attacker: CardRef; target: CardRef | null }
-  | { kind: "Win"; player: number; reason: number };
+  | { kind: "Win"; player: number; reason: number }
+  // YGO-115, for the animations. Codes are 0 where you can't see the card (the opponent's draws, searches and Sets).
+  | { kind: "Move"; from: CardRef; to: CardRef; reason: number }
+  | { kind: "PosChange"; card: CardRef; previousPosition: number }
+  | { kind: "Draw"; player: number; cards: CardRef[] }
+  | { kind: "LifePoints"; type: number; player: number; amount: number } // type 91 damage, 92 recover, 100 a cost
+  | { kind: "ChainLink"; type: number; link: number } // type 72 resolving, 73 resolved, 75 negated, 76 effect negated
+  | { kind: "ChainEnd" };
 
 export interface Board {
   seat: number;
@@ -166,6 +173,9 @@ export type Answer = Record<string, unknown>;
 export const LOCATION = { DECK: 0x01, HAND: 0x02, MZONE: 0x04, SZONE: 0x08, GRAVE: 0x10, REMOVED: 0x20, EXTRA: 0x40 } as const;
 export const POS = { FACEUP_ATTACK: 0x1, FACEDOWN_ATTACK: 0x2, FACEUP_DEFENSE: 0x4, FACEDOWN_DEFENSE: 0x8 } as const;
 export const TYPE = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, FUSION: 0x40, RITUAL: 0x80, QUICKPLAY: 0x10000, FIELD: 0x80000 } as const;
+
+export const REASON = { DESTROY: 0x1, BATTLE: 0x20, SPSUMMON: 0x800 } as const;
+export const MSG = { RECOVER: 92, CHAIN_SOLVING: 72, CHAIN_SOLVED: 73, CHAIN_NEGATED: 75, CHAIN_DISABLED: 76 } as const;
 
 export function isFaceDown(position: number): boolean {
   return (position & (POS.FACEDOWN_ATTACK | POS.FACEDOWN_DEFENSE)) !== 0;

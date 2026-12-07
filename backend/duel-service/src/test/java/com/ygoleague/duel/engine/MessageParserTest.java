@@ -44,9 +44,48 @@ class MessageParserTest {
 
     @Test
     void keepsAnyOtherMessageRaw() {
-        Message m = MessageParser.parse(90, ByteBuffer.wrap(new byte[]{0, 2, 0, 0, 0}));   // MSG_DRAW
+        Message m = MessageParser.parse(32, ByteBuffer.wrap(new byte[]{1}));   // MSG_SHUFFLE_DECK
         assertThat(m).isInstanceOf(Other.class);
-        assertThat(((Other) m).body()).containsExactly(0, 2, 0, 0, 0);
-        assertThat(m.type()).isEqualTo(90);
+        assertThat(((Other) m).body()).containsExactly(1);
+        assertThat(m.type()).isEqualTo(32);
+    }
+
+    @Test
+    void parsesAMonsterDestroyedByBattle() {
+        ByteBuffer b = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(89631139);
+        b.put((byte) 1).put((byte) 0x04).putInt(2).putInt(0x1);    // from: player 1, Monster Zone 2, face-up attack
+        b.put((byte) 1).put((byte) 0x10).putInt(0).putInt(0x5);    // to: player 1, Graveyard 0, face-up
+        b.putInt(0x21);                                            // REASON_DESTROY | REASON_BATTLE
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_MOVE, b)).isEqualTo(new Message.Move(
+                new CardRef(89631139, 1, 0x04, 2, 0x1), new CardRef(89631139, 1, 0x10, 0, 0x5), 0x21));
+    }
+
+    @Test
+    void parsesAFlip() {
+        ByteBuffer b = ByteBuffer.wrap(new byte[]{(byte) 0xa3, (byte) 0xa9, 0x57, 0x05, 0, 0x04, 3, 0x8, 0x4});
+        assertThat(MessageParser.parse(Message.MSG_POS_CHANGE, b))
+                .isEqualTo(new Message.PosChange(new CardRef(89631139, 0, 0x04, 3, 0x4), 0x8));
+    }
+
+    @Test
+    void parsesADraw() {
+        ByteBuffer b = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 0).putInt(2).putInt(89631139).putInt(0xa).putInt(46986414).putInt(0x5);
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_DRAW, b)).isEqualTo(new Message.Draw(0, java.util.List.of(
+                new CardRef(89631139, 0, 0x02, 0, 0xa), new CardRef(46986414, 0, 0x02, 0, 0x5))));
+    }
+
+    @Test
+    void parsesLifePointsAndChainLinks() {
+        ByteBuffer damage = ByteBuffer.allocate(5).order(ByteOrder.LITTLE_ENDIAN).put((byte) 1).putInt(1800).flip();
+        Message m = MessageParser.parse(Message.MSG_DAMAGE, damage);
+        assertThat(m).isEqualTo(new Message.LifePoints(Message.MSG_DAMAGE, 1, 1800));
+        assertThat(((Message.LifePoints) m).change()).isEqualTo(-1800);
+        assertThat(MessageParser.parse(Message.MSG_CHAIN_NEGATED, ByteBuffer.wrap(new byte[]{2})))
+                .isEqualTo(new Message.ChainLink(Message.MSG_CHAIN_NEGATED, 2));
+        assertThat(MessageParser.parse(Message.MSG_CHAIN_END, ByteBuffer.wrap(new byte[0]))).isEqualTo(new Message.ChainEnd());
     }
 }
