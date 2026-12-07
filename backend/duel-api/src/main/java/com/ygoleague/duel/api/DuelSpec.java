@@ -1,0 +1,135 @@
+package com.ygoleague.duel.api;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Everything a duel is, as data (docs/duel-sim-plan.md, "DuelSpec"): modes describe a duel with this and never touch the
+ * engine. The spec plus the answers given is the whole duel, so a duel replays from them.
+ * <p>
+ * Stored and sent as JSON. Every field but {@code seed} and {@code players} is optional and gets its default in the
+ * compact constructors, and any field added later must be too, so old specs still replay.
+ *
+ * @param seed        all of the duel's randomness: deck shuffles, the core's own random choices, a coin toss for
+ *                    {@code firstPlayer}. Chosen by the caller, so the caller can replay the duel.
+ * @param rules       defaults for both players
+ * @param players     exactly two; index 0 and 1 are how results and answers name them, whoever goes first
+ * @param firstPlayer 0 or 1: who takes the first turn; {@code null} tosses a coin from the seed
+ */
+public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer) {
+
+    public DuelSpec {
+        Objects.requireNonNull(seed, "seed is required");
+        rules = rules == null ? Rules.DEFAULT : rules;
+        players = players == null ? List.of() : List.copyOf(players);
+        if (players.size() != 2) throw new IllegalArgumentException("a duel needs exactly 2 players, got " + players.size());
+        if (firstPlayer != null && firstPlayer != 0 && firstPlayer != 1)
+            throw new IllegalArgumentException("firstPlayer must be 0, 1 or absent (a coin toss), got " + firstPlayer);
+    }
+
+    /**
+     * @param ruleset      the core's rule preset; MR5 (modern rules) unless a mode says otherwise
+     * @param startingLp   Life Points at the start
+     * @param startingHand cards drawn at the start
+     * @param drawPerTurn  cards drawn in each Draw Phase
+     */
+    public record Rules(Ruleset ruleset, Integer startingLp, Integer startingHand, Integer drawPerTurn) {
+
+        public static final Rules DEFAULT = new Rules(null, null, null, null);
+
+        public Rules {
+            ruleset = ruleset == null ? Ruleset.MR5 : ruleset;
+            startingLp = positive("startingLp", startingLp == null ? 8000 : startingLp);
+            startingHand = notNegative("startingHand", startingHand == null ? 5 : startingHand);
+            drawPerTurn = notNegative("drawPerTurn", drawPerTurn == null ? 1 : drawPerTurn);
+        }
+    }
+
+    /** The engine's rule presets (the core's {@code DUEL_MODE_*}): Master Rules 1 to 5, and the 2005 GOAT format. */
+    public enum Ruleset { MR1, MR2, MR3, MR4, MR5, GOAT }
+
+    /**
+     * One side of the duel. {@code startingLp}, {@code startingHand} and {@code drawPerTurn} override the rules for this
+     * player only: difficulty dials, like a boss with 16000 LP.
+     *
+     * @param controller    who answers this player's prompts
+     * @param bot           the bot profile, for a bot (YGO-109); ignored for a human
+     * @param deck          catalog passcodes, as the league app knows them
+     * @param effects       effects from the effects library attached to this player; none exist yet, so any is refused
+     * @param startingBoard cards on the field (or in the hand, Graveyard, banished) before the duel starts
+     */
+    public record Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
+                         Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard) {
+
+        public Player {
+            controller = controller == null ? Controller.BOT : controller;
+            deck = deck == null ? Deck.EMPTY : deck;
+            if (startingLp != null) positive("startingLp", startingLp);
+            if (startingHand != null) notNegative("startingHand", startingHand);
+            if (drawPerTurn != null) notNegative("drawPerTurn", drawPerTurn);
+            effects = effects == null ? List.of() : List.copyOf(effects);
+            startingBoard = startingBoard == null ? List.of() : List.copyOf(startingBoard);
+        }
+
+        public int startingLp(Rules rules) {
+            return startingLp != null ? startingLp : rules.startingLp();
+        }
+
+        public int startingHand(Rules rules) {
+            return startingHand != null ? startingHand : rules.startingHand();
+        }
+
+        public int drawPerTurn(Rules rules) {
+            return drawPerTurn != null ? drawPerTurn : rules.drawPerTurn();
+        }
+    }
+
+    public enum Controller { HUMAN, BOT }
+
+    /** Catalog passcodes. The Main Deck is shuffled from the seed; the Extra Deck keeps its order. */
+    public record Deck(List<Integer> main, List<Integer> extra) {
+
+        public static final Deck EMPTY = new Deck(null, null);
+
+        public Deck {
+            main = main == null ? List.of() : List.copyOf(main);
+            extra = extra == null ? List.of() : List.copyOf(extra);
+        }
+    }
+
+    /**
+     * A card placed before the duel starts.
+     *
+     * @param card     catalog passcode
+     * @param zone     where it goes
+     * @param sequence the zone's column, 0 to 4 from the owner's left (Monster and Spell & Trap Zones only); absent:
+     *                 the leftmost free one
+     * @param faceDown face-down (Set) instead of face-up
+     * @param defense  a monster in Defense Position instead of Attack Position (face-down monsters always are)
+     */
+    public record BoardCard(Integer card, Zone zone, Integer sequence, Boolean faceDown, Boolean defense) {
+
+        public BoardCard {
+            Objects.requireNonNull(card, "a board card needs a card");
+            Objects.requireNonNull(zone, "a board card needs a zone");
+            if (sequence != null && (zone != Zone.MONSTER && zone != Zone.SPELL_TRAP))
+                throw new IllegalArgumentException("only Monster and Spell & Trap Zones take a sequence, not " + zone);
+            if (sequence != null && (sequence < 0 || sequence > 4))
+                throw new IllegalArgumentException("sequence must be 0 to 4, got " + sequence);
+            faceDown = faceDown != null && faceDown;
+            defense = faceDown || (defense != null && defense);
+        }
+    }
+
+    public enum Zone { HAND, MONSTER, SPELL_TRAP, FIELD, GRAVEYARD, BANISHED }
+
+    private static int positive(String name, int value) {
+        if (value <= 0) throw new IllegalArgumentException(name + " must be positive, got " + value);
+        return value;
+    }
+
+    private static int notNegative(String name, int value) {
+        if (value < 0) throw new IllegalArgumentException(name + " can't be negative, got " + value);
+        return value;
+    }
+}

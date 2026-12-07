@@ -2,9 +2,39 @@
 
 The duel engine's own Spring Boot app (YGO-106), next to the league app in the same Gradle build. Plan and decisions:
 [docs/duel-sim-plan.md](../../docs/duel-sim-plan.md). For now it's the app with a health check (port 8090) plus the
-engine binding from the YGO-105 spike; the engine host comes in YGO-108, sessions and its Railway service in YGO-110.
+engine host (YGO-108); bots come in YGO-109, sessions and its Railway service in YGO-110.
 
 Run it: `./gradlew :duel-service:bootRun` from `backend/`. Its tests run with the rest (`./gradlew test`).
+
+## Starting a duel
+
+A duel is a `DuelSpec` (in `duel-api`): a seed, two players with decks of catalog passcodes, and optional rules,
+per-player overrides (LP, hand, draws) and a starting board. The smallest one in JSON:
+
+```json
+{ "seed": 42, "players": [ { "deck": { "main": [15025844, …] } }, { "deck": { "main": […] } } ] }
+```
+
+```java
+DuelEngine engine = DuelEngine.load(library, babelCdb, cardScripts);   // once
+try (EngineDuel duel = engine.start(spec)) {                         // checks the spec, seats the players
+    duel.advance();                                                  // runs to the first prompt
+    while (!duel.finished()) duel.answer(answerTo(duel.prompt().orElseThrow()));   // Answers encodes one
+}
+```
+
+- **Seats:** the core always starts with its first player, so the spec's players are seated: seat 0 takes the first
+  turn (`firstPlayer`, or a coin toss from the seed). Messages name seats; `seatOf` / `playerAt` map them back.
+- **Messages** (`Message`): every prompt is parsed in full; `Win`, `NewTurn`, `NewPhase` and `Retry` too; the rest
+  arrive as `Other` (type and raw bytes) until the duel screen needs them.
+- **A refused answer** gives a `Retry` and the same prompt waits again.
+- **Replay contract:** the same spec and answers give the same duel, byte for byte, on any machine. How a spec becomes a
+  duel (coin toss, shuffle, the order cards are added in) can't change once duels are saved (YGO-110).
+- **Not yet:** effects from the effects library (a spec with any is refused), and the Master Rule's forbidden card
+  types (an Xyz in an MR1 duel isn't refused; classic pools have none).
+
+Tests: `./gradlew :duel-service:test` (no engine needed) and `./gradlew :duel-service:engineTest` (the tests tagged
+`engine`, which play real duels; builds the core first).
 
 ## The native core
 
@@ -34,6 +64,10 @@ YGOPRODeck numbers differently from BabelCDB: map it in `src/main/resources/engi
 **Bumping a pin** (a newer core, more scripts): change the commit in `fetch-vendor.sh`, then run
 `checkEngineCoverage` and the spike below; a new core API version may need changes in `Ocg.java`.
 
+**Memory:** `./gradlew :duel-service:engineMemory --args="500 6"` opens 500 duels, plays each 6 turns and reports
+the memory per open duel, then opens and closes duels in a loop to check for leaks. Measure on Linux (the README's
+Docker commands below, with `com.ygoleague.duel.engine.Memory`): macOS compresses idle memory, so its numbers wander.
+
 ## The spike runs
 
 From `backend/`: `./gradlew :duel-service:engineSpike --args="200 pools/tcg-2008-03-01.tsv 500"`:
@@ -41,17 +75,20 @@ coverage of the pool, a determinism check, 200 duels between the Gauntlet decks 
 with random decks from the pool. `./gradlew :duel-service:engineDump` prints the raw messages of a duel's first steps,
 for debugging the protocol.
 
-Linux x64, as Railway runs it (from this folder, after `../gradlew :duel-service:spikeClasses`):
+Linux x64, as Railway runs it (from this folder, after `../gradlew :duel-service:spikeClasses :duel-api:classes`):
 
 ```sh
 docker run --rm --platform linux/amd64 -v "$PWD":/svc -e OUT=/svc/build-linux ubuntu:24.04 \
   bash -c 'apt-get update -qq && apt-get install -y -qq g++ && /svc/build-core.sh'
 cp "$(find ~/.gradle/caches -name 'sqlite-jdbc-3.50.3.0.jar' | head -1)" build-linux/
-docker run --rm --platform linux/amd64 -v "$PWD":/svc -w /svc eclipse-temurin:25-jdk \
+docker run --rm --platform linux/amd64 -v "$PWD":/svc -v "$PWD/../duel-api":/api -w /svc eclipse-temurin:25-jdk \
   java --enable-native-access=ALL-UNNAMED -Docg.lib=build-linux/libocgcore.so \
-  -cp build/classes/java/main:build/resources/main:build/classes/java/spike:build-linux/sqlite-jdbc-3.50.3.0.jar \
+  -cp build/classes/java/main:build/resources/main:build/classes/java/spike:/api/build/classes/java/main:build-linux/sqlite-jdbc-3.50.3.0.jar \
   com.ygoleague.duel.engine.Spike 200
 ```
+
+For `Memory`, add `-Xms256m -Xmx256m -XX:+AlwaysPreTouch` (a fixed Java heap, so only the core's memory moves) and
+run `com.ygoleague.duel.engine.Memory 300 6 16`.
 
 ## What's here
 
@@ -59,10 +96,12 @@ docker run --rm --platform linux/amd64 -v "$PWD":/svc -w /svc eclipse-temurin:25
 |---|---|
 | `fetch-vendor.sh` | The pinned commits of the core, CardScripts and BabelCDB |
 | `build-core.sh` | The core and its Lua 5.4 as one shared library, same flags as the core's `meson.build`; no premake |
+| `engine/DuelEngine.java`, `engine/EngineDuel.java` | The host: a spec in, a running duel out |
+| `engine/Message.java`, `engine/MessageParser.java`, `engine/Answers.java` | Parsed messages, and answers encoded for the core |
 | `engine/Ocg.java` | Hand-written FFM binding: 13 functions, 6 structs (no jextract) |
-| `engine/Duel.java` | One duel: options, callbacks for card data and scripts, adding decks, process / messages / respond |
+| `engine/Duel.java` | One duel at the C API's level: options, callbacks for card data and scripts, adding cards, process / messages / respond |
 | `engine/CardDb.java`, `engine/Scripts.java` | The card databases read into memory; script lookup in a CardScripts checkout |
 | `engine/Passcodes.java`, `resources/engine/passcodes.tsv` | Catalog passcode to engine code, for the few cards they differ on |
 | `engine/PoolCoverage.java`, `pools/` | The coverage gate and the pools it checks |
 | `engine/RandomPlayer.java`, `engine/Declarable.java` | Bot level 0: a legal random answer to each of the 21 prompt types |
-| `src/spike/` | The spike's runners (`Spike`, `Dump`), kept out of the app's jar, and its decks: three finished Gauntlet decks from the dev database |
+| `src/spike/` | The spike's runners (`Spike`, `Dump`, `Memory`), kept out of the app's jar, and its decks: three finished Gauntlet decks from the dev database |

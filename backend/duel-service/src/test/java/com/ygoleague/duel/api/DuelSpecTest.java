@@ -1,0 +1,74 @@
+package com.ygoleague.duel.api;
+
+import com.ygoleague.duel.api.DuelSpec.Controller;
+import com.ygoleague.duel.api.DuelSpec.Ruleset;
+import com.ygoleague.duel.api.DuelSpec.Zone;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** DuelSpec as JSON: what's left out gets its default, so specs saved now still read when fields are added. */
+class DuelSpecTest {
+
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    void theSmallestSpecGetsEveryDefault() {
+        DuelSpec spec = json.readValue("""
+                {"seed": 42, "players": [{"deck": {"main": [15025844]}}, {}]}""", DuelSpec.class);
+        assertThat(spec.seed()).isEqualTo(42L);
+        assertThat(spec.firstPlayer()).isNull();
+        assertThat(spec.rules()).isEqualTo(new DuelSpec.Rules(Ruleset.MR5, 8000, 5, 1));
+        DuelSpec.Player p0 = spec.players().get(0), p1 = spec.players().get(1);
+        assertThat(p0.controller()).isEqualTo(Controller.BOT);
+        assertThat(p0.deck().main()).containsExactly(15025844);
+        assertThat(p0.deck().extra()).isEmpty();
+        assertThat(p0.effects()).isEmpty();
+        assertThat(p0.startingBoard()).isEmpty();
+        assertThat(p1.deck()).isEqualTo(DuelSpec.Deck.EMPTY);
+        assertThat(p0.startingLp(spec.rules())).isEqualTo(8000);
+    }
+
+    @Test
+    void aPlayerOverridesTheRulesForThemselvesOnly() {
+        DuelSpec spec = json.readValue("""
+                {"seed": 1, "rules": {"startingLp": 4000, "startingHand": 6},
+                 "players": [{"startingLp": 16000, "drawPerTurn": 2}, {}]}""", DuelSpec.class);
+        DuelSpec.Player boss = spec.players().get(0), other = spec.players().get(1);
+        assertThat(boss.startingLp(spec.rules())).isEqualTo(16000);
+        assertThat(boss.startingHand(spec.rules())).isEqualTo(6);
+        assertThat(boss.drawPerTurn(spec.rules())).isEqualTo(2);
+        assertThat(other.startingLp(spec.rules())).isEqualTo(4000);
+        assertThat(other.drawPerTurn(spec.rules())).isEqualTo(1);
+    }
+
+    @Test
+    void readsAStartingBoard() {
+        DuelSpec spec = json.readValue("""
+                {"seed": 1, "players": [{}, {"startingBoard": [
+                  {"card": 89631139, "zone": "MONSTER", "sequence": 2},
+                  {"card": 44095762, "zone": "SPELL_TRAP", "faceDown": true}]}]}""", DuelSpec.class);
+        List<DuelSpec.BoardCard> board = spec.players().get(1).startingBoard();
+        assertThat(board.get(0)).isEqualTo(new DuelSpec.BoardCard(89631139, Zone.MONSTER, 2, false, false));
+        assertThat(board.get(1).faceDown()).isTrue();
+        assertThat(board.get(1).defense()).isTrue();   // face-down is always defense
+    }
+
+    @Test
+    void refusesWhatCantBeADuel() {
+        assertThatThrownBy(() -> new DuelSpec(null, null, List.of(), null)).hasMessageContaining("seed");
+        assertThatThrownBy(() -> json.readValue("""
+                {"seed": 1, "players": [{}]}""", DuelSpec.class)).hasRootCauseMessage("a duel needs exactly 2 players, got 1");
+        assertThatThrownBy(() -> json.readValue("""
+                {"seed": 1, "players": [{}, {}], "firstPlayer": 2}""", DuelSpec.class))
+                .hasRootCauseMessage("firstPlayer must be 0, 1 or absent (a coin toss), got 2");
+        assertThatThrownBy(() -> new DuelSpec.Rules(null, 0, null, null)).hasMessageContaining("startingLp must be positive");
+        assertThatThrownBy(() -> new DuelSpec.BoardCard(1, Zone.GRAVEYARD, 0, null, null))
+                .hasMessageContaining("only Monster and Spell & Trap Zones take a sequence");
+        assertThatThrownBy(() -> new DuelSpec.BoardCard(1, Zone.MONSTER, 5, null, null)).hasMessageContaining("0 to 4");
+    }
+}

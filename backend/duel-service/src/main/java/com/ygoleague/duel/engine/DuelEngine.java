@@ -1,0 +1,193 @@
+package com.ygoleague.duel.engine;
+
+import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.api.DuelSpec.BoardCard;
+import com.ygoleague.duel.api.DuelSpec.Player;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+import java.util.SplittableRandom;
+import java.util.TreeSet;
+
+/**
+ * The engine host: loads the native core, the card databases and the scripts once, then starts duels from
+ * {@link DuelSpec}s. Everything above it (bots, sessions, the headless runner) goes through this and
+ * {@link EngineDuel}, never the binding, so the binding can change underneath.
+ * <p>
+ * Thread-safe: duels share the read-only card data, and each duel is its own object.
+ * <p>
+ * <b>Replay contract:</b> a spec must give the same duel forever, so how a spec becomes a duel (the coin toss, the
+ * shuffle, the order cards are added in) can't change once duels are saved (YGO-110), except behind a new spec field.
+ */
+public final class DuelEngine {
+
+    private static final int TYPE_MONSTER = 0x1, TYPE_SPELL = 0x2, TYPE_TRAP = 0x4, TYPE_FIELD = 0x80000;
+
+    private final Ocg ocg;
+    private final CardDb db;
+    private final Scripts scripts;
+    private final Passcodes passcodes;
+
+    private DuelEngine(Ocg ocg, CardDb db, Scripts scripts, Passcodes passcodes) {
+        this.ocg = ocg;
+        this.db = db;
+        this.scripts = scripts;
+        this.passcodes = passcodes;
+    }
+
+    /**
+     * @param library     the native core ({@code libocgcore.dylib} or {@code .so}, built by {@code buildEngineCore})
+     * @param babelCdb    the BabelCDB checkout (card databases)
+     * @param cardScripts the CardScripts checkout
+     */
+    public static DuelEngine load(Path library, Path babelCdb, Path cardScripts) {
+        try {
+            return new DuelEngine(new Ocg(library.toAbsolutePath()), new CardDb(CardDb.standard(babelCdb)),
+                    new Scripts(cardScripts), Passcodes.load());
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("could not load the duel engine: " + e.getMessage(), e);
+        }
+    }
+
+    /** The core's API version, e.g. {11, 0}. */
+    public int[] version() {
+        return ocg.version();
+    }
+
+    /**
+     * Creates the duel a spec describes and starts it; {@link EngineDuel#advance()} runs it to the first prompt.
+     *
+     * @throws IllegalArgumentException if the spec can't be played: an unknown card, an Extra Deck monster in the Main
+     *                                  Deck, a full zone, an effect that doesn't exist
+     */
+    public EngineDuel start(DuelSpec spec) {
+        // Seat 0 takes the first turn: the core always starts with its first player, so the spec's players are seated.
+        int first = spec.firstPlayer() != null ? spec.firstPlayer() : new SplittableRandom(spec.seed()).nextInt(2);
+        int[] playerAt = {first, 1 - first};
+        List<Placed> cards = new ArrayList<>();
+        Random shuffle = new Random(spec.seed());   // the host shuffles the Main Decks; the core doesn't
+        for (int seat = 0; seat < 2; seat++) cards.addAll(place(spec.players().get(playerAt[seat]), playerAt[seat], seat, shuffle));
+
+        Player p0 = spec.players().get(playerAt[0]), p1 = spec.players().get(playerAt[1]);
+        Duel duel = new Duel(ocg, db, scripts, spec.seed(), flags(spec.rules().ruleset()), team(p0, spec), team(p1, spec));
+        try {
+            for (Placed c : cards) duel.addCard(c.seat, c.code, c.location, c.sequence, c.position);
+            duel.start();
+            return new EngineDuel(duel, playerAt);
+        } catch (RuntimeException e) {
+            duel.close();
+            throw e;
+        }
+    }
+
+    private record Placed(int seat, int code, int location, int sequence, int position) {}
+
+    /** One player's cards, checked and in the order they're added: Main Deck (shuffled), Extra Deck, starting board. */
+    private List<Placed> place(Player p, int index, int seat, Random shuffle) {
+        String who = "player " + index;
+        if (!p.effects().isEmpty())
+            throw new IllegalArgumentException(who + ": unknown effects " + p.effects() + " (the effects library is empty so far)");
+        List<String> problems = new ArrayList<>();
+        List<Placed> out = new ArrayList<>();
+
+        List<Integer> main = new ArrayList<>();
+        for (int passcode : p.deck().main()) {
+            CardDb.Card c = card(passcode, who + " Main Deck", problems);
+            if (c == null) continue;
+            if (c.isExtra()) problems.add(who + " Main Deck: " + label(c) + " is an Extra Deck monster");
+            main.add(c.code());
+        }
+        Collections.shuffle(main, shuffle);
+        main.forEach(code -> out.add(new Placed(seat, code, Ocg.LOCATION_DECK, 0, Ocg.POS_FACEDOWN_DEFENSE)));
+        for (int passcode : p.deck().extra()) {
+            CardDb.Card c = card(passcode, who + " Extra Deck", problems);
+            if (c == null) continue;
+            if (!c.isExtra()) problems.add(who + " Extra Deck: " + label(c) + " isn't an Extra Deck monster");
+            out.add(new Placed(seat, c.code(), Ocg.LOCATION_EXTRA, 0, Ocg.POS_FACEDOWN_DEFENSE));
+        }
+
+        TreeSet<Integer> monsterZones = new TreeSet<>(List.of(0, 1, 2, 3, 4)), spellZones = new TreeSet<>(List.of(0, 1, 2, 3, 4));
+        boolean fieldTaken = false;
+        for (BoardCard b : p.startingBoard()) {
+            String where = who + " starting board";
+            CardDb.Card c = card(b.card(), where, problems);
+            if (c == null) continue;
+            boolean monster = (c.type() & TYPE_MONSTER) != 0, field = (c.type() & TYPE_FIELD) != 0;
+            switch (b.zone()) {
+                case MONSTER -> {
+                    if (!monster) problems.add(where + ": " + label(c) + " isn't a monster");
+                    Integer seq = zone(monsterZones, b.sequence(), where + ": Monster Zone", problems);
+                    int pos = b.faceDown() ? Ocg.POS_FACEDOWN_DEFENSE : b.defense() ? Ocg.POS_FACEUP_DEFENSE : Ocg.POS_FACEUP_ATTACK;
+                    if (seq != null) out.add(new Placed(seat, c.code(), Ocg.LOCATION_MZONE, seq, pos));
+                }
+                case SPELL_TRAP -> {
+                    if ((c.type() & (TYPE_SPELL | TYPE_TRAP)) == 0 || field)
+                        problems.add(where + ": " + label(c) + " doesn't go in a Spell & Trap Zone");
+                    Integer seq = zone(spellZones, b.sequence(), where + ": Spell & Trap Zone", problems);
+                    if (seq != null) out.add(new Placed(seat, c.code(), Ocg.LOCATION_SZONE, seq, faceUpOrDown(b)));
+                }
+                case FIELD -> {
+                    if (!field) problems.add(where + ": " + label(c) + " isn't a Field Spell");
+                    if (fieldTaken) problems.add(where + ": the Field Zone has two cards");
+                    fieldTaken = true;
+                    out.add(new Placed(seat, c.code(), Ocg.LOCATION_SZONE, 5, faceUpOrDown(b)));
+                }
+                case HAND -> {
+                    if (c.isExtra()) problems.add(where + ": " + label(c) + " can't be in the hand");
+                    out.add(new Placed(seat, c.code(), Ocg.LOCATION_HAND, 0, Ocg.POS_FACEDOWN));
+                }
+                case GRAVEYARD -> out.add(new Placed(seat, c.code(), Ocg.LOCATION_GRAVE, 0, Ocg.POS_FACEUP));
+                case BANISHED -> out.add(new Placed(seat, c.code(), Ocg.LOCATION_REMOVED, 0, faceUpOrDown(b)));
+            }
+        }
+        if (!problems.isEmpty()) throw new IllegalArgumentException("the duel can't be played: " + String.join("; ", problems));
+        return out;
+    }
+
+    private CardDb.Card card(int passcode, String where, List<String> problems) {
+        CardDb.Card c = db.get(passcodes.engineCode(passcode));
+        if (c == null) problems.add(where + ": no engine data for passcode " + passcode);
+        return c;
+    }
+
+    private static Integer zone(TreeSet<Integer> free, Integer wanted, String where, List<String> problems) {
+        if (wanted != null) {
+            if (free.remove(wanted)) return wanted;
+            problems.add(where + " " + wanted + " has two cards");
+            return null;
+        }
+        if (free.isEmpty()) {
+            problems.add(where + "s are full");
+            return null;
+        }
+        return free.pollFirst();
+    }
+
+    private static int faceUpOrDown(BoardCard b) {
+        return b.faceDown() ? Ocg.POS_FACEDOWN : Ocg.POS_FACEUP;
+    }
+
+    private static String label(CardDb.Card c) {
+        return (c.name() == null ? "card" : c.name()) + " (" + c.code() + ")";
+    }
+
+    private static Duel.Team team(Player p, DuelSpec spec) {
+        return new Duel.Team(p.startingLp(spec.rules()), p.startingHand(spec.rules()), p.drawPerTurn(spec.rules()));
+    }
+
+    static long flags(DuelSpec.Ruleset ruleset) {
+        return switch (ruleset) {
+            case MR1 -> Ocg.DUEL_MODE_MR1;
+            case MR2 -> Ocg.DUEL_MODE_MR2;
+            case MR3 -> Ocg.DUEL_MODE_MR3;
+            case MR4 -> Ocg.DUEL_MODE_MR4;
+            case MR5 -> Ocg.DUEL_MODE_MR5;
+            case GOAT -> Ocg.DUEL_MODE_GOAT;
+        };
+    }
+}

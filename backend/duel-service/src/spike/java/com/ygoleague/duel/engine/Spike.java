@@ -169,7 +169,7 @@ public final class Spike {
                             reason = Byte.toUnsignedInt(m.body().get(1));
                         }
                         default -> {
-                            if (RandomPlayer.isPrompt(m.type())) prompt = m;
+                            if (MessageParser.isPrompt(m.type())) prompt = m;
                         }
                     }
                 }
@@ -178,7 +178,7 @@ public final class Spike {
                 if (status == Ocg.STATUS_AWAITING) {
                     if (prompt == null) throw new IllegalStateException("awaiting an answer but no prompt");
                     PROMPTS.merge(prompt.type(), 1, Integer::sum);
-                    byte[] answer = bot.answer(prompt);
+                    byte[] answer = bot.answer((Message.Prompt) MessageParser.parse(prompt.type(), prompt.body()));
                     digest.update(answer);
                     duel.respond(answer);
                     answers++;

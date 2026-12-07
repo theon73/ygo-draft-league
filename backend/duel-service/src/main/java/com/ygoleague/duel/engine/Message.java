@@ -1,0 +1,174 @@
+package com.ygoleague.duel.engine;
+
+import java.util.List;
+
+/**
+ * A message from the core, parsed ({@link MessageParser}). Players are <b>seats</b>: 0 takes the first turn, 1 the
+ * second ({@link EngineDuel#seatOf} maps them to the spec's players). Locations, positions, phases and descriptions
+ * are the core's own numbers ({@code ocgapi_constants.h}).
+ * <p>
+ * Every prompt (what a player must answer) is parsed in full, plus the few events the host needs; everything else
+ * arrives as {@link Other} with its raw body, until the duel screen (YGO-111) needs it.
+ */
+public sealed interface Message {
+
+    int MSG_RETRY = 1, MSG_WIN = 5, MSG_SELECT_BATTLECMD = 10, MSG_SELECT_IDLECMD = 11, MSG_SELECT_EFFECTYN = 12,
+            MSG_SELECT_YESNO = 13, MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16,
+            MSG_SELECT_PLACE = 18, MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21,
+            MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
+            MSG_SELECT_UNSELECT_CARD = 26, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_ROCK_PAPER_SCISSORS = 132,
+            MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
+
+    /** The core's message type ({@code MSG_*}). */
+    int type();
+
+    // ---- events
+
+    /** The last answer broke the prompt's rules; the prompt stands and needs another answer. */
+    record Retry() implements Message {
+        public int type() { return MSG_RETRY; }
+    }
+
+    /** The duel is over. {@code player} 2 is a draw. {@code reason} is the core's {@code WIN_REASON_*}, e.g. 1 for LP 0. */
+    record Win(int player, int reason) implements Message {
+        public int type() { return MSG_WIN; }
+
+        public boolean draw() { return player == 2; }
+    }
+
+    record NewTurn(int player) implements Message {
+        public int type() { return MSG_NEW_TURN; }
+    }
+
+    /** {@code phase} is the core's {@code PHASE_*} bit, e.g. 0x4 Main Phase 1, 0x8 Battle Start. */
+    record NewPhase(int phase) implements Message {
+        public int type() { return MSG_NEW_PHASE; }
+    }
+
+    /** Any message not parsed yet: its type and its body as the core sent it (little-endian). */
+    record Other(int type, byte[] body) implements Message {}
+
+    // ---- what the prompts list
+
+    /** A card where it is now. {@code position} is 0 where the core doesn't send one. */
+    record CardRef(int code, int controller, int location, int sequence, int position) {}
+
+    /** An effect that can be activated: the card, which of its effects ({@code description}), and how the client shows it. */
+    record Activatable(CardRef card, long description, int clientMode) {}
+
+    record Attacker(CardRef card, boolean canAttackDirectly) {}
+
+    /** A card in a tribute: {@code releaseParam} is how many tributes it counts as. */
+    record TributeCard(CardRef card, int releaseParam) {}
+
+    /** A card with counters on it. */
+    record CounterCard(CardRef card, int counters) {}
+
+    /** A card in a sum selection: its value is the low 16 bits of {@code param}, a second possible value the high 16. */
+    record SumCard(CardRef card, int param) {}
+
+    // ---- prompts: the duel waits until {@code player} answers
+
+    sealed interface Prompt extends Message {
+        int player();
+    }
+
+    record SelectBattleCmd(int player, List<Activatable> activatable, List<Attacker> attackers, boolean canMain2,
+                           boolean canEnd) implements Prompt {
+        public int type() { return MSG_SELECT_BATTLECMD; }
+    }
+
+    record SelectIdleCmd(int player, List<CardRef> summonable, List<CardRef> specialSummonable,
+                         List<CardRef> repositionable, List<CardRef> monsterSettable, List<CardRef> spellSettable,
+                         List<Activatable> activatable, boolean canBattle, boolean canEnd, boolean canShuffle)
+            implements Prompt {
+        public int type() { return MSG_SELECT_IDLECMD; }
+    }
+
+    record SelectEffectYesNo(int player, CardRef card, long description) implements Prompt {
+        public int type() { return MSG_SELECT_EFFECTYN; }
+    }
+
+    record SelectYesNo(int player, long description) implements Prompt {
+        public int type() { return MSG_SELECT_YESNO; }
+    }
+
+    record SelectOption(int player, List<Long> options) implements Prompt {
+        public int type() { return MSG_SELECT_OPTION; }
+    }
+
+    record SelectCard(int player, boolean cancelable, int min, int max, List<CardRef> cards) implements Prompt {
+        public int type() { return MSG_SELECT_CARD; }
+    }
+
+    /** Pick cards one at a time; {@code unselect} are the ones already picked, which can be taken back. */
+    record SelectUnselectCard(int player, boolean finishable, boolean cancelable, int min, int max,
+                              List<CardRef> select, List<CardRef> unselect) implements Prompt {
+        public int type() { return MSG_SELECT_UNSELECT_CARD; }
+    }
+
+    record SelectChain(int player, int specialCount, boolean forced, int hintTiming, int opponentHintTiming,
+                       List<Activatable> chains) implements Prompt {
+        public int type() { return MSG_SELECT_CHAIN; }
+    }
+
+    /**
+     * Pick {@code count} zones. {@code blockedZones} has a bit set for each zone that can't be picked: bits 0-6 the
+     * player's Monster Zones (5 and 6 the Extra Monster Zones), 8-15 their Spell & Trap Zones (13 the Field Zone),
+     * plus 16 for the opponent's. {@code disableField}: picking zones to disable (MSG_SELECT_DISFIELD).
+     */
+    record SelectPlace(int player, int count, int blockedZones, boolean disableField) implements Prompt {
+        public int type() { return disableField ? MSG_SELECT_DISFIELD : MSG_SELECT_PLACE; }
+    }
+
+    /** {@code positions}: the allowed positions as {@code POS_*} bits. */
+    record SelectPosition(int player, int code, int positions) implements Prompt {
+        public int type() { return MSG_SELECT_POSITION; }
+    }
+
+    record SelectTribute(int player, boolean cancelable, int min, int max, List<TributeCard> cards) implements Prompt {
+        public int type() { return MSG_SELECT_TRIBUTE; }
+    }
+
+    /** Remove {@code count} counters of {@code counterType} in total from these cards. */
+    record SelectCounter(int player, int counterType, int count, List<CounterCard> cards) implements Prompt {
+        public int type() { return MSG_SELECT_COUNTER; }
+    }
+
+    /**
+     * Pick cards whose values add up to {@code target}: exactly, with {@code min} to {@code max} cards; or, when
+     * {@code atLeast}, reaching it with no card to spare. {@code mustSelect} are in the sum already.
+     */
+    record SelectSum(int player, boolean atLeast, int target, int min, int max, List<SumCard> mustSelect,
+                     List<SumCard> cards) implements Prompt {
+        public int type() { return MSG_SELECT_SUM; }
+    }
+
+    /** Order cards (or, when {@code chain}, simultaneous effects in a chain). */
+    record SortCards(int player, boolean chain, List<CardRef> cards) implements Prompt {
+        public int type() { return chain ? MSG_SORT_CHAIN : MSG_SORT_CARD; }
+    }
+
+    /** Declare {@code count} Monster Types from {@code available} ({@code RACE_*} bits). */
+    record AnnounceRace(int player, int count, long available) implements Prompt {
+        public int type() { return MSG_ANNOUNCE_RACE; }
+    }
+
+    /** Declare {@code count} Attributes from {@code available} ({@code ATTRIBUTE_*} bits). */
+    record AnnounceAttribute(int player, int count, int available) implements Prompt {
+        public int type() { return MSG_ANNOUNCE_ATTRIB; }
+    }
+
+    /** Declare a card name; the card must pass {@code opcodes}, a stack program over its data ({@link Declarable}). */
+    record AnnounceCard(int player, List<Long> opcodes) implements Prompt {
+        public int type() { return MSG_ANNOUNCE_CARD; }
+    }
+
+    record AnnounceNumber(int player, List<Long> options) implements Prompt {
+        public int type() { return MSG_ANNOUNCE_NUMBER; }
+    }
+
+    record RockPaperScissors(int player) implements Prompt {
+        public int type() { return MSG_ROCK_PAPER_SCISSORS; }
+    }
+}
