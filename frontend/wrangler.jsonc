@@ -18,7 +18,7 @@
     "BACKEND_ORIGIN": "https://ygo-draft-league-production.up.railway.app",
     "CANONICAL_HOST": "ygodraftduel.com",
     // The duel service's public Railway domain (YGO-111, docs/deploy.md section 9). Empty: no duels, /duel-socket answers 503.
-    "DUEL_ORIGIN": ""
+    "DUEL_ORIGIN": "https://duel-service-production.up.railway.app"
   },
   "routes": [
     { "pattern": "ygodraftduel.com", "custom_domain": true },
