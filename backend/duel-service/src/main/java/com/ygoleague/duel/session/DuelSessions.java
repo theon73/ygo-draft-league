@@ -97,8 +97,8 @@ public class DuelSessions {
     // ---- the league app's calls (internal API)
 
     /**
-     * Starts a duel from a spec; bots play until a human must answer. Bot-only duels are refused: the headless runner
-     * plays those, unsaved.
+     * Starts a duel from a spec. If a bot goes first, it plays when a player connects, so they see its moves. Bot-only
+     * duels are refused: the headless runner plays those, unsaved.
      *
      * @throws IllegalArgumentException if the spec can't be played
      */
@@ -106,10 +106,9 @@ public class DuelSessions {
         if (spec.players().stream().noneMatch(p -> p.controller() == DuelSpec.Controller.HUMAN))
             throw new IllegalArgumentException("a saved duel needs a human player; bot-only duels belong to the headless runner");
         UUID id = UUID.randomUUID();
-        List<LiveDuel.Logged> answers = new ArrayList<>();
-        LiveDuel duel = LiveDuel.start(spec, engine.get(), answers);
+        LiveDuel duel = LiveDuel.start(spec, engine.get());   // a bot going first plays when its opponent connects
         try {
-            store.create(id, spec, answers);
+            store.create(id, spec, List.of());
         } catch (RuntimeException e) {
             duel.close();
             throw e;
@@ -147,6 +146,16 @@ public class DuelSessions {
                 return;
             }
             c.send(state(l, c.player()));
+            // Not your move (a bot goes first, or the log stopped before a bot's or a passed prompt): play on now,
+            // with someone watching. runBots stops at once if it's another human's move.
+            if (l.status == Status.ACTIVE && l.duel.waitingFor().isPresent() && l.duel.promptFor(c.player()).isEmpty()) {
+                Steps steps = new Steps(l);
+                List<LiveDuel.Logged> logged = l.duel.runBots(steps);
+                if (!save(l, logged)) return;
+                finishIfOver(l);
+                steps.send();
+                broadcast(l);
+            }
         });
     }
 
@@ -184,7 +193,8 @@ public class DuelSessions {
                 c.send(Views.error(json, e.getMessage()));
                 return;
             }
-            List<LiveDuel.Logged> logged = l.duel.answer(c.player(), bytes);
+            Steps steps = new Steps(l);
+            List<LiveDuel.Logged> logged = l.duel.answer(c.player(), bytes, steps);
             if (logged.isEmpty()) {
                 c.send(Views.error(json, "the rules don't allow that answer"));
                 c.send(state(l, c.player()));
@@ -192,7 +202,33 @@ public class DuelSessions {
             }
             if (!save(l, logged)) return;
             finishIfOver(l);
+            steps.send();
             broadcast(l);
+        });
+    }
+
+    /**
+     * For a "declare a card name" prompt: the cards it allows whose name contains {@code query}, at most 20, as
+     * {@code {"type": "declarable", "query", "cards": [{"code", "name"}]}} (catalog numbering).
+     */
+    public void searchDeclarable(UUID id, Connection c, String query) {
+        withLive(id, l -> {
+            Optional<Prompt> prompt = l.duel == null ? Optional.empty() : l.duel.promptFor(c.player());
+            tools.jackson.databind.node.ObjectNode m = json.createObjectNode();
+            m.put("type", "declarable");
+            m.put("query", query);
+            var cards = m.putArray("cards");
+            if (prompt.orElse(null) instanceof com.ygoleague.duel.engine.Message.AnnounceCard a && query != null && query.strip().length() >= 2) {
+                String q = query.strip().toLowerCase(java.util.Locale.ROOT);
+                var e = engine.get();
+                e.declarable(a.opcodes()).stream()
+                        .map(code -> java.util.Map.entry(code, e.name(code).orElse("")))
+                        .filter(x -> x.getValue().toLowerCase(java.util.Locale.ROOT).contains(q))
+                        .sorted(java.util.Map.Entry.comparingByValue())
+                        .limit(20)
+                        .forEach(x -> cards.addObject().put("code", e.catalogCode(x.getKey())).put("name", x.getValue()));
+            }
+            c.send(m);
         });
     }
 
@@ -263,18 +299,8 @@ public class DuelSessions {
             store.voidDuel(id);
             return new Live(id, null, Status.VOID, null, clock.instant());
         }
-        Live l = new Live(id, duel, row.status(), row.result(), clock.instant());
-        if (row.status() == Status.ACTIVE) {
-            List<LiveDuel.Logged> more = duel.runBots();   // the log may stop where a bot was to answer
-            try {
-                store.append(id, more);
-            } catch (RuntimeException e) {
-                duel.close();
-                throw e;
-            }
-            finishIfOver(l);
-        }
-        return l;
+        // If the log stops where a bot was to answer, the bot plays when a player connects (connect).
+        return new Live(id, duel, row.status(), row.result(), clock.instant());
     }
 
     /** Saves answers; on failure drops the duel (it's ahead of its log) and tells its players. */
@@ -307,8 +333,73 @@ public class DuelSessions {
     }
 
     private JsonNode state(Live l, int player) {
-        return Views.state(json, l.id, l.duel, player, l.status.name(), l.result);
+        return Views.state(json, Views.Texts.of(engine.get()), l.id, l.duel, player, l.status.name(), l.result);
     }
+
+    /**
+     * The bots' moves, one view per change (YGO-112): after each answer, each human player's view of the duel, kept when
+     * something they can see changed (a card, LP, the phase, the chain, a new event such as an attack). Sent as one
+     * {@code steps} message before the final state, so the screen plays the opponent's turn back instead of jumping to
+     * its end. At most {@value #MAX_STEPS}, the latest.
+     */
+    private final class Steps implements Runnable {
+        private final Live live;
+        private final Map<Integer, List<JsonNode>> byPlayer = new java.util.HashMap<>();
+        private final Map<Integer, String> last = new java.util.HashMap<>();
+
+        Steps(Live live) {
+            this.live = live;
+            for (int p = 0; p < 2; p++) {
+                if (live.duel.isBot(p)) continue;
+                byPlayer.put(p, new ArrayList<>());
+                last.put(p, signature(state(live, p)));
+            }
+        }
+
+        @Override
+        public void run() {
+            for (int p : byPlayer.keySet()) {
+                tools.jackson.databind.node.ObjectNode s = (tools.jackson.databind.node.ObjectNode) state(live, p);
+                s.putNull("prompt");   // a step is to watch, never to answer (a "respond?" passed for you may be open)
+                s.put("waitingFor", "opponent");
+                String sig = signature(s);
+                if (sig.equals(last.get(p))) continue;
+                last.put(p, sig);
+                List<JsonNode> steps = byPlayer.get(p);
+                steps.add(s);
+                if (steps.size() > MAX_STEPS) steps.removeFirst();
+            }
+        }
+
+        /** Sends each connection its player's steps, without the last if it's the same as the final state. */
+        void send() {
+            for (Connection c : live.connections) {
+                List<JsonNode> steps = new ArrayList<>(byPlayer.getOrDefault(c.player(), List.of()));
+                if (!steps.isEmpty() && signature(steps.getLast()).equals(signature(state(live, c.player())))) steps.removeLast();
+                if (steps.isEmpty()) continue;
+                tools.jackson.databind.node.ObjectNode m = json.createObjectNode();
+                m.put("type", "steps");
+                m.putArray("steps").addAll(steps);
+                c.send(m);
+            }
+        }
+
+        /**
+         * What a player sees, for "did anything change": the board without the phase, plus how many events (other than
+         * phase changes) happened. A phase change alone isn't worth a step: during your Draw and Standby Phase the bot
+         * passes on responding at each, and those would play back as a second of nothing.
+         */
+        private static String signature(JsonNode state) {
+            tools.jackson.databind.node.ObjectNode board = (tools.jackson.databind.node.ObjectNode) state.get("board").deepCopy();
+            int events = 0;
+            for (JsonNode e : board.get("recent")) if (!"NewPhase".equals(e.path("kind").asString(""))) events++;
+            board.remove("recent");
+            board.remove("phase");
+            return board + "#" + events + "#" + state.get("status").asString();
+        }
+    }
+
+    private static final int MAX_STEPS = 80;
 
     private void drop(Live l) {
         if (l.closed) return;

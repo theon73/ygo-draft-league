@@ -21,7 +21,7 @@ final class CardDb {
 
     /** One row of {@code datas}, decoded the way EDOPro's client does it. */
     record Card(int code, int alias, int[] setcodes, int type, int level, int attribute, long race, int attack,
-                int defense, int lscale, int rscale, int linkMarker, String name) {
+                int defense, int lscale, int rscale, int linkMarker, String name, String[] strings) {
         boolean isExtra() {
             return (type & TYPE_MONSTER) != 0 && (type & EXTRA_TYPES) != 0;
         }
@@ -43,7 +43,9 @@ final class CardDb {
             try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + file.toAbsolutePath());
                  Statement s = c.createStatement();
                  ResultSet rs = s.executeQuery("""
-                         select d.id, d.alias, d.setcode, d.type, d.atk, d.def, d.level, d.race, d.attribute, t.name
+                         select d.id, d.alias, d.setcode, d.type, d.atk, d.def, d.level, d.race, d.attribute, t.name,
+                                t.str1, t.str2, t.str3, t.str4, t.str5, t.str6, t.str7, t.str8, t.str9, t.str10, t.str11,
+                                t.str12, t.str13, t.str14, t.str15, t.str16
                          from datas d left join texts t on t.id = d.id""")) {
                 while (rs.next()) {
                     int type = rs.getInt(4);
@@ -57,9 +59,16 @@ final class CardDb {
                     long level = rs.getLong(7);
                     boolean link = (type & TYPE_LINK) != 0;
                     int def = rs.getInt(6);
+                    String[] strings = null;   // the card's effect descriptions (str1..str16), when it has any
+                    for (int i = 0; i < 16; i++) {
+                        String str = rs.getString(11 + i);
+                        if (str == null || str.isBlank()) continue;
+                        if (strings == null) strings = new String[16];
+                        strings[i] = str;
+                    }
                     cards.putIfAbsent(rs.getInt(1), new Card(rs.getInt(1), rs.getInt(2), java.util.Arrays.copyOf(setcodes, n), type,
                             (int) (level & 0xff), rs.getInt(9), rs.getLong(8), rs.getInt(5), link ? 0 : def,
-                            (int) ((level >> 24) & 0xff), (int) ((level >> 16) & 0xff), link ? def : 0, rs.getString(10)));
+                            (int) ((level >> 24) & 0xff), (int) ((level >> 16) & 0xff), link ? def : 0, rs.getString(10), strings));
                 }
             }
         }
@@ -71,6 +80,17 @@ final class CardDb {
 
     java.util.Collection<Card> all() {
         return cards.values();
+    }
+
+    /**
+     * An effect description's text: scripts number them {@code code << 20 | index} ({@code aux.Stringid}), the card's
+     * {@code str1..str16}. Null for the core's own system strings (code 0) and anything unknown.
+     */
+    String describe(long description) {
+        int code = (int) (description >>> 20), index = (int) (description & 0xfffff);
+        if (code == 0 || index >= 16) return null;
+        Card c = cards.get(code);
+        return c == null || c.strings() == null ? null : c.strings()[index];
     }
 
     String name(int code) {

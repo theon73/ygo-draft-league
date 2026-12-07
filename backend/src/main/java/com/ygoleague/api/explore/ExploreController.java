@@ -120,6 +120,15 @@ public class ExploreController {
         return new CardPage(total, page, PAGE_SIZE, items);
     }
 
+    /** A card by any of its passcodes (YGO-112: the duel screen knows cards by passcode). */
+    @GetMapping("/cards/by-passcode/{passcode}")
+    public CardDetail cardByPasscode(@PathVariable long passcode) {
+        Long id = jdbc.sql("select id from card where :p = any (passcodes) order by id limit 1").param("p", passcode)
+                .query(Long.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such card"));
+        return card(id);
+    }
+
     @GetMapping("/cards/{id}")
     public CardDetail card(@PathVariable long id) {
         List<PrintRow> prints = jdbc.sql("""

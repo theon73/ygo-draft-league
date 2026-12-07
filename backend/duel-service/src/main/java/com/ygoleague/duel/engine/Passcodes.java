@@ -14,10 +14,11 @@ import java.util.Map;
  */
 final class Passcodes {
 
-    private final Map<Integer, Integer> engineByCatalog;
+    private final Map<Integer, Integer> engineByCatalog, catalogByEngine = new HashMap<>();
 
     private Passcodes(Map<Integer, Integer> engineByCatalog) {
         this.engineByCatalog = engineByCatalog;
+        engineByCatalog.forEach((catalog, engine) -> catalogByEngine.put(engine, catalog));
     }
 
     static Passcodes load() {
@@ -39,5 +40,10 @@ final class Passcodes {
 
     int engineCode(int catalogPasscode) {
         return engineByCatalog.getOrDefault(catalogPasscode, catalogPasscode);
+    }
+
+    /** The other way: what the league app calls a card the engine names. */
+    int catalogCode(int engineCode) {
+        return catalogByEngine.getOrDefault(engineCode, engineCode);
     }
 }

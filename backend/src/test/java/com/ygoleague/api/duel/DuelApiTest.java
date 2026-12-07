@@ -86,10 +86,17 @@ class DuelApiTest {
     }
 
     @Test
+    void duelsAreForSiteAdminsWhileTheyreBuilt() throws Exception {
+        send(get("/api/duels"), other, false, null).andExpect(status().isForbidden());
+        send(get("/api/duels/practice/decks"), other, false, null).andExpect(status().isForbidden());
+        send(post("/api/duels/practice"), other, false, "{\"deck\": \"x\"}").andExpect(status().isForbidden());
+    }
+
+    @Test
     void someoneElsesDuelIsNotFound() throws Exception {
         send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
-        send(post("/api/duels/" + duel + "/connection"), other, false, null).andExpect(status().isNotFound());
-        send(get("/api/duels/" + duel), other, false, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + duel + "/connection"), other, true, null).andExpect(status().isNotFound());
+        send(get("/api/duels/" + duel), other, true, null).andExpect(status().isNotFound());
         send(get("/api/duels/" + UUID.randomUUID()), admin, true, null).andExpect(status().isNotFound());
     }
 

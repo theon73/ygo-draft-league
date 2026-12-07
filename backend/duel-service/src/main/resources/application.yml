@@ -1,6 +1,10 @@
 spring:
   application:
     name: duel-service
+  # Local settings (DUEL_SERVICE_SECRET, ...) from backend/.env, the league app's gitignored file, so one line there
+  # configures both apps (bootRun runs in backend/duel-service). Tests point app.env-file at a missing file.
+  config:
+    import: optional:file:${app.env-file:../.env}[.properties]
   # The league's database (same as the league app's), in a schema of its own: duel.
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ygoleague}

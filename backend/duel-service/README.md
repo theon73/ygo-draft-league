@@ -5,7 +5,9 @@ The duel engine's own Spring Boot app (YGO-106), next to the league app in the s
 engine host (YGO-108), the bots with their headless runner (YGO-109), and sessions: players' sockets, the answer log and
 resume by replay (YGO-110). Its Railway service comes in YGO-111.
 
-Run it: `DUEL_SERVICE_SECRET=<anything> ./gradlew :duel-service:bootRun` from `backend/` (port 8090). It uses the
+Run it: `./gradlew :duel-service:bootRun` from `backend/` (port 8090), with `DUEL_SERVICE_SECRET=<anything>` in
+`backend/.env`: both apps read that file, so the league app (restart it after adding the line) and the duel service
+share the secret. It uses the
 league's database (`docker compose up -d`), in its own schema `duel`, and loads the engine at the first duel. Its tests
 run with the rest (`./gradlew test`).
 
@@ -57,9 +59,15 @@ saved (the headless runner plays those).
 **A player's socket:** `ws://localhost:8090/duel-socket?token=...` (origins in `DUEL_ALLOWED_ORIGINS`). The service
 sends a `state` after connecting and after every change: the duel as the player's seat sees it (`board`), their `prompt`
 if one waits for them (cards they can't see have code 0), `waitingFor` (`you` / `opponent`), `seq`, `status` and
-`result`. The player sends `{"type": "answer", "seq": <state's seq>, "answer": {...}}` (shapes per prompt in
+`result`. Every card a player can see carries its `name`, with `code` in the catalog's numbering (what the league app's
+images and card pages use); effect descriptions carry their `descriptionText` and SelectOption its `optionTexts`
+(the card's own strings; the core's system strings aren't loaded yet). The duel screen is `frontend/src/pages/duel/`. The player sends `{"type": "answer", "seq": <state's seq>, "answer": {...}}` (shapes per prompt in
 `AnswerCodec`'s Javadoc, e.g. `{"action": 7}` to end the turn, `{"cards": [0, 2]}`, `{"pass": true}`) or
-`{"type": "concede"}`. A bad answer gets `{"type": "error", "message"}` and the prompt stands. Players in `board` and
+`{"type": "concede"}`. A bad answer gets `{"type": "error", "message"}` and the prompt stands. Before a state that
+follows the opponent's moves, the service sends `{"type": "steps", "steps": [state, ...]}`: your view after each move
+that changed something you can see, for the screen to play back. A "respond?" prompt with nothing you can respond with
+is passed for you (and logged). For "declare a card name", `{"type": "declarable", "query": "pot"}` returns the
+allowed cards matching the text. Players in `board` and
 prompts are seats (0 went first); `seat` says which is yours.
 
 | Variable | Default | What |

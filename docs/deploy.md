@@ -31,7 +31,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | — | Cloudflare SSL/TLS → Always Use HTTPS | Done (2026-12-04) |
 | 7 | Frontend deploys from CI: Cloudflare API token as GitHub secrets (YGO-93) | Done (2026-12-04) |
 | 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Done (2026-12-04; first backup ran) |
-| 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Done except the test duel (2026-12-06): service at `duel-service-production.up.railway.app`, smoke test's duel socket check passes. The test duel waits for the duel screen (YGO-112) |
+| 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Done except the test duel (2026-12-06): service at `duel-service-production.up.railway.app`, smoke test's duel socket check passes. Test duel: once YGO-112 is deployed, play a practice duel from **Duels** (step 7) |
 
 **Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
 
@@ -223,8 +223,10 @@ answer 503.
 6. **First boot** (duel-service → Deployments → View logs): Flyway creating schema `duel` and applying `V1__duels`,
    `Duel engine loaded from /app/native/libocgcore.so`, `Started DuelServiceApplication`. The first build takes a few
    minutes (it compiles the engine); later builds reuse that layer unless the engine pins change.
-7. **Check it:** `scripts/smoke-test.sh` now includes "A duel socket reaches the duel service". Then a real duel, as a
-   site admin on ygodraftduel.com, in the browser console:
+7. **Check it:** `scripts/smoke-test.sh` now includes "A duel socket reaches the duel service". Then a real duel: since
+   YGO-112, **Duels** in the top bar → pick a finished Gauntlet deck → "Duel the bot", play a few moves, redeploy the duel
+   service, and watch the page reconnect to the same state. Without the duel screen, as a site admin in the browser
+   console:
 
    ```js
    const h = {"Content-Type": "application/json",

@@ -2,6 +2,7 @@ package com.ygoleague.api.duel;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.duels.Duels;
+import com.ygoleague.duels.Practice;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,17 +13,43 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * A player's own duels (YGO-111). The duel screen (YGO-112) asks for a connection, then talks to the duel service
- * over the socket it names.
+ * A player's own duels (YGO-111) and practice duels (YGO-112). The duel screen asks for a connection, then talks to
+ * the duel service over the socket it names.
  */
 @RestController
 @RequestMapping("/api/duels")
 public class DuelController {
 
-    private final Duels duels;
+    public record StartPractice(String deck) {}
 
-    public DuelController(Duels duels) {
+    public record Started(UUID id) {}
+
+    private final Duels duels;
+    private final Practice practice;
+
+    public DuelController(Duels duels, Practice practice) {
         this.duels = duels;
+        this.practice = practice;
+    }
+
+    /** Your duels, newest first. */
+    @GetMapping
+    public java.util.List<Duels.View> list(@AuthenticationPrincipal CurrentUser user) {
+        return duels.list(user.userId());
+    }
+
+    /** Your finished Gauntlet decks, to practice with. */
+    @GetMapping("/practice/decks")
+    public java.util.List<Practice.Deck> practiceDecks(@AuthenticationPrincipal CurrentUser user) {
+        return practice.decks(user.userId());
+    }
+
+    /** A practice duel: your deck against the bot playing a random deck of the same pool. */
+    @PostMapping("/practice")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Started startPractice(@org.springframework.web.bind.annotation.RequestBody StartPractice body,
+                                 @AuthenticationPrincipal CurrentUser user) {
+        return new Started(practice.start(user.userId(), body.deck()));
     }
 
     @GetMapping("/{id}")
