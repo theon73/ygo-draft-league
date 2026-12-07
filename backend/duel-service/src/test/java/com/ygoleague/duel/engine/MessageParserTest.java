@@ -44,10 +44,19 @@ class MessageParserTest {
 
     @Test
     void keepsAnyOtherMessageRaw() {
-        Message m = MessageParser.parse(32, ByteBuffer.wrap(new byte[]{1}));   // MSG_SHUFFLE_DECK
+        Message m = MessageParser.parse(56, ByteBuffer.wrap(new byte[]{1, 0, 0, 0}));   // MSG_FIELD_DISABLED
         assertThat(m).isInstanceOf(Other.class);
-        assertThat(((Other) m).body()).containsExactly(1);
-        assertThat(m.type()).isEqualTo(32);
+        assertThat(((Other) m).body()).containsExactly(1, 0, 0, 0);
+        assertThat(m.type()).isEqualTo(56);
+    }
+
+    @Test
+    void parsesCoinsDiceAndAShuffle() {
+        assertThat(MessageParser.parse(Message.MSG_TOSS_COIN, ByteBuffer.wrap(new byte[]{1, 3, 1, 0, 1})))
+                .isEqualTo(new Message.Toss(Message.MSG_TOSS_COIN, 1, java.util.List.of(1, 0, 1)));
+        assertThat(MessageParser.parse(Message.MSG_TOSS_DICE, ByteBuffer.wrap(new byte[]{0, 1, 6})))
+                .isEqualTo(new Message.Toss(Message.MSG_TOSS_DICE, 0, java.util.List.of(6)));
+        assertThat(MessageParser.parse(Message.MSG_SHUFFLE_DECK, ByteBuffer.wrap(new byte[]{1}))).isEqualTo(new Message.ShuffleDeck(1));
     }
 
     @Test

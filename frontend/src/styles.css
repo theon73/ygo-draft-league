@@ -1911,6 +1911,7 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-card .card-image-small, .duel-card .duel-card-back, .duel-pile .card-image-small { width: var(--card-w); }
 .duel-card.defense .duel-card-face, .duel-card.defense .duel-card-back { transform: rotate(90deg); }
 .duel-card-face { display: inline-flex; }
+.duel-stats > span { display: inline-block; }
 .duel-stats { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 0.68rem; font-weight: 600;
   background: rgba(23, 33, 33, 0.88); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
   font-variant-numeric: tabular-nums; }
@@ -1939,11 +1940,17 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-middle-buttons, .duel-elsewhere { display: inline-flex; gap: 0.4rem; flex-wrap: wrap; }
 .duel-middle-buttons { margin-left: auto; }
 .duel-middle .duel-error { margin: 0; flex-basis: 100%; }
-.duel-phases { display: flex; gap: 0.2rem; list-style: none; margin: 0; padding: 0; flex: none; }
+.duel-phases { display: flex; gap: 0.2rem; list-style: none; margin: 0; padding: 0; flex: none; position: relative; }
+/* The current phase's light, sliding between phases (YGO-116); the phase's own background stays clear. */
+.duel-phase-light { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; background: var(--text-2); opacity: 0;
+  pointer-events: none; transition: transform calc(0.4s * var(--fx-scale, 1)) cubic-bezier(.3,.7,.4,1),
+  width calc(0.4s * var(--fx-scale, 1)) ease, background-color 0.3s; }
+.duel-phases.mine .duel-phase-light { background: var(--accent); }
+.duel-board.still .duel-phase-light { transition: none; }
+.duel-phases li:not(.duel-phase-light) { position: relative; z-index: 1; }
 .duel-phases li > * { display: inline-block; min-width: 2.1rem; padding: 0.15rem 0.3rem; text-align: center; font-size: 0.72rem;
   font-weight: 600; border-radius: 4px; color: var(--text-3); border: 1px solid transparent; }
-.duel-phases li.current > * { color: var(--accent-ink); background: var(--text-2); }
-.duel-phases.mine li.current > * { background: var(--accent); }
+.duel-phases li.current > * { color: var(--accent-ink); }
 .duel-phases button { color: var(--accent); border-color: var(--accent-line); background: transparent; line-height: 1.4; }
 .duel-phases button:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-strong); }
 
@@ -1958,6 +1965,34 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-menu .duel-menu-cancel { color: var(--text-2); border-top: 1px solid var(--border-soft); margin-top: 0.2rem; font-size: 0.85rem; }
 
 /* A question over the board: no backdrop, so the cards around it can still be hovered. */
+/* Coins and dice over the board (YGO-116): they spin, land on their results, and the strip fades when the effect goes on. */
+.duel-toss { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 15; display: flex; flex-direction: column;
+  align-items: center; gap: 0.5rem; padding: 0.7rem 1.2rem 0.9rem; background: rgba(23, 33, 33, 0.94); border: 1px solid var(--accent-line);
+  border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); pointer-events: none;
+  animation: duel-toss-strip var(--toss-ms, 2200ms) ease both; }
+.duel-toss-title { font-size: 0.8rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.duel-toss-items { display: flex; gap: 0.6rem; }
+.duel-toss-item { display: flex; align-items: center; justify-content: center; width: 3.6rem; height: 3.6rem; font-weight: 800;
+  font-size: 0.82rem; animation: duel-toss-spin calc(var(--toss-ms, 2200ms) * 0.4) cubic-bezier(.2,.6,.3,1) both; }
+.duel-toss-item.heads, .duel-toss-item.tails { border-radius: 50%; border: 3px solid #b8924a; color: #1b1a14;
+  background: radial-gradient(circle at 35% 30%, #f3dca0, var(--accent) 60%, #a5803f); }
+.duel-toss-item.tails { filter: saturate(0.4) brightness(0.85); }
+.duel-toss-item.die { border-radius: 0.6rem; background: #f1ece0; color: #1b1a14; font-size: 1.6rem; border: 2px solid #c9bfa8; }
+@keyframes duel-toss-spin { 0% { transform: rotateY(0) scale(0.4); opacity: 0; color: transparent; }
+  20% { opacity: 1; } 85% { color: transparent; } 100% { transform: rotateY(1440deg) scale(1); opacity: 1; } }
+@keyframes duel-toss-strip { 0% { opacity: 0; } 6%, 90% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Victory / Defeat when the duel ends, before the result (YGO-116). */
+.duel-end { position: absolute; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 70%); animation: duel-end-bg 2.6s ease both; }
+.duel-end span { font-size: clamp(2.4rem, 8vw, 4.5rem); font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
+  animation: duel-end-word 2.6s cubic-bezier(.2,.7,.3,1) both; }
+.duel-end.win span { color: var(--accent-strong); text-shadow: 0 0 24px rgba(232, 198, 130, 0.7); }
+.duel-end.lose span { color: var(--bad); text-shadow: 0 0 24px rgba(229, 115, 115, 0.5); }
+.duel-end.draw span { color: var(--text); }
+@keyframes duel-end-bg { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duel-end-word { 0% { opacity: 0; transform: scale(1.8); } 14% { opacity: 1; transform: scale(1); } 88% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.06); } }
+
 /* Animations (YGO-115): flying copies of cards over the board, chain link badges, LP changes floating up. */
 .duel-fx { position: absolute; inset: 0; pointer-events: none; z-index: 8; overflow: visible; }
 .duel-ghost { position: absolute; left: 0; top: 0; width: var(--card-w); aspect-ratio: 59 / 86; will-change: transform, opacity;

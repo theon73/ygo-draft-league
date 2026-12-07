@@ -84,14 +84,22 @@ final class CardDb {
 
     /**
      * An effect description's text: scripts number them {@code code << 20 | index} ({@code aux.Stringid}), the card's
-     * {@code str1..str16}. Null for the core's own system strings (code 0) and anything unknown.
+     * {@code str1..str16}; code 0 is one of the core's own system strings, of which only {@link #SYSTEM} are known.
+     * Null for anything unknown.
      */
     String describe(long description) {
         int code = (int) (description >>> 20), index = (int) (description & 0xfffff);
-        if (code == 0 || index >= 16) return null;
+        if (code == 0) return SYSTEM.get(index);
+        if (index >= 16) return null;
         Card c = cards.get(code);
         return c == null || c.strings() == null ? null : c.strings()[index];
     }
+
+    /**
+     * The core's system strings that prompts show (EDOPro's {@code strings.conf}, which isn't vendored): calling a coin
+     * toss (YGO-116). More as they come up.
+     */
+    static final java.util.Map<Integer, String> SYSTEM = java.util.Map.of(60, "Heads", 61, "Tails");
 
     String name(int code) {
         Card c = cards.get(code);
