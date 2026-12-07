@@ -57,6 +57,51 @@ class LiveDuelTest {
     }
 
     @Test
+    void aHumanIsOnlyAskedToRespondWhenItsWorthAsking() {
+        // YGO-114: "respond?" with nothing to respond with, or nothing whose timing fits, is passed on the human's behalf.
+        try (LiveDuel live = LiveDuel.start(humanVsBot(1), TestEngine.get())) {
+            RandomBot human = new RandomBot(3, TestEngine.cards());
+            live.runBots();
+            int asked = 0;
+            for (int i = 0; i < 400 && !live.finished(); i++) {
+                if (prompt(live) instanceof com.ygoleague.duel.engine.Message.SelectChain c) {
+                    assertThat(LiveDuel.notWorthAsking(c)).as("a respond? prompt that reached the human").isFalse();
+                    asked++;
+                }
+                live.answer(0, human.answer(prompt(live), live.board(0)));
+            }
+            assertThat(live.answers()).isGreaterThan(50);
+            System.out.println("respond? prompts that reached the human: " + asked);
+        }
+    }
+
+    @Test
+    void passesGivenForAHumanKeepWhatTheyHaventSeen() throws Exception {
+        // YGO-114: the start of your turn reached you only if no "respond?" was passed for you on the way.
+        DuelSpec spec = humanVsBot(1);
+        List<LiveDuel.Logged> log = new ArrayList<>();
+        try (LiveDuel live = LiveDuel.start(spec, TestEngine.get())) {
+            RandomBot human = new RandomBot(5, TestEngine.cards());
+            log.addAll(live.runBots());
+            int lastTurn = -1, myTurns = 0;
+            for (int i = 0; i < 600 && !live.finished(); i++) {
+                var board = live.board(0);
+                if (board.turn() != lastTurn && board.turnPlayer() == board.seat()) {
+                    assertThat(board.recent()).as("turn %d's first prompt", board.turn())
+                            .anySatisfy(m -> assertThat(m).isEqualTo(new com.ygoleague.duel.engine.Message.NewTurn(board.seat())));
+                    myTurns++;
+                }
+                lastTurn = board.turn();
+                log.addAll(live.answer(0, human.answer(prompt(live), board)));
+            }
+            assertThat(myTurns).isGreaterThan(1);
+            try (LiveDuel replayed = LiveDuel.replay(spec, log, TestEngine.get())) {
+                assertThat(json(replayed.board(0))).isEqualTo(json(live.board(0)));   // "what happened" included
+            }
+        }
+    }
+
+    @Test
     void aDamagedLogIsRefused() throws Exception {
         DuelSpec spec = humanVsBot(0);
         List<LiveDuel.Logged> log = new ArrayList<>();

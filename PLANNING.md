@@ -500,7 +500,7 @@ Casual modes that run on their own, without a league, or inside one without coun
   - **Reuses:** results reporting and confirmation, the weekly calendar (or a fast clock), the card catalog and pools, and transactions for buying. New: starter definitions with objectives, a currency ledger (append-only, like transactions), and a shop.
 
 ### Theo's additions
-- _(add here)_
+- **Gauntlet: deck makeup by Type and Attribute** (a friend's request, 2026-12-07; not scheduled). While drafting, show how many Main Deck monsters the deck holds of each Monster Type and Attribute, e.g. as a histogram beside the deck, so a player can judge how strong their Type and Attribute synergies are and let that steer their next picks. Copies count separately. Open: whether hovering an offered card should preview how it would change the counts.
 
 ---
 

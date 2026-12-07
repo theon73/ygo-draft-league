@@ -1,42 +1,93 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiGet, type CardDetail } from "../../api/client";
-import { type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, phaseName } from "../../api/duel";
+import {
+  type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, type Prompt, isFaceDown,
+  phaseName,
+} from "../../api/duel";
 import CardImage from "../../components/CardImage";
-import Field, { cardKey, type Pile } from "./Field";
-import PromptPanel, { where } from "./PromptPanel";
-import { cardActions, onBoard, pickableZones, zoneAnswer } from "./prompts";
+import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
+import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
+import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptDialog";
+import {
+  type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
+} from "./prompts";
 import { useDuelSocket } from "./useDuelSocket";
 
 /**
- * The duel screen (YGO-112): the field, your prompt, the card you're looking at, and what just happened. Everything
- * comes from the duel service's `state` messages; answering sends the prompt's answer and the next state follows.
+ * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
+ * of its actions where you click it; cards you can pick light up where they are; questions that aren't about a card on
+ * the field open as a dialog over the board. The bar between the two sides says what's asked and holds the phases. The
+ * side panel shows the card you last hovered. Everything comes from the duel service's `state` messages; answering
+ * sends the prompt's answer and the next state follows.
  */
 export default function DuelPage() {
   const { duelId = "" } = useParams();
-  const { state, error, connection, answer, concede, playing, skip, declarable, searchDeclarable, clearError } = useDuelSocket(duelId);
-  const [focusedKey, setFocusedKey] = useState<string | null>(null);
-  const [inspected, setInspected] = useState<CardRef | null>(null);
+  const [speed, setSpeed] = useSpeed();
+  const { state, error, connection, answer: send, concede, playing, skip, declarable, searchDeclarable, clearError } =
+    useDuelSocket(duelId, speed);
+  const [hovered, setHovered] = useState<CardRef | null>(null);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
   const [pile, setPile] = useState<{ seat: number; pile: Pile } | null>(null);
   const [pickedZones, setPickedZones] = useState<string[]>([]);
+  const [picked, setPicked] = useState<number[]>([]);
+  /** A "respond?" prompt is first a question; after "Yes" the cards that can respond flash on the board. */
+  const [chainPicking, setChainPicking] = useState(false);
+  /** You just declared an attack: the card prompt that follows is the attack's target. */
+  const [attacking, setAttacking] = useState(false);
+  const [attacker, setAttacker] = useState<string | null>(null);
   const log = useEventLog(state);
+  const [tab, setTab] = useState<SideTab>("card");
+  /** The newest log line you've seen: the Log tab counts the ones after it. */
+  const [seenId, setSeenId] = useState(-1);
+  const newestId = log[0]?.id ?? -1;
+  useEffect(() => {
+    if (tab === "log") setSeenId(newestId);
+  }, [tab, newestId]);
+  const unseen = log.filter((e) => e.id > seenId).length;
 
-  const prompt = state?.prompt ?? null;
+  const prompt = playing ? null : state?.prompt ?? null;
   const board = state?.board ?? null;
+  /**
+   * "No, not this attack": the attack (its log line) during which "respond?" stays quiet. A free-chain card hinted for
+   * the Damage Step (Mask of Weakness) is otherwise offered at the declaration and again at each Damage Step window.
+   */
+  const [quietAttack, setQuietAttack] = useState<number | null>(null);
+  const lastAttack = log.find((e) => e.attack)?.id ?? null;
+  const inBattle = board !== null && board.phase >= 0x8 && board.phase <= 0x80;
+  const quiet = quietAttack !== null && quietAttack === lastAttack && inBattle && (board?.chain.length ?? 0) === 0;
+  const banner = useTurnBanner(board);
 
-  // A new prompt starts fresh: no card focused, no zones picked.
+  // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
-    setFocusedKey(null);
     setPickedZones([]);
-  }, [state?.seq, prompt?.kind]);
+    setPicked([]);
+    setMenu(null);
+    setChainPicking(prompt?.kind === "SelectChain" && prompt.forced);
+    if (prompt && prompt.kind !== "SelectCard" && prompt.kind !== "SelectYesNo") setAttacking(false);
+  }, [state?.seq, prompt]);
 
-  // Nothing to chain: answer "no" at once, as EDOPro does, instead of asking about every moment of the duel.
+  // Nothing to chain, or nothing whose timing fits now (the core's specialCount): answer "no" at once, as EDOPro does,
+  // instead of asking about every moment of the duel. The duel service passes these too; this covers any that reach us.
+  // And within an attack you said "not this attack" to, until something is chained.
   useEffect(() => {
-    if (prompt?.kind === "SelectChain" && prompt.chains.length === 0 && !prompt.forced) answer({ pass: true });
-  }, [prompt, answer]);
+    if (prompt?.kind === "SelectChain" && !prompt.forced && (prompt.chains.length === 0 || prompt.specialCount === 0 || quiet)) {
+      send({ pass: true });
+    }
+  }, [prompt, send, quiet]);
 
-  const actions = useMemo(() => cardActions(prompt), [prompt]);
-  const actionable = useMemo(() => new Set(actions.filter((a) => onBoard(a.card)).map((a) => cardKey(a.card))), [actions]);
+  const answer = useCallback((a: Answer) => {
+    setMenu(null);
+    setPile(null);
+    send(a);
+  }, [send]);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const actions = useMemo(
+    () => (prompt?.kind === "SelectChain" && !chainPicking ? [] : cardActions(prompt)),
+    [prompt, chainPicking],
+  );
+  const spec = useMemo(() => pickSpec(prompt), [prompt]);
   const zones = useMemo(() => pickableZones(prompt), [prompt]);
 
   if (!state || !board) {
@@ -48,13 +99,64 @@ export default function DuelPage() {
     );
   }
 
-  const focused = focusedKey ? findCard(board, focusedKey) : null;
-  const focusedActions = focused ? actions.filter((a) => cardKey(a.card) === focusedKey) : [];
-  const otherActions = actions.filter((a) => !onBoard(a.card));
+  // Which cards a "choose cards" prompt can be answered from on the board: all of them must be there.
+  const unselect = prompt?.kind === "SelectUnselectCard" ? prompt : null;
+  const pickCards = spec ? spec.cards : unselect ? [...unselect.select, ...unselect.unselect] : [];
+  const pickOnBoard = pickCards.length > 0 && pickCards.every((c) => spotOf(c, board).kind === "board");
 
-  function onCard(card: BoardCard) {
-    setFocusedKey(cardKey(card));
-    if (card.known) setInspected(card);
+  // What's lit up on the board.
+  const marks = new Map<string, Mark>();
+  const actionMark: Mark = prompt?.kind === "SelectChain" ? "chain" : "action";
+  for (const a of actions) {
+    const spot = spotOf(a.card, board);
+    if (spot.kind === "board") marks.set(cardKey(a.card), actionMark);
+    else if (spot.kind === "pile") marks.set(spot.key, actionMark);
+  }
+  if (pickOnBoard && spec) {
+    spec.cards.forEach((c, i) => marks.set(cardKey(c), picked.includes(i) ? "picked" : attacking ? "target" : "select"));
+    if (attacking && attacker) marks.set(attacker, "picked");
+  } else if (pickOnBoard && unselect) {
+    unselect.select.forEach((c) => marks.set(cardKey(c), "select"));
+    unselect.unselect.forEach((c) => marks.set(cardKey(c), "picked"));
+  }
+  const elsewhere = actions.filter((a) => spotOf(a.card, board).kind === "none");
+
+  function openActions(card: CardRef, e: MouseEvent, list: Action[]) {
+    if (!list.length) return;
+    const name = card.code ? card.name ?? "Card" : "Face-down card";
+    setMenu(menuAt(e, name, list.map((a) => ({
+      label: a.label,
+      onSelect: () => {
+        if (a.attack) {
+          setAttacking(true);
+          setAttacker(cardKey(a.card));
+        }
+        answer(a.answer);
+      },
+    }))));
+  }
+
+  function onCard(card: BoardCard, e: MouseEvent) {
+    setHovered(card); // a tap on a phone shows the card too
+    const key = cardKey(card);
+    if (pickOnBoard && spec) {
+      const i = spec.cards.findIndex((c) => cardKey(c) === key);
+      if (i < 0) return;
+      // One card to pick: the click is the answer (an attack's target, a single card), as long as it's a valid one.
+      if (spec.max === 1 && spec.ok([i])) {
+        setAttacking(false);
+        answer({ cards: [i] });
+      } else setPicked((p) => togglePick(p, i, spec.max));
+      return;
+    }
+    if (pickOnBoard && unselect) {
+      const s = unselect.select.findIndex((c) => cardKey(c) === key);
+      const u = unselect.unselect.findIndex((c) => cardKey(c) === key);
+      if (s >= 0) answer({ card: s });
+      else if (u >= 0) answer({ card: unselect.select.length + u });
+      return;
+    }
+    openActions(card, e, actions.filter((a) => cardKey(a.card) === key));
   }
 
   function onZone(key: string) {
@@ -69,15 +171,63 @@ export default function DuelPage() {
   const myTurn = board.turnPlayer === board.seat;
   const finished = state.status !== "ACTIVE";
 
+  // The dialog over the board, if the prompt is answered in one.
+  let dialog: ReactNode = null;
+  if (finished) {
+    dialog = <ResultDialog state={state} />;
+  } else if (prompt?.kind === "SelectChain" && !chainPicking && prompt.chains.length > 0 && prompt.specialCount > 0 && !quiet) {
+    const count = new Set(prompt.chains.map((c) => cardKey(c.card))).size;
+    dialog = (
+      <Dialog title={`${count} card${count === 1 ? " can" : "s can"} be chained`}>
+        <ChainContext board={board} last={log[0]?.text} />
+        <p className="muted">Respond?</p>
+        <div className="duel-buttons">
+          <button type="button" className="primary" onClick={() => setChainPicking(true)}>Yes</button>
+          <button type="button" className="ghost" onClick={() => answer({ pass: true })}>No</button>
+          {inBattle && lastAttack !== null && !prompt.forced && (
+            <button type="button" className="ghost" title="Don't ask again until the next attack, unless something is chained"
+              onClick={() => { setQuietAttack(lastAttack); answer({ pass: true }); }}>
+              No, not this attack
+            </button>
+          )}
+        </div>
+      </Dialog>
+    );
+  } else if (prompt && spec && !pickOnBoard) {
+    dialog = (
+      <Dialog title={promptTitle(prompt, board, attacking)}>
+        <CardPicker spec={spec} picked={picked} setPicked={setPicked} board={board} answer={answer} onHover={setHovered} />
+      </Dialog>
+    );
+  } else if (unselect && !pickOnBoard) {
+    dialog = (
+      <Dialog title={promptTitle(unselect, board)}>
+        <UnselectPicker prompt={unselect} board={board} answer={answer} onHover={setHovered} />
+      </Dialog>
+    );
+  } else if (prompt) {
+    // Called, not rendered, so a prompt answered on the board gives no dialog at all.
+    const body = DialogBody({ prompt, board, answer, onHover: setHovered, declarable, searchDeclarable });
+    if (body) dialog = <Dialog title={promptTitle(prompt, board)}>{body}</Dialog>;
+  }
+
+  const middle = (
+    <MiddleBar board={board} prompt={prompt} answer={answer} playing={playing} finished={finished}
+      error={error} clearError={clearError}>
+      <MiddleText {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
+        hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
+        confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
+        openActions={openActions} />
+    </MiddleBar>
+  );
+
   return (
     <div className="duel-page">
       <div className="duel-topline">
         <Link to="/duels">← Duels</Link>
-        <span className="duel-turn">
-          Turn {board.turn} · {myTurn ? "your turn" : "opponent's turn"} · {phaseName(board.phase)}
-        </span>
+        <span className="duel-turn">Turn {board.turn} · {myTurn ? "your turn" : "opponent's turn"}</span>
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
-        {playing && <button type="button" className="sm ghost duel-skip" onClick={skip}>Skip ▸▸</button>}
+        {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
         {!finished && (
           <button type="button" className="link duel-concede"
             onClick={() => window.confirm("Concede this duel? It counts as a loss.") && concede()}>
@@ -89,34 +239,257 @@ export default function DuelPage() {
       <div className="duel-layout">
         <div className="duel-board">
           <LifeBar label="Opponent" lp={board.lp[1 - board.seat]} active={!myTurn} deck={board.opponent.deckCount} extra={board.opponent.extraCount} />
-          <Field board={board} actionable={actionable} pickableZones={zones} pickedZones={new Set(pickedZones)}
-            focused={focusedKey} onCard={onCard} onZone={onZone} onPile={(seat, p) => setPile({ seat, pile: p })} />
+          <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
+            onHover={setHovered} onZone={onZone} middle={middle}
+            onPile={(seat, p) => setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }))} />
           <LifeBar label="You" lp={board.lp[board.seat]} active={myTurn} deck={board.me.deckCount} extra={board.me.extraCount} />
+          {pile && (
+            <PileDialog board={board} {...pile} actions={actions} actionMark={actionMark} onClose={() => setPile(null)}
+              onHover={setHovered} openActions={openActions} />
+          )}
+          {dialog && !pile && <div className="duel-dialog-layer">{dialog}</div>}
+          {banner && (
+            <div key={banner.key} className={`duel-turn-banner ${banner.mine ? "mine" : ""}`} aria-live="polite">
+              <span>{banner.text}</span>
+            </div>
+          )}
         </div>
 
-        <aside className="duel-side-panel">
-          {finished ? (
-            <ResultPanel state={state} />
-          ) : playing ? (
-            <section className="duel-prompt"><h2>{myTurn ? "Your opponent responds" : "Opponent's move"}</h2><p className="muted">Watching their moves…</p></section>
-          ) : prompt ? (
-            <PromptPanel prompt={prompt} board={board} answer={answer} focused={focused} focusedActions={focusedActions}
-              otherActions={otherActions} pickedZones={pickedZones}
-              confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })} onInspect={setInspected}
-              declarable={declarable} searchDeclarable={searchDeclarable} />
-          ) : (
-            <section className="duel-prompt"><h2>Opponent's move</h2><p className="muted">Waiting for your opponent…</p></section>
-          )}
-          {error && (
-            <p className="bad duel-error" role="alert">{error} <button type="button" className="link" onClick={clearError}>OK</button></p>
-          )}
-          {pile && <PileView board={board} {...pile} onClose={() => setPile(null)} onInspect={setInspected} />}
-          <CardDetailPanel card={inspected} />
-          <EventLog entries={log} />
+        <aside className="duel-sidebar">
+          <nav className="tabs small duel-tabs" aria-label="Side panel" role="tablist">
+            {SIDE_TABS.map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""}
+                onClick={() => setTab(id)}>
+                {label}
+                {id === "log" && unseen > 0 && <span className="tab-count">{unseen}</span>}
+              </button>
+            ))}
+          </nav>
+          {tab === "card" && <CardPreview card={hovered} board={board} />}
+          {tab === "log" && <EventLog entries={log} />}
+          {tab === "settings" && <Settings speed={speed} setSpeed={setSpeed} />}
         </aside>
       </div>
+      {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
     </div>
   );
+}
+
+// ---- the bar between the two sides
+
+const PHASES: { name: string; short: string; is: (p: number) => boolean }[] = [
+  { name: "Draw Phase", short: "DP", is: (p) => p === 0x1 },
+  { name: "Standby Phase", short: "SP", is: (p) => p === 0x2 },
+  { name: "Main Phase 1", short: "M1", is: (p) => p === 0x4 },
+  { name: "Battle Phase", short: "BP", is: (p) => p >= 0x8 && p <= 0x80 },
+  { name: "Main Phase 2", short: "M2", is: (p) => p === 0x100 },
+  { name: "End Phase", short: "EP", is: (p) => p === 0x200 },
+];
+
+/**
+ * The turn's phases, the current one lit. On your turn the ones you can move to are buttons: Battle Phase from Main
+ * Phase 1, Main Phase 2 from the Battle Phase, and End Phase (ending your turn) from either.
+ */
+function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | null; answer: (a: Answer) => void }) {
+  const idle = prompt?.kind === "SelectIdleCmd" ? prompt : null;
+  const battle = prompt?.kind === "SelectBattleCmd" ? prompt : null;
+  const go: Record<string, Answer | null> = {
+    BP: idle?.canBattle ? { action: 6 } : null,
+    M2: battle?.canMain2 ? { action: 2 } : null,
+    EP: idle?.canEnd ? { action: 7 } : battle?.canEnd ? { action: 3 } : null,
+  };
+  const mine = board.turnPlayer === board.seat;
+  return (
+    <ol className={`duel-phases ${mine ? "mine" : "theirs"}`} aria-label="Phases">
+      {PHASES.map((p) => {
+        const current = p.is(board.phase);
+        const to = go[p.short];
+        const label = p.short === "EP" ? "End your turn" : `Go to the ${p.name}`;
+        return (
+          <li key={p.short} className={current ? "current" : ""} aria-current={current ? "step" : undefined}>
+            {to ? (
+              <button type="button" onClick={() => answer(to)} title={label} aria-label={label}>{p.short}</button>
+            ) : (
+              <span title={p.name}>{p.short}</span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function MiddleBar({ board, prompt, answer, playing, finished, error, clearError, children }: {
+  board: Board; prompt: Prompt | null; answer: (a: Answer) => void; playing: boolean; finished: boolean;
+  error: string | null; clearError: () => void; children: ReactNode;
+}) {
+  return (
+    <div className={`duel-middle ${prompt && !playing && !finished ? "asking" : ""}`}>
+      <div className="duel-middle-text">
+        {children}
+        {error && (
+          <p className="bad duel-error" role="alert">{error} <button type="button" className="link" onClick={clearError}>OK</button></p>
+        )}
+      </div>
+      <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />
+    </div>
+  );
+}
+
+function MiddleText(props: {
+  prompt: Prompt | null; board: Board; playing: boolean; finished: boolean; attacking: boolean; chainPicking: boolean;
+  pickOnBoard: boolean; spec: ReturnType<typeof pickSpec>; picked: number[]; pickedZones: string[]; hasDialog: boolean;
+  elsewhere: Action[]; hasActions: boolean; answer: (a: Answer) => void; setChainPicking: (b: boolean) => void; setAttacking: (b: boolean) => void;
+  onHover: (c: CardRef) => void; confirmPicks: () => void; confirmZones: () => void;
+  openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+}) {
+  const { prompt, board, answer } = props;
+  if (props.finished) return <strong>Duel over</strong>;
+  if (props.playing) return <span className="muted">{board.turnPlayer === board.seat ? "Your opponent responds…" : "Your opponent's move…"}</span>;
+  if (!prompt) return <span className="muted">Waiting for your opponent…</span>;
+  if (props.hasDialog) return <span className="muted">{promptTitle(prompt, board, props.attacking)}</span>;
+
+  const others = props.elsewhere.length > 0 && (
+    <span className="duel-elsewhere">
+      {props.elsewhere.map((a, i) => (
+        <button key={i} type="button" className="sm ghost" onMouseEnter={() => props.onHover(a.card)}
+          onClick={(e) => props.openActions(a.card, e, [a])}>
+          {a.card.name ?? "Card"} ({where(a.card, board)})
+        </button>
+      ))}
+    </span>
+  );
+
+  switch (prompt.kind) {
+    case "SelectIdleCmd":
+    case "SelectBattleCmd":
+      return (
+        <>
+          <span>
+            <strong>{promptTitle(prompt, board)}</strong>{" "}
+            <span className="muted">
+              · {props.hasActions ? "click a card with a gold outline"
+                : prompt.kind === "SelectBattleCmd" ? "nothing can attack: move on with the phases" : "nothing to play: move on with the phases"}
+            </span>
+          </span>
+          {others}
+        </>
+      );
+    case "SelectChain": {
+      const link = board.chain.length + 1;
+      return (
+        <>
+          {prompt.forced ? (
+            <span>
+              <strong>Mandatory effects:</strong>{" "}
+              <span className="muted">click the one to make Chain Link {link}. The last one chained resolves first.</span>
+            </span>
+          ) : (
+            <span><strong>Click a flashing card to chain it</strong> <span className="muted">· Chain Link {link}</span></span>
+          )}
+          {others}
+          {!prompt.forced && (
+            <span className="duel-middle-buttons">
+              <button type="button" className="sm ghost" onClick={() => props.setChainPicking(false)}>Back</button>
+              <button type="button" className="sm" onClick={() => answer({ pass: true })}>Don&apos;t respond</button>
+            </span>
+          )}
+        </>
+      );
+    }
+    case "SelectPlace":
+      return (
+        <>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click a highlighted zone</span></span>
+          {prompt.count > 1 && (
+            <span className="duel-middle-buttons">
+              <button type="button" className="sm primary" disabled={props.pickedZones.length !== prompt.count} onClick={props.confirmZones}>
+                Confirm {props.pickedZones.length}/{prompt.count}
+              </button>
+            </span>
+          )}
+        </>
+      );
+    case "SelectUnselectCard":
+      return (
+        <>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click the highlighted cards</span></span>
+          {(prompt.finishable || prompt.cancelable) && (
+            <span className="duel-middle-buttons">
+              <button type="button" className="sm" onClick={() => answer({ finish: true })}>{prompt.finishable ? "Done" : "Cancel"}</button>
+            </span>
+          )}
+        </>
+      );
+    default: {
+      const spec = props.spec;
+      if (!spec || !props.pickOnBoard) return <strong>{promptTitle(prompt, board)}</strong>;
+      const instant = spec.max === 1;
+      return (
+        <>
+          <span>
+            <strong>{promptTitle(prompt, board, props.attacking)}</strong>{" "}
+            <span className="muted">
+              · {spec.status ? spec.status(props.picked) : instant ? "click one" : `${props.picked.length} picked`}
+            </span>
+          </span>
+          <span className="duel-middle-buttons">
+            {spec.cancelable && (
+              <button type="button" className="sm ghost" onClick={() => { props.setAttacking(false); answer({ cancel: true }); }}>Cancel</button>
+            )}
+            {!instant && (
+              <button type="button" className="sm primary" disabled={!spec.ok(props.picked)} onClick={props.confirmPicks}>Confirm</button>
+            )}
+          </span>
+        </>
+      );
+    }
+  }
+}
+
+/**
+ * Why "respond?" is asked: the chain so far, or else the last thing that happened (the log's newest line: the moment
+ * itself may have come in an earlier update) and when.
+ */
+function ChainContext({ board, last }: { board: Board; last?: string }) {
+  if (board.chain.length) {
+    return (
+      <ol className="duel-chain">
+        {board.chain.map((c, i) => (
+          <li key={i}>
+            <span className="muted">Chain Link {i + 1}:</span> {c.player === board.seat ? "you" : "opponent"} ·{" "}
+            <strong>{c.name ?? "a card"}</strong>{c.descriptionText ? ` (${c.descriptionText})` : ""}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  const when = `${board.turnPlayer === board.seat ? "Your" : "Opponent's"} ${phaseName(board.phase)}`;
+  return <p className="duel-context">{last ? `${last}. ` : ""}<span className="muted">{when}.</span></p>;
+}
+
+// ---- around the board
+
+/**
+ * "Your turn" / "Opponent's turn" across the board for a moment when the turn changes (not when the page opens). Its
+ * key restarts the CSS animation if turns change quickly (a skip).
+ */
+function useTurnBanner(board: Board | null): { text: string; mine: boolean; key: number } | null {
+  const [banner, setBanner] = useState<{ text: string; mine: boolean; key: number } | null>(null);
+  const seen = useRef<number | null>(null);
+  const turn = board?.turn ?? null;
+  const mine = board ? board.turnPlayer === board.seat : false;
+  useEffect(() => {
+    if (turn === null) return;
+    const first = seen.current === null;
+    if (seen.current === turn) return;
+    seen.current = turn;
+    if (first) return;
+    setBanner({ text: mine ? "Your turn" : "Opponent's turn", mine, key: turn });
+    const t = setTimeout(() => setBanner(null), 1600);
+    return () => clearTimeout(t);
+  }, [turn, mine]);
+  return banner;
 }
 
 function LifeBar({ label, lp, active, deck, extra }: { label: string; lp: number; active: boolean; deck: number; extra: number }) {
@@ -129,10 +502,15 @@ function LifeBar({ label, lp, active, deck, extra }: { label: string; lp: number
   );
 }
 
-function ResultPanel({ state }: { state: DuelState }) {
+function ResultDialog({ state }: { state: DuelState }) {
   const r = state.result;
   if (state.status === "VOID") {
-    return <section className="duel-prompt"><h2>This duel can't go on</h2><p>The duel engine changed since it started, so it can't be resumed.</p></section>;
+    return (
+      <Dialog title="This duel can't go on" hideable={false}>
+        <p>The duel engine changed since it started, so it can't be resumed.</p>
+        <Link to="/duels" className="button">Back to duels</Link>
+      </Dialog>
+    );
   }
   const you = 0; // you are always player 0 of your duels
   const heading = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === you ? "You win!" : "You lose";
@@ -141,16 +519,65 @@ function ResultPanel({ state }: { state: DuelState }) {
     CONCEDED: r?.winner === you ? "your opponent conceded" : "you conceded",
   };
   return (
-    <section className="duel-prompt duel-result">
-      <h2>{heading}</h2>
+    <Dialog title={heading}>
       {r && <p className="muted">{how[r.reason]} · {r.turns} turns</p>}
       <Link to="/duels" className="button">Back to duels</Link>
-    </section>
+    </Dialog>
   );
 }
 
-/** The card you clicked or hovered: its picture and text, from the card catalog. */
-function CardDetailPanel({ card }: { card: CardRef | null }) {
+/** A Graveyard or banished pile, over the board: hover a card to read it; one with a gold outline has actions. */
+function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, openActions }: {
+  board: Board; seat: number; pile: Pile; actions: Action[]; actionMark: Mark; onClose: () => void;
+  onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+}) {
+  const side = seat === board.seat ? board.me : board.opponent;
+  const cards = pile === "graveyard" ? side.graveyard : side.banished;
+  const title = `${seat === board.seat ? "Your" : "Opponent's"} ${pile === "graveyard" ? "Graveyard" : "banished cards"} (${cards.length})`;
+  const ownActions = (c: CardRef) =>
+    actions.filter((a) => spotOf(a.card, board).kind === "pile" && cardKey(a.card) === cardKey(c));
+  const anyActions = cards.some((c) => ownActions(c).length > 0);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="duel-dialog-layer">
+      <section className="duel-dialog" role="dialog" aria-label={title}>
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="link" onClick={onClose}>Close</button>
+        </header>
+        {cards.length === 0 ? <p className="muted">Empty.</p> : (
+          <div className="duel-picker">
+            {[...cards].reverse().map((c) => {
+              const own = ownActions(c);
+              return (
+                <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
+                  onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
+                  <CardFace card={c} />
+                  <small>{c.known ? c.name : "Face-down card"}</small>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {anyActions && (
+          <p className="muted">
+            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a gold outline have something you can do now: click one."}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/**
+ * The card you last hovered (or tapped), big, with its text: it stays until you hover another, like Dueling Nexus.
+ * Face-down cards: yours show their face here (only you see it), the opponent's stay a card back.
+ */
+function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const code = card?.code ?? 0;
   useEffect(() => {
@@ -161,19 +588,38 @@ function CardDetailPanel({ card }: { card: CardRef | null }) {
       live = false;
     };
   }, [code]);
-  if (!card || !code) return null;
+  if (!card) {
+    return (
+      <section className="duel-preview empty">
+        <span className="duel-card-back" />
+        <p className="muted">Hover over or tap a card to read it here.</p>
+      </section>
+    );
+  }
+  const onField = card.location === LOCATION.MZONE || card.location === LOCATION.SZONE;
+  const set = onField && isFaceDown(card.position);
+  if (!code) {
+    return (
+      <section className="duel-preview">
+        <span className="duel-card-back" />
+        <div><h3>Face-down card</h3><p className="muted">{where(card, board)}</p></div>
+      </section>
+    );
+  }
+  const shown = detail && detail.passcodes.includes(code) ? detail : null;
   return (
-    <section className="duel-card-detail">
+    <section className="duel-preview">
       <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />
       <div>
-        <h3>{detail?.name ?? card.name}</h3>
-        {detail && (
+        <h3>{shown?.name ?? card.name}</h3>
+        {set && <p className="duel-preview-set">Set: face-down, only you can see it</p>}
+        {shown && (
           <>
             <p className="muted">
-              {detail.cardType}{detail.attribute ? ` · ${detail.attribute}` : ""}{detail.race ? ` · ${detail.race}` : ""}
-              {detail.level ? ` · Level ${detail.level}` : ""}{detail.atk !== null ? ` · ATK ${detail.atk} / DEF ${detail.def ?? "?"}` : ""}
+              {shown.cardType}{shown.attribute ? ` · ${shown.attribute}` : ""}{shown.race ? ` · ${shown.race}` : ""}
+              {shown.level ? ` · Level ${shown.level}` : ""}{shown.atk !== null ? ` · ATK ${shown.atk} / DEF ${shown.def ?? "?"}` : ""}
             </p>
-            <p className="duel-card-text">{detail.description}</p>
+            <p className="duel-card-text">{shown.description}</p>
           </>
         )}
       </div>
@@ -192,24 +638,46 @@ function cachedDetail(passcode: number): Promise<CardDetail> {
   return p;
 }
 
-function PileView({ board, seat, pile, onClose, onInspect }: {
-  board: Board; seat: number; pile: Pile; onClose: () => void; onInspect: (c: CardRef) => void;
-}) {
-  const side = seat === board.seat ? board.me : board.opponent;
-  const cards = pile === "graveyard" ? side.graveyard : side.banished;
-  const title = `${seat === board.seat ? "Your" : "Opponent's"} ${pile === "graveyard" ? "Graveyard" : "banished cards"}`;
+// ---- the side panel's tabs: one thing at a time, so the card's text never moves under you
+
+type SideTab = "card" | "log" | "settings";
+const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["settings", "Settings"]];
+
+function Settings({ speed, setSpeed }: { speed: number; setSpeed: (n: number) => void }) {
   return (
-    <section className="duel-pile-view">
-      <h3>{title} ({cards.length}) <button type="button" className="link" onClick={onClose}>Close</button></h3>
-      {cards.length === 0 ? <p className="muted">Empty.</p> : (
-        <ul>
-          {[...cards].reverse().map((c, i) => (
-            <li key={i}><button type="button" className="link" onClick={() => onInspect(c)}>{c.known ? c.name : "Face-down card"}</button></li>
-          ))}
-        </ul>
-      )}
+    <section className="duel-settings">
+      <label>
+        <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
+        <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
+          onDoubleClick={() => setSpeed(100)} aria-valuetext={`${speed}%`} />
+      </label>
+      <p className="muted">
+        How fast your opponent&apos;s moves play: 200% is twice as fast. Double-click the slider for 100%. Remembered in
+        this browser.
+      </p>
     </section>
   );
+}
+
+// ---- the speed of the opponent's moves
+
+const SPEED_KEY = "duel.speed";
+
+/** The playback speed in percent (100 by default), remembered in this browser. */
+function useSpeed(): [number, (n: number) => void] {
+  const [speed, set] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem(SPEED_KEY));
+      return n >= 25 && n <= 400 ? n : 100;
+    } catch {
+      return 100;
+    }
+  });
+  const setSpeed = useCallback((n: number) => {
+    set(n);
+    try { localStorage.setItem(SPEED_KEY, String(n)); } catch { /* fine: not remembered */ }
+  }, []);
+  return [speed, setSpeed];
 }
 
 // ---- what happened
@@ -218,10 +686,14 @@ interface LogEntry {
   id: number;
   text: string;
   mine: boolean;
+  /** An attack declaration: "not this attack" lasts until the next one. */
+  attack?: boolean;
+  /** A new turn: drawn as a divider. */
+  turn?: boolean;
 }
 
 /**
- * The duel so far, as lines: turns, summons, activations and attacks. Each state carries the events since you last
+ * The duel so far (since this page opened; a reload starts it again), as lines: turns, summons, activations and attacks. Each state carries the events since you last
  * answered (`board.recent`), a list that grows until you answer; only what's new since the last state is added.
  */
 function useEventLog(state: DuelState | null): LogEntry[] {
@@ -237,7 +709,8 @@ function useEventLog(state: DuelState | null): LogEntry[] {
     const fresh = continues ? state.board.recent.slice(prev.length) : state.board.recent;
     last.current = recent;
     const lines = fresh.map((e) => describe(e, state.board)).filter((x): x is Omit<LogEntry, "id"> => x !== null);
-    if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es].slice(0, 80));
+    // The whole duel since the page opened: no cap (a long duel is a few hundred lines).
+    if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es]);
   }, [state]);
   return entries;
 }
@@ -246,7 +719,7 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
   const who = (seat: number) => (seat === board.seat ? "You" : "Opponent");
   switch (e.kind) {
     case "NewTurn":
-      return { text: `${who(e.player) === "You" ? "Your" : "Opponent's"} turn`, mine: e.player === board.seat };
+      return { text: `Turn ${board.turn} · ${e.player === board.seat ? "Your" : "Opponent's"} turn`, mine: e.player === board.seat, turn: true };
     case "Summoning": {
       const how = e.type === 62 ? "Special Summoned" : e.type === 64 ? "Flip Summoned" : "summoned";
       return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}`, mine: e.card.controller === board.seat };
@@ -263,6 +736,7 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
       return {
         text: `${who(e.attacker.controller)} attacked ${e.target ? `${name(target)}` : "directly"} with ${name(attacker)}`,
         mine: e.attacker.controller === board.seat,
+        attack: true,
       };
     }
     default:
@@ -271,11 +745,10 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
 }
 
 function EventLog({ entries }: { entries: LogEntry[] }) {
-  if (!entries.length) return null;
   return (
     <section className="duel-log">
-      <h3>What happened</h3>
-      <ol>{entries.map((e) => <li key={e.id} className={e.mine ? "mine" : ""}>{e.text}</li>)}</ol>
+      {!entries.length && <p className="muted">Nothing yet.</p>}
+      <ol>{entries.map((e) => <li key={e.id} className={`${e.mine ? "mine" : ""} ${e.turn ? "turn" : ""}`}>{e.text}</li>)}</ol>
     </section>
   );
 }
@@ -288,5 +761,3 @@ function findCard(board: Board, key: string): BoardCard | null {
     : location === LOCATION.REMOVED ? side.banished : [];
   return list.find((c) => c && c.sequence === sequence) ?? null;
 }
-
-export { where };

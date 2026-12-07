@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import CardImage from "../../components/CardImage";
 import { type Board, type BoardCard, type CardRef, LOCATION, type Side, isDefense, isFaceDown } from "../../api/duel";
 
@@ -8,30 +8,39 @@ export function placeKey(controller: number, location: number, sequence: number)
 }
 
 export function cardKey(c: CardRef): string {
-  return placeKey(c.controller, c.location, c.sequence);
+  return placeKey(c.controller, c.location & 0x7f, c.sequence);
 }
 
 export type Pile = "graveyard" | "banished";
 
+/**
+ * How a card or pile is lit up now: it has actions (gold outline), it can be chained (flashing), it can be picked
+ * (outlined), it's picked, or it can be attacked.
+ */
+export type Mark = "action" | "chain" | "select" | "picked" | "target";
+
 interface Props {
   board: Board;
-  /** Cards you can do something with now (gold outline). */
-  actionable: Set<string>;
+  /** Cards and piles lit up now, by card key or pile key (prompts.pileKey). */
+  marks: Map<string, Mark>;
   /** Empty zones you can pick now (SelectPlace). */
   pickableZones: Set<string>;
   /** Zones already picked in a multi-zone SelectPlace. */
   pickedZones: Set<string>;
-  focused: string | null;
-  onCard: (card: BoardCard) => void;
+  onCard: (card: BoardCard, e: MouseEvent) => void;
+  /** The pointer is over a card (or a pile's top card): the side panel shows it. */
+  onHover: (card: CardRef) => void;
   onZone: (key: string) => void;
-  onPile: (seat: number, pile: Pile) => void;
+  onPile: (seat: number, pile: Pile, e: MouseEvent) => void;
+  /** Between the two sides: what's asked and the phases (YGO-114). */
+  middle: ReactNode;
 }
 
 /**
  * The field as you see it: the opponent's side at the top, turned towards you (their leftmost zone is on your right),
  * yours at the bottom, and your hand under it. Each side: five Monster Zones, five Spell & Trap Zones, the Field Zone
- * on the left, the Graveyard, banished cards, Deck and Extra Deck on the right. The Extra Monster Zones (Master Rule 5)
- * show between the sides only when one is in use or can be picked.
+ * on the left, the Graveyard and banished cards on the right. The Extra Monster Zones (Master Rule 5) show between the
+ * sides only when one is in use or can be picked; the bar in the middle says what's asked.
  */
 export default function Field(props: Props) {
   const { board } = props;
@@ -56,10 +65,11 @@ export default function Field(props: Props) {
           })}
         </div>
       )}
+      {props.middle}
       <SideRows side={board.me} seat={me} mine {...props} />
       <div className="duel-hand" aria-label="Your hand">
         {board.me.hand.map((c) => (
-          <CardSlot key={c.sequence} card={c} mine {...props} />
+          <CardSlot key={c.sequence} card={c} {...props} />
         ))}
         {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
       </div>
@@ -78,7 +88,8 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
       ))}
-      <PileButton label="Graveyard" cards={side.graveyard} onClick={() => props.onPile(seat, "graveyard")} />
+      <PileButton label="Graveyard" cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
+        onClick={(e) => props.onPile(seat, "graveyard", e)} onHover={props.onHover} />
     </div>
   );
   const spells = (
@@ -87,7 +98,8 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Spell/Trap" {...props} />
       ))}
-      <PileButton label="Banished" cards={side.banished} onClick={() => props.onPile(seat, "banished")} />
+      <PileButton label="Banished" cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
+        onClick={(e) => props.onPile(seat, "banished", e)} onHover={props.onHover} />
     </div>
   );
   return (
@@ -99,7 +111,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
 
 function Zone(props: Props & { card: BoardCard | null | undefined; zone: string; label: string }) {
   const { card, zone } = props;
-  if (card) return <CardSlot {...props} card={card} mine={card.controller === props.board.seat} />;
+  if (card) return <CardSlot {...props} card={card} />;
   const pickable = props.pickableZones.has(zone);
   const picked = props.pickedZones.has(zone);
   return (
@@ -113,34 +125,36 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
   );
 }
 
-function CardSlot(props: Props & { card: BoardCard; mine: boolean }) {
+function CardSlot(props: Props & { card: BoardCard }) {
   const { card } = props;
-  const key = cardKey(card);
-  const actionable = props.actionable.has(key);
-  const focused = props.focused === key;
+  const mark = props.marks.get(cardKey(card));
   const onField = card.location === LOCATION.MZONE || card.location === LOCATION.SZONE;
   const defense = onField && card.monster !== false && card.location === LOCATION.MZONE && isDefense(card.position);
   const faceDown = onField && isFaceDown(card.position);
+  // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
+  const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
   return (
     <button
       type="button"
-      className={`duel-card ${actionable ? "actionable" : ""} ${focused ? "focused" : ""} ${defense ? "defense" : ""}`}
-      onClick={() => props.onCard(card)}
-      title={card.known ? card.name : "Face-down card"}
+      className={`duel-card ${mark ?? ""} ${defense ? "defense" : ""}`}
+      onClick={(e) => props.onCard(card, e)}
+      onMouseEnter={() => props.onHover(card)}
+      onFocus={() => props.onHover(card)}
+      aria-label={label}
     >
-      <CardFace card={card} faceDown={faceDown} />
-      {card.location === LOCATION.MZONE && card.known && (
+      {faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
+      {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">{card.attack}/{card.defense}</span>
       )}
     </button>
   );
 }
 
-/** A card's picture: its artwork, or the back for a card you can't see. Your own face-down cards show dimmed. */
-export function CardFace({ card, faceDown }: { card: CardRef & { known?: boolean }; faceDown?: boolean }) {
+/** A card's picture: its artwork, or the back for a card you can't see. */
+export function CardFace({ card }: { card: CardRef & { known?: boolean } }) {
   if (!card.code || card.known === false) return <span className="duel-card-back" aria-label="Face-down card" />;
   return (
-    <span className={`duel-card-face ${faceDown ? "set" : ""}`}>
+    <span className="duel-card-face">
       <CardImage passcode={card.code} size="small" alt={card.name ?? "Card"} />
     </span>
   );
@@ -156,10 +170,13 @@ function HandBacks({ count }: { count: number }) {
   );
 }
 
-function PileButton({ label, cards, onClick }: { label: string; cards: BoardCard[]; onClick: () => void }): ReactNode {
+function PileButton({ label, cards, mark, onClick, onHover }: {
+  label: string; cards: BoardCard[]; mark?: Mark; onClick: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
+}) {
   const top = cards[cards.length - 1];
   return (
-    <button type="button" className="duel-pile" onClick={onClick} title={`${label}: ${cards.length}`}>
+    <button type="button" className={`duel-pile ${mark ?? ""}`} onClick={onClick} title={`${label}: ${cards.length}`}
+      onMouseEnter={() => top && onHover(top)}>
       {top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
       <span className="duel-pile-label">{label} {cards.length}</span>
     </button>
