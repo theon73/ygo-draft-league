@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PoolFacets } from "../../api/client";
 import ChipGroup from "../../components/ChipGroup";
 import MultiSelect from "../../components/MultiSelect";
@@ -22,7 +22,8 @@ const RANGES: { name: RangeParam; label: string }[] = [
 const plain = (values: string[]) => values.map((v) => ({ value: v, label: v }));
 
 // showAvailable: offer "Available only" (once the draft has started and cards have owners).
-export default function PoolFilters({ params, setOne, setSome, setList, clear, facets, hasBanList, showAvailable = false }: {
+// live: search as you type (a moment after the last key) instead of with a Search button; the deck editor's search (YGO-129).
+export default function PoolFilters({ params, setOne, setSome, setList, clear, facets, hasBanList, showAvailable = false, live = false }: {
   params: URLSearchParams;
   setOne: (name: string, value: string) => void;
   setSome: (values: Record<string, string>) => void; // several at once (one URL update)
@@ -31,9 +32,20 @@ export default function PoolFilters({ params, setOne, setSome, setList, clear, f
   facets: PoolFacets | null;
   hasBanList: boolean;
   showAvailable?: boolean;
+  live?: boolean;
 }) {
   const [q, setQ] = useState(params.get("q") ?? "");
   const [cardText, setCardText] = useState(params.get("cardText") ?? "");
+  const applied = useRef({ q: q.trim(), cardText: cardText.trim() });
+  const setSomeLatest = useRef(setSome);   // a new function every render; the timer shouldn't restart for that
+  setSomeLatest.current = setSome;
+  useEffect(() => {
+    if (!live) return;
+    const next = { q: q.trim(), cardText: cardText.trim() };
+    if (next.q === applied.current.q && next.cardText === applied.current.cardText) return;
+    const t = window.setTimeout(() => { applied.current = next; setSomeLatest.current(next); }, 300);
+    return () => window.clearTimeout(t);
+  }, [live, q, cardText]);
   const kinds = params.getAll("kind");
   const showsKind = (k: string) => kinds.length === 0 || kinds.includes(k);
   const active = activeFilterCount(params);
@@ -45,7 +57,7 @@ export default function PoolFilters({ params, setOne, setSome, setList, clear, f
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name contains" aria-label="Name contains" />
         <input value={cardText} onChange={(e) => setCardText(e.target.value)} placeholder="Card text contains (e.g. banish)"
                aria-label="Card text contains" maxLength={100} />
-        <button type="submit">Search</button>
+        {!live && <button type="submit">Search</button>}
         <select value={params.get("sort") ?? ""} onChange={(e) => setOne("sort", e.target.value)} aria-label="Sort by">
           {SORTS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
         </select>

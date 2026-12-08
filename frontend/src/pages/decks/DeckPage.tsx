@@ -1,23 +1,48 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
-import { deckApi, folderPath, kindOfType, total, type DeckEntry, type DeckFolder, type DeckView, type Kind } from "../../api/decks";
+import { deckApi, folderPath, type DeckCard, type DeckEntry, type DeckFolder, type DeckView } from "../../api/decks";
 import CardImage from "../../components/CardImage";
-import CardPreview from "../../components/CardPreview";
-import { Loading } from "../../components/Feedback";
+import { Loading, useConfirm, useToast } from "../../components/Feedback";
 import DeckBreakdown from "../gauntlet/DeckBreakdown";
-import { ago, Menu } from "./DeckDialogs";
+import CardPanel, { type Focus } from "./editor/CardPanel";
+import {
+  add, check, DEFAULT_LIMITS, entryKey, history, isSorted, kind, moveOne, remove, reorder, SECTION_TITLE, sectionTotal, sortAll,
+  toggleSide, type DeckList, type Edit, type Problem, type Section,
+} from "./editor/deckState";
+import SearchPanel from "./editor/SearchPanel";
+import { useAutosave, type SaveStatus } from "./editor/useAutosave";
+import { Menu } from "./DeckDialogs";
 import { useDeckActions } from "./useDeckActions";
 
-// One deck (YGO-128): its cards by section (Main, Extra, Side), the Main Deck grouped into monsters, spells and traps,
-// and what you can do with it: download the .ydk, read or copy it as text, rename, duplicate, change the cover, move,
-// delete. Adding and removing cards comes with the editor (next).
+// The deck editor (YGO-129, docs/deck-editor-plan.md §4.2) at /decks/:id. Three columns on a wide screen: card search,
+// the deck, and the card panel; on a phone, two tabs (Deck, Add cards) with the card panel as a bottom sheet.
+//
+// The list lives in one reducer with an undo history (editor/deckState.ts), so undo and redo are purely client-side and
+// every change, undo included, is autosaved as a whole list (editor/useAutosave.ts). Dragging uses the browser's own
+// drag and drop (desktop); on touch screens the tap controls do the same jobs.
 
-const KIND_TITLE: Record<Kind, string> = { MONSTER: "Monsters", SPELL: "Spells", TRAP: "Traps" };
+type Drag = { from: "search"; card: DeckCard } | { from: Section; key: string };
+type Selected = { section: Section; key: string };
+
+const NARROW = "(max-width: 1180px)";   // below this the card panel is a sheet
+const PHONE = "(max-width: 760px)";     // below this, tabs
+
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const change = () => setOn(m.matches);
+    m.addEventListener("change", change);
+    return () => m.removeEventListener("change", change);
+  }, [query]);
+  return on;
+}
+
+const listOf = (d: DeckView): DeckList => ({ main: d.main, extra: d.extra, side: d.side });
 
 export default function DeckPage() {
   const { deckId } = useParams();
-  const navigate = useNavigate();
   const [deck, setDeck] = useState<DeckView | null>(null);
   const [folders, setFolders] = useState<DeckFolder[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -31,87 +56,378 @@ export default function DeckPage() {
   }, [deckId]);
   useEffect(() => { setDeck(null); setMissing(false); load(); }, [load]);
 
-  const actions = useDeckActions({ folders, changed: load, onOpenCopy: (id) => navigate(`/decks/${id}`) });
-
   if (missing) {
     return <div className="page"><h1>Deck not found</h1><p>It may have been deleted. <Link to="/decks">Your decks</Link> · <Link to="/decks?view=deleted">Recently deleted</Link></p></div>;
   }
   if (error) return <div className="page"><p className="bad">Couldn't load the deck ({error})</p></div>;
   if (!deck) return <div className="page"><Loading what="the deck" /></div>;
+  // Keyed on the deck, so opening another deck (a duplicate's "Open") starts a fresh editor and history.
+  return <Editor key={deck.id} initial={deck} folders={folders} reloadMeta={load} />;
+}
 
-  const path = folderPath(folders, deck.folderId);
-  const ref = { id: deck.id, name: deck.name, folderId: deck.folderId };
-  const monsters = deck.main.filter((e) => kindOfType(e.card.cardType) === "MONSTER")
-    .flatMap((e) => Array.from({ length: e.copies }, () => e.card));
+function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: DeckFolder[]; reloadMeta: () => void }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [meta, setMeta] = useState(initial);   // name, cover, folder: changed through the deck actions, not the list
+  useEffect(() => setMeta(initial), [initial]);
+  const [state, dispatch] = useReducer(history, { list: listOf(initial), past: [], future: [], rev: 0 });
+  const { list } = state;
+  const save = useAutosave(initial.id, initial.version, list, state.rev);
+  const [selected, setSelected] = useState<Selected | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [tab, setTab] = useState<"deck" | "add">("deck");
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const narrow = useMedia(NARROW);
+  const phone = useMedia(PHONE);
+  const limits = DEFAULT_LIMITS;
+  const problems = useMemo(() => check(list, limits), [list, limits]);
+  const flagged = useMemo(() => new Set(problems.flatMap((p) => p.cardIds ?? [])), [problems]);
+
+  // Actions that read the deck from the server (duplicate, export, cover) save first, so they see what's on screen.
+  const actions = useDeckActions({
+    folders,
+    changed: reloadMeta,   // the page reloads the deck; its name, cover and folder come back through `initial`
+    onOpenCopy: (id) => navigate(`/decks/${id}`),
+  });
+  const saved = async <T,>(run: () => T | Promise<T>) => { await save.flush(); return run(); };
+
+  const apply = (edit: Edit, quiet = false): boolean => {
+    if ("refused" in edit) { if (!quiet) toast(edit.refused, "bad"); return false; }
+    dispatch({ type: "set", list: edit.list });
+    return true;
+  };
+  const addCard = (card: DeckCard, passcode: number, side: boolean) => {
+    const edit = add(list, card, passcode, side ? "side" : "main", limits);
+    if (apply(edit) && "list" in edit && edit.section) setFocus({ card, passcode, section: edit.section });
+  };
+  const removeOne = (section: Section, key: string, n = 1) => dispatch({ type: "set", list: remove(list, section, key, n) });
+
+  // Keyboard: on the selected card, + / − / Delete / S; anywhere, undo and redo. Not while typing in a box or a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, dialog, [contenteditable]")) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); dispatch({ type: e.shiftKey ? "redo" : "undo" }); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); dispatch({ type: "redo" }); return; }
+      if (mod || e.altKey || !selected) return;
+      const entry = list[selected.section].find((x) => entryKey(x) === selected.key);
+      if (!entry) return;
+      if (e.key === "+" || e.key === "=") { e.preventDefault(); addCard(entry.card, entry.passcode, selected.section === "side"); }
+      else if (e.key === "-" || e.key === "_") { e.preventDefault(); removeOne(selected.section, selected.key); }
+      else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeOne(selected.section, selected.key, Infinity); setSelected(null); }
+      else if (e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const edit = toggleSide(list, selected.section, selected.key, limits);
+        if (apply(edit) && "list" in edit && edit.section) setSelected({ section: edit.section, key: selected.key });
+      }
+      else if (e.key === "Escape") setSelected(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });   // every render: the handler reads the current list
+
+  // A selected entry that's gone (taken out, undone) is no longer selected.
+  useEffect(() => {
+    if (selected && !list[selected.section].some((e) => entryKey(e) === selected.key)) setSelected(null);
+  }, [list, selected]);
+
+  const showCard = (card: DeckCard, passcode: number, section: Section | null, open: boolean) => {
+    setFocus({ card, passcode, section });
+    if (open && narrow) setSheetOpen(true);
+  };
+
+  const dropOn = (section: Section, beforeKey: string | null) => {
+    const d = drag;
+    setDrag(null);
+    if (!d) return;
+    if (d.from === "search") {
+      const edit = add(list, d.card, d.card.passcodes[0], section, limits);
+      if ("list" in edit && edit.section === section && beforeKey) {
+        dispatch({ type: "set", list: reorder(edit.list, section, entryKey({ card: d.card, passcode: d.card.passcodes[0] }), beforeKey) });
+      } else {
+        apply(edit);
+      }
+    } else if (d.from === section) {
+      dispatch({ type: "set", list: reorder(list, section, d.key, beforeKey) });
+    } else {
+      const edit = moveOne(list, d.from, d.key, section, limits);
+      if ("list" in edit && edit.section === section && beforeKey) {
+        dispatch({ type: "set", list: reorder(edit.list, section, d.key, beforeKey) });   // one undo step, not two
+      } else {
+        apply(edit);
+      }
+    }
+  };
+
+  const path = folderPath(folders, meta.folderId);
+  const coverPasscode = meta.cover?.passcode ?? list.main[0]?.passcode ?? null;   // the chosen cover, else the first card
+  const ref = { id: meta.id, name: meta.name, folderId: meta.folderId };
+  const sortedAlready = isSorted(list.main) && isSorted(list.extra) && isSorted(list.side);
+
+  const deckColumn = (
+    <section className="editor-deck" aria-label="Deck">
+      <div className="editor-toolbar">
+        <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button type="button" className="ghost sm" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+        <button type="button" className="ghost sm" disabled={sortedAlready} onClick={() => dispatch({ type: "set", list: sortAll(list) })}
+                title="Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order.">Sort</button>
+        <SaveNote status={save.status} onRetry={() => void save.flush()}
+                  onReload={async () => {
+                    const d = await deckApi.get(meta.id);
+                    dispatch({ type: "load", list: listOf(d) });
+                    save.reset(d.version);
+                  }}
+                  onKeepMine={() => void save.overwrite()} />
+      </div>
+      {(["main", "extra", "side"] as Section[]).map((s) => (
+        <SectionGrid key={s} section={s} entries={list[s]} limits={limits} flagged={flagged} selected={selected} drag={drag}
+                     onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
+                     onHover={(e) => showCard(e.card, e.passcode, s, false)}
+                     onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
+                     onMinus={(e) => removeOne(s, entryKey(e))}
+                     onDragStart={(e) => setDrag({ from: s, key: entryKey(e) })}
+                     onDragEnd={() => setDrag(null)}
+                     onDrop={(beforeKey) => dropOn(s, beforeKey)} />
+      ))}
+      <Checks problems={problems} />
+      {list.main.some((e) => kind(e.card) === 0) && (
+        <details className="panel editor-stats">
+          <summary>Monster Types and Attributes</summary>
+          <DeckBreakdown monsters={list.main.filter((e) => kind(e.card) === 0).flatMap((e) => Array.from({ length: e.copies }, () => e.card))} />
+        </details>
+      )}
+    </section>
+  );
+
+  const searchColumn = (
+    <SearchPanel list={list} limits={limits}
+                 onAdd={(card, side) => addCard(card, card.passcodes[0], side)}
+                 onFocus={(card, open) => showCard(card, card.passcodes[0], null, open)}
+                 onDragCard={(card) => setDrag(card ? { from: "search", card } : null)}
+                 dropping={drag !== null && drag.from !== "search"}
+                 onDropOut={() => { if (drag && drag.from !== "search") removeOne(drag.from, drag.key); setDrag(null); }} />
+  );
 
   return (
-    <div className="page deck-page">
+    <div className="page deck-editor">
       <nav className="crumbs small" aria-label="Breadcrumb">
         <Link to="/decks">Decks</Link>
         {path.map((f) => <span key={f.id}> › <Link to={`/decks?folder=${f.id}`}>{f.name}</Link></span>)}
       </nav>
 
-      <header className="deck-header">
-        <button type="button" className="deck-header-cover" onClick={() => void actions.cover(ref)} title="Change the cover">
-          {deck.coverPasscode ? <CardImage passcode={deck.coverPasscode} size="art" alt="" /> : <span className="deck-cover-empty">No cards</span>}
+      <header className="editor-header">
+        <button type="button" className="editor-cover" onClick={() => void saved(() => actions.cover(ref))} title="Change the cover">
+          {coverPasscode !== null ? <CardImage passcode={coverPasscode} size="art" alt="" /> : <span className="deck-cover-empty">Cover</span>}
         </button>
-        <div className="deck-header-text">
-          <h1>
-            {deck.name}
-            <button type="button" className="ghost sm" onClick={() => actions.rename(ref)}>Rename</button>
-          </h1>
-          <p className="muted">
-            Main {total(deck.main)} · Extra {total(deck.extra)} · Side {total(deck.side)} · edited {ago(deck.updatedAt)}
-          </p>
-          <div className="deck-header-actions">
-            <a className="button primary" href={deckApi.ydkUrl(deck.id)} download>Download .ydk</a>
-            <button type="button" onClick={() => actions.textList(ref)}>View as text</button>
-            <Menu label="More deck actions" items={[
-              { label: "Duplicate", onClick: () => void actions.duplicate(ref) },
-              { label: "Change cover", onClick: () => void actions.cover(ref) },
-              { label: "Move to…", onClick: () => actions.move([ref]) },
-              "divider",
-              { label: "Delete", onClick: () => void actions.remove([ref], () => navigate(deck.folderId ? `/decks?folder=${deck.folderId}` : "/decks")), danger: true },
-            ]} />
-          </div>
+        <DeckName name={meta.name} onRename={async (name) => {
+          await deckApi.rename(meta.id, name);
+          setMeta((m) => ({ ...m, name }));
+        }} />
+        <p className="editor-counts muted">
+          Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
+        </p>
+        <div className="editor-header-actions">
+          <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref))}>Download .ydk</button>
+          <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref))}>View as text</button>
+          <Menu label="More deck actions" items={[
+            { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
+            { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },
+            { label: "Move to…", onClick: () => actions.move([ref]) },
+            { label: "Clear the deck", onClick: async () => {
+              if (await confirm({ title: "Clear the deck?", message: "Every card comes out of the Main, Extra and Side Deck. You can undo it.", confirmLabel: "Clear", danger: true })) {
+                dispatch({ type: "set", list: { main: [], extra: [], side: [] } });
+              }
+            } },
+            "divider",
+            { label: "Delete", danger: true, onClick: () => void saved(() => actions.remove([ref], () => navigate(meta.folderId ? `/decks?folder=${meta.folderId}` : "/decks"))) },
+          ]} />
         </div>
       </header>
 
-      <DeckSection title="Main Deck" entries={deck.main} grouped />
-      {deck.extra.length > 0 && <DeckSection title="Extra Deck" entries={deck.extra} />}
-      {deck.side.length > 0 && <DeckSection title="Side Deck" entries={deck.side} grouped />}
-      {monsters.length > 0 && <section className="panel"><DeckBreakdown monsters={monsters} /></section>}
+      {phone && (
+        <nav className="tabs small editor-tabs" aria-label="Editor">
+          <button type="button" className={tab === "deck" ? "active" : ""} onClick={() => setTab("deck")}>Deck ({sectionTotal(list.main)})</button>
+          <button type="button" className={tab === "add" ? "active" : ""} onClick={() => setTab("add")}>Add cards</button>
+        </nav>
+      )}
+
+      <div className={`editor-body${narrow ? " narrow" : ""}`}>
+        {(!phone || tab === "add") && searchColumn}
+        {(!phone || tab === "deck") && deckColumn}
+        {!narrow && (
+          <CardPanel focus={focus} list={list} limits={limits} sheet={false}
+                     onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))} onClose={() => {}} />
+        )}
+      </div>
+      {narrow && sheetOpen && focus && (
+        <>
+          <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
+          <CardPanel focus={focus} list={list} limits={limits} sheet
+                     onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
+                     onClose={() => setSheetOpen(false)} />
+        </>
+      )}
       {actions.dialog}
     </div>
   );
 }
 
-function DeckSection({ title, entries, grouped = false }: { title: string; entries: DeckEntry[]; grouped?: boolean }) {
-  const groups = grouped
-    ? (["MONSTER", "SPELL", "TRAP"] as Kind[]).map((k) => ({ title: KIND_TITLE[k], entries: entries.filter((e) => kindOfType(e.card.cardType) === k) }))
-      .filter((g) => g.entries.length > 0)
-    : [{ title: null, entries }];
+// ---- Pieces ---------------------------------------------------------------------------------------------------------
+
+function DeckName({ name, onRename }: { name: string; onRename: (name: string) => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const [error, setError] = useState<string | null>(null);
+  const done = useRef(false);
+  const commit = async () => {
+    if (done.current) return;
+    done.current = true;
+    const n = draft.trim();
+    if (!n || n === name) { setEditing(false); return; }
+    try { await onRename(n); setEditing(false); setError(null); }
+    catch (e) { setError((e as Error).message); done.current = false; }
+  };
+  if (!editing) {
+    return (
+      <h1 className="editor-name">
+        <button type="button" className="editor-name-button" title="Rename" onClick={() => { setDraft(name); setError(null); done.current = false; setEditing(true); }}>
+          {name}<span className="editor-name-pen" aria-hidden>✎</span>
+        </button>
+      </h1>
+    );
+  }
   return (
-    <section className="panel deck-section">
-      <h2>{title} <span className="muted">{total(entries)}</span></h2>
-      {entries.length === 0 ? <p className="muted small">No cards.</p> : groups.map((g) => (
-        <div key={g.title ?? "all"} className="deck-kind">
-          {g.title && <h3>{g.title} <span className="muted">{total(g.entries)}</span></h3>}
-          <ul className="deck-cards">
-            {g.entries.map((e) => (
-              <li key={`${e.card.cardId}:${e.passcode}`}>
-                <CardPreview cardId={e.card.cardId}>
-                  <span className="deck-card">
-                    <CardImage passcode={e.passcode} size="small" alt={e.card.name} />
-                    {e.copies > 1 && <span className="copies" aria-label={`${e.copies} copies`}>×{e.copies}</span>}
-                  </span>
-                </CardPreview>
+    <div className="editor-name">
+      <input className="editor-name-input" value={draft} maxLength={60} autoFocus aria-label="Deck name"
+             onFocus={(e) => e.target.select()} onChange={(e) => { setDraft(e.target.value); done.current = false; }}
+             onBlur={() => void commit()}
+             onKeyDown={(e) => {
+               if (e.key === "Enter") { e.preventDefault(); void commit(); }
+               if (e.key === "Escape") { done.current = true; setEditing(false); setError(null); }
+             }} />
+      {error && <p className="bad small">{error}</p>}
+    </div>
+  );
+}
+
+function SaveNote({ status, onRetry, onReload, onKeepMine }: {
+  status: SaveStatus; onRetry: () => void; onReload: () => void; onKeepMine: () => void;
+}) {
+  switch (status.kind) {
+    case "saved": return <span className="save-note muted small" role="status">Saved ✓</span>;
+    case "pending": return <span className="save-note muted small" role="status">Saving…</span>;
+    case "error": return (
+      <span className="save-note bad small" role="status">
+        Couldn't save ({status.message}) <button type="button" className="link" onClick={onRetry}>Try again</button>
+      </span>
+    );
+    case "conflict": return (
+      <span className="save-note conflict small" role="alert">
+        Changed in another tab or device.{" "}
+        <button type="button" className="link" onClick={onReload}>Load that version</button>{" · "}
+        <button type="button" className="link" onClick={onKeepMine}>Keep this one</button>
+      </span>
+    );
+  }
+}
+
+const KIND_LABEL = ["M", "S", "T"];
+
+function SectionGrid({ section, entries, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+  section: Section;
+  entries: DeckEntry[];
+  limits: typeof DEFAULT_LIMITS;
+  flagged: Set<number>;
+  selected: Selected | null;
+  drag: Drag | null;
+  onSelect: (e: DeckEntry) => void;
+  onHover: (e: DeckEntry) => void;
+  onPlus: (e: DeckEntry) => void;
+  onMinus: (e: DeckEntry) => void;
+  onDragStart: (e: DeckEntry) => void;
+  onDragEnd: () => void;
+  onDrop: (beforeKey: string | null) => void;
+}) {
+  const [over, setOver] = useState<string | null>(null);   // "end", or the key of the tile the drop would go before
+  const n = sectionTotal(entries);
+  const [min, max] = limits[section];
+  const byKind = [0, 1, 2].map((k) => sectionTotal(entries.filter((e) => kind(e.card) === k)));
+  const outside = n < min || n > max;
+  const accepts = drag !== null;
+  const allow = (e: DragEvent, at: string) => {
+    if (!accepts) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = drag?.from === "search" ? "copy" : "move";
+    if (over !== at) setOver(at);
+  };
+  const drop = (e: DragEvent, beforeKey: string | null) => {
+    if (!accepts) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOver(null);
+    onDrop(beforeKey);
+  };
+
+  return (
+    <section className={`editor-section${over ? " drop-on" : ""}`} aria-label={SECTION_TITLE[section]}
+             onDragOver={(e) => allow(e, "end")} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
+             onDrop={(e) => drop(e, null)}>
+      <h2>
+        {SECTION_TITLE[section]} <span className={outside && (n > 0 || section === "main") ? "bad" : "muted"}>{n}</span>
+        {n > 0 && section !== "extra" && (
+          <span className="muted small section-kinds">({byKind.map((c, k) => c > 0 ? `${c} ${KIND_LABEL[k]}` : null).filter(Boolean).join(" · ")})</span>
+        )}
+      </h2>
+      {entries.length === 0 ? (
+        <p className="muted small section-empty">
+          {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
+            : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
+        </p>
+      ) : (
+        <ul className="editor-cards">
+          {entries.map((e) => {
+            const key = entryKey(e);
+            const isSel = selected?.section === section && selected.key === key;
+            return (
+              <li key={key} className={`${isSel ? "selected" : ""}${over === key ? " drop-before" : ""}`}
+                  draggable onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.card.name); onDragStart(e); }}
+                  onDragEnd={onDragEnd}
+                  onDragOver={(ev) => allow(ev, key)} onDrop={(ev) => drop(ev, key)}
+                  onMouseEnter={() => onHover(e)}>
+                <button type="button" className="editor-card" onClick={() => onSelect(e)} aria-pressed={isSel}
+                        aria-label={`${e.card.name}, ${e.copies} cop${e.copies === 1 ? "y" : "ies"}`}>
+                  <CardImage passcode={e.passcode} size="small" alt="" />
+                  {e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
+                  {e.copies === 1 && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
+                </button>
+                <span className="editor-card-controls">
+                  <button type="button" onClick={() => onMinus(e)} aria-label={`One fewer ${e.card.name}`}>−</button>
+                  <button type="button" onClick={() => onPlus(e)} aria-label={`One more ${e.card.name}`}>+</button>
+                </span>
                 <span className="deck-card-name" title={e.card.name}>{e.card.name}</span>
               </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Checks({ problems }: { problems: Problem[] }) {
+  return (
+    <section className={`editor-checks${problems.length ? " has-problems" : ""}`} aria-label="Checks">
+      {problems.length === 0 ? (
+        <p className="good small">✓ Deck sizes and copies are fine</p>
+      ) : (
+        <>
+          <p className="small"><strong>{problems.length} problem{problems.length === 1 ? "" : "s"}</strong> <span className="muted">(the deck still saves)</span></p>
+          <ul className="small">{problems.map((p) => <li key={p.message}>{p.message}</li>)}</ul>
+        </>
+      )}
     </section>
   );
 }

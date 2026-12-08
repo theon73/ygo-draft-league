@@ -1,0 +1,89 @@
+import { useEffect, useState } from "react";
+import type { CardDetail } from "../../../api/client";
+import type { DeckCard } from "../../../api/decks";
+import CardImage from "../../../components/CardImage";
+import { cardDetail } from "../../../components/CardPreview";
+import { cardStats } from "../../../components/cardStats";
+import { Loading } from "../../../components/Feedback";
+import { home, placesOf, SECTION_TITLE, type DeckList, type Limits, type Section } from "./deckState";
+
+// The editor's card panel (YGO-129): the card last hovered or chosen stays here, as on the duel screen, with its text,
+// how many copies the deck has and where, and buttons to add or take out a copy. On narrower screens it's a sheet at the
+// bottom of the screen, opened by tapping a card.
+
+export interface Focus { card: DeckCard; passcode: number; section: Section | null }
+
+export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove, onClose }: {
+  focus: Focus | null;
+  list: DeckList;
+  limits: Limits;
+  sheet: boolean;   // shown as the bottom sheet (narrow screens) rather than the column
+  onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
+  onRemove: (section: Section, card: DeckCard, passcode: number) => void;
+  onClose: () => void;
+}) {
+  const [detail, setDetail] = useState<CardDetail | null>(null);
+  const cardId = focus?.card.cardId;
+  useEffect(() => {
+    if (cardId === undefined) return;
+    let live = true;
+    setDetail(null);
+    cardDetail(cardId).then((d) => live && setDetail(d), () => {});
+    return () => { live = false; };
+  }, [cardId]);
+
+  if (!focus) {
+    return (
+      <aside className="editor-card-panel idle">
+        <p className="muted small">Point at a card to read it here.</p>
+        <Shortcuts />
+      </aside>
+    );
+  }
+  const { card, passcode } = focus;
+  const places = placesOf(list, card.cardId);
+  const total = places.main + places.extra + places.side;
+  const deckSection = home(card);
+  const inSection = (s: Section) => list[s].some((e) => e.card.cardId === card.cardId && e.passcode === passcode);
+
+  return (
+    <aside className={`editor-card-panel${sheet ? " sheet" : ""}`} aria-label={card.name}>
+      {sheet && <button type="button" className="ghost sm sheet-close" onClick={onClose} aria-label="Close">✕</button>}
+      <CardImage passcode={passcode} size="full" alt={card.name} />
+      <div className="card-panel-text">
+        <p className="popover-name">{card.name}</p>
+        <p className="muted popover-stats">{card.cardType} · {cardStats(card)}{detail?.archetype ? ` · ${detail.archetype}` : ""}</p>
+        <p className={`card-panel-count${total > limits.copies ? " bad" : ""}`}>
+          {total === 0 ? "Not in the deck" : (
+            <>In the deck: {(["main", "extra", "side"] as Section[]).filter((s) => places[s] > 0)
+              .map((s) => `${places[s]} ${SECTION_TITLE[s].replace(" Deck", "")}`).join(" · ")} ({total} of {limits.copies})</>
+          )}
+        </p>
+        <div className="card-panel-actions">
+          <button type="button" className="primary sm" onClick={() => onAdd(card, passcode, false)}>+ {SECTION_TITLE[deckSection]}</button>
+          <button type="button" className="sm" onClick={() => onAdd(card, passcode, true)}>+ Side</button>
+          {inSection(deckSection) && <button type="button" className="sm" onClick={() => onRemove(deckSection, card, passcode)}>− {SECTION_TITLE[deckSection].replace(" Deck", "")}</button>}
+          {inSection("side") && <button type="button" className="sm" onClick={() => onRemove("side", card, passcode)}>− Side</button>}
+        </div>
+        {!detail ? <Loading /> : <p className="popover-text">{detail.description}</p>}
+      </div>
+      {!sheet && <Shortcuts />}
+    </aside>
+  );
+}
+
+function Shortcuts() {
+  return (
+    <details className="editor-shortcuts">
+      <summary className="muted small">Keyboard shortcuts</summary>
+      <dl className="small">
+        <dt>Click a deck card</dt><dd>select it</dd>
+        <dt>+ / −</dt><dd>one more / one fewer</dd>
+        <dt>Delete</dt><dd>take every copy out</dd>
+        <dt>S</dt><dd>move one copy to or from the Side Deck</dd>
+        <dt>Ctrl+Z / Ctrl+Shift+Z</dt><dd>undo / redo (⌘ on a Mac)</dd>
+        <dt>Shift-click a result</dt><dd>add it to the Side Deck</dd>
+      </dl>
+    </details>
+  );
+}

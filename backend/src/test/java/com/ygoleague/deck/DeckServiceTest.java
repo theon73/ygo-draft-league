@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ygoleague.api.explore.ExploreController;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.banlist.OfficialBanListImporter;
+import com.ygoleague.deck.DeckService.CardList;
 import com.ygoleague.deck.DeckService.Cover;
 import com.ygoleague.deck.DeckService.Created;
 import com.ygoleague.deck.DeckService.DeckView;
@@ -16,6 +17,8 @@ import com.ygoleague.deck.DeckService.Entry;
 import com.ygoleague.deck.DeckService.Folder;
 import com.ygoleague.deck.DeckService.ImportPreview;
 import com.ygoleague.deck.DeckService.Library;
+import com.ygoleague.deck.DeckService.ListEntry;
+import com.ygoleague.deck.DeckService.Saved;
 import com.ygoleague.gauntlet.GauntletService;
 import com.ygoleague.gauntlet.GauntletService.CreateRequest;
 import com.ygoleague.gauntlet.GauntletService.OfferView;
@@ -261,6 +264,65 @@ class DeckServiceTest {
                 "the deck's id is enough");
         assertFalse(d.main().isEmpty());
         assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.fromGauntlet(g, player, null, bob)), "Bob isn't in the Gauntlet");
+    }
+
+    @Test
+    void theEditorSavesTheWholeListAndBumpsTheVersion() {
+        String id = decks.create("Blank", null, alice).id();
+        DeckView blank = decks.deck(id, alice);
+        assertEquals(0, blank.version(), "a new deck starts at 0");
+        assertTrue(blank.main().isEmpty());
+
+        Saved s = decks.saveCards(id, 0, new CardList(
+                List.of(row("Sangan", null, 2), row("Dark Magician", 46986420L, 1), row("Sangan", null, 1), row("Shrink", null, null)),
+                List.of(row("D.3.S. Frog", null, 1)),
+                null), alice);
+        assertEquals(1, s.version());
+        DeckView d = decks.deck(id, alice);
+        assertEquals(1, d.version());
+        assertEquals(List.of("Sangan", "Dark Magician", "Shrink"), names(d.main()), "the editor's order is kept");
+        assertEquals(List.of(3, 1, 1), d.main().stream().map(Entry::copies).toList(), "repeats add up; no copies means 1");
+        assertEquals(46986420L, d.main().get(1).passcode(), "the chosen artwork is kept");
+        assertEquals(26202165L, d.main().getFirst().passcode(), "no artwork means the card's first");
+        assertEquals(List.of("D.3.S. Frog"), names(d.extra()));
+        assertTrue(d.side().isEmpty());
+
+        decks.saveCards(id, 1, new CardList(List.of(row("Des Frog", null, 3)), List.of(), List.of(row("Sangan", null, 1))), alice);
+        d = decks.deck(id, alice);
+        assertEquals(List.of("Des Frog"), names(d.main()), "the list is replaced, not merged");
+        assertTrue(d.extra().isEmpty());
+        assertEquals(List.of("Sangan"), names(d.side()));
+        assertEquals(2, d.version());
+    }
+
+    @Test
+    void aSaveFromAnOlderCopyIsAConflict() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        CardList list = new CardList(List.of(row("Sangan", null, 1)), null, null);
+        decks.saveCards(id, 0, list, alice);
+        assertEquals(HttpStatus.CONFLICT, status(() -> decks.saveCards(id, 0, list, alice)), "the other tab still has version 0");
+        assertEquals(1, decks.deck(id, alice).version(), "and nothing changed");
+    }
+
+    @Test
+    void aSavedListMustBeRealCards() {
+        String id = decks.create("X", null, alice).id();
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.saveCards(id, 0,
+                new CardList(List.of(new ListEntry(999_999L, null, 1)), null, null), alice)), "no such card");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.saveCards(id, 0,
+                new CardList(List.of(row("Sangan", 46986420L, 1)), null, null), alice)), "another card's artwork");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.saveCards(id, 0,
+                new CardList(List.of(row("Sangan", null, 0)), null, null), alice)), "no copies");
+        assertEquals(0, decks.deck(id, alice).version(), "refused saves change nothing");
+
+        decks.saveCards(id, 0, new CardList(List.of(row("Sangan", null, 4)), List.of(row("Des Frog", null, 1)), null), alice);
+        assertEquals(4, decks.deck(id, alice).main().getFirst().copies(),
+                "a deck that breaks the game's rules is still saved (the editor shows the problems)");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.saveCards(id, 1, new CardList(null, null, null), bob)), "Bob's not");
+    }
+
+    private ListEntry row(String name, Long passcode, Integer copies) {
+        return new ListEntry(cardIds.get(name), passcode, copies);
     }
 
     private static List<String> names(List<Entry> entries) {

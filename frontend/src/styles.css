@@ -2354,26 +2354,117 @@ p.import-counts strong { color: var(--text); }
 ul.gauntlet-import-list { list-style: none; margin: 0 0 0.75rem; padding: 0; max-height: 20rem; overflow-y: auto; }
 ul.gauntlet-import-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border-soft); }
 
-/* A deck's page */
+/* The deck editor (YGO-129) */
 nav.crumbs { margin-bottom: 0.75rem; color: var(--text-2); }
 nav.crumbs a { color: var(--text-2); }
-.deck-header { display: flex; gap: 1.25rem; align-items: center; margin-bottom: 1rem; }
-button.deck-header-cover { flex: none; width: 11rem; aspect-ratio: 16 / 10; padding: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border-soft); background: var(--surface-2); }
-button.deck-header-cover:hover:not(:disabled) { border-color: var(--accent); }
-button.deck-header-cover .card-image { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; display: block; }
-.deck-header-text { min-width: 0; }
-.deck-header-text h1 { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; overflow-wrap: anywhere; }
-.deck-header-text p { margin: 0.25rem 0 0.75rem; }
-.deck-header-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-.deck-section h2 { font-size: 1.1rem; margin-bottom: 0.5rem; }
-.deck-kind h3 { font-size: 0.9rem; color: var(--text-2); margin: 0.75rem 0 0.4rem; }
-ul.deck-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: 0.6rem 0.5rem; }
-ul.deck-cards li { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-.deck-card { position: relative; display: block; }
-.deck-card .card-image { width: 100%; }
-.deck-card .copies { position: absolute; right: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: rgba(10, 16, 16, 0.85);
-  border: 1px solid var(--accent-line); color: var(--accent); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .deck-card-name { font-size: 0.75rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Wider than the rest of the site: three columns. */
+main.wrap:has(.deck-editor) { max-width: 1640px; }
+.editor-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 1rem; align-items: center; margin-bottom: 1rem; }
+button.editor-cover { grid-row: 1 / 3; width: 7.5rem; aspect-ratio: 16 / 10; padding: 0; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border-soft); background: var(--surface-2); }
+button.editor-cover:hover:not(:disabled) { border-color: var(--accent); }
+button.editor-cover .card-image { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; display: block; }
+.editor-name { margin: 0; font-size: 1.6rem; min-width: 0; }
+button.editor-name-button { all: unset; cursor: text; display: inline-flex; align-items: baseline; gap: 0.5rem; overflow-wrap: anywhere; border-radius: 4px; }
+button.editor-name-button:hover .editor-name-pen, button.editor-name-button:focus-visible .editor-name-pen { opacity: 1; }
+button.editor-name-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.editor-name-pen { font-size: 0.9rem; color: var(--text-3); opacity: 0.4; transition: opacity 0.15s; }
+input.editor-name-input { font-size: 1.4rem; font-weight: 700; width: min(30rem, 100%); padding: 0.15rem 0.4rem; }
+.editor-counts { margin: 0; grid-column: 2; }
+.editor-counts strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.editor-header-actions { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 0.4rem; align-items: center; }
+
+.editor-body { display: grid; grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr) minmax(16rem, 19rem); gap: 1rem; align-items: start; }
+.editor-body.narrow { grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr); }
+.editor-search, .editor-card-panel { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem; }
+.editor-search .pool-filters form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.editor-search .pool-filters form > * { width: 100%; max-width: none; }
+.editor-search.drop-out { outline: 2px dashed var(--bad-line); outline-offset: -2px; }
+.drop-out-note { color: var(--bad); font-size: 0.85rem; margin: 0 0 0.5rem; }
+.editor-search-count { margin: 0 0 0.4rem; }
+.hint-touch { display: none; }
+@media (hover: none) { .hint-touch { display: inline; } .hint-mouse { display: none; } }
+ul.editor-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+ul.editor-results li { display: flex; align-items: center; gap: 0.25rem; border-radius: var(--radius-sm); cursor: grab; }
+ul.editor-results li:hover { background: var(--surface-2); }
+button.result-main { all: unset; flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.55rem; padding: 0.2rem 0.3rem; cursor: pointer; border-radius: var(--radius-sm); }
+button.result-main:focus-visible { outline: 2px solid var(--accent); }
+button.result-main .card-image { width: 2.4rem; flex: none; border-radius: 3px; }
+.result-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.result-name { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-text .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.74rem; }
+.result-side { display: flex; align-items: center; gap: 0.1rem; flex: none; }
+.result-side button.sm { padding: 0.2rem 0.45rem; font-size: 0.74rem; opacity: 0.55; }
+ul.editor-results li:hover .result-side button.sm, .result-side button.sm:focus-visible { opacity: 1; }
+.result-side button.info { font-style: italic; font-family: Georgia, serif; }
+.in-deck { font-size: 0.72rem; font-weight: 700; color: var(--accent); background: var(--accent-wash); border: 1px solid var(--accent-line); border-radius: 999px; padding: 0 0.4rem; font-variant-numeric: tabular-nums; }
+.in-deck.at-limit { color: var(--text-2); background: var(--surface-3); border-color: var(--border); }
+.editor-search .pager { flex-wrap: wrap; font-size: 0.85rem; }
+
+.editor-deck { min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.editor-toolbar { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; }
+.save-note { margin-left: auto; }
+.save-note.conflict { color: var(--warn); }
+.editor-section { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.8rem 0.8rem; }
+.editor-section.drop-on { outline: 2px dashed var(--accent-line); outline-offset: -2px; }
+.editor-section h2 { font-size: 1rem; margin: 0 0 0.55rem; display: flex; align-items: baseline; gap: 0.4rem; }
+.editor-section h2 .bad { font-weight: 700; }
+.section-kinds { font-weight: 400; }
+.section-empty { margin: 0.25rem 0; padding: 1rem; border: 1px dashed var(--border); border-radius: var(--radius-sm); text-align: center; }
+ul.editor-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.9rem, 1fr)); gap: 0.55rem 0.45rem; }
+ul.editor-cards li { position: relative; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; cursor: grab; }
+ul.editor-cards li.drop-before::before { content: ""; position: absolute; left: -0.28rem; top: 0; bottom: 1rem; width: 3px; border-radius: 2px; background: var(--accent); }
+button.editor-card { all: unset; position: relative; display: block; cursor: pointer; border-radius: 5px; }
+button.editor-card .card-image { width: 100%; display: block; }
+button.editor-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul.editor-cards li.selected button.editor-card { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.editor-card .copies { position: absolute; right: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: rgba(10, 16, 16, 0.85);
+  border: 1px solid var(--accent-line); color: var(--accent); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+button.editor-card .copies.over { color: #fff; background: var(--bad); border-color: var(--bad); }
+.editor-card-controls { position: absolute; top: 0.25rem; left: 50%; transform: translateX(-50%); display: flex; gap: 0.2rem; opacity: 0; transition: opacity 0.12s; }
+ul.editor-cards li:hover .editor-card-controls, ul.editor-cards li.selected .editor-card-controls, .editor-card-controls:focus-within { opacity: 1; }
+.editor-card-controls button { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; background: rgba(10, 16, 16, 0.88); border-color: var(--accent-line); color: var(--accent); }
+.editor-card-controls button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+@media (hover: none) { .editor-card-controls { opacity: 1; } }
+.editor-checks { border-radius: var(--radius); padding: 0.55rem 0.8rem; background: var(--good-wash); border: 1px solid var(--good-line); }
+.editor-checks p { margin: 0; }
+.editor-checks.has-problems { background: var(--bad-wash); border-color: var(--bad-line); }
+.editor-checks ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.editor-stats summary { cursor: pointer; color: var(--text-2); }
+.editor-stats[open] summary { margin-bottom: 0.6rem; }
+
+.editor-card-panel .card-image-full { width: 100%; max-width: 17rem; display: block; margin: 0 auto; }
+.editor-card-panel.idle { min-height: 8rem; }
+.card-panel-count { font-size: 0.85rem; margin: 0 0 0.5rem; }
+.card-panel-actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.6rem; }
+.editor-shortcuts { margin-top: 0.75rem; }
+.editor-shortcuts summary { cursor: pointer; }
+.editor-shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; margin: 0.4rem 0 0; }
+.editor-shortcuts dt { color: var(--text); font-weight: 600; }
+.editor-shortcuts dd { margin: 0; color: var(--text-2); }
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 60; }
+.editor-card-panel.sheet { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 72vh; border-radius: var(--radius) var(--radius) 0 0;
+  display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.85rem; align-items: start; padding: 1rem; box-shadow: var(--shadow); }
+.editor-card-panel.sheet .card-image-full { width: 100%; }
+.editor-card-panel.sheet .popover-name { margin-top: 0; padding-right: 2rem; }
+.sheet-close { position: absolute; top: 0.5rem; right: 0.5rem; }
+
+@media (max-width: 1180px) {
+  .editor-header { grid-template-columns: auto minmax(0, 1fr); }
+  .editor-header-actions { grid-column: 1 / 3; grid-row: 3; margin-top: 0.6rem; }
+}
+@media (max-width: 760px) {
+  .editor-body.narrow { grid-template-columns: minmax(0, 1fr); }
+  .editor-search { position: static; max-height: none; overflow: visible; }
+  button.editor-cover { width: 5.5rem; }
+  .editor-name, input.editor-name-input { font-size: 1.25rem; }
+  .editor-tabs { margin: 0 0 0.75rem; }
+  ul.editor-cards { grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr)); gap: 0.45rem 0.35rem; }
+  .editor-card-controls button { width: 1.45rem; height: 1.45rem; font-size: 0.8rem; }
+  .editor-card-panel.sheet { grid-template-columns: 6.5rem minmax(0, 1fr); }
+}
 
 @media (max-width: 760px) {
   .decks-layout { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
@@ -2383,9 +2474,5 @@ ul.deck-cards li { display: flex; flex-direction: column; gap: 0.2rem; min-width
   ul.deck-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
   .deck-hint { display: none; }
   .import-fields { grid-template-columns: minmax(0, 1fr); }
-  .deck-header { gap: 0.85rem; align-items: flex-start; }
-  button.deck-header-cover { width: 6.5rem; }
-  .deck-header-text h1 { font-size: 1.35rem; }
-  ul.deck-cards { grid-template-columns: repeat(auto-fill, minmax(4.3rem, 1fr)); }
   table.deck-table th:nth-child(n+4), table.deck-table td:nth-child(n+4):not(:last-child) { display: none; }
 }

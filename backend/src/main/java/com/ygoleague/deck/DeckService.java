@@ -50,6 +50,9 @@ public class DeckService {
     static final int MAX_FOLDERS = 200;
     static final int MAX_NAME = 60;
     static final int MAX_IMPORT_CHARS = 50_000;
+    /** Sanity limits on a saved list, far above any real deck; the game's own limits are checks, not refusals. */
+    static final int MAX_ROWS = 200;
+    static final int MAX_COPIES = 60;
 
     /** A card as the deck pages show it: enough for the image, the kind and a short stats line. */
     public record DeckCard(long cardId, String name, String cardType, String frameType, String race, String attribute,
@@ -69,8 +72,17 @@ public class DeckService {
     /** The library: folders, decks, and decks deleted in the last {@link #KEEP_DELETED} (newest first). */
     public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted) {}
 
+    /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
-                           List<Entry> extra, List<Entry> side, Instant createdAt, Instant updatedAt) {}
+                           List<Entry> extra, List<Entry> side, int version, Instant createdAt, Instant updatedAt) {}
+
+    /** A row of a list to save; {@code passcode} null means the card's first artwork, {@code copies} null means 1. */
+    public record ListEntry(Long cardId, Long passcode, Integer copies) {}
+
+    /** A deck's whole list as the editor saves it, each section in its order. */
+    public record CardList(List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side) {}
+
+    public record Saved(int version, Instant updatedAt) {}
 
     /** A line of an import that didn't become cards, with the closest card names when it looked like a name. */
     public record Problem(int line, String text, String reason, List<String> suggestions) {}
@@ -136,8 +148,9 @@ public class DeckService {
         Map<Section, List<Entry>> sections = entries(d.variantId);
         Long first = sections.get(Section.MAIN).isEmpty() ? null : sections.get(Section.MAIN).getFirst().passcode();
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
-        return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? cover.passcode() : first,
-                sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.createdAt, d.updatedAt);
+        return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
+                sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, d.createdAt,
+                d.updatedAt);
     }
 
     /** The decks holding a card whose name contains {@code q} (at least 2 characters), with the matching names. */
@@ -279,6 +292,11 @@ public class DeckService {
                 .query(Long.class).single();
         long variant = jdbc.sql("insert into deck_variant (deck_id, name, is_base) values (:d, 'Base', true) returning id")
                 .param("d", deck).query(Long.class).single();
+        insertEntries(variant, sections);
+        return deck;
+    }
+
+    private void insertEntries(long variant, Map<Section, List<Key>> sections) {
         for (var e : sections.entrySet()) {
             int position = 0;
             for (Key k : e.getValue()) {
@@ -289,10 +307,60 @@ public class DeckService {
                         .param("n", k.copies).param("pos", position++).update();
             }
         }
-        return deck;
     }
 
     // ---- Changing decks -------------------------------------------------------------------------------------------
+
+    /**
+     * Replaces the deck's list (the editor's autosave, YGO-129) if the deck is still at {@code version}; a save made from
+     * an older copy is a 409, so two tabs never overwrite each other silently. Rows of the same card and artwork in a
+     * section are added up. The game's rules (40 to 60 cards, 3 copies) aren't enforced: a deck breaking them can still
+     * be saved (docs/deck-editor-plan.md decision 3).
+     */
+    @Transactional
+    public Saved saveCards(String deckId, int version, CardList list, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        if (list == null) throw bad("No list to save");
+        Map<Section, List<ListEntry>> given = new EnumMap<>(Section.class);
+        given.put(Section.MAIN, list.main() == null ? List.of() : list.main());
+        given.put(Section.EXTRA, list.extra() == null ? List.of() : list.extra());
+        given.put(Section.SIDE, list.side() == null ? List.of() : list.side());
+        if (given.values().stream().mapToInt(List::size).sum() > MAX_ROWS) throw bad("That's too many cards for a deck");
+
+        Set<Long> cardIds = new HashSet<>();
+        for (List<ListEntry> rows : given.values()) {
+            for (ListEntry e : rows) {
+                if (e == null || e.cardId() == null) throw bad("A card is missing its id");
+                cardIds.add(e.cardId());
+            }
+        }
+        Map<Long, DeckCard> cards = cards(cardIds);
+        Map<Section, List<Key>> sections = new EnumMap<>(Section.class);
+        for (var s : given.entrySet()) {
+            List<Key> keys = new ArrayList<>();
+            for (ListEntry e : s.getValue()) {
+                DeckCard card = cards.get(e.cardId());
+                if (card == null) throw bad("No card with id " + e.cardId());
+                long passcode = e.passcode() == null ? card.passcodes().getFirst() : e.passcode();
+                if (!card.passcodes().contains(passcode)) throw bad("That artwork isn't one of " + card.name() + "'s");
+                int copies = e.copies() == null ? 1 : e.copies();
+                if (copies < 1 || copies > MAX_COPIES) throw bad("Copies of " + card.name() + " must be 1 to " + MAX_COPIES);
+                keys.add(new Key(card.cardId(), passcode, copies));
+            }
+            sections.put(s.getKey(), merge(keys));
+        }
+
+        Saved saved = jdbc.sql("""
+                        update deck set version = version + 1, updated_at = now()
+                        where id = :d and version = :v returning version, updated_at""")
+                .param("d", d.id).param("v", version)
+                .query((rs, n) -> new Saved(rs.getInt(1), instant(rs, 2))).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This deck was changed somewhere else (another tab or device)"));
+        jdbc.sql("delete from deck_entry where variant_id = :v").param("v", d.variantId).update();
+        insertEntries(d.variantId, sections);
+        return saved;
+    }
 
     @Transactional
     public void rename(String deckId, String name, CurrentUser user) {
@@ -533,18 +601,19 @@ public class DeckService {
     // ---- Access and validation ------------------------------------------------------------------------------------
 
     private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
-                           Instant createdAt, Instant updatedAt) {}
+                           int version, Instant createdAt, Instant updatedAt) {}
 
     /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
     private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
         long id = ids.decode(PublicIdType.DECK, deckId).orElseThrow(DeckService::notFound);
         return jdbc.sql("""
-                        select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.created_at, d.updated_at
+                        select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version, d.created_at,
+                               d.updated_at
                         from deck d join deck_variant v on v.deck_id = d.id and v.is_base
                         where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
                 .param("d", id).param("u", user.userId()).param("all", deletedToo)
                 .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
-                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), instant(rs, 7), instant(rs, 8)))
+                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), instant(rs, 8), instant(rs, 9)))
                 .optional().orElseThrow(DeckService::notFound);
     }
 

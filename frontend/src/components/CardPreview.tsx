@@ -10,6 +10,10 @@ import { Loading } from "./Feedback";
 // so a list of cards costs nothing until someone actually looks at one.
 
 const details = new Map<number, Promise<CardDetail>>();
+/** A card's details, fetched once per page load and shared (the deck editor's card panel uses it too). */
+export function cardDetail(cardId: number): Promise<CardDetail> {
+  return load(cardId);
+}
 function load(cardId: number): Promise<CardDetail> {
   let p = details.get(cardId);
   if (!p) {
