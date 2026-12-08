@@ -45,7 +45,9 @@ export function useDeckActions({ folders, changed, onOpenCopy }: {
     } catch (e) { fail(e); }
   };
 
-  const textList = (deck: DeckRef) => setDialog(<TextListDialog deckId={deck.id} name={deck.name} onClose={close} />);
+  /** `variant` (YGO-131): a variant's list, titled "Deck - Variant". */
+  const textList = (deck: DeckRef, variant: { id: string; name: string } | null = null) => setDialog(
+    <TextListDialog deckId={deck.id} variant={variant?.id ?? null} name={variant ? `${deck.name} - ${variant.name}` : deck.name} onClose={close} />);
 
   /** To Recently deleted, with Undo on the toast. */
   const remove = async (decks: DeckRef[], after?: () => void) => {
@@ -61,9 +63,9 @@ export function useDeckActions({ folders, changed, onOpenCopy }: {
     } catch (e) { fail(e); }
   };
 
-  const download = (deck: DeckRef) => {
+  const download = (deck: DeckRef, variant: string | null = null) => {
     const a = document.createElement("a");
-    a.href = deckApi.ydkUrl(deck.id);
+    a.href = deckApi.ydkUrl(deck.id, variant);
     a.download = "";
     a.click();
   };

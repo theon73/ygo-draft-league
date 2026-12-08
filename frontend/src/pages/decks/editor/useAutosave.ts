@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../api/client";
 import { deckApi } from "../../../api/decks";
-import type { DeckList } from "./deckState";
+import type { DeckState } from "./variants";
 
 // Saves the editor's list a moment after each change (YGO-129). There's no Save button: the header shows "Saving…" and
 // "Saved". Saves go one at a time; changes made during a save are saved right after it.
@@ -17,10 +17,18 @@ export type SaveStatus =
 
 const DEBOUNCE_MS = 700;
 
-export function useAutosave(deckId: string, initialVersion: number, list: DeckList, rev: number) {
+/** The save body for the whole deck: the base's list and every variant's changes (YGO-131). */
+function save(deckId: string, version: number, state: DeckState, keepalive = false) {
+  return deckApi.saveCards(deckId, version, state.base, state.variants.map((v) => ({
+    id: v.id,
+    changes: v.changes.map((c) => ({ section: c.section.toUpperCase(), cardId: c.card.cardId, passcode: c.passcode, copies: c.copies })),
+  })), keepalive);
+}
+
+export function useAutosave(deckId: string, initialVersion: number, value: DeckState, rev: number) {
   const [status, setStatus] = useState<SaveStatus>({ kind: "saved" });
-  const latest = useRef({ list, rev });
-  latest.current = { list, rev };
+  const latest = useRef({ value, rev });
+  latest.current = { value, rev };
   const version = useRef(initialVersion);
   const savedRev = useRef(rev);
   const inFlight = useRef<Promise<void> | null>(null);
@@ -30,10 +38,10 @@ export function useAutosave(deckId: string, initialVersion: number, list: DeckLi
   const flush = useCallback(async (): Promise<void> => {
     while (inFlight.current) await inFlight.current;
     if (blocked.current) return;
-    const { list, rev } = latest.current;
+    const { value, rev } = latest.current;
     if (rev === savedRev.current) return;
     setStatus({ kind: "pending" });
-    const run = deckApi.saveCards(deckId, version.current, list)
+    const run = save(deckId, version.current, value)
       .then((s) => {
         version.current = s.version;
         savedRev.current = rev;
@@ -66,10 +74,10 @@ export function useAutosave(deckId: string, initialVersion: number, list: DeckLi
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       if (blocked.current) return;
       if (inFlight.current) { e.preventDefault(); return; }
-      const { list, rev } = latest.current;
+      const { value, rev } = latest.current;
       if (rev === savedRev.current) return;
       savedRev.current = rev;
-      void deckApi.saveCards(deckId, version.current, list, true)
+      void save(deckId, version.current, value, true)
         .then((s) => { version.current = s.version; })   // if the page stays after all
         .catch(() => { savedRev.current = -1; });
     };

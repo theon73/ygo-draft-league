@@ -50,6 +50,8 @@ export interface DeckView {
   main: DeckEntry[];
   extra: DeckEntry[];
   side: DeckEntry[];
+  /** The base first, then the named variants (YGO-131). */
+  variants: DeckVariantView[];
   /** How many times the list has been saved; the editor sends it back with its next save (YGO-129). */
   version: number;
   /** What the deck is built for (YGO-130); null: no format. */
@@ -81,9 +83,20 @@ export interface BanListRules { id: number; name: string; effectiveDate: string 
 
 export interface LegalIn { banListId: number; name: string; effectiveDate: string; legal: boolean }
 
+/** A variant: the base (no changes) or its changes; section in capitals as the server sends it. */
+export interface DeckVariantView {
+  id: string;
+  name: string;
+  base: boolean;
+  changes: { section: "MAIN" | "EXTRA" | "SIDE"; card: DeckCard; passcode: number; copies: number; stale: boolean }[];
+}
+
 export interface Saved { version: number; updatedAt: string }
 
 const listEntry = (e: DeckEntry) => ({ cardId: e.card.cardId, passcode: e.passcode, copies: e.copies });
+
+/** One variant's whole set of changes, as saved (YGO-131). */
+export interface VariantChanges { id: string; changes: { section: string; cardId: number; passcode: number; copies: number }[] }
 
 export interface ImportProblem { line: number; text: string; reason: string; suggestions: string[] }
 export interface ImportPreview { format: "ydk" | "text"; main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[]; problems: ImportProblem[] }
@@ -102,14 +115,22 @@ export const deckApi = {
   importDeck: (name: string, folderId: string | null, content: string) => apiPost<Created>("/decks/import", { name, folderId, content }),
   fromGauntlet: (playerId: string, folderId: string | null) => apiPost<Created>("/decks/from-gauntlet", { playerId, folderId }),
   /** The editor's autosave: the whole list; a 409 when the deck was saved elsewhere since `version`. */
-  saveCards: (id: string, version: number, list: { main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[] }, keepalive = false) =>
+  saveCards: (id: string, version: number, list: { main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[] },
+               variants: VariantChanges[] = [], keepalive = false) =>
     apiPut<Saved>(`/decks/${id}/cards`, {
-      version, main: list.main.map(listEntry), extra: list.extra.map(listEntry), side: list.side.map(listEntry),
+      version, main: list.main.map(listEntry), extra: list.extra.map(listEntry), side: list.side.map(listEntry), variants,
     }, keepalive),
+  createVariant: (id: string, name: string, from: string | null) =>
+    apiPost<{ id: string; version: number }>(`/decks/${id}/variants`, { name, from }),
+  renameVariant: (id: string, variantId: string, name: string) => apiPut(`/decks/${id}/variants/${variantId}/name`, { name }),
+  deleteVariant: (id: string, variantId: string) => apiDelete(`/decks/${id}/variants/${variantId}`),
+  orderVariants: (id: string, variantIds: string[]) => apiPut(`/decks/${id}/variants/order`, { variantIds }),
+  copyOut: (id: string, variantId: string) => apiPost<Created>(`/decks/${id}/variants/${variantId}/copy-out`),
   setFormat: (id: string, banListId: number | null, tcgCutoff: string | null) => apiPut(`/decks/${id}/format`, { banListId, tcgCutoff }),
   banLists: () => apiGet<BanListChoice[]>("/decks/ban-lists"),
   banListRules: (listId: number) => apiGet<BanListRules>(`/decks/ban-lists/${listId}`),
-  legalIn: (id: string) => apiGet<LegalIn[]>(`/decks/${id}/legal-in`),
+  legalIn: (id: string, variant: string | null = null) =>
+    apiGet<LegalIn[]>(`/decks/${id}/legal-in${variant ? `?variant=${variant}` : ""}`),
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),
@@ -117,12 +138,12 @@ export const deckApi = {
   move: (deckIds: string[], folderId: string | null) => apiPut("/decks/folder", { deckIds, folderId }),
   remove: (deckIds: string[]) => apiPost("/decks/delete", { deckIds }),
   restore: (deckIds: string[]) => apiPost("/decks/restore", { deckIds }),
-  text: async (id: string) => {
-    const res = await fetch(`/api/decks/${id}/deck.txt`, { credentials: "include" });
+  text: async (id: string, variant: string | null = null) => {
+    const res = await fetch(`/api/decks/${id}/deck.txt${variant ? `?variant=${variant}` : ""}`, { credentials: "include" });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     return res.text();
   },
-  ydkUrl: (id: string) => `/api/decks/${id}/deck.ydk`,
+  ydkUrl: (id: string, variant: string | null = null) => `/api/decks/${id}/deck.ydk${variant ? `?variant=${variant}` : ""}`,
   createFolder: (name: string, parentId: string | null) => apiPost<DeckFolder>("/deck-folders", { name, parentId }),
   renameFolder: (id: string, name: string) => apiPut(`/deck-folders/${id}/name`, { name }),
   moveFolder: (id: string, parentId: string | null) => apiPut(`/deck-folders/${id}/parent`, { parentId }),

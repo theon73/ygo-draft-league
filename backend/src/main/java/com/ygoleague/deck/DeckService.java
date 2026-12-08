@@ -55,6 +55,8 @@ public class DeckService {
     /** Sanity limits on a saved list, far above any real deck; the game's own limits are checks, not refusals. */
     static final int MAX_ROWS = 200;
     static final int MAX_COPIES = 60;
+    static final int MAX_VARIANTS = 20;
+    static final int MAX_VARIANT_NAME = 40;
 
     /** A card as the deck pages show it: enough for the image, the kind and a short stats line. */
     public record DeckCard(long cardId, String name, String cardType, String frameType, String race, String attribute,
@@ -77,7 +79,25 @@ public class DeckService {
 
     /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
-                           List<Entry> extra, List<Entry> side, int version, Format format, Instant createdAt, Instant updatedAt) {}
+                           List<Entry> extra, List<Entry> side, int version, Format format, List<VariantView> variants,
+                           Instant createdAt, Instant updatedAt) {}
+
+    /**
+     * A deck's variant (YGO-131): the base (first, no changes) or a named set of changes to it. The editor works out each
+     * variant's list itself; exports and checks take {@code ?variant=}.
+     */
+    public record VariantView(String id, String name, boolean base, List<Change> changes) {}
+
+    /** A variant's change: copies of a card (in one artwork) added to a section, or taken out (negative). */
+    public record Change(String section, DeckCard card, long passcode, int copies, boolean stale) {}
+
+    /** A change as the editor saves it. */
+    public record ChangeEntry(String section, Long cardId, Long passcode, Integer copies) {}
+
+    /** All of one variant's changes, replacing what it had. */
+    public record VariantChanges(String id, List<ChangeEntry> changes) {}
+
+    public record CreatedVariant(String id, int version) {}
 
     /**
      * A deck's format (YGO-130): a ban list and a release cutoff, either or both absent. {@code cutoff} is the one that
@@ -169,7 +189,153 @@ public class DeckService {
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
                 sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, format(d, user),
-                d.createdAt, d.updatedAt);
+                variants(d), d.createdAt, d.updatedAt);
+    }
+
+    // ---- Variants (YGO-131) ----------------------------------------------------------------------------------------
+
+    private record VariantRow(long id, String name, boolean base) {}
+
+    private List<VariantRow> variantRows(long deckId) {
+        return jdbc.sql("select id, name, is_base from deck_variant where deck_id = :d order by is_base desc, position, id")
+                .param("d", deckId).query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3))).list();
+    }
+
+    private List<VariantView> variants(DeckRow d) {
+        List<VariantRow> rows = variantRows(d.id);
+        List<DeckVariants.Line> base = lines(d.variantId);
+        List<VariantView> out = new ArrayList<>();
+        for (VariantRow v : rows) {
+            if (v.base) { out.add(new VariantView(variantId(v.id), "Base", true, List.of())); continue; }
+            List<DeckVariants.Line> changes = lines(v.id);
+            Map<Long, DeckCard> cards = cards(changes.stream().map(DeckVariants.Line::cardId).toList());
+            out.add(new VariantView(variantId(v.id), v.name, false, changes.stream()
+                    .map(c -> new Change(c.section().name(), cards.get(c.cardId()), c.passcode(), c.copies(), DeckVariants.stale(c, base)))
+                    .toList()));
+        }
+        return out;
+    }
+
+    /** A variant's rows (the base's list, or another variant's changes), in order, with each card's kind. */
+    private List<DeckVariants.Line> lines(long variantId) {
+        return jdbc.sql("""
+                        select e.section, e.card_id, e.passcode, e.copies, c.card_type from deck_entry e
+                        join card c on c.id = e.card_id where e.variant_id = :v order by e.section, e.position""")
+                .param("v", variantId)
+                .query((rs, n) -> new DeckVariants.Line(Section.valueOf(rs.getString(1)), rs.getLong(2), rs.getLong(3), rs.getInt(4),
+                        kind(rs.getString(5))))
+                .list();
+    }
+
+    /** The deck's variant by public id (null or blank: the base), or 404. */
+    private VariantRow variant(DeckRow d, String variantId) {
+        if (variantId == null || variantId.isBlank()) return new VariantRow(d.variantId, "Base", true);
+        long id = ids.decode(PublicIdType.DECK_VARIANT, variantId).orElseThrow(DeckService::notFound);
+        return jdbc.sql("select id, name, is_base from deck_variant where id = :v and deck_id = :d")
+                .param("v", id).param("d", d.id)
+                .query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3))).optional()
+                .orElseThrow(DeckService::notFound);
+    }
+
+    /** A variant's whole list: the base's, or the base with the variant's changes applied. */
+    private Map<Section, List<Entry>> listOf(DeckRow d, VariantRow v) {
+        if (v.base) return entries(d.variantId);
+        List<DeckVariants.Line> resolved = DeckVariants.resolve(lines(d.variantId), lines(v.id));
+        Map<Long, DeckCard> cards = cards(resolved.stream().map(DeckVariants.Line::cardId).toList());
+        Map<Section, List<Entry>> out = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) out.put(s, new ArrayList<>());
+        resolved.forEach(l -> out.get(l.section()).add(new Entry(cards.get(l.cardId()), l.passcode(), l.copies())));
+        return out;
+    }
+
+    /** "Frogs", or "Frogs - vs Chaos" for a variant: the export's file name. */
+    public String exportName(String deckId, String variantId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        VariantRow v = variant(d, variantId);
+        return v.base ? d.name : d.name + " - " + v.name;
+    }
+
+    /** A new variant named {@code name}, starting as a copy of {@code fromId}'s changes (none: the base's list as is). */
+    @Transactional
+    public CreatedVariant createVariant(String deckId, String name, String fromId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        String n = validVariantName(name);
+        VariantRow from = variant(d, fromId);
+        int count = jdbc.sql("select count(*) from deck_variant where deck_id = :d").param("d", d.id).query(Integer.class).single();
+        if (count > MAX_VARIANTS) throw bad("A deck can have at most " + MAX_VARIANTS + " variants");
+        long id = jdbc.sql("""
+                        insert into deck_variant (deck_id, name, position)
+                        values (:d, :n, (select coalesce(max(position), 0) + 1 from deck_variant where deck_id = :d)) returning id""")
+                .param("d", d.id).param("n", n).query(Long.class).single();
+        if (!from.base) {
+            jdbc.sql("""
+                            insert into deck_entry (variant_id, section, card_id, passcode, copies, position)
+                            select :to, section, card_id, passcode, copies, position from deck_entry where variant_id = :from""")
+                    .param("to", id).param("from", from.id).update();
+        }
+        return new CreatedVariant(variantId(id), bump(d.id));
+    }
+
+    @Transactional
+    public void renameVariant(String deckId, String variantId, String name, CurrentUser user) {
+        VariantRow v = variant(require(deckId, user, false), variantId);
+        if (v.base) throw bad("The base keeps its name");
+        jdbc.sql("update deck_variant set name = :n where id = :v").param("n", validVariantName(name)).param("v", v.id).update();
+    }
+
+    /** Deletes a variant (never the base); returns the deck's new version. */
+    @Transactional
+    public int deleteVariant(String deckId, String variantId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        VariantRow v = variant(d, variantId);
+        if (v.base) throw bad("The base can't be deleted");
+        jdbc.sql("delete from deck_variant where id = :v").param("v", v.id).update();
+        return bump(d.id);
+    }
+
+    /** Puts the variants (not the base, which stays first) in the given order. */
+    @Transactional
+    public void orderVariants(String deckId, List<String> variantIds, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        int position = 1;
+        for (String id : variantIds == null ? List.<String>of() : variantIds) {
+            VariantRow v = variant(d, id);
+            if (!v.base) jdbc.sql("update deck_variant set position = :p where id = :v").param("p", position++).param("v", v.id).update();
+        }
+    }
+
+    /** "Make its own deck": a new deck holding the variant's whole list, named "Deck - Variant", in the same folder. */
+    @Transactional
+    public Created copyOut(String deckId, String variantId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        VariantRow v = variant(d, variantId);
+        Map<Section, List<Key>> sections = new EnumMap<>(Section.class);
+        listOf(d, v).forEach((s, entries) -> sections.put(s, entries.stream()
+                .map(e -> new Key(e.card().cardId(), e.passcode(), e.copies())).toList()));
+        String name = fileSafe(v.base ? d.name : d.name + " - " + v.name);
+        Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
+        boolean taken = jdbc.sql("select exists (select 1 from deck where user_id = :u and name = :n and deleted_at is null)")
+                .param("u", user.userId()).param("n", name).query(Boolean.class).single();
+        long copy = insert(user, taken ? copyName(name, user.userId()) : name, d.folderId, cover, sections);
+        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c where id = :d")
+                .param("l", d.formatList).param("c", d.formatCutoff).param("d", copy).update();
+        return new Created(deckId(copy), List.of());
+    }
+
+    private int bump(long deckId) {
+        return jdbc.sql("update deck set version = version + 1, updated_at = now() where id = :d returning version")
+                .param("d", deckId).query(Integer.class).single();
+    }
+
+    static String validVariantName(String name) {
+        String n = name == null ? "" : name.strip();
+        if (n.isEmpty()) throw bad("Give the variant a name");
+        if (n.length() > MAX_VARIANT_NAME) throw bad("A variant name can be at most " + MAX_VARIANT_NAME + " characters");
+        return n;
+    }
+
+    private String variantId(long id) {
+        return ids.encode(PublicIdType.DECK_VARIANT, id);
     }
 
     // ---- Formats, ban lists and checks (YGO-130) -------------------------------------------------------------------
@@ -230,8 +396,10 @@ public class DeckService {
      * list and no cutoff, sizes, copies and sections only.
      */
     @Transactional(readOnly = true)
-    public List<DeckCheck.Problem> check(String deckId, Long banListId, LocalDate cutoff, boolean useFormat, CurrentUser user) {
+    public List<DeckCheck.Problem> check(String deckId, String variantId, Long banListId, LocalDate cutoff, boolean useFormat,
+                                         CurrentUser user) {
         DeckRow d = require(deckId, user, false);
+        VariantRow v = variant(d, variantId);
         Long list = banListId;
         LocalDate date = cutoff;
         if (useFormat && list == null && date == null) {
@@ -239,14 +407,14 @@ public class DeckService {
             if (f != null) { list = f.banListId(); date = f.cutoff(); }
         }
         if (list != null && !listVisible(list, user)) throw notFound();
-        return DeckCheck.check(checkRows(d.variantId), DeckCheck.Rules.standard(list == null ? Map.of() : statuses(list), date));
+        return DeckCheck.check(checkRows(listOf(d, v)), DeckCheck.Rules.standard(list == null ? Map.of() : statuses(list), date));
     }
 
     /** Every official list, oldest first, and whether the deck passes it (its date as the release cutoff). */
     @Transactional(readOnly = true)
-    public List<LegalIn> legalIn(String deckId, CurrentUser user) {
+    public List<LegalIn> legalIn(String deckId, String variantId, CurrentUser user) {
         DeckRow d = require(deckId, user, false);
-        List<DeckCheck.Row> rows = checkRows(d.variantId);
+        List<DeckCheck.Row> rows = checkRows(listOf(d, variant(d, variantId)));
         record L(long id, String name, LocalDate date, long revision) {}
         List<L> lists = jdbc.sql("""
                         select l.id, l.name, l.effective_date,
@@ -267,15 +435,11 @@ public class DeckService {
                 DeckCheck.passes(rows, byRevision.getOrDefault(l.revision, Map.of()), l.date))).toList();
     }
 
-    private List<DeckCheck.Row> checkRows(long variantId) {
-        return jdbc.sql("""
-                        select c.id, c.name, e.section, sum(e.copies), c.card_type, c.tcg_date
-                        from deck_entry e join card c on c.id = e.card_id where e.variant_id = :v
-                        group by c.id, c.name, e.section, c.card_type, c.tcg_date""")
-                .param("v", variantId)
-                .query((rs, n) -> new DeckCheck.Row(rs.getLong(1), rs.getString(2), Section.valueOf(rs.getString(3)), rs.getInt(4),
-                        isExtraDeck(rs.getString(5)), rs.getObject(6, LocalDate.class)))
-                .list();
+    private static List<DeckCheck.Row> checkRows(Map<Section, List<Entry>> list) {
+        List<DeckCheck.Row> out = new ArrayList<>();
+        list.forEach((s, entries) -> entries.forEach(e -> out.add(new DeckCheck.Row(e.card().cardId(), e.card().name(), s,
+                e.copies(), isExtraDeck(e.card().cardType()), e.card().tcgDate()))));
+        return out;
     }
 
     /** Official lists, and the lists of leagues you're a member of. */
@@ -320,16 +484,18 @@ public class DeckService {
     // ---- Exports --------------------------------------------------------------------------------------------------
 
     @Transactional(readOnly = true)
-    public String ydk(String deckId, CurrentUser user) {
-        DeckView d = deck(deckId, user);
-        return DeckLists.ydk(rows(d.main()), rows(d.extra()), rows(d.side()));
+    public String ydk(String deckId, String variantId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        Map<Section, List<Entry>> l = listOf(d, variant(d, variantId));
+        return DeckLists.ydk(rows(l.get(Section.MAIN)), rows(l.get(Section.EXTRA)), rows(l.get(Section.SIDE)));
     }
 
     /** The list as text, one {@code Nx Name} row per card (artworks of the same card counted together). */
     @Transactional(readOnly = true)
-    public String text(String deckId, CurrentUser user) {
-        DeckView d = deck(deckId, user);
-        return DeckLists.text(byName(d.main()), byName(d.extra()), byName(d.side()));
+    public String text(String deckId, String variantId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        Map<Section, List<Entry>> l = listOf(d, variant(d, variantId));
+        return DeckLists.text(byName(l.get(Section.MAIN)), byName(l.get(Section.EXTRA)), byName(l.get(Section.SIDE)));
     }
 
     private static List<Row> rows(List<Entry> entries) {
@@ -414,6 +580,18 @@ public class DeckService {
         long copy = insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections);
         jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c where id = :d")
                 .param("l", d.formatList).param("c", d.formatCutoff).param("d", copy).update();
+        jdbc.sql("""
+                        insert into deck_variant (deck_id, name, position, is_base)
+                        select :copy, name, position, false from deck_variant where deck_id = :d and not is_base order by position, id""")
+                .param("copy", copy).param("d", d.id).update();
+        jdbc.sql("""
+                        insert into deck_entry (variant_id, section, card_id, passcode, copies, position)
+                        select n.id, e.section, e.card_id, e.passcode, e.copies, e.position
+                        from deck_variant o join deck_variant n on n.deck_id = :copy and not n.is_base
+                             and n.name = o.name and n.position = o.position
+                        join deck_entry e on e.variant_id = o.id
+                        where o.deck_id = :d and not o.is_base""")
+                .param("copy", copy).param("d", d.id).update();
         return new Created(deckId(copy), List.of());
     }
 
@@ -466,6 +644,15 @@ public class DeckService {
      */
     @Transactional
     public Saved saveCards(String deckId, int version, CardList list, CurrentUser user) {
+        return saveCards(deckId, version, list, null, user);
+    }
+
+    /**
+     * Saves the base's list and, when {@code variants} is given, those variants' changes (each replacing what it had),
+     * all at one version. Variants left out keep their changes.
+     */
+    @Transactional
+    public Saved saveCards(String deckId, int version, CardList list, List<VariantChanges> variants, CurrentUser user) {
         DeckRow d = require(deckId, user, false);
         if (list == null) throw bad("No list to save");
         Map<Section, List<ListEntry>> given = new EnumMap<>(Section.class);
@@ -506,7 +693,41 @@ public class DeckService {
                         "This deck was changed somewhere else (another tab or device)"));
         jdbc.sql("delete from deck_entry where variant_id = :v").param("v", d.variantId).update();
         insertEntries(d.variantId, sections);
+        for (VariantChanges vc : variants == null ? List.<VariantChanges>of() : variants) {
+            VariantRow v = variant(d, vc.id());
+            if (v.base) throw bad("The base's list is the deck's list, not changes");
+            Map<Section, List<Key>> changes = changes(vc.changes());
+            jdbc.sql("delete from deck_entry where variant_id = :v").param("v", v.id).update();
+            insertEntries(v.id, changes);
+        }
         return saved;
+    }
+
+    /** A variant's changes, checked: real cards and artworks, sections, copies not zero; repeats added up. */
+    private Map<Section, List<Key>> changes(List<ChangeEntry> given) {
+        List<ChangeEntry> rows = given == null ? List.of() : given;
+        if (rows.size() > MAX_ROWS) throw bad("That's too many changes for a variant");
+        Map<Long, DeckCard> cards = cards(rows.stream().map(e -> {
+            if (e == null || e.cardId() == null) throw bad("A card is missing its id");
+            return e.cardId();
+        }).toList());
+        Map<Section, Map<String, Key>> out = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) out.put(s, new LinkedHashMap<>());
+        for (ChangeEntry e : rows) {
+            Section section;
+            try { section = Section.valueOf(String.valueOf(e.section())); } catch (IllegalArgumentException x) { throw bad("No section " + e.section()); }
+            DeckCard card = cards.get(e.cardId());
+            if (card == null) throw bad("No card with id " + e.cardId());
+            long passcode = e.passcode() == null ? card.passcodes().getFirst() : e.passcode();
+            if (!card.passcodes().contains(passcode)) throw bad("That artwork isn't one of " + card.name() + "'s");
+            int copies = e.copies() == null ? 0 : e.copies();
+            if (copies == 0 || Math.abs(copies) > MAX_COPIES) throw bad("A change to " + card.name() + " must be 1 to " + MAX_COPIES + " copies in or out");
+            out.get(section).merge(card.cardId() + ":" + passcode, new Key(card.cardId(), passcode, copies),
+                    (a, b) -> new Key(a.cardId, a.passcode, a.copies + b.copies));
+        }
+        Map<Section, List<Key>> result = new EnumMap<>(Section.class);
+        out.forEach((s, m) -> result.put(s, m.values().stream().filter(k -> k.copies != 0).toList()));
+        return result;
     }
 
     @Transactional

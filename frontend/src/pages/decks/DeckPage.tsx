@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, type BanStatus } from "../../api/client";
 import { deckApi, folderPath, type BanListChoice, type DeckCard, type DeckEntry, type DeckFolder, type DeckView } from "../../api/decks";
 import CardImage from "../../components/CardImage";
@@ -9,13 +9,15 @@ import DeckBreakdown from "../gauntlet/DeckBreakdown";
 import CardPanel, { type Focus } from "./editor/CardPanel";
 import {
   add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, isSorted, kind, moveOne, remove, reorder, SECTION_TITLE, sectionTotal, sortAll,
-  toggleSide, type CheckRules, type DeckList, type Edit, type Problem, type Section,
+  toggleSide, type CheckRules, type DeckList, type Edit, type History, type HistoryAction, type Problem, type Section,
 } from "./editor/deckState";
 import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against } from "./editor/FormatPieces";
 import SearchPanel from "./editor/SearchPanel";
 import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
-import { Menu } from "./DeckDialogs";
+import { applyToBase, dropChange, listFor, withList, type DeckState } from "./editor/variants";
+import { ChangesSummary, VariantTabs, type VariantName } from "./editor/VariantPieces";
+import { Menu, NameDialog } from "./DeckDialogs";
 import { useDeckActions } from "./useDeckActions";
 
 // The deck editor (YGO-129, docs/deck-editor-plan.md §4.2) at /decks/:id. Three columns on a wide screen: card search,
@@ -67,7 +69,15 @@ type Layout = "stacked" | "spread";
 const LAYOUT_KEY = "deckEditor.layout";
 const storedLayout = (): Layout => { try { return localStorage.getItem(LAYOUT_KEY) === "spread" ? "spread" : "stacked"; } catch { return "stacked"; } };
 
-const listOf = (d: DeckView): DeckList => ({ main: d.main, extra: d.extra, side: d.side });
+/** The deck as the editor holds it: the base's list and each variant's changes (YGO-131). */
+const stateOf = (d: DeckView): DeckState => ({
+  base: { main: d.main, extra: d.extra, side: d.side },
+  variants: d.variants.filter((v) => !v.base).map((v) => ({
+    id: v.id, name: v.name,
+    changes: v.changes.map((c) => ({ section: c.section.toLowerCase() as Section, card: c.card, passcode: c.passcode, copies: c.copies })),
+  })),
+});
+const namesOf = (d: DeckView): VariantName[] => d.variants.filter((v) => !v.base).map((v) => ({ id: v.id, name: v.name }));
 
 export default function DeckPage() {
   const { deckId } = useParams();
@@ -99,9 +109,25 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const confirm = useConfirm();
   const [meta, setMeta] = useState(initial);   // name, cover, folder: changed through the deck actions, not the list
   useEffect(() => setMeta(initial), [initial]);
-  const [state, dispatch] = useReducer(history, { list: listOf(initial), past: [], future: [], rev: 0 });
-  const { list } = state;
-  const save = useAutosave(initial.id, initial.version, list, state.rev);
+  const [state, dispatch] = useReducer((s: History<DeckState>, a: HistoryAction<DeckState>) => history(s, a),
+    { value: stateOf(initial), past: [], future: [], rev: 0 });
+  const save = useAutosave(initial.id, initial.version, state.value, state.rev);
+
+  // Variants (YGO-131): the tab on screen is in the URL (?variant=); names and order live outside the undo history.
+  const [params, setParams] = useSearchParams();
+  const [names, setNames] = useState<VariantName[]>(() => namesOf(initial));
+  const variantId = names.some((v) => v.id === params.get("variant")) ? params.get("variant") : null;
+  const variant = variantId ? state.value.variants.find((v) => v.id === variantId) ?? null : null;
+  const variantName = names.find((v) => v.id === variantId)?.name ?? null;
+  const goTo = (id: string | null) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (id) next.set("variant", id); else next.delete("variant");
+    return next;
+  }, { replace: true });
+  const list = useMemo(() => listFor(state.value, variantId), [state.value, variantId]);
+  /** Replaces the list on screen: the base's, or the variant's (worked out again as changes). */
+  const commit = (next: DeckList) => dispatch({ type: "set", value: withList(state.value, variantId, next) });
+  const commitState = (next: DeckState) => dispatch({ type: "set", value: next });
   const [selected, setSelected] = useState<Selected | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -146,14 +172,14 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
   const apply = (edit: Edit, quiet = false): boolean => {
     if ("refused" in edit) { if (!quiet) toast(edit.refused, "bad"); return false; }
-    dispatch({ type: "set", list: edit.list });
+    commit(edit.list);
     return true;
   };
   const addCard = (card: DeckCard, passcode: number, side: boolean) => {
     const edit = add(list, card, passcode, side ? "side" : "main", limits);
     if (apply(edit) && "list" in edit && edit.section) setFocus({ card, passcode, section: edit.section });
   };
-  const removeOne = (section: Section, key: string, n = 1) => dispatch({ type: "set", list: remove(list, section, key, n) });
+  const removeOne = (section: Section, key: string, n = 1) => commit(remove(list, section, key, n));
 
   // Keyboard: on the selected card, + / − / Delete / S; anywhere, undo and redo. Not while typing in a box or a dialog.
   useEffect(() => {
@@ -192,23 +218,100 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     if (open && sheetMode) setSheetOpen(true);
   };
 
+  // ---- Variant actions: these change the deck on the server at once (after saving what's pending) and start a fresh
+  // undo history from the deck as it then is.
+  const reloadDeck = async (goToId: string | null) => {
+    const d = await deckApi.get(meta.id);
+    dispatch({ type: "load", value: stateOf(d) });
+    setNames(namesOf(d));
+    save.reset(d.version);
+    goTo(goToId);
+  };
+  const newVariant = () => actions.setDialog(
+    <NameDialog title={variantName ? `New variant from ${variantName}` : "New variant"} label="Variant name" saveLabel="Create"
+                initial={names.length === 0 ? "Side plan" : ""} onClose={actions.close}
+                onSave={async (name) => {
+                  await save.flush();
+                  const v = await deckApi.createVariant(meta.id, name, variantId);
+                  await reloadDeck(v.id);
+                }} />);
+  const renameVariant = (v: VariantName) => actions.setDialog(
+    <NameDialog title="Rename variant" label="Variant name" initial={v.name} onClose={actions.close}
+                onSave={async (name) => {
+                  await deckApi.renameVariant(meta.id, v.id, name);
+                  setNames((ns) => ns.map((x) => (x.id === v.id ? { ...x, name } : x)));
+                }} />);
+  /** "vs Chaos (copy)", or "(copy 2)" and on when that's taken; cut to fit the 40-character limit. */
+  const copyName = (original: string) => {
+    const name = original.replace(/ \(copy(?: \d+)?\)$/, "");   // a copy of a copy is "(copy 2)", not "(copy) (copy)"
+    for (let i = 1; ; i++) {
+      const suffix = i === 1 ? " (copy)" : ` (copy ${i})`;
+      const n = `${name.slice(0, 40 - suffix.length).trim()}${suffix}`;
+      if (!names.some((x) => x.name === n)) return n;
+    }
+  };
+  const duplicateVariant = async (v: VariantName) => {
+    try {
+      await save.flush();
+      const c = await deckApi.createVariant(meta.id, copyName(v.name), v.id);
+      await reloadDeck(c.id);
+    } catch (e) { toast((e as Error).message, "bad"); }
+  };
+  const moveVariant = (v: VariantName, by: -1 | 1) => {
+    const i = names.findIndex((x) => x.id === v.id);
+    const next = [...names];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setNames(next);
+    deckApi.orderVariants(meta.id, next.map((x) => x.id)).catch((e: Error) => toast(e.message, "bad"));
+  };
+  const copyOut = async (v: VariantName) => {
+    try {
+      await save.flush();
+      const c = await deckApi.copyOut(meta.id, v.id);
+      toast(`Made ${meta.name} - ${v.name} its own deck`, "good", { label: "Open", onClick: () => navigate(`/decks/${c.id}`) });
+    } catch (e) { toast((e as Error).message, "bad"); }
+  };
+  const deleteVariant = async (v: VariantName) => {
+    if (!(await confirm({ title: `Delete ${v.name}?`, message: "Its changes go; the base and the other variants stay as they are.", confirmLabel: "Delete", danger: true }))) return;
+    try {
+      await save.flush();
+      await deckApi.deleteVariant(meta.id, v.id);
+      await reloadDeck(null);
+      toast(`Deleted ${v.name}`, "good");
+    } catch (e) { toast((e as Error).message, "bad"); }
+  };
+
+  // On a variant's tab: which entries changed (+n / −n on the card), and base cards it took out entirely (shown dimmed).
+  const marks = useMemo(() => {
+    const out = new Map<string, number>();
+    if (!variant) return out;
+    for (const c of variant.changes) out.set(`${c.section}:${entryKey(c)}`, c.copies);
+    return out;
+  }, [variant]);
+  const ghosts = (s: Section): DeckEntry[] => {
+    if (!variant) return [];
+    const present = new Set(list[s].map((e) => entryKey(e)));
+    return state.value.base[s].filter((e) => !present.has(entryKey(e)));
+  };
+
   const dropOn = (section: Section, beforeKey: string | null) => {
     const d = drag;
     setDrag(null);
     if (!d) return;
     if (d.from === "search") {
       const edit = add(list, d.card, d.card.passcodes[0], section, limits);
-      if ("list" in edit && edit.section === section && beforeKey) {
-        dispatch({ type: "set", list: reorder(edit.list, section, entryKey({ card: d.card, passcode: d.card.passcodes[0] }), beforeKey) });
+      if ("list" in edit && edit.section === section && beforeKey && !variantId) {
+        commit(reorder(edit.list, section, entryKey({ card: d.card, passcode: d.card.passcodes[0] }), beforeKey));
       } else {
         apply(edit);
       }
     } else if (d.from === section) {
-      dispatch({ type: "set", list: reorder(list, section, d.key, beforeKey) });
+      if (variantId) { toast("A variant follows the base's order; reorder on the Base tab", "bad"); return; }
+      commit(reorder(list, section, d.key, beforeKey));
     } else {
       const edit = moveOne(list, d.from, d.key, section, limits);
-      if ("list" in edit && edit.section === section && beforeKey) {
-        dispatch({ type: "set", list: reorder(edit.list, section, d.key, beforeKey) });   // one undo step, not two
+      if ("list" in edit && edit.section === section && beforeKey && !variantId) {
+        commit(reorder(edit.list, section, d.key, beforeKey));   // one undo step, not two
       } else {
         apply(edit);
       }
@@ -222,11 +325,18 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
   const deckColumn = (
     <section className="editor-deck" aria-label="Deck">
+      {names.length > 0 && (
+        <VariantTabs variants={names} current={variantId} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
+                     onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />
+      )}
       <div className="editor-toolbar">
         <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>
         <button type="button" className="ghost sm" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
-        <button type="button" className="ghost sm" disabled={sortedAlready} onClick={() => dispatch({ type: "set", list: sortAll(list) })}
-                title="Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order.">Sort</button>
+        <button type="button" className="ghost sm" disabled={sortedAlready || variantId !== null} onClick={() => commit(sortAll(list))}
+                title={variantId ? "A variant follows the base's order: sort on the Base tab"
+                  : "Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order."}>Sort</button>
+        {names.length === 0 && <VariantTabs variants={names} current={null} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
+                                            onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />}
         <span className="layout-toggle editor-layout" role="group" aria-label="Copies">
           <button type="button" className={layout === "stacked" ? "on" : ""} aria-pressed={layout === "stacked"} onClick={() => chooseLayout("stacked")}
                   title="One card per name, with a count (×3)">Stacked</button>
@@ -236,13 +346,19 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         <SaveNote status={save.status} onRetry={() => void save.flush()}
                   onReload={async () => {
                     const d = await deckApi.get(meta.id);
-                    dispatch({ type: "load", list: listOf(d) });
+                    dispatch({ type: "load", value: stateOf(d) });
+                    setNames(namesOf(d));
                     save.reset(d.version);
                   }}
                   onKeepMine={() => void save.overwrite()} />
       </div>
+      {variant && (
+        <ChangesSummary changes={variant.changes} base={state.value.base}
+                        onApply={(c) => commitState(applyToBase(state.value, variant.id, c))}
+                        onDrop={(c) => commitState(dropChange(state.value, variant.id, c))} />
+      )}
       {(["main", "extra", "side"] as Section[]).map((s) => (
-        <SectionGrid key={s} section={s} entries={list[s]} layout={layout} statuses={statuses} limits={limits} flagged={flagged} selected={selected} drag={drag}
+        <SectionGrid key={s} section={s} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -264,7 +380,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   );
 
   const flush = save.flush;
-  const legalIn = useCallback(async () => { await flush(); return deckApi.legalIn(initial.id); }, [flush, initial.id]);
+  const legalIn = useCallback(async () => { await flush(); return deckApi.legalIn(initial.id, variantId); }, [flush, initial.id, variantId]);
 
   const searchColumn = (
     <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} statuses={statuses}
@@ -305,15 +421,15 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           </button>
         </p>
         <div className="editor-header-actions">
-          <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref))}>Download .ydk</button>
-          <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref))}>View as text</button>
+          <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref, variantId))}>Download .ydk</button>
+          <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null))}>View as text</button>
           <Menu label="More deck actions" items={[
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },
             { label: "Move to…", onClick: () => actions.move([ref]) },
             { label: "Clear the deck", onClick: async () => {
               if (await confirm({ title: "Clear the deck?", message: "Every card comes out of the Main, Extra and Side Deck. You can undo it.", confirmLabel: "Clear", danger: true })) {
-                dispatch({ type: "set", list: { main: [], extra: [], side: [] } });
+                commit({ main: [], extra: [], side: [] });
               }
             } },
             "divider",
@@ -412,9 +528,11 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, entries, layout, statuses, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   section: Section;
   entries: DeckEntry[];
+  marks: Map<string, number>;   // on a variant's tab: "section:card:passcode" → its change (+2 / −1)
+  ghosts: DeckEntry[];          // on a variant's tab: base cards it takes out entirely
   limits: typeof DEFAULT_LIMITS;
   flagged: Set<number>;
   selected: Selected | null;
@@ -460,7 +578,7 @@ function SectionGrid({ section, entries, layout, statuses, limits, flagged, sele
           <span className="muted small section-kinds">({byKind.map((c, k) => c > 0 ? `${c} ${KIND_LABEL[k]}` : null).filter(Boolean).join(" · ")})</span>
         )}
       </h2>
-      {entries.length === 0 ? (
+      {entries.length === 0 && ghosts.length === 0 ? (
         <p className="muted small section-empty">
           {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
             : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
@@ -487,6 +605,11 @@ function SectionGrid({ section, entries, layout, statuses, limits, flagged, sele
                   )}
                   {stacked && e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
                   {(!stacked || e.copies === 1) && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
+                  {copy === 0 && marks.has(`${section}:${key}`) && (
+                    <span className={`change-mark ${marks.get(`${section}:${key}`)! > 0 ? "plus" : "minus"}`} title="Changed from the base">
+                      {marks.get(`${section}:${key}`)! > 0 ? "+" : "−"}{Math.abs(marks.get(`${section}:${key}`)!)}
+                    </span>
+                  )}
                 </button>
                 <span className="editor-card-controls">
                   <button type="button" onClick={() => onMinus(e)} aria-label={`One fewer ${e.card.name}`}>−</button>
@@ -496,6 +619,18 @@ function SectionGrid({ section, entries, layout, statuses, limits, flagged, sele
               </li>
             );
           }))}
+          {ghosts.map((e) => (
+            <li key={`ghost:${entryKey(e)}`} className="ghost" title={`${e.card.name}: in the base, taken out in this variant`} onMouseEnter={() => onHover(e)}>
+              <span className="editor-card">
+                <CardImage passcode={e.passcode} size="small" alt="" />
+                <span className="change-mark minus">−{e.copies}</span>
+              </span>
+              <span className="editor-card-controls">
+                <button type="button" onClick={() => onPlus(e)} aria-label={`Put one ${e.card.name} back`}>+</button>
+              </span>
+              <span className="deck-card-name">{e.card.name}</span>
+            </li>
+          ))}
         </ul>
       )}
     </section>

@@ -450,6 +450,7 @@ function DeckTile({ deck: d, selected, selecting, path, hits, menu, onToggle, on
             <span title="Main Deck">{d.main}</span>
             {d.extra > 0 && <span title="Extra Deck"> · {d.extra} extra</span>}
             {d.side > 0 && <span title="Side Deck"> · {d.side} side</span>}
+            {d.variants > 1 && <span title="Variants besides the base"> · +{d.variants - 1} variant{d.variants > 2 ? "s" : ""}</span>}
             <span> · {ago(d.updatedAt)}</span>
           </span>
           {path && <span className="deck-tile-path" title={path}>{path}</span>}
