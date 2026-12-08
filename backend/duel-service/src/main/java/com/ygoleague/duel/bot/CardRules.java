@@ -194,14 +194,17 @@ final class CardRules {
         if (theirs.isEmpty()) return Verdict.no("nothing of the opponent's to hit");
 
         boolean opensLethal = opensLethal(theirs, board);
-        List<Card> beatable = opensLethal ? List.of() : beatableInBattle(board);
+        int cost = cost(e, spendsCard, board);
+        // Battle first, unless the removal is free (a monster's own effect with no cost: Blowback Dragon, YGO-121): then
+        // it's used before attacking, since a monster it destroys frees an attacker for another target or direct damage.
+        boolean free = cost == 0 && !spendsCard;
+        List<Card> beatable = opensLethal || free ? List.of() : beatableInBattle(board);
         int gainFromThem = 0;
         for (Card c : theirs) {
             if (beatable.stream().anyMatch(b -> same(b, c))) continue;   // battle first (rules 2 and 3)
             gainFromThem += worthToRemove(e, c, board);
         }
         int lossFromMine = mine.stream().mapToInt(values::value).sum();
-        int cost = cost(e, spendsCard, board);
         int gain = gainFromThem - lossFromMine - cost;
         String why = "removes " + gainFromThem + ", loses " + lossFromMine + ", costs " + cost;
         if (gain <= 0 && values.lethalNextTurn(board) && !stillLethalAfter(theirs, mine, board)) {
@@ -344,15 +347,26 @@ final class CardRules {
                         why = "wins a battle against " + newly.code();
                     }
                 }
-                if (gain <= 0 && !main1) {
+                // The extra damage its attack this turn would deal (YGO-121, Theo's Malevolent Nuzzler case): direct, or
+                // through an Attack Position monster it beats anyway.
+                int extraDamage = main1 && m.inAttack() && attacksThisTurn(m, m.attack(), board) ? atk : 0;
+                if (gain <= 0 && extraDamage > 0 && board.opponent().fieldMonsters().findAny().isEmpty()
+                        && Values.directDamage(board.me().fieldMonsters()) < board.opponentLp()
+                        && Values.directDamage(board.me().fieldMonsters()) + atk >= board.opponentLp()) {
+                    gain = Values.LETHAL;
+                    why = "makes the attacks lethal";
+                }
+                if (gain <= 0) {
                     int stat = m.inAttack() ? m.attack() : m.defense();
                     int after = m.inAttack() ? m.attack() + atk : m.defense();
                     boolean wasSafe = stat > theirBest && stat > baseline;
                     boolean nowSafe = after > theirBest && after > baseline;
-                    if (!wasSafe && nowSafe) {
+                    // Protecting is for Main Phase 2, unless the monster attacks first: then Main Phase 1, so the boost
+                    // adds to its damage (the card is spent either way).
+                    if (!wasSafe && nowSafe && (!main1 || extraDamage > 0)) {
                         gain = values.value(m) + Math.max(0, theirBest - stat) - Values.CARD
-                                - (setCards(board) > 0 ? 300 : 0);
-                        why = "protects it";
+                                - (setCards(board) > 0 ? 300 : 0) + extraDamage;
+                        why = extraDamage > 0 ? "protects it and adds " + extraDamage + " damage" : "protects it";
                     }
                 }
                 if (gain > best.gain()) best = new Verdict(gain, m.ref(), why);
@@ -380,6 +394,16 @@ final class CardRules {
             }
         }
         return best;
+    }
+
+    /**
+     * Whether a monster of the bot's with {@code attack} ATK will attack this turn for damage: directly, or into an
+     * Attack Position monster it destroys (one that doesn't punish the attack).
+     */
+    private boolean attacksThisTurn(Card m, int attack, Board board) {
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        if (theirs.isEmpty()) return true;
+        return theirs.stream().anyMatch(t -> t.faceUp() && t.inAttack() && attack > t.attack() && !punishesAttack(t));
     }
 
     /** An opponent's monster an attacker newly destroys with {@code after} ATK that it couldn't with {@code before}. */
@@ -1000,6 +1024,41 @@ final class CardRules {
         int battle = myMain1(board) ? values.battleGain(myAttackers(board), board.opponent().fieldMonsters().toList(), board,
                 this::punishesAttack) : 0;
         return battle + board.me().fieldMonsters().mapToInt(values::value).sum();
+    }
+
+    // ---- dodging (YGO-121)
+
+    /**
+     * A monster's quick effect that takes itself off the field (Winged Rhynos back to the hand, Strike Ninja banished
+     * until the End Phase): a dodge.
+     */
+    boolean isDodge(Activatable a, Board board) {
+        if (a.card().location() != LOCATION_MZONE) return false;
+        return effectOf(a, board).map(e -> e.when().startsWith("quick") && "self".equals(e.scope())
+                && (e.does("tohand") || e.does("bounce") || e.does("todeck") || e.does("banish"))).orElse(false);
+    }
+
+    /**
+     * Whether the opponent's last chain link would take {@code mine} off the field (Theo: Winged Rhynos returns only
+     * when threatened, not on any Trap): removal or a steal reaching it, or an attack trap aimed at it as the attacker.
+     */
+    boolean threatened(Card mine, Board board) {
+        if (mine == null || board.chain().isEmpty()) return false;
+        Board.Link last = board.chain().getLast();
+        if (last.player() == board.seat()) return false;
+        Card[] battle = lastAttack(board);
+        boolean attacking = battle != null && same(battle[0], mine);
+        for (CardTags.Effect e : values.tags().effects(last.code())) {
+            if (!e.removes() && !e.does("control")) continue;
+            String scope = e.scope() == null ? "" : e.scope();
+            if (scope.equals("event") || scope.equals("attacker")) {
+                if (attacking && e.when().equals("activate:attack")) return true;
+                continue;
+            }
+            if (!"opp".equals(e.side()) && !"both".equals(e.side())) continue;
+            if (values.affected(e, board.me(), null).stream().anyMatch(c -> same(c, mine))) return true;
+        }
+        return false;
     }
 
     // ---- what happened

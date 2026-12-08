@@ -405,6 +405,72 @@ class LaterCardRulesTest {
         assertThat(bot.answer(prompt, board)).isEqualTo(Answers.cards(List.of(1)));
     }
 
+    // ---- rule 5, refined (YGO-121)
+
+    @Test
+    void aProtectingEquipGoesOnBeforeADirectAttack() {
+        // Theo's case: Malevolent Nuzzler played in Main Phase 2 missed 700 damage on his open LP.
+        int nuzzler = 99597615;
+        DATA.put(nuzzler, new CardData(nuzzler, "Malevolent Nuzzler", TYPE_SPELL, 0, 0, 0, 0, 0));
+        Card equip = inHand(nuzzler, 0, TYPE_SPELL);
+        Card mine = monster(ME, 0, 1600, 1000, POS_FACEUP_ATTACK);
+        Board board = with(ME, MAIN1, List.of(mine), List.of(), List.of(equip), List.of(), 8000, 8000, List.of(), List.of(), List.of(), 3);
+        assertThat(bot.answer(idle(List.of(equip)), board)).isEqualTo(Answers.command(ACTIVATE, 0));
+        // A boost that protects nothing (the monster is safe already) still waits, unless it makes the attacks lethal.
+        Card big = monster(ME, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        Board safe = with(ME, MAIN1, List.of(big), List.of(), List.of(equip), List.of(), 8000, 8000, List.of(), List.of(), List.of(), 3);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(equip)), safe)).isNotEqualTo(Answers.command(ACTIVATE, 0));
+        Board lethal = with(ME, MAIN1, List.of(big), List.of(), List.of(equip), List.of(), 8000, 3000, List.of(), List.of(), List.of(), 3);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(equip)), lethal)).isEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
+    // ---- rule 3, refined (YGO-121)
+
+    @Test
+    void blowbackDragonUsesItsEffectBeforeAttacking() {
+        // Theo: a free destruction effect goes first: it may dispatch a threat, and a monster it destroys frees an attacker.
+        int blowback = 25551951;
+        DATA.put(blowback, new CardData(blowback, "Blowback Dragon", TYPE_MONSTER | 0x20, 6, 0, 0, 2300, 1200));
+        Card dragon = card(blowback, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 2300, 1200, TYPE_MONSTER);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board board = with(ME, MAIN1, List.of(dragon), List.of(theirs), List.of(), List.of(), 8000, 8000, List.of(), List.of(), List.of(), 3);
+        assertThat(bot.answer(idle(List.of(dragon)), board)).isEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
+    // ---- dodging (YGO-121)
+
+    @Test
+    void wingedRhynosReturnsOnlyWhenTheTrapThreatensIt() {
+        int rhynos = 18430390;
+        DATA.put(rhynos, new CardData(rhynos, "Winged Rhynos", TYPE_MONSTER | 0x20, 4, 0, 0, 1800, 500));
+        Card mine = card(rhynos, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 1800, 500, TYPE_MONSTER);
+        Card target = monster(THEM, 0, 1000, 1000, POS_FACEUP_ATTACK);
+        List<Message> attack = List.of(new Attack(mine.ref(), target.ref()));
+        SelectChain prompt = chainOf(mine);
+        // Theo's case: an unrelated Trap (Just Desserts burns) doesn't threaten it.
+        Board harmless = with(ME, BATTLE_STEP, List.of(mine), List.of(target), List.of(), attack, 8000, 8000, List.of(), List.of(),
+                List.of(new Board.Link(JUST_DESSERTS, THEM, 0)), 3);
+        assertThat(bot.answer(prompt, harmless)).isEqualTo(Answers.none());
+        Board mirror = with(ME, BATTLE_STEP, List.of(mine), List.of(target), List.of(), attack, 8000, 8000, List.of(), List.of(),
+                List.of(new Board.Link(MIRROR_FORCE, THEM, 0)), 3);
+        assertThat(new GenericBot(1, CARDS).answer(prompt, mirror)).isEqualTo(Answers.index(0));
+    }
+
+    // ---- rule 21: declarations
+
+    @Test
+    void reasoningCallsTheLevelItHasSeenMostElseLevel4() {
+        List<Long> levels = List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L, 12L);
+        AnnounceNumber prompt = new AnnounceNumber(ME, levels);
+        Board nothingSeen = with(THEM, MAIN1, List.of(), List.of(), List.of(), List.of(), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(bot.answer(prompt, nothingSeen)).isEqualTo(Answers.index(3));
+        Card three = new Card(VANILLA, THEM, LOCATION_GRAVE, 0, POS_FACEUP, true, TYPE_MONSTER, 3, 0, 0, 1200, 1000);
+        Card threeMore = new Card(VANILLA, THEM, LOCATION_GRAVE, 1, POS_FACEUP, true, TYPE_MONSTER, 3, 0, 0, 1300, 1000);
+        Board seen = with(THEM, MAIN1, List.of(), List.of(monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK)), List.of(), List.of(),
+                8000, 8000, List.of(), List.of(three, threeMore), List.of(), 4);
+        assertThat(bot.answer(prompt, seen)).isEqualTo(Answers.index(2));
+    }
+
     // ---- memory
 
     @Test

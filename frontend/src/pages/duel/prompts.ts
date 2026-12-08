@@ -174,9 +174,9 @@ export function promptTitle(prompt: Prompt, board: Board, attacking = false): st
     case "SelectCard":
       if (attacking) return "Choose the monster to attack";
       if (handLimitDiscard(prompt, board)) return `Discard down to 6 cards: choose ${range(prompt.min, prompt.max)}`;
-      return `Choose ${range(prompt.min, prompt.max)} card${prompt.max === 1 ? "" : "s"}`;
+      return choose(prompt.min, prompt.max, prompt.selectHint);
     case "SelectUnselectCard":
-      return `Choose ${range(prompt.min, prompt.max)} card${prompt.max === 1 ? "" : "s"}`;
+      return choose(prompt.min, prompt.max, prompt.selectHint);
     case "SelectTribute":
       return `Choose ${prompt.min === prompt.max ? prompt.min : `${prompt.min} to ${prompt.max}`} monster${prompt.max === 1 ? "" : "s"} to Tribute`;
     case "SelectSum":
@@ -211,6 +211,30 @@ export function promptTitle(prompt: Prompt, board: Board, attacking = false): st
 function handLimitDiscard(prompt: Extract<Prompt, { kind: "SelectCard" }>, board: Board): boolean {
   return board.phase === 0x200 && board.turnPlayer === board.seat && board.me.hand.length > 6
     && prompt.cards.every((c) => c.location === LOCATION.HAND && c.controller === board.seat);
+}
+
+/**
+ * What a card pick is for, from the hint its script gives just before it (YGO-121; the scripts' HINTMSG_* numbers,
+ * worded here since the engine sends only the number): "to discard", "to Special Summon"...
+ */
+const PICK_PURPOSE: Record<number, string> = {
+  500: "to Tribute", 501: "to discard", 502: "to destroy", 503: "to banish", 504: "to send to the Graveyard",
+  505: "to return to the hand", 506: "to add to your hand", 507: "to return to the Deck", 508: "to Normal Summon",
+  509: "to Special Summon", 510: "to Set", 518: "to equip", 520: "to take control of", 521: "to destroy instead",
+  526: "to reveal", 527: "to place on the field", 528: "to change the position of", 531: "to Tribute",
+  549: "to attack", 550: "whose effect to use", 551: "to target", 562: "whose Attribute to use", 563: "whose Type to use",
+  564: "to name", 575: "to negate",
+};
+/** Hints that say what kind of card to pick rather than what for: "Choose 1 face-up card". */
+const PICK_KIND: Record<number, string> = { 514: "face-up ", 515: "face-down ", 529: "of your ", 530: "of your opponent's " };
+
+/** "Choose 1 card", worded by the pick's hint when it has one: "Choose 1 card to discard", "Choose 1 face-up card". */
+function choose(min: number, max: number, hint?: number): string {
+  const cards = `card${max === 1 ? "" : "s"}`;
+  const purpose = hint !== undefined ? PICK_PURPOSE[hint] : undefined;
+  const kind = hint !== undefined ? PICK_KIND[hint] : undefined;
+  if (kind?.startsWith("of")) return `Choose ${range(min, max)} ${kind}${cards}`;
+  return `Choose ${range(min, max)} ${kind ?? ""}${cards}${purpose ? ` ${purpose}` : ""}`;
 }
 
 function range(min: number, max: number): string {

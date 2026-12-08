@@ -65,6 +65,14 @@ final class MessageParser {
                 yield new Toss(type, player, List.copyOf(results));
             }
             case MSG_SHUFFLE_DECK -> new ShuffleDeck(u8(b));
+            case MSG_HINT -> {
+                int hint = u8(b), player = u8(b);
+                long value = b.getLong();
+                if (hint == HINT_SELECTMSG) yield new SelectHint(player, value);
+                yield hint >= HINT_RACE && hint <= HINT_NUMBER
+                        ? new Hint(hint, player, value, hint == HINT_CODE ? (int) value : 0)
+                        : other(type, body);
+            }
             case MSG_SELECT_BATTLECMD -> new SelectBattleCmd(u8(b), list(b, MessageParser::activatableShort),
                     list(b, x -> new Attacker(new CardRef(x.getInt(), u8(x), u8(x), u8(x), 0), u8(x) != 0)),
                     u8(b) != 0, u8(b) != 0);
@@ -94,12 +102,16 @@ final class MessageParser {
             case MSG_ANNOUNCE_CARD -> new AnnounceCard(u8(b), longs(b, u8(b)));
             case MSG_ANNOUNCE_NUMBER -> new AnnounceNumber(u8(b), longs(b, u8(b)));
             case MSG_ROCK_PAPER_SCISSORS -> new RockPaperScissors(u8(b));
-            default -> {
-                byte[] raw = new byte[b.remaining()];
-                b.get(raw);
-                yield new Other(type, raw);
-            }
+            default -> other(type, body);
         };
+    }
+
+    /** A message the bots and clients don't read, kept whole. */
+    private static Other other(int type, ByteBuffer body) {
+        ByteBuffer b = body.duplicate();
+        byte[] raw = new byte[b.remaining()];
+        b.get(raw);
+        return new Other(type, raw);
     }
 
     static boolean isPrompt(int type) {

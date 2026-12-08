@@ -145,10 +145,16 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
     ws.send(JSON.stringify(message));
   }, []);
 
+  // The state last answered: one answer per state (YGO-121). Two parts of the page can answer the same prompt in one
+  // moment (a button and the auto-pass it switches on); the second would be refused as out of date. A refused answer
+  // brings a fresh state, which can be answered again.
+  const answeredState = useRef<DuelState | null>(null);
   const answer = useCallback(
     (a: Answer) => {
       const s = stateRef.current;
-      if (s) send({ type: "answer", seq: s.seq, answer: a });
+      if (!s || answeredState.current === s) return;
+      answeredState.current = s;
+      send({ type: "answer", seq: s.seq, answer: a });
     },
     [send],
   );

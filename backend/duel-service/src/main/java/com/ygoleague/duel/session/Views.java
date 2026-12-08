@@ -69,6 +69,8 @@ public final class Views {
         out.set("board", board(json, board));
         boolean active = "ACTIVE".equals(status);   // a conceded duel's engine still has a prompt waiting
         out.set("prompt", active ? duel.promptFor(player).map(p -> masked(json, message(json, p), board)).orElse(null) : null);
+        // What a card pick is for (YGO-121), e.g. 501 discard: the page words it in the prompt's title.
+        if (out.get("prompt") instanceof ObjectNode prompt) duel.promptHintFor(player).ifPresent(h -> prompt.put("selectHint", h));
         Integer waiting = active ? duel.waitingFor().orElse(null) : null;
         if (waiting == null) out.putNull("waitingFor");
         else out.put("waitingFor", waiting == player ? "you" : "opponent");

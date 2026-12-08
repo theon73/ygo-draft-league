@@ -95,7 +95,9 @@ export type DuelEvent =
   | { kind: "ChainEnd" }
   // YGO-116: coins (1 heads, 0 tails; type 130) or dice (1-6; type 131), and a Deck shuffled.
   | { kind: "Toss"; type: number; player: number; results: number[] }
-  | { kind: "ShuffleDeck"; player: number };
+  | { kind: "ShuffleDeck"; player: number }
+  // YGO-121: a declaration (hint 6 a Type, 7 an Attribute: value is the bits; 8 a card: code and name; 9 a number).
+  | { kind: "Hint"; hint: number; player: number; value: number; code: number; name?: string };
 
 export interface Board {
   seat: number;
@@ -125,8 +127,8 @@ export type Prompt =
   | { kind: "SelectEffectYesNo"; player: number; card: CardRef; description: number; descriptionText?: string }
   | { kind: "SelectYesNo"; player: number; description: number; descriptionText?: string }
   | { kind: "SelectOption"; player: number; options: number[]; optionTexts: (string | null)[] }
-  | { kind: "SelectCard"; player: number; cancelable: boolean; min: number; max: number; cards: CardRef[] }
-  | { kind: "SelectUnselectCard"; player: number; finishable: boolean; cancelable: boolean; min: number; max: number;
+  | { kind: "SelectCard"; player: number; cancelable: boolean; min: number; max: number; cards: CardRef[]; selectHint?: number }
+  | { kind: "SelectUnselectCard"; player: number; finishable: boolean; cancelable: boolean; min: number; max: number; selectHint?: number;
       select: CardRef[]; unselect: CardRef[] }
   | { kind: "SelectChain"; player: number; specialCount: number; forced: boolean; hintTiming: number;
       opponentHintTiming: number; chains: Activatable[] }
@@ -206,6 +208,11 @@ export const LOCATION_NAMES: Record<number, string> = {
 export const ATTRIBUTES: [number, string][] = [
   [0x01, "EARTH"], [0x02, "WATER"], [0x04, "FIRE"], [0x08, "WIND"], [0x10, "LIGHT"], [0x20, "DARK"], [0x40, "DIVINE"],
 ];
+
+/** The names of the bits set in {@code value}, from a table like ATTRIBUTES or RACES. */
+export function bitNames(table: [number, string][], value: number): string {
+  return table.filter(([bit]) => (value & bit) !== 0).map(([, name]) => name).join(", ") || String(value);
+}
 
 export const RACES: [number, string][] = [
   [0x1, "Warrior"], [0x2, "Spellcaster"], [0x4, "Fairy"], [0x8, "Fiend"], [0x10, "Zombie"], [0x20, "Machine"],

@@ -47,12 +47,21 @@ export function DialogBody(props: BodyProps): ReactNode {
   const { prompt, answer } = props;
   switch (prompt.kind) {
     case "SelectEffectYesNo":
+      // YGO-121: like the chain dialog, click the card to use it. Its full text is in the side panel.
       return (
         <>
-          <div className="duel-choice static" onMouseEnter={() => props.onHover(prompt.card)}>
-            <CardFace card={prompt.card} /><span>{prompt.card.name}{prompt.descriptionText && <small>{prompt.descriptionText}</small>}</span>
+          <div className="duel-picker duel-chain-cards">
+            <button type="button" className="duel-pick" onMouseEnter={() => props.onHover(prompt.card)}
+              onClick={() => answer({ yes: true })}>
+              <CardFace card={prompt.card} />
+              <small>{prompt.card.name}</small>
+            </button>
           </div>
-          <YesNo answer={answer} />
+          {prompt.descriptionText && <p className="duel-context">{prompt.descriptionText}</p>}
+          <p className="muted">Click the card to use its effect.</p>
+          <div className="duel-buttons">
+            <button type="button" className="ghost" onClick={() => answer({ yes: false })}>No</button>
+          </div>
         </>
       );
     case "SelectYesNo":

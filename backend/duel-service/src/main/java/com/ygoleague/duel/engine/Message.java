@@ -12,7 +12,7 @@ import java.util.List;
  */
 public sealed interface Message {
 
-    int MSG_RETRY = 1, MSG_WIN = 5, MSG_SELECT_BATTLECMD = 10, MSG_SELECT_IDLECMD = 11, MSG_SELECT_EFFECTYN = 12,
+    int MSG_RETRY = 1, MSG_HINT = 2, MSG_WIN = 5, MSG_SELECT_BATTLECMD = 10, MSG_SELECT_IDLECMD = 11, MSG_SELECT_EFFECTYN = 12,
             MSG_SELECT_YESNO = 13, MSG_SELECT_OPTION = 14, MSG_SELECT_CARD = 15, MSG_SELECT_CHAIN = 16,
             MSG_SELECT_PLACE = 18, MSG_SELECT_POSITION = 19, MSG_SELECT_TRIBUTE = 20, MSG_SORT_CHAIN = 21,
             MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
@@ -118,6 +118,25 @@ public sealed interface Message {
     }
 
     /** Any message not parsed yet: its type and its body as the core sent it (little-endian). */
+    /**
+     * A player's declaration, which the core tells the duel about (YGO-121): {@code hint} {@link #HINT_RACE} or
+     * {@link #HINT_ATTRIB} ({@code value} the bits declared), {@link #HINT_CODE} (a card's name: {@code code}), or
+     * {@link #HINT_NUMBER} (a number or Level). {@code player} is who declared. Public: both players see it.
+     */
+    record Hint(int hint, int player, long value, int code) implements Message {
+        public int type() { return MSG_HINT; }
+    }
+
+    int HINT_SELECTMSG = 3, HINT_RACE = 6, HINT_ATTRIB = 7, HINT_CODE = 8, HINT_NUMBER = 9;
+
+    /**
+     * What the card pick about to be asked of {@code player} (a seat) is for (YGO-121): the scripts' {@code HINTMSG_*}
+     * number, e.g. 501 discard, 509 Special Summon. Not an event: {@link EngineDuel} hands it to the prompt it precedes.
+     */
+    record SelectHint(int player, long message) implements Message {
+        public int type() { return MSG_HINT; }
+    }
+
     record Other(int type, byte[] body) implements Message {}
 
     // ---- what the prompts list
