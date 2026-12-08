@@ -271,6 +271,10 @@ public final class GenericBot implements Bot {
         Activatable a = options.get(best);
         use("activate:" + a.card().code() + ":" + a.description());
         intent = bestVerdict.target();
+        if (tags.effects(a.card().code()).stream().anyMatch(e -> e.does("tribute-theirs"))) {
+            rules.soulTarget = bestVerdict.target();   // Soul Exchange: its target is a Tribute this turn (YGO-126)
+            rules.soulTurn = board.turn();
+        }
         return best;
     }
 
@@ -638,6 +642,7 @@ public final class GenericBot implements Bot {
         int[] release = m.cards().stream().mapToInt(TributeCard::releaseParam).toArray();
         int[] value = m.cards().stream().mapToInt(t -> {
             Card c = board.find(t.card());
+            if (c != null && c.location() == LOCATION_MZONE && c.controller() != board.seat()) return -1;   // theirs: free (Soul Exchange)
             return c != null && c.location() == LOCATION_MZONE && c.controller() == board.seat() ? rules.tributeValue(c) : value(t.card(), board);
         }).toArray();
         // The cheapest set of at most max cards whose tribute values reach min. Few cards, so try every subset.

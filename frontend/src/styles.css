@@ -1299,6 +1299,19 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .deck-panel.wide .deck-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.25rem; }
 .deck-panel h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 @media (max-width: 640px) { .deck-panel.wide .deck-groups { grid-template-columns: minmax(0, 1fr); } }
+/* A deck's monsters by Type and by Attribute (YGO-126): bar lists, one hue (a deeper gold, checked against the panel). */
+.deck-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem 1.5rem;
+  margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--border-soft); }
+.deck-bars { margin: 0; }
+.deck-bars figcaption { font-size: 0.8rem; font-weight: 600; color: var(--text-2); margin-bottom: 0.35rem; }
+.deck-bars ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.deck-bars li { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 1.6rem; align-items: center; gap: 0.5rem;
+  font-size: 0.8rem; padding: 1px 0; border-radius: 3px; }
+.deck-bars li:hover { background: var(--surface-2); }
+.deck-bars-label { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deck-bars-track { height: 0.6rem; display: flex; }
+.deck-bars-bar { display: block; height: 100%; min-width: 3px; background: #b8924d; border-radius: 0 4px 4px 0; }
+.deck-bars-count { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .deck-group ul { list-style: none; padding: 0; margin: 0; }
 .deck-group li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; font-size: 0.88rem; }
 .deck-thumb { width: 1.6rem; height: auto; border-radius: 2px; display: block; }

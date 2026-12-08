@@ -20,6 +20,7 @@ import { fmtDay } from "../explore/Explore";
 import { copyText } from "../leagues/InviteList";
 import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
+import DeckBreakdown from "./DeckBreakdown";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 import PlayerLink from "../../components/PlayerLink";
 
@@ -693,6 +694,7 @@ function DeckPanel({ gauntletId, playerId, title, version, className = "" }: {
           </ul>
         </div>
       )}</div>}
+      <DeckBreakdown monsters={deck.picks.map((p) => p.card).filter((c) => kindOf(c) === "MONSTER")} />
     </section>
   );
 }

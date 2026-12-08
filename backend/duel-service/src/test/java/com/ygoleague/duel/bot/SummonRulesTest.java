@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SummonRulesTest {
 
     static final int GILFORD = 36354007, ZABORG = 51945556, SANGAN = 26202165, TROOPER = 85087012, VALLEY = 3657444,
-            ENVOY = 72989439, RHYNOS = 18430390, MICHIZURE = 37580756;
+            ENVOY = 72989439, RHYNOS = 18430390, MICHIZURE = 37580756, SOUL_EXCHANGE = 68005187;
     static final int SET_MONSTER = 3;
     /** Vanilla monsters: a 2400 Level 6, a Level 4 with 1400 DEF, a Level 4 with 2000 DEF, a 1500 Level 4. */
     static final int L6_2400 = 3_000_001, DEF_1400 = 3_000_002, DEF_2000 = 3_000_003, ATK_1500 = 3_000_004;
@@ -38,6 +38,7 @@ class SummonRulesTest {
         DATA.put(ENVOY, new CardData(ENVOY, "Black Luster Soldier - Envoy of the Beginning", TYPE_MONSTER | 0x20, 8, 0, 0, 3000, 2500));
         DATA.put(RHYNOS, new CardData(RHYNOS, "Winged Rhynos", TYPE_MONSTER | 0x20, 4, 0, 0, 1800, 500));
         DATA.put(MICHIZURE, new CardData(MICHIZURE, "Michizure", TYPE_TRAP, 0, 0, 0, 0, 0));
+        DATA.put(SOUL_EXCHANGE, new CardData(SOUL_EXCHANGE, "Soul Exchange", TYPE_SPELL, 0, 0, 0, 0, 0));
         DATA.put(L6_2400, new CardData(L6_2400, "vanilla 6", TYPE_MONSTER, 6, 0, 0, 2400, 1000));
         DATA.put(DEF_1400, new CardData(DEF_1400, "vanilla 1400 DEF", TYPE_MONSTER, 4, 0, 0, 1000, 1400));
         DATA.put(DEF_2000, new CardData(DEF_2000, "vanilla 2000 DEF", TYPE_MONSTER, 4, 0, 0, 500, 2000));
@@ -88,6 +89,28 @@ class SummonRulesTest {
         Card zaborg = inHand(ZABORG, 0, TYPE_MONSTER), vanilla = inHand(L6_2400, 1, TYPE_MONSTER);
         Board board = at(MAIN1, mine, List.of(), List.of(zaborg, vanilla), List.of(), 30);
         assertThat(bot.answer(summoning(zaborg, vanilla), board)).isEqualTo(Answers.command(SUMMON, 1));
+    }
+
+    // ---- Soul Exchange (YGO-126)
+
+    @Test
+    void soulExchangeOnlyForATributeSummonItMakesPossible() {
+        Card soul = inHand(SOUL_EXCHANGE, 0, TYPE_SPELL);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        // Theo's case: nothing to Tribute Summon, so it would do nothing.
+        Board alone = at(MAIN1, List.of(), List.of(theirs), List.of(soul), List.of(), 30);
+        assertThat(bot.answer(idle(List.of(soul)), alone)).isNotEqualTo(Answers.command(ACTIVATE, 0));
+
+        // With a Level 6 in hand and no monster of its own: Soul Exchange, then the Tribute Summon with their monster.
+        GenericBot fresh = new GenericBot(1, CARDS);
+        Card big = inHand(L6_2400, 1, TYPE_MONSTER);
+        Board ready = at(MAIN1, List.of(), List.of(theirs), List.of(soul, big), List.of(), 30);
+        assertThat(fresh.answer(idle(List.of(soul)), ready)).isEqualTo(Answers.command(ACTIVATE, 0));
+        assertThat(fresh.answer(new SelectCard(ME, false, 1, 1, List.of(theirs.ref())), ready)).isEqualTo(Answers.cards(List.of(0)));
+        Board after = at(MAIN1, List.of(), List.of(theirs), List.of(big), List.of(), 30);
+        assertThat(fresh.answer(summoning(big), after)).isEqualTo(Answers.command(SUMMON, 0));
+        SelectTribute tribute = new SelectTribute(ME, true, 1, 1, List.of(new TributeCard(theirs.ref(), 1)));
+        assertThat(fresh.answer(tribute, after)).isEqualTo(Answers.cards(List.of(0)));
     }
 
     // ---- rule 24: floaters

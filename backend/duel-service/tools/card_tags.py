@@ -461,6 +461,10 @@ def read_effect(e, fns, card_kind):
             value = fns.get((e.get("Value") or "").replace("s.", ""), "")
             if "IsBattlePhase" in cond and "IsTrap" in value:
                 actions.append("no-traps-in-battle")   # Mirage Dragon (YGO-123)
+    if "EFFECT_EXTRA_RELEASE" in bodies:
+        actions.append("tribute-theirs")   # Soul Exchange: the opponent's monster can be Tributed this turn (YGO-126)
+    if "EFFECT_CANNOT_BP" in fns.get((e.get("Cost") or "").replace("s.", ""), "") + bodies:
+        actions.append("no-battle")   # ...and its player skips this turn's Battle Phase
     if re.search(r"EFFECT_SKIP_DP\)[\s\S]{0,120}?SetTargetRange\(1,\s*0\)", bodies):
         actions.append("skip-draw")   # Reckless Greed: its player skips their Draw Phase (YGO-123)
     if not actions:

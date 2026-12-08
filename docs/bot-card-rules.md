@@ -378,6 +378,11 @@ Hypno and Aussa the Earth Charmer.
   spent monster. **General principle:** when the opponent chooses, assume the choice that's worst for the bot (also
   Painful Choice, rule 8).
 - **Timing:** Main Phase 1, before attacks.
+- **Soul Exchange** (Theo, YGO-126: the bot played it with nothing to Tribute Summon, so it did nothing): only for a
+  Tribute Summon from the hand it makes possible, before the Normal Summon; worth that summon plus the monster the
+  opponent loses, less the card and the turn's attacks (it skips the Battle Phase). The target is then Tributed first.
+  Tagged `tribute-theirs` (its `EFFECT_EXTRA_RELEASE` on an opponent's monster) and `no-battle`; it had no tags before,
+  so the generic play used it whenever it could.
 
 Tests: Change of Heart on the opponent's 2400, then a Tribute Summon with it; Creature Swap against a lone monster but
 not against a full field.
