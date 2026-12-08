@@ -20,6 +20,7 @@ import { copyText } from "../leagues/InviteList";
 import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
 import DeckBreakdown from "./DeckBreakdown";
+import { deckApi } from "../../api/decks";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 import PlayerLink from "../../components/PlayerLink";
 
@@ -549,10 +550,35 @@ function Done({ gauntlet: g, onRenamed }: { gauntlet: GauntletView; onRenamed: (
             {finished && <DuelBotButton playerId={me.playerId} />}
             <a className={`button ${finished ? "" : "primary"}`} href={`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`} download>Download .ydk</a>
             <InfoTip>Saved as the deck's name. On Dueling Nexus: Deck Builder → Import, then choose the file.</InfoTip>
+            {finished && <CopyToDecksButton playerId={me.playerId} />}
           </div>
         </>
       )}
     </section>
+  );
+}
+
+/** YGO-128: copies the finished deck into your decks (the Gauntlet's own deck stays as drafted), then opens the copy. */
+function CopyToDecksButton({ playerId }: { playerId: string }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const copy = async () => {
+    setBusy(true);
+    try {
+      const created = await deckApi.fromGauntlet(playerId, null);
+      toast("Copied to your decks", "good", { label: "Open", onClick: () => navigate(`/decks/${created.id}`) });
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className="ghost" disabled={busy} onClick={() => void copy()}
+            title="A copy in Decks that you can organise and change; this deck stays as drafted">
+      Copy to my decks
+    </button>
   );
 }
 

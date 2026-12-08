@@ -239,13 +239,13 @@ public class GauntletController {
      * The deck's name as the file name (YGO-100). A chosen name is already valid; the default holds the player's display
      * name, which may have characters a file name can't, so those are dropped here. UTF-8, so names in any script work.
      */
-    static String ydkFileName(String deckName) {
+    public static String ydkFileName(String deckName) {
         String file = GauntletService.NOT_IN_FILE_NAMES.matcher(deckName).replaceAll("").strip().replaceFirst("^\\.+", "");
         return (file.isEmpty() ? "deck" : file) + ".ydk";
     }
 
     /** A plain {@code filename} for an ASCII name; with UTF-8 ({@code filename*}, which browsers prefer) otherwise. */
-    static String contentDisposition(String file) {
+    public static String contentDisposition(String file) {
         var d = ContentDisposition.attachment();
         boolean ascii = file.chars().allMatch(c -> c >= 0x20 && c < 0x7f);
         return (ascii ? d.filename(file) : d.filename(file, StandardCharsets.UTF_8)).build().toString();

@@ -1,11 +1,9 @@
-import type { CatalogCard } from "../../api/client";
-
 /**
  * A drafted deck's monsters by Type and by Attribute (YGO-126), copies counted: how the draft is shaping up for Type and
  * Attribute support (Zombie, DARK...). Main Deck monsters only; the Extra Deck came free with bundles. Each is a bar
  * list sorted by count, one hue, its count beside it; hovering a row gives its share.
  */
-export default function DeckBreakdown({ monsters }: { monsters: CatalogCard[] }) {
+export default function DeckBreakdown({ monsters }: { monsters: { race: string; attribute?: string | null }[] }) {
   if (monsters.length === 0) return null;
   return (
     <div className="deck-breakdown">

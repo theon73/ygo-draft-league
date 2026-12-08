@@ -1,0 +1,127 @@
+import { apiDelete, apiGet, apiPost, apiPut } from "./client";
+
+// Your decks and deck folders (YGO-128, docs/deck-editor-plan.md). All private to you.
+
+export interface DeckCard {
+  cardId: number;
+  name: string;
+  cardType: string;
+  frameType: string;
+  race: string;
+  attribute: string | null;
+  level: number | null;
+  rank: number | null;
+  linkRating: number | null;
+  atk: number | null;
+  def: number | null;
+  passcodes: number[];
+}
+
+/** One card in one artwork, with its copies. */
+export interface DeckEntry { card: DeckCard; passcode: number; copies: number }
+
+export interface DeckSummary {
+  id: string;
+  name: string;
+  folderId: string | null;
+  coverPasscode: number | null;
+  coverChosen: boolean;
+  main: number;
+  extra: number;
+  side: number;
+  variants: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface DeckFolder { id: string; parentId: string | null; name: string }
+
+export interface DeckLibrary { folders: DeckFolder[]; decks: DeckSummary[]; deleted: DeckSummary[] }
+
+export interface DeckView {
+  id: string;
+  name: string;
+  folderId: string | null;
+  cover: { cardId: number; passcode: number } | null;
+  coverPasscode: number | null;
+  main: DeckEntry[];
+  extra: DeckEntry[];
+  side: DeckEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ImportProblem { line: number; text: string; reason: string; suggestions: string[] }
+export interface ImportPreview { format: "ydk" | "text"; main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[]; problems: ImportProblem[] }
+export interface Created { id: string; problems: ImportProblem[] }
+export interface CardHit { deckId: string; cards: string[] }
+
+/** How many days a deleted deck can be restored for. */
+export const KEEP_DELETED_DAYS = 30;
+
+export const deckApi = {
+  library: () => apiGet<DeckLibrary>("/decks"),
+  get: (id: string) => apiGet<DeckView>(`/decks/${id}`),
+  withCard: (q: string) => apiGet<CardHit[]>(`/decks/with-card?q=${encodeURIComponent(q)}`),
+  create: (name: string, folderId: string | null) => apiPost<Created>("/decks", { name, folderId }),
+  preview: (content: string) => apiPost<ImportPreview>("/decks/import/preview", { content }),
+  importDeck: (name: string, folderId: string | null, content: string) => apiPost<Created>("/decks/import", { name, folderId, content }),
+  fromGauntlet: (playerId: string, folderId: string | null) => apiPost<Created>("/decks/from-gauntlet", { playerId, folderId }),
+  rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
+  cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
+    apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),
+  duplicate: (id: string) => apiPost<Created>(`/decks/${id}/duplicate`),
+  move: (deckIds: string[], folderId: string | null) => apiPut("/decks/folder", { deckIds, folderId }),
+  remove: (deckIds: string[]) => apiPost("/decks/delete", { deckIds }),
+  restore: (deckIds: string[]) => apiPost("/decks/restore", { deckIds }),
+  text: async (id: string) => {
+    const res = await fetch(`/api/decks/${id}/deck.txt`, { credentials: "include" });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    return res.text();
+  },
+  ydkUrl: (id: string) => `/api/decks/${id}/deck.ydk`,
+  createFolder: (name: string, parentId: string | null) => apiPost<DeckFolder>("/deck-folders", { name, parentId }),
+  renameFolder: (id: string, name: string) => apiPut(`/deck-folders/${id}/name`, { name }),
+  moveFolder: (id: string, parentId: string | null) => apiPut(`/deck-folders/${id}/parent`, { parentId }),
+  removeFolder: (id: string) => apiDelete(`/deck-folders/${id}`),
+};
+
+export type Kind = "MONSTER" | "SPELL" | "TRAP";
+export function kindOfType(cardType: string): Kind {
+  if (cardType.startsWith("Spell")) return "SPELL";
+  if (cardType.startsWith("Trap")) return "TRAP";
+  return "MONSTER";
+}
+
+export const total = (entries: DeckEntry[]) => entries.reduce((s, e) => s + e.copies, 0);
+
+/** Folders as a tree, children sorted by name; `depth` for indenting. */
+export interface FolderNode extends DeckFolder { depth: number; children: FolderNode[] }
+export function folderTree(folders: DeckFolder[]): FolderNode[] {
+  const nodes = new Map<string, FolderNode>(folders.map((f) => [f.id, { ...f, depth: 0, children: [] }]));
+  const roots: FolderNode[] = [];
+  for (const n of nodes.values()) {
+    const parent = n.parentId ? nodes.get(n.parentId) : undefined;
+    (parent ? parent.children : roots).push(n);
+  }
+  const sort = (list: FolderNode[], depth: number) => {
+    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+    for (const n of list) { n.depth = depth; sort(n.children, depth + 1); }
+  };
+  sort(roots, 0);
+  return roots;
+}
+
+/** Depth-first, for flat lists such as a folder picker. */
+export function flatten(tree: FolderNode[]): FolderNode[] {
+  return tree.flatMap((n) => [n, ...flatten(n.children)]);
+}
+
+/** A folder and its ancestors' names, outermost first. */
+export function folderPath(folders: DeckFolder[], id: string | null): DeckFolder[] {
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  const out: DeckFolder[] = [];
+  for (let f = id ? byId.get(id) : undefined; f; f = f.parentId ? byId.get(f.parentId) : undefined) out.unshift(f);
+  return out;
+}
