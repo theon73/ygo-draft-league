@@ -98,8 +98,18 @@ public final class LiveDuel implements AutoCloseable {
 
     /** Rebuilds a duel from its spec and every answer given, in order. Bots don't play past the log. */
     public static LiveDuel replay(DuelSpec spec, List<Logged> log, DuelEngine engine) throws ReplayFailed {
+        return replay(spec, log, engine, d -> {});
+    }
+
+    /**
+     * {@link #replay(DuelSpec, List, DuelEngine)}, calling {@code afterEach} at the start and after each answer (YGO-125:
+     * a replay's steps). A {@link RuntimeException} it throws stops the replay there and comes out of this call.
+     */
+    public static LiveDuel replay(DuelSpec spec, List<Logged> log, DuelEngine engine,
+                                  java.util.function.Consumer<LiveDuel> afterEach) throws ReplayFailed {
         LiveDuel d = new LiveDuel(spec, engine);
         try {
+            afterEach.accept(d);
             for (Logged l : log) {
                 if (l.seq() != d.answers) throw new ReplayFailed("answer " + l.seq() + " where " + d.answers + " was expected");
                 Prompt p = d.duel.prompt().orElseThrow(() -> new ReplayFailed("answer " + l.seq() + " after the duel ended"));
@@ -120,6 +130,7 @@ public final class LiveDuel implements AutoCloseable {
                 if (refused(d.duel.answer(l.answer(), onTheirBehalf)))
                     throw new ReplayFailed("answer " + l.seq() + " was refused on replay");
                 d.answers++;
+                afterEach.accept(d);
             }
             return d;
         } catch (ReplayFailed | RuntimeException e) {

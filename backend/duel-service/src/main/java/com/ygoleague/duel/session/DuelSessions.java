@@ -301,6 +301,73 @@ public class DuelSessions {
         }
     }
 
+    // ---- replays (YGO-125)
+
+    /** A replay was asked of a duel that isn't over. */
+    public static final class NotOver extends RuntimeException {
+        NotOver(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * One turn of a finished duel as {@code player} saw it (YGO-125), rebuilt from its log: {@code {"turns": the duel's
+     * turns, "turn", "steps": [state...]}}, each step a state like the live ones (a view after each answer that changed
+     * something the player can see, by the live steps' rule), never with a prompt. The last turn ends on the finished
+     * state with its result. Each call replays from the start up to that turn, so nothing is kept in memory.
+     *
+     * @throws NotFound for an unknown duel
+     * @throws NotOver  for a duel still being played
+     */
+    public tools.jackson.databind.node.ObjectNode replay(UUID id, int player, int turn) {
+        DuelStore.Row row = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));
+        if (row.status() != Status.FINISHED || row.result() == null) throw new NotOver("duel " + id + " isn't over");
+        if (player < 0 || player > 1) throw new IllegalArgumentException("no player " + player);
+        int turns = Math.max(1, row.result().turns());
+        int wanted = Math.max(1, Math.min(turn, turns));
+        Views.Texts texts = Views.Texts.of(engine.get());
+        List<JsonNode> steps = new ArrayList<>();
+        String[] last = {null};
+        class Past extends RuntimeException {
+            Past() {
+                super(null, null, false, false);
+            }
+        }
+        java.util.function.Consumer<LiveDuel> take = d -> {
+            int t = d.board(player).turn();
+            if (t > wanted) throw new Past();
+            if (t < wanted) return;
+            tools.jackson.databind.node.ObjectNode s = Views.state(json, texts, id, d, player, Status.ACTIVE.name(), null);
+            s.putNull("prompt");
+            s.putNull("waitingFor");
+            String sig = Steps.signature(s);
+            if (sig.equals(last[0])) return;
+            last[0] = sig;
+            steps.add(s);
+        };
+        LiveDuel duel = null;
+        try {
+            duel = LiveDuel.replay(row.spec(), store.answers(id), engine.get(), take);
+            if (wanted == turns) {   // the end: the finished state, with its result (a concession included)
+                tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result());
+                end.putNull("waitingFor");
+                if (!steps.isEmpty() && Steps.signature(steps.getLast()).equals(Steps.signature(end))) steps.removeLast();
+                steps.add(end);
+            }
+        } catch (Past stop) {
+            // the turn is over: the rest isn't needed
+        } catch (LiveDuel.ReplayFailed e) {
+            throw new NotOver("duel " + id + " can't be replayed: " + e.getMessage());
+        } finally {
+            if (duel != null) duel.close();
+        }
+        tools.jackson.databind.node.ObjectNode out = json.createObjectNode();
+        out.put("turns", turns);
+        out.put("turn", wanted);
+        out.putArray("steps").addAll(steps);
+        return out;
+    }
+
     // ---- internals
 
     /** Runs {@code action} on the duel in memory, replaying it first if needed, holding its lock. */

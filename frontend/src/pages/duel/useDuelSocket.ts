@@ -19,7 +19,8 @@ const NOT_CONNECTED = "Not connected. Reconnecting…";
  * and the next) is held until they're done, your own included: `animating` is true meanwhile. Your prompt only appears
  * once playback and animations are over, so you never answer a board you haven't seen.
  */
-export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number) {
+export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number,
+  enabled = true) {
   const stepMs = useRef(STEP_MS);
   stepMs.current = STEP_MS * 100 / Math.max(10, speed);
   const hold = useRef(holdFor);
@@ -74,6 +75,7 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;   // a replay (YGO-125): no socket
     let stopped = false;
     let retries = 0;
     let timer: ReturnType<typeof setTimeout> | undefined; // the reconnect timer
@@ -133,7 +135,7 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
       clearTimeout(timer);
       socket.current?.close();
     };
-  }, [duelId, enqueue]);
+  }, [duelId, enqueue, enabled]);
 
   const send = useCallback((message: Record<string, unknown>) => {
     const ws = socket.current;

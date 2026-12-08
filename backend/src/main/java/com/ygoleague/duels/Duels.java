@@ -117,6 +117,20 @@ public class Duels {
         return new Connection("/duel-socket", t.token(), t.expiresAt());
     }
 
+    /**
+     * One turn of a finished duel of the user's, as they saw it (YGO-125): the duel service's replay JSON.
+     *
+     * @throws ResponseStatusException 404 unless it's theirs, 409 while it's being played
+     */
+    public String replay(UUID duel, long userId, int turn) {
+        View v = view(duel, userId);   // refreshes the status from the duel service
+        if ("VOID".equals(v.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed: the duel engine changed since");
+        if (!"FINISHED".equals(v.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
+        return service.replay(duel, v.player(), turn);
+    }
+
     /** The user's duel, with its status and result as the duel service reports them (and remembered here). */
     public View view(UUID duel, long userId) {
         View v = seat(duel, userId);

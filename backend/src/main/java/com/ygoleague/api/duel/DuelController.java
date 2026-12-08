@@ -65,6 +65,13 @@ public class DuelController {
     }
 
     /** A token for the duel's socket, good for a few minutes; ask again to reconnect. */
+    /** One turn of a finished duel of yours, as you saw it (YGO-125). */
+    @GetMapping(value = "/{id}/replay", produces = org.springframework.http.MediaType.APPLICATION_JSON_VALUE)
+    public String replay(@PathVariable UUID id, @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int turn,
+                         @AuthenticationPrincipal CurrentUser user) {
+        return duels.replay(id, user.userId(), turn);
+    }
+
     @PostMapping("/{id}/connection")
     public Duels.Connection connect(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
         return duels.connect(id, user.userId());

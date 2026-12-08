@@ -16,6 +16,7 @@ import {
 import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
+import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
@@ -24,7 +25,7 @@ import { useDuelSocket } from "./useDuelSocket";
  * side panel shows the card you last hovered. Everything comes from the duel service's `state` messages; answering
  * sends the prompt's answer and the next state follows.
  */
-export default function DuelPage() {
+export default function DuelPage({ replay = false }: { replay?: boolean }) {
   const { duelId = "" } = useParams();
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
@@ -39,8 +40,11 @@ export default function DuelPage() {
   // least the new turn's banner, so nothing happens under it.
   const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
     (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
+  // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other.
+  const live = useDuelSocket(duelId, speed, holdFor, !replay);
+  const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
-    clearError } = useDuelSocket(duelId, speed, holdFor);
+    clearError } = replay ? replayed : live;
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
   const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages(),
@@ -55,7 +59,7 @@ export default function DuelPage() {
   /** You just declared an attack: the card prompt that follows is the attack's target. */
   const [attacking, setAttacking] = useState(false);
   const [attacker, setAttacker] = useState<string | null>(null);
-  const log = useEventLog(state);
+  const log = useEventLog(state, replay ? replayed.controls.jumps : 0);
   const [tab, setTab] = useState<SideTab>("card");
   /** The newest log line you've seen: the Log tab counts the ones after it. */
   const [seenId, setSeenId] = useState(-1);
@@ -241,7 +245,7 @@ export default function DuelPage() {
   const middle = (
     <MiddleBar board={board} prompt={prompt} answer={answer} playing={playing} finished={finished}
       error={error} clearError={clearError}>
-      <MiddleText {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
+      <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
         openActions={openActions} />
@@ -253,9 +257,10 @@ export default function DuelPage() {
       <div className="duel-topline">
         <Link to="/duels">← Duels</Link>
         <span className="duel-turn">Turn {board.turn} · {myTurn ? "your turn" : "opponent's turn"}</span>
+        {replay && <ReplayBar controls={replayed.controls} />}
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
-        {!finished && (
+        {!finished && !replay && (
           <button type="button" className="link duel-concede"
             onClick={() => window.confirm("Concede this duel? It counts as a loss.") && concede()}>
             Concede
@@ -306,6 +311,43 @@ export default function DuelPage() {
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
     </div>
+  );
+}
+
+/**
+ * A replay's controls (YGO-125): back and forward a step, play or pause (playing goes on into the next turn), and a turn
+ * to jump to. Space plays or pauses; the arrow keys step.
+ */
+function ReplayBar({ controls: c }: { controls: ReplayControls }) {
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === " ") { e.preventDefault(); if (c.paused) c.play(); else c.pause(); }
+      else if (e.key === "ArrowRight") c.next();
+      else if (e.key === "ArrowLeft") c.previous();
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, [c]);
+  const atStart = c.turn <= 1 && c.step <= 0;
+  const atEnd = c.atEnd;
+  return (
+    <span className="duel-replay-bar" role="group" aria-label="Replay">
+      <span className="duel-badge">Replay</span>
+      <button type="button" className="sm ghost" onClick={c.previous} disabled={atStart || c.loading} aria-label="Step back" title="Step back (←)">◀</button>
+      {c.paused
+        ? <button type="button" className="sm primary" onClick={c.play} disabled={c.loading} title="Play (space)">{atEnd ? "Replay again" : "Play"}</button>
+        : <button type="button" className="sm" onClick={c.pause} title="Pause (space)">Pause</button>}
+      <button type="button" className="sm ghost" onClick={c.next} disabled={atEnd || c.loading} aria-label="Step forward" title="Step forward (→)">▶</button>
+      <label className="duel-replay-turn">
+        Turn{" "}
+        <select value={c.turn} onChange={(e) => c.goToTurn(Number(e.target.value))} aria-label="Go to turn">
+          {Array.from({ length: c.turns }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+        </select>{" "}
+        of {c.turns}
+      </label>
+      <span className="muted small">step {c.steps ? c.step + 1 : 0}/{c.steps}</span>
+    </span>
   );
 }
 
@@ -391,9 +433,12 @@ function MiddleText(props: {
   elsewhere: Action[]; hasActions: boolean; answer: (a: Answer) => void; setChainPicking: (b: boolean) => void; setAttacking: (b: boolean) => void;
   onHover: (c: CardRef) => void; confirmPicks: () => void; confirmZones: () => void;
   openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+  /** A replay (YGO-125): the bar says what just happened instead of waiting for anyone. */
+  replayLine?: string;
 }) {
   const { prompt, board, answer } = props;
   if (props.finished) return <strong>Duel over</strong>;
+  if (props.replayLine !== undefined) return <span className="muted">{props.replayLine || "Replay"}</span>;
   if (props.playing) return <span className="muted">{board.turnPlayer === board.seat ? "Your opponent responds…" : "Your opponent's move…"}</span>;
   if (!prompt) return <span className="muted">Waiting for your opponent…</span>;
   if (props.hasDialog) return <span className="muted">{promptTitle(prompt, board, props.attacking)}</span>;
@@ -991,12 +1036,26 @@ interface LogEntry {
  * The duel so far (since this page opened; a reload starts it again), as lines: turns, summons, activations and attacks. Each state carries the events since you last
  * answered (`board.recent`), a list that grows until you answer; only what's new since the last state is added.
  */
-function useEventLog(state: DuelState | null): LogEntry[] {
+function useEventLog(state: DuelState | null, resetKey = 0): LogEntry[] {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const last = useRef<DuelEvent[] | null>(null);
   const nextId = useRef(0);
+  // A replay's jump (YGO-125): the log starts over from the step shown, without what came before it (a step's recent
+  // events reach back to your last move, before the point jumped to).
+  const key = useRef(resetKey);
+  const fromHere = useRef(false);
+  if (key.current !== resetKey) {
+    key.current = resetKey;
+    fromHere.current = true;
+  }
   useEffect(() => {
     if (!state) return;
+    if (fromHere.current) {
+      fromHere.current = false;
+      last.current = state.board.recent;
+      setEntries([]);
+      return;
+    }
     const fresh = freshEvents(last.current, state.board.recent);
     last.current = state.board.recent;
     const lines = fresh.map((e) => describe(e, state.board)).filter((x): x is Omit<LogEntry, "id"> => x !== null);

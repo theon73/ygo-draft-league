@@ -70,6 +70,18 @@ public class InternalApi {
         return new Summary(r.id(), r.status(), r.result(), r.answers());
     }
 
+    /** One turn of a finished duel as {@code player} saw it (YGO-125): {@link DuelSessions#replay}. */
+    @GetMapping("/{id}/replay")
+    public tools.jackson.databind.JsonNode replay(@PathVariable UUID id, @org.springframework.web.bind.annotation.RequestParam int player,
+                                                  @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int turn) {
+        return sessions.replay(id, player, turn);
+    }
+
+    @ExceptionHandler(DuelSessions.NotOver.class)
+    ResponseEntity<Map<String, String>> notOver(DuelSessions.NotOver e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+    }
+
     @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable UUID id) {
         sessions.delete(id);

@@ -54,6 +54,7 @@ saved (the headless runner plays those).
 |---|---|
 | `POST /internal/duels` with a DuelSpec | Starts it (bots play until a human must answer): `201 {"id": ...}`. 400 if the spec can't be played or has no human. |
 | `POST /internal/duels/{id}/tokens` with `{"player": 0}` | A token for that human's socket: `{"token", "expiresAt"}` (10 minutes to connect). |
+| `GET /internal/duels/{id}/replay?player=0&turn=3` | One turn of a finished duel as that player saw it (YGO-125): `{"turns", "turn", "steps": [state...]}`, rebuilt from the log; 409 while it's being played. |
 | `GET /internal/duels/{id}` | `{"id", "status": ACTIVE / FINISHED / VOID, "result", "answers"}`; the result is a `DuelResult` (duel-api). |
 
 **A player's socket:** `ws://localhost:8090/duel-socket?token=...` (origins in `DUEL_ALLOWED_ORIGINS`). The service
