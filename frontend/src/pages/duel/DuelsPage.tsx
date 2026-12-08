@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { type DuelSummary, duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { useConfirm, useToast } from "../../components/Feedback";
+import DuelLobby from "./DuelLobby";
 
 type Tab = "ongoing" | "finished";
 
@@ -12,12 +13,13 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 ];
 
 /**
- * Your duels (YGO-112): carry on the ones in progress (YGO-114), or delete one (YGO-113). Duels start
- * from a finished deck in a Gauntlet (YGO-124: "Duel a bot with this deck"); this page becomes the duel lobby later
- * (YGO-126).
+ * The duel lobby (YGO-127) and your duels (YGO-112): carry on the ones in progress (YGO-114), watch finished ones again
+ * (YGO-125), or delete one (YGO-113). `?deck=` preselects one of your decks in the lobby: the Gauntlet's "Duel a bot
+ * with this deck" comes here with it.
  */
 export default function DuelsPage() {
   const { session } = useSession();
+  const [params] = useSearchParams();
   const [duels, setDuels] = useState<DuelSummary[] | null>(null);
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
 
@@ -50,10 +52,7 @@ export default function DuelsPage() {
   return (
     <div className="page duels-page">
       <h1>Duels</h1>
-      <p className="muted">
-        To duel the bot, open a <Link to="/gauntlets">Gauntlet</Link> where your deck is complete and choose{" "}
-        <strong>Duel a bot with this deck</strong>. The bot plays another finished deck from the same card pool.
-      </p>
+      <DuelLobby initialDeck={params.get("deck")} />
 
       <section>
         <h2>Your duels</h2>
