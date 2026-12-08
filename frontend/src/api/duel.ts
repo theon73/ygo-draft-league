@@ -22,7 +22,6 @@ export interface DuelSummary {
   status: "ACTIVE" | "FINISHED" | "VOID";
   result: DuelResult | null;
   createdAt: string;
-  archived: boolean;
 }
 
 export interface PracticeDeck {
@@ -34,9 +33,7 @@ export interface PracticeDeck {
 }
 
 export const duelApi = {
-  list: (archived = false) => apiGet<DuelSummary[]>(`/duels${archived ? "?archived=true" : ""}`),
-  archive: (id: string) => apiPost(`/duels/${id}/archive`),
-  unarchive: (id: string) => apiDelete(`/duels/${id}/archive`),
+  list: () => apiGet<DuelSummary[]>("/duels"),
   remove: (id: string) => apiDelete(`/duels/${id}`),
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),

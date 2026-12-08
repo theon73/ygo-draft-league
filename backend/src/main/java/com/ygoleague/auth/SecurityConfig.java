@@ -64,8 +64,6 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        // Duels are site admins only while they're being built (YGO-112); open them up later.
-                        .requestMatchers("/api/duels", "/api/duels/**").hasRole("ADMIN")
                         // Invite previews work signed out (the code itself is the secret); accepting needs a login.
                         .requestMatchers(HttpMethod.GET, "/api/invites/*", "/api/gauntlet-invites/*", "/api/friend-links/*").permitAll()
                         .requestMatchers("/api/health", "/api/auth/session", "/api/explore/**", "/api/dev/**",

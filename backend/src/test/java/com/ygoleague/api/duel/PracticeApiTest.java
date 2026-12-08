@@ -114,6 +114,19 @@ class PracticeApiTest {
     }
 
     @Test
+    void atMostThreeUnfinishedDuelsAtATime() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        for (int i = 0; i < 3; i++) send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("3 unfinished duels")));
+        // One ends: there's room again.
+        String ended = jdbc.queryForObject("select duel_id::text from player_duel limit 1", String.class);
+        when(service.get(UUID.fromString(ended))).thenReturn(new DuelServiceClient.Summary(UUID.fromString(ended), "FINISHED", null, 0));
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+    }
+
+    @Test
     void someoneElsesDeckIsNotYoursToPlay() throws Exception {
         String theirs = deck(kaiba, "Kaiba Corp", "2008-03-01", "ENDED", true, dragon, null);
         send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + theirs + "\"}").andExpect(status().isNotFound());
@@ -149,8 +162,8 @@ class PracticeApiTest {
     }
 
     private ResultActions send(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {
-        // Site admins: duels are admins-only while they're built (YGO-112).
-        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), true);
+        // Not site admins: duels are open to everyone signed in (YGO-124).
+        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), false);
         req.with(csrf()).with(authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "dev")));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         return mvc.perform(req);

@@ -1,41 +1,32 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { type DuelSummary, type PracticeDeck, duelApi } from "../../api/duel";
+import { Link } from "react-router-dom";
+import { type DuelSummary, duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { useConfirm, useToast } from "../../components/Feedback";
 
-type Tab = "ongoing" | "finished" | "archived";
+type Tab = "ongoing" | "finished";
 
 const TABS: { id: Tab; label: string; empty: string }[] = [
   { id: "ongoing", label: "Ongoing", empty: "No duel in progress." },
-  { id: "finished", label: "Finished", empty: "No finished duels. Archived ones are under Archived." },
-  { id: "archived", label: "Archived", empty: "Nothing archived. Archive a finished duel to tidy it away." },
+  { id: "finished", label: "Finished", empty: "No finished duels yet." },
 ];
 
 /**
- * Duels (YGO-112): start a practice duel with one of your finished Gauntlet decks against the bot, who plays a random
- * finished Gauntlet deck from the same card pool; and your duels, to carry on (only those in progress, YGO-114), archive
- * (finished ones, YGO-113) or delete.
+ * Your duels (YGO-112): carry on the ones in progress (YGO-114), or delete one (YGO-113). Duels start
+ * from a finished deck in a Gauntlet (YGO-124: "Duel a bot with this deck"); this page becomes the duel lobby later
+ * (YGO-126).
  */
 export default function DuelsPage() {
   const { session } = useSession();
-  const navigate = useNavigate();
-  const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
   const [duels, setDuels] = useState<DuelSummary[] | null>(null);
-  const [archived, setArchived] = useState<DuelSummary[] | null>(null);
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
-  const [starting, setStarting] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
     duelApi.list().then(setDuels).catch(() => setDuels([]));
-    duelApi.list(true).then(setArchived).catch(() => setArchived([]));
   }, []);
 
   useEffect(() => {
     if (!session?.user) return;
-    duelApi.practiceDecks().then(setDecks).catch(() => setDecks([]));
     reload();
   }, [session?.user, reload]);
 
@@ -48,22 +39,9 @@ export default function DuelsPage() {
     );
   }
 
-  async function start(deck: string) {
-    setStarting(deck);
-    setError(null);
-    try {
-      const { id } = await duelApi.startPractice(deck);
-      navigate(`/duels/${id}`);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't start the duel");
-      setStarting(null);
-    }
-  }
-
   const lists: Record<Tab, DuelSummary[]> = {
     ongoing: duels?.filter((d) => d.status === "ACTIVE") ?? [],
     finished: duels?.filter((d) => d.status !== "ACTIVE") ?? [],
-    archived: archived ?? [],
   };
   // Open on what's in progress, else what's finished; your own pick wins once made.
   const tab: Tab = chosenTab ?? (lists.ongoing.length > 0 ? "ongoing" : "finished");
@@ -72,33 +50,10 @@ export default function DuelsPage() {
   return (
     <div className="page duels-page">
       <h1>Duels</h1>
-
-      <section>
-        <h2>Practice</h2>
-        <p className="muted">
-          Pick one of your finished Gauntlet decks. The bot plays a random finished Gauntlet deck from the same card pool.
-        </p>
-        {error && <p className="bad" role="alert">{error}</p>}
-        {decks === null ? (
-          <p className="muted">Loading…</p>
-        ) : decks.length === 0 ? (
-          <p>You have no finished Gauntlet decks yet. <Link to="/gauntlets">Draft one in a Gauntlet</Link>, then come back.</p>
-        ) : (
-          <ul className="duel-list">
-            {decks.map((d) => (
-              <li key={d.id} className="duel-list-item">
-                <div>
-                  <strong>{d.name}</strong>
-                  <span className="muted"> · {d.gauntlet} · cards to {formatDate(d.tcgCutoff)}</span>
-                </div>
-                <button type="button" className="primary" disabled={starting !== null} onClick={() => start(d.id)}>
-                  {starting === d.id ? "Starting…" : "Duel the bot"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <p className="muted">
+        To duel the bot, open a <Link to="/gauntlets">Gauntlet</Link> where your deck is complete and choose{" "}
+        <strong>Duel a bot with this deck</strong>. The bot plays another finished deck from the same card pool.
+      </p>
 
       <section>
         <h2>Your duels</h2>
@@ -163,15 +118,8 @@ function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }
       <div className="duel-row-actions">
         {/* Only a duel in progress opens: a finished one can't be played on (replays may come later). */}
         {active && <Link to={`/duels/${duel.id}`} className="button sm primary">Resume</Link>}
-        {!active && (duel.archived
-          ? <button type="button" className="sm ghost" disabled={busy} onClick={() => act(() => duelApi.unarchive(duel.id), "Moved back to Finished")}>Unarchive</button>
-          : <button type="button" className="sm ghost" disabled={busy} onClick={() => act(() => duelApi.archive(duel.id), "Archived")}>Archive</button>)}
         <button type="button" className="sm ghost danger-text" disabled={busy} onClick={remove}>Delete</button>
       </div>
     </li>
   );
-}
-
-function formatDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
