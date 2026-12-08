@@ -55,6 +55,18 @@ public final class DuelEngine {
         }
     }
 
+    /**
+     * Whether the engine can play a card (by catalog passcode, any artwork): it has the card's data and either a script
+     * or the card is a Normal Monster (no effect to script). Doesn't load the script; the coverage gate does that for the
+     * tested pools (YGO-107), and an editor deck's other cards are checked this far (YGO-132).
+     */
+    public boolean playable(int catalogPasscode) {
+        CardDb.Card c = db.get(passcodes.engineCode(catalogPasscode));
+        if (c == null) return false;
+        boolean normal = (c.type() & 0x10) != 0 && (c.type() & 0x20) == 0;   // TYPE_NORMAL without TYPE_EFFECT
+        return normal || scripts.hasCardScript(c.code());
+    }
+
     /** A card's printed data, as the engine knows it (engine codes, which a duel's messages use). */
     public record CardData(int code, String name, int type, int level, int attribute, long race, int attack, int defense) {}
 

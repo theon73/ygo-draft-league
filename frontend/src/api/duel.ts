@@ -24,23 +24,31 @@ export interface DuelSummary {
   createdAt: string;
 }
 
-/** A finished deck (YGO-127): one of yours, or one the bot can play. `source`: a Gauntlet draft (the editor comes later). */
+/** Where a deck comes from: a Gauntlet draft, or the deck editor (YGO-132; `id` is then a variant's, the base's included). */
+export type DeckSource = "GAUNTLET" | "EDITOR";
+
+/** A deck (YGO-127): one of yours, or one the bot can play. */
 export interface PracticeDeck {
   id: string;
-  name: string;
-  owner: string;
+  name: string;                  // an editor variant: "Deck › Variant"
+  owner: string | null;          // null for your editor decks
   mine: boolean;
-  source: "GAUNTLET";
-  gauntlet: string;
-  tcgCutoff: string;
-  cards: number;
-  banListId: number | null; // the list its Gauntlet was drafted under, if any
+  source: DeckSource;
+  gauntlet: string | null;       // a Gauntlet deck's Gauntlet
+  deckId: string | null;         // an editor deck's deck: its variants share it
+  variant: string | null;        // an editor deck's variant (null: the base)
+  folders: string[];             // an editor deck's folder path, outermost first
+  tcgCutoff: string | null;      // a Gauntlet's pool; an editor deck's format cutoff, if any
+  cards: number;                 // Main Deck
+  banListId: number | null;      // the official list it's built for, if any (the lobby's default)
+  draftedAt: string | null;      // a Gauntlet deck: when it was finished
 }
 
 /** The duel lobby's settings (YGO-127); everything but `deck` is optional. No `opponent`: a random deck of the pool. */
 export interface PracticeSettings {
   deck: string;
   opponent?: string | null;
+  random?: DeckSource | null;    // no opponent: the category to draw from (absent: the default for your deck)
   banList?: number | null;
   startingLp?: number;
   botLp?: number;
@@ -61,7 +69,14 @@ export interface PracticeCheck {
   deck: BanViolation[];
   opponent: BanViolation[] | null;
   randomDecks: number;
+  /** Cards the engine can't play (the duel is refused) and those outside its tested pools; null if the duel service can't say. */
+  deckCards: CardNotes | null;
+  opponentCards: CardNotes | null;
+  /** The pools the engine is tested against, as the duel service names them (e.g. "tcg-2008-03-01"). */
+  testedPools: string[];
 }
+
+export interface CardNotes { unplayable: string[]; untested: string[] }
 
 export const duelApi = {
   list: () => apiGet<DuelSummary[]>("/duels"),
@@ -69,9 +84,10 @@ export const duelApi = {
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
   practiceOpponents: (deck: string) => apiGet<PracticeDeck[]>(`/duels/practice/opponents?deck=${encodeURIComponent(deck)}`),
-  checkPractice: (deck: string, opponent: string | null, banList: number | null) => {
+  checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null) => {
     const q = new URLSearchParams({ deck });
     if (opponent) q.set("opponent", opponent);
+    if (random) q.set("random", random);
     if (banList != null) q.set("banList", String(banList));
     return apiGet<PracticeCheck>(`/duels/practice/check?${q}`);
   },

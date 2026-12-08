@@ -26,6 +26,8 @@ COPY duel-service/build.gradle duel-service/
 RUN ./gradlew --no-daemon --quiet :duel-service:dependencies > /dev/null
 COPY duel-api/src duel-api/src
 COPY duel-service/src duel-service/src
+# The tested duel pools, packed into the jar for the lobby's card check (YGO-132).
+COPY duel-service/pools duel-service/pools
 # Tests run in CI, not here (they need the engine and Docker).
 RUN ./gradlew --no-daemon :duel-service:bootJar -x test
 RUN java -Djarmode=tools -jar duel-service/build/libs/duel-service.jar extract --destination /out

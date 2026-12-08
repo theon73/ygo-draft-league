@@ -247,12 +247,13 @@ with this editor.
 | YGO-129 | **The editor.** Three-column editor (phone: tabs): catalog search with the Explore filters and paging, click / shift-click / drag to add, `+` / `−` on cards, keyboard shortcuts, Main / Extra / Side with auto-Extra, stacked cards with counts, sort and manual order, card panel, autosave with version conflict handling, undo / redo, section size and 3-copy checks. | Decks built and edited on the site | Built: see [YGO-129 build notes](#ygo-129-build-notes) |
 | YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | Built: see [YGO-130 build notes](#ygo-130-build-notes) |
 | YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | Built: see [YGO-131 build notes](#ygo-131-build-notes) |
-| YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | |
+| YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | Built: see [YGO-132 build notes](#ygo-132-build-notes) |
 | YGO-133 | **Season pool as a source.** Theo (2026-12-08): a deck can be **linked to a league**, and the editor's search then draws from that league's card pool on its own. Open: which season's pool (the league's current season by default, with a choice of season, is the recommendation, since pools and rosters are per season), and what happens when the league moves to a new season. Theo (2026-12-08): a league's pool can include cards the ban list and date alone wouldn't (exceptions just past the cutoff) and leave some out (soft bans, removals), so a league deck's check and search must use the season's pool (`season.pool`, with its commissioner exceptions) as the set of valid cards, not the list plus a cutoff (YGO-130's format). The release check becomes "in the season's pool"; copies still come from the season's ban list and rules.  Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
+| Next after these | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | |
 | Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
-| Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
+| Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Custom bot instructions** for a player-made deck, alone or in a matchup (Theo, YGO-132). **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
 
 ## YGO-128 build notes
 
@@ -378,6 +379,39 @@ Built 2026-12-08 on `ygo-131-deck-variants`, after decisions 1 and 10-12.
   deleting a variant starts a fresh undo history.
 - **Elsewhere:** Duplicate keeps the variants; library tiles show "+2 variants".
 - **Not yet:** duels with a variant (YGO-132).
+
+## YGO-132 build notes
+
+Built 2026-12-08 on `ygo-132-editor-duels`, after Theo's calls:
+
+- **Deck categories** (Theo's long-term picture): Gauntlet decks, player-made decks (the editor), and later **bot decks**:
+  decklists Theo makes for the bot, each possibly with its own play built on the generic bot. The bot's deck is one you
+  choose (anything: Gauntlet decks, your decks and variants) or a random one of a category. The default follows your
+  deck: a Gauntlet deck defaults to a random Gauntlet deck (the same pool, as before); an editor deck defaults to a random
+  **bot deck**, which doesn't exist yet, so for now it defaults to a random Gauntlet deck (any pool) and the lobby shows
+  "A random bot deck (coming later)". Your editor decks are choosable against Gauntlet decks too.
+- **Cards outside the tested pools are allowed, with a note** that names the tested pools as the duel service reports
+  them, never a list kept in the league app: the duel service packs `pools/*.tsv` into its jar (`TestedPools`) and
+  answers `POST /internal/cards/support` per card (`playable`: engine data and a script or a Normal Monster;
+  `tested`: in a pool). Add a pool file and the note follows. Cards the engine can't play stop the duel.
+- **Lobby (`Practice`):** a deck id is a Gauntlet player's or a deck variant's (the base has one too). `Source.EDITOR`;
+  `Settings.random` (the category); `Check` gains each deck's card notes and the tested pools. The ban list counts an
+  editor deck's Side Deck too; the duel gets Main and Extra. Each card goes in as its chosen artwork's passcode when the
+  engine plays it, else the card's first. With an older duel service that can't answer, duels start as before.
+- **Editor:** "Duel a bot" saves, then opens the lobby with the deck (or the variant on screen) chosen.
+- **Deck picker** (Theo: the drop-down would get huge): both of the lobby's deck lists are a `DeckPicker`, a button that
+  opens a search box over a folder tree. Your decks follow your deck folders, each deck with its variants under it (its
+  row is the base); Gauntlet decks are one folder, closed until opened (the folder of the current choice opens), and in the
+  bot's list split by owner (Yours, then each player). Search covers deck, variant, Gauntlet, owner and folder names and
+  lists matches with their path. Up/Down, Enter (pick, or open a folder), Left/Right on folders, Escape. Counts are decks
+  (variants don't add). `Practice.Deck` carries `deckId`, `variant` and `folders` (a list) for it.
+- **When a Gauntlet deck was drafted** (Theo: easier to recognise than its id): the time its last pick was made, in your
+  own time ("Dec 3, 4:19 PM", the year when it isn't this year), on the picker's rows and button and on the Gauntlet page
+  (beside your deck's name, and for each player in place of "✓ done"). `PlayerView.finishedAt`, `Practice.Deck.draftedAt`.
+- **Fixed on the way:** the Gauntlet page called a hook (`useDeleteGauntlet`) after its early returns, which React warned
+  about whenever the page finished loading.
+- **Later:** bot decks (their own ticket, with the per-deck bot logic), and **custom bot instructions for player-made
+  decks**, alone or for a matchup (Theo: "really cool", design unknown, pushed to later).
 
 ## 9. AI help (later, exploratory)
 

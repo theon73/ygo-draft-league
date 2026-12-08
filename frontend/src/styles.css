@@ -1355,6 +1355,7 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 /* The deck's name above its download (YGO-100); long names wrap rather than push the button off a phone. */
 .deck-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0 0; }
 .deck-name-line strong { overflow-wrap: anywhere; }
+.deck-name-line .drafted-at { margin-left: 0.35rem; }
 .deck-name-line.rename-row input { font-size: 1rem; }
 .synergy-weight { margin-top: 0.25rem; margin-left: 1.45rem; }
 /* "every [10] picks, up to [3] times" on one line (YGO-58). */
@@ -2442,6 +2443,37 @@ ul.editor-cards li:hover .editor-card-controls, ul.editor-cards li.selected .edi
 .editor-card-controls button { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; background: rgba(10, 16, 16, 0.88); border-color: var(--accent-line); color: var(--accent); }
 .editor-card-controls button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 @media (hover: none) { .editor-card-controls { opacity: 1; } }
+.lobby-engine-notes p { margin: 0.35rem 0 0; }
+
+/* The lobby's deck picker (YGO-132) */
+.deck-picker { position: relative; }
+button.deck-picker-button { width: 100%; display: flex; align-items: center; gap: 0.5rem; text-align: left; padding: 0.45rem 0.7rem;
+  background: var(--surface-2); border-color: var(--border); }
+button.deck-picker-button:hover:not(:disabled) { border-color: var(--accent-line); }
+.deck-picker-current { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.3; }
+.deck-picker-current .deck-picker-name, .deck-picker-current .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-picker-caret { margin-left: auto; color: var(--text-3); }
+.deck-picker-panel { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); min-width: min(24rem, 90vw);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 0.5rem; }
+input.deck-picker-search { width: 100%; max-width: none; min-width: 0; margin-bottom: 0.4rem; }
+ul.deck-picker-rows { list-style: none; margin: 0; padding: 0; max-height: min(26rem, 55vh); overflow-y: auto; overscroll-behavior: contain; }
+ul.deck-picker-rows li { display: flex; align-items: center; gap: 0.4rem; padding-top: 0.3rem; padding-bottom: 0.3rem; padding-right: 0.5rem;
+  border-radius: var(--radius-sm); cursor: pointer; min-width: 0; }
+ul.deck-picker-rows li.active { background: var(--surface-2); }
+ul.deck-picker-rows li.chosen .deck-picker-name { color: var(--accent); }
+ul.deck-picker-rows li.empty { opacity: 0.5; cursor: default; }
+.deck-picker-folder { color: var(--text-2); font-weight: 600; font-size: 0.88rem; }
+.deck-picker-folder .folder-glyph { color: var(--text-3); flex: none; }
+.deck-picker-folder .muted { margin-left: auto; font-weight: 400; }
+.deck-picker-chevron { width: 1rem; flex: none; text-align: center; color: var(--text-3); font-size: 0.8rem; }
+button.deck-picker-chevron { padding: 0; border: none; background: none; }
+button.deck-picker-chevron:hover:not(:disabled) { color: var(--accent); background: none; }
+.deck-picker-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; flex: 1; }
+.deck-picker-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-picker-name { font-size: 0.9rem; }
+.deck-picker-check { color: var(--accent); margin-left: auto; }
+.deck-picker-empty { margin: 0.5rem; }
+
 /* Variants (YGO-131) */
 nav.variant-tabs { display: flex; align-items: flex-end; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); margin-bottom: -0.25rem; }
 button.variant-tab { border: 1px solid transparent; border-bottom: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: transparent;

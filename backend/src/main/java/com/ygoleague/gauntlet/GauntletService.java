@@ -71,8 +71,9 @@ public class GauntletService {
 
     /** {@code userId}: their public user id, for their profile (YGO-84). */
     /** deckName (YGO-100): the player's name for their deck, or the default; deckNameSet: they chose it. */
+    /** {@code finishedAt}: when the deck was finished (its last pick), null until then (YGO-132: shown as when it was drafted). */
     public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you, String userId,
-                             String deckName, boolean deckNameSet) {}
+                             String deckName, boolean deckNameSet, Instant finishedAt) {}
 
     /**
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
@@ -331,7 +332,8 @@ public class GauntletService {
                         rs.getString("display_name"), (Long) rs.getObject("avatar_passcode"), rs.getInt("picks"),
                         rs.getTimestamp("finished_at") != null, rs.getLong("user_id") == user.userId(),
                         ids.encode(PublicIdType.USER, rs.getLong("user_id")),
-                        deckName(rs.getString("deck_name"), rs.getString("display_name"), rs.getLong("id")), rs.getString("deck_name") != null))
+                        deckName(rs.getString("deck_name"), rs.getString("display_name"), rs.getLong("id")), rs.getString("deck_name") != null,
+                        instant(rs, "finished_at")))
                 .list();
         PlayerView you = players.stream().filter(PlayerView::you).findFirst().orElse(null);
         boolean hasResults = hasResults(g.id);

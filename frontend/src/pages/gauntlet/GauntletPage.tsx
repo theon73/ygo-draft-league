@@ -23,6 +23,7 @@ import DeckBreakdown from "./DeckBreakdown";
 import { deckApi } from "../../api/decks";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 import PlayerLink from "../../components/PlayerLink";
+import { draftedAt } from "../../components/drafted";
 
 const KIND_LABEL: Record<CardKind, string> = { MONSTER: "Monster", SPELL: "Spell", TRAP: "Trap" };
 
@@ -172,6 +173,7 @@ export default function GauntletPage() {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const deleteGauntlet = useDeleteGauntlet();   // a hook: before the early returns below, so every render calls it
   if (!session) return <Loading />;
   if (!user) return <section><h2>Gauntlet</h2><p>Sign in to see this Gauntlet.</p></section>;
   if (view.status === 404) {
@@ -218,7 +220,6 @@ export default function GauntletPage() {
     }
   };
 
-  const deleteGauntlet = useDeleteGauntlet();
   const remove = async () => {
     if (await deleteGauntlet({ id: g.id, name: g.name, players: g.players.length, keptOnDelete: g.keptOnDelete })) navigate("/gauntlets");
   };
@@ -303,7 +304,9 @@ export default function GauntletPage() {
                   <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
                   <span className="who"><PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="muted"> (you)</span>}</span>
                   <RatingTag rating={results.data?.ratings[p.playerId]} />
-                  <span className="muted small">{p.finished ? "✓ done" : `${p.picks}/${g.settings.deckSize}`}</span>
+                  <span className="muted small" title={p.finishedAt ? `Drafted ${draftedAt(p.finishedAt)}` : undefined}>
+                    {p.finished ? <>✓ {p.finishedAt ? draftedAt(p.finishedAt) : "done"}</> : `${p.picks}/${g.settings.deckSize}`}
+                  </span>
                   {canSee(p.playerId) && p.picks > 0 && p.playerId !== viewedPlayer?.playerId && (
                     <button className="link small" onClick={() => setViewing(p.you ? null : p.playerId)}>Deck</button>
                   )}
@@ -544,6 +547,7 @@ function Done({ gauntlet: g, onRenamed }: { gauntlet: GauntletView; onRenamed: (
             <p className="deck-name-line">
               <span className="muted">Deck name</span> <strong>{me.deckName}</strong>
               {!g.archivedAt && <button className="ghost sm" onClick={() => setEditing(me.deckNameSet ? me.deckName : "")}>Rename</button>}
+              {me.finishedAt && <span className="muted small drafted-at">Drafted {draftedAt(me.finishedAt)}</span>}
             </p>
           )}
           <div className="download-line">
