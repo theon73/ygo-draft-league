@@ -2,8 +2,8 @@ import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEf
 import { Link, useParams } from "react-router-dom";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
-  type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt, isFaceDown,
-  phaseName,
+  ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt,
+  RACES, bitNames, isFaceDown, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
@@ -68,13 +68,15 @@ export default function DuelPage() {
   const prompt = playing || animating ? null : state?.prompt ?? null;
   const board = state?.board ?? null;
   /**
-   * "No, not this attack": the attack (its log line) during which "respond?" stays quiet. A free-chain card hinted for
-   * the Damage Step (Mask of Weakness) is otherwise offered at the declaration and again at each Damage Step window.
+   * "No" during an attack (YGO-121): the battle as it stood, during which "respond?" stays quiet until it changes. A
+   * free-chain card hinted for the Damage Step (Mask of Weakness) is otherwise offered at the declaration and again at
+   * each Damage Step window. A change (a face-down monster flipped, ATK/DEF or a position changed) or a chain link
+   * asks again: Theo's case, a Rush Recklessly held until the face-down target shows its DEF.
    */
-  const [quietAttack, setQuietAttack] = useState<number | null>(null);
-  const lastAttack = log.find((e) => e.attack)?.id ?? null;
+  const [quietBattle, setQuietBattle] = useState<string | null>(null);
   const inBattle = board !== null && board.phase >= 0x8 && board.phase <= 0x80;
-  const quiet = quietAttack !== null && quietAttack === lastAttack && inBattle && (board?.chain.length ?? 0) === 0;
+  const battle = board && inBattle ? battleState(log, board) : null;
+  const quiet = quietBattle !== null && quietBattle === battle && (board?.chain.length ?? 0) === 0;
   const banner = useTurnBanner(board, sfx);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
@@ -84,6 +86,7 @@ export default function DuelPage() {
     setMenu(null);
     setChainPicking(prompt?.kind === "SelectChain" && prompt.forced);
     if (prompt && prompt.kind !== "SelectCard" && prompt.kind !== "SelectYesNo") setAttacking(false);
+    if (prompt?.kind === "SelectEffectYesNo") setHovered(prompt.card);   // its text in the side panel
   }, [state?.seq, prompt]);
 
   // Nothing to chain, or nothing whose timing fits now (the core's specialCount): answer "no" at once, as EDOPro does,
@@ -102,10 +105,7 @@ export default function DuelPage() {
   }, [send]);
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const actions = useMemo(
-    () => (prompt?.kind === "SelectChain" && !chainPicking ? [] : cardActions(prompt)),
-    [prompt, chainPicking],
-  );
+  const actions = useMemo(() => cardActions(prompt), [prompt]);
   const spec = useMemo(() => pickSpec(prompt), [prompt]);
   const zones = useMemo(() => pickableZones(prompt), [prompt]);
 
@@ -196,20 +196,27 @@ export default function DuelPage() {
     // After the last moves and Victory / Defeat have played (YGO-116).
     if (!animating) dialog = <ResultDialog state={state} />;
   } else if (prompt?.kind === "SelectChain" && !chainPicking && prompt.chains.length > 0 && prompt.specialCount > 0 && !quiet) {
-    const count = new Set(prompt.chains.map((c) => cardKey(c.card))).size;
+    // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
+    const cards = chainCards(actions);
     dialog = (
-      <Dialog title={`${count} card${count === 1 ? " can" : "s can"} be chained`}>
+      <Dialog title={`${cards.length} card${cards.length === 1 ? " can" : "s can"} be chained`}>
         <ChainContext board={board} last={log[0]?.text} />
-        <p className="muted">Respond?</p>
-        <div className="duel-buttons">
-          <button type="button" className="primary" onClick={() => setChainPicking(true)}>Yes</button>
-          <button type="button" className="ghost" onClick={() => answer({ pass: true })}>No</button>
-          {inBattle && lastAttack !== null && !prompt.forced && (
-            <button type="button" className="ghost" title="Don't ask again until the next attack, unless something is chained"
-              onClick={() => { setQuietAttack(lastAttack); answer({ pass: true }); }}>
-              No, not this attack
+        <div className="duel-picker duel-chain-cards">
+          {cards.map(({ card, list }) => (
+            <button key={cardKey(card)} type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
+              onMouseEnter={() => setHovered(card)} onFocus={() => setHovered(card)}
+              onClick={(e) => (list.length === 1 ? answer(list[0].answer) : openActions(card, e, list))}>
+              <CardFace card={card} />
+              <small>{card.name ?? "Face-down card"}</small>
             </button>
-          )}
+          ))}
+        </div>
+        <p className="muted">Click a card to chain it.</p>
+        <div className="duel-buttons">
+          <button type="button" className="ghost" title={battle ? "Not asked again this attack unless the battle changes or something is chained" : undefined}
+            onClick={() => { if (battle) setQuietBattle(battle); answer({ pass: true }); }}>
+            No
+          </button>
         </div>
       </Dialog>
     );
@@ -722,6 +729,8 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
     );
   }
   const shown = detail && detail.passcodes.includes(code) ? detail : null;
+  const live = onField && !set ? findCard(board, cardKey(card)) : null;
+  const now = live && live.monster && shown ? changedStats(live, shown) : [];
   return (
     <section className="duel-preview">
       <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />
@@ -734,12 +743,36 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
               {shown.cardType}{shown.attribute ? ` · ${shown.attribute}` : ""}{shown.race ? ` · ${shown.race}` : ""}
               {shown.level ? ` · Level ${shown.level}` : ""}{shown.atk !== null ? ` · ATK ${shown.atk} / DEF ${shown.def ?? "?"}` : ""}
             </p>
+            {now.length > 0 && <p className="duel-preview-now">Now: {now.join(" · ")}</p>}
             <p className="duel-card-text">{shown.description}</p>
           </>
         )}
       </div>
     </section>
   );
+}
+
+/**
+ * How a monster on the field differs from its printed card (YGO-121): its Attribute or Type changed by an effect
+ * (Homunculus), its Level, and ATK/DEF with the change, e.g. "ATK 1500 (1100 +400)". Empty when it's as printed.
+ */
+function changedStats(live: BoardCard, printed: CardDetail): string[] {
+  const out: string[] = [];
+  const attribute = bitNames(ATTRIBUTES, live.attribute);
+  if (live.attribute && printed.attribute && attribute.toUpperCase() !== printed.attribute.toUpperCase())
+    out.push(`${attribute} (printed ${printed.attribute})`);
+  const race = bitNames(RACES, live.race);
+  if (live.race && printed.race && race.toLowerCase() !== printed.race.toLowerCase()) out.push(`${race} (printed ${printed.race})`);
+  const level = live.level & 0xff;
+  if (printed.level !== null && level && level !== printed.level) out.push(`Level ${level} (printed ${printed.level})`);
+  const stat = (label: string, value: number, base: number | null) => {
+    if (base === null || value === base) return;
+    const diff = value - base;
+    out.push(`${label} ${value} (${base} ${diff > 0 ? "+" : "−"}${Math.abs(diff)})`);
+  };
+  stat("ATK", live.attack, printed.atk);
+  stat("DEF", live.defense, printed.def);
+  return out;
 }
 
 const details = new Map<number, Promise<CardDetail>>();
@@ -876,8 +909,8 @@ interface LogEntry {
   id: number;
   text: string;
   mine: boolean;
-  /** An attack declaration: "not this attack" lasts until the next one. */
-  attack?: boolean;
+  /** An attack declaration: the attacker's and target's places, for "No" during an attack (YGO-121). */
+  attack?: string[];
   /** A new turn: drawn as a divider. */
   turn?: boolean;
 }
@@ -929,6 +962,12 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
       const results = e.results.map((r) => (coins ? (r ? "Heads" : "Tails") : String(r))).join(", ");
       return { text: `${who(e.player)} ${coins ? "tossed" : "rolled"} ${what}: ${results}`, mine: e.player === board.seat };
     }
+    case "Hint": {
+      // What a player declared for an effect (Homunculus's Attribute, Reasoning's Level, Prohibition's card).
+      const what = e.hint === 6 ? bitNames(RACES, e.value) : e.hint === 7 ? bitNames(ATTRIBUTES, e.value)
+        : e.hint === 8 ? (e.name ?? "a card") : String(e.value);
+      return { text: `${who(e.player)} declared: ${what}`, mine: e.player === board.seat };
+    }
     case "Attack": {
       const attacker = findCard(board, cardKey(e.attacker));
       const target = e.target ? findCard(board, cardKey(e.target)) : null;
@@ -936,7 +975,7 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
       return {
         text: `${who(e.attacker.controller)} attacked ${e.target ? `${name(target)}` : "directly"} with ${name(attacker)}`,
         mine: e.attacker.controller === board.seat,
-        attack: true,
+        attack: [cardKey(e.attacker), ...(e.target ? [cardKey(e.target)] : [])],
       };
     }
     default:
@@ -951,6 +990,31 @@ function EventLog({ entries }: { entries: LogEntry[] }) {
       <ol>{entries.map((e) => <li key={e.id} className={`${e.mine ? "mine" : ""} ${e.turn ? "turn" : ""}`}>{e.text}</li>)}</ol>
     </section>
   );
+}
+
+/**
+ * The battle under way as a string that changes when it does (YGO-121): the attack (its log line), and each of its
+ * monsters' card, position, ATK and DEF. A monster flipped face-up shows its card, so it changes too.
+ */
+function battleState(log: LogEntry[], board: Board): string | null {
+  const attack = log.find((e) => e.attack);
+  if (!attack?.attack) return null;
+  return [attack.id, ...attack.attack.map((key) => {
+    const c = findCard(board, key);
+    return c ? `${key}:${c.code}:${c.position}:${c.attack}:${c.defense}` : `${key}:gone`;
+  })].join("|");
+}
+
+/** The prompt's actions by card, in order: one entry per card, with all its effects. */
+function chainCards(actions: Action[]): { card: CardRef; list: Action[] }[] {
+  const out = new Map<string, { card: CardRef; list: Action[] }>();
+  for (const a of actions) {
+    const key = cardKey(a.card);
+    const entry = out.get(key) ?? { card: a.card, list: [] };
+    entry.list.push(a);
+    out.set(key, entry);
+  }
+  return [...out.values()];
 }
 
 function findCard(board: Board, key: string): BoardCard | null {

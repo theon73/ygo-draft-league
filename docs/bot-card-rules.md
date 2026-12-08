@@ -35,6 +35,8 @@ Counts are cards in the March 2008 pool whose scripts declare that effect catego
 | 18 | Flip-effect monsters (Man-Eater Bug, Magician of Faith) | Decided |
 | 19 | What to Tribute | Decided |
 | 20 | Turn order | Decided |
+| 21 | Declarations (Reasoning's Level) | Decided, built (YGO-121) |
+| 22 | Dodges (Winged Rhynos, Strike Ninja) | Decided, built (YGO-121) |
 
 **Scenario tests (Theo, 2026-12-07):** every rule gets tests that set up a board (the engine starts duels from a spec
 with cards placed) and check the bot plays it the way Theo would, his examples first (the Demise and Torrential
@@ -179,6 +181,11 @@ themselves (Fissure: lowest ATK; Smashing Ground: highest DEF); about 105 monste
 Tests: Fissure judged on the opponent's lowest-ATK monster, not their best; Compulsory Evacuation Device on a
 just-summoned Demise; Acid Trap Hole on an unknown face-down monster, but not on one the bot saw with 2500 DEF.
 
+**Refined (YGO-121, Theo's Blowback Dragon case):** "battle first" is for removal that costs something (a card, LP, a
+discard). A monster's own removal effect with no cost (Blowback Dragon) is used in Main Phase 1, before attacking: it
+may dispatch a threat, and a monster it destroys frees an attacker for another target or direct damage. Test:
+`blowbackDragonUsesItsEffectBeforeAttacking`.
+
 ## 4. Spell/Trap removal
 
 Theo (2026-12-07): removal like Mystical Space Typhoon has a more nuanced priority. If there's no face-up card that
@@ -240,6 +247,13 @@ their net in the monster's position and by whose monster it is. Abilities (pierc
 Megamorph) are valued from the tags. Tests: a lone 1600-ATK monster gets Axe of Despair in Main Phase 2 (2600, above
 the baseline); a 2400-ATK monster facing nothing bigger keeps it in hand; a weaker monster gets it when that's the one
 that newly wins a battle.
+
+**Refined (YGO-121, Theo's Malevolent Nuzzler case):** the bot equipped a 1600 in Main Phase 2 to protect it, after
+it had attacked his open LP without the +700. An equip that would protect a monster that attacks this turn (directly,
+or through an Attack Position monster it beats anyway) now goes on in Main Phase 1, its boost counted as extra damage:
+the card is spent either way. A boost that makes the turn's direct attacks lethal is always played. A boost that only
+adds damage (the monster is safe already) still waits: 700 damage is less than the card. Test:
+`aProtectingEquipGoesOnBeforeADirectAttack`.
 
 ## 6. Equips that lower stats
 
@@ -556,6 +570,27 @@ for a monster wipe it may fire soon: it doesn't flood the field with monsters.
 
 Tests: Dark Hole before the bot's summon; the weakest attacker first into Set cards; Heavy Storm played before Setting
 when it's positive; with Heavy Storm held, only an attack trap Set against an attacker-heavy field.
+
+## 21. Declarations
+
+Reasoning makes the bot declare a Level: the opponent excavates until a monster they can summon, sends it all to the
+Graveyard if the bot called its Level, and Special Summons it otherwise. Until YGO-121 the bot called a random Level
+(1-12), which made Reasoning far better than it should be.
+
+**Decision (2026-12-07, Theo):** the bot calls the Level most common among the opponent's Main Deck monsters it has
+seen this duel (field, Graveyard, banished); with none seen, Level 4, the pool's most common. It never looks at their
+deck. Other number declarations stay random. Card-name declarations (Prohibition, Mind Crush) already name the card
+the opponent has shown most. Test: Level 4 with nothing seen; Level 3 after two Level 3s and one Level 4.
+
+## 22. Dodges
+
+Monsters whose quick effect takes themselves off the field: Winged Rhynos (back to the hand when a Trap is activated),
+Strike Ninja (banished until the End Phase). The generic bot used every monster effect it was offered, so Rhynos
+abandoned its attack whenever Theo activated any Trap.
+
+**Decision (2026-12-07, Theo):** dodge only when threatened: the opponent's chain link would remove or take that
+monster (it's among the cards the effect can hit), or it's an attack trap answering this monster's attack. Test:
+`wingedRhynosReturnsOnlyWhenTheTrapThreatensIt` (stays for Just Desserts, returns for Mirror Force).
 
 ## Next
 

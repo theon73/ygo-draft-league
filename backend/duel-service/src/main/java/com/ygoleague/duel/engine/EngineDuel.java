@@ -46,7 +46,7 @@ public final class EngineDuel implements AutoCloseable {
             for (Duel.Message raw : duel.messages()) {
                 Message m = MessageParser.parse(raw.type(), raw.body());
                 out.add(m);
-                if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other)) {
+                if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other || m instanceof Message.SelectHint)) {
                     recent[0].add(Sight.of(m, 0));   // each seat's own copy: no codes it can't see
                     recent[1].add(Sight.of(m, 1));
                 }
@@ -57,7 +57,12 @@ public final class EngineDuel implements AutoCloseable {
                         turnPlayer = t.player();
                     }
                     case NewPhase p -> phase = p.phase();
-                    case Prompt p -> prompt = lastPrompt = p;
+                    case Message.SelectHint h -> selectHint = h;
+                    case Prompt p -> {
+                        prompt = lastPrompt = p;
+                        promptHint = selectHint != null && selectHint.player() == p.player() ? selectHint.message() : null;
+                        selectHint = null;
+                    }
                     case Retry r -> prompt = lastPrompt;   // the core waits again without repeating the prompt
                     default -> {}
                 }
@@ -89,6 +94,14 @@ public final class EngineDuel implements AutoCloseable {
         if (!keepRecent) recent[prompt.player()].clear();
         prompt = null;
         return advance();
+    }
+
+    private Message.SelectHint selectHint;
+    private Long promptHint;
+
+    /** What the waiting card pick is for (a {@code HINTMSG_*} number the script gave just before it), if it said. */
+    public java.util.OptionalLong promptHint() {
+        return prompt == null || promptHint == null ? java.util.OptionalLong.empty() : java.util.OptionalLong.of(promptHint);
     }
 
     /** The prompt waiting for an answer, if any. */

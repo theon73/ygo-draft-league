@@ -43,6 +43,35 @@ class MessageParserTest {
     }
 
     @Test
+    void parsesADeclarationHint() {
+        // YGO-121: Homunculus's Attribute (HINT_ATTRIB, DARK) and a declared card (HINT_CODE), as the core tells them.
+        ByteBuffer b = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) Message.HINT_ATTRIB).put((byte) 1).putLong(0x20);
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_HINT, b)).isEqualTo(new Message.Hint(Message.HINT_ATTRIB, 1, 0x20, 0));
+        ByteBuffer c = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN);
+        c.put((byte) Message.HINT_CODE).put((byte) 0).putLong(83764718);
+        c.flip();
+        assertThat(MessageParser.parse(Message.MSG_HINT, c)).isEqualTo(new Message.Hint(Message.HINT_CODE, 0, 83764718, 83764718));
+    }
+
+    @Test
+    void parsesWhatAPickIsFor() {
+        ByteBuffer b = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) Message.HINT_SELECTMSG).put((byte) 0).putLong(501);   // HINTMSG_DISCARD: Damage Condenser's cost
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_HINT, b)).isEqualTo(new Message.SelectHint(0, 501));
+    }
+
+    @Test
+    void keepsOtherHintsRaw() {
+        ByteBuffer b = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 2).put((byte) 0).putLong(500);   // HINT_MESSAGE: a script's message to one player
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_HINT, b)).isInstanceOf(Other.class);
+    }
+
+    @Test
     void keepsAnyOtherMessageRaw() {
         Message m = MessageParser.parse(56, ByteBuffer.wrap(new byte[]{1, 0, 0, 0}));   // MSG_FIELD_DISABLED
         assertThat(m).isInstanceOf(Other.class);

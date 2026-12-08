@@ -286,6 +286,11 @@ public final class LiveDuel implements AutoCloseable {
         return duel.prompt().filter(p -> duel.playerAt(p.player()) == player);
     }
 
+    /** What the card pick waiting for {@code player} is for ({@link EngineDuel#promptHint()}), if it's theirs. */
+    public java.util.OptionalLong promptHintFor(int player) {
+        return promptFor(player).isPresent() ? duel.promptHint() : java.util.OptionalLong.empty();
+    }
+
     /** What {@code player} may see. */
     public Board board(int player) {
         return duel.board(duel.seatOf(player));

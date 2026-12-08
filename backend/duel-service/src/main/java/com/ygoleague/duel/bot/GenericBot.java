@@ -108,7 +108,7 @@ public final class GenericBot implements Bot {
             case AnnounceRace m -> Answers.race(mostShown(board, m.count(), m.available(), true));
             case AnnounceAttribute m -> Answers.attribute((int) mostShown(board, m.count(), Integer.toUnsignedLong(m.available()), false));
             case AnnounceCard m -> announceCard(m, board);
-            case AnnounceNumber m -> Answers.index(rng.nextInt(m.options().size()));
+            case AnnounceNumber m -> announceNumber(m, board);
             case RockPaperScissors m -> Answers.index(1 + rng.nextInt(3));
         };
     }
@@ -412,6 +412,7 @@ public final class GenericBot implements Bot {
         for (int i = 0; i < m.chains().size(); i++) {
             Activatable a = m.chains().get(i);
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
+            if (rules.isDodge(a, board) && !rules.threatened(board.find(a.card()), board)) continue;   // Winged Rhynos
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
             if (spellOrTrap && !responding) continue;
             if (use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
@@ -678,6 +679,31 @@ public final class GenericBot implements Bot {
         for (int i = 0; i < count && i < options.size(); i++) chosen |= options.get(i);
         return chosen;
     }
+
+    /**
+     * A number to declare (rule 21, Theo 2026-12-07). A Level (Reasoning: the opponent's next summonable monster is
+     * Special Summoned unless the bot calls its Level) is the one most common among the opponent's Main Deck monsters
+     * the bot has seen this duel, on the field, in the Graveyard or banished; with none seen, Level 4, the pool's most
+     * common. It never looks at their deck. Other numbers stay random.
+     */
+    private byte[] announceNumber(AnnounceNumber m, Board board) {
+        List<Long> options = m.options();
+        boolean levels = !options.isEmpty() && options.stream().allMatch(v -> v >= 1 && v <= 12);
+        if (!levels) return Answers.index(rng.nextInt(options.size()));
+        Map<Long, Integer> seen = new HashMap<>();
+        shownCards(board).filter(c -> c.isMonster() && (c.type() & EXTRA_OR_TOKEN) == 0)
+                .forEach(c -> seen.merge((long) (c.level() & 0xff), 1, Integer::sum));
+        int best = 0;
+        for (int i = 1; i < options.size(); i++) {
+            long a = options.get(i), b = options.get(best);
+            int ca = seen.getOrDefault(a, 0), cb = seen.getOrDefault(b, 0);
+            if (ca > cb || ca == cb && a == 4 && b != 4) best = i;   // ties: Level 4, then the lowest
+        }
+        return Answers.index(best);
+    }
+
+    /** Fusion, Synchro, Xyz, Link and Token monsters: not what a Main Deck excavation turns up. */
+    private static final int EXTRA_OR_TOKEN = 0x40 | 0x2000 | 0x800000 | 0x4000000 | 0x4000;
 
     private byte[] announceCard(AnnounceCard m, Board board) {
         List<Integer> ok = cards.declarable(m.opcodes());
