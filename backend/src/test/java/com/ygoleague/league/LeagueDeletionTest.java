@@ -167,7 +167,8 @@ class LeagueDeletionTest {
      * Every table that (through any chain of foreign keys) hangs off a league must be deleted by
      * {@link LeagueDeletion#PURGE} or cascade, or deleting a league fails, or leaves rows behind. Gauntlets are the one
      * exception: their {@code ban_list_revision_id} only ever held official lists (YGO-43; none at all since YGO-53),
-     * never a league's own.
+     * never a league's own. Links that set themselves to null (a deck's format naming a league's list, YGO-130) neither
+     * block the delete nor leave rows under the league, so they aren't followed.
      */
     @Test
     void thePurgeCoversEveryTableUnderALeague() {
@@ -176,7 +177,7 @@ class LeagueDeletionTest {
                     select 'league'::regclass
                     union
                     select c.conrelid::regclass from pg_constraint c join dep on c.confrelid = dep.tbl
-                    where c.contype = 'f' and c.confdeltype <> 'c' and c.conrelid <> c.confrelid and c.conrelid <> 'gauntlet'::regclass)
+                    where c.contype = 'f' and c.confdeltype not in ('c', 'n') and c.conrelid <> c.confrelid and c.conrelid <> 'gauntlet'::regclass)
                 select tbl::text from dep where tbl::text <> 'league' order by 1""", String.class);
         String purge = String.join("\n", LeagueDeletion.PURGE);
         for (String table : under) {

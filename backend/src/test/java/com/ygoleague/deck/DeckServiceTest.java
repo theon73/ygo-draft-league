@@ -321,6 +321,103 @@ class DeckServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.saveCards(id, 1, new CardList(null, null, null), bob)), "Bob's not");
     }
 
+    // ---- Formats and checks (YGO-130) ----
+
+    /** The fixture's "Test Goat List" (2005-04-01): Pot of Greed Forbidden, Sangan and Dark Magician Limited. */
+    private long goatList() {
+        card("Pot of Greed", 55144522, "Spell Card");
+        card("Future Card", 11111111, "Effect Monster");
+        jdbc.update("update card set tcg_date = '2006-01-01' where name = 'Future Card'");
+        importer.importAll();
+        return explore.summary().banLists().getFirst().id();
+    }
+
+    /** A league's own list, with Des Frog Forbidden, in a league Alice is in and Bob isn't. */
+    private long aliceLeagueList() {
+        Long league = jdbc.queryForObject("insert into league (name, created_by) values ('Frog League', ?) returning id", Long.class,
+                alice.userId());
+        jdbc.update("insert into league_member (league_id, user_id, display_name, role) values (?, ?, 'Alice', 'OWNER')", league,
+                alice.userId());
+        Long list = jdbc.queryForObject("insert into ban_list (league_id, name) values (?, 'House list') returning id", Long.class, league);
+        Long rev = jdbc.queryForObject("insert into ban_list_revision (ban_list_id, revision, content_hash) values (?, 1, 'h') returning id",
+                Long.class, list);
+        jdbc.update("insert into ban_list_entry (revision_id, card_id, status) values (?, ?, 'FORBIDDEN')", rev, cardIds.get("Des Frog"));
+        return list;
+    }
+
+    @Test
+    void aDeckWithoutAFormatReadsAsNone() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        assertNull(decks.deck(id, alice).format(), "decks from before YGO-130 have no format");
+        assertEquals(List.of("The Main Deck has 10 cards; it needs at least 40"),
+                decks.check(id, null, null, true, alice).stream().map(DeckCheck.Problem::message).toList());
+    }
+
+    @Test
+    void aFormatSetsTheCheck() {
+        long goat = goatList();
+        String id = decks.importDeck("Frogs", null, FROG_LIST + "Main Deck:\n2 Sangan\nFuture Card\n", alice).id();
+        decks.setFormat(id, goat, null, alice);
+        DeckService.Format f = decks.deck(id, alice).format();
+        assertEquals("Test Goat List", f.banList());
+        assertEquals(LocalDate.of(2005, 4, 1), f.cutoff(), "no cutoff of its own: the list's date");
+        assertTrue(f.official());
+
+        List<DeckCheck.Problem> p = decks.check(id, null, null, true, alice);
+        assertTrue(p.stream().anyMatch(x -> x.message().equals("3 copies of Sangan; it's Limited (1)")), p.toString());
+        assertTrue(p.stream().anyMatch(x -> x.message().equals("Future Card wasn't released in the TCG by 2005-04-01")), p.toString());
+        assertTrue(decks.check(id, null, null, false, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.BAN_LIST),
+                "without the format, no list");
+
+        decks.setFormat(id, goat, LocalDate.of(2006, 6, 1), alice);
+        assertEquals(LocalDate.of(2006, 6, 1), decks.deck(id, alice).format().cutoff(), "its own cutoff wins");
+        assertTrue(decks.check(id, null, null, true, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.RELEASE));
+
+        assertEquals(goat, decks.deck(decks.duplicate(id, alice).id(), alice).format().banListId(), "a copy keeps the format");
+        decks.setFormat(id, null, null, alice);
+        assertNull(decks.deck(id, alice).format());
+    }
+
+    @Test
+    void leagueListsAreForTheirMembers() {
+        long house = aliceLeagueList();
+        String a = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        String b = decks.importDeck("Frogs", null, FROG_LIST, bob).id();
+        assertTrue(decks.banLists(alice).stream().anyMatch(l -> l.id() == house && "Frog League".equals(l.league())));
+        assertTrue(decks.banLists(bob).stream().noneMatch(l -> l.id() == house));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.banListRules(house, bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.setFormat(b, house, null, bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.check(b, house, null, true, bob)));
+
+        assertEquals(DeckCheck.Kind.BAN_LIST, decks.check(a, house, null, true, alice).stream()
+                .filter(x -> x.message().equals("Des Frog is Forbidden")).findFirst().orElseThrow().kind());
+        assertEquals(java.util.Map.of(cardIds.get("Des Frog"), com.ygoleague.banlist.BanStatus.FORBIDDEN),
+                decks.banListRules(house, alice).statuses());
+
+        decks.setFormat(a, house, null, alice);
+        jdbc.update("delete from league_member");
+        DeckService.Format gone = decks.deck(a, alice).format();
+        assertTrue(gone.unavailable(), "she left the league: the list is hidden, not shown");
+        assertNull(gone.banList());
+
+        jdbc.update("delete from ban_list_entry");
+        jdbc.update("delete from ban_list_revision where ban_list_id = ?", house);
+        jdbc.update("delete from ban_list where id = ?", house);   // the league was deleted, its lists with it
+        assertNull(decks.deck(a, alice).format(), "the deck stays, without its format");
+    }
+
+    @Test
+    void legalInListsEachOfficialList() {
+        long goat = goatList();
+        String clean = decks.importDeck("Clean", null, "3 Des Frog\n1 Sangan", alice).id();
+        String limited = decks.importDeck("Two Sangan", null, "2 Sangan", alice).id();
+        String late = decks.importDeck("Late", null, "Future Card", alice).id();
+        assertEquals(List.of(new DeckService.LegalIn(goat, "Test Goat List", LocalDate.of(2005, 4, 1), true)), decks.legalIn(clean, alice));
+        assertFalse(decks.legalIn(limited, alice).getFirst().legal());
+        assertFalse(decks.legalIn(late, alice).getFirst().legal(), "released after the list's date");
+        assertTrue(decks.legalIn(decks.create("Empty", null, alice).id(), alice).getFirst().legal());
+    }
+
     private ListEntry row(String name, Long passcode, Integer copies) {
         return new ListEntry(cardIds.get(name), passcode, copies);
     }
