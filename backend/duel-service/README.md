@@ -88,8 +88,16 @@ duel, so replays are unaffected. Bots take their randomness from a seed (`Bots.s
 
 | Profile (`DuelSpec` `bot`) | Class | How it plays |
 |---|---|---|
-| `generic` (default) | `GenericBot` | Level 1: rules of thumb from ATK/DEF and position, for any deck (its Javadoc lists them). The fallback under smarter bots. |
+| `generic` (default) | `GenericBot` | Level 1: rules of thumb from ATK/DEF and position, for any deck (its Javadoc lists them), and since YGO-119 the card rules of docs/bot-card-rules.md (`CardRules`, by the value model `Values`) on what card effects do (`CardTags`). The fallback under smarter bots. |
+| `generic-plain` | `GenericBot` without card tags | Level 1 as before YGO-119, judging by the board alone: for measuring the card rules in simulations. |
 | `random` | `RandomBot` | Level 0: a random legal answer to everything. |
+
+**Card tags** (YGO-119): `src/main/resources/bot/card-tags.jsonl` says what each pool card's effects do (destroy, banish,
+equip +1000 ATK...; whose cards, which zone, all or a target or a card-picked one, filters, timing, costs), read from the
+card scripts by `tools/card_tags.py`, with the pool's next-turn baseline (the ATK that beats 95% of its Level 1-4
+monsters). Regenerate after a pool or script change, from `backend/duel-service`: `python3 tools/card_tags.py`
+(`--card "Dark Hole"` prints one card). Effects it can't fully follow are listed in `pools/tags-review.md`; corrections
+go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and survive regeneration).
 
 Smarter play comes as `Layer`s over level 1 (`LayeredBot`): per-card rules, an NPC's deck plan. Each answers the prompts
 it knows and leaves the rest to the next.

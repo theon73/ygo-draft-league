@@ -118,8 +118,9 @@ class GenericBotTest {
         assertThat(bot.answer(prompt, quiet)).isEqualTo(Answers.none());
 
         Message summon = new Summoning(Message.MSG_SUMMONING, new CardRef(SUMMONED_SKULL, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK));
+        Card skull = new Card(SUMMONED_SKULL, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, TYPE_MONSTER, 6, 0, 0, 2500, 1200);
         Board summoned = new Board(ME, THEM, MAIN1, 2, new int[]{8000, 8000}, side(List.of(), List.of()),
-                side(List.of(), List.of()), List.of(), List.of(summon));
+                side(List.of(skull), List.of()), List.of(), List.of(summon));   // the summoned monster is on the field
         assertThat(bot.answer(prompt, summoned)).isEqualTo(Answers.index(0));
 
         Board ownChain = new Board(ME, ME, MAIN1, 2, new int[]{8000, 8000}, side(List.of(), List.of()),

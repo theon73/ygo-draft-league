@@ -10,10 +10,15 @@ public final class Bots {
 
     /** Level 0: a random legal answer to everything. */
     public static final String RANDOM = "random";
+    /**
+     * The generic bot without its card knowledge (no card tags: judged by the board alone, as before YGO-119): for
+     * measuring what the card rules are worth in simulations, not for duels against people.
+     */
+    public static final String GENERIC_PLAIN = "generic-plain";
     /** Level 1: generic rules of thumb ({@link GenericBot}); the default. */
     public static final String GENERIC = "generic";
 
-    public static final List<String> PROFILES = List.of(GENERIC, RANDOM);
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN);
 
     private Bots() {}
 
@@ -22,6 +27,7 @@ public final class Bots {
         return switch (profile == null ? GENERIC : profile) {
             case GENERIC -> new GenericBot(seed, cards);
             case RANDOM -> new RandomBot(seed, cards);
+            case GENERIC_PLAIN -> new GenericBot(seed, cards, CardTags.none());
             default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
         };
     }
