@@ -133,6 +133,35 @@ class DuelSocketTest {
     }
 
     @Test
+    void aFinishedDuelReplaysTurnByTurnFromItsPlayersSeat() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
+        Client client = connect(id, 0);
+        JsonNode state = client.next("state");
+        internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=1", null, 409);   // not over yet
+        for (int i = 0; i < 500 && !finished(state); i++) state = play(client, state);
+        client.close();
+        int turns = internal("GET", "/internal/duels/" + id, null, 200).at("/result/turns").intValue();
+
+        JsonNode first = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=1", null, 200);
+        assertThat(first.get("turns").intValue()).isEqualTo(turns);
+        assertThat(first.get("steps").size()).isPositive();
+        for (JsonNode step : first.get("steps")) {
+            assertThat(step.get("prompt").isNull()).isTrue();
+            assertThat(step.at("/board/turn").intValue()).isEqualTo(1);
+            assertThat(step.at("/board/opponent/hand").size()).isZero();   // the bot's hand stays hidden
+        }
+        JsonNode end = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=" + turns, null, 200);
+        JsonNode last = end.get("steps").get(end.get("steps").size() - 1);
+        assertThat(last.get("status").asString()).isEqualTo("FINISHED");
+        assertThat(last.at("/result/winner").intValue()).isEqualTo(1);
+        // The replay ends on the board the player last saw live.
+        ObjectNode replayed = (ObjectNode) last.get("board").deepCopy(), live = (ObjectNode) state.get("board").deepCopy();
+        replayed.remove("recent");
+        live.remove("recent");
+        assertThat(replayed).isEqualTo(live);
+    }
+
+    @Test
     void conceding() throws Exception {
         String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
         Client client = connect(id, 0);

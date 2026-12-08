@@ -139,6 +139,7 @@ export default function App() {
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="/duels" element={<DuelsPage />} />
           <Route path="/duels/:duelId" element={<DuelPage />} />
+          <Route path="/duels/:duelId/replay" element={<DuelPage replay />} />
           <Route path="/friends" element={<FriendsPage />} />
           <Route path="/friend/:code" element={<FriendLinkPage />} />
           <Route path="/account" element={<AccountPage />} />

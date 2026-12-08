@@ -38,6 +38,8 @@ export const duelApi = {
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
   startPractice: (deck: string) => apiPost<{ id: string }>("/duels/practice", { deck }),
+  /** One turn of a finished duel of yours as you saw it (YGO-125). */
+  replay: (id: string, turn: number) => apiGet<{ turns: number; turn: number; steps: DuelState[] }>(`/duels/${id}/replay?turn=${turn}`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
 };
 

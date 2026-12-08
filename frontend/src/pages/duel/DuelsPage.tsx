@@ -116,8 +116,9 @@ function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }
       </div>
       <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome}</span>
       <div className="duel-row-actions">
-        {/* Only a duel in progress opens: a finished one can't be played on (replays may come later). */}
+        {/* A duel in progress resumes; a finished one can be watched again (YGO-125). */}
         {active && <Link to={`/duels/${duel.id}`} className="button sm primary">Resume</Link>}
+        {duel.status === "FINISHED" && <Link to={`/duels/${duel.id}/replay`} className="button sm">Watch replay</Link>}
         <button type="button" className="sm ghost danger-text" disabled={busy} onClick={remove}>Delete</button>
       </div>
     </li>

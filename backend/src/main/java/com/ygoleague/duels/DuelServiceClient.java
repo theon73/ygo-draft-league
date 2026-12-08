@@ -67,6 +67,17 @@ public class DuelServiceClient {
         return call(() -> http.get().uri("/internal/duels/{id}", duel).retrieve().body(Summary.class));
     }
 
+    /**
+     * One turn of a finished duel as {@code player} saw it (YGO-125), as the duel service's JSON: {@code {"turns",
+     * "turn", "steps"}}. 409 for a duel that isn't over.
+     */
+    public String replay(UUID duel, int player, int turn) {
+        return call(() -> http.get().uri("/internal/duels/{id}/replay?player={p}&turn={t}", duel, player, turn).retrieve()
+                .onStatus(HttpStatus.CONFLICT::equals, (req, res) -> {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
+                }).body(String.class));
+    }
+
     /** Erases the duel and its saved answers on the duel service. Already gone is fine. */
     public void delete(UUID duel) {
         call(() -> http.delete().uri("/internal/duels/{id}", duel).retrieve()

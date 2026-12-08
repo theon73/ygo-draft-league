@@ -103,6 +103,20 @@ class DuelApiTest {
     }
 
     @Test
+    void aFinishedDuelOfYoursReplaysThroughTheDuelService() throws Exception {
+        send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "ACTIVE", null, 3));
+        send(get("/api/duels/" + duel + "/replay?turn=1"), admin, true, null).andExpect(status().isConflict());   // still playing
+
+        DuelResult won = new DuelResult(0, DuelResult.Reason.LP, 1, 7, List.of(2100, 0));
+        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "FINISHED", won, 120));
+        when(service.replay(duel, 0, 3)).thenReturn("{\"turns\": 7, \"turn\": 3, \"steps\": []}");
+        send(get("/api/duels/" + duel + "/replay?turn=3"), admin, true, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.turns").value(7)).andExpect(jsonPath("$.turn").value(3));
+        send(get("/api/duels/" + duel + "/replay?turn=3"), other, true, null).andExpect(status().isNotFound());   // not theirs
+    }
+
+    @Test
     void aResultIsReadFromTheDuelServiceOnceAndRemembered() throws Exception {
         send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
         when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "ACTIVE", null, 3));
