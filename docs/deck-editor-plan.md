@@ -242,10 +242,10 @@ with this editor.
 |---|---|---|---|
 | YGO-128 | **Deck library.** Schema (folders, decks, variants, entries), the deck service and API, the `/decks` page: folder tree, deck tiles with cover art, rename, duplicate, move (menu and drag), change cover (art crop picker), soft delete with Undo and Recently deleted, search by name and by card. Import from `.ydk`, pasted text, and Gauntlet decks ("Copy to my decks"). Export `.ydk` and the text list (view and copy). | Theo's Dueling Nexus decks imported and organized in folders, exportable | Built: see [YGO-128 build notes](#ygo-128-build-notes) |
 | YGO-129 | **The editor.** Three-column editor (phone: tabs): catalog search with the Explore filters and paging, click / shift-click / drag to add, `+` / `−` on cards, keyboard shortcuts, Main / Extra / Side with auto-Extra, stacked cards with counts, sort and manual order, card panel, autosave with version conflict handling, undo / redo, section size and 3-copy checks. | Decks built and edited on the site | Built: see [YGO-129 build notes](#ygo-129-build-notes) |
-| YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | |
+| YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | Built: see [YGO-130 build notes](#ygo-130-build-notes) |
 | YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | |
 | YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | |
-| YGO-133 | **Season pool as a source.** Theo (2026-12-08): a deck can be **linked to a league**, and the editor's search then draws from that league's card pool on its own. Open: which season's pool (the league's current season by default, with a choice of season, is the recommendation, since pools and rosters are per season), and what happens when the league moves to a new season.  Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
+| YGO-133 | **Season pool as a source.** Theo (2026-12-08): a deck can be **linked to a league**, and the editor's search then draws from that league's card pool on its own. Open: which season's pool (the league's current season by default, with a choice of season, is the recommendation, since pools and rosters are per season), and what happens when the league moves to a new season. Theo (2026-12-08): a league's pool can include cards the ban list and date alone wouldn't (exceptions just past the cutoff) and leave some out (soft bans, removals), so a league deck's check and search must use the season's pool (`season.pool`, with its commissioner exceptions) as the set of valid cards, not the list plus a cutoff (YGO-130's format). The release check becomes "in the season's pool"; copies still come from the season's ban list and rules.  Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
 | Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
@@ -318,6 +318,35 @@ Built 2026-12-08 on `ygo-129-deck-editor`.
   deck" in the ⋯ menu (undoable).
 - **Fixed on the way:** a YGO-128 bug where a deck with no Main Deck cards and no chosen cover failed to open (500), so
   an empty deck from "New deck" couldn't be opened.
+
+## YGO-130 build notes
+
+Built 2026-12-08 on `ygo-130-deck-checks` (stacked on `ygo-129-deck-editor`).
+
+- **Schema (V58):** the format is two nullable columns on `deck`, `format_ban_list_id` (references `ban_list`) and
+  `format_tcg_cutoff`, rather than §6's JSON sketch: typed, and the database keeps the link to the list. Later kinds of
+  format (a season, YGO-133; a collection) add their own columns. Existing decks have no format.
+  V59 makes the link `on delete set null`: decks are personal, so deleting a league (and its lists) leaves the decks and
+  drops their format instead of blocking the delete (`LeagueDeletionTest`'s guard skips such links).
+- **The check (`deck.DeckCheck`, no Spring):** section sizes (40-60 / 15 / 15), copies per card across sections and
+  artworks (3, lowered by the list: Forbidden 0, Limited 1, Semi-Limited 2), release dates against the cutoff (a card
+  never released in the TCG fails any cutoff), and cards in the wrong section. The editor runs the same rules in the
+  browser (`editor/deckState.ts` `check`) on every change; the server's copy backs `GET /api/decks/{id}/check` (for the
+  lobby and league play later) and "Legal in".
+- **Release cutoff:** a list's own date, unless the deck's format sets one (decided in the plan, §5: cards released after
+  the list's date aren't in its format). A league's own list has no date, so no release check unless the format sets one.
+- **Lists you can use:** every official list, and the lists of leagues you're a member of (`GET /api/decks/ban-lists`;
+  a list's statuses at `/api/decks/ban-lists/{id}`, its latest revision). Leave the league and a deck whose format uses
+  its list shows "A league list you can't see any more" (the format isn't deleted).
+- **Editor:** a format chip under the deck's name opens the format dialog (a list, an optional cutoff, Clear). The checks
+  panel has "Check against" (the deck's format by default, no list, or any list) and "Legal in…". Deck cards on the
+  checked list carry a round mark with their allowed copies (0, 1, 2); cards with a problem get the red count. Search
+  rows show the list's badge and "n/allowed"; the card panel shows the card's status and a late release.
+- **Search:** with a format cutoff the search shows only cards released by it ("Only cards released by …", on by
+  default, can be unticked). When the checked list is official the server adds statuses and the Ban list filter works.
+- **Legal in:** every official list (oldest first) the saved deck passes on copies and release dates (sizes don't
+  count), shown as runs: "TCG March 2017 to TCG October 2026 (38 lists)".
+- **Not yet:** the library tile's check badge (§4.1) needs a check per deck in the library listing; left for later.
 
 ## 9. AI help (later, exploratory)
 

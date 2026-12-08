@@ -2,7 +2,11 @@ package com.ygoleague.api.deck;
 
 import com.ygoleague.api.gauntlet.GauntletController;
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.deck.DeckCheck;
 import com.ygoleague.deck.DeckService;
+import com.ygoleague.deck.DeckService.BanListChoice;
+import com.ygoleague.deck.DeckService.BanListRules;
+import com.ygoleague.deck.DeckService.LegalIn;
 import com.ygoleague.deck.DeckService.CardHit;
 import com.ygoleague.deck.DeckService.CardList;
 import com.ygoleague.deck.DeckService.Cover;
@@ -13,7 +17,9 @@ import com.ygoleague.deck.DeckService.ImportPreview;
 import com.ygoleague.deck.DeckService.Library;
 import com.ygoleague.deck.DeckService.ListEntry;
 import com.ygoleague.deck.DeckService.Saved;
+import java.time.LocalDate;
 import java.util.List;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -57,6 +63,9 @@ public class DeckController {
 
     /** The editor's autosave: the whole list, and the {@code version} it was edited from. */
     public record SaveCards(Integer version, List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side) {}
+
+    /** A deck's format (YGO-130); both null clears it. */
+    public record FormatChoice(Long banListId, LocalDate tcgCutoff) {}
 
     public record NewFolder(String name, String parentId) {}
 
@@ -130,6 +139,41 @@ public class DeckController {
     public Saved saveCards(@PathVariable String id, @RequestBody SaveCards body, @AuthenticationPrincipal CurrentUser user) {
         if (body.version() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "version is required");
         return decks.saveCards(id, body.version(), new CardList(body.main(), body.extra(), body.side()), user);
+    }
+
+    @PutMapping("/api/decks/{id}/format")
+    public void format(@PathVariable String id, @RequestBody FormatChoice body, @AuthenticationPrincipal CurrentUser user) {
+        decks.setFormat(id, body.banListId(), body.tcgCutoff(), user);
+    }
+
+    /** The ban lists you can check decks against: official ones, and your leagues' own. */
+    @GetMapping("/api/decks/ban-lists")
+    public List<BanListChoice> banLists(@AuthenticationPrincipal CurrentUser user) {
+        return decks.banLists(user);
+    }
+
+    /** A list's statuses by card id (latest revision), for the editor's live check. */
+    @GetMapping("/api/decks/ban-lists/{listId}")
+    public BanListRules banList(@PathVariable long listId, @AuthenticationPrincipal CurrentUser user) {
+        return decks.banListRules(listId, user);
+    }
+
+    /**
+     * The saved deck's problems under {@code banList} and {@code cutoff}; with neither, under the deck's format (unless
+     * {@code format=false}).
+     */
+    @GetMapping("/api/decks/{id}/check")
+    public List<DeckCheck.Problem> check(@PathVariable String id, @RequestParam(required = false) Long banList,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate cutoff,
+                                         @RequestParam(defaultValue = "true") boolean format,
+                                         @AuthenticationPrincipal CurrentUser user) {
+        return decks.check(id, banList, cutoff, format, user);
+    }
+
+    /** Every official list, oldest first, and whether the saved deck passes it. */
+    @GetMapping("/api/decks/{id}/legal-in")
+    public List<LegalIn> legalIn(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return decks.legalIn(id, user);
     }
 
     @PutMapping("/api/decks/{id}/cover")

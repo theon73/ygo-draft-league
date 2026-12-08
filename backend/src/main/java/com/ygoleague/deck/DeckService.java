@@ -2,6 +2,7 @@ package com.ygoleague.deck;
 
 import com.ygoleague.api.explore.CatalogController.CatalogCard;
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.banlist.BanStatus;
 import com.ygoleague.banlist.CardNameIndex;
 import com.ygoleague.banlist.CardRef;
 import com.ygoleague.common.PublicIdType;
@@ -15,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -56,7 +58,8 @@ public class DeckService {
 
     /** A card as the deck pages show it: enough for the image, the kind and a short stats line. */
     public record DeckCard(long cardId, String name, String cardType, String frameType, String race, String attribute,
-                           Integer level, Integer rank, Integer linkRating, Integer atk, Integer def, List<Long> passcodes) {}
+                           Integer level, Integer rank, Integer linkRating, Integer atk, Integer def, List<Long> passcodes,
+                           LocalDate tcgDate) {}
 
     /** One card in one artwork in a section, with its copies. */
     public record Entry(DeckCard card, long passcode, int copies) {}
@@ -74,7 +77,23 @@ public class DeckService {
 
     /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
-                           List<Entry> extra, List<Entry> side, int version, Instant createdAt, Instant updatedAt) {}
+                           List<Entry> extra, List<Entry> side, int version, Format format, Instant createdAt, Instant updatedAt) {}
+
+    /**
+     * A deck's format (YGO-130): a ban list and a release cutoff, either or both absent. {@code cutoff} is the one that
+     * applies: the format's own, else the list's date. {@code unavailable}: the list is a league's you're no longer in.
+     */
+    public record Format(Long banListId, String banList, LocalDate listDate, boolean official, String league,
+                         LocalDate tcgCutoff, LocalDate cutoff, boolean unavailable) {}
+
+    /** A ban list you can check a deck against: every official list, and the lists of leagues you're in. */
+    public record BanListChoice(long id, String name, LocalDate effectiveDate, boolean official, String league) {}
+
+    /** A list's latest statuses by card id, for the editor's live check and badges. */
+    public record BanListRules(long id, String name, LocalDate effectiveDate, Map<Long, BanStatus> statuses) {}
+
+    /** An official list and whether the deck passes it (copies and release dates). */
+    public record LegalIn(long banListId, String name, LocalDate effectiveDate, boolean legal) {}
 
     /** A row of a list to save; {@code passcode} null means the card's first artwork, {@code copies} null means 1. */
     public record ListEntry(Long cardId, Long passcode, Integer copies) {}
@@ -149,8 +168,133 @@ public class DeckService {
         Long first = sections.get(Section.MAIN).isEmpty() ? null : sections.get(Section.MAIN).getFirst().passcode();
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
-                sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, d.createdAt,
-                d.updatedAt);
+                sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, format(d, user),
+                d.createdAt, d.updatedAt);
+    }
+
+    // ---- Formats, ban lists and checks (YGO-130) -------------------------------------------------------------------
+
+    private Format format(DeckRow d, CurrentUser user) {
+        if (d.formatList == null) {
+            return d.formatCutoff == null ? null : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, false);
+        }
+        record L(String name, LocalDate date, boolean official, String league) {}
+        L l = jdbc.sql("""
+                        select l.name, l.effective_date, l.official_key is not null, g.name
+                        from ban_list l left join league g on g.id = l.league_id where l.id = :id""")
+                .param("id", d.formatList)
+                .query((rs, n) -> new L(rs.getString(1), rs.getObject(2, LocalDate.class), rs.getBoolean(3), rs.getString(4)))
+                .single();
+        boolean visible = l.official || listVisible(d.formatList, user);
+        LocalDate cutoff = d.formatCutoff != null ? d.formatCutoff : l.date;
+        return visible
+                ? new Format(d.formatList, l.name, l.date, l.official, l.league, d.formatCutoff, cutoff, false)
+                : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, true);
+    }
+
+    /** Sets the deck's format; both null clears it. The list must be one you can see. */
+    @Transactional
+    public void setFormat(String deckId, Long banListId, LocalDate tcgCutoff, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        if (banListId != null && !listVisible(banListId, user)) throw notFound();
+        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, updated_at = now() where id = :d")
+                .param("l", banListId).param("c", tcgCutoff).param("d", d.id).update();
+    }
+
+    /** The lists you can check against: official ones, newest first, then your leagues' own lists by league and name. */
+    @Transactional(readOnly = true)
+    public List<BanListChoice> banLists(CurrentUser user) {
+        return jdbc.sql("""
+                        select l.id, l.name, l.effective_date, l.official_key is not null, g.name
+                        from ban_list l left join league g on g.id = l.league_id
+                        where l.official_key is not null
+                           or l.league_id in (select league_id from league_member where user_id = :u)
+                        order by (l.official_key is null), l.effective_date desc nulls last, g.name, l.name""")
+                .param("u", user.userId())
+                .query((rs, n) -> new BanListChoice(rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDate.class),
+                        rs.getBoolean(4), rs.getString(5)))
+                .list();
+    }
+
+    @Transactional(readOnly = true)
+    public BanListRules banListRules(long banListId, CurrentUser user) {
+        if (!listVisible(banListId, user)) throw notFound();
+        record L(String name, LocalDate date) {}
+        L l = jdbc.sql("select name, effective_date from ban_list where id = :id").param("id", banListId)
+                .query((rs, n) -> new L(rs.getString(1), rs.getObject(2, LocalDate.class))).single();
+        return new BanListRules(banListId, l.name, l.date, statuses(banListId));
+    }
+
+    /**
+     * The deck's problems under a list and cutoff: those given, else (with {@code useFormat}) the deck's format's. With no
+     * list and no cutoff, sizes, copies and sections only.
+     */
+    @Transactional(readOnly = true)
+    public List<DeckCheck.Problem> check(String deckId, Long banListId, LocalDate cutoff, boolean useFormat, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        Long list = banListId;
+        LocalDate date = cutoff;
+        if (useFormat && list == null && date == null) {
+            Format f = format(d, user);
+            if (f != null) { list = f.banListId(); date = f.cutoff(); }
+        }
+        if (list != null && !listVisible(list, user)) throw notFound();
+        return DeckCheck.check(checkRows(d.variantId), DeckCheck.Rules.standard(list == null ? Map.of() : statuses(list), date));
+    }
+
+    /** Every official list, oldest first, and whether the deck passes it (its date as the release cutoff). */
+    @Transactional(readOnly = true)
+    public List<LegalIn> legalIn(String deckId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        List<DeckCheck.Row> rows = checkRows(d.variantId);
+        record L(long id, String name, LocalDate date, long revision) {}
+        List<L> lists = jdbc.sql("""
+                        select l.id, l.name, l.effective_date,
+                               (select r.id from ban_list_revision r where r.ban_list_id = l.id order by r.revision desc limit 1)
+                        from ban_list l where l.official_key is not null order by l.effective_date, l.id""")
+                .query((rs, n) -> new L(rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getLong(4))).list();
+        Map<Long, Map<Long, BanStatus>> byRevision = new HashMap<>();
+        Set<Long> cardIds = new HashSet<>();
+        rows.forEach(r -> cardIds.add(r.cardId()));
+        if (!cardIds.isEmpty() && !lists.isEmpty()) {
+            jdbc.sql("select revision_id, card_id, status from ban_list_entry where revision_id in (:r) and card_id in (:c)")
+                    .param("r", lists.stream().map(L::revision).toList()).param("c", cardIds)
+                    .query((rs, n) -> byRevision.computeIfAbsent(rs.getLong(1), k -> new HashMap<>())
+                            .put(rs.getLong(2), BanStatus.valueOf(rs.getString(3))))
+                    .list();
+        }
+        return lists.stream().map(l -> new LegalIn(l.id, l.name, l.date,
+                DeckCheck.passes(rows, byRevision.getOrDefault(l.revision, Map.of()), l.date))).toList();
+    }
+
+    private List<DeckCheck.Row> checkRows(long variantId) {
+        return jdbc.sql("""
+                        select c.id, c.name, e.section, sum(e.copies), c.card_type, c.tcg_date
+                        from deck_entry e join card c on c.id = e.card_id where e.variant_id = :v
+                        group by c.id, c.name, e.section, c.card_type, c.tcg_date""")
+                .param("v", variantId)
+                .query((rs, n) -> new DeckCheck.Row(rs.getLong(1), rs.getString(2), Section.valueOf(rs.getString(3)), rs.getInt(4),
+                        isExtraDeck(rs.getString(5)), rs.getObject(6, LocalDate.class)))
+                .list();
+    }
+
+    /** Official lists, and the lists of leagues you're a member of. */
+    private boolean listVisible(long banListId, CurrentUser user) {
+        return jdbc.sql("""
+                        select exists (select 1 from ban_list l where l.id = :id and (l.official_key is not null
+                            or l.league_id in (select league_id from league_member where user_id = :u)))""")
+                .param("id", banListId).param("u", user.userId()).query(Boolean.class).single();
+    }
+
+    private Map<Long, BanStatus> statuses(long banListId) {
+        Map<Long, BanStatus> out = new HashMap<>();
+        jdbc.sql("""
+                        select e.card_id, e.status from ban_list_entry e
+                        where e.revision_id = (select r.id from ban_list_revision r where r.ban_list_id = :id
+                                               order by r.revision desc limit 1)""")
+                .param("id", banListId)
+                .query((rs, n) -> out.put(rs.getLong(1), BanStatus.valueOf(rs.getString(2)))).list();
+        return out;
     }
 
     /** The decks holding a card whose name contains {@code q} (at least 2 characters), with the matching names. */
@@ -267,7 +411,10 @@ public class DeckService {
                 .query((rs, n) -> sections.get(Section.valueOf(rs.getString(1))).add(new Key(rs.getLong(2), rs.getLong(3), rs.getInt(4))))
                 .list();
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
-        return new Created(deckId(insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections)), List.of());
+        long copy = insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections);
+        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c where id = :d")
+                .param("l", d.formatList).param("c", d.formatCutoff).param("d", copy).update();
+        return new Created(deckId(copy), List.of());
     }
 
     /** "Name (copy)", or "(copy 2)" and on when that's taken; cut to fit the name limit. */
@@ -588,12 +735,14 @@ public class DeckService {
         if (cardIds.isEmpty()) return Map.of();
         Map<Long, DeckCard> out = new HashMap<>();
         jdbc.sql("""
-                        select id, name, card_type, frame_type, race, attribute, level, rank, link_rating, atk, def, passcodes
+                        select id, name, card_type, frame_type, race, attribute, level, rank, link_rating, atk, def, passcodes,
+                               tcg_date
                         from card where id in (:ids)""")
                 .param("ids", Set.copyOf(cardIds))
                 .query((rs, n) -> new DeckCard(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getString(6), rs.getObject(7, Integer.class), rs.getObject(8, Integer.class), rs.getObject(9, Integer.class),
-                        rs.getObject(10, Integer.class), rs.getObject(11, Integer.class), Arrays.asList((Long[]) rs.getArray(12).getArray())))
+                        rs.getObject(10, Integer.class), rs.getObject(11, Integer.class), Arrays.asList((Long[]) rs.getArray(12).getArray()),
+                        rs.getObject(13, LocalDate.class)))
                 .list().forEach(c -> out.put(c.cardId(), c));
         return out;
     }
@@ -601,19 +750,20 @@ public class DeckService {
     // ---- Access and validation ------------------------------------------------------------------------------------
 
     private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
-                           int version, Instant createdAt, Instant updatedAt) {}
+                           int version, Long formatList, LocalDate formatCutoff, Instant createdAt, Instant updatedAt) {}
 
     /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
     private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
         long id = ids.decode(PublicIdType.DECK, deckId).orElseThrow(DeckService::notFound);
         return jdbc.sql("""
-                        select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version, d.created_at,
-                               d.updated_at
+                        select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version,
+                               d.format_ban_list_id, d.format_tcg_cutoff, d.created_at, d.updated_at
                         from deck d join deck_variant v on v.deck_id = d.id and v.is_base
                         where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
                 .param("d", id).param("u", user.userId()).param("all", deletedToo)
                 .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
-                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), instant(rs, 8), instant(rs, 9)))
+                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), rs.getObject(8, Long.class),
+                        rs.getObject(9, LocalDate.class), instant(rs, 10), instant(rs, 11)))
                 .optional().orElseThrow(DeckService::notFound);
     }
 

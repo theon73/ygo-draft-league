@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "./client";
+import { apiDelete, apiGet, apiPost, apiPut, type BanStatus } from "./client";
 
 // Your decks and deck folders (YGO-128, docs/deck-editor-plan.md). All private to you.
 
@@ -15,6 +15,8 @@ export interface DeckCard {
   atk: number | null;
   def: number | null;
   passcodes: number[];
+  /** First TCG release (null: never released in the TCG), for the release-date check (YGO-130). */
+  tcgDate: string | null;
 }
 
 /** One card in one artwork, with its copies. */
@@ -50,9 +52,34 @@ export interface DeckView {
   side: DeckEntry[];
   /** How many times the list has been saved; the editor sends it back with its next save (YGO-129). */
   version: number;
+  /** What the deck is built for (YGO-130); null: no format. */
+  format: DeckFormat | null;
   createdAt: string;
   updatedAt: string;
 }
+
+/**
+ * A deck's format: a ban list and a release cutoff (`tcgCutoff` its own, `cutoff` the one that applies: its own, else the
+ * list's date). `unavailable`: a league's list you're no longer in.
+ */
+export interface DeckFormat {
+  banListId: number | null;
+  banList: string | null;
+  listDate: string | null;
+  official: boolean;
+  league: string | null;
+  tcgCutoff: string | null;
+  cutoff: string | null;
+  unavailable: boolean;
+}
+
+/** A list you can check against: official ones, and your leagues' own (`league` names it). */
+export interface BanListChoice { id: number; name: string; effectiveDate: string | null; official: boolean; league: string | null }
+
+/** A list's statuses by card id (as JSON, the keys are strings). */
+export interface BanListRules { id: number; name: string; effectiveDate: string | null; statuses: Record<string, BanStatus> }
+
+export interface LegalIn { banListId: number; name: string; effectiveDate: string; legal: boolean }
 
 export interface Saved { version: number; updatedAt: string }
 
@@ -79,6 +106,10 @@ export const deckApi = {
     apiPut<Saved>(`/decks/${id}/cards`, {
       version, main: list.main.map(listEntry), extra: list.extra.map(listEntry), side: list.side.map(listEntry),
     }, keepalive),
+  setFormat: (id: string, banListId: number | null, tcgCutoff: string | null) => apiPut(`/decks/${id}/format`, { banListId, tcgCutoff }),
+  banLists: () => apiGet<BanListChoice[]>("/decks/ban-lists"),
+  banListRules: (listId: number) => apiGet<BanListRules>(`/decks/ban-lists/${listId}`),
+  legalIn: (id: string) => apiGet<LegalIn[]>(`/decks/${id}/legal-in`),
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),

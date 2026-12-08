@@ -1,3 +1,4 @@
+import type { BanStatus } from "../../../api/client";
 import type { DeckCard, DeckEntry } from "../../../api/decks";
 
 // The deck editor's list and every edit to it (YGO-129), as plain functions: no React here. The page keeps one of these
@@ -135,31 +136,54 @@ export function isSorted(entries: DeckEntry[]): boolean {
 }
 
 // ---- Checks ---------------------------------------------------------------------------------------------------------
+// The same rules as the backend's DeckCheck (YGO-130), run here on every change so the list never waits on the server.
 
-export interface Problem { message: string; cardIds?: number[] }
+export type ProblemKind = "SIZE" | "COPIES" | "BAN_LIST" | "RELEASE" | "SECTION";
+export interface Problem { kind: ProblemKind; message: string; cardIds?: number[] }
 
-/** What's wrong with the list under `limits`: advice shown under the deck, never a reason not to save. */
-export function check(list: DeckList, limits = DEFAULT_LIMITS): Problem[] {
+/** A ban list's statuses (cards not on it are unlimited) and a release cutoff ("YYYY-MM-DD"); either may be empty. */
+export interface CheckRules { statuses: Map<number, BanStatus>; cutoff: string | null }
+export const NO_RULES: CheckRules = { statuses: new Map(), cutoff: null };
+
+export const MAX_COPIES: Record<BanStatus, number> = { FORBIDDEN: 0, LIMITED: 1, SEMI_LIMITED: 2 };
+
+/** Whether a card was released in the TCG by the cutoff (never released: no). */
+export const releasedBy = (card: Pick<DeckCard, "tcgDate">, cutoff: string | null) =>
+  cutoff === null || (card.tcgDate !== null && card.tcgDate <= cutoff);
+
+/** What's wrong with the list: advice shown under the deck, never a reason not to save. */
+export function check(list: DeckList, limits = DEFAULT_LIMITS, rules: CheckRules = NO_RULES): Problem[] {
   const out: Problem[] = [];
   for (const s of SECTIONS) {
     const n = sectionTotal(list[s]);
     const [min, max] = limits[s];
-    if (n < min) out.push({ message: `The ${SECTION_TITLE[s]} has ${n} card${n === 1 ? "" : "s"}; it needs at least ${min}` });
-    if (n > max) out.push({ message: `The ${SECTION_TITLE[s]} has ${n} cards; it can have at most ${max}` });
+    if (n < min) out.push({ kind: "SIZE", message: `The ${SECTION_TITLE[s]} has ${n} card${n === 1 ? "" : "s"}; it needs at least ${min}` });
+    if (n > max) out.push({ kind: "SIZE", message: `The ${SECTION_TITLE[s]} has ${n} cards; it can have at most ${max}` });
   }
-  const counts = new Map<number, { name: string; n: number }>();
+  const counts = new Map<number, { card: DeckCard; n: number }>();
   for (const s of SECTIONS) for (const e of list[s]) {
-    const c = counts.get(e.card.cardId) ?? { name: e.card.name, n: 0 };
+    const c = counts.get(e.card.cardId) ?? { card: e.card, n: 0 };
     c.n += e.copies;
     counts.set(e.card.cardId, c);
   }
-  for (const [cardId, c] of counts) {
-    if (c.n > limits.copies) out.push({ message: `${c.n} copies of ${c.name}; at most ${limits.copies}`, cardIds: [cardId] });
+  for (const [cardId, { card, n }] of counts) {
+    const status = rules.statuses.get(cardId);
+    if (status === "FORBIDDEN") out.push({ kind: "BAN_LIST", message: `${card.name} is Forbidden`, cardIds: [cardId] });
+    else if (status && n > MAX_COPIES[status]) {
+      out.push({ kind: "BAN_LIST", message: `${n} copies of ${card.name}; it's ${status === "LIMITED" ? "Limited (1)" : "Semi-Limited (2)"}`, cardIds: [cardId] });
+    } else if (n > limits.copies) out.push({ kind: "COPIES", message: `${n} copies of ${card.name}; at most ${limits.copies}`, cardIds: [cardId] });
+  }
+  if (rules.cutoff) {
+    const late = [...counts.values()].filter(({ card }) => !releasedBy(card, rules.cutoff));
+    if (late.length) {
+      out.push({ kind: "RELEASE", message: `${late.map((c) => c.card.name).join(", ")} ${late.length === 1 ? "wasn't" : "weren't"} released in the TCG by ${rules.cutoff}`,
+        cardIds: late.map((c) => c.card.cardId) });
+    }
   }
   const wrongMain = list.main.filter((e) => isExtraDeck(e.card));
-  if (wrongMain.length) out.push({ message: `${names(wrongMain)} belong${wrongMain.length === 1 ? "s" : ""} in the Extra Deck`, cardIds: wrongMain.map((e) => e.card.cardId) });
+  if (wrongMain.length) out.push({ kind: "SECTION", message: `${names(wrongMain)} belong${wrongMain.length === 1 ? "s" : ""} in the Extra Deck`, cardIds: wrongMain.map((e) => e.card.cardId) });
   const wrongExtra = list.extra.filter((e) => !isExtraDeck(e.card));
-  if (wrongExtra.length) out.push({ message: `${names(wrongExtra)} can't be in the Extra Deck`, cardIds: wrongExtra.map((e) => e.card.cardId) });
+  if (wrongExtra.length) out.push({ kind: "SECTION", message: `${names(wrongExtra)} can't be in the Extra Deck`, cardIds: wrongExtra.map((e) => e.card.cardId) });
   return out;
 }
 

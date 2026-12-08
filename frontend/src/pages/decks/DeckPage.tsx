@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import { deckApi, folderPath, type DeckCard, type DeckEntry, type DeckFolder, type DeckView } from "../../api/decks";
+import { ApiError, type BanStatus } from "../../api/client";
+import { deckApi, folderPath, type BanListChoice, type DeckCard, type DeckEntry, type DeckFolder, type DeckView } from "../../api/decks";
 import CardImage from "../../components/CardImage";
 import { Loading, useConfirm, useToast } from "../../components/Feedback";
+import { statusLabel } from "../explore/banStatus";
 import DeckBreakdown from "../gauntlet/DeckBreakdown";
 import CardPanel, { type Focus } from "./editor/CardPanel";
 import {
-  add, check, DEFAULT_LIMITS, entryKey, history, isSorted, kind, moveOne, remove, reorder, SECTION_TITLE, sectionTotal, sortAll,
-  toggleSide, type DeckList, type Edit, type Problem, type Section,
+  add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, isSorted, kind, moveOne, remove, reorder, SECTION_TITLE, sectionTotal, sortAll,
+  toggleSide, type CheckRules, type DeckList, type Edit, type Problem, type Section,
 } from "./editor/deckState";
+import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against } from "./editor/FormatPieces";
 import SearchPanel from "./editor/SearchPanel";
+import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
 import { Menu } from "./DeckDialogs";
 import { useDeckActions } from "./useDeckActions";
@@ -117,7 +120,20 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   });
   const phone = useMedia(PHONE);
   const limits = DEFAULT_LIMITS;
-  const problems = useMemo(() => check(list, limits), [list, limits]);
+
+  // What the checks run against (YGO-130): the deck's format by default, or any list you can see, or none.
+  const [lists, setLists] = useState<BanListChoice[] | null>(null);
+  useEffect(() => { deckApi.banLists().then(setLists, () => setLists([])); }, []);
+  const fmt = meta.format && !meta.format.unavailable && (meta.format.banListId !== null || meta.format.cutoff !== null) ? meta.format : null;
+  const [againstChoice, setAgainst] = useState<Against>("format");
+  const against: Against = againstChoice === "format" && !fmt ? "none" : againstChoice;
+  const target = against === "format" ? { listId: fmt!.banListId, cutoff: fmt!.cutoff }
+    : against === "none" ? { listId: null, cutoff: null }
+    : { listId: against, cutoff: lists?.find((l) => l.id === against)?.effectiveDate ?? null };
+  const statuses = useListStatuses(target.listId);
+  const rules: CheckRules = useMemo(() => ({ statuses, cutoff: target.cutoff }), [statuses, target.cutoff]);
+  const targetList = lists?.find((l) => l.id === target.listId) ?? null;
+  const problems = useMemo(() => check(list, limits, rules), [list, limits, rules]);
   const flagged = useMemo(() => new Set(problems.flatMap((p) => p.cardIds ?? [])), [problems]);
 
   // Actions that read the deck from the server (duplicate, export, cover) save first, so they see what's on screen.
@@ -226,7 +242,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   onKeepMine={() => void save.overwrite()} />
       </div>
       {(["main", "extra", "side"] as Section[]).map((s) => (
-        <SectionGrid key={s} section={s} entries={list[s]} layout={layout} limits={limits} flagged={flagged} selected={selected} drag={drag}
+        <SectionGrid key={s} section={s} entries={list[s]} layout={layout} statuses={statuses} limits={limits} flagged={flagged} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -235,7 +251,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                      onDragEnd={() => setDrag(null)}
                      onDrop={(beforeKey) => dropOn(s, beforeKey)} />
       ))}
-      <Checks problems={problems} />
+      <Checks problems={problems}
+              picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst} />}
+              onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
       {list.main.some((e) => kind(e.card) === 0) && (
         <details className="panel editor-stats">
           <summary>Monster Types and Attributes</summary>
@@ -245,8 +263,12 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     </section>
   );
 
+  const flush = save.flush;
+  const legalIn = useCallback(async () => { await flush(); return deckApi.legalIn(initial.id); }, [flush, initial.id]);
+
   const searchColumn = (
-    <SearchPanel list={list} limits={limits} onCollapse={phone ? undefined : () => fold("search", true)}
+    <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} statuses={statuses}
+                 officialList={targetList?.official ? targetList.id : null} onCollapse={phone ? undefined : () => fold("search", true)}
                  onAdd={(card, side) => addCard(card, card.passcodes[0], side)}
                  onFocus={(card, open) => showCard(card, card.passcodes[0], null, open)}
                  onDragCard={(card) => setDrag(card ? { from: "search", card } : null)}
@@ -271,6 +293,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         }} />
         <p className="editor-counts muted">
           Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
+          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: its ban list and release cutoff"
+                  onClick={() => actions.setDialog(
+                    <FormatDialog format={meta.format} lists={lists} onClose={actions.close}
+                                  onSave={async (banListId, tcgCutoff) => {
+                                    await deckApi.setFormat(meta.id, banListId, tcgCutoff);
+                                    setAgainst("format");
+                                    reloadMeta();
+                                  }} />)}>
+            {formatSummary(meta.format)} <span aria-hidden>▾</span>
+          </button>
         </p>
         <div className="editor-header-actions">
           <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref))}>Download .ydk</button>
@@ -302,14 +334,14 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           : (!phone || tab === "add") && searchColumn}
         {(!phone || tab === "deck") && deckColumn}
         {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
-          <CardPanel focus={focus} list={list} limits={limits} sheet={false} onCollapse={() => fold("card", true)}
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={targetList ? listLabel(targetList) : fmt?.banList ?? null} sheet={false} onCollapse={() => fold("card", true)}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))} onClose={() => {}} />
         ))}
       </div>
       {sheetMode && sheetOpen && focus && (
         <>
           <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
-          <CardPanel focus={focus} list={list} limits={limits} sheet
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={targetList ? listLabel(targetList) : fmt?.banList ?? null} sheet
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onClose={() => setSheetOpen(false)} />
         </>
@@ -380,7 +412,7 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, entries, layout, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ section, entries, layout, statuses, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   section: Section;
   entries: DeckEntry[];
   limits: typeof DEFAULT_LIMITS;
@@ -388,6 +420,7 @@ function SectionGrid({ section, entries, layout, limits, flagged, selected, drag
   selected: Selected | null;
   drag: Drag | null;
   layout: Layout;
+  statuses: Map<number, BanStatus>;
   onSelect: (e: DeckEntry) => void;
   onHover: (e: DeckEntry) => void;
   onPlus: (e: DeckEntry) => void;
@@ -447,6 +480,11 @@ function SectionGrid({ section, entries, layout, limits, flagged, selected, drag
                 <button type="button" className="editor-card" onClick={() => onSelect(e)} aria-pressed={isSel}
                         aria-label={stacked ? `${e.card.name}, ${e.copies} cop${e.copies === 1 ? "y" : "ies"}` : `${e.card.name}, copy ${copy + 1} of ${e.copies}`}>
                   <CardImage passcode={e.passcode} size="small" alt="" />
+                  {statuses.get(e.card.cardId) && (
+                    <span className={`ban-mark ban-${statuses.get(e.card.cardId)!.toLowerCase()}`} title={statusLabel[statuses.get(e.card.cardId)!]}>
+                      {MAX_COPIES[statuses.get(e.card.cardId)!]}
+                    </span>
+                  )}
                   {stacked && e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
                   {(!stacked || e.copies === 1) && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
                 </button>
@@ -464,11 +502,15 @@ function SectionGrid({ section, entries, layout, limits, flagged, selected, drag
   );
 }
 
-function Checks({ problems }: { problems: Problem[] }) {
+function Checks({ problems, picker, onLegalIn }: { problems: Problem[]; picker: ReactNode; onLegalIn: () => void }) {
   return (
     <section className={`editor-checks${problems.length ? " has-problems" : ""}`} aria-label="Checks">
+      <div className="checks-head">
+        {picker}
+        <button type="button" className="ghost sm" onClick={onLegalIn} title="Every official list this deck keeps to">Legal in…</button>
+      </div>
       {problems.length === 0 ? (
-        <p className="good small">✓ Deck sizes and copies are fine</p>
+        <p className="good small">✓ No problems</p>
       ) : (
         <>
           <p className="small"><strong>{problems.length} problem{problems.length === 1 ? "" : "s"}</strong> <span className="muted">(the deck still saves)</span></p>

@@ -5,7 +5,9 @@ import CardImage from "../../../components/CardImage";
 import { cardDetail } from "../../../components/CardPreview";
 import { cardStats } from "../../../components/cardStats";
 import { Loading } from "../../../components/Feedback";
-import { home, placesOf, SECTION_TITLE, type DeckList, type Limits, type Section } from "./deckState";
+import { statusLabel } from "../../explore/banStatus";
+import { fmtDay } from "../../explore/Explore";
+import { home, MAX_COPIES, placesOf, releasedBy, SECTION_TITLE, type CheckRules, type DeckList, type Limits, type Section } from "./deckState";
 
 // The editor's card panel (YGO-129): the card last hovered or chosen stays here, as on the duel screen, with its text,
 // how many copies the deck has and where, and buttons to add or take out a copy. On narrower screens it's a sheet at the
@@ -13,10 +15,12 @@ import { home, placesOf, SECTION_TITLE, type DeckList, type Limits, type Section
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove, onClose, onCollapse }: {
+export default function CardPanel({ focus, list, limits, rules, listName, sheet, onAdd, onRemove, onClose, onCollapse }: {
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
+  rules: CheckRules;          // the checked list and cutoff (YGO-130)
+  listName: string | null;
   sheet: boolean;   // shown as the bottom sheet (narrow screens) rather than the column
   onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
   onRemove: (section: Section, card: DeckCard, passcode: number) => void;
@@ -52,6 +56,9 @@ export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove,
   const { card, passcode } = focus;
   const places = placesOf(list, card.cardId);
   const total = places.main + places.extra + places.side;
+  const status = rules.statuses.get(card.cardId);
+  const max = status ? MAX_COPIES[status] : limits.copies;
+  const late = !releasedBy(card, rules.cutoff);
   const deckSection = home(card);
   const inSection = (s: Section) => list[s].some((e) => e.card.cardId === card.cardId && e.passcode === passcode);
 
@@ -62,10 +69,16 @@ export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove,
       <div className="card-panel-text">
         <p className="popover-name">{card.name}</p>
         <p className="muted popover-stats">{card.cardType} · {cardStats(card)}{detail?.archetype ? ` · ${detail.archetype}` : ""}</p>
-        <p className={`card-panel-count${total > limits.copies ? " bad" : ""}`}>
+        {(status || late) && (
+          <p className="card-panel-status small">
+            {status && <><span className={`badge ban-${status.toLowerCase()}`}>{statusLabel[status]}</span>{listName && <span className="muted"> on {listName}</span>}</>}
+            {late && <span className="bad">{status ? " · " : ""}{card.tcgDate ? `Released ${fmtDay(card.tcgDate)}, after ${fmtDay(rules.cutoff!)}` : "Never released in the TCG"}</span>}
+          </p>
+        )}
+        <p className={`card-panel-count${total > max ? " bad" : ""}`}>
           {total === 0 ? "Not in the deck" : (
             <>In the deck: {(["main", "extra", "side"] as Section[]).filter((s) => places[s] > 0)
-              .map((s) => `${places[s]} ${SECTION_TITLE[s].replace(" Deck", "")}`).join(" · ")} ({total} of {limits.copies})</>
+              .map((s) => `${places[s]} ${SECTION_TITLE[s].replace(" Deck", "")}`).join(" · ")} ({total} of {max})</>
           )}
         </p>
         <div className="card-panel-actions">
