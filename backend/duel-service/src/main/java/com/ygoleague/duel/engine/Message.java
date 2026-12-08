@@ -21,7 +21,7 @@ public sealed interface Message {
             MSG_CHAIN_SOLVED = 73, MSG_BECOME_TARGET = 83, MSG_CHAIN_END = 74, MSG_CHAIN_NEGATED = 75, MSG_CHAIN_DISABLED = 76, MSG_DRAW = 90,
             MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_TOSS_COIN = 130, MSG_TOSS_DICE = 131,
             MSG_ROCK_PAPER_SCISSORS = 132,
-            MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
+            MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143, MSG_CARD_HINT = 160;
 
     /** The core's message type ({@code MSG_*}). */
     int type();
@@ -60,6 +60,16 @@ public sealed interface Message {
     record Chaining(CardRef card, int player, long description, int link) implements Message {
         public int type() { return MSG_CHAINING; }
     }
+
+    /**
+     * A note the core puts on a card on the field (YGO-123): {@code hint} {@link #CHINT_TURN} is a turn count
+     * (Wave-Motion Cannon's charge), the others a declared Type, Attribute, card or number. Places only, no codes.
+     */
+    record CardHint(CardRef card, int hint, long value) implements Message {
+        public int type() { return MSG_CARD_HINT; }
+    }
+
+    int CHINT_TURN = 1;
 
     /**
      * Cards became the targets of the chain link being activated (YGO-122: the bot's dodges read them). Places only,

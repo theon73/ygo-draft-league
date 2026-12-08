@@ -141,6 +141,7 @@ public final class GenericBot implements Bot {
                 Activatable a = m.activatable().get(i);
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
                 if (rules.neverUsed(a)) continue;   // rule 25: Cyber Valley is a wall only
+                if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
                 if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) continue;   // rule 25
@@ -479,6 +480,12 @@ public final class GenericBot implements Bot {
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
             if (rules.isDodge(a, board) && !rules.threatened(board.find(a.card()), board)) continue;   // Winged Rhynos
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
+            if (rules.isStandingTrap(a.card().code())) {
+                // Fairy Box, Mirror Wall: on the opponent's turn when they work, never at its end (YGO-123).
+                if (rules.standingTrapNow(a.card().code(), board) && use("chain:" + a.card().code() + ":" + a.description()))
+                    return Answers.index(i);
+                continue;
+            }
             if (spellOrTrap && !responding) continue;
             if (use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
         }
@@ -532,7 +539,9 @@ public final class GenericBot implements Bot {
                 }
             } else if (family == CardRules.Family.TRICK && battle != null) {
                 v = judge(a, family, board, battle[0], battle[1]);
-            } else if (family == CardRules.Family.DRAW_SEARCH && theirEnd) {
+            } else if (family == CardRules.Family.DRAW_SEARCH && theirEnd && !(e.isPresent() && e.get().does("skip-draw"))) {
+                // A draw that skips the bot's Draw Phase (Reckless Greed) waits for its Main Phase 1 (rule 8): fired at
+                // the end of the opponent's turn it would cost the draw the bot is about to make (Theo, YGO-123).
                 v = judge(a, family, board, null, null);
             } else if (family == CardRules.Family.NEGATE) {
                 v = judge(a, family, board, summoned, null);   // rules 15-16

@@ -2008,6 +2008,19 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-link.negated { background: var(--bad); color: #fff; text-decoration: line-through; }
 .duel-card:has(.duel-link.negated) .duel-card-face { filter: grayscale(0.85) brightness(0.7); }
 @keyframes duel-link-in { from { transform: scale(0.2); opacity: 0; } }
+/* YGO-123: what's on a card (counters, a turn count), what a chain link targets, and cards tied to the hovered one. */
+.duel-badges { position: absolute; top: 1px; left: 1px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start;
+  gap: 1px; pointer-events: none; }
+.duel-counter, .duel-turns { font-size: 0.62rem; font-weight: 700; line-height: 1.1; padding: 0 0.25rem; border-radius: 4px;
+  background: rgba(23, 33, 33, 0.9); color: var(--accent-strong); border: 1px solid var(--accent-line); white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.duel-targeted { position: absolute; bottom: -7px; right: -7px; z-index: 2; height: 1.35rem; padding: 0 0.3rem; border-radius: 999px;
+  background: var(--bad); color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; box-shadow: 0 0 0 2px var(--bg);
+  animation: duel-link-in 0.25s ease-out; pointer-events: none; }
+.duel-card.linked { border: 2px dashed var(--accent-strong); box-shadow: 0 0 10px rgba(232, 198, 130, 0.45); }
+.duel-pile .duel-pile-back { width: calc(var(--card-w) * 0.75); }
+.duel-preview-relations { margin: 0; padding-left: 1rem; color: var(--accent); font-size: 0.85rem; display: grid; gap: 0.1rem; }
+.duel-chain-targets { color: var(--text-2); }
 @keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(232, 198, 130, 0.8); } }
 .duel-lp { position: relative; }
 .duel-lp-pop { position: absolute; right: calc(100% + 1.1rem); top: 50%; font-size: 1.35rem; font-weight: 800; pointer-events: none;
@@ -2128,6 +2141,8 @@ nav.tabs.duel-tabs { margin: 0; }
   .duel-page { --zone: clamp(40px, 12.4vw, 84px); }
   .duel-stats { font-size: 0.55rem; padding: 0 0.15rem; }
   .duel-pile-label { font-size: 0.5rem; }
+  .duel-counter, .duel-turns { font-size: 0.5rem; padding: 0 0.15rem; }
+  .duel-targeted { font-size: 0.6rem; height: 1.1rem; line-height: 1.1rem; bottom: -5px; right: -5px; }
   .duel-board { padding: 0.35rem 0.15rem; }
   .duel-row { gap: 0.2rem; }
   .duel-middle { flex-direction: column; align-items: stretch; gap: 0.35rem; padding: 0.35rem; }

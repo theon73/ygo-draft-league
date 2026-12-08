@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt,
-  RACES, bitNames, isFaceDown, phaseName,
+  RACES, bitNames, counterLabel, isFaceDown, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
@@ -269,6 +269,7 @@ export default function DuelPage() {
             deck={board.opponent.deckCount} extra={board.opponent.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links}
+            linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={(seat, p) => setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }))} />
           <LifeBar label="You" seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
             deck={board.me.deckCount} extra={board.me.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
@@ -507,6 +508,7 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
           <li key={i}>
             <span className="muted">Chain Link {i + 1}:</span> {c.player === board.seat ? "you" : "opponent"} ·{" "}
             <strong>{c.name ?? "a card"}</strong>{c.descriptionText ? ` (${c.descriptionText})` : ""}
+            {c.targets && c.targets.length > 0 && <span className="duel-chain-targets"> → {c.targets.map((t) => named(board, t)).join(", ")}</span>}
           </li>
         ))}
       </ol>
@@ -654,8 +656,9 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
   onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
 }) {
   const side = seat === board.seat ? board.me : board.opponent;
-  const cards = pile === "graveyard" ? side.graveyard : side.banished;
-  const title = `${seat === board.seat ? "Your" : "Opponent's"} ${pile === "graveyard" ? "Graveyard" : "banished cards"} (${cards.length})`;
+  const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : side.extra ?? [];
+  const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : "Extra Deck";
+  const title = `${seat === board.seat ? "Your" : "Opponent's"} ${what} (${cards.length})`;
   const ownActions = (c: CardRef) =>
     actions.filter((a) => spotOf(a.card, board).kind === "pile" && cardKey(a.card) === cardKey(c));
   const anyActions = cards.some((c) => ownActions(c).length > 0);
@@ -731,6 +734,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   const shown = detail && detail.passcodes.includes(code) ? detail : null;
   const live = onField && !set ? findCard(board, cardKey(card)) : null;
   const now = live && live.monster && shown ? changedStats(live, shown) : [];
+  const relations = live ? cardRelations(board, live) : [];
   return (
     <section className="duel-preview">
       <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />
@@ -744,12 +748,80 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
               {shown.level ? ` · Level ${shown.level}` : ""}{shown.atk !== null ? ` · ATK ${shown.atk} / DEF ${shown.def ?? "?"}` : ""}
             </p>
             {now.length > 0 && <p className="duel-preview-now">Now: {now.join(" · ")}</p>}
+            {relations.length > 0 && (
+              <ul className="duel-preview-relations">
+                {relations.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+            )}
             <p className="duel-card-text">{shown.description}</p>
           </>
         )}
       </div>
     </section>
   );
+}
+
+/**
+ * What's on and around a card on the field (YGO-123): its counters, its turn count, the monster it's equipped to or
+ * the Equip Cards on it, its continuing targets and what targets it, and chain links aimed at it.
+ */
+function cardRelations(board: Board, card: BoardCard): string[] {
+  const out: string[] = [];
+  const key = cardKey(card);
+  if (card.counters?.length) out.push(`Counters: ${card.counters.map(counterLabel).join(", ")}`);
+  if (card.turnCounter) out.push(`Turn count: ${card.turnCounter}`);
+  if (card.equippedTo) out.push(`Equipped to ${named(board, card.equippedTo)}`);
+  const field = fieldCards(board);
+  const equips = field.filter((c) => c.equippedTo && cardKey(c.equippedTo) === key);
+  if (equips.length) out.push(`Equipped with ${equips.map((c) => named(board, c)).join(", ")}`);
+  if (card.targets?.length) out.push(`Targets ${card.targets.map((t) => named(board, t)).join(", ")}`);
+  const by = field.filter((c) => c.targets?.some((t) => cardKey(t) === key));
+  if (by.length) out.push(`Targeted by ${by.map((c) => named(board, c)).join(", ")}`);
+  board.chain.forEach((l, i) => {
+    if (l.targets?.some((t) => cardKey(t) === key)) out.push(`Targeted by Chain Link ${i + 1} (${l.name ?? "a card"})`);
+  });
+  return out;
+}
+
+/** Every card on the field, both sides. */
+function fieldCards(board: Board): BoardCard[] {
+  return [board.me, board.opponent].flatMap((s) => [...s.monsters, ...s.spells]).filter((c): c is BoardCard => c !== null);
+}
+
+/** A card named for a sentence: its name where you can see it, else what and whose it is ("opponent's Set card"). */
+function named(board: Board, ref: CardRef): string {
+  const c = findCard(board, cardKey(ref));
+  if (c?.known && c.code) return c.name ?? "a card";
+  const whose = ref.controller === board.seat ? "your" : "opponent's";
+  if ((ref.location & 0x7f) === LOCATION.SZONE) return `${whose} Set card`;
+  if ((ref.location & 0x7f) === LOCATION.MZONE) return `${whose} face-down monster`;
+  return where(ref, board);
+}
+
+/**
+ * The cards tied to the one at `key` (YGO-123), lit up while it's under the pointer: the monster it's equipped to, the
+ * Equip Cards on it, its continuing targets and the cards that target it (Call of the Haunted and its monster).
+ */
+function relatedKeys(board: Board, key: string): Set<string> {
+  const out = new Set<string>();
+  const card = findCard(board, key);
+  if (card?.equippedTo) out.add(cardKey(card.equippedTo));
+  card?.targets?.forEach((t) => out.add(cardKey(t)));
+  for (const c of fieldCards(board)) {
+    if ((c.equippedTo && cardKey(c.equippedTo) === key) || c.targets?.some((t) => cardKey(t) === key)) out.add(cardKey(c));
+  }
+  out.delete(key);
+  return out;
+}
+
+/** The cards the chain's links target, by card key: which links (YGO-123). */
+function chainTargets(board: Board): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  board.chain.forEach((l, i) => l.targets?.forEach((t) => {
+    const k = cardKey(t);
+    out.set(k, [...(out.get(k) ?? []), i + 1]);
+  }));
+  return out;
 }
 
 /**

@@ -43,7 +43,7 @@ function activateLabel(text?: string): string {
   return text ? `Activate: ${text}` : "Activate";
 }
 
-/** Where a card shows on the screen: as itself on the field or in your hand, in a pile, or nowhere (Deck, Extra Deck). */
+/** Where a card shows on the screen: as itself on the field or in your hand, in a pile (yours: the Extra Deck too), or nowhere. */
 export type Spot = { kind: "board" } | { kind: "pile"; key: string } | { kind: "none" };
 
 export function spotOf(c: CardRef, board: Board): Spot {
@@ -52,10 +52,11 @@ export function spotOf(c: CardRef, board: Board): Spot {
   if (location === LOCATION.HAND && c.controller === board.seat) return { kind: "board" };
   if (location === LOCATION.GRAVE) return { kind: "pile", key: pileKey(c.controller, "graveyard") };
   if (location === LOCATION.REMOVED) return { kind: "pile", key: pileKey(c.controller, "banished") };
+  if (location === LOCATION.EXTRA && c.controller === board.seat) return { kind: "pile", key: pileKey(c.controller, "extra") };
   return { kind: "none" };
 }
 
-export function pileKey(seat: number, pile: "graveyard" | "banished"): string {
+export function pileKey(seat: number, pile: "graveyard" | "banished" | "extra"): string {
   return `pile:${seat}:${pile}`;
 }
 

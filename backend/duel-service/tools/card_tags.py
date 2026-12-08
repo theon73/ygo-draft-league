@@ -456,6 +456,13 @@ def read_effect(e, fns, card_kind):
             actions.append("control")   # Snatch Steal: control while equipped
         if code == "EFFECT_ATTACK_COST":
             actions.append("attack-cost")   # Dark Elf: LP paid to attack (rule 13)
+        if code == "EFFECT_CANNOT_ACTIVATE":
+            cond = fns.get((e.get("Condition") or "").replace("s.", ""), "")
+            value = fns.get((e.get("Value") or "").replace("s.", ""), "")
+            if "IsBattlePhase" in cond and "IsTrap" in value:
+                actions.append("no-traps-in-battle")   # Mirage Dragon (YGO-123)
+    if re.search(r"EFFECT_SKIP_DP\)[\s\S]{0,120}?SetTargetRange\(1,\s*0\)", bodies):
+        actions.append("skip-draw")   # Reckless Greed: its player skips their Draw Phase (YGO-123)
     if not actions:
         return None
     out["actions"] = actions

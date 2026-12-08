@@ -269,6 +269,40 @@ class CardRulesTest {
         assertThat(bot.answer(prompt, board)).isEqualTo(Answers.command(SET_SPELL, 1));
     }
 
+    @Test
+    void recklessGreedWaitsForTheBotsOwnMainPhaseNotTheEndOfTheOpponentsTurn() {
+        // Theo (YGO-123): fired at the end of the opponent's turn, it skips the draw the bot is about to make.
+        int reckless = 37576645;
+        DATA.put(reckless, new CardData(reckless, "Reckless Greed", TYPE_TRAP, 0, 0, 0, 0, 0));
+        Card set = card(reckless, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Board theirEnd = board(THEM, Board.END, List.of(set), List.of(), List.of(), List.of());
+        assertThat(bot.answer(chain(set), theirEnd)).isEqualTo(Answers.none());
+        Board myMain = board(ME, MAIN1, List.of(set), List.of(), List.of(), List.of());
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(set)), myMain)).isEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
+    @Test
+    void fairyBoxGoesOnAtTheStartOfTheirBattlePhaseNeverAtTheEndOfTheirTurn() {
+        // Theo (YGO-123): at the end of his turn it only paid 500 LP at the bot's Standby Phase before doing anything.
+        int fairyBox = 21598948, mirage = 15960641;
+        DATA.put(fairyBox, new CardData(fairyBox, "Fairy Box", TYPE_TRAP, 0, 0, 0, 0, 0));
+        Card set = card(fairyBox, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card attacker = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        assertThat(bot.answer(chain(set), board(THEM, Board.END, List.of(set), List.of(attacker), List.of(), List.of())))
+                .isEqualTo(Answers.none());
+        assertThat(new GenericBot(1, CARDS).answer(chain(set), board(THEM, MAIN1, List.of(set), List.of(attacker), List.of(), List.of())))
+                .isEqualTo(Answers.none());
+        assertThat(new GenericBot(1, CARDS).answer(chain(set), board(THEM, BATTLE_START, List.of(set), List.of(attacker), List.of(), List.of())))
+                .isEqualTo(Answers.index(0));
+        // Mirage Dragon stops Traps in the Battle Phase: then it goes on in their Main Phase 1.
+        Card dragon = card(mirage, THEM, LOCATION_MZONE, 1, POS_FACEUP_ATTACK, 1600, 600, TYPE_MONSTER);
+        assertThat(new GenericBot(1, CARDS).answer(chain(set), board(THEM, MAIN1, List.of(set), List.of(attacker, dragon), List.of(), List.of())))
+                .isEqualTo(Answers.index(0));
+        // Never in the bot's own Main Phase.
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(set)), board(ME, MAIN1, List.of(set), List.of(attacker), List.of(), List.of())))
+                .isNotEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
     // ---- boards
 
     static Card monster(int controller, int seq, int attack, int defense, int position) {
