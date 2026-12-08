@@ -6,6 +6,7 @@ import {
   type GauntletPackageOption, type GauntletView, type SynergyChip,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
+import { duelApi } from "../../api/duel";
 import CardImage, { cardImageUrl, useCardImages } from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
 import { cardStats } from "../../components/cardStats";
@@ -544,13 +545,49 @@ function Done({ gauntlet: g, onRenamed }: { gauntlet: GauntletView; onRenamed: (
               {!g.archivedAt && <button className="ghost sm" onClick={() => setEditing(me.deckNameSet ? me.deckName : "")}>Rename</button>}
             </p>
           )}
-          <p className="download-line">
-            <a className="button primary" href={`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`} download>Download .ydk</a>
+          <div className="download-line">
+            {finished && <DuelBotButton playerId={me.playerId} />}
+            <a className={`button ${finished ? "" : "primary"}`} href={`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`} download>Download .ydk</a>
             <InfoTip>Saved as the deck's name. On Dueling Nexus: Deck Builder → Import, then choose the file.</InfoTip>
-          </p>
+          </div>
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * YGO-124: a practice duel with this deck, against the bot playing another finished deck of the same card pool (from a
+ * Gauntlet that has ended, so nobody's picks show early, or one of yours). Too many unfinished duels: the reason, with
+ * a link to them.
+ */
+function DuelBotButton({ playerId }: { playerId: string }) {
+  const navigate = useNavigate();
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<{ message: string; tooMany: boolean } | null>(null);
+  const start = async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const { id } = await duelApi.startPractice(playerId);
+      navigate(`/duels/${id}`);
+    } catch (e) {
+      setError({ message: (e as Error).message, tooMany: e instanceof ApiError && e.status === 409 });
+      setStarting(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="primary" disabled={starting} onClick={() => void start()}
+        title="The bot plays another finished deck from this card pool, from a Gauntlet that has ended or one of yours. Practice only: it doesn't count towards anything.">
+        {starting ? "Starting…" : "Duel a bot with this deck"}
+      </button>
+      {error && (
+        <p className="bad small duel-bot-error" role="alert">
+          {error.message}{error.tooMany && <> <Link to="/duels">Your duels</Link></>}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -87,10 +87,11 @@ class DuelApiTest {
     }
 
     @Test
-    void duelsAreForSiteAdminsWhileTheyreBuilt() throws Exception {
-        send(get("/api/duels"), other, false, null).andExpect(status().isForbidden());
-        send(get("/api/duels/practice/decks"), other, false, null).andExpect(status().isForbidden());
-        send(post("/api/duels/practice"), other, false, "{\"deck\": \"x\"}").andExpect(status().isForbidden());
+    void duelsAreForEveryoneSignedIn() throws Exception {
+        // YGO-124: duels are open; only test duels (any spec) stay site admins'.
+        send(get("/api/duels"), other, false, null).andExpect(status().isOk());
+        send(get("/api/duels/practice/decks"), other, false, null).andExpect(status().isOk());
+        mvc.perform(get("/api/duels")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -116,21 +117,15 @@ class DuelApiTest {
     }
 
     @Test
-    void aFinishedDuelCanBeArchivedAndBroughtBack() throws Exception {
+    void aDuelArchivedBeforeArchivingWentShowsInTheListAgain() throws Exception {
+        // YGO-124 dropped archiving (replays come instead): a duel archived under YGO-113 is just one of your duels.
         send(post("/api/admin/duels"), admin, true, SPEC).andExpect(status().isCreated());
-        when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "ACTIVE", null, 3));
-        send(post("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isConflict());   // still playing
-
         DuelResult won = new DuelResult(0, DuelResult.Reason.LP, 1, 7, List.of(2100, 0));
         when(service.get(duel)).thenReturn(new DuelServiceClient.Summary(duel, "FINISHED", won, 120));
-        send(post("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isNoContent());
-        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$.length()").value(0));
-        send(get("/api/duels?archived=true"), admin, true, null).andExpect(jsonPath("$[0].id").value(duel.toString()))
-                .andExpect(jsonPath("$[0].archived").value(true));
-
-        send(delete("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isNoContent());
-        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$[0].archived").value(false));
-        send(post("/api/duels/" + duel + "/archive"), other, true, null).andExpect(status().isNotFound());   // not theirs
+        jdbc.update("update player_duel set archived_at = now() where duel_id = ?", duel);
+        send(get("/api/duels"), admin, true, null).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(duel.toString()));
+        send(post("/api/duels/" + duel + "/archive"), admin, true, null).andExpect(status().isNotFound());   // the endpoint is gone
     }
 
     @Test
