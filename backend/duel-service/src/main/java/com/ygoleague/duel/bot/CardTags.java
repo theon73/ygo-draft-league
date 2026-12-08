@@ -1,0 +1,208 @@
+package com.ygoleague.duel.bot;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * What each pool card's effects do, read from its script by {@code tools/card_tags.py} (YGO-119): the bot's card rules
+ * (docs/bot-card-rules.md) work on these families (a wipe that hits both sides, removal that targets one monster, an
+ * equip worth +1000 ATK) instead of on card names. Loaded once from {@code bot/card-tags.jsonl}; a card that isn't in
+ * it has no tags, and the bot falls back to judging it by the board alone.
+ */
+public final class CardTags {
+
+    /**
+     * One effect of a card.
+     *
+     * @param when    its timing: {@code activate} (a Spell or Trap; {@code activate:summon} on a summon, {@code
+     *                activate:attack} on an attack), {@code ignition}, {@code quick}, {@code flip}, {@code
+     *                trigger:destroyed-by-battle}, {@code equip}, {@code continuous}...
+     * @param actions what it does: destroy, banish, bounce, todeck, tograve, position, control, stat, cannot-attack,
+     *                draw, search, damage, recover, specialsummon, negate, discard...
+     * @param side    whose cards: opp, own, both, event (the cards the event is about: the summoned monster, the
+     *                attacker)
+     * @param zone    monster, spelltrap, field, hand, grave, deck, self
+     * @param scope   all, target (the player picks, {@code count} of them), choose (picks without targeting), pick (the
+     *                card decides: {@code pick}), event, attacker, self
+     * @param pick    how a {@code pick} effect chooses: lowest-atk, highest-atk, highest-def, lowest-def, random
+     * @param filter  what a card must be: faceup, facedown, attack, defense, spelltrap, monster, specialsummoned,
+     *                equipped, token, race:MACHINE, attribute:DARK, level<=4, atk>=1500...
+     * @param cost    lp:800, lp:half, discard:1, tribute:1, banish, counters...
+     * @param atk     its ATK change, if it's a fixed number (equips, tricks)
+     * @param def     its DEF change, if fixed
+     */
+    public record Effect(String when, List<String> actions, String side, String zone, String scope, Integer count,
+                         String pick, List<String> filter, List<String> cost, Integer atk, Integer def,
+                         boolean untilEndOfTurn, boolean oncePerTurn, boolean conditional, List<Amount> amounts,
+                         boolean doubtful) {
+
+        public boolean does(String action) {
+            return actions.contains(action);
+        }
+
+        public boolean removes() {
+            return actions.stream().anyMatch(REMOVAL::contains);
+        }
+
+        public boolean hasFilter(String f) {
+            return filter.contains(f);
+        }
+
+        /** The LP it costs: a fixed amount, half the LP (-1), or none (0). */
+        public int lpCost() {
+            for (String c : cost) {
+                if (c.equals("lp:half")) return -1;
+                if (c.startsWith("lp:")) {
+                    try {
+                        return Integer.parseInt(c.substring(3));
+                    } catch (NumberFormatException e) {
+                        return 0;
+                    }
+                }
+            }
+            return 0;
+        }
+
+        /** Cards it discards from the hand as a cost. */
+        public int discards() {
+            int n = 0;
+            for (String c : cost) if (c.startsWith("discard:")) n += parse(c.substring(8), 1);
+            return n;
+        }
+
+        /** Monsters it Tributes as a cost. */
+        public int tributes() {
+            int n = 0;
+            for (String c : cost) if (c.startsWith("tribute:")) n += parse(c.substring(8), 1);
+            return n;
+        }
+    }
+
+    /** A fixed amount an effect deals, gains or draws: {@code kind} damage, recover or draw, {@code to} opp or own. */
+    public record Amount(String kind, Integer value, String to) {}
+
+    /** A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, and its effects. */
+    public record Card(int code, String name, String kind, String equip, List<Effect> effects) {}
+
+    static final Set<String> REMOVAL = Set.of("destroy", "banish", "bounce", "todeck", "tograve");
+
+    private static final String RESOURCE = "/bot/card-tags.jsonl";
+    private static volatile CardTags shared;
+
+    private final Map<Integer, Card> cards;
+    private final int nextTurnBaseline;
+
+    CardTags(Map<Integer, Card> cards, int nextTurnBaseline) {
+        this.cards = Map.copyOf(cards);
+        this.nextTurnBaseline = nextTurnBaseline;
+    }
+
+    /** The tags shipped with the service, loaded once. */
+    public static CardTags shipped() {
+        CardTags t = shared;
+        if (t == null) {
+            synchronized (CardTags.class) {
+                if (shared == null) shared = load();
+                t = shared;
+            }
+        }
+        return t;
+    }
+
+    /** No tags at all: the bot judges every card by the board alone. */
+    public static CardTags none() {
+        return new CardTags(Map.of(), 1900);
+    }
+
+    public Optional<Card> card(int code) {
+        return Optional.ofNullable(cards.get(code));
+    }
+
+    /** A card's effects, or none. */
+    public List<Effect> effects(int code) {
+        Card c = cards.get(code);
+        return c == null ? List.of() : c.effects();
+    }
+
+    /**
+     * The ATK that beats 95% of the pool's Level 1-4 monsters: what the opponent can likely summon next turn without a
+     * Tribute (rule 5). 1900 for the March 2008 pool.
+     */
+    public int nextTurnBaseline() {
+        return nextTurnBaseline;
+    }
+
+    private static CardTags load() {
+        try (InputStream in = CardTags.class.getResourceAsStream(RESOURCE)) {
+            if (in == null) return none();
+            return parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static CardTags parse(String jsonl) {
+        JsonMapper json = JsonMapper.builder().build();
+        Map<Integer, Card> cards = new HashMap<>();
+        int baseline = 1900;
+        for (String line : jsonl.split("\n")) {
+            if (line.isBlank()) continue;
+            JsonNode n = json.readTree(line);
+            if (n.has("meta")) {
+                baseline = n.get("meta").path("nextTurnBaseline").asInt(baseline);
+                continue;
+            }
+            List<Effect> effects = new ArrayList<>();
+            for (JsonNode e : n.path("effects")) effects.add(effect(e));
+            int code = n.get("code").asInt();
+            cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
+                    n.path("equip").asString(null), List.copyOf(effects)));
+        }
+        return new CardTags(cards, baseline);
+    }
+
+    private static Effect effect(JsonNode e) {
+        JsonNode stat = e.path("stat");
+        List<Amount> amounts = new ArrayList<>();
+        for (JsonNode a : e.path("amounts")) {
+            for (String kind : List.of("damage", "recover", "draw")) {
+                if (a.has(kind)) {
+                    JsonNode v = a.get(kind);
+                    amounts.add(new Amount(kind, v.isInt() ? v.asInt() : null, a.path("to").asString("?")));
+                }
+            }
+        }
+        return new Effect(e.path("when").asString(""), strings(e.path("actions")), e.path("side").asString(null),
+                e.path("zone").asString(null), e.path("scope").asString(null),
+                e.has("count") && e.get("count").isInt() ? e.get("count").asInt() : null, e.path("pick").asString(null),
+                strings(e.path("filter")), strings(e.path("cost")),
+                stat.has("atk") ? stat.get("atk").asInt() : null, stat.has("def") ? stat.get("def").asInt() : null,
+                e.path("untilEndOfTurn").asBoolean(false), e.path("oncePerTurn").asBoolean(false),
+                e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"));
+    }
+
+    private static List<String> strings(JsonNode array) {
+        List<String> out = new ArrayList<>();
+        for (JsonNode s : array) out.add(s.asString());
+        return List.copyOf(out);
+    }
+
+    private static int parse(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+}

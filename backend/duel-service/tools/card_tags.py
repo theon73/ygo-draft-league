@@ -1,0 +1,618 @@
+#!/usr/bin/env python3
+"""Generate the bot's card tags (YGO-119) from the vendored EDOPro card scripts.
+
+The duel bot's card rules (docs/bot-card-rules.md) work on families of cards: a wipe that hits both sides, removal
+that targets one monster, an equip that adds 1000 ATK, a monster that destroys its attacker when destroyed in battle.
+This reads each pool card's Lua script and records what each of its effects does, in a form the bot can reason with:
+
+    {"code": 53129443, "name": "Dark Hole", "effects": [
+        {"action": "destroy", "side": "both", "zone": "monster", "scope": "all", "when": "spell", ...}]}
+
+Scripts are regular (one Effect.CreateEffect block per effect, targets and groups chosen with
+Duel.SelectTarget / Duel.GetMatchingGroup(filter, tp, my locations, opponent's locations, ...)), so a pattern reader
+gets most of them; whatever it can't follow is marked "review" with the reason, for a person to check. Hand-made
+corrections live in pools/tag-overrides.jsonl and replace a card's generated effects; they survive regeneration.
+
+Run from backend/duel-service:
+    python3 tools/card_tags.py            # writes src/main/resources/bot/card-tags.jsonl and pools/tags-review.md
+"""
+import argparse
+import json
+import math
+import pathlib
+import re
+import sqlite3
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "vendor" / "CardScripts"
+POOLS = ROOT / "pools"
+OUT = ROOT / "src" / "main" / "resources" / "bot" / "card-tags.jsonl"
+REVIEW = POOLS / "tags-review.md"
+OVERRIDES = POOLS / "tag-overrides.jsonl"
+
+# ---- Lua reading
+
+def strip_comments(src):
+    src = re.sub(r"--\[\[.*?\]\]", "", src, flags=re.S)
+    return re.sub(r"--[^\n]*", "", src)
+
+
+BLOCK_OPEN = re.compile(r"\b(function|if|do|repeat)\b")
+BLOCK_CLOSE = re.compile(r"\b(end|until)\b")
+
+
+def functions(src):
+    """Every `function s.name(...) ... end` (and local function name), by name: its body text."""
+    out = {}
+    for m in re.finditer(r"function\s+(?:s\.|[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*\(", src):
+        name, i, depth = m.group(1), m.end(), 1
+        # Walk tokens, counting blocks; `for/while ... do` open one block (counted at `do`).
+        for t in re.finditer(r"\b(function|if|do|repeat|end|until)\b|\"(?:\\.|[^\"])*\"|'(?:\\.|[^'])*'", src[i:]):
+            w = t.group(1)
+            if not w:
+                continue
+            if w in ("function", "if", "do", "repeat"):
+                depth += 1
+            else:
+                depth -= 1
+                if depth == 0:
+                    out.setdefault(name, src[i:i + t.start()])
+                    break
+    return out
+
+
+def args(call_text):
+    """Top-level comma-separated arguments of the first parenthesised list in `call_text`."""
+    start = call_text.find("(")
+    if start < 0:
+        return []
+    depth, cur, out = 0, "", []
+    for ch in call_text[start:]:
+        if ch in "([{":
+            depth += 1
+            if depth == 1:
+                continue
+        elif ch in ")]}":
+            depth -= 1
+            if depth == 0:
+                out.append(cur.strip())
+                return out
+        if ch == "," and depth == 1:
+            out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    return out
+
+
+def calls(body, name):
+    """Every call `name(...)` in `body`, as its argument lists."""
+    out = []
+    for m in re.finditer(re.escape(name) + r"\s*\(", body):
+        out.append(args(body[m.start():]))
+    return out
+
+# ---- effects
+
+class Effect:
+    def __init__(self):
+        self.props = {}
+
+    def get(self, key):
+        return self.props.get(key)
+
+
+def effect_blocks(src):
+    """The effects a script registers: Effect.CreateEffect(...) variables with their Set* calls, and :Clone() copies."""
+    effects, order = {}, []
+    for line in src.splitlines():
+        line = line.strip()
+        m = re.match(r"(?:local\s+)?(\w+)\s*=\s*Effect\.CreateEffect\(", line)
+        if m:
+            effects[m.group(1)] = Effect()
+            continue
+        m = re.match(r"(?:local\s+)?(\w+)\s*=\s*(\w+):Clone\(\)", line)
+        if m and m.group(2) in effects:
+            e = Effect()
+            e.props = dict(effects[m.group(2)].props)
+            effects[m.group(1)] = e
+            continue
+        m = re.match(r"(\w+):Set(\w+)\((.*)\)\s*$", line)
+        if m and m.group(1) in effects:
+            effects[m.group(1)].props[m.group(2)] = m.group(3).strip()
+            continue
+        m = re.search(r"RegisterEffect\((\w+)", line)
+        if m and m.group(1) in effects:
+            order.append(effects[m.group(1)])
+    return order
+
+
+LOC = {"LOCATION_MZONE": "monster", "LOCATION_SZONE": "spelltrap", "LOCATION_ONFIELD": "field",
+       "LOCATION_HAND": "hand", "LOCATION_GRAVE": "grave", "LOCATION_DECK": "deck", "LOCATION_REMOVED": "banished",
+       "LOCATION_EXTRA": "extra", "LOCATION_FZONE": "fieldzone", "LOCATION_PZONE": "pzone"}
+
+
+def zones(expr):
+    expr = expr.replace(" ", "")
+    if expr in ("0", "nil", ""):
+        return set()
+    found = {v for k, v in LOC.items() if k in expr}
+    if not found:
+        found = {"?" + expr}
+    return found
+
+
+def side_and_zone(mine, theirs):
+    a, b = zones(mine), zones(theirs)
+    side = "both" if a and b else "opp" if b else "own" if a else "?"
+    z = a | b
+    zone = "field" if "field" in z or {"monster", "spelltrap"} <= z else next(iter(sorted(z))) if len(z) == 1 else "+".join(sorted(z))
+    return side, zone
+
+
+ACTIONS = [  # (Duel function, action name)
+    ("Duel.Destroy", "destroy"), ("Duel.Remove", "banish"), ("Duel.SendtoHand", "tohand"),
+    ("Duel.SendtoDeck", "todeck"), ("Duel.SendtoGrave", "tograve"), ("Duel.ChangePosition", "position"),
+    ("Duel.GetControl", "control"), ("Duel.Draw", "draw"), ("Duel.Damage", "damage"), ("Duel.Recover", "recover"),
+    ("Duel.SpecialSummon", "specialsummon"), ("Duel.NegateActivation", "negate"), ("Duel.NegateSummon", "negate"),
+    ("Duel.NegateEffect", "negate"), ("Duel.Equip", "equip"), ("Duel.DiscardHand", "discard"),
+    ("Duel.SendtoExtraP", "toextra"), ("Duel.SwapControl", "control"),
+]
+
+FILTERS = [  # (pattern in a filter body, tag)
+    (r"IsFaceup\(\)", "faceup"), (r"IsFacedown\(\)", "facedown"), (r"IsDefensePos\(\)", "defense"),
+    (r"IsAttackPos\(\)", "attack"), (r"IsPosition\(POS_FACEDOWN_DEFENSE\)", "facedown-defense"),
+    (r"IsSpellTrap\(\)", "spelltrap"), (r"IsMonster\(\)", "monster"), (r"IsSpell\(\)", "spell"), (r"IsTrap\(\)", "trap"),
+    (r"IsSummonType\(SUMMON_TYPE_SPECIAL\)|IsSpecialSummoned\(\)", "specialsummoned"), (r"IsType\(TYPE_TOKEN\)", "token"),
+    (r"GetEquipCount\(\)\s*>\s*0|GetEquipGroup", "equipped"), (r"IsType\(TYPE_EQUIP\)", "equipspell"),
+    (r"IsType\(TYPE_CONTINUOUS\)", "continuous"), (r"IsType\(TYPE_FIELD\)", "fieldspell"),
+]
+VALUE_FILTERS = [  # (method, tag prefix): IsRace(RACE_MACHINE) -> race:MACHINE, IsLevelBelow(4) -> level<=4
+    ("IsRace", "race:"), ("IsAttribute", "attribute:"), ("IsLevelBelow", "level<="), ("IsLevelAbove", "level>="),
+    ("IsAttackBelow", "atk<="), ("IsAttackAbove", "atk>="), ("IsDefenseBelow", "def<="), ("IsDefenseAbove", "def>="),
+    ("IsCode", "code:"), ("IsSetCard", "set:"),
+]
+
+
+# Checks that a card *can* be affected, which every target must pass anyway: they restrict nothing.
+NEUTRAL = re.compile(r"Is(?:AbleTo\w+|Destructable|CanBe\w+|Releasable\w*|Controler(?:CanBeChanged)?|CanTurnSet|CanChangePosition|"
+                     r"RelateTo\w+|Location|OnField|HasLevel|Status|Previous\w*|Reason)\(|GetSequence\(|IsSSetable\(")
+
+
+def filter_tags(fn_name, fns, seen=None):
+    """What a filter function (or Card.IsX / aux.TRUE / aux.FaceupFilter(...)) requires of a card."""
+    seen = seen or set()
+    fn_name = fn_name.strip()
+    m = re.match(r"aux\.NecroValleyFilter\((.*)\)$", fn_name)
+    if m:
+        fn_name = m.group(1).strip()
+    if fn_name in ("aux.TRUE", "nil", ""):
+        return [], True
+    m = re.match(r"Card\.(\w+)$", fn_name)
+    if m:
+        body = m.group(1) + "()"
+    else:
+        m = re.match(r"aux\.FaceupFilter\((.*)\)$", fn_name)
+        if m:
+            inner = args("(" + m.group(1) + ")")
+            tags, ok = (["faceup"], True)
+            if inner:
+                t, ok2 = value_filter(inner[0].replace("Card.", ""), inner[1:])
+                tags += t
+                ok = ok and ok2
+            return tags, ok
+        name = fn_name.replace("s.", "")
+        if name not in fns or name in seen:
+            return ["?" + fn_name], False
+        seen.add(name)
+        body = fns[name]
+    tags = [t for p, t in FILTERS if re.search(p, body)]
+    for method, prefix in VALUE_FILTERS:
+        for a in calls(body, ":" + method) + calls(body, "Card." + method):
+            if a:
+                v = a[-1] if method in ("IsCode", "IsSetCard") else a[0]
+                tags.append(prefix + clean_const(v))
+    # Calls to other s.filters inside: follow them.
+    for inner in re.findall(r"s\.(\w+filter\w*)\(", body):
+        t, _ = filter_tags("s." + inner, fns, seen)
+        tags += t
+    known = len(tags) > 0 or re.fullmatch(r"\s*return\s+true\s*", body or "") is not None or (
+        bool(NEUTRAL.search(body or "")) and not re.search(r"\b(?:Is|Get)(?!AbleTo|Destructable|CanBe|Releasable|Controler|"
+        r"CanTurnSet|CanChangePosition|RelateTo|Location|OnField|HasLevel|Status|Previous|Reason|Sequence|SSetable)\w+\(", body or ""))
+    return sorted(set(tags)), known
+
+
+def value_filter(method, rest):
+    for m, prefix in VALUE_FILTERS:
+        if method == m and rest:
+            return [prefix + clean_const(rest[0])], True
+    for p, t in FILTERS:
+        if re.search(p, method + "()"):
+            return [t], True
+    return ["?" + method], False
+
+
+def clean_const(v):
+    return re.sub(r"^(RACE|ATTRIBUTE|TYPE)_", "", v.strip())
+
+
+def first_number(expr):
+    m = re.fullmatch(r"\s*(\d+)\s*", expr or "")
+    return int(m.group(1)) if m else None
+
+# ---- reading one effect
+
+WHEN_CODES = {
+    "EVENT_FREE_CHAIN": "free", "EVENT_SUMMON_SUCCESS": "summon", "EVENT_FLIP_SUMMON_SUCCESS": "flipsummon",
+    "EVENT_SPSUMMON_SUCCESS": "spsummon", "EVENT_ATTACK_ANNOUNCE": "attack", "EVENT_BE_BATTLE_TARGET": "battletarget",
+    "EVENT_BATTLE_DESTROYED": "destroyed-by-battle", "EVENT_BATTLED": "battled", "EVENT_BATTLE_DESTROYING": "destroys-by-battle",
+    "EVENT_DESTROYED": "destroyed", "EVENT_TO_GRAVE": "to-grave", "EVENT_FLIP": "flip", "EVENT_CHAINING": "chaining",
+    "EVENT_SUMMON": "summoning", "EVENT_SPSUMMON": "spsummoning", "EVENT_FLIP_SUMMON": "flipsummoning",
+    "EVENT_PHASE+PHASE_STANDBY": "standby", "EVENT_PHASE+PHASE_END": "end", "EVENT_DAMAGE_STEP_END": "damage-step-end",
+    "EVENT_BATTLE_DAMAGE": "battle-damage", "EVENT_PRE_DAMAGE_CALCULATE": "damage-calc", "EVENT_LEAVE_FIELD": "leaves-field",
+}
+
+
+def when_of(e):
+    t = e.get("Type") or ""
+    code = (e.get("Code") or "").replace(" ", "")
+    ev = WHEN_CODES.get(code, code.lower().replace("event_", "") if code else "")
+    if "EFFECT_TYPE_ACTIVATE" in t:
+        return "activate" + (":" + ev if ev and ev != "free" else "")
+    if "EFFECT_TYPE_FLIP" in t:
+        return "flip"
+    if "EFFECT_TYPE_IGNITION" in t:
+        return "ignition"
+    if "EFFECT_TYPE_QUICK" in t:
+        return "quick" + (":" + ev if ev and ev != "free" else "")
+    if "EFFECT_TYPE_TRIGGER" in t:
+        return "trigger:" + (ev or "?")
+    if "EFFECT_TYPE_EQUIP" in t:
+        return "equip"
+    if "EFFECT_TYPE_FIELD" in t or "EFFECT_TYPE_SINGLE" in t:
+        return "continuous"
+    return "?" + t
+
+
+def costs_of(e, fns):
+    name = (e.get("Cost") or "").replace("s.", "")
+    out, ok = [], True
+    if not name:
+        return out, ok
+    m = re.match(r"Cost\.(\w+)(?:\((.*)\))?$", name)
+    if m:
+        kind, arg = m.group(1), (m.group(2) or "").strip()
+        known = {"SelfTribute": "tribute-self", "SelfToGrave": "send-self", "SelfDiscardToGrave": "discard-self",
+                 "SelfDiscard": "discard-self", "SelfBanish": "banish-self", "SelfToDeck": "self-to-deck",
+                 "SelfToHand": "self-to-hand", "SelfRelease": "tribute-self"}
+        if kind == "PayLP":
+            n = first_number(arg)
+            return [f"lp:{n}" if n is not None else "lp:?"], n is not None
+        if kind in known:
+            return [known[kind]], True
+        return ["?Cost." + kind], False
+    if name.startswith("aux."):
+        if "bfgcost" in name:
+            return ["banish-self-from-grave"], True
+        if "selfreleasecost" in name or "SelfReleaseCost" in name:
+            return ["tribute-self"], True
+        if "dxmcostgen" in name or "PayLPCost" in name:
+            pass
+        return ["?" + name], False
+    body = fns.get(name)
+    if body is None:
+        return ["?" + name], False
+    for a in calls(body, "Duel.PayLPCost"):
+        amount = a[1] if len(a) > 1 else ""
+        if "GetLP" in amount and "/2" in amount.replace(" ", ""):
+            out.append("lp:half")
+        elif first_number(amount) is not None:
+            out.append(f"lp:{first_number(amount)}")
+        else:
+            out.append("lp:?")
+            ok = False
+    for a in calls(body, "Duel.DiscardHand"):
+        n = first_number(a[2]) if len(a) > 2 else None
+        out.append(f"discard:{n or '?'}")
+    if re.search(r"Duel\.Release\(|SelectReleaseGroup|CheckReleaseGroup", body):
+        n = None
+        for a in calls(body, "Duel.SelectReleaseGroupCost") + calls(body, "Duel.SelectReleaseGroup"):
+            n = first_number(a[2]) if len(a) > 2 else None
+        out.append(f"tribute:{n or '?'}")
+    if re.search(r"Duel\.Remove\(", body):
+        out.append("banish")
+    if re.search(r"Duel\.SendtoGrave\(e:GetHandler\(\)|SendtoGrave\(c,", body):
+        out.append("send-self")
+    if re.search(r"Duel\.SendtoGrave\(", body) and "send-self" not in out and "discard" not in " ".join(out):
+        out.append("send-to-grave")
+    if re.search(r"RemoveCounter\(", body):
+        out.append("counters")
+    if re.search(r"DiscardDeck\(", body):
+        out.append("mill")
+    if not out:
+        ok = False
+        out.append("?other")
+    return out, ok
+
+
+def target_info(e, fns):
+    """Who and what an effect acts on, from its target and operation functions."""
+    bodies = ""
+    for key in ("Target", "Operation"):
+        name = (e.get(key) or "").replace("s.", "")
+        if name in fns:
+            bodies += "\n" + fns[name]
+    info = {"bodies": bodies}
+    sel = calls(bodies, "Duel.SelectTarget")
+    grp = calls(bodies, "Duel.GetMatchingGroup") + calls(bodies, "Duel.GetFieldGroup")
+    choose = calls(bodies, "Duel.SelectMatchingCard")
+    if sel:
+        a = sel[0]
+        if len(a) >= 6:
+            info["side"], info["zone"] = side_and_zone(a[3], a[4])
+            info["scope"] = "target"
+            info["count"] = first_number(a[6]) if len(a) > 6 else None
+            info["filter"], info["filterKnown"] = filter_tags(a[1], fns)
+    elif grp:
+        a = grp[0]
+        if a and a[0].startswith("tp") or len(a) in (3, 4) and not grp[0][0].startswith(("aux", "s.", "Card", "function")):
+            # GetFieldGroup(tp, mine, theirs)
+            info["side"], info["zone"] = side_and_zone(a[1], a[2]) if len(a) >= 3 else ("?", "?")
+            info["filter"], info["filterKnown"] = [], True
+        elif len(a) >= 4:
+            info["side"], info["zone"] = side_and_zone(a[2], a[3])
+            info["filter"], info["filterKnown"] = filter_tags(a[0], fns)
+        info["scope"] = "all"
+        if re.search(r"GetMinGroup\(Card\.GetAttack\)", bodies):
+            info["scope"], info["pick"] = "pick", "lowest-atk"
+        elif re.search(r"GetMaxGroup\(Card\.GetAttack\)", bodies):
+            info["scope"], info["pick"] = "pick", "highest-atk"
+        elif re.search(r"GetMaxGroup\(Card\.GetDefense\)", bodies):
+            info["scope"], info["pick"] = "pick", "highest-def"
+        elif re.search(r"GetMinGroup\(Card\.GetDefense\)", bodies):
+            info["scope"], info["pick"] = "pick", "lowest-def"
+        elif re.search(r"RandomSelect\(", bodies):
+            info["scope"], info["pick"] = "pick", "random"
+        elif re.search(r":Select\(tp,", bodies):
+            info["scope"] = "choose"
+    elif choose:
+        a = choose[0]
+        if len(a) >= 5:
+            info["side"], info["zone"] = side_and_zone(a[3], a[4])
+            info["scope"] = "choose"
+            info["count"] = first_number(a[6]) if len(a) > 6 else None
+            info["filter"], info["filterKnown"] = filter_tags(a[1], fns)
+    elif re.search(r"\beg\b", bodies) and re.search(r"Duel\.(Destroy|Remove|SendtoHand|SendtoDeck|NegateSummon|ChangePosition)\(\s*(eg|g|tc|sg)\b", bodies):
+        info["side"], info["zone"], info["scope"] = "event", "monster", "event"
+        for a in calls(bodies, "eg:Filter") + calls(bodies, "eg:IsExists"):
+            if a:
+                info["filter"], info["filterKnown"] = filter_tags(a[0], fns)
+                break
+    elif re.search(r"Duel\.GetAttacker\(\)", bodies):
+        info["side"], info["zone"], info["scope"] = "opp", "monster", "attacker"
+    elif re.search(r"e:GetHandler\(\)|GetHandler\(\)", bodies) and not re.search(r"Duel\.(Select|GetMatching|GetField)", bodies):
+        info["side"], info["zone"], info["scope"] = "own", "self", "self"
+    return info
+
+
+def read_effect(e, fns, card_kind):
+    t = target_info(e, fns)
+    bodies = t.pop("bodies")
+    out = {"when": when_of(e)}
+    review = []
+    actions = []
+    for fn, action in ACTIONS:
+        if fn + "(" in bodies:
+            actions.append(action)
+    cat = e.get("Category") or ""
+    if not actions:
+        # Stat changes and restrictions are registered effects, not Duel calls.
+        code = e.get("Code") or ""
+        if re.search(r"EFFECT_UPDATE_ATTACK|EFFECT_SET_ATTACK|EFFECT_UPDATE_DEFENSE|EFFECT_SET_DEFENSE", code + bodies):
+            actions.append("stat")
+        if re.search(r"EFFECT_CANNOT_ATTACK", code + bodies):
+            actions.append("cannot-attack")
+        if re.search(r"EFFECT_INDESTRUCTABLE_BATTLE", code + bodies):
+            actions.append("battle-protect")
+        if re.search(r"EFFECT_INDESTRUCTABLE_EFFECT", code + bodies):
+            actions.append("effect-protect")
+        if re.search(r"EFFECT_PIERCE", code + bodies):
+            actions.append("pierce")
+        if re.search(r"EFFECT_DIRECT_ATTACK", code + bodies):
+            actions.append("direct-attack")
+        if re.search(r"EFFECT_DISABLE\b|EFFECT_DISABLE_EFFECT", code + bodies):
+            actions.append("negate-effects")
+    if not actions:
+        return None
+    out["actions"] = actions
+    if "tohand" in actions:
+        # Searching (from the deck or graveyard) or bouncing (from the field)?
+        if t.get("zone") in ("deck", "grave", "deck+grave") or "CATEGORY_SEARCH" in cat:
+            out["actions"] = ["search" if a == "tohand" else a for a in actions]
+        elif t.get("zone") in ("monster", "spelltrap", "field"):
+            out["actions"] = ["bounce" if a == "tohand" else a for a in actions]
+    for k in ("side", "zone", "scope", "count", "pick", "filter"):
+        if t.get(k) not in (None, [], ""):
+            out[k] = t[k]
+    if t.get("filterKnown") is False:
+        review.append("filter not understood: " + ",".join(t.get("filter", [])))
+    if "side" not in out and set(out["actions"]) & {"destroy", "banish", "bounce", "todeck", "tograve", "position", "control"}:
+        review.append("no target or group found")
+    elif out.get("side") == "?" or "?" in str(out.get("zone", "")):
+        review.append("locations not understood")
+    # Amounts: damage, recover, draw count, stat change.
+    param = [first_number(a[0]) for a in calls(bodies, "Duel.SetTargetParam") if a]
+    player = [a[0].replace(" ", "") for a in calls(bodies, "Duel.SetTargetPlayer") if a]
+    for fn, key in (("Duel.Damage", "damage"), ("Duel.Recover", "recover"), ("Duel.Draw", "draw")):
+        for a in calls(bodies, fn):
+            if len(a) >= 2:
+                n = first_number(a[1])
+                if n is None and param and param[0] is not None and re.fullmatch(r"\w+", a[1]):
+                    n = param[0]   # Duel.SetTargetParam(800) ... Duel.Damage(p, d, ...)
+                p_expr = a[0].replace(" ", "")
+                if p_expr in ("p",) and player:
+                    p_expr = player[0]
+                who = "opp" if p_expr in ("1-tp", "1-p") else "own" if p_expr in ("tp",) else "both" if p_expr in ("PLAYER_ALL",) else "?"
+                out.setdefault("amounts", []).append({key: n if n is not None else "?", "to": who})
+                if n is None:
+                    review.append(f"{key} amount depends on the duel: {a[1]}")
+    stat = e.get("Value") if e.get("Code") in ("EFFECT_UPDATE_ATTACK", "EFFECT_UPDATE_DEFENSE") else None
+    if stat is not None:
+        n = re.fullmatch(r"\s*(-?\d+)\s*", stat)
+        if n:
+            out.setdefault("stat", {})["atk" if "ATTACK" in e.get("Code") else "def"] = int(n.group(1))
+        elif out["when"] in ("equip",) or out["when"].startswith("activate"):
+            # Equips and tricks are judged before they're played, so their value matters; a monster's own continuous
+            # change already shows in the board's ATK and DEF.
+            out["statVaries"] = stat
+            review.append(f"stat change depends on the duel: {stat}")
+        else:
+            out["statVaries"] = stat
+    for m in re.finditer(r"SetCode\((EFFECT_UPDATE_(?:ATTACK|DEFENSE))\)[\s\S]{0,200}?SetValue\(\s*(-?\d+)\s*\)", bodies):
+        out.setdefault("stat", {})["atk" if "ATTACK" in m.group(1) else "def"] = int(m.group(2))
+    if re.search(r"RESET_PHASE\s*\+\s*PHASE_END|RESETS_STANDARD_PHASE_END", bodies):
+        out["untilEndOfTurn"] = True
+    costs, ok = costs_of(e, fns)
+    if costs:
+        out["cost"] = costs
+    if not ok:
+        review.append("cost not understood: " + ",".join(costs))
+    count_limit = e.get("CountLimit")
+    if count_limit:
+        out["oncePerTurn"] = True
+    if e.get("Condition"):
+        out["conditional"] = True
+    if out["when"].startswith("?"):
+        review.append("timing not understood")
+    if review:
+        out["review"] = sorted(set(review))
+    return out
+
+
+# The rules built in YGO-119 (docs/bot-card-rules.md 1-8 and 20) and the threat model use these; the rest (burn, LP,
+# revival, steals, negation: rules 9-19) are YGO-120's, so their doubtful effects are listed separately.
+NOW = {"destroy", "banish", "bounce", "todeck", "tograve", "position", "stat", "cannot-attack", "battle-protect", "pierce",
+       "direct-attack", "draw", "search", "discard"}
+
+
+def for_now(effect):
+    return bool(set(effect.get("actions", [])) & NOW) or effect.get("when", "").startswith("trigger:destroyed-by-battle") \
+        or effect.get("when", "") == "trigger:battled"
+
+
+def read_card(code, name, kind):
+    path = next(iter(sorted(SCRIPTS.glob(f"*/c{code}.lua"))), None)
+    if path is None:
+        if kind == "normal":
+            return {"code": code, "name": name, "kind": kind, "effects": []}   # vanilla: nothing to read
+        return {"code": code, "name": name, "kind": kind, "effects": [], "review": ["no script"]}
+    src = strip_comments(path.read_text(errors="ignore"))
+    fns = functions(src)
+    card = {"code": code, "name": name, "kind": kind, "effects": []}
+    if "aux.AddEquipProcedure" in src:
+        card["equip"] = equip_target(src)
+    for e in effect_blocks(src):
+        eff = read_effect(e, fns, kind)
+        if eff:
+            card["effects"].append(eff)
+    return card
+
+
+def equip_target(src):
+    m = re.search(r"aux\.AddEquipProcedure\(c(?:,([^,)]*))?(?:,([^,)]*))?", src)
+    who = (m.group(1) or "").strip() if m else ""
+    return {"0": "own", "1": "opp", "nil": "any", "": "any"}.get(who, "any")
+
+# ---- the pools, the output and the review list
+
+def pool_cards():
+    cards = {}
+    for f in sorted(POOLS.glob("*.tsv")):
+        for line in f.read_text().splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 3 and parts[0].isdigit():
+                cards[int(parts[0])] = (parts[2], parts[1])
+    return cards
+
+
+def next_turn_baseline(pool):
+    """The ATK that beats 95% of the pool's Level 1-4 main-deck monsters (docs/bot-card-rules.md, rule 5): what the
+    opponent can likely summon next turn without a Tribute. Rounded up to the next 100."""
+    atks = []
+    wanted = set(pool)
+    for db in sorted((ROOT / "vendor" / "BabelCDB").glob("*.cdb")):
+        con = sqlite3.connect(db)
+        for code, atk, level, typ in con.execute("select id, atk, level, type from datas"):
+            extra = typ & (0x40 | 0x2000 | 0x800000 | 0x4000000)    # Fusion, Synchro, Xyz, Link
+            if code in wanted and typ & 0x1 and not extra and not typ & 0x4000 and 1 <= (level & 0xFF) <= 4 and atk >= 0:
+                atks.append(atk)
+                wanted.discard(code)
+        con.close()
+    if not atks:
+        return 1900
+    atks.sort()
+    p95 = atks[min(len(atks) - 1, math.ceil(0.95 * len(atks)) - 1)]
+    return (p95 // 100 + 1) * 100
+
+
+def overrides():
+    out = {}
+    if OVERRIDES.exists():
+        for line in OVERRIDES.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                o = json.loads(line)
+                out[int(o["code"])] = o
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--card", help="print one card's tags (a passcode or a name) and exit")
+    a = ap.parse_args()
+    pool = pool_cards()
+    if a.card:
+        for code, (name, kind) in pool.items():
+            if a.card in (str(code), name):
+                print(json.dumps(read_card(code, name, kind), indent=1))
+                return
+        sys.exit(f"no pool card {a.card}")
+    fixed = overrides()
+    rows, review = [], []
+    for code, (name, kind) in sorted(pool.items(), key=lambda x: x[1][0]):
+        card = fixed.get(code) or read_card(code, name, kind)
+        card.setdefault("name", name)
+        if code in fixed:
+            card["reviewed"] = True
+        rows.append(card)
+        later_reason = lambda r: r.startswith(("damage amount", "recover amount"))
+        now = sorted({r for e in card.get("effects", []) if for_now(e) for r in e.get("review", []) if not later_reason(r)}
+                     | set(card.get("review", [])))
+        later = sorted({r for e in card.get("effects", []) for r in e.get("review", []) if not for_now(e) or later_reason(r)} - set(now))
+        if (now or later) and code not in fixed:
+            review.append((name, code, kind, now, later))
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    meta = {"meta": {"nextTurnBaseline": next_turn_baseline(pool), "pools": sorted(f.stem for f in POOLS.glob("*.tsv"))}}
+    OUT.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in [meta] + rows))
+    now = [r for r in review if r[3]]
+    later = [r for r in review if not r[3]]
+    lines = ["# Card tags to review", "",
+             f"Generated by `tools/card_tags.py` (YGO-119) from the card scripts. {len(review)} of {len(rows)} pool cards have an",
+             "effect the script reader couldn't fully follow. Correct one by adding its tags to `pools/tag-overrides.jsonl`",
+             "(they replace the generated ones and survive regeneration).", "",
+             f"## For the rules built now (1-8 and 20): {len(now)} cards", "",
+             "Removal, equips and battle tricks, draw and search, and monsters' battle reactions.", "",
+             "| Card | Code | Kind | Why |", "|---|---|---|---|"]
+    lines += [f"| {n} | {c} | {k} | {'; '.join(r)} |" for n, c, k, r, _ in now]
+    lines += ["", f"## For the later rules (9-19): {len(later)} cards", "",
+              "Burn and LP amounts, revival, steals, negation.", "",
+              "| Card | Code | Kind | Why |", "|---|---|---|---|"]
+    lines += [f"| {n} | {c} | {k} | {'; '.join(l)} |" for n, c, k, _, l in later]
+    REVIEW.write_text("\n".join(lines) + "\n")
+    print(f"{len(rows)} cards, {sum(len(r.get('effects', [])) for r in rows)} effects; to review: {len(now)} now, "
+          f"{len(later)} later -> {OUT.relative_to(ROOT)}, {REVIEW.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

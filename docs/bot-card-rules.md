@@ -1,0 +1,587 @@
+# Bot card rules
+
+A running record of the general card rules for the duel bot: how it should use families of cards, not single cards.
+Theo and Claude go through them one at a time (2026-12-07 on); each gets a decision here before any code. The rules
+are Theo's (gameplay); how they're detected and built is recorded alongside.
+
+Context: the generic bot (`backend/duel-service/.../bot/GenericBot.java`, YGO-109) judges cards only by what's on the
+board, and in its Main Phase activates every card it may: so it plays Dark Hole while it's ahead, equips anything
+anywhere, and burns at random moments. The March 2008 pool has about 2,300 card scripts, so the plan is a few dozen
+rules over card families, with the families tagged per card in a generated file that Theo reviews where it's unsure.
+
+Counts are cards in the March 2008 pool whose scripts declare that effect category.
+
+## Status
+
+| # | Rule | Status |
+|---|---|---|
+| 1 | Board wipes that hit both sides (Dark Hole, Torrential Tribute, Heavy Storm) | Decided |
+| 2 | One-sided wipes (Raigeki, Harpie's Feather Duster) | Decided |
+| 3 | Targeted removal (Fissure, Smashing Ground, Snipe Hunter) | Decided |
+| 4 | Spell/Trap removal (Mystical Space Typhoon, Dust Tornado) | Decided |
+| 5 | Equips that raise stats | Decided |
+| 6 | Equips that lower stats (merged with 5: one equip rule) | Decided |
+| 7 | Battle tricks (Rush Recklessly, Reinforcements, Mask of Weakness) | Decided |
+| 8 | Draw and search first | Decided |
+| 9 | Revival (Monster Reborn, Premature Burial, Call of the Haunted) | Decided |
+| 10 | Stealing (Change of Heart, Brain Control, Snatch Steal) | Decided |
+| 11 | Burn | Decided |
+| 12 | LP gain | Decided |
+| 13 | LP costs | Decided |
+| 14 | Attack traps (Mirror Force, Sakuretsu Armor, Negate Attack) | Decided |
+| 15 | Summon responses (Trap Hole, Bottomless Trap Hole, Horn of Heaven) | Decided |
+| 16 | Expensive negation (Solemn Judgment, Seven Tools of the Bandit) | Decided |
+| 17 | Battle-position tricks (Book of Moon) | Decided |
+| 18 | Flip-effect monsters (Man-Eater Bug, Magician of Faith) | Decided |
+| 19 | What to Tribute | Decided |
+| 20 | Turn order | Decided |
+
+**Scenario tests (Theo, 2026-12-07):** every rule gets tests that set up a board (the engine starts duels from a spec
+with cards placed) and check the bot plays it the way Theo would, his examples first (the Demise and Torrential
+Tribute case for rule 1). Numbers like the 1000-per-card unit can be tuned later if play looks wrong; the tests say
+what "right" looks like.
+
+Open questions across rules: how cards are tagged (proposed: a generated passcode → families file, from each script's
+declared categories and targets, doubtful ones reviewed by Theo); build in two tickets (tags plus rules 1–8 and 20,
+then the rest).
+
+## Value (shared by every rule)
+
+Theo asked how value is decided (2026-12-07). **Today** (`GenericBot.value`): a face-up monster is worth its higher
+stat (ATK or DEF); everything else (Spells, Traps, face-down cards, cards in hand) a flat 1000, effectively "one card".
+
+**Proposed** (awaiting Theo):
+1. Base value as today, plus what ongoing cards add: an equip its stat change, a Continuous card its threat.
+2. Threat: what a card would take from the bot next turn if left alone, from its tagged capabilities, valued against
+   the actual board (a wipe effect: the cards it would hit; destroy-one: the best card it would pick; burn: its damage).
+3. Spending a card from hand costs its base value (1000 for a Spell/Trap), which is how "count the wipe card as a
+   cost" works.
+4. LP count one to one with value; a lethal hit counts as losing.
+
+**Decided (Theo, 2026-12-07):** monster value by position (ATK in Attack Position, DEF in Defense Position), and a
+monster card is worth at least one card (1000; tokens only their stats: rule 13); 1000 is "one card" for Spells,
+Traps, hidden cards and cards in hand; LP count one to one with value, and a lethal hit counts as losing. When the
+opponent chooses, the bot assumes their choice is the worst for it (rule 10). Anything that Special Summons is valued
+with the Tribute Summon it enables (rule 9). Random costs count at their expected value, safety limits at the worst
+case (rule 13).
+
+## 1. Board wipes that hit both sides
+
+Mass effects on both players' cards at once. About 80 pool cards match "a group over both players' cards, no target"
+in their scripts (a rough first scan, noisy), in three kinds:
+
+- **Monster wipes:** Dark Hole, Torrential Tribute, Chaos End.
+- **Spell/Trap wipes:** Heavy Storm, Malevolent Catastrophe, Giant Trunade (returns to hand).
+- **Everything:** Chaos Emperor Dragon - Envoy of the End, Sky Scourge Norleras, Final Destiny.
+- **Filtered:** they hit only some cards on both sides: Acid Rain (Machines), Burst Breath (monsters with ATK at most
+  the tributed one's), Special Hurricane (Special Summoned monsters), Eternal Rest (equipped monsters), Needle
+  Ceiling (with 4+ face-up), Warrior Elimination, Venom Swamp, Wild Fire, Weed Out, Token Thanksgiving...
+
+Discussion (2026-12-07):
+
+- **Q1, how "the opponent loses more" is measured:** Theo: card values and counts matter, but a good duelist weighs
+  what the opponent's cards *can do*. His example: the opponent just summoned Demise, King of Armageddon (it can wipe
+  the board); unless there's another way to deal with it, the bot should Torrential Tribute it even with more or
+  stronger monsters of its own, or it loses everything and Demise stays. Ideally without listing powerful cards.
+  Proposed (awaiting Theo): **value by threat.** The tags record each card's capabilities from its script (Demise: can
+  destroy every other card on the field, once per turn, ignition). A card's threat is what it would take from the bot
+  next turn if left alone, valued in context (Demise's threat is the bot's board it would wipe). A wipe compares two
+  futures: fire (both lose what it hits) or hold (the bot keeps its cards now but loses what the opponent's threats take
+  next turn). A cheaper answer that removes the threat in time comes first (Bottomless Trap Hole before Torrential
+  Tribute). Face-down cards count at a flat value with no threat. Limits: one turn ahead, field threats only, no hand
+  prediction or combos. **Theo: yes to the threat model** (and it's the value model for the later rules too).
+  Margin: Theo prefers any positive result over a fixed margin. Proposed in its place: count the wipe card itself as
+  a card the bot spends (the flat 1000 of a non-monster card), so a near-even trade (+100) keeps Dark Hole for a real
+  threat while any true gain fires. **Theo: agreed** (the value model's "a card spent costs one card" settles it).
+- **Cheaper answer first:** **agreed.** When two cards could deal with the same threat in time, the bot uses the one
+  that costs it less (Bottomless Trap Hole before Torrential Tribute against a just-summoned Demise), including when one
+  is a monster's effect and the other a trap.
+- **Q2, desperation:** agreed: fire when the bot would otherwise lose (lethal next turn it can't stop in battle).
+- **Q3, wipe before summoning:** agreed: hold its own summon until after its wipe (see rule 20).
+- **Q4, wipe Traps** (Torrential Tribute on a summon, Malevolent Catastrophe on an attack): the same test at the moment
+  they can go off, counting the card being summoned; follows Q1.
+- **Q5, filtered wipes:** agreed: the tags record each filter (Machines, Special Summoned, equipped...) so the test
+  counts only the cards a wipe really hits.
+
+**Decision (2026-12-07):** a wipe that hits both sides is used when, by the value model (threats included), the
+opponent loses more than the bot does plus the wipe card itself; or when the bot would otherwise lose (lethal next turn
+it can't stop in battle). The bot holds its own summon until after its wipe. Wipe Traps take the same test when they
+can go off, counting the card being summoned. Filters come from the tags. A cheaper answer to the same threat comes
+first. Tests: Demise just summoned, the bot with more and stronger monsters and Torrential Tribute set: it activates;
+the same without a threat on the opponent's side and a near-even board: it holds.
+
+## 2. One-sided wipes
+
+Mass effects on the opponent's cards only, so the bot loses nothing on the board. From a scan of the pool (cards that
+act on a group of the opponent's cards with no target), the ones in this family:
+
+- **Monsters:** Raigeki; Lightning Vortex (discard 1: the opponent's face-up monsters); Dark Magic Attack, Burst Stream
+  of Destruction, Ojama Delta Hurricane!! (each needs specific monsters); Gilford the Lightning, Darklord Zerato
+  (monsters that do it when summoned or by effect).
+- **Spells/Traps:** Harpie's Feather Duster; Des Croaking (needs three copies of a card).
+- **Everything on their field:** Mega Ton Magical Cannon (10 Spell Counters), Elemental Burst (tribute 4 monsters),
+  Huge Revolution (needs specific monsters).
+- **Flip-up and lock:** Swords of Revealing Light (also stops attacks for three turns), Dark-Piercing Light. These
+  aren't removal; proposed to leave them to rule 17 (battle-position tricks).
+- Not here: Fissure and Smashing Ground destroy one monster the card picks (rule 3); Mirror Force and its kind answer
+  an attack (rule 14).
+
+Discussion (2026-12-07):
+
+- **Q1, when to fire:** value model, agreed: fire when the opponent's losses beat the cost (the card, plus extra costs:
+  Lightning Vortex's discard, Elemental Burst's four Tributes, Burst Stream stopping the bot's other attacks).
+- **Q2, battle first:** agreed, and Theo adds: if summoning a monster from hand lets the bot win the battles instead,
+  try that first. Theo's caution: some monsters punish being attacked (Newdoria, D.D. Warrior Lady), so "attack instead
+  of wipe" must weigh their effects; a face-down one (Old Vindictive Magician) gives no information. Proposed: the tags
+  record battle reactions (destroyed by battle: destroy a monster; after battle: banish both; floaters like Sangan and
+  Mystic Tomato; reflected damage), and the attack line's value subtracts what they'd cost the bot. Open: face-down
+  monsters: **no penalty** (Theo): the bot sees what a player sees, and sometimes walks into a flip effect like one.
+- **Q3, holding for a bigger payoff:** no: fire once it's positive (hard to tune otherwise).
+- **Q4, timing:** agreed: Spells in Main Phase 1 before attacks; Trap versions at the start of the opponent's Battle
+  Phase.
+- **Q5, monster versions** (Gilford the Lightning): **left to the summon rules** (Theo).
+
+**Decision (2026-12-07):** a one-sided wipe is used in Main Phase 1, before attacks, when what the opponent loses
+(value model, threats included) beats its cost: the card plus any extra cost (a discard, Tributes, the bot's other
+monsters not attacking). Battle comes first: if the bot's monsters, or one it can summon from hand, win the battles
+instead (after the defenders' battle reactions, from the tags), it does that; but a wipe that opens lethal direct
+damage fires. Face-down monsters count at the flat value with no penalty. No holding for a bigger payoff. Trap
+versions fire at the start of the opponent's Battle Phase. Monsters that wipe when summoned are the summon rules'.
+Tests: Raigeki against one 500-ATK monster holds, against an 1800 one fires; against a Newdoria the bot's monster
+could beat, it wipes instead of attacking; with a summonable monster that wins every battle, it summons and attacks.
+
+## 3. Targeted removal
+
+One of the opponent's monsters removed. In the pool: about 30 Spells and Traps that target (Acid Trap Hole,
+Compulsory Evacuation Device, Back to Square One, Dragon's Gunfire, Edge Hammer, Flint Missile...); cards that pick one
+themselves (Fissure: lowest ATK; Smashing Ground: highest DEF); about 105 monsters whose effect removes a card
+(Breaker the Magical Warrior, Armed Dragon LV5, Blast Juggler...). Spell/Trap removal is rule 4.
+
+**Decision (2026-12-07, Theo):**
+
+- **Target:** the opponent's best by the value model. Destroy and banish count alike; a bounce to hand is worth the
+  monster's board value less the card they keep (a Fusion bounced to the Extra Deck: all of it).
+- **When:** the rule 2 test (gain beats the card plus extra costs), battle first. Cards that pick their own target are
+  judged on the card they'd really hit: Fissure takes the opponent's lowest-ATK monster, and the turn player can't
+  choose (the tags say how each card picks).
+- **Trap timing:** when the opponent attacks (remove the attacker if the attack would cost the bot), or before a
+  powerful effect can be used: Theo's example, send Demise back to the hand before it wipes the board. Rules note
+  (Claude): removing a card in response to its effect doesn't stop the effect, so the window is the last moment
+  before the effect can be used; for an ignition effect like Demise's, that's the response to its summon (rule 15,
+  with this rule's value test). The tags say which effects are ignition and which are triggers.
+- **Acid Trap Hole** (Theo): activate on an opponent's face-down Defense monster whenever possible, unless the bot
+  knows its DEF exceeds the threshold (it saw the card face-up before it was turned face-down). This needs the bot to
+  **remember cards it has seen**, as a player would: the engine shows a card's identity when it turns face-down from
+  face-up (Sight), and the bot keeps it.
+- **Monster effects that remove** (Breaker, Armed Dragon LV5): the same test, the effect's cost counted (a discard,
+  a counter, the 300 ATK Breaker loses).
+
+Tests: Fissure judged on the opponent's lowest-ATK monster, not their best; Compulsory Evacuation Device on a
+just-summoned Demise; Acid Trap Hole on an unknown face-down monster, but not on one the bot saw with 2500 DEF.
+
+## 4. Spell/Trap removal
+
+Theo (2026-12-07): removal like Mystical Space Typhoon has a more nuanced priority. If there's no face-up card that
+is a pain, it can target an unknown face-down card; otherwise it should hit first the cards that stall the game,
+restrict the bot, or threaten damage: Burden of the Mighty, Wall of Revealing Light, Skill Drain, Swords of Revealing
+Light, Ekibyo Drakmord, Wave-Motion Cannon.
+
+In value-model terms (proposed): a face-up card's threat is what it costs the bot each turn (stall: the attack damage
+it stops; restrict: the ATK or effects it takes away; damage: the burn it builds toward), so these outscore a
+face-down card's flat 1000, giving Theo's order without a card list. Open:
+
+**Decision (2026-12-07, Theo):**
+
+- **Targets:** face-up cards by threat first (what they cost the bot each turn: stall, restriction, damage), which
+  puts Theo's examples (Swords of Revealing Light, Skill Drain, Burden of the Mighty, Ekibyo Drakmord, Wave-Motion
+  Cannon...) ahead of anything face-down.
+- **Face-down targets:** a face-down Spell/Trap is worth 500 more when the bot is about to attack (it may be Mirror
+  Force), so MST on it before attacking comes out positive; with no attack planned, the bot holds MST.
+- **Chaining:** in response to cards whose effect needs them to stay on the field (Equip Spells, Call of the
+  Haunted; tagged), when that beats the card's cost. Never in response to a Normal Trap (it resolves anyway); a Set
+  card that may be a Normal Trap can be hit preemptively when the bot judges it worth it.
+- **Trap versions** (Dust Tornado): the same targets on the opponent's turn, in response to a Continuous card's
+  activation or at their End Phase on a Set card.
+
+Tests: MST hits a face-up Swords of Revealing Light over a Set card; MST on a Set card before attacking, held when not
+attacking; MST chained to an opponent's Axe of Despair, not to a Mirror Force.
+
+## 5. Equips that raise stats
+
+About 105 equip Spells in the pool: 52 plain boosts (Axe of Despair, Black Pendant, Book of Secret Arts, Beast
+Fangs...), 10 trade-offs (+ATK, -DEF: Sword of Dark Destruction, Burning Spear...), special abilities (piercing: Fairy
+Meteor Crush; can't be destroyed in battle: Mist Body, Heart of Clear Water; attacks directly: Opti-Camouflage Armor;
+Megamorph: double when behind on LP, else half). Weakeners and lockers are rule 6.
+
+Discussion (2026-12-07):
+
+- **Q1, when:** play it when it wins a battle this turn, or protects a monster; hold otherwise (a plain +1000 equip
+  only breaks even: card 1000, stat 1000; the two-for-one risk counts when the opponent has Set cards). Theo: what about
+  a lone monster that must face whatever the opponent summons next turn? Most Level 4 and lower monsters are under 2000
+  ATK, so maybe it's worth playing once it gets the monster over that. The pool agrees: of its 1,099 Level 1-4 main-deck
+  monsters the median ATK is 1100, 90% have 1750 or less, 95% 1850 or less, 3% reach 2000. Proposed: a **next-turn
+  baseline** from the season's pool (not hardcoded): the ATK that beats 95% of its Level 1-4 monsters (1900 here; 2000
+  would be 97%). Protecting means lifting a monster that wasn't safe above that baseline and the opponent's best
+  face-up monster; what's saved is its value plus the battle damage avoided. **Theo: 95%.**
+- **Q2, which monster:** Theo: the strongest compatible one, typically; **yes** to the exception: when the strongest
+  gains nothing new but a weaker one would newly destroy something this turn, the weaker one.
+- **Q3, trade-offs** (+ATK, -DEF): the net in the monster's position, **and whose monster it is** (Theo): on an
+  opponent's monster a trade-off can be a weapon (-DEF on a Defense Position monster).
+- **Q4, abilities from the tags:** agreed (pierce: the extra damage; battle protection; direct attack: ATK as damage;
+  Megamorph on its own monster only when behind on LP, else on the opponent's best, rule 6).
+- **Q5, timing:** agreed: winning a battle, Main Phase 1 before attacking; protecting, Main Phase 2.
+
+**Decision (2026-12-07):** an equip that raises stats is played when it wins a battle this turn (Main Phase 1, before
+attacking) or protects a monster (Main Phase 2): lifts a monster that wasn't safe above the opponent's best face-up
+monster and the **next-turn baseline**, the ATK that beats 95% of the season pool's Level 1-4 monsters (1900 for the
+March 2008 pool). Otherwise it stays in hand; the two-for-one risk counts when the opponent has Set cards. It goes on
+the strongest compatible monster, unless only a weaker one would newly destroy something this turn. Trade-offs count by
+their net in the monster's position and by whose monster it is. Abilities (pierce, battle protection, direct attack,
+Megamorph) are valued from the tags. Tests: a lone 1600-ATK monster gets Axe of Despair in Main Phase 2 (2600, above
+the baseline); a 2400-ATK monster facing nothing bigger keeps it in hand; a weaker monster gets it when that's the one
+that newly wins a battle.
+
+## 6. Equips that lower stats
+
+Equips that hurt the monster they're on, so they go on the opponent's: Paralyzing Potion (a non-DARK monster can't
+attack), Ekibyo Drakmord (can't attack, destroyed after two turns), Flint (-300 ATK, can't attack or change position),
+Ring of Magnetism (-500/-500, the opponent must attack it), Shooting Star Bow - Ceal (-1000 ATK, but attacks
+directly), Mask of the Accursed (can't attack, 500 damage to its controller each turn), Megamorph when the bot has
+more LP (halves ATK), and trade-off equips whose net is negative on the target (rule 5).
+
+**Decision (2026-12-07, Theo):**
+
+- **Placement:** the bot values each equip on every legal target, its own monsters and the opponent's, and takes the
+  best, so rules 5 and 6 are one equip rule and double-edged cards need no special case (Shooting Star Bow - Ceal on
+  its own monster: it attacks directly; on the opponent's 2400: it drops to 1400).
+- **When:** weakening, when it lets a bot monster win a battle this turn or keeps the opponent's monster from running
+  one over next turn; can't-attack (Paralyzing Potion, Ekibyo Drakmord, Flint), worth the damage and destruction the
+  attacker would cause next turn, best on the opponent's strongest attacker the bot can't beat in battle (Ekibyo's
+  later destruction counts as near-full removal); burn (Mask of the Accursed), the attack stopped plus 500 a turn.
+- **Ring of Magnetism's** forced attacks: skipped for now; only its -500/-500 counts.
+- **Timing:** Main Phase 1 to win a battle this turn; Main Phase 2 to stop the opponent's next attack.
+
+Tests: Paralyzing Potion on the opponent's 2400 attacker when the bot can't beat it; Flint on the monster that then
+loses to the bot's attacker; Shooting Star Bow - Ceal valued on both sides.
+
+## 7. Battle tricks
+
+ATK/DEF changes until the end of the turn, about 45 in the pool: Spells (Rush Recklessly, Riryoku, Limiter Removal,
+Power Bond, Graceful Dice, Unity...) and Traps (Reinforcements, Mask of Weakness, Castle Walls, Rising Energy, Energy
+Drain, Snake Fang...).
+
+**Decision (2026-12-07, Theo):**
+
+- Used only when it **flips a battle's result**: a bot monster saved, an opponent's destroyed, battle damage avoided
+  or dealt, minus the card; never when the result stays the same.
+- **On the bot's attacks:** when it lets an attacker beat a monster it couldn't, or the extra damage is lethal;
+  otherwise held.
+- **On the opponent's attacks:** activated at the attack declaration, when it changes that battle's outcome.
+- **Prices count:** Limiter Removal's end-of-turn destruction (only for lethal or when what it wins outweighs the lost
+  Machines), Power Bond's damage, Rising Energy's discard.
+- **Fewest tricks:** with two in hand, the fewest that flip the battle.
+
+Tests: Rush Recklessly turns a 1600 attacker into a winner against a 2000 monster; held when the attacker already wins;
+Reinforcements at the declaration of an attack that would destroy the bot's monster; one trick, not two, when one is
+enough.
+
+## 8. Draw and search first
+
+In the pool (Pot of Greed and Graceful Charity are Forbidden in March 2008): about 120 draw cards (Allure of Darkness,
+Card of Sanctity, Card Destruction, Jar of Greed, Accumulated Fortune; monsters like Card Trooper and Cyber Valley) and
+about 60 searchers (Reinforcement of the Army, Terraforming, E - Emergency Call, Emissary of the Afterlife, Painful
+Choice...).
+
+**Decision (2026-12-07, Theo):**
+
+- **Order:** draw and search at the start of Main Phase 1, before anything else, unless a card needs something first.
+- **What to search:** the card that would do the most this turn by these rules (each candidate tried), falling back to
+  the highest value.
+- **Costs:** discards and banishes take the least useful cards; cards that help the opponent too count their share
+  (Card of Sanctity: the bot's draws minus the opponent's; Card Destruction: only when it improves the bot's hand more,
+  by hand size; Painful Choice: worth the worst of the five, the opponent picks).
+- **Deck-out:** never draw or search into a deck that leaves no draw next turn (a hard rule).
+- **Monsters that draw** follow the same test; summoning them is the summon rules'. Theo, for later: Card Trooper
+  should almost always mill 3; Cyber Valley is usually summoned face-up and used to end a Battle Phase, protecting LP
+  while keeping card advantage.
+
+Tests: searching the monster that wins a battle over the biggest one; no draw that would deck the bot out; Card of
+Sanctity held when the bot's hand is the bigger one.
+
+## 9. Revival
+
+Monster Reborn (either Graveyard), Premature Burial (800 LP), Call of the Haunted (Trap), and the like.
+
+**Decision (2026-12-07, Theo):**
+
+- **Which monster:** the one worth most this turn and next by the value model (threats, battle reactions, winning a
+  battle now), from either Graveyard where the card allows: the opponent's monsters are targets when they're better.
+- **When:** Spells in Main Phase 1 when the monster wins a battle or gives a Tribute, else Main Phase 2 to protect LP;
+  Call of the Haunted on the opponent's attack when the monster can block or beat the attacker, or at the end of their
+  turn.
+- **Costs:** Premature Burial's 800 LP is minimal and usually no issue; the risk of losing the monster with its card is
+  one the bot lives with, like equips.
+- **Weak targets:** no special rule; the value test holds a 1200-ATK target, **unless** it gives a Tribute for a Tribute
+  Summon from hand. **General principle (Theo):** anything that Special Summons a monster is valued with the Tribute
+  Summon it enables, when that line is worth more.
+
+Tests: Monster Reborn on the opponent's better monster; held on a lone 1200-ATK target; used on it when a 2400 in hand
+can then be Tribute Summoned.
+
+## 10. Stealing
+
+Change of Heart and Brain Control (800 LP; both until the end of the turn), Snatch Steal (an equip, permanent; the
+opponent gains 1000 LP each Standby Phase), Creature Swap (each gives one monster), and monster effects like Alien
+Hypno and Aussa the Earth Charmer.
+
+**Decision (2026-12-07, Theo):**
+
+- **Which monster:** the opponent's best by the value model, counted twice (their loss plus the bot's gain while it
+  holds it).
+- **Until-end-of-turn steals** (Change of Heart, Brain Control): worth what the bot does with it this turn: attack,
+  Tribute it for a Tribute Summon (so it never goes back), or use it as a cost; else held.
+- **Snatch Steal:** removal plus a monster, minus the opponent's 1000 LP each Standby Phase; the two-for-one risk is
+  lived with.
+- **Creature Swap** (Theo): the opponent picks which monster they give, so it's their best only when they have one.
+  The bot assumes their least valuable; worth it mainly when they have one monster, or the bot gives away a token or a
+  spent monster. **General principle:** when the opponent chooses, assume the choice that's worst for the bot (also
+  Painful Choice, rule 8).
+- **Timing:** Main Phase 1, before attacks.
+
+Tests: Change of Heart on the opponent's 2400, then a Tribute Summon with it; Creature Swap against a lone monster but
+not against a full field.
+
+## 11. Burn
+
+About 190 damage cards in the pool: one-shot (Ookazi, Tremendous Fire, Hinotama, Just Desserts, Ring of Destruction),
+ongoing (Wave-Motion Cannon, Lava Golem, Stealth Bird), monster effects (Cannon Soldier...).
+
+Discussion (2026-12-07):
+
+- **Q1, flat burn** (Ookazi, Meteor of Destruction): **Theo: just play them.** The tricky ones depend on the board or
+  the opponent's LP: Just Desserts, Ring of Destruction, Wave-Motion Cannon. Open: Just Desserts (500 per opponent
+  monster): **Theo: (a)**, when it deals 1000+ (two or more monsters) or is lethal.
+- **Q2:** attacks first, burn after, unless burn alone is lethal: agreed.
+- **Q3, Wave-Motion Cannon:** Theo: it can't be chained to removal (it's sent to the Graveyard as its activation, Spell
+  Speed 1), so it has to be preemptive. **Always fire when lethal.** Otherwise Theo's idea: a chance to fire that
+  grows with the charge (his 10% at 1000, 30% at 2000, 50% at 3000...). Proposed scale, checked once per bot turn in
+  Main Phase 2 after attacks: 1000 10%, 2000 30%, 3000 50%, 4000 70%, 5000 90%, 6000+ 100%; ignoring removal it fires
+  on average at about 3000 (3000 about 32% of the time, 2000 27%, 4000 22%, 1000 10%). Overrides: lethal (counting this
+  turn's attacks) always; desperation (rule 1) always; optionally +20% when the opponent has Set cards and has used
+  Spell/Trap removal this duel. Seeded, so duels replay exactly. **Theo: agreed**, steps and bump included.
+- **Q4, Ring of Destruction:** Theo: a removal Trap (rules 3 and 14) more than burn; burn rules apply only as "never
+  lethal to the bot itself".
+- **Q5, Cannon Soldier-style:** damage minus the Tributed monster, mostly a finisher: agreed.
+
+**Decision (2026-12-07):** flat burn is just played; Just Desserts when it deals 1000+ or is lethal; within a lethal
+turn, attacks first, burn after (unless burn alone is lethal); Wave-Motion Cannon by the scale above, always when lethal
+or desperate; Ring of Destruction follows the removal rules, never lethal to the bot; Cannon Soldier-style effects as
+finishers. Tests: Ookazi played on sight; Just Desserts held against one monster, played against two; Wave-Motion
+Cannon fired at 2000 when that's lethal.
+
+## 12. LP gain
+
+**Decision (2026-12-07, Theo):** flat gain (Dian Keto, Blue Medicine) is played in Main Phase 2 when the bot has
+nothing better to do: no point holding it. Upstart Goblin is played with the draw cards at the start of the turn,
+unless the opponent is within lethal reach this turn and its 1000 could save them. Ongoing gain (Solemn Wishes): early,
+when there's a free zone and nothing better. Gift of the Mystical Elf: when it heals 1000+ (four or more monsters), or
+as nothing-better-to-do. Tests: Dian Keto in Main Phase 2, not before a better play; Upstart Goblin held when the
+bot's attacks are exactly lethal.
+
+## 13. LP costs
+
+One-time (Premature Burial, Brain Control 800; Skill Drain 1000; Solemn Judgment half the LP), upkeep (Messenger of
+Peace 100, Imperial Order 700 each Standby Phase), attack costs (Dark Elf 1000), random costs (Jirai Gumo: a coin on
+attacking, tails halves the attacker's controller's LP).
+
+Discussion (2026-12-07):
+
+- **Q1, one-time costs:** one to one in the value, and never pay into lethal range of the opponent's field next turn
+  unless it wins or prevents the loss. Theo: judge that on the **board after the play**: Premature Burial for a Blue-Eyes
+  that stops the opponent's field is good even at low LP. Agreed.
+- **Q2, Solemn Judgment's half:** the price comes from here; its worth is rule 16's (Theo: great for tempo and board
+  advantage even at a heavy LP cost; to flesh out there).
+- **Q3, upkeep:** keep paying while the card's value beats the cost and paying doesn't risk lethal. Theo: unless it
+  stops the bot pressing its own advantage (Messenger of Peace also blocks the bot's 1500+ attackers). So a continuous
+  card that affects both players is valued for both: the attacks it stops against the bot minus those it stops the bot
+  making; negative, and the bot stops paying.
+- **Q4, attack costs:** attack when the attack is worth more than its cost. Theo: sometimes it's better to destroy a
+  monster just so the opponent can't Tribute it next turn. Proposed: a monster is worth **at least one card** (1000)
+  whatever its stats (a card, a blocker, Tribute fodder). Jirai Gumo: random costs count at their **expected** value in
+  the decision (50% of half the LP), but the safety limit uses the **worst case** (no attack if tails would leave the bot
+  in lethal range). **Theo: expected value, yes.** On the floor, Theo's worry: Scapegoat into Dark Elf, the bot would
+  pay 4000 LP attacking sheep for no damage, and they can't be Tributed anyway; and would it change the earlier removal
+  decisions? Refined proposal: the floor is about losing a card, so it applies to **monster cards** (at least 1000),
+  not **tokens** (their stats only: Scapegoat's sheep are worth 0). Dark Elf never attacks a sheep (0 - 1000), Raigeki
+  holds against four of them. Earlier tests unchanged: Raigeki against one 500-ATK monster card is 1000 - 1000 = 0,
+  still held; against 1800, still fired; a weak monster card is break-even against removal, never a free target. What
+  changes: losing a weak monster card of its own counts as losing a card. Tribute-fodder denial alone stays break-even
+  (no bonus for now). **Theo: yes to the floor.**
+
+**Decision (2026-12-07):** LP costs count one to one; the bot never pays into lethal range of the opponent's field,
+judged on the board after the play, unless it wins or prevents the loss. Solemn Judgment's price is half the LP (its
+worth is rule 16's). Upkeep is paid while the card's value, for both sides, beats the cost (Messenger of Peace stops
+being paid when it blocks the bot's bigger attackers). Attack costs are paid when the attack is worth more. Random costs
+count at their expected value; the safety limit uses the worst case (Jirai Gumo doesn't attack if tails would leave the
+bot in lethal range). A monster card is worth at least 1000; tokens only their stats. Tests: Premature Burial for a
+Blue-Eyes at low LP when it walls the opponent; Dark Elf never attacks a Scapegoat sheep; Messenger of Peace let go when
+the bot's monsters are the bigger ones.
+
+## 14. Attack traps
+
+Destroy or remove the attacker (Sakuretsu Armor, Dimensional Prison, Widespread Ruin, Draining Shield); destroy all
+Attack Position monsters (Mirror Force, Dark Mirror Force); stop the attack (Negate Attack, Waboku, Threatening Roar,
+Scrap-Iron Scarecrow); reflect (Magic Cylinder); Ring of Destruction as removal (rule 11).
+
+Proposed (awaiting Theo): Q1 answer an attack that would cost the bot something when the trap's value beats its cost;
+single-target traps wait out a harmless attack while a stronger Attack Position monster hasn't attacked (bait). Q2
+Mirror Force-style: the first attack where the total pays. Q3 Negate Attack: the first attack when the attacks to come
+together would cost the bot; Waboku: when the remaining attacks are lethal or cost a monster; Threatening Roar: the
+same test at the start of their Battle Phase. Q4 Magic Cylinder: the biggest attacker, or at once if its damage is
+lethal. Q5 with two attack traps, the one that gains most now; keep the other.
+
+**Decision (2026-12-07, Theo): as proposed**, all five. Tests: Sakuretsu Armor waits out a 1000-ATK attack while a
+2400 hasn't attacked; Mirror Force on the first attack; Negate Attack when the remaining attacks are lethal; Magic
+Cylinder fired at once when its damage is lethal.
+
+## 15. Summon responses
+
+Trap Hole (Normal/Flip Summon, 1000+ ATK), Bottomless Trap Hole (any summon, 1500+, banished), Horn of Heaven (Tribute
+one of your monsters), Black Horn of Heaven (Special Summons), Forced Back, Royal Oppression (continuous, 800 a use, both
+players). Solemn Judgment is rule 16; Torrential Tribute rule 1; Compulsory Evacuation Device on a Demise rule 3.
+
+**Decision (2026-12-07, Theo):**
+
+- **Threat test** (stricter than "any positive", because summons come every turn): answer a summon only when the
+  monster threatens the bot: it beats something of the bot's in battle, its ATK reaches the next-turn baseline (1900 in
+  this pool), or it has a tagged threat (Demise).
+- **Tribute Summons:** the Tributes are spent either way; only the monster counts.
+- **Cheaper answer first:** Trap Hole before Bottomless Trap Hole when both work; Horn of Heaven (a Tribute of the
+  bot's own) last.
+- **Royal Oppression:** 800 LP a use (rule 13), valued for both sides; the same test per use.
+
+Tests: Trap Hole kept on a 1100-ATK summon, used on a 1900; Bottomless kept for a Special Summon Trap Hole can't touch.
+
+## 16. Expensive negation
+
+Solemn Judgment (half the LP: a summon or a Spell/Trap), Seven Tools of the Bandit (1000 LP, a Trap), Magic Jammer
+(discard, a Spell), Divine Wrath (discard, a monster effect), Dark Bribe (the opponent draws), Royal Decree and
+Imperial Order (continuous; Imperial Order's 700 upkeep).
+
+Proposed (awaiting Theo): Q1 negate when what the negated card would do to the bot (value model; summons by rule 15's
+threat test) beats the cost. Q2 Solemn Judgment: one to one makes it a late-game card (half of 8000 is 4000); options
+(a) one to one, (b) LP at half weight while clear of lethal, (c) a fixed rule: whenever the target passes the threat
+test (or Q1's test before the LP) and paying leaves the bot out of lethal range, judged after the negation
+(recommended: Theo calls it a tempo card). Q3 the cheapest negation that works (Seven Tools / Magic Jammer before
+Solemn; Dark Bribe costs 1000). Q4 continuous negation valued for both sides.
+
+**Decision (2026-12-07, Theo):** negate when what the negated card would do to the bot beats the cost (summons by
+rule 15's threat test). **Solemn Judgment** is a tempo card: used whenever its target passes the threat test (or, for a
+Spell/Trap, the value test before the LP cost) and paying half the LP leaves the bot out of lethal range of the
+opponent's field, judged after the negation. The cheapest negation that works goes first (Seven Tools of the Bandit or
+Magic Jammer before Solemn; Dark Bribe costs the card the opponent draws). Continuous negation (Royal Decree, Imperial
+Order) is valued for both sides. Tests: Solemn on a Demise summon at 8000 LP; not on a 1200-ATK summon; not when paying
+leaves the bot in lethal range; Seven Tools over Solemn against a Trap.
+
+## 17. Battle-position tricks
+
+Book of Moon (a monster to face-down Defense Position), Swords of Revealing Light (the opponent's monsters face-up, no
+attacks for three of their turns), Dark-Piercing Light (their face-down monsters face-up), Stop Defense (Defense to
+Attack Position), Enemy Controller (a position change, or Tribute one to take control of theirs).
+
+Proposed (awaiting Theo): Q1 Book of Moon's uses valued against each other: stop an attack (the attacker can't attack
+face-down), open a battle on the bot's turn (their big monster face-down, beaten by its DEF), stop a threat's effect
+(a just-summoned Demise flipped face-down can't wipe: a cheap answer, rule 1), protect the bot's own monster from a
+face-up-only effect. Q2 Swords of Revealing Light by the attacks it prevents over three turns: played when behind on
+board. Q3 Stop Defense / Dark-Piercing Light when they change a battle result or the damage this turn. Q4 Enemy
+Controller: the better mode (steal per rule 10, the Tribute as a cost). Q5 the bot remembers a monster it turned
+face-down (as in rule 3).
+
+**Decision (2026-12-07, Theo): as proposed**, all five. Tests: Book of Moon on a just-summoned Demise; Book of Moon on
+an attacker that would destroy the bot's monster; Swords of Revealing Light played when the opponent's field beats the
+bot's, held when the bot is ahead.
+
+## 18. Flip-effect monsters
+
+Man-Eater Bug, Hane-Hane, Penguin Soldier, Old Vindictive Magician (removal); Magician of Faith (a Spell back); Cyber
+Jar, Morphing Jar (symmetric). Card Trooper and Cyber Valley wait for the summon rules.
+
+Proposed (awaiting Theo): Q1 Set them, not summoned face-up, unless the bot needs an attacker now and has nothing
+better. Q2 Flip Summon in Main Phase 1 when the effect is worth something now, else leave it to be flipped by an
+attack. Q3 targets by the earlier rules (removal rule 3, Magician of Faith rule 8). Q4 symmetric flips valued for both
+sides (rule 1), Flip Summoned only when favourable. Q5 spent flip monsters are good Tributes (rule 19).
+
+**Decision (2026-12-07, Theo): as proposed**, all five. Tests: Man-Eater Bug Set, not summoned face-up; Flip Summoned
+when the opponent has a monster worth destroying; Magician of Faith takes back the Spell that would do most.
+
+## 19. What to Tribute
+
+Tributes for Tribute Summons and for costs (Cannon Soldier, Horn of Heaven, Elemental Burst...).
+
+**Decision (2026-12-07, Theo, with his corrections):**
+
+- **Which monsters:** the least valuable first by the value model (tokens and spent flip monsters first; monsters with
+  ongoing effects or threats kept).
+- **When:** compare the two lines over the whole turn, summon and battle versus no summon, judged on the board after
+  the turn's battles. Theo's case: two 1700s that can't get over the opponent's monster, Tributed for a 2000 that can,
+  is worth it even though 2000 is less than 3400.
+- **Main Phase 1 by default** (Theo: why not just attack with the bigger monster?). "Attack with the fodder first, then
+  summon in Main Phase 2" only when that line is clearly better on damage and battles (two 1500s attacking directly
+  for 3000 before becoming a 2500 that would hit alone); rare.
+- **The opponent's monsters** (stolen, Soul Exchange, Enemy Controller) are free fodder.
+- **Safety:** no Tribute Summon into lethal range, judged after the summon.
+
+Tests: two 1700s Tributed for a 2000 that beats the opponent's 1800; a 2400 summoned in Main Phase 1 and attacking;
+Scapegoat sheep never offered (they can't be Tributed) and tokens Tributed first where they can be.
+
+## 20. Turn order
+
+**Decision (2026-12-07, Theo):**
+
+1. **Main Phase 1:** draw and search (rules 8, 12); removal and steals (rules 1-4, 10), the bot's own summon held until
+   after its wipe; revival and Special Summons (rule 9); Normal/Tribute Summon or Set, Flip Summons (rules 18, 19);
+   equips and tricks that win battles this turn (rules 5-6, 17).
+2. **Battle Phase:** attacks, battle tricks when they flip a result (rule 7). **Attack order:** with the opponent's
+   Spells/Traps Set, lead with the least valuable attacker (bait); with none, clear the blockers first, then attack
+   directly. The Battle Phase is skipped when no attack is worth making.
+3. **Main Phase 2:** burn after attacks and the Wave-Motion Cannon check (rule 11); protective equips (rule 5); LP gain
+   (rule 12); Set Traps and Quick-Plays (Normal Spells stay in hand); Set monsters for defence.
+4. **The opponent's turn:** responses by rules 14-16; removal Traps on attacks or at their End Phase (rule 3); Dust
+   Tornado and Call of the Haunted at their End Phase (rules 4, 9).
+
+**Setting while holding a wipe** (Theo: it should factor in whether to Set cards when it has Heavy Storm): its own Set
+cards count against a both-sides wipe it holds. If the wipe is worth playing this turn, it goes first, then the Set;
+if not, the bot Sets only the cards it expects to use on the opponent's next turn and keeps the rest in hand. The same
+for a monster wipe it may fire soon: it doesn't flood the field with monsters.
+
+Tests: Dark Hole before the bot's summon; the weakest attacker first into Set cards; Heavy Storm played before Setting
+when it's positive; with Heavy Storm held, only an attack trap Set against an attacker-heavy field.
+
+## Next
+
+All 20 rules decided (2026-12-07). Proposed tickets: **YGO-119** the card-tags file generated from the scripts
+(families, capabilities, battle reactions, how a card picks), Theo reviewing the doubtful ones; the value model (by
+position, the floor, threats, the opponent's worst choice, the next-turn baseline from the pool); the bot's memory of
+cards it has seen; rules 1-8 and 20, with their scenario tests. **YGO-120** rules 9-19. Later: the summon rules (Card
+Trooper, Cyber Valley, Gilford the Lightning) and the duel screen's counters.
+
+## Build notes (YGO-119)
+
+- **Card tags:** `backend/duel-service/tools/card_tags.py` reads every pool card's script and writes
+  `src/main/resources/bot/card-tags.jsonl`: per card, its effects (actions, side, zone, scope: all / target N / pick by
+  a rule like Fissure's lowest ATK / the event's cards; filters; timing; costs; amounts; once per turn). Effects it
+  can't fully follow are flagged, and `pools/tags-review.md` lists them, split into the rules built now (1-8, 20) and
+  later ones. Corrections go in `pools/tag-overrides.jsonl` and survive regeneration. First run (2026-12-07): 2,715
+  cards, 2,800 effects; 160 flagged for now, 148 for later.
+- **Where the rules live:** in `GenericBot`, not a layer: they're general (card families through the tags), and
+  they must be able to veto its old "activate everything". The tags, the value model and the bot's memory are their
+  own classes beside it.
+- **Tests:** each rule's scenarios as unit tests (`CardRulesTest`: a board and a prompt built in the test, a fake card
+  list, the real tags): 20 scenarios, Theo's examples among them (Torrential Tribute on Demise, Raigeki over attacking
+  a Newdoria, Fissure judged on the lowest-ATK monster, Scapegoat sheep worth nothing, Heavy Storm held while Setting).
+- **Result** (2026-12-07): the new bot (`generic`) against the old one (`generic-plain`, no tags), 2,000 duels per
+  matchup on three Gauntlet decks, both seatings: it wins more in all seven matchups, by 1.3 to 5.1 points (about +3 on
+  average), against old-vs-old baselines on the same decks. Modest, as expected from rules 1-8 alone.
+- **Not yet (YGO-120):** the bot's memory of cards it has seen (Acid Trap Hole's "unless it knows the DEF is above
+  2000"; it doesn't hold Acid Trap Hole back yet), Theo's review of the doubtful tags (`pools/tags-review.md`), and
+  rules 9-19.
