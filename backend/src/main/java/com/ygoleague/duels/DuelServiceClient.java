@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,17 @@ public class DuelServiceClient {
         factory.setReadTimeout(Duration.ofSeconds(30));   // starting a duel loads the engine once, then is quick
         this.http = RestClient.builder().requestFactory(factory).baseUrl(configured ? url : "http://unset")
                 .defaultHeader("Authorization", "Bearer " + secret).build();
+    }
+
+    /** A card's support in the engine (YGO-132): {@code playable} (data and script), {@code tested} (in a tested pool). */
+    public record CardSupport(int passcode, boolean playable, boolean tested) {}
+
+    public record Support(List<CardSupport> cards, List<String> testedPools) {}
+
+    /** Which of these cards (catalog passcodes) the engine can play, and which are in a tested pool. */
+    public Support support(java.util.Collection<Integer> passcodes) {
+        return call(() -> http.post().uri("/internal/cards/support").contentType(MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("passcodes", List.copyOf(passcodes))).retrieve().body(Support.class));
     }
 
     public boolean configured() {

@@ -68,6 +68,100 @@ class PracticeApiTest {
         when(service.configured()).thenReturn(true);
         when(service.start(any())).thenReturn(duel);
         when(service.get(any())).thenAnswer(i -> new DuelServiceClient.Summary(i.getArgument(0), "ACTIVE", null, 0));
+        unplayable.clear();
+        untested.clear();
+        // The duel service's card check (YGO-132): every card playable and tested, but those the test says otherwise.
+        when(service.support(any())).thenAnswer(i -> new DuelServiceClient.Support(((java.util.Collection<Integer>) i.getArgument(0))
+                .stream().map(p -> new DuelServiceClient.CardSupport(p, !unplayable.contains(p), !untested.contains(p))).toList(),
+                List.of("tcg-2008-03-01")));
+    }
+
+    final java.util.Set<Integer> unplayable = new java.util.HashSet<>(), untested = new java.util.HashSet<>();
+
+    // ---- Editor decks (YGO-132)
+
+    @Autowired com.ygoleague.deck.DeckService decks;
+
+    /** One of the user's editor decks from a pasted list; returns its base's variant id (its id in the lobby). */
+    String editorDeck(AppUser owner, String name, String list) {
+        jdbc.update("update card set card_type = 'Fusion Monster', frame_type = 'fusion' where id = ?", ultimate);
+        CurrentUser u = new CurrentUser(owner.getId(), owner.getDisplayName(), null, "dev", "u" + owner.getId(), false);
+        String id = decks.importDeck(name, null, list, u).id();
+        return decks.deck(id, u).variants().getFirst().id();
+    }
+
+    @Test
+    void editorDecksAndVariantsAreDecksToo() throws Exception {
+        String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");
+        send(get("/api/duels/practice/decks"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(base))
+                .andExpect(jsonPath("$[0].source").value("EDITOR"))
+                .andExpect(jsonPath("$[0].name").value("Dragons"))
+                .andExpect(jsonPath("$[0].cards").value(3));
+        send(get("/api/duels/practice/decks"), kaiba, null).andExpect(jsonPath("$.length()").value(0));
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + base + "\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anEditorDeckMeetsARandomGauntletDeckOfAnyPoolOrOneOfYourDecks() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        deck(kaiba, "Older pool", "2005-01-01", "ENDED", true, magician, null);
+        String mine = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");
+        String other = editorDeck(yugi, "Elves", "2 Gemini Elf");
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(89631139, 89631139, 89631139);
+        assertThat(spec.getValue().players().get(0).deck().extra()).containsExactly(23995346);
+        assertThat(spec.getValue().players().get(1).deck().main()).as("a Gauntlet deck, whatever its pool")
+                .containsExactly(46986414, 46986414, 46986414);
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"random\": \"EDITOR\"}").andExpect(status().isCreated());
+        verify(service, org.mockito.Mockito.times(2)).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main()).as("one of your other decks").containsExactly(69140098, 69140098);
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + other + "\"}").andExpect(status().isCreated());
+        send(get("/api/duels/practice/opponents?deck=" + mine), yugi, null)
+                .andExpect(jsonPath("$[0].gauntlet").value("Older pool"))
+                .andExpect(jsonPath("$[?(@.source == 'EDITOR')].id").value(org.hamcrest.Matchers.containsInAnyOrder(mine, other)));
+    }
+
+    @Test
+    void anOlderDuelServiceThatCantSayStillDuels() throws Exception {
+        org.mockito.Mockito.doThrow(new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.BAD_GATEWAY, "404")).when(service).support(any());
+        String mine = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon");
+        send(get("/api/duels/practice/check?deck=" + mine), yugi, null).andExpect(jsonPath("$.deckCards").doesNotExist());
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+    }
+
+    @Test
+    void aGauntletDeckCanMeetYourEditorDecks() throws Exception {
+        String gauntlet = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        String dragons = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon");
+        send(get("/api/duels/practice/opponents?deck=" + gauntlet), yugi, null)
+                .andExpect(jsonPath("$[?(@.source == 'EDITOR')].id").value(org.hamcrest.Matchers.contains(dragons)));
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + gauntlet + "\", \"opponent\": \"" + dragons + "\"}")
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void cardsTheEngineCantPlayAreRefusedAndUntestedOnesNoted() throws Exception {
+        String mine = editorDeck(yugi, "Mixed", "3 Blue-Eyes White Dragon\n2 Dark Magician\n1 Gemini Elf");
+        untested.add(46986414);    // Dark Magician: outside the tested pools
+        send(get("/api/duels/practice/check?deck=" + mine), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deckCards.unplayable.length()").value(0))
+                .andExpect(jsonPath("$.deckCards.untested[0]").value("Dark Magician"))
+                .andExpect(jsonPath("$.testedPools[0]").value("tcg-2008-03-01"));
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+
+        unplayable.add(69140098);  // Gemini Elf: the engine can't
+        send(get("/api/duels/practice/check?deck=" + mine), yugi, null)
+                .andExpect(jsonPath("$.deckCards.unplayable[0]").value("Gemini Elf"));
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("can't play these cards in your deck yet: Gemini Elf")));
     }
 
     @Test

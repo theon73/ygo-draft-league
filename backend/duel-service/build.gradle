@@ -13,6 +13,15 @@ java {
 }
 
 // The engine spike's runners (Spike, Dump): dev tools, kept out of the app's jar.
+// The tested duel pools (pools/*.tsv) go into the jar too, so the service can tell the lobby which cards are in one
+// (YGO-132, session.TestedPools). The coverage gate below reads the same files.
+processResources {
+    from('pools') {
+        include '*.tsv'
+        into 'pools'
+    }
+}
+
 sourceSets {
     spike {
         compileClasspath += sourceSets.main.output + configurations.compileClasspath

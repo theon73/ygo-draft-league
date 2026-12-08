@@ -192,6 +192,85 @@ public class DeckService {
                 variants(d), d.createdAt, d.updatedAt);
     }
 
+    // ---- Duels (YGO-132) ----------------------------------------------------------------------------------------------
+
+    /**
+     * One of your decks or variants as a duel choice: {@code variantId} names it (the base has one too), {@code deckId} its
+     * deck; {@code variant} null for the base; {@code folders} its folder path, outermost first; {@code cutoff} its
+     * format's release cutoff; {@code officialList} its format's list when that's an official one (the lobby's default);
+     * {@code main} its Main Deck size.
+     */
+    public record DuelDeck(String variantId, String deckId, String deck, String variant, List<String> folders, LocalDate cutoff,
+                           Long officialList, int main, Instant updatedAt) {}
+
+    /** A card of a deck to duel with, one per copy; {@code passcode} the chosen artwork's, {@code firstPasscode} the card's. */
+    public record DuelCard(long cardId, String name, long passcode, long firstPasscode) {}
+
+    public record DuelList(String name, List<DuelCard> main, List<DuelCard> extra, List<DuelCard> side) {}
+
+    /** Your decks (not deleted) and their variants, most recently edited first; each deck's base, then its variants. */
+    @Transactional(readOnly = true)
+    public List<DuelDeck> duelDecks(long userId) {
+        Map<Long, String[]> folders = new HashMap<>();   // id -> {name, parent id or null}
+        jdbc.sql("select id, name, parent_id from deck_folder where user_id = :u").param("u", userId)
+                .query((rs, n) -> folders.put(rs.getLong(1), new String[] {rs.getString(2), rs.getString(3)})).list();
+        record D(long id, String name, Long folder, LocalDate cutoff, Long official, Instant updated) {}
+        List<D> rows = jdbc.sql("""
+                        select d.id, d.name, d.folder_id, coalesce(d.format_tcg_cutoff, l.effective_date),
+                               case when l.official_key is not null then l.id end, d.updated_at
+                        from deck d left join ban_list l on l.id = d.format_ban_list_id
+                        where d.user_id = :u and d.deleted_at is null order by d.updated_at desc, d.id desc""")
+                .param("u", userId)
+                .query((rs, n) -> new D(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class),
+                        rs.getObject(4, LocalDate.class), rs.getObject(5, Long.class), instant(rs, 6)))
+                .list();
+        List<DuelDeck> out = new ArrayList<>();
+        for (D d : rows) {
+            List<String> path = folderPath(folders, d.folder);
+            List<VariantRow> variants = variantRows(d.id);
+            long baseId = variants.stream().filter(VariantRow::base).findFirst().orElseThrow().id();
+            List<DeckVariants.Line> base = lines(baseId);
+            for (VariantRow v : variants) {
+                List<DeckVariants.Line> list = v.base ? base : DeckVariants.resolve(base, lines(v.id));
+                int main = list.stream().filter(l -> l.section() == Section.MAIN).mapToInt(DeckVariants.Line::copies).sum();
+                out.add(new DuelDeck(variantId(v.id), deckId(d.id), d.name, v.base ? null : v.name, path, d.cutoff, d.official, main,
+                        d.updated));
+            }
+        }
+        return out;
+    }
+
+    private static List<String> folderPath(Map<Long, String[]> folders, Long id) {
+        List<String> names = new ArrayList<>();
+        for (Long f = id; f != null && folders.containsKey(f); ) {
+            String[] row = folders.get(f);
+            names.addFirst(row[0]);
+            f = row[1] == null ? null : Long.valueOf(row[1]);
+        }
+        return List.copyOf(names);
+    }
+
+    /** A deck or variant of yours (by the variant's public id) as cards, one per copy; empty if it isn't yours. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<DuelList> duelList(long userId, String variantPublicId) {
+        java.util.Optional<Long> vid = ids.decode(PublicIdType.DECK_VARIANT, variantPublicId);
+        if (vid.isEmpty()) return java.util.Optional.empty();
+        java.util.Optional<Long> deckId = jdbc.sql("""
+                        select d.id from deck_variant v join deck d on d.id = v.deck_id
+                        where v.id = :v and d.user_id = :u and d.deleted_at is null""")
+                .param("v", vid.get()).param("u", userId).query(Long.class).optional();
+        if (deckId.isEmpty()) return java.util.Optional.empty();
+        DeckRow d = requireRow(deckId.get(), userId, false);
+        VariantRow v = variantRows(d.id).stream().filter(x -> x.id == vid.get()).findFirst().orElseThrow();
+        Map<Section, List<Entry>> list = listOf(d, v);
+        java.util.function.Function<List<Entry>, List<DuelCard>> copies = entries -> entries.stream()
+                .flatMap(e -> java.util.stream.Stream.generate(() -> new DuelCard(e.card().cardId(), e.card().name(), e.passcode(),
+                        e.card().passcodes().getFirst())).limit(e.copies()))
+                .toList();
+        return java.util.Optional.of(new DuelList(v.base ? d.name : d.name + " › " + v.name, copies.apply(list.get(Section.MAIN)),
+                copies.apply(list.get(Section.EXTRA)), copies.apply(list.get(Section.SIDE))));
+    }
+
     // ---- Variants (YGO-131) ----------------------------------------------------------------------------------------
 
     private record VariantRow(long id, String name, boolean base) {}
@@ -976,12 +1055,16 @@ public class DeckService {
     /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
     private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
         long id = ids.decode(PublicIdType.DECK, deckId).orElseThrow(DeckService::notFound);
+        return requireRow(id, user.userId(), deletedToo);
+    }
+
+    private DeckRow requireRow(long id, long userId, boolean deletedToo) {
         return jdbc.sql("""
                         select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version,
                                d.format_ban_list_id, d.format_tcg_cutoff, d.created_at, d.updated_at
                         from deck d join deck_variant v on v.deck_id = d.id and v.is_base
                         where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
-                .param("d", id).param("u", user.userId()).param("all", deletedToo)
+                .param("d", id).param("u", userId).param("all", deletedToo)
                 .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
                         rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), rs.getObject(8, Long.class),
                         rs.getObject(9, LocalDate.class), instant(rs, 10), instant(rs, 11)))

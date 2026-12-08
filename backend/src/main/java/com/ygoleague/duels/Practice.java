@@ -3,6 +3,7 @@ package com.ygoleague.duels;
 import com.ygoleague.banlist.BanStatus;
 import com.ygoleague.common.PublicIdType;
 import com.ygoleague.common.PublicIds;
+import com.ygoleague.deck.DeckService;
 import com.ygoleague.duel.api.DuelSpec;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,39 +13,54 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Practice duels (YGO-112, Theo's call): one of your finished Gauntlet decks against the generic bot playing a finished
- * Gauntlet deck from the same card pool (the same TCG cutoff), yours or someone else's.
+ * Practice duels (YGO-112, Theo's call): one of your decks against the generic bot playing another deck.
  * <p>
- * Someone else's deck is only used once its Gauntlet has ended: until then their picks are private, and a duel would
- * show them card by card.
+ * Decks come from two places (YGO-132): finished Gauntlet decks (yours, and others' once their Gauntlet has ended: until
+ * then their picks are private, and a duel would show them card by card), and your own decks from the deck editor, each
+ * variant a deck of its own. The bot's deck is one you choose, or a random one of a category: Gauntlet decks (the same
+ * card pool as yours, for a Gauntlet deck; any, for an editor deck) or your decks. Bot decks of the site's own (with
+ * their own play) are a third category, later; editor decks will default to them.
  * <p>
- * The duel lobby (YGO-127, Theo's choices): the bot's deck is a random one of the pool or one you pick; a ban list (none,
- * or any official one) that both decks must keep to, checked here since the engine doesn't; Life Points, with a
- * separate value for the bot as a handicap; starting hand and draws per turn; who goes first. Every setting is optional
- * and defaults to what a practice duel was before the lobby.
+ * The duel lobby (YGO-127, Theo's choices): a ban list (none, or any official one) that both decks must keep to, checked
+ * here since the engine doesn't; Life Points, with a separate value for the bot as a handicap; starting hand and draws per
+ * turn; who goes first. Every setting is optional and defaults to what a practice duel was before the lobby.
+ * <p>
+ * Editor decks can hold any card. The duel service says which ones the engine can't play (refused) and which are outside
+ * the pools it's tested against (allowed, with a note naming the tested pools: the service's list, never one kept here).
  */
 @Service
 public class Practice {
 
-    /** Where a deck came from: a Gauntlet draft, or (YGO-128) the deck editor. */
-    public enum Source { GAUNTLET }
+    /** Where a deck came from: a Gauntlet draft, or the deck editor (YGO-132). */
+    public enum Source { GAUNTLET, EDITOR }
 
     /**
-     * A finished deck: one of yours that can start a practice duel, or one the bot can play. {@code id} is the Gauntlet
-     * player's public id; {@code banListId} the ban list its Gauntlet was drafted under, if any (the lobby's default).
+     * A deck: one of yours that can start a practice duel, or one the bot can play. {@code id} is the Gauntlet player's
+     * public id, or an editor deck's variant's (its base has one too). {@code gauntlet} the Gauntlet's name. For an editor
+     * deck: {@code deckId} its deck (variants of one deck share it), {@code variant} the variant's name (null: the base),
+     * {@code folders} its folder path, outermost first (the lobby's deck picker builds its tree from these).
+     * {@code banListId} the list the deck is built for, if official (the lobby's default). {@code tcgCutoff} null for an
+     * editor deck without a format. {@code draftedAt}: when a Gauntlet deck was finished (null for editor decks).
      */
-    public record Deck(String id, String name, String owner, boolean mine, Source source, String gauntlet,
-                       LocalDate tcgCutoff, int cards, Long banListId) {}
+    public record Deck(String id, String name, String owner, boolean mine, Source source, String gauntlet, String deckId,
+                       String variant, List<String> folders, LocalDate tcgCutoff, int cards, Long banListId,
+                       java.time.Instant draftedAt) {}
 
-    /** What the lobby sends; everything but {@code deck} is optional. {@code opponent} absent: a random deck of the pool. */
-    public record Settings(String deck, String opponent, Long banList, Integer startingLp, Integer botLp,
+    /**
+     * What the lobby sends; everything but {@code deck} is optional. {@code opponent} absent: a random deck of the
+     * category {@code random} (absent: the default for your deck, Gauntlet decks for now).
+     */
+    public record Settings(String deck, String opponent, Source random, Long banList, Integer startingLp, Integer botLp,
                            Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer) {
 
         public Settings {
@@ -57,92 +73,124 @@ public class Practice {
     /** A card a deck has more copies of than the ban list allows. */
     public record Violation(String card, String status, int copies, int allowed) {}
 
+    /** A deck's cards the engine can't play (a duel is refused), and those outside the tested pools (allowed). */
+    public record CardNotes(List<String> unplayable, List<String> untested) {}
+
     /**
-     * The decks against a ban list. {@code opponent} is null for a random deck; then {@code randomDecks} counts the decks
-     * of the pool the bot could draw (only those that keep to the list; with none, it plays a copy of yours).
+     * The lobby's check. {@code opponent} is null for a random deck; then {@code randomDecks} counts the decks of the
+     * category the bot could draw (those that keep to the list and that the engine can play; with none, a copy of yours).
+     * {@code deckCards} and {@code opponentCards} are null when the duel service can't be asked; {@code testedPools} the
+     * pools the engine is tested against, as the duel service names them.
      */
-    public record Check(List<Violation> deck, List<Violation> opponent, int randomDecks) {}
+    public record Check(List<Violation> deck, List<Violation> opponent, int randomDecks, CardNotes deckCards,
+                        CardNotes opponentCards, List<String> testedPools) {}
 
     /** Limits on the lobby's numbers: anything in them makes a duel that works. */
     static final int MAX_LP = 100_000, MAX_HAND = 20, MAX_DRAW = 5;
-
-    private record DeckRow(long playerId, String deckName, String owner, String gauntlet, LocalDate tcgCutoff) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private static final String DECK_COLUMNS = """
             select p.id, p.deck_name, u.display_name, p.user_id, g.name, g.tcg_cutoff,
                    (select count(*) from gauntlet_offer o where o.player_id = p.id and o.chosen_card_id is not null),
-                   (select r.ban_list_id from ban_list_revision r where r.id = g.ban_list_revision_id)
+                   (select r.ban_list_id from ban_list_revision r where r.id = g.ban_list_revision_id), p.finished_at
             from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id join app_user u on u.id = p.user_id
             """;
+
+    /** A card of a loaded deck, one per copy: the artwork's passcode and the card's first (what the engine surely has). */
+    private record Card(long cardId, String name, int passcode, int firstPasscode) {}
+
+    /**
+     * A deck ready for a duel. {@code all}: every card the ban list counts (an editor deck's Side Deck too).
+     * {@code cutoff}: a Gauntlet deck's pool, or an editor deck's format cutoff (may be null).
+     */
+    private record Loaded(String id, Source source, String label, List<Card> main, List<Card> extra, List<Card> all,
+                          LocalDate cutoff) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
     private final Duels duels;
     private final DuelServiceClient service;
+    private final DeckService decks;
 
-    public Practice(JdbcClient db, PublicIds ids, Duels duels, DuelServiceClient service) {
+    public Practice(JdbcClient db, PublicIds ids, Duels duels, DuelServiceClient service, DeckService decks) {
         this.db = db;
         this.ids = ids;
         this.duels = duels;
         this.service = service;
+        this.decks = decks;
     }
 
-    /** Your finished Gauntlet decks, newest first. */
+    /** Your decks: finished Gauntlet decks, newest first, then your editor decks and their variants. */
     public List<Deck> decks(long userId) {
-        return db.sql(DECK_COLUMNS + " where p.user_id = ? and p.finished_at is not null order by p.finished_at desc")
-                .param(userId).query((rs, n) -> deckOf(rs, userId)).list();
+        List<Deck> out = new ArrayList<>(db.sql(DECK_COLUMNS + " where p.user_id = ? and p.finished_at is not null order by p.finished_at desc")
+                .param(userId).query((rs, n) -> deckOf(rs, userId)).list());
+        out.addAll(editorDecks(userId));
+        return out;
     }
 
     /**
-     * The decks the bot can play against your deck {@code deckId}: finished decks of the same pool whose picks are
-     * public (their Gauntlet ended) or that are yours, yours first, then newest first. Includes the deck itself.
+     * The decks the bot can play against your deck {@code deckId}: finished Gauntlet decks whose picks are public (their
+     * Gauntlet ended) or that are yours (of the same pool, for a Gauntlet deck of yours; any, for an editor deck), then
+     * your editor decks. Includes the deck itself.
      */
     public List<Deck> opponents(long userId, String deckId) {
-        DeckRow mine = myDeck(userId, deckId);
-        return db.sql(DECK_COLUMNS + """
-                         where p.finished_at is not null and g.tcg_cutoff = ? and (g.status = 'ENDED' or p.user_id = ?)
-                        order by (p.user_id = ?) desc, p.finished_at desc""")
-                .params(mine.tcgCutoff(), userId, userId).query((rs, n) -> deckOf(rs, userId)).list();
+        Loaded mine = load(userId, deckId).orElseThrow(Practice::noDeck);
+        List<Deck> out = new ArrayList<>(gauntletOpponents(userId, mine));
+        out.addAll(editorDecks(userId));
+        return out;
     }
 
-    /** The lobby's check: your deck and the bot's (or the pool's, for a random one) against the ban list {@code banListId}. */
-    public Check check(long userId, String deckId, String opponentId, Long banListId) {
-        DeckRow mine = myDeck(userId, deckId);
+    /** The lobby's check: your deck and the bot's (or the random category's) against the ban list {@code banListId}. */
+    public Check check(long userId, String deckId, String opponentId, Source random, Long banListId) {
+        Loaded mine = load(userId, deckId).orElseThrow(Practice::noDeck);
         Map<Long, BanStatus> list = banList(banListId);
-        if (opponentId == null) {
-            int legal = (int) randomCandidates(userId, mine).stream().filter(p -> violations(p, list).isEmpty()).count();
-            return new Check(violations(mine.playerId(), list), null, legal);
+        Loaded theirs = opponentId == null ? null : opponent(userId, mine, opponentId);
+        Optional<Map<Integer, DuelServiceClient.CardSupport>> support = support(theirs == null ? List.of(mine) : List.of(mine, theirs));
+        List<String> pools = support.isPresent() ? testedPools : List.of();
+        if (theirs == null) {
+            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, random), list);
+            return new Check(violations(mine, list), null, candidates.size(), support.map(s -> notes(mine, s)).orElse(null), null, pools);
         }
-        long theirs = opponentDeck(userId, mine, opponentId);
-        return new Check(violations(mine.playerId(), list), violations(theirs, list), 0);
+        return new Check(violations(mine, list), violations(theirs, list), 0, support.map(s -> notes(mine, s)).orElse(null),
+                support.map(s -> notes(theirs, s)).orElse(null), pools);
     }
 
-    /** Starts a practice duel from the lobby's settings. 400 for a setting out of range or a deck that breaks the ban list. */
+    /**
+     * Starts a practice duel from the lobby's settings. 400 for a setting out of range, a deck that breaks the ban list,
+     * or a card the engine can't play.
+     */
     public UUID start(long userId, Settings s) {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
-        DeckRow mine = myDeck(userId, s.deck());
-        long playerId = mine.playerId();
+        Loaded mine = load(userId, s.deck()).orElseThrow(Practice::noDeck);
         range("Life Points", s.startingLp(), 1, MAX_LP);
         range("The bot's Life Points", s.botLp(), 1, MAX_LP);
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
+        if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
         Map<Long, BanStatus> list = banList(s.banList());
 
-        List<Violation> yours = violations(playerId, list);
+        List<Violation> yours = violations(mine, list);
         if (!yours.isEmpty()) throw bad("Your deck breaks the ban list: " + describe(yours));
-        long theirs;
+        Loaded theirs;
         if (s.opponent() != null) {
-            theirs = opponentDeck(userId, mine, s.opponent());
+            theirs = opponent(userId, mine, s.opponent());
+            if (theirs.main().isEmpty()) throw bad("The bot's deck has no Main Deck cards");
             List<Violation> broken = violations(theirs, list);
             if (!broken.isEmpty()) throw bad("The bot's deck breaks the ban list: " + describe(broken));
         } else {
-            // Any deck of the pool that keeps to the list, not the one you're playing; failing that, a mirror match.
-            List<Long> candidates = randomCandidates(userId, mine).stream().filter(p -> violations(p, list).isEmpty()).toList();
-            theirs = candidates.isEmpty() ? playerId : candidates.get(RANDOM.nextInt(candidates.size()));
+            // Any deck of the category that keeps to the list and that the engine can play; failing that, a mirror match.
+            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, s.random()), list);
+            theirs = candidates.isEmpty() ? mine : candidates.get(RANDOM.nextInt(candidates.size()));
         }
-        DeckRow opponent = deckRow(theirs).orElseThrow();
+        // An older duel service (deployed before YGO-132) can't say which cards it plays: duel as before, first passcodes.
+        Map<Integer, DuelServiceClient.CardSupport> support = support(List.of(mine, theirs)).orElse(null);
+        if (support != null) {
+            List<String> cant = notes(mine, support).unplayable();
+            if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in your deck yet: " + String.join(", ", cant));
+            cant = notes(theirs, support).unplayable();
+            if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in the bot's deck yet: " + String.join(", ", cant));
+        }
 
         DuelSpec.Rules rules = new DuelSpec.Rules(null, s.startingLp(), s.startingHand(), s.drawPerTurn());
         Integer botLp = s.botLp() != null && !s.botLp().equals(rules.startingLp()) ? s.botLp() : null;
@@ -152,37 +200,76 @@ public class Practice {
             case BOT -> 1;
         };
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
-                new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, deck(playerId), null, null, null, null, null),
-                new DuelSpec.Player(DuelSpec.Controller.BOT, null, deck(theirs), botLp, null, null, null, null)), first);
-        String label = deckName(opponent.deckName(), opponent.owner(), theirs) + " (" + opponent.gauntlet() + ")";
-        return duels.start(userId, spec, Duels.PRACTICE, label);
+                new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
+                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null)), first);
+        return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
     }
 
     // ---- decks
 
-    private DeckRow myDeck(long userId, String deckId) {
-        long playerId = ids.decode(PublicIdType.GAUNTLET_PLAYER, deckId).orElseThrow(Practice::noDeck);
-        return deckRow(playerId).filter(d -> owns(userId, d.playerId())).orElseThrow(Practice::noDeck);
+    /** Your deck by id: a finished Gauntlet deck of yours, or one of your editor decks' variants. */
+    private Optional<Loaded> load(long userId, String deckId) {
+        Optional<Long> player = ids.decode(PublicIdType.GAUNTLET_PLAYER, deckId);
+        if (player.isPresent()) return owns(userId, player.get()) ? Optional.of(gauntlet(player.get())) : Optional.empty();
+        return decks.duelList(userId, deckId).map(l -> editor(deckId, l, editorCutoff(userId, deckId)));
     }
 
-    /** A deck the bot may play against {@code mine}: same pool, finished, and public or yours. 404 otherwise. */
-    private long opponentDeck(long userId, DeckRow mine, String opponentId) {
-        long theirs = ids.decode(PublicIdType.GAUNTLET_PLAYER, opponentId).orElseThrow(Practice::noOpponent);
-        int ok = db.sql("""
-                        select count(*) from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
-                        where p.id = ? and p.finished_at is not null and g.tcg_cutoff = ? and (g.status = 'ENDED' or p.user_id = ?)""")
-                .params(theirs, mine.tcgCutoff(), userId).query(Integer.class).single();
-        if (ok == 0) throw noOpponent();
-        return theirs;
+    /** A deck the bot may play against {@code mine}: one of {@link #opponents}. 404 otherwise. */
+    private Loaded opponent(long userId, Loaded mine, String opponentId) {
+        Optional<Long> player = ids.decode(PublicIdType.GAUNTLET_PLAYER, opponentId);
+        if (player.isPresent()) {
+            boolean ok = db.sql("""
+                            select count(*) from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
+                            where p.id = ? and p.finished_at is not null and (g.status = 'ENDED' or p.user_id = ?)
+                              and (? or g.tcg_cutoff = ?)""")
+                    .params(player.get(), userId, mine.source() == Source.EDITOR, mine.cutoff()).query(Integer.class).single() > 0;
+            if (!ok) throw noOpponent();
+            return gauntlet(player.get());
+        }
+        return decks.duelList(userId, opponentId).map(l -> editor(opponentId, l, null)).orElseThrow(Practice::noOpponent);
     }
 
-    /** The decks a random opponent is drawn from: as {@link #opponents} but not the deck you're playing. */
-    private List<Long> randomCandidates(long userId, DeckRow mine) {
-        return db.sql("""
-                        select p.id from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
-                        where p.finished_at is not null and g.tcg_cutoff = ? and p.id <> ?
-                          and (g.status = 'ENDED' or p.user_id = ?)""")
-                .params(mine.tcgCutoff(), mine.playerId(), userId).query(Long.class).list();
+    /** Gauntlet decks are the default for every deck until the site's own bot decks exist (Theo: editor decks then default to those). */
+    private static Source categoryFor(Loaded mine, Source chosen) {
+        return chosen != null ? chosen : Source.GAUNTLET;
+    }
+
+    /** The decks a random opponent is drawn from: the category's, not the one you're playing, keeping to the list and playable. */
+    private List<Loaded> randomCandidates(long userId, Loaded mine, Source category, Map<Long, BanStatus> list) {
+        List<Loaded> all = new ArrayList<>();
+        if (category == Source.GAUNTLET) {
+            db.sql("""
+                            select p.id from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
+                            where p.finished_at is not null and (g.status = 'ENDED' or p.user_id = ?) and (? or g.tcg_cutoff = ?)""")
+                    .params(userId, mine.source() == Source.EDITOR, mine.cutoff()).query(Long.class).list()
+                    .forEach(p -> all.add(gauntlet(p)));
+        } else {
+            for (DeckService.DuelDeck d : decks.duelDecks(userId)) {
+                if (d.main() > 0) decks.duelList(userId, d.variantId()).ifPresent(l -> all.add(editor(d.variantId(), l, d.cutoff())));
+            }
+        }
+        List<Loaded> legal = all.stream().filter(l -> !l.id().equals(mine.id()) && !l.main().isEmpty() && violations(l, list).isEmpty()).toList();
+        Optional<Map<Integer, DuelServiceClient.CardSupport>> support = support(legal);
+        return support.map(s -> legal.stream().filter(l -> notes(l, s).unplayable().isEmpty()).toList()).orElse(legal);
+    }
+
+    private List<Deck> gauntletOpponents(long userId, Loaded mine) {
+        return db.sql(DECK_COLUMNS + """
+                         where p.finished_at is not null and (g.status = 'ENDED' or p.user_id = ?) and (? or g.tcg_cutoff = ?)
+                        order by (p.user_id = ?) desc, p.finished_at desc""")
+                .params(userId, mine.source() == Source.EDITOR, mine.cutoff(), userId).query((rs, n) -> deckOf(rs, userId)).list();
+    }
+
+    private List<Deck> editorDecks(long userId) {
+        return decks.duelDecks(userId).stream()
+                .map(d -> new Deck(d.variantId(), d.variant() == null ? d.deck() : d.deck() + " › " + d.variant(), null, true,
+                        Source.EDITOR, null, d.deckId(), d.variant(), d.folders(), d.cutoff(), d.main(), d.officialList(), null))
+                .toList();
+    }
+
+    private LocalDate editorCutoff(long userId, String variantId) {
+        return decks.duelDecks(userId).stream().filter(d -> d.variantId().equals(variantId)).findFirst()
+                .map(DeckService.DuelDeck::cutoff).orElse(null);
     }
 
     private boolean owns(long userId, long playerId) {
@@ -190,36 +277,98 @@ public class Practice {
                 .params(playerId, userId).query(Integer.class).single() > 0;
     }
 
-    private Optional<DeckRow> deckRow(long playerId) {
-        return db.sql("""
-                        select p.id, p.deck_name, u.display_name, g.name, g.tcg_cutoff
+    /** A Gauntlet deck: its picks in order (Main Deck) and the Extra Deck cards its bundles gave. */
+    private Loaded gauntlet(long playerId) {
+        record Row(String deckName, String owner, String gauntlet, LocalDate cutoff) {}
+        Row r = db.sql("""
+                        select p.deck_name, u.display_name, g.name, g.tcg_cutoff
                         from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id join app_user u on u.id = p.user_id
                         where p.id = ?""").param(playerId)
-                .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                        rs.getDate(5).toLocalDate())).optional();
+                .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getDate(4).toLocalDate())).single();
+        List<Card> main = db.sql("""
+                        select c.id, c.name, c.passcodes[1] from gauntlet_offer o join card c on c.id = o.chosen_card_id
+                        where o.player_id = ? order by o.pick_number""").param(playerId)
+                .query((rs, n) -> new Card(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(3))).list();
+        List<Card> extra = db.sql("""
+                        select c.id, c.name, c.passcodes[1] from gauntlet_extra_card x join card c on c.id = x.card_id
+                        where x.player_id = ? order by x.pick_number, x.id""").param(playerId)
+                .query((rs, n) -> new Card(rs.getLong(1), rs.getString(2), rs.getInt(3), rs.getInt(3))).list();
+        List<Card> all = new ArrayList<>(main);
+        all.addAll(extra);
+        String label = deckName(r.deckName(), r.owner(), playerId) + " (" + r.gauntlet() + ")";
+        return new Loaded(ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), Source.GAUNTLET, label, main, extra, all, r.cutoff());
+    }
+
+    /** An editor deck's variant: its Main and Extra Deck for the duel; the Side Deck counts for the ban list only. */
+    private static Loaded editor(String id, DeckService.DuelList l, LocalDate cutoff) {
+        java.util.function.Function<List<DeckService.DuelCard>, List<Card>> cards = list -> list.stream()
+                .map(c -> new Card(c.cardId(), c.name(), (int) c.passcode(), (int) c.firstPasscode())).toList();
+        List<Card> main = cards.apply(l.main()), extra = cards.apply(l.extra());
+        List<Card> all = new ArrayList<>(main);
+        all.addAll(extra);
+        all.addAll(cards.apply(l.side()));
+        return new Loaded(id, Source.EDITOR, l.name(), main, extra, all, cutoff);
     }
 
     private Deck deckOf(java.sql.ResultSet rs, long userId) throws java.sql.SQLException {
         long pid = rs.getLong(1);
         return new Deck(ids.encode(PublicIdType.GAUNTLET_PLAYER, pid), deckName(rs.getString(2), rs.getString(3), pid),
-                rs.getString(3), rs.getLong(4) == userId, Source.GAUNTLET, rs.getString(5), rs.getDate(6).toLocalDate(),
-                rs.getInt(7), (Long) rs.getObject(8));
-    }
-
-    /** A Gauntlet deck as passcodes: its picks in order (Main Deck), and the Extra Deck cards its bundles gave. */
-    private DuelSpec.Deck deck(long playerId) {
-        List<Integer> main = db.sql("""
-                        select c.passcodes[1] from gauntlet_offer o join card c on c.id = o.chosen_card_id
-                        where o.player_id = ? order by o.pick_number""").param(playerId).query(Integer.class).list();
-        List<Integer> extra = db.sql("""
-                        select c.passcodes[1] from gauntlet_extra_card x join card c on c.id = x.card_id
-                        where x.player_id = ? order by x.pick_number, x.id""").param(playerId).query(Integer.class).list();
-        return new DuelSpec.Deck(main, extra);
+                rs.getString(3), rs.getLong(4) == userId, Source.GAUNTLET, rs.getString(5), null, null, List.of(), rs.getDate(6).toLocalDate(),
+                rs.getInt(7), (Long) rs.getObject(8), rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant());
     }
 
     /** The deck's name as the Gauntlet shows it (GauntletService: its own, or "<player> - Gauntlet <id>"). */
     private String deckName(String chosen, String owner, long playerId) {
         return chosen != null ? chosen : owner + " - Gauntlet " + ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId);
+    }
+
+    // ---- the engine's cards
+
+    private volatile List<String> testedPools = List.of();
+
+    /** What the duel service says about the decks' cards (every artwork's passcode, and each card's first); empty if it can't be asked. */
+    private Optional<Map<Integer, DuelServiceClient.CardSupport>> support(List<Loaded> loaded) {
+        if (!service.configured()) return Optional.empty();
+        Set<Integer> passcodes = new HashSet<>();
+        for (Loaded l : loaded) for (Card c : l.all()) { passcodes.add(c.passcode()); passcodes.add(c.firstPasscode()); }
+        if (passcodes.isEmpty()) return Optional.of(Map.of());
+        try {
+            DuelServiceClient.Support s = service.support(passcodes);
+            testedPools = s.testedPools();
+            Map<Integer, DuelServiceClient.CardSupport> out = new HashMap<>();
+            s.cards().forEach(c -> out.put(c.passcode(), c));
+            return Optional.of(out);
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** A card plays if its artwork or (failing that) its first passcode does. */
+    private static boolean playable(Card c, Map<Integer, DuelServiceClient.CardSupport> s) {
+        return ok(s.get(c.passcode()), true) || ok(s.get(c.firstPasscode()), true);
+    }
+
+    private static boolean ok(DuelServiceClient.CardSupport c, boolean playable) {
+        return c != null && (playable ? c.playable() : c.tested());
+    }
+
+    /** The deck's cards the engine can't play, and those outside the tested pools (each name once, Main and Extra only). */
+    private static CardNotes notes(Loaded l, Map<Integer, DuelServiceClient.CardSupport> s) {
+        Set<String> unplayable = new java.util.TreeSet<>(), untested = new java.util.TreeSet<>();
+        List<Card> dueled = new ArrayList<>(l.main());
+        dueled.addAll(l.extra());
+        for (Card c : dueled) {
+            if (!playable(c, s)) unplayable.add(c.name());
+            else if (!ok(s.get(c.passcode()), false) && !ok(s.get(c.firstPasscode()), false)) untested.add(c.name());
+        }
+        return new CardNotes(List.copyOf(unplayable), List.copyOf(untested));
+    }
+
+    /** The deck as the engine takes it: each card's artwork passcode, or its first when the engine lacks that artwork. */
+    private static DuelSpec.Deck duelDeck(Loaded l, Map<Integer, DuelServiceClient.CardSupport> s) {
+        java.util.function.Function<List<Card>, List<Integer>> codes = cards -> cards.stream()
+                .map(c -> s != null && ok(s.get(c.passcode()), true) ? c.passcode() : c.firstPasscode()).toList();
+        return new DuelSpec.Deck(codes.apply(l.main()), codes.apply(l.extra()));
     }
 
     // ---- the ban list
@@ -238,23 +387,21 @@ public class Practice {
         return entries;
     }
 
-    /** The cards of the deck (Main and Extra) with more copies than {@code list} allows, by name. */
-    private List<Violation> violations(long playerId, Map<Long, BanStatus> list) {
+    /** The deck's cards with more copies than {@code list} allows, by name. */
+    private static List<Violation> violations(Loaded deck, Map<Long, BanStatus> list) {
         if (list.isEmpty()) return List.of();
-        record Count(long card, String name, int copies) {}
-        List<Count> counts = db.sql("""
-                        select c.id, c.name, count(*) from (
-                            select chosen_card_id as card_id from gauntlet_offer where player_id = ? and chosen_card_id is not null
-                            union all
-                            select card_id from gauntlet_extra_card where player_id = ?) d
-                        join card c on c.id = d.card_id group by c.id, c.name order by c.name""")
-                .params(playerId, playerId).query((rs, n) -> new Count(rs.getLong(1), rs.getString(2), rs.getInt(3))).list();
-        List<Violation> out = new ArrayList<>();
-        for (Count c : counts) {
-            BanStatus status = list.get(c.card());
-            if (status != null && c.copies() > status.maxCopies())
-                out.add(new Violation(c.name(), status.name(), c.copies(), status.maxCopies()));
+        Map<Long, Integer> copies = new LinkedHashMap<>();
+        Map<Long, String> names = new HashMap<>();
+        for (Card c : deck.all()) {
+            copies.merge(c.cardId(), 1, Integer::sum);
+            names.put(c.cardId(), c.name());
         }
+        List<Violation> out = new ArrayList<>();
+        copies.forEach((card, n) -> {
+            BanStatus status = list.get(card);
+            if (status != null && n > status.maxCopies()) out.add(new Violation(names.get(card), status.name(), n, status.maxCopies()));
+        });
+        out.sort(java.util.Comparator.comparing(Violation::card));
         return out;
     }
 

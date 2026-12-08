@@ -1155,6 +1155,8 @@ export interface GauntletPlayer {
   deckName: string;
   /** The player chose deckName (false: it's the default). */
   deckNameSet: boolean;
+  /** When the deck was finished (its last pick); null until then (YGO-132). */
+  finishedAt?: string | null;
 }
 
 export interface GauntletView {

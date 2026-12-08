@@ -125,6 +125,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     return next;
   }, { replace: true });
   const list = useMemo(() => listFor(state.value, variantId), [state.value, variantId]);
+  const baseVariantId = initial.variants.find((v) => v.base)!.id;   // the lobby names a deck by its variant, the base's included
   /** Replaces the list on screen: the base's, or the variant's (worked out again as changes). */
   const commit = (next: DeckList) => dispatch({ type: "set", value: withList(state.value, variantId, next) });
   const commitState = (next: DeckState) => dispatch({ type: "set", value: next });
@@ -423,6 +424,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         <div className="editor-header-actions">
           <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref, variantId))}>Download .ydk</button>
           <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null))}>View as text</button>
+          <button type="button" className="sm" title="Practice against the bot with this deck (or the variant on screen)"
+                  onClick={() => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`))}>Duel a bot</button>
           <Menu label="More deck actions" items={[
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },

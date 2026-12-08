@@ -43,13 +43,13 @@ public class DuelController {
         duels.delete(id, user.userId());
     }
 
-    /** Your finished Gauntlet decks, to practice with. */
+    /** Your decks to practice with: finished Gauntlet decks, and your editor decks and their variants (YGO-132). */
     @GetMapping("/practice/decks")
     public java.util.List<Practice.Deck> practiceDecks(@AuthenticationPrincipal CurrentUser user) {
         return practice.decks(user.userId());
     }
 
-    /** The decks the bot can play against your deck {@code deck} (YGO-127): the same pool, public or yours. */
+    /** The decks the bot can play against your deck {@code deck} (YGO-127, YGO-132): Gauntlet decks, then your editor decks. */
     @GetMapping("/practice/opponents")
     public java.util.List<Practice.Deck> practiceOpponents(@org.springframework.web.bind.annotation.RequestParam String deck,
                                                            @AuthenticationPrincipal CurrentUser user) {
@@ -60,9 +60,10 @@ public class DuelController {
     @GetMapping("/practice/check")
     public Practice.Check checkPractice(@org.springframework.web.bind.annotation.RequestParam String deck,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) String opponent,
+                                        @org.springframework.web.bind.annotation.RequestParam(required = false) Practice.Source random,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Long banList,
                                         @AuthenticationPrincipal CurrentUser user) {
-        return practice.check(user.userId(), deck, opponent, banList);
+        return practice.check(user.userId(), deck, opponent, random, banList);
     }
 
     /**
