@@ -83,7 +83,7 @@
 {"code":93221206,"name":"Ancient Elf","kind":"normal","effects":[]}
 {"code":31557782,"name":"Ancient Gear","kind":"effect","effects":[]}
 {"code":10509340,"name":"Ancient Gear Beast","kind":"effect","effects":[{"when":"continuous","actions":["negate-effects"],"side":"opp","zone":"monster","scope":"attacker"},{"when":"continuous","actions":["negate-effects"]},{"when":"continuous","actions":["negate-effects"]}]}
-{"code":80045583,"name":"Ancient Gear Cannon","kind":"effect","effects":[{"when":"ignition","actions":["damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":500,"to":"opp"}],"cost":["tribute-self"]}]}
+{"code":80045583,"name":"Ancient Gear Cannon","kind":"effect","effects":[{"when":"ignition","actions":["damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":500,"to":"opp"}],"cost":["tribute-self"]},{"when":"continuous","actions":["no-traps-in-battle"],"conditional":true}]}
 {"code":92001300,"name":"Ancient Gear Castle","kind":"spell","effects":[{"when":"continuous","actions":["stat"],"stat":{"atk":300}}]}
 {"code":67829249,"name":"Ancient Gear Drill","kind":"spell","effects":[]}
 {"code":1953925,"name":"Ancient Gear Engineer","kind":"effect","effects":[{"when":"continuous","actions":["negate-effects"],"side":"own","zone":"self","scope":"self"},{"when":"continuous","actions":["destroy","negate"],"side":"own","zone":"self","scope":"self"},{"when":"trigger:damage-step-end","actions":["destroy"],"side":"opp","zone":"field","scope":"target","count":1,"filter":["spelltrap"],"forced":true,"conditional":true}]}
@@ -1644,7 +1644,7 @@
 {"code":68334074,"name":"Miracle Restoring","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["code:CARD_BUSTER_BLADER"],"cost":["counters"]}]}
 {"code":80551130,"name":"Miraculous Descent","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"banished","scope":"target","count":1,"filter":["faceup","race:FAIRY"]},{"when":"continuous","actions":["destroy"],"side":"event","zone":"monster","scope":"event"},{"when":"continuous","actions":["destroy"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":37011715,"name":"Miraculous Rebirth","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"both","zone":"grave","scope":"target","count":1,"conditional":true}]}
-{"code":15960641,"name":"Mirage Dragon","kind":"effect","effects":[]}
+{"code":15960641,"name":"Mirage Dragon","kind":"effect","effects":[{"when":"continuous","actions":["no-traps-in-battle"],"conditional":true}]}
 {"code":49217579,"name":"Mirage Knight","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"statVaries":"s.atkval","conditional":true},{"when":"trigger:end","actions":["banish"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true,"conditional":true}]}
 {"code":48017809,"name":"Mirage Tube","kind":"spell","effects":[{"when":"activate:battletarget","actions":["damage"],"amounts":[{"damage":1000,"to":"opp"}],"conditional":true}]}
 {"code":41482598,"name":"Mirage of Nightmare","kind":"spell","effects":[{"when":"trigger:standby","actions":["draw"],"amounts":[{"draw":"?","to":"own"}],"forced":true,"oncePerTurn":true,"conditional":true,"review":["draw amount depends on the duel: 4-ht"]},{"when":"trigger:standby","actions":["tograve"],"side":"own","zone":"hand","scope":"pick","pick":"random","forced":true,"oncePerTurn":true,"conditional":true}]}
@@ -1779,7 +1779,7 @@
 {"code":74637266,"name":"Octoberser","kind":"normal","effects":[]}
 {"code":86088138,"name":"Ocubeam","kind":"normal","effects":[]}
 {"code":93217231,"name":"Offering to the Snake Deity","kind":"trap","effects":[{"when":"activate","actions":["destroy"],"side":"own","zone":"monster","scope":"target","count":1,"filter":["faceup","race:REPTILE"]}]}
-{"code":19230407,"name":"Offerings to the Doomed","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["faceup"]}]}
+{"code":19230407,"name":"Offerings to the Doomed","kind":"spell","effects":[{"when":"activate","actions":["destroy","skip-draw"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["faceup"]}]}
 {"code":45121025,"name":"Ogre of the Black Shadow","kind":"normal","effects":[]}
 {"code":79335209,"name":"Ojama Black","kind":"normal","effects":[]}
 {"code":8251996,"name":"Ojama Delta Hurricane!!","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"opp","zone":"field","scope":"all","conditional":true}]}
@@ -1863,7 +1863,7 @@
 {"code":90669991,"name":"Pineapple Blast","kind":"trap","effects":[{"when":"activate:summon","actions":["destroy"],"side":"opp","zone":"monster","scope":"all","conditional":true}]}
 {"code":50823978,"name":"Piranha Army","kind":"effect","effects":[]}
 {"code":34029630,"name":"Pitch-Black Power Stone","kind":"trap","effects":[]}
-{"code":88975532,"name":"Pitch-Black Warwolf","kind":"effect","effects":[]}
+{"code":88975532,"name":"Pitch-Black Warwolf","kind":"effect","effects":[{"when":"continuous","actions":["no-traps-in-battle"],"conditional":true}]}
 {"code":47415292,"name":"Pitch-Dark Dragon","kind":"effect","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":400},"conditional":true},{"when":"equip","actions":["stat"],"stat":{"def":400},"conditional":true},{"when":"equip","actions":["pierce"],"conditional":true}]}
 {"code":35429292,"name":"Pixie Knight","kind":"effect","effects":[{"when":"trigger:destroyed-by-battle","actions":["todeck"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["spell"],"forced":true,"conditional":true}]}
 {"code":55696885,"name":"Plague Wolf","kind":"effect","effects":[{"when":"ignition","actions":["stat"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true,"oncePerTurn":true},{"when":"continuous","actions":["stat"]},{"when":"trigger:end","actions":["destroy"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true}]}
@@ -1955,7 +1955,7 @@
 {"code":85684223,"name":"Reaper on the Nightmare","kind":"fusion","effects":[{"when":"continuous","actions":["battle-protect"]},{"when":"trigger:battle-damage","actions":["tograve"],"side":"own","zone":"hand","scope":"pick","pick":"random","forced":true,"conditional":true},{"when":"continuous","actions":["destroy"],"side":"own","zone":"self","scope":"self"},{"when":"continuous","actions":["destroy"],"side":"own","zone":"self","scope":"self"},{"when":"continuous","actions":["direct-attack"]}]}
 {"code":58577036,"name":"Reasoning","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"deck","scope":"all","review":["filter not understood: "]}]}
 {"code":23421244,"name":"Reborn Zombie","kind":"effect","effects":[{"when":"continuous","actions":["battle-protect"],"conditional":true}]}
-{"code":37576645,"name":"Reckless Greed","kind":"trap","effects":[{"when":"activate","actions":["draw"],"side":"own","zone":"self","scope":"self","amounts":[{"draw":2,"to":"own"}]}]}
+{"code":37576645,"name":"Reckless Greed","kind":"trap","effects":[{"when":"activate","actions":["draw","skip-draw"],"side":"own","zone":"self","scope":"self","amounts":[{"draw":2,"to":"own"}]}]}
 {"code":81191584,"name":"Recurring Nightmare","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"grave","scope":"target","count":2,"filter":["attribute:DARK","def<=0"]}]}
 {"code":96316857,"name":"Recycle","kind":"spell","effects":[{"when":"trigger:standby","actions":["todeck"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["monster"],"cost":["lp:300"],"oncePerTurn":true,"conditional":true}]}
 {"code":65570596,"name":"Red Archery Girl","kind":"normal","effects":[]}

@@ -78,7 +78,7 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
      * @param banished  face-up ones; face-down banished cards of the opponent have no code
      */
     public record Side(List<Card> monsters, List<Card> spells, List<Card> hand, int handCount, List<Card> graveyard,
-                       List<Card> banished, int deckCount, int extraCount) {
+                       List<Card> banished, int deckCount, int extraCount, List<Card> extra) {
 
         public Side {
             monsters = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(monsters));
@@ -86,6 +86,13 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
             hand = List.copyOf(hand);
             graveyard = List.copyOf(graveyard);
             banished = List.copyOf(banished);
+            extra = List.copyOf(extra);
+        }
+
+        /** A side without its Extra Deck's cards (the opponent's, or a test's). */
+        public Side(List<Card> monsters, List<Card> spells, List<Card> hand, int handCount, List<Card> graveyard,
+                    List<Card> banished, int deckCount, int extraCount) {
+            this(monsters, spells, hand, handCount, graveyard, banished, deckCount, extraCount, List.of());
         }
 
         /** The monsters on the field, without the empty zones. */
@@ -104,7 +111,20 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
      * Stats are the current ones, after effects (an equipped monster's ATK includes the equip).
      */
     public record Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
-                       int level, int attribute, long race, int attack, int defense) {
+                       int level, int attribute, long race, int attack, int defense, List<Counter> counters,
+                       CardRef equippedTo, List<CardRef> targets, int turnCounter) {
+
+        public Card {
+            counters = List.copyOf(counters);
+            targets = List.copyOf(targets);
+        }
+
+        /** A card without counters, equip target, continuous targets or turn count. */
+        public Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
+                    int level, int attribute, long race, int attack, int defense) {
+            this(code, controller, location, sequence, position, known, type, level, attribute, race, attack, defense,
+                    List.of(), null, List.of(), 0);
+        }
 
         public boolean isMonster() {
             return (type & TYPE_MONSTER) != 0;
@@ -131,6 +151,20 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
         }
     }
 
-    /** A link of the chain: the card and the player who activated it. */
-    public record Link(int code, int player, long description) {}
+    /**
+     * Counters on a card (YGO-123): {@code type} is the script's counter type (0x1 Spell Counter, 0x1009 Venom...),
+     * {@code count} how many.
+     */
+    public record Counter(int type, int count) {}
+
+    /** A link of the chain: the card, the player who activated it, and the cards it targets (places only; YGO-123). */
+    public record Link(int code, int player, long description, List<CardRef> targets) {
+        public Link {
+            targets = List.copyOf(targets);
+        }
+
+        public Link(int code, int player, long description) {
+            this(code, player, description, List.of());
+        }
+    }
 }

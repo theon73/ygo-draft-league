@@ -68,7 +68,11 @@ follows the opponent's moves, the service sends `{"type": "steps", "steps": [sta
 that changed something you can see, for the screen to play back. A "respond?" prompt with nothing you can respond with
 is passed for you (and logged). For "declare a card name", `{"type": "declarable", "query": "pot"}` returns the
 allowed cards matching the text. Players in `board` and
-prompts are seats (0 went first); `seat` says which is yours.
+prompts are seats (0 went first); `seat` says which is yours. Cards on the field also carry (YGO-123) their `counters`
+(`type`, `count`), `equippedTo` (the Equip Card's monster), `targets` (continuing targets: Call of the Haunted's monster)
+and `turnCounter` (Wave-Motion Cannon's turns, kept by `EngineDuel` from the core's card hints); chain links carry
+their `targets`, from the core's target messages; your side carries your Extra Deck's cards in `extra`. These are
+places (code 0): the screen finds the cards on the board.
 
 | Variable | Default | What |
 |---|---|---|

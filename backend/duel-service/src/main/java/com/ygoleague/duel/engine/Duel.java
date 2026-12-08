@@ -153,11 +153,12 @@ final class Duel implements AutoCloseable {
 
     /** A card as a query read it: {@code null} fields weren't asked for. Stats are current (after effects). */
     record Queried(int code, int position, int type, int level, int rank, int attribute, long race, int attack,
-                   int defense) {}
+                   int defense, List<Board.Counter> counters, com.ygoleague.duel.engine.Message.CardRef equippedTo, List<com.ygoleague.duel.engine.Message.CardRef> targets) {}
 
     /** The properties the board view reads. */
     static final int BOARD_QUERY = Ocg.QUERY_CODE | Ocg.QUERY_POSITION | Ocg.QUERY_TYPE | Ocg.QUERY_LEVEL
-            | Ocg.QUERY_RANK | Ocg.QUERY_ATTRIBUTE | Ocg.QUERY_RACE | Ocg.QUERY_ATTACK | Ocg.QUERY_DEFENSE;
+            | Ocg.QUERY_RANK | Ocg.QUERY_ATTRIBUTE | Ocg.QUERY_RACE | Ocg.QUERY_ATTACK | Ocg.QUERY_DEFENSE
+            | Ocg.QUERY_EQUIP_CARD | Ocg.QUERY_TARGET_CARD | Ocg.QUERY_COUNTERS;
 
     /**
      * Every card in one of a player's locations ({@code OCG_DuelQueryLocation}), in sequence order; for the Monster and
@@ -188,9 +189,13 @@ final class Duel implements AutoCloseable {
         if (size == 0) return null;
         int code = 0, position = 0, type = 0, level = 0, rank = 0, attribute = 0, attack = 0, defense = 0;
         long race = 0;
+        List<Board.Counter> counters = List.of();
+        com.ygoleague.duel.engine.Message.CardRef equippedTo = null;
+        List<com.ygoleague.duel.engine.Message.CardRef> targets = List.of();
         while (true) {
             int flag = b.getInt();
-            if (flag == Ocg.QUERY_END) return new Queried(code, position, type, level, rank, attribute, race, attack, defense);
+            if (flag == Ocg.QUERY_END)
+                return new Queried(code, position, type, level, rank, attribute, race, attack, defense, counters, equippedTo, targets);
             int next = b.position() + size - 4;
             switch (flag) {
                 case Ocg.QUERY_CODE -> code = b.getInt();
@@ -202,11 +207,35 @@ final class Duel implements AutoCloseable {
                 case Ocg.QUERY_RACE -> race = b.getLong();
                 case Ocg.QUERY_ATTACK -> attack = b.getInt();
                 case Ocg.QUERY_DEFENSE -> defense = b.getInt();
+                case Ocg.QUERY_EQUIP_CARD -> {
+                    com.ygoleague.duel.engine.Message.CardRef r = place(b);
+                    equippedTo = r.location() == 0 ? null : r;
+                }
+                case Ocg.QUERY_TARGET_CARD -> {
+                    int n = b.getInt();
+                    List<com.ygoleague.duel.engine.Message.CardRef> list = new ArrayList<>(n);
+                    for (int i = 0; i < n; i++) list.add(place(b));
+                    targets = List.copyOf(list);
+                }
+                case Ocg.QUERY_COUNTERS -> {
+                    int n = b.getInt();
+                    List<Board.Counter> list = new ArrayList<>(n);
+                    for (int i = 0; i < n; i++) {
+                        int v = b.getInt();
+                        list.add(new Board.Counter(v & 0xffff, v >>> 16));
+                    }
+                    counters = List.copyOf(list);
+                }
                 default -> {}
             }
             b.position(next);
             size = Short.toUnsignedInt(b.getShort());
         }
+    }
+
+    /** A card's place as the core writes it ({@code loc_info}): controller, location, sequence (32), position (32). */
+    private static com.ygoleague.duel.engine.Message.CardRef place(ByteBuffer b) {
+        return new com.ygoleague.duel.engine.Message.CardRef(0, Byte.toUnsignedInt(b.get()), Byte.toUnsignedInt(b.get()), b.getInt(), b.getInt());
     }
 
     /** A link of the chain being built: the card, and who activated it. */

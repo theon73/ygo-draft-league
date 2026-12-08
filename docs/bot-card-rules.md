@@ -319,6 +319,19 @@ Choice...).
   (Card of Sanctity: the bot's draws minus the opponent's; Card Destruction: only when it improves the bot's hand more,
   by hand size; Painful Choice: worth the worst of the five, the opponent picks).
 - **Deck-out:** never draw or search into a deck that leaves no draw next turn (a hard rule).
+- **Draws that skip the Draw Phase** (Theo, YGO-123: Reckless Greed went off at the end of his turn, so the bot skipped
+  the draw it was about to make): never at the end of the opponent's turn, only in the bot's own Main Phase 1, after
+  its draw. Tagged `skip-draw` from the script (`EFFECT_SKIP_DP` on its own player); Offerings to the Doomed counts the
+  skipped draw as one card in its cost.
+
+**Standing Traps** (Theo, YGO-123: Fairy Box went on at the end of his turn and paid 500 LP at the bot's Standby Phase
+before it could do anything; with his Mirage Dragon out it couldn't have been activated in the Battle Phase anyway).
+A Trap whose activation does nothing by itself, working on the opponent's attacks (Fairy Box, Mirror Wall, Ordeal of a
+Traveler, Begone, Knave!, Des Counterblow) or carrying an upkeep (Imperial Order), is never activated at the end of
+the opponent's turn nor in the bot's own Main Phase. One that works on attacks goes on at the start of the opponent's
+Battle Phase while they have a monster in Attack Position, or in their Main Phase 1 when their field stops Traps in the
+Battle Phase (Mirage Dragon, Pitch-Black Warwolf: tagged `no-traps-in-battle`); the others go on during the
+opponent's turn before its End Phase.
 - **Monsters that draw** follow the same test; summoning them is the summon rules'. Theo, for later: Card Trooper
   should almost always mill 3; Cyber Valley is usually summoned face-up and used to end a Battle Phase, protecting LP
   while keeping card advantage.

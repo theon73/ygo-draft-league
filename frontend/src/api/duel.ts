@@ -66,6 +66,31 @@ export interface BoardCard extends CardRef {
   monster: boolean;
   spell: boolean;
   trap: boolean;
+  // YGO-123: what's on and around the card. Places only (code 0): find the card on the board by its place.
+  counters?: Counter[];
+  equippedTo?: CardRef | null; // an Equip Card's monster
+  targets?: CardRef[]; // a card's continuing targets (Call of the Haunted's monster, Spellbinding Circle's)
+  turnCounter?: number; // turns counted on the card (Wave-Motion Cannon's charge)
+}
+
+/** Counters of one kind on a card: `type` is the script's counter number (0x1 Spell Counter). */
+export interface Counter {
+  type: number;
+  count: number;
+}
+
+/**
+ * What counters are called, by number (without the 0x1000 "no permit" flag), for the ones the March 2008 pool uses;
+ * the card's text names the rest. EDOPro's strings.conf isn't vendored.
+ */
+const COUNTER_NAMES: Record<number, string> = {
+  0x1: "Spell Counter", 0x3: "Bushido Counter", 0x9: "Venom Counter", 0xe: "A-Counter", 0x19: "Fog Counter",
+  0x1b: "Clock Counter", 0x25: "Chronicle Counter",
+};
+
+export function counterLabel(c: Counter): string {
+  const name = COUNTER_NAMES[c.type & 0xfff] ?? "Counter";
+  return `${c.count} ${name}${c.count === 1 ? "" : "s"}`;
 }
 
 export interface Side {
@@ -77,6 +102,7 @@ export interface Side {
   banished: BoardCard[];
   deckCount: number;
   extraCount: number;
+  extra?: BoardCard[]; // your own Extra Deck (YGO-123); empty for the opponent
 }
 
 export type DuelEvent =
@@ -107,7 +133,7 @@ export interface Board {
   lp: number[]; // by seat
   me: Side;
   opponent: Side;
-  chain: { code: number; name?: string; player: number; description: number; descriptionText?: string }[];
+  chain: { code: number; name?: string; player: number; description: number; descriptionText?: string; targets?: CardRef[] }[];
   recent: DuelEvent[];
 }
 

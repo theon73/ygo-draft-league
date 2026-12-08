@@ -34,6 +34,7 @@ final class MessageParser {
                 b.getInt();    // sequence
                 yield new Chaining(card, player, b.getLong(), b.getInt());
             }
+            case MSG_CARD_HINT -> new CardHint(place(b), u8(b), b.getLong());
             case MSG_BECOME_TARGET -> {
                 int n = b.getInt();
                 List<CardRef> cards = new ArrayList<>(n);

@@ -28,6 +28,14 @@ public final class EngineDuel implements AutoCloseable {
     /** By seat: the messages since that seat last answered, for {@link Board#recent()}. */
     @SuppressWarnings("unchecked")
     private final List<Message>[] recent = new List[]{new ArrayList<>(), new ArrayList<>()};
+    /**
+     * Turn counts on cards on the field (Wave-Motion Cannon; YGO-123), by place: the core announces them only in
+     * messages, so the host keeps them (a replay announces them again). A card leaving its place loses its count.
+     */
+    private final java.util.Map<String, Integer> turnCounters = new java.util.HashMap<>();
+    /** The cards each link of the current chain targets (YGO-123), by link number, from the core's target messages. */
+    private final java.util.Map<Integer, List<Message.CardRef>> linkTargets = new java.util.HashMap<>();
+    private int lastLink;
 
     EngineDuel(Duel duel, int[] playerAt) {
         this.duel = duel;
@@ -57,6 +65,16 @@ public final class EngineDuel implements AutoCloseable {
                         turnPlayer = t.player();
                     }
                     case NewPhase p -> phase = p.phase();
+                    case Message.CardHint h when h.hint() == Message.CHINT_TURN ->
+                            turnCounters.put(place(h.card().controller(), h.card().location(), h.card().sequence()), (int) h.value());
+                    case Message.Move v -> turnCounters.remove(place(v.from().controller(), v.from().location(), v.from().sequence()));
+                    case Message.Chaining c -> lastLink = c.link();
+                    case Message.BecomeTarget t when lastLink > 0 ->
+                            linkTargets.computeIfAbsent(lastLink, k -> new ArrayList<>()).addAll(t.cards());
+                    case Message.ChainEnd e -> {
+                        linkTargets.clear();
+                        lastLink = 0;
+                    }
                     case Message.SelectHint h -> selectHint = h;
                     case Prompt p -> {
                         prompt = lastPrompt = p;
@@ -144,7 +162,12 @@ public final class EngineDuel implements AutoCloseable {
      */
     public Board board(int seat) {
         Duel.Field field = duel.field();
-        List<Board.Link> chain = field.chain().stream().map(l -> new Board.Link(l.code(), l.controller(), l.description())).toList();
+        List<Duel.Link> links = field.chain();
+        List<Board.Link> chain = new ArrayList<>();
+        for (int i = 0; i < links.size(); i++) {
+            Duel.Link l = links.get(i);
+            chain.add(new Board.Link(l.code(), l.controller(), l.description(), linkTargets.getOrDefault(i + 1, List.of())));
+        }
         return new Board(seat, turnPlayer, phase, turn, field.lp(), side(seat, seat), side(1 - seat, seat), chain, recent[seat]);
     }
 
@@ -155,8 +178,9 @@ public final class EngineDuel implements AutoCloseable {
         List<Board.Card> hand = mine ? cards(player, Ocg.LOCATION_HAND, true) : List.of();
         List<Board.Card> grave = cards(player, Ocg.LOCATION_GRAVE, true);
         List<Board.Card> banished = cards(player, Ocg.LOCATION_REMOVED, mine);
+        List<Board.Card> extra = mine ? cards(player, Ocg.LOCATION_EXTRA, true) : List.of();   // YGO-123: your own only
         return new Board.Side(monsters, spells, hand, duel.count(player, Ocg.LOCATION_HAND), grave, banished,
-                duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA));
+                duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA), extra);
     }
 
     /** A location's cards by sequence ({@code null} for an empty zone), face-down ones hidden unless {@code seeAll}. */
@@ -169,14 +193,19 @@ public final class EngineDuel implements AutoCloseable {
                 out.add(null);
             } else if (seeAll || (q.position() & Ocg.POS_FACEUP) != 0) {
                 int level = q.rank() > 0 ? q.rank() : q.level();
+                int turns = turnCounters.getOrDefault(place(player, location, seq), 0);
                 out.add(new Board.Card(q.code(), player, location, seq, q.position(), true, q.type(), level,
-                        q.attribute(), q.race(), q.attack(), q.defense()));
+                        q.attribute(), q.race(), q.attack(), q.defense(), q.counters(), q.equippedTo(), q.targets(), turns));
             } else {
                 int type = location == Ocg.LOCATION_MZONE ? Board.TYPE_MONSTER : 0;
                 out.add(new Board.Card(0, player, location, seq, q.position(), false, type, 0, 0, 0, 0, 0));
             }
         }
         return out;
+    }
+
+    private static String place(int controller, int location, int sequence) {
+        return controller + ":" + (location & 0x7f) + ":" + sequence;
     }
 
     /** Lua errors the core logged (a card script's bug); the duel goes on regardless. */

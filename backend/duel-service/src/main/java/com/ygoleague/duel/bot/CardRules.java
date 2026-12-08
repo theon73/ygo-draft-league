@@ -232,6 +232,7 @@ final class CardRules {
     private int cost(CardTags.Effect e, boolean spendsCard, Board board) {
         int cost = spendsCard ? Values.CARD : 0;
         cost += e.discards() * Values.CARD;
+        if (e.does("skip-draw")) cost += Values.CARD;   // Offerings to the Doomed: the bot's next draw (YGO-123)
         if (e.tributes() > 0) {
             cost += board.me().fieldMonsters().mapToInt(values::value).sorted().limit(e.tributes()).sum();
         }
@@ -1222,6 +1223,45 @@ final class CardRules {
         CardRef target = theirs.size() == 1 ? theirs.getFirst().ref() : null;
         return new Verdict(withEffect - withAttack, target, "effect " + withEffect + " vs attack " + withAttack);
     }
+
+    // ---- Traps that work during the opponent's turn (YGO-123)
+
+    /**
+     * A Trap whose activation does nothing by itself: it works on the opponent's attacks (Fairy Box, Mirror Wall, Begone,
+     * Knave!) or carries an upkeep (Imperial Order). Activated at the end of the opponent's turn, as the generic play
+     * did, it pays its upkeep at the bot's Standby Phase before it ever works (Theo, YGO-123).
+     */
+    boolean isStandingTrap(int code) {
+        Optional<CardTags.Card> card = values.tags().card(code);
+        if (card.isEmpty() || !"trap".equals(card.get().kind())) return false;
+        List<CardTags.Effect> effects = card.get().effects();
+        if (effects.stream().anyMatch(e -> e.when().startsWith("activate"))) return false;
+        return effects.stream().anyMatch(e -> isBattleWork(e) || e.does("upkeep"));
+    }
+
+    private static boolean isBattleWork(CardTags.Effect e) {
+        return e.when().startsWith("trigger:attack") || e.when().startsWith("trigger:battle");
+    }
+
+    /**
+     * When a standing Trap goes on: on the opponent's turn, before its End Phase. One that works on attacks waits for
+     * the start of their Battle Phase while they have a monster that can attack, or goes on in their Main Phase 1 when
+     * their field stops Traps in the Battle Phase (Mirage Dragon).
+     */
+    boolean standingTrapNow(int code, Board board) {
+        if (board.myTurn() || board.phase() == END) return false;
+        boolean battle = values.tags().effects(code).stream().anyMatch(CardRules::isBattleWork)
+                || values.tags().effects(code).stream().anyMatch(e -> e.does("upkeep")) && code == MIRROR_WALL;
+        if (!battle) return true;
+        boolean attackers = board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack());
+        if (!attackers) return false;
+        boolean locked = board.opponent().fieldMonsters().anyMatch(c -> c.faceUp()
+                && values.tags().effects(c.code()).stream().anyMatch(e -> e.does("no-traps-in-battle")));
+        return locked ? board.phase() == MAIN1 : board.phase() == BATTLE_START;
+    }
+
+    /** Mirror Wall: its upkeep is its only tagged effect, but it works on attacks. */
+    static final int MIRROR_WALL = 22359980;
 
     // ---- dodging (YGO-121)
 
