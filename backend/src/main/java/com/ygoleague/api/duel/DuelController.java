@@ -20,8 +20,6 @@ import java.util.UUID;
 @RequestMapping("/api/duels")
 public class DuelController {
 
-    public record StartPractice(String deck) {}
-
     public record Started(UUID id) {}
 
     private final Duels duels;
@@ -51,12 +49,31 @@ public class DuelController {
         return practice.decks(user.userId());
     }
 
-    /** A practice duel: your deck against the bot playing a random deck of the same pool. */
+    /** The decks the bot can play against your deck {@code deck} (YGO-127): the same pool, public or yours. */
+    @GetMapping("/practice/opponents")
+    public java.util.List<Practice.Deck> practiceOpponents(@org.springframework.web.bind.annotation.RequestParam String deck,
+                                                           @AuthenticationPrincipal CurrentUser user) {
+        return practice.opponents(user.userId(), deck);
+    }
+
+    /** The lobby's ban list check (YGO-127): both decks' cards over the list's limits; no {@code opponent}: a random deck. */
+    @GetMapping("/practice/check")
+    public Practice.Check checkPractice(@org.springframework.web.bind.annotation.RequestParam String deck,
+                                        @org.springframework.web.bind.annotation.RequestParam(required = false) String opponent,
+                                        @org.springframework.web.bind.annotation.RequestParam(required = false) Long banList,
+                                        @AuthenticationPrincipal CurrentUser user) {
+        return practice.check(user.userId(), deck, opponent, banList);
+    }
+
+    /**
+     * A practice duel: your deck against the bot, with the lobby's settings (YGO-127). Only {@code deck} is required; with
+     * nothing else, the bot plays a random deck of the same pool under the default rules.
+     */
     @PostMapping("/practice")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
-    public Started startPractice(@org.springframework.web.bind.annotation.RequestBody StartPractice body,
+    public Started startPractice(@org.springframework.web.bind.annotation.RequestBody Practice.Settings body,
                                  @AuthenticationPrincipal CurrentUser user) {
-        return new Started(practice.start(user.userId(), body.deck()));
+        return new Started(practice.start(user.userId(), body));
     }
 
     @GetMapping("/{id}")

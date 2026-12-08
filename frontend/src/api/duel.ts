@@ -24,12 +24,43 @@ export interface DuelSummary {
   createdAt: string;
 }
 
+/** A finished deck (YGO-127): one of yours, or one the bot can play. `source`: a Gauntlet draft (the editor comes later). */
 export interface PracticeDeck {
   id: string;
   name: string;
+  owner: string;
+  mine: boolean;
+  source: "GAUNTLET";
   gauntlet: string;
   tcgCutoff: string;
   cards: number;
+  banListId: number | null; // the list its Gauntlet was drafted under, if any
+}
+
+/** The duel lobby's settings (YGO-127); everything but `deck` is optional. No `opponent`: a random deck of the pool. */
+export interface PracticeSettings {
+  deck: string;
+  opponent?: string | null;
+  banList?: number | null;
+  startingLp?: number;
+  botLp?: number;
+  startingHand?: number;
+  drawPerTurn?: number;
+  firstPlayer?: "COIN" | "ME" | "BOT";
+}
+
+export interface BanViolation {
+  card: string;
+  status: "FORBIDDEN" | "LIMITED" | "SEMI_LIMITED";
+  copies: number;
+  allowed: number;
+}
+
+/** Both decks against a ban list; `opponent` is null for a random deck, then `randomDecks` counts the legal ones. */
+export interface PracticeCheck {
+  deck: BanViolation[];
+  opponent: BanViolation[] | null;
+  randomDecks: number;
 }
 
 export const duelApi = {
@@ -37,7 +68,14 @@ export const duelApi = {
   remove: (id: string) => apiDelete(`/duels/${id}`),
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
-  startPractice: (deck: string) => apiPost<{ id: string }>("/duels/practice", { deck }),
+  practiceOpponents: (deck: string) => apiGet<PracticeDeck[]>(`/duels/practice/opponents?deck=${encodeURIComponent(deck)}`),
+  checkPractice: (deck: string, opponent: string | null, banList: number | null) => {
+    const q = new URLSearchParams({ deck });
+    if (opponent) q.set("opponent", opponent);
+    if (banList != null) q.set("banList", String(banList));
+    return apiGet<PracticeCheck>(`/duels/practice/check?${q}`);
+  },
+  startPractice: (settings: PracticeSettings) => apiPost<{ id: string }>("/duels/practice", settings),
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
   replay: (id: string, turn: number) => apiGet<{ turns: number; turn: number; steps: DuelState[] }>(`/duels/${id}/replay?turn=${turn}`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),

@@ -58,7 +58,7 @@ class PracticeApiTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate player_duel, gauntlet_extra_card, gauntlet_offer, gauntlet_player, gauntlet, card, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate player_duel, gauntlet_extra_card, gauntlet_offer, gauntlet_player, gauntlet, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
         yugi = users.save(new AppUser("Yugi"));
         kaiba = users.save(new AppUser("Kaiba"));
         elf = card("Gemini Elf", 69140098);
@@ -134,7 +134,113 @@ class PracticeApiTest {
         verify(service, never()).start(any());
     }
 
+    @Test
+    void theLobbysSettingsGoIntoTheDuel() throws Exception {
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        deck(kaiba, "Kaiba Corp", "2008-03-01", "ENDED", true, dragon, null);
+        String chosen = deck(kaiba, "Kaiba Land", "2008-03-01", "ENDED", true, magician, null);
+        send(post("/api/duels/practice"), yugi, """
+                {"deck": "%s", "opponent": "%s", "startingLp": 4000, "botLp": 16000, "startingHand": 6,
+                 "drawPerTurn": 2, "firstPlayer": "BOT"}""".formatted(mine, chosen)).andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(captor.capture());
+        DuelSpec spec = captor.getValue();
+        assertThat(spec.rules().startingLp()).isEqualTo(4000);
+        assertThat(spec.rules().startingHand()).isEqualTo(6);
+        assertThat(spec.rules().drawPerTurn()).isEqualTo(2);
+        assertThat(spec.firstPlayer()).isEqualTo(1);
+        assertThat(spec.players().get(0).startingLp(spec.rules())).isEqualTo(4000);
+        assertThat(spec.players().get(1).startingLp(spec.rules())).isEqualTo(16000);
+        assertThat(spec.players().get(1).deck().main()).containsExactly(46986414, 46986414, 46986414);
+    }
+
+    @Test
+    void withoutSettingsTheDuelIsAsBeforeTheLobby() throws Exception {
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(captor.capture());
+        assertThat(captor.getValue().rules()).isEqualTo(DuelSpec.Rules.DEFAULT);
+        assertThat(captor.getValue().firstPlayer()).isNull();
+        assertThat(captor.getValue().players().get(1).startingLp()).isNull();
+    }
+
+    @Test
+    void theBotsDecksAreThePoolsPublicOnesAndYours() throws Exception {
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        String running = deck(kaiba, "Running", "2008-03-01", "OPEN", true, magician, null);
+        String older = deck(kaiba, "Older pool", "2005-01-01", "ENDED", true, magician, null);
+        deck(kaiba, "Kaiba Corp", "2008-03-01", "ENDED", true, dragon, null);
+        send(get("/api/duels/practice/opponents?deck=" + mine), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].gauntlet").value("Battle City"))
+                .andExpect(jsonPath("$[0].mine").value(true))
+                .andExpect(jsonPath("$[1].gauntlet").value("Kaiba Corp"))
+                .andExpect(jsonPath("$[1].owner").value("Kaiba"))
+                .andExpect(jsonPath("$[1].source").value("GAUNTLET"));
+        // A deck from a running Gauntlet or another pool can't be asked for by id either.
+        for (String id : List.of(running, older))
+            send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + id + "\"}")
+                    .andExpect(status().isNotFound());
+        send(get("/api/duels/practice/opponents?deck=" + running), yugi, null).andExpect(status().isNotFound());
+        verify(service, never()).start(any());
+    }
+
+    @Test
+    void aDeckThatBreaksTheBanListCantDuel() throws Exception {
+        long list = banList("TCG 2008-03-01", java.util.Map.of(elf, "LIMITED", magician, "FORBIDDEN"));
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        String legal = deck(yugi, "Legal", "2008-03-01", "ENDED", true, dragon, null);
+        String forbidden = deck(kaiba, "Kaiba Land", "2008-03-01", "ENDED", true, magician, null);
+
+        send(get("/api/duels/practice/check?deck=" + mine + "&banList=" + list), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deck[0].card").value("Gemini Elf"))
+                .andExpect(jsonPath("$.deck[0].copies").value(3))
+                .andExpect(jsonPath("$.deck[0].allowed").value(1))
+                .andExpect(jsonPath("$.opponent").doesNotExist())
+                .andExpect(jsonPath("$.randomDecks").value(1));   // Legal; not Kaiba Land, nor the deck itself
+        send(get("/api/duels/practice/check?deck=" + legal + "&opponent=" + forbidden + "&banList=" + list), yugi, null)
+                .andExpect(jsonPath("$.deck.length()").value(0))
+                .andExpect(jsonPath("$.opponent[0].status").value("FORBIDDEN"));
+        send(get("/api/duels/practice/check?deck=" + mine), yugi, null).andExpect(jsonPath("$.deck.length()").value(0));
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"banList\": " + list + "}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Gemini Elf (3, 1 allowed)")));
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + legal + "\", \"opponent\": \"" + forbidden + "\", \"banList\": " + list + "}")
+                .andExpect(status().isBadRequest());
+        verify(service, never()).start(any());
+
+        // A random opponent is only drawn from decks that keep to the list: here none but your own, so a mirror match.
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + legal + "\", \"banList\": " + list + "}").andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(captor.capture());
+        assertThat(captor.getValue().players().get(1).deck().main()).containsExactly(89631139, 89631139, 89631139);
+    }
+
+    @Test
+    void settingsOutOfRangeAreRefused() throws Exception {
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        for (String setting : List.of("\"startingLp\": 0", "\"botLp\": 100001", "\"startingHand\": 21",
+                "\"drawPerTurn\": -1", "\"banList\": 999"))
+            send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", " + setting + "}").andExpect(status().isBadRequest());
+        verify(service, never()).start(any());
+    }
+
     // ---- fixtures
+
+    /** An official ban list with one revision. */
+    long banList(String name, java.util.Map<Long, String> entries) {
+        long list = jdbc.queryForObject("""
+                insert into ban_list (official_key, name, effective_date) values (?, ?, '2008-03-01') returning id""",
+                Long.class, "tcg/" + name, name);
+        long revision = jdbc.queryForObject("""
+                insert into ban_list_revision (ban_list_id, revision, content_hash) values (?, 1, 'x') returning id""",
+                Long.class, list);
+        entries.forEach((card, status) -> jdbc.update(
+                "insert into ban_list_entry (revision_id, card_id, status) values (?, ?, ?)", revision, card, status));
+        return list;
+    }
 
     long card(String name, long passcode) {
         return jdbc.queryForObject("""
