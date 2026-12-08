@@ -34,6 +34,12 @@ final class MessageParser {
                 b.getInt();    // sequence
                 yield new Chaining(card, player, b.getLong(), b.getInt());
             }
+            case MSG_BECOME_TARGET -> {
+                int n = b.getInt();
+                List<CardRef> cards = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) cards.add(place(b));
+                yield new BecomeTarget(List.copyOf(cards));
+            }
             case MSG_ATTACK -> {
                 CardRef attacker = place(b), target = place(b);
                 yield new Attack(attacker, target.location() == 0 ? null : target);
