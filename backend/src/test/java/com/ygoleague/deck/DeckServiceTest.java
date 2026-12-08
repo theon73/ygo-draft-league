@@ -1,0 +1,293 @@
+package com.ygoleague.deck;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.ygoleague.api.explore.ExploreController;
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.banlist.OfficialBanListImporter;
+import com.ygoleague.deck.DeckService.Cover;
+import com.ygoleague.deck.DeckService.Created;
+import com.ygoleague.deck.DeckService.DeckView;
+import com.ygoleague.deck.DeckService.Entry;
+import com.ygoleague.deck.DeckService.Folder;
+import com.ygoleague.deck.DeckService.ImportPreview;
+import com.ygoleague.deck.DeckService.Library;
+import com.ygoleague.gauntlet.GauntletService;
+import com.ygoleague.gauntlet.GauntletService.CreateRequest;
+import com.ygoleague.gauntlet.GauntletService.OfferView;
+import com.ygoleague.gauntlet.GauntletSettings;
+import com.ygoleague.support.PostgresTestConfig;
+import com.ygoleague.user.AppUser;
+import com.ygoleague.user.AppUserRepository;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Decks and deck folders (YGO-128) against Postgres: importing, exporting, organizing, deleting, privacy. */
+@SpringBootTest(properties = {
+        "app.catalog.sync.scheduled=false",
+        "app.banlists.import-on-startup=false",
+        "app.draft.timer.enabled=false",
+        "app.banlists.location=classpath*:fixtures/banlists/**/*.yaml",
+        "app.gauntlet.bundles=classpath*:fixtures/gauntlet-bundles/*.yaml",
+        "app.gauntlet.unlocks=classpath*:fixtures/gauntlet-unlocks/*.yaml"})
+@Import(PostgresTestConfig.class)
+class DeckServiceTest {
+
+    static final String FROG_LIST = """
+            Main Deck:
+            3x Des Frog
+            1x Sangan
+            2x Shrink
+            Polymerization
+            3x Sakuretsu Armor
+            1x D.3.S. Frog
+            ---------
+            Side Deck:
+            1x Slime Toad
+            Dark Magicain
+            ---------
+            """;
+
+    @Autowired DeckService decks;
+    @Autowired GauntletService gauntlets;
+    @Autowired OfficialBanListImporter importer;
+    @Autowired ExploreController explore;
+    @Autowired AppUserRepository users;
+    @Autowired JdbcTemplate jdbc;
+
+    Map<String, Long> cardIds = new HashMap<>();
+    CurrentUser alice, bob;
+
+    @BeforeEach
+    void seed() {
+        jdbc.execute("truncate deck_entry, deck_variant, deck, deck_folder, gauntlet_offer, gauntlet_player, gauntlet, "
+                + "ban_list_entry, ban_list_revision, ban_list, card_print, card_text_version, card, card_set, catalog_sync, "
+                + "league_invite, league_member, league, user_identity, app_user restart identity cascade");
+        card("Sakuretsu Armor", 56120475, "Trap Card");
+        card("Des Frog", 84451804, "Effect Monster");
+        card("Shrink", 55713623, "Spell Card");
+        card("Sangan", 26202165, "Effect Monster");
+        card("Polymerization", 24094653, "Spell Card", 27847700L);
+        card("D.3.S. Frog", 9910360, "Fusion Monster");
+        card("Slime Toad", 31600845, "Effect Monster");
+        card("Dark Magician", 46986414, "Normal Monster", 46986420L);
+        card("7 Colored Fish", 23771716, "Normal Monster");
+        alice = user("Alice");
+        bob = user("Bob");
+    }
+
+    @Test
+    void importsATextListSortedAndWithTheExtraDeckMoved() {
+        Created c = decks.importDeck("Frogs", null, FROG_LIST, alice);
+        DeckView d = decks.deck(c.id(), alice);
+        assertEquals(List.of("Des Frog", "Sangan", "Shrink", "Polymerization", "Sakuretsu Armor"), names(d.main()),
+                "monsters, spells, traps, in the list's order within each");
+        assertEquals(List.of(3, 1, 2, 1, 3), d.main().stream().map(Entry::copies).toList());
+        assertEquals(List.of("D.3.S. Frog"), names(d.extra()), "a Fusion listed in the Main Deck goes to the Extra Deck");
+        assertEquals(List.of("Slime Toad"), names(d.side()));
+        assertEquals(1, c.problems().size());
+        assertEquals("Dark Magicain", c.problems().getFirst().text());
+        assertTrue(c.problems().getFirst().suggestions().contains("Dark Magician"));
+        assertEquals(84451804L, d.coverPasscode(), "the default cover is the first Main Deck card");
+    }
+
+    @Test
+    void theTextExportIsTheListAgain() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        assertEquals("""
+                Main Deck:
+                3x Des Frog
+                1x Sangan
+                2x Shrink
+                1x Polymerization
+                3x Sakuretsu Armor
+                ---------
+                Extra Deck:
+                1x D.3.S. Frog
+                ---------
+                Side Deck:
+                1x Slime Toad
+                ---------
+                """, decks.text(id, alice));
+        String ydk = decks.ydk(id, alice);
+        assertTrue(ydk.contains("#main\n84451804\n84451804\n84451804\n26202165\n"));
+        assertTrue(ydk.contains("#extra\n9910360\n!side\n31600845\n"));
+    }
+
+    @Test
+    void aYdkKeepsItsArtworksAndRoundTrips() {
+        String id = decks.importDeck("DM", null, "#main\n46986420\n46986420\n46986414\n24094653\n#extra\n!side\n", alice).id();
+        DeckView d = decks.deck(id, alice);
+        assertEquals(List.of(46986420L, 46986414L, 24094653L), d.main().stream().map(Entry::passcode).toList(),
+                "two artworks of one card are two rows");
+        assertTrue(decks.text(id, alice).startsWith("Main Deck:\n3x Dark Magician\n1x Polymerization\n"), "the text counts the card once");
+        String again = decks.importDeck("DM 2", null, decks.ydk(id, alice), alice).id();
+        assertEquals(d.main(), decks.deck(again, alice).main());
+    }
+
+    @Test
+    void aWholeLineNameWinsOverACount() {
+        ImportPreview p = decks.preview("7 Colored Fish\n2 Sangan");
+        assertEquals("text", p.format());
+        assertEquals(List.of("7 Colored Fish", "Sangan"), names(p.main()));
+        assertEquals(List.of(1, 2), p.main().stream().map(Entry::copies).toList());
+        assertEquals(0, jdbc.queryForObject("select count(*) from deck", Integer.class), "a preview saves nothing");
+    }
+
+    @Test
+    void anImportWithNoCardsIsRefused() {
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.importDeck("X", null, "Nothing here\nat all", alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.importDeck("X", null, "  ", alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.importDeck("a/b", null, "Sangan", alice)), "not a file name");
+    }
+
+    @Test
+    void decksArePrivate() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.deck(id, bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.rename(id, "Mine", bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.delete(List.of(id), bob)));
+        Folder f = decks.createFolder("Alice's", null, alice);
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.create("B", f.id(), bob)), "nor can Bob use her folder");
+        assertTrue(decks.library(bob).decks().isEmpty());
+        assertTrue(decks.withCard("frog", bob).isEmpty());
+    }
+
+    @Test
+    void renamingDuplicatingAndTheCover() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        decks.rename(id, "  Frog Monarchs ", alice);
+        assertEquals("Frog Monarchs", decks.deck(id, alice).name());
+
+        decks.cover(id, new Cover(cardIds.get("Dark Magician"), 46986420L), alice);
+        assertEquals(46986420L, decks.deck(id, alice).coverPasscode());
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.cover(id, new Cover(cardIds.get("Sangan"), 46986420L), alice)),
+                "the artwork must be the card's");
+
+        DeckView copy = decks.deck(decks.duplicate(id, alice).id(), alice);
+        assertEquals("Frog Monarchs (copy)", copy.name());
+        assertEquals(decks.deck(id, alice).main(), copy.main());
+        assertEquals(46986420L, copy.coverPasscode(), "the cover comes along");
+        assertEquals("Frog Monarchs (copy 2)", decks.deck(decks.duplicate(id, alice).id(), alice).name());
+
+        decks.cover(id, null, alice);
+        assertNull(decks.deck(id, alice).cover());
+        assertEquals(84451804L, decks.deck(id, alice).coverPasscode(), "back to the first Main Deck card");
+    }
+
+    @Test
+    void foldersNestAndDeletingOneMovesItsContentsUp() {
+        Folder league = decks.createFolder("League", null, alice);
+        Folder season = decks.createFolder("Season 3", league.id(), alice);
+        Folder sides = decks.createFolder("Side ideas", season.id(), alice);
+        String frogs = decks.importDeck("Frogs", season.id(), FROG_LIST, alice).id();
+
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.moveFolder(league.id(), sides.id(), alice)), "not inside itself");
+        decks.deleteFolder(season.id(), alice);
+        Library lib = decks.library(alice);
+        assertEquals(league.id(), lib.decks().getFirst().folderId(), "the deck moved up to League");
+        assertEquals(league.id(), lib.folders().stream().filter(f -> f.name().equals("Side ideas")).findFirst().orElseThrow().parentId());
+        assertEquals(2, lib.folders().size());
+
+        decks.move(List.of(frogs), null, alice);
+        assertNull(decks.library(alice).decks().getFirst().folderId());
+        decks.moveFolder(sides.id(), null, alice);
+        assertNull(decks.library(alice).folders().stream().filter(f -> f.name().equals("Side ideas")).findFirst().orElseThrow().parentId());
+    }
+
+    @Test
+    void deletedDecksCanBeRestoredForThirtyDays() {
+        String a = decks.importDeck("A", null, FROG_LIST, alice).id();
+        String b = decks.importDeck("B", null, FROG_LIST, alice).id();
+        decks.delete(List.of(a, b), alice);
+        Library lib = decks.library(alice);
+        assertTrue(lib.decks().isEmpty());
+        assertEquals(2, lib.deleted().size());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.deck(a, alice)), "a deleted deck doesn't open");
+
+        decks.restore(List.of(a), alice);
+        assertEquals(1, decks.library(alice).decks().size());
+
+        jdbc.update("update deck set deleted_at = now() - interval '31 days'");
+        assertTrue(decks.library(alice).deleted().isEmpty(), "past 30 days it's purged");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.restore(List.of(b), alice)));
+    }
+
+    @Test
+    void findsDecksByCard() {
+        String frogs = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        decks.importDeck("Fish", null, "7 Colored Fish", alice);
+        var hits = decks.withCard("FROG", alice);
+        assertEquals(1, hits.size());
+        assertEquals(frogs, hits.getFirst().deckId());
+        assertEquals(List.of("D.3.S. Frog", "Des Frog"), hits.getFirst().cards());
+        assertTrue(decks.withCard("f", alice).isEmpty(), "two letters at least");
+    }
+
+    @Test
+    void copiesAGauntletDeck() {
+        card("Pot of Greed", 55144522, "Spell Card");   // the fixture list names these two
+        card("Future Card", 11111111, "Effect Monster");
+        for (int i = 1; i <= 11; i++) card("Monster " + i, 1000 + i, "Effect Monster");
+        for (int i = 1; i <= 5; i++) card("Spell " + i, 2000 + i, "Spell Card");
+        for (int i = 1; i <= 4; i++) card("Trap " + i, 3000 + i, "Trap Card");
+        importer.importAll();
+        long goat = explore.summary().banLists().getFirst().id();
+        String g = gauntlets.create(new CreateRequest("G", LocalDate.of(2005, 4, 1), goat,
+                new GauntletSettings(20, null, null, null, null, null)), alice);
+        Optional<OfferView> offer = gauntlets.offer(g, alice);
+        while (offer.isPresent()) offer = gauntlets.pick(g, offer.get().pickNumber(), offer.get().cards().getFirst().cardId(), alice);
+        String player = gauntlets.view(g, alice).you().playerId();
+
+        DeckView d = decks.deck(decks.fromGauntlet(g, player, null, alice).id(), alice);
+        assertEquals(20, d.main().stream().mapToInt(Entry::copies).sum());
+        assertEquals(gauntlets.deck(g, player, alice).deckName(), d.name());
+        assertEquals(d.main(), decks.deck(decks.fromGauntlet(null, player, null, alice).id(), alice).main(),
+                "the deck's id is enough");
+        assertFalse(d.main().isEmpty());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.fromGauntlet(g, player, null, bob)), "Bob isn't in the Gauntlet");
+    }
+
+    private static List<String> names(List<Entry> entries) {
+        return entries.stream().map(e -> e.card().name()).toList();
+    }
+
+    private void card(String name, long passcode, String type, Long... more) {
+        String frame = type.startsWith("Spell") ? "spell" : type.startsWith("Trap") ? "trap"
+                : type.startsWith("Fusion") ? "fusion" : type.startsWith("Normal") ? "normal" : "effect";
+        Long[] passcodes = new Long[more.length + 1];
+        passcodes[0] = passcode;
+        System.arraycopy(more, 0, passcodes, 1, more.length);
+        java.util.Arrays.sort(passcodes);
+        Long id = jdbc.queryForObject("""
+                insert into card (konami_id, passcodes, name, card_type, frame_type, race, description, tcg_date, raw, content_hash)
+                values (null, ?::bigint[], ?, ?, ?, 'Fiend', 'text', '2002-06-01'::date, '{}', 'h') returning id""", Long.class,
+                "{" + String.join(",", java.util.Arrays.stream(passcodes).map(String::valueOf).toList()) + "}", name, type, frame);
+        cardIds.put(name, id);
+    }
+
+    private static HttpStatus status(Runnable call) {
+        var e = assertThrows(ResponseStatusException.class, call::run);
+        return HttpStatus.valueOf(e.getStatusCode().value());
+    }
+
+    private CurrentUser user(String name) {
+        AppUser u = users.save(new AppUser(name));
+        return new CurrentUser(u.getId(), name, null, "dev", "u" + u.getId(), false);
+    }
+}

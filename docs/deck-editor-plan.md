@@ -1,0 +1,296 @@
+# Deck editor plan
+
+Started 2026-12-07 from Theo's brief, after YGO-127 (duel lobby). This replaces the single "deck editor" row (YGO-128)
+in [duel-sim-plan.md](duel-sim-plan.md) §Tickets, and it reverses PLANNING.md §0 "Decks: out of scope" (2026-11-25):
+the site now stores decks, because practice duels need them, future modes (pack opening) need them, and Dueling
+Nexus does them badly.
+
+A running doc, like [gauntlet-design.md](gauntlet-design.md): record decisions under their ticket as they land.
+
+## 1. Goals
+
+The editor is a core part of the site now, not a bridge. Two bars, in Theo's words: **comprehensive**, and it
+**has to feel good**.
+
+What Theo asked for (2026-12-07):
+
+1. **Folders** for decks (Dueling Nexus has none, and it's the thing that irritates him most).
+2. **Edit, duplicate, rename, delete, change the cover card** of a deck.
+3. **Variants**: one deck holds a base list and the changes he makes per opponent, instead of N loose copies.
+4. **Export** a `.ydk`, and **view the list as text** in this shape:
+   ```
+   Main Deck:
+   3x Des Frog
+   …
+   ---------
+   Extra Deck:
+   3x D.3.S. Frog
+   ---------
+   Side Deck:
+   1x Slime Toad
+   ---------
+   ```
+5. **Your league pool at hand**: in a season, the cards you own one click away.
+6. **Quick add and remove**: another copy, one fewer, gone, without hunting.
+7. **Limited card libraries**: for future modes where you open packs and build only from what you opened, the
+   editor draws from that library *with its counts*.
+8. **Ban list checks** against any list, not just one.
+9. **Alternate artworks** when we have them (polish).
+10. **Later: AI help** with edits and tuning, possibly as templated prompts.
+
+## 2. What already exists
+
+| Piece | Where | What the editor gets from it |
+|---|---|---|
+| Card catalog | `catalog.Card`, table `card` | Every TCG card; `passcodes` holds **every artwork's passcode** (ascending), so alternate arts are already known |
+| Card images | `image.*`, `CardImage.tsx`, `CardPreview.tsx` | Thumbnails and full images by passcode; alternate arts are fetched on demand (the warmer only does the first art) |
+| Card search | `GET /api/explore/cards`, `/api/explore/catalog/facets`, `PoolFilters.tsx` | Name and filter search with paging, reusable for the editor's search panel |
+| Ban lists | `banlist.*` (official + league custom, revisioned) | Every TCG list from 2002 on, and leagues' own lists; `Practice.check` already counts violations |
+| `.ydk` export | `GauntletService.ydk` | The file format, file-name rules (no characters Windows refuses) |
+| Deck breakdown | `DeckBreakdown.tsx` (YGO-126) | Type and Attribute histograms |
+| Duel lobby | `duels.Practice` (YGO-127) | `Practice.Source` has `GAUNTLET`; the editor adds `EDITOR`. Settings check decks against a ban list |
+| Season rosters | `season.roster.RosterService`, `season.pool.PoolOwnership` | Which cards a player owns in a season, how many |
+| Art crops | `AvatarPicker.tsx` (YGO-98) | Picking a card's art crop, reused for deck covers |
+
+## 3. Concepts
+
+Kept flat and card-centric where possible (Theo found extra layers confusing in the bundle workshop).
+
+- **Folder**: a user's own way of grouping decks. Folders can nest. A deck is in at most one folder, or none
+  (shown as "Unfiled" at the top level).
+- **Deck**: has a name, a cover (a card and which art), optional notes, a **format** (see below), and one or more
+  **variants**. The first variant is the **base**.
+- **Variant**: a named version of the deck ("vs Chaos", "Side for Frogs"). Each variant is a full list as far as the
+  player is concerned (export it, duel with it, check it), but it's stored as **changes to the base** (decision 1), so
+  when the base changes, every variant follows. A deck with one variant looks like any plain deck: variants don't
+  appear in the UI until you make one.
+- **Sections**: Main (40-60), Extra (0-15), Side (0-15). Defaults from the format; a card goes to Extra automatically
+  if it's a Fusion / Synchro / Xyz / Link monster.
+- **Entry**: a card, the art (passcode) for it, and copies. The same card in two arts is two entries; copy limits
+  count the card, not the entry.
+- **Format** (optional): what the deck is meant for, which decides the default checks and the default search scope:
+  - a **TCG cutoff** and **ban list** (e.g. "March 2008 list"), or
+  - a **season** (the league's rules: its pool, its ban list, your roster, its copy rules), or
+  - a **collection** (a library of cards with counts: pack modes, later), or
+  - none: any card, checked against the current list by default.
+- **Card source**: where the search panel draws cards from, with counts where they matter. One interface,
+  several implementations: the whole catalog (optionally to a cutoff), a season's pool, *your* season roster (owned
+  copies), a Gauntlet deck, a collection. The editor shows "in deck / available" on each card from a counted source.
+- **Check**: a list of problems for one variant under one set of rules: section sizes, copies over 3, ban list status,
+  cards released after the format's cutoff, cards you don't own enough of (counted sources), the season's extra rules,
+  and cards the duel engine can't play. Problems are advice, not blocks: you can always save a deck that breaks rules
+  (you might be building ahead of a list change). Only the duel lobby refuses, as it does now.
+
+## 4. The screens
+
+### 4.1 Deck library (`/decks`, "Decks" in the top bar)
+
+- **Left: folder tree.** All decks, Unfiled, your folders (nest, rename, delete; drag to reorder or re-parent). On a
+  phone the tree is a drop-down above the grid.
+- **Right: decks** as tiles: the cover art crop, name, format, variant count ("Base + 3"), main/extra/side counts, a
+  check badge (✓ or "2 problems" under its own format), last edited. A list view toggle for many decks.
+- **Actions** (a ⋯ menu on the tile, and right-click): Open, Rename, Duplicate, Move to folder, Change cover,
+  Export `.ydk`, Copy as text, Delete. Drag a tile onto a folder to move it. Multi-select (shift/ctrl click) for moving
+  or deleting several.
+- **Delete** is soft: the deck disappears at once with an **Undo** toast, and stays in "Recently deleted" for 30 days.
+- **Search** decks by name, and **by card** ("which of my decks play Sangan?").
+- **New deck**: empty, or **Import**: paste or drop a `.ydk`, paste a text list (the shape above, or "3 Des Frog",
+  "Des Frog x3"; unmatched lines listed for fixing), or copy one of your Gauntlet decks.
+
+### 4.2 Deck editor (`/decks/:id`, `?variant=` for a variant)
+
+Desktop, three columns:
+
+```
+┌ Header: name (click to rename) · format ▾ · variant tabs [Base] [vs Chaos] [+] · Saved ✓ · ⋯ ────────────┐
+│ Search / sources        │ Deck                                              │ Card panel          │
+│ [Catalog][My pool][…]   │ Main 40  (22 M · 11 S · 7 T)       sort ▾ view ▾ │ big image, text,    │
+│ name…  filters ▾        │ ▣▣▣ ▣▣ ▣ …  cards stacked, ×N badge             │ status on the       │
+│ results: image, name,   │ Extra 3                                           │ checked list, "in   │
+│ "2 in deck · own 3"     │ Side 1                                            │ deck 3/3 · own 3",  │
+│                         │ Check: March 2008 ▾  ✓ legal  │ Stats ▸           │ arts ▸              │
+└─────────────────────────┴───────────────────────────────────────────────────┴─────────────────────┘
+```
+
+Phone: two tabs, Deck and Add cards, with the card panel as a bottom sheet.
+
+**Feel** (what makes it fast):
+
+- **Adding**: click a search result to add one copy to Main (Extra for Extra Deck monsters); shift-click (or the
+  "to Side" button) for the Side Deck. Drag from results into any section.
+- **In the deck**: hover a card for `+` / `−` buttons on it; click to select it, then `+` / `-` / `Delete` keys, `S`
+  to move one copy to or from the Side Deck. Drag between sections, or out of the deck to remove.
+- **Counts everywhere**: results show how many you have in the deck and, from a counted source, how many you own;
+  adding past the limit is refused with a reason ("you own 2").
+- **Undo / redo** (Ctrl+Z / Ctrl+Shift+Z) for every change in the session.
+- **Autosave**: a short debounce after each change, a "Saving… / Saved" note, never a Save button. Two tabs on one
+  deck don't overwrite each other silently (a version number; the second gets "changed elsewhere, reload").
+- **Sort**: by kind (monsters, spells, traps; the default), then level, then name; or your own order by dragging.
+- **Card panel**: the last card hovered stays (as on the duel screen), with its text, its status on the checked list,
+  and its artworks.
+- **Live check**: the problems list under the deck, and the offending cards marked on the grid (the ban list's
+  Forbidden / Limited / Semi-Limited badges, red count when over).
+
+**Variants in the editor**: tabs above the deck. "+" makes a variant from the one on screen. On a variant, the
+grid shows the full list with changes marked (green "+2", struck-through "−1") and a "Changes from base" summary
+("+2 Kycoo, −2 Sakuretsu Armor"). Rename, reorder, delete a variant; "Make its own deck" copies it out as a new deck.
+
+**Header ⋯ menu**: Export `.ydk` (this variant), Copy text list / View text list (a dialog with the text and a Copy
+button), Duplicate, Change cover, Move to folder, Delete, Duel a bot with this deck (opens the lobby).
+
+### 4.3 Elsewhere
+
+- **Duel lobby** (YGO-127): your deck list includes editor decks, as "Deck › Variant", with folders.
+- **Gauntlet**: "Copy to my decks" on a finished deck.
+- **Season roster page**: "New deck from my roster" opens the editor with the season as the format.
+- **Card page** (`/cards/:id`): "Add to deck…" and "In your decks: …".
+
+## 5. Checks
+
+One function: a variant's list + a rule set → problems. Rule sets are assembled from the format:
+
+| Rule | Source | Notes |
+|---|---|---|
+| Section sizes | format (defaults 40-60 / 0-15 / 0-15) | Older formats may differ; the defaults are configurable per format, not hardcoded |
+| Copies per card | 3, lowered by the ban list | Counted across Main, Extra and Side together, and across arts |
+| Ban list | the chosen list's revision | Any official list or a league's custom list you can see |
+| Release date | the format's cutoff (a ban list's date counts as one) | A card released after the list's date isn't legal in that format |
+| Ownership | a counted source | Copies in the deck (all sections) ≤ copies owned |
+| Season rules | season config | The "Deck check" backlog item in PLANNING §4 (soft bans, ownership-required cards, "own 1, play up to N"), read from the season's rules version in effect |
+| Playable | the duel engine's card data | Only matters for duels; shown as a note, not a problem |
+
+"Check against" is a picker on the editor (default: the deck's format), and a **"Legal in"** view lists every official
+list the variant passes (83 lists × 60 cards is trivial to compute), e.g. "Legal: 2008-03 to 2008-09".
+
+## 6. Data model (sketch)
+
+New tables, one Flyway migration per ticket that needs them. Public ids through `PublicIds` as elsewhere. All of it is
+user-scoped (decks are personal), so access is "owner only" until sharing exists; season-format decks still go through
+`SeasonAccess.member` when they read the season.
+
+```sql
+deck_folder  (id, user_id, parent_id null, name, position, created_at)
+deck         (id, user_id, folder_id null, name, notes null,
+              cover_card_id null, cover_passcode null,
+              format jsonb null,           -- {"kind":"cutoff","tcgCutoff":…,"banListId":…} | {"kind":"season",…} | {"kind":"collection",…}
+              version int,                 -- optimistic concurrency for autosave
+              deleted_at null, created_at, updated_at)
+deck_variant (id, deck_id, name, position, is_base, created_at, updated_at)
+deck_entry   (variant_id, section MAIN|EXTRA|SIDE, card_id, passcode, copies, position,
+              primary key (variant_id, section, card_id, passcode))
+```
+
+- The base variant's entries are its list. A non-base variant's entries are **deltas** (`copies` can be negative)
+  applied to the base and clamped at 0 (decision 1). The service always returns resolved lists; only the editor's
+  "changes" view uses deltas.
+- `passcode` must be one of the card's `passcodes`; the default is the card's first.
+- Collections (later): `collection (id, user_id, kind, source_ref)` and `collection_card (collection_id, card_id,
+  copies)` with an append-only event log behind it, like rosters, when pack opening is built. The `format` JSON
+  already has room for it.
+- History (later): a snapshot of a variant's resolved list per editing session, for "restore yesterday's version".
+
+**Saving**: the editor sends a variant's whole list with the deck's `version` (`PUT /api/decks/{id}/variants/{v}`);
+the server diffs it, bumps `version`, and answers 409 with the current deck if `version` is stale. Whole-list saves
+keep the API simple and make undo purely client-side.
+
+**API (sketch)**: `GET/POST /api/decks`, `GET/PATCH/DELETE /api/decks/{id}` (rename, move, cover, format, notes),
+`POST /api/decks/{id}/duplicate`, `POST /api/decks/{id}/restore`, variants under `/api/decks/{id}/variants`,
+`GET /api/decks/{id}/variants/{v}/ydk` and `/text`, `POST /api/decks/import` (ydk / text / gauntlet), `GET
+/api/decks/{id}/variants/{v}/check?banList=…`, `GET /api/decks/{id}/variants/{v}/legal-in`, folders under
+`/api/deck-folders`, sources under `/api/card-sources/{kind}/{ref}/cards`.
+
+**Exports**:
+- `.ydk`: `#main`, `#extra`, `!side`, one passcode per copy (the chosen art's passcode). File name = deck name, or
+  "Deck - Variant" for a variant, same filename rules as Gauntlet decks.
+- Text: Theo's shape above (sections with `Nx Name`, `---------` between, the editor's order). Empty sections are left
+  out.
+- Maybe later: `ydke://` URLs (EDOPro's paste format), one line to copy.
+
+**Duels**: `Practice.Source.EDITOR`; a deck id in lobby settings names a variant. The DuelSpec gets each entry's
+card passcode as the engine knows it (an alternate art maps to the card's main passcode if the engine lacks it).
+The lobby's existing ban-list check runs on the resolved list. The bot's random opponent deck for an editor deck:
+a deck of the same cutoff, as for Gauntlet decks (decided in the lobby ticket).
+
+**Frontend notes** (for Theo): the editor's state is one reducer (deck + undo stack) so undo/redo and autosave fall
+out of it; drag and drop uses the browser's own drag events on desktop and the tap controls on phones, since HTML5
+drag doesn't work on touch screens (a library such as dnd-kit is the alternative if that feels poor); the search
+results list is paged from the server, so 12k cards never load at once.
+
+## 7. Decisions
+
+Gameplay and product calls are Theo's; the recommendation comes first. Technical calls are recorded as made.
+
+| # | Question | Recommendation | Status |
+|---|---|---|---|
+| 1 | Variants: **changes on top of the base** (base edits flow into every variant) or **independent copies** (each variant frozen once made)? | Changes on top of the base: it's how Theo describes his own workflow ("a base list, then modifications per opponent"), and it keeps "fix a card in the base" one edit. A variant whose change no longer applies (it removed a card the base dropped) is clamped and flagged. | **Open: Theo wants to discuss first (2026-12-08)** |
+| 2 | Folders: nested, or one level? | Nested: costs nothing extra in the schema, and it's the thing Dueling Nexus lacks. | Decided (Theo, 2026-12-08): nested |
+| 3 | Can a deck break its format's rules and still be saved? | Yes, problems are advice; only the duel lobby (and later league play) refuses. | Decided (Theo, 2026-12-08): yes, saved with problems shown |
+| 4 | Decks private only in v1? Sharing (a read-only link, "copy this deck"), public decks, and league deck registration later. | Private in v1. | Decided (Theo, 2026-12-08): private in v1, sharing later |
+| 5 | Art choice per card entry (all copies of an entry share an art; two arts = two entries) | Per entry. | Technical: decided |
+| 6 | Delete: soft delete, Undo toast, "Recently deleted" for 30 days | | Technical: decided |
+| 7 | Whole-list saves with an optimistic `version`; client-side undo | | Technical: decided |
+| 8 | Gauntlet decks stay fixed; "Copy to my decks" makes an editor deck from one | Matches the duel plan (Gauntlet decks are fixed after the draft) | Technical: decided |
+
+## 8. Tickets
+
+Numbers are provisional (whatever is next when each starts), in build order. Each ends in something Theo can use.
+Sample bot decks (was YGO-129 in the duel plan) move after these, and become editor decks owned by the site, built
+with this editor.
+
+| Ticket | What | Ends in | Status |
+|---|---|---|---|
+| YGO-128 | **Deck library.** Schema (folders, decks, variants, entries), the deck service and API, the `/decks` page: folder tree, deck tiles with cover art, rename, duplicate, move (menu and drag), change cover (art crop picker), soft delete with Undo and Recently deleted, search by name and by card. Import from `.ydk`, pasted text, and Gauntlet decks ("Copy to my decks"). Export `.ydk` and the text list (view and copy). | Theo's Dueling Nexus decks imported and organized in folders, exportable | Built: see [YGO-128 build notes](#ygo-128-build-notes) |
+| YGO-129 | **The editor.** Three-column editor (phone: tabs): catalog search with the Explore filters and paging, click / shift-click / drag to add, `+` / `−` on cards, keyboard shortcuts, Main / Extra / Side with auto-Extra, stacked cards with counts, sort and manual order, card panel, autosave with version conflict handling, undo / redo, section size and 3-copy checks. | Decks built and edited on the site | |
+| YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | |
+| YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | |
+| YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | |
+| YGO-133 | **Season pool as a source.** Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
+| YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
+| YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
+| Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
+
+## YGO-128 build notes
+
+Built 2026-12-08 on `ygo-128-deck-editor`.
+
+- **Schema (V56):** `deck_folder` (nesting by `parent_id`), `deck` (name, folder, cover card and passcode, `deleted_at`),
+  `deck_variant` (one base variant per deck for now; how other variants are stored is still open, decision 1),
+  `deck_entry` (variant, section, card, passcode, copies, position). Public ids `DECK` (13) and `DECK_FOLDER` (14).
+  The format and the optimistic `version` from §6 come with the tickets that use them (YGO-129/130).
+- **Import** (`deck.DeckLists`, no Spring): a `.ydk` (markers, or every line a passcode) or a text list: section
+  headers ("Main Deck:", "Extra Deck (3)", "Side", "Fusion Deck"), counts as "3x", "3 ", "x3", separators, "//"
+  comments and bullets; "Monsters (20)"-style headers are skipped. Names match like the ban list import
+  (`CardNameIndex`: case, quotes, dashes, accents), and a line that is a whole card name wins over a count ("7 Colored
+  Fish"). Extra Deck monsters listed in the Main Deck move to the Extra Deck; each section is ordered monsters, spells,
+  traps, keeping the list's order within. Lines that don't match come back with the three closest names; the dialog
+  previews as you type and a suggestion fixes the line in place. Theo's Frog list from the brief round-trips exactly
+  (import, then the text export, is the same text).
+- **Exports:** `.ydk` named after the deck (one passcode per copy, the entry's artwork); text in Theo's shape, artworks
+  of one card counted together.
+- **Library (`/decks`):** folder tree with counts (a drop-down on phones), All decks / Unfiled / Recently deleted,
+  tiles or a list, sort by last edited or name, search by deck name or by a card in the deck, select with the tick or
+  shift-click then move or delete, drag decks or folders onto a folder. Deleting a folder moves its contents up a level
+  (nothing is deleted). Deleted decks: Undo on the toast, restore for 30 days; past that they're purged when their owner
+  opens the library (no scheduler: scheduling only runs with the catalog sync).
+- **Deck page (`/decks/:id`):** cover (click to change), rename, Download .ydk, View as text (copy), duplicate, move,
+  delete, the Main Deck by kind, Extra and Side, Type / Attribute bars.
+- **Elsewhere:** "Copy to my decks" on a finished Gauntlet deck (and the import dialog's Gauntlet tab); Decks in the
+  top bar for signed-in users.
+- **Not yet:** a "New deck" button for an empty deck (the endpoint exists; it arrives with the editor, YGO-129, since an
+  empty deck can't be filled before then).
+
+## 9. AI help (later, exploratory)
+
+Staged so each step is useful on its own and cost stays controlled:
+
+1. **Templated prompts, no API**: "Copy prompt" buttons that put the deck, its format, the card pool or roster, the
+   ban list and a task ("suggest 3 side deck cards against this list", "what would you cut to get to 40", "explain
+   the deck's game plan") on the clipboard, to paste into any assistant. No cost, no keys, ships fast.
+2. **In-app suggestions**: the same templates through the Claude API from the backend, with the deck's legal card
+   source in the prompt so suggestions are cards you can actually use, answers as structured edits ("+1 X, −1 Y")
+   that apply as a new variant. Needs per-user limits and a cost check first.
+3. **Measured suggestions**: a suggested variant played against the original by the duel sim's bots (the matchup sims
+   above), so a suggestion comes with a win rate, not just an argument. The bots are still level 1 plus card rules, so
+   numbers are a signal, not a verdict.
+
+Open for later: which model, the limits per user, and whether suggestions see other players' decks (no, by default).

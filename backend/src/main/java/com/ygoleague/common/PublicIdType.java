@@ -18,7 +18,9 @@ public enum PublicIdType {
     GAUNTLET_MATCH(9),
     USER(10),
     NOTIFICATION(11),
-    SITE_INVITE(12);
+    SITE_INVITE(12),
+    DECK(13),
+    DECK_FOLDER(14);
 
     private final long tag;
 

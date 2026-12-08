@@ -1,0 +1,618 @@
+package com.ygoleague.deck;
+
+import com.ygoleague.api.explore.CatalogController.CatalogCard;
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.banlist.CardNameIndex;
+import com.ygoleague.banlist.CardRef;
+import com.ygoleague.common.PublicIdType;
+import com.ygoleague.common.PublicIds;
+import com.ygoleague.deck.DeckLists.Line;
+import com.ygoleague.deck.DeckLists.Parsed;
+import com.ygoleague.deck.DeckLists.Row;
+import com.ygoleague.deck.DeckLists.Section;
+import com.ygoleague.gauntlet.GauntletService;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * A user's decks and deck folders (YGO-128, docs/deck-editor-plan.md). Decks are private: every call names the caller,
+ * and a deck or folder that isn't theirs is a 404, as if it didn't exist.
+ *
+ * <p>Each deck has a base variant holding its cards (other variants come with YGO-131). Deleting is soft: a deleted deck
+ * is listed under Recently deleted for {@link #KEEP_DELETED} and can be restored; older ones are purged the next time
+ * their owner opens the library.
+ */
+@Service
+public class DeckService {
+
+    public static final Duration KEEP_DELETED = Duration.ofDays(30);
+    static final int MAX_DECKS = 1000;
+    static final int MAX_FOLDERS = 200;
+    static final int MAX_NAME = 60;
+    static final int MAX_IMPORT_CHARS = 50_000;
+
+    /** A card as the deck pages show it: enough for the image, the kind and a short stats line. */
+    public record DeckCard(long cardId, String name, String cardType, String frameType, String race, String attribute,
+                           Integer level, Integer rank, Integer linkRating, Integer atk, Integer def, List<Long> passcodes) {}
+
+    /** One card in one artwork in a section, with its copies. */
+    public record Entry(DeckCard card, long passcode, int copies) {}
+
+    public record Cover(long cardId, long passcode) {}
+
+    /** A deck's tile in the library. {@code coverPasscode}: the chosen cover, else the first Main Deck card, else null. */
+    public record DeckSummary(String id, String name, String folderId, Long coverPasscode, boolean coverChosen, int main,
+                              int extra, int side, int variants, Instant createdAt, Instant updatedAt, Instant deletedAt) {}
+
+    public record Folder(String id, String parentId, String name) {}
+
+    /** The library: folders, decks, and decks deleted in the last {@link #KEEP_DELETED} (newest first). */
+    public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted) {}
+
+    public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
+                           List<Entry> extra, List<Entry> side, Instant createdAt, Instant updatedAt) {}
+
+    /** A line of an import that didn't become cards, with the closest card names when it looked like a name. */
+    public record Problem(int line, String text, String reason, List<String> suggestions) {}
+
+    /** What an import would make, before making it. */
+    public record ImportPreview(String format, List<Entry> main, List<Entry> extra, List<Entry> side, List<Problem> problems) {}
+
+    public record Created(String id, List<Problem> problems) {}
+
+    /** A deck holding cards whose names contain the search, and which ones. */
+    public record CardHit(String deckId, List<String> cards) {}
+
+    private final JdbcClient jdbc;
+    private final PublicIds ids;
+    private final GauntletService gauntlets;
+
+    public DeckService(JdbcClient jdbc, PublicIds ids, GauntletService gauntlets) {
+        this.jdbc = jdbc;
+        this.ids = ids;
+        this.gauntlets = gauntlets;
+    }
+
+    // ---- Reading ------------------------------------------------------------------------------------------------
+
+    @Transactional
+    public Library library(CurrentUser user) {
+        jdbc.sql("delete from deck where user_id = :u and deleted_at < :cutoff")
+                .param("u", user.userId()).param("cutoff", java.sql.Timestamp.from(Instant.now().minus(KEEP_DELETED))).update();
+        List<Folder> folders = jdbc.sql("select id, parent_id, name from deck_folder where user_id = :u order by lower(name), id")
+                .param("u", user.userId())
+                .query((rs, n) -> new Folder(folderId(rs.getLong(1)), folderId(rs.getObject(2, Long.class)), rs.getString(3)))
+                .list();
+        List<DeckSummary> all = summaries(user.userId());
+        return new Library(folders, all.stream().filter(d -> d.deletedAt() == null).toList(),
+                all.stream().filter(d -> d.deletedAt() != null).sorted(Comparator.comparing(DeckSummary::deletedAt).reversed()).toList());
+    }
+
+    private List<DeckSummary> summaries(long userId) {
+        return jdbc.sql("""
+                        select d.id, d.name, d.folder_id, d.cover_passcode,
+                               (select e.passcode from deck_entry e where e.variant_id = v.id and e.section = 'MAIN'
+                                order by e.position limit 1),
+                               (select coalesce(sum(e.copies), 0) from deck_entry e where e.variant_id = v.id and e.section = 'MAIN'),
+                               (select coalesce(sum(e.copies), 0) from deck_entry e where e.variant_id = v.id and e.section = 'EXTRA'),
+                               (select coalesce(sum(e.copies), 0) from deck_entry e where e.variant_id = v.id and e.section = 'SIDE'),
+                               (select count(*) from deck_variant x where x.deck_id = d.id),
+                               d.created_at, d.updated_at, d.deleted_at
+                        from deck d join deck_variant v on v.deck_id = d.id and v.is_base
+                        where d.user_id = :u order by d.updated_at desc, d.id desc""")
+                .param("u", userId)
+                .query((rs, n) -> {
+                    Long chosen = rs.getObject(4, Long.class);
+                    return new DeckSummary(deckId(rs.getLong(1)), rs.getString(2), folderId(rs.getObject(3, Long.class)),
+                            chosen != null ? chosen : rs.getObject(5, Long.class), chosen != null, rs.getInt(6), rs.getInt(7),
+                            rs.getInt(8), rs.getInt(9), instant(rs, 10), instant(rs, 11), instant(rs, 12));
+                })
+                .list();
+    }
+
+    @Transactional(readOnly = true)
+    public DeckView deck(String deckId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        Map<Section, List<Entry>> sections = entries(d.variantId);
+        Long first = sections.get(Section.MAIN).isEmpty() ? null : sections.get(Section.MAIN).getFirst().passcode();
+        Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
+        return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? cover.passcode() : first,
+                sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.createdAt, d.updatedAt);
+    }
+
+    /** The decks holding a card whose name contains {@code q} (at least 2 characters), with the matching names. */
+    @Transactional(readOnly = true)
+    public List<CardHit> withCard(String q, CurrentUser user) {
+        String term = q == null ? "" : q.strip();
+        if (term.length() < 2) return List.of();
+        String like = "%" + term.toLowerCase(java.util.Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        Map<Long, Set<String>> hits = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select d.id, c.name from deck d
+                        join deck_variant v on v.deck_id = d.id and v.is_base
+                        join deck_entry e on e.variant_id = v.id
+                        join card c on c.id = e.card_id
+                        where d.user_id = :u and d.deleted_at is null and lower(c.name) like :q
+                        order by d.id, c.name""")
+                .param("u", user.userId()).param("q", like)
+                .query((rs, n) -> hits.computeIfAbsent(rs.getLong(1), k -> new java.util.TreeSet<>()).add(rs.getString(2)))
+                .list();
+        return hits.entrySet().stream().map(e -> new CardHit(deckId(e.getKey()), List.copyOf(e.getValue()))).toList();
+    }
+
+    // ---- Exports --------------------------------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public String ydk(String deckId, CurrentUser user) {
+        DeckView d = deck(deckId, user);
+        return DeckLists.ydk(rows(d.main()), rows(d.extra()), rows(d.side()));
+    }
+
+    /** The list as text, one {@code Nx Name} row per card (artworks of the same card counted together). */
+    @Transactional(readOnly = true)
+    public String text(String deckId, CurrentUser user) {
+        DeckView d = deck(deckId, user);
+        return DeckLists.text(byName(d.main()), byName(d.extra()), byName(d.side()));
+    }
+
+    private static List<Row> rows(List<Entry> entries) {
+        return entries.stream().map(e -> new Row(e.card().name(), e.passcode(), e.copies())).toList();
+    }
+
+    private static List<Row> byName(List<Entry> entries) {
+        Map<Long, Row> out = new LinkedHashMap<>();
+        for (Entry e : entries) {
+            out.merge(e.card().cardId(), new Row(e.card().name(), e.passcode(), e.copies()),
+                    (a, b) -> new Row(a.name(), a.passcode(), a.copies() + b.copies()));
+        }
+        return List.copyOf(out.values());
+    }
+
+    // ---- Making decks ---------------------------------------------------------------------------------------------
+
+    @Transactional
+    public Created create(String name, String folderId, CurrentUser user) {
+        return new Created(deckId(insert(user, validName(name), folder(folderId, user), null, Map.of())), List.of());
+    }
+
+    /** What importing {@code content} (a .ydk or a text list) would make. */
+    @Transactional(readOnly = true)
+    public ImportPreview preview(String content) {
+        Resolved r = resolve(content);
+        Map<Long, DeckCard> cards = cards(r.cardIds());
+        Map<Section, List<Entry>> sections = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) {
+            sections.put(s, r.sections.get(s).stream().map(k -> new Entry(cards.get(k.cardId), k.passcode, k.copies)).toList());
+        }
+        return new ImportPreview(r.ydk ? "ydk" : "text", sections.get(Section.MAIN), sections.get(Section.EXTRA),
+                sections.get(Section.SIDE), r.problems);
+    }
+
+    /** Makes a deck from a .ydk or text list; lines that aren't cards are left out and returned as problems. */
+    @Transactional
+    public Created importDeck(String name, String folderId, String content, CurrentUser user) {
+        String n = validName(name);
+        Long folder = folder(folderId, user);
+        Resolved r = resolve(content);
+        if (r.sections.values().stream().allMatch(List::isEmpty)) throw bad("No cards found in the list");
+        return new Created(deckId(insert(user, n, folder, null, r.sections)), r.problems);
+    }
+
+    /**
+     * Copies a Gauntlet deck you can see (yours, or anyone's once the Gauntlet has ended) into your decks.
+     * {@code gauntletId} may be left out: the deck's player id names its Gauntlet.
+     */
+    @Transactional
+    public Created fromGauntlet(String gauntletId, String playerId, String folderId, CurrentUser user) {
+        Long folder = folder(folderId, user);
+        GauntletService.DeckView g = gauntlets.deck(gauntletId != null && !gauntletId.isBlank() ? gauntletId : gauntletOf(playerId),
+                playerId, user);
+        if (g.picks().isEmpty()) throw bad("That deck has no cards yet");
+        Map<Section, List<Key>> sections = new EnumMap<>(Section.class);
+        sections.put(Section.MAIN, merge(g.picks().stream().map(p -> key(p.card())).toList()));
+        sections.put(Section.EXTRA, merge(g.extraDeck().stream().map(e -> key(e.card())).toList()));
+        sections.put(Section.SIDE, List.of());
+        String name = fileSafe(g.deckName());
+        return new Created(deckId(insert(user, name.isEmpty() ? "Gauntlet deck" : name, folder, null, sortByKind(sections))), List.of());
+    }
+
+    /** The Gauntlet a deck (a Gauntlet player) belongs to, for callers that only know the deck (the duel lobby's list). */
+    private String gauntletOf(String playerId) {
+        long pid = ids.decode(PublicIdType.GAUNTLET_PLAYER, playerId).orElseThrow(DeckService::notFound);
+        long gid = jdbc.sql("select gauntlet_id from gauntlet_player where id = :p").param("p", pid).query(Long.class)
+                .optional().orElseThrow(DeckService::notFound);
+        return ids.encode(PublicIdType.GAUNTLET, gid);
+    }
+
+    @Transactional
+    public Created duplicate(String deckId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        Map<Section, List<Key>> sections = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) sections.put(s, new ArrayList<>());
+        jdbc.sql("select section, card_id, passcode, copies from deck_entry where variant_id = :v order by section, position")
+                .param("v", d.variantId)
+                .query((rs, n) -> sections.get(Section.valueOf(rs.getString(1))).add(new Key(rs.getLong(2), rs.getLong(3), rs.getInt(4))))
+                .list();
+        Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
+        return new Created(deckId(insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections)), List.of());
+    }
+
+    /** "Name (copy)", or "(copy 2)" and on when that's taken; cut to fit the name limit. */
+    private String copyName(String name, long userId) {
+        Set<String> taken = new HashSet<>(jdbc.sql("select name from deck where user_id = :u and deleted_at is null")
+                .param("u", userId).query(String.class).list());
+        for (int i = 1; ; i++) {
+            String suffix = i == 1 ? " (copy)" : " (copy " + i + ")";
+            String base = name.length() + suffix.length() > MAX_NAME ? name.substring(0, MAX_NAME - suffix.length()).strip() : name;
+            if (!taken.contains(base + suffix)) return base + suffix;
+        }
+    }
+
+    private long insert(CurrentUser user, String name, Long folderId, Cover cover, Map<Section, List<Key>> sections) {
+        int count = jdbc.sql("select count(*) from deck where user_id = :u").param("u", user.userId()).query(Integer.class).single();
+        if (count >= MAX_DECKS) throw bad("You have " + MAX_DECKS + " decks, the most there can be; delete some first");
+        long deck = jdbc.sql("""
+                        insert into deck (user_id, folder_id, name, cover_card_id, cover_passcode)
+                        values (:u, :f, :n, :cc, :cp) returning id""")
+                .param("u", user.userId()).param("f", folderId).param("n", name)
+                .param("cc", cover == null ? null : cover.cardId()).param("cp", cover == null ? null : cover.passcode())
+                .query(Long.class).single();
+        long variant = jdbc.sql("insert into deck_variant (deck_id, name, is_base) values (:d, 'Base', true) returning id")
+                .param("d", deck).query(Long.class).single();
+        for (var e : sections.entrySet()) {
+            int position = 0;
+            for (Key k : e.getValue()) {
+                jdbc.sql("""
+                                insert into deck_entry (variant_id, section, card_id, passcode, copies, position)
+                                values (:v, :s, :c, :p, :n, :pos)""")
+                        .param("v", variant).param("s", e.getKey().name()).param("c", k.cardId).param("p", k.passcode)
+                        .param("n", k.copies).param("pos", position++).update();
+            }
+        }
+        return deck;
+    }
+
+    // ---- Changing decks -------------------------------------------------------------------------------------------
+
+    @Transactional
+    public void rename(String deckId, String name, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        jdbc.sql("update deck set name = :n, updated_at = now() where id = :d").param("n", validName(name)).param("d", d.id).update();
+    }
+
+    /** Puts decks in a folder, or at the top level when {@code folderId} is null. */
+    @Transactional
+    public void move(List<String> deckIds, String folderId, CurrentUser user) {
+        Long folder = folder(folderId, user);
+        for (String id : deckIds(deckIds)) {
+            DeckRow d = require(id, user, false);
+            jdbc.sql("update deck set folder_id = :f where id = :d").param("f", folder).param("d", d.id).update();
+        }
+    }
+
+    /** Sets the cover to one artwork of any card, or back to the default (the first Main Deck card) with null. */
+    @Transactional
+    public void cover(String deckId, Cover cover, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        if (cover != null) {
+            List<Long> passcodes = jdbc.sql("select passcodes from card where id = :c").param("c", cover.cardId())
+                    .query((rs, n) -> Arrays.asList((Long[]) rs.getArray(1).getArray())).optional()
+                    .orElseThrow(() -> bad("No such card"));
+            if (!passcodes.contains(cover.passcode())) throw bad("That artwork isn't one of the card's");
+        }
+        jdbc.sql("update deck set cover_card_id = :c, cover_passcode = :p, updated_at = now() where id = :d")
+                .param("c", cover == null ? null : cover.cardId()).param("p", cover == null ? null : cover.passcode())
+                .param("d", d.id).update();
+    }
+
+    /** Moves decks to Recently deleted. */
+    @Transactional
+    public void delete(List<String> deckIds, CurrentUser user) {
+        for (String id : deckIds(deckIds)) {
+            DeckRow d = require(id, user, true);
+            jdbc.sql("update deck set deleted_at = coalesce(deleted_at, now()) where id = :d").param("d", d.id).update();
+        }
+    }
+
+    /** Brings decks back from Recently deleted; one whose folder has gone since comes back at the top level. */
+    @Transactional
+    public void restore(List<String> deckIds, CurrentUser user) {
+        for (String id : deckIds(deckIds)) {
+            DeckRow d = require(id, user, true);
+            jdbc.sql("update deck set deleted_at = null where id = :d").param("d", d.id).update();
+        }
+    }
+
+    // ---- Folders --------------------------------------------------------------------------------------------------
+
+    @Transactional
+    public Folder createFolder(String name, String parentId, CurrentUser user) {
+        String n = validFolderName(name);
+        Long parent = folder(parentId, user);
+        int count = jdbc.sql("select count(*) from deck_folder where user_id = :u").param("u", user.userId()).query(Integer.class).single();
+        if (count >= MAX_FOLDERS) throw bad("You have " + MAX_FOLDERS + " folders, the most there can be");
+        long id = jdbc.sql("insert into deck_folder (user_id, parent_id, name) values (:u, :p, :n) returning id")
+                .param("u", user.userId()).param("p", parent).param("n", n).query(Long.class).single();
+        return new Folder(folderId(id), folderId(parent), n);
+    }
+
+    @Transactional
+    public void renameFolder(String folderId, String name, CurrentUser user) {
+        long id = requireFolder(folderId, user);
+        jdbc.sql("update deck_folder set name = :n where id = :f").param("n", validFolderName(name)).param("f", id).update();
+    }
+
+    /** Moves a folder (and everything in it) into another, or to the top level with null; never into itself. */
+    @Transactional
+    public void moveFolder(String folderId, String parentId, CurrentUser user) {
+        long id = requireFolder(folderId, user);
+        Long parent = folder(parentId, user);
+        for (Long at = parent; at != null; at = parentOf(at)) {
+            if (at == id) throw bad("A folder can't go inside itself");
+        }
+        jdbc.sql("update deck_folder set parent_id = :p where id = :f").param("p", parent).param("f", id).update();
+    }
+
+    /** Deletes a folder; its decks and folders move up into its parent (or the top level). Nothing else is deleted. */
+    @Transactional
+    public void deleteFolder(String folderId, CurrentUser user) {
+        long id = requireFolder(folderId, user);
+        Long parent = parentOf(id);
+        jdbc.sql("update deck set folder_id = :p where folder_id = :f").param("p", parent).param("f", id).update();
+        jdbc.sql("update deck_folder set parent_id = :p where parent_id = :f").param("p", parent).param("f", id).update();
+        jdbc.sql("delete from deck_folder where id = :f").param("f", id).update();
+    }
+
+    private Long parentOf(long folder) {
+        return jdbc.sql("select parent_id from deck_folder where id = :f").param("f", folder)
+                .query((rs, n) -> rs.getObject(1, Long.class)).optional().orElse(null);
+    }
+
+    // ---- Import resolution ----------------------------------------------------------------------------------------
+
+    /** A card in one artwork with its copies: a row of a section. */
+    private record Key(long cardId, long passcode, int copies) {}
+
+    private record Resolved(boolean ydk, Map<Section, List<Key>> sections, List<Problem> problems) {
+        Set<Long> cardIds() {
+            Set<Long> out = new HashSet<>();
+            sections.values().forEach(l -> l.forEach(k -> out.add(k.cardId)));
+            return out;
+        }
+    }
+
+    private record IndexCard(long id, String name, String cardType, List<Long> passcodes) {}
+
+    /**
+     * Matches a list's lines to cards: passcodes for a .ydk (any artwork's), names for a text list (the whole line first,
+     * so "7 Colored Fish" is a card and not 7 of "Colored Fish"). Extra Deck monsters listed in the Main Deck move to the
+     * Extra Deck; repeated cards merge; each section is sorted monsters, spells, traps, keeping the list's order within.
+     */
+    private Resolved resolve(String content) {
+        if (content == null || content.isBlank()) throw bad("Paste a deck list or choose a .ydk file");
+        if (content.length() > MAX_IMPORT_CHARS) throw bad("That list is too long to be a deck");
+        Parsed parsed = DeckLists.parse(content);
+        List<IndexCard> catalog = jdbc.sql("select id, name, card_type, passcodes from card")
+                .query((rs, n) -> new IndexCard(rs.getLong(1), rs.getString(2), rs.getString(3),
+                        Arrays.asList((Long[]) rs.getArray(4).getArray())))
+                .list();
+        Map<Long, IndexCard> byId = new HashMap<>();
+        Map<Long, IndexCard> byPasscode = new HashMap<>();
+        for (IndexCard c : catalog) {
+            byId.put(c.id, c);
+            c.passcodes.forEach(p -> byPasscode.put(p, c));
+        }
+        CardNameIndex names = new CardNameIndex(catalog.stream()
+                .map(c -> new CardNameIndex.CatalogCard(c.id, c.name, c.passcodes, null)).toList());
+
+        List<Problem> problems = new ArrayList<>();
+        parsed.junk().forEach(l -> problems.add(new Problem(l.number(), l.text(), "Not a passcode", List.of())));
+        List<Placed> placed = new ArrayList<>();
+        for (Line l : parsed.cards()) {
+            if (l.copies() <= 0) {
+                problems.add(new Problem(l.number(), l.text(), "No copies", List.of()));
+                continue;
+            }
+            IndexCard card;
+            long passcode;
+            int copies = l.copies();
+            if (l.passcode() != null) {
+                card = byPasscode.get(l.passcode());
+                if (card == null) {
+                    problems.add(new Problem(l.number(), l.text(), "No card has this passcode", List.of()));
+                    continue;
+                }
+                passcode = l.passcode();
+            } else {
+                CardNameIndex.Resolution whole = names.resolve(new CardRef(l.text(), null));
+                if (whole instanceof CardNameIndex.Matched) copies = 1;   // the line is a card's whole name
+                CardNameIndex.Resolution split = whole instanceof CardNameIndex.Matched ? whole : names.resolve(new CardRef(l.name(), null));
+                if (!(split instanceof CardNameIndex.Matched m)) {
+                    CardNameIndex.Unmatched u = (CardNameIndex.Unmatched) split;
+                    problems.add(new Problem(l.number(), l.text(), "No card with this name", u.suggestions()));
+                    continue;
+                }
+                card = byId.get(m.card().id());
+                passcode = card.passcodes.getFirst();
+            }
+            Section section = l.section() == Section.MAIN && isExtraDeck(card.cardType) ? Section.EXTRA : l.section();
+            placed.add(new Placed(section, kind(card.cardType), new Key(card.id, passcode, copies)));
+        }
+        Map<Section, List<Key>> sections = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) {
+            sections.put(s, merge(placed.stream().filter(p -> p.section == s)
+                    .sorted(Comparator.comparingInt(Placed::kind)).map(Placed::key).toList()));
+        }
+        return new Resolved(parsed.ydk(), sections, problems);
+    }
+
+    private record Placed(Section section, int kind, Key key) {}
+
+    private Map<Section, List<Key>> sortByKind(Map<Section, List<Key>> sections) {
+        Map<Long, DeckCard> cards = cards(sections.values().stream().flatMap(List::stream).map(Key::cardId).toList());
+        Map<Section, List<Key>> out = new EnumMap<>(Section.class);
+        sections.forEach((s, keys) -> out.put(s, keys.stream()
+                .sorted(Comparator.comparingInt(k -> kind(cards.get(k.cardId).cardType()))).toList()));
+        return out;
+    }
+
+    /** Adds up repeated card-and-artwork rows, keeping each one's first place. */
+    private static List<Key> merge(List<Key> keys) {
+        Map<String, Key> out = new LinkedHashMap<>();
+        for (Key k : keys) {
+            out.merge(k.cardId + ":" + k.passcode, k, (a, b) -> new Key(a.cardId, a.passcode, a.copies + b.copies));
+        }
+        return List.copyOf(out.values());
+    }
+
+    private static Key key(CatalogCard card) {
+        return new Key(card.cardId(), card.passcode(), 1);
+    }
+
+    /** 0 monsters, 1 spells, 2 traps: the order a list is shown in. */
+    static int kind(String cardType) {
+        if (cardType.startsWith("Spell")) return 1;
+        if (cardType.startsWith("Trap")) return 2;
+        return 0;
+    }
+
+    /** Fusion, Synchro, Xyz and Link monsters (Pendulum ones included) live in the Extra Deck. */
+    static boolean isExtraDeck(String cardType) {
+        return cardType.contains("Fusion") || cardType.contains("Synchro") || cardType.contains("XYZ") || cardType.contains("Link");
+    }
+
+    // ---- Cards ----------------------------------------------------------------------------------------------------
+
+    private Map<Section, List<Entry>> entries(long variantId) {
+        record E(Section section, long cardId, long passcode, int copies) {}
+        List<E> rows = jdbc.sql("select section, card_id, passcode, copies from deck_entry where variant_id = :v order by position")
+                .param("v", variantId)
+                .query((rs, n) -> new E(Section.valueOf(rs.getString(1)), rs.getLong(2), rs.getLong(3), rs.getInt(4)))
+                .list();
+        Map<Long, DeckCard> cards = cards(rows.stream().map(E::cardId).toList());
+        Map<Section, List<Entry>> out = new EnumMap<>(Section.class);
+        for (Section s : Section.values()) out.put(s, new ArrayList<>());
+        rows.forEach(r -> out.get(r.section).add(new Entry(cards.get(r.cardId), r.passcode, r.copies)));
+        return out;
+    }
+
+    private Map<Long, DeckCard> cards(Collection<Long> cardIds) {
+        if (cardIds.isEmpty()) return Map.of();
+        Map<Long, DeckCard> out = new HashMap<>();
+        jdbc.sql("""
+                        select id, name, card_type, frame_type, race, attribute, level, rank, link_rating, atk, def, passcodes
+                        from card where id in (:ids)""")
+                .param("ids", Set.copyOf(cardIds))
+                .query((rs, n) -> new DeckCard(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getString(6), rs.getObject(7, Integer.class), rs.getObject(8, Integer.class), rs.getObject(9, Integer.class),
+                        rs.getObject(10, Integer.class), rs.getObject(11, Integer.class), Arrays.asList((Long[]) rs.getArray(12).getArray())))
+                .list().forEach(c -> out.put(c.cardId(), c));
+        return out;
+    }
+
+    // ---- Access and validation ------------------------------------------------------------------------------------
+
+    private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
+                           Instant createdAt, Instant updatedAt) {}
+
+    /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
+    private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
+        long id = ids.decode(PublicIdType.DECK, deckId).orElseThrow(DeckService::notFound);
+        return jdbc.sql("""
+                        select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.created_at, d.updated_at
+                        from deck d join deck_variant v on v.deck_id = d.id and v.is_base
+                        where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
+                .param("d", id).param("u", user.userId()).param("all", deletedToo)
+                .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
+                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), instant(rs, 7), instant(rs, 8)))
+                .optional().orElseThrow(DeckService::notFound);
+    }
+
+    private long requireFolder(String folderId, CurrentUser user) {
+        Long id = folder(folderId, user);
+        if (id == null) throw notFound();
+        return id;
+    }
+
+    /** The caller's folder's id, null for none (the top level), or 404 for a folder that isn't theirs. */
+    private Long folder(String folderId, CurrentUser user) {
+        if (folderId == null || folderId.isBlank()) return null;
+        long id = ids.decode(PublicIdType.DECK_FOLDER, folderId).orElseThrow(DeckService::notFound);
+        boolean mine = jdbc.sql("select exists (select 1 from deck_folder where id = :f and user_id = :u)")
+                .param("f", id).param("u", user.userId()).query(Boolean.class).single();
+        if (!mine) throw notFound();
+        return id;
+    }
+
+    private static List<String> deckIds(List<String> deckIds) {
+        if (deckIds == null || deckIds.isEmpty()) throw bad("Choose at least one deck");
+        if (deckIds.size() > MAX_DECKS) throw bad("Too many decks at once");
+        return deckIds.stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    /** Characters a deck name can't have: the name is the .ydk's file name (as for Gauntlet decks, YGO-100). */
+    private static final Pattern NOT_IN_FILE_NAMES = GauntletService.NOT_IN_FILE_NAMES;
+
+    static String validName(String name) {
+        String n = name == null ? "" : name.strip();
+        if (n.isEmpty()) throw bad("Give the deck a name");
+        if (n.length() > MAX_NAME) throw bad("A deck name can be at most " + MAX_NAME + " characters");
+        if (NOT_IN_FILE_NAMES.matcher(n).find()) throw bad("A deck name can't contain \\ / : * ? \" < > |, since it's the file's name");
+        if (n.startsWith(".")) throw bad("A deck name can't start with a dot");
+        return n;
+    }
+
+    /** A name made file-safe rather than refused (for names that come from elsewhere, like a Gauntlet deck's). */
+    static String fileSafe(String name) {
+        String n = NOT_IN_FILE_NAMES.matcher(name == null ? "" : name).replaceAll("").strip().replaceFirst("^\\.+", "");
+        return n.length() > MAX_NAME ? n.substring(0, MAX_NAME).strip() : n;
+    }
+
+    static String validFolderName(String name) {
+        String n = name == null ? "" : name.strip();
+        if (n.isEmpty()) throw bad("Give the folder a name");
+        if (n.length() > MAX_NAME) throw bad("A folder name can be at most " + MAX_NAME + " characters");
+        return n;
+    }
+
+    private String deckId(long id) {
+        return ids.encode(PublicIdType.DECK, id);
+    }
+
+    private String folderId(Long id) {
+        return id == null ? null : ids.encode(PublicIdType.DECK_FOLDER, id);
+    }
+
+    private static Instant instant(ResultSet rs, int column) throws SQLException {
+        var t = rs.getTimestamp(column);
+        return t == null ? null : t.toInstant();
+    }
+
+    private static ResponseStatusException bad(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "No such deck or folder");
+    }
+}

@@ -46,6 +46,8 @@ import PrivacyPage from "./pages/PrivacyPage";
 import SiteFooter from "./components/SiteFooter";
 import DuelsPage from "./pages/duel/DuelsPage";
 import DuelPage from "./pages/duel/DuelPage";
+import DecksPage from "./pages/decks/DecksPage";
+import DeckPage from "./pages/decks/DeckPage";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 
@@ -54,6 +56,7 @@ const NAV = [
   { to: "/leagues", label: "Leagues" },
   { to: "/gauntlets", label: "Gauntlet" },
   { to: "/duels", label: "Duels", signedIn: true },   // YGO-124: open to everyone; duels start from a Gauntlet deck
+  { to: "/decks", label: "Decks", signedIn: true },   // YGO-128
   { to: "/cards", label: "Cards" },
   { to: "/friends", label: "Friends", signedIn: true },   // YGO-81
 ];
@@ -138,6 +141,8 @@ export default function App() {
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="/duels" element={<DuelsPage />} />
+          <Route path="/decks" element={<DecksPage />} />
+          <Route path="/decks/:deckId" element={<DeckPage />} />
           <Route path="/duels/:duelId" element={<DuelPage />} />
           <Route path="/duels/:duelId/replay" element={<DuelPage replay />} />
           <Route path="/friends" element={<FriendsPage />} />

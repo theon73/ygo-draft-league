@@ -17,11 +17,13 @@ export interface ConfirmOptions {
 }
 
 type ToastKind = "good" | "bad";
-interface Toast { id: number; text: string; kind: ToastKind }
+/** A button on a toast, e.g. Undo after a delete (YGO-128). Toasts with one stay up longer. */
+export interface ToastAction { label: string; onClick: () => void }
+interface Toast { id: number; text: string; kind: ToastKind; action?: ToastAction }
 
 interface FeedbackContext {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
-  toast: (text: string, kind?: ToastKind) => void;
+  toast: (text: string, kind?: ToastKind, action?: ToastAction) => void;
 }
 
 const Ctx = createContext<FeedbackContext | null>(null);
@@ -44,11 +46,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     setRequest({ ...options, resolve });
   }), []);
 
-  const toast = useCallback((text: string, kind: ToastKind = "good") => {
+  const toast = useCallback((text: string, kind: ToastKind = "good", action?: ToastAction) => {
     const id = ++nextId.current;
-    setToasts((t) => [...t, { id, text, kind }]);
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "bad" ? 6000 : 3500);
+    setToasts((t) => [...t, { id, text, kind, action }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 8000 : kind === "bad" ? 6000 : 3500);
   }, []);
+  const dismiss = (id: number) => setToasts((t) => t.filter((x) => x.id !== id));
 
   const close = (ok: boolean) => {
     request?.resolve(ok);
@@ -60,7 +63,14 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
       {children}
       {request && <ConfirmDialog options={request} onClose={close} />}
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => <div key={t.id} className={`toast ${t.kind}`}>{t.text}</div>)}
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.kind}`}>
+            {t.text}
+            {t.action && (
+              <button type="button" className="link toast-action" onClick={() => { dismiss(t.id); t.action!.onClick(); }}>{t.action.label}</button>
+            )}
+          </div>
+        ))}
       </div>
     </Ctx.Provider>
   );
