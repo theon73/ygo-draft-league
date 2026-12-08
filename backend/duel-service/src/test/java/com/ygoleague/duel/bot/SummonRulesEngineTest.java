@@ -25,7 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("engine")
 class SummonRulesEngineTest {
 
-    static final int GILFORD = 36354007, GEMINI = 69140098, ELF = 15025844, MST = 5318639, MIRROR_FORCE = 44095762;
+    static final int GILFORD = 36354007, GEMINI = 69140098, ELF = 15025844, MST = 5318639, MIRROR_FORCE = 44095762, SOUL_EXCHANGE = 68005187,
+            SUMMONED_SKULL = 70781052;
 
     @Test
     void theGenericBotTributesThreeForGilfordAndWipesTheirField() {
@@ -37,6 +38,19 @@ class SummonRulesEngineTest {
             playTurnOne(duel);
             assertThat(duel.board(duel.seatOf(1)).me().fieldMonsters().count()).isZero();
             assertThat(duel.board(duel.seatOf(0)).me().fieldMonsters().map(c -> c.code()).toList()).containsExactly(GILFORD);
+        }
+    }
+
+    @Test
+    void soulExchangeTributesTheirMonsterForATributeSummon() {
+        // YGO-126: Soul Exchange, then Summoned Skull with the opponent's Gemini Elf as its Tribute.
+        Player me = player(List.of(new BoardCard(SOUL_EXCHANGE, Zone.HAND, null, null, null),
+                new BoardCard(SUMMONED_SKULL, Zone.HAND, null, null, null)));
+        Player them = player(List.of(new BoardCard(GEMINI, Zone.MONSTER, 0, null, null)));
+        try (EngineDuel duel = TestEngine.get().start(new DuelSpec(4L, null, List.of(me, them), 0))) {
+            playTurnOne(duel);
+            assertThat(duel.board(duel.seatOf(0)).me().fieldMonsters().map(c -> c.code()).toList()).containsExactly(SUMMONED_SKULL);
+            assertThat(duel.board(duel.seatOf(1)).me().fieldMonsters().count()).isZero();
         }
     }
 

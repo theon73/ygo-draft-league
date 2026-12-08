@@ -1725,7 +1725,7 @@
 {"code":38299233,"name":"Needle Wall","kind":"trap","effects":[{"when":"trigger:standby","actions":["destroy"],"side":"event","zone":"monster","scope":"event","forced":true,"oncePerTurn":true,"conditional":true}]}
 {"code":81843628,"name":"Needle Worm","kind":"effect","effects":[]}
 {"code":14315573,"name":"Negate Attack","kind":"trap","effects":[{"when":"activate:attack","actions":["negate-attack"],"side":"opp","zone":"monster","scope":"attacker","conditional":true}]}
-{"code":11021521,"name":"Neko Mane King","kind":"effect","effects":[]}
+{"code":11021521,"name":"Neko Mane King","kind":"effect","effects":[{"when":"trigger:to-grave","actions":["no-battle"],"side":"own","zone":"self","scope":"self","forced":true,"conditional":true}]}
 {"code":1761063,"name":"Nekogal #1","kind":"normal","effects":[]}
 {"code":43352213,"name":"Nekogal #2","kind":"normal","effects":[]}
 {"code":90963488,"name":"Nemuriko","kind":"normal","effects":[]}
@@ -2199,7 +2199,7 @@
 {"code":68073522,"name":"Soul Absorption","kind":"spell","effects":[{"when":"trigger:remove","actions":["recover"],"side":"own","zone":"self","scope":"self","amounts":[{"recover":"?","to":"own"}],"forced":true,"conditional":true,"review":["recover amount depends on the duel: d"]}]}
 {"code":76297408,"name":"Soul Demolition","kind":"trap","effects":[{"when":"quick","actions":["banish"],"side":"opp","zone":"grave+monster","scope":"target","count":1,"filter":["monster"],"cost":["lp:500"],"conditional":true}]}
 {"code":51670553,"name":"Soul Devouring Bamboo Sword","kind":"spell","effects":[{"when":"continuous","actions":["destroy"],"side":"own","zone":"self","scope":"self","oncePerTurn":true,"conditional":true}]}
-{"code":68005187,"name":"Soul Exchange","kind":"spell","effects":[]}
+{"code":68005187,"name":"Soul Exchange","kind":"spell","effects":[{"when":"activate","actions":["tribute-theirs","no-battle"],"side":"opp","zone":"monster","scope":"target","count":1,"untilEndOfTurn":true,"cost":["?other"],"review":["cost not understood: ?other","filter not understood: "]}]}
 {"code":5758500,"name":"Soul Release","kind":"spell","effects":[{"when":"activate","actions":["banish"],"side":"both","zone":"grave+monster","scope":"target","count":5}]}
 {"code":92924317,"name":"Soul Resurrection","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"review":["filter not understood: "]},{"when":"continuous","actions":["destroy"],"side":"event","zone":"monster","scope":"event"}]}
 {"code":78864369,"name":"Soul Reversal","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"own","zone":"grave","scope":"target","count":1,"review":["filter not understood: "]}]}
@@ -2363,7 +2363,7 @@
 {"code":403847,"name":"The A. Forces","kind":"spell","effects":[{"when":"continuous","actions":["stat"],"statVaries":"s.val"}]}
 {"code":64734921,"name":"The Agent of Creation - Venus","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"deck+hand","scope":"choose","count":1,"filter":["code:39552864"],"cost":["lp:500"]}]}
 {"code":91123920,"name":"The Agent of Force - Mars","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"statVaries":"s.val"},{"when":"continuous","actions":["stat"],"statVaries":"s.val"}]}
-{"code":91345518,"name":"The Agent of Judgment - Saturn","kind":"effect","effects":[{"when":"ignition","actions":["damage"],"amounts":[{"damage":"?","to":"opp"}],"cost":["tribute:?"],"review":["damage amount depends on the duel: val"]}]}
+{"code":91345518,"name":"The Agent of Judgment - Saturn","kind":"effect","effects":[{"when":"ignition","actions":["damage","no-battle"],"amounts":[{"damage":"?","to":"opp"}],"cost":["tribute:?"],"review":["damage amount depends on the duel: val"]}]}
 {"code":38730226,"name":"The Agent of Wisdom - Mercury","kind":"effect","effects":[{"when":"trigger:standby","actions":["draw"],"amounts":[{"draw":1,"to":"own"}],"forced":true,"oncePerTurn":true}]}
 {"code":32269855,"name":"The All-Seeing White Tiger","kind":"normal","effects":[]}
 {"code":73680966,"name":"The Beginning of the End","kind":"spell","effects":[{"when":"activate","actions":["draw"],"amounts":[{"draw":3,"to":"own"}],"cost":["banish"],"conditional":true}]}
@@ -2373,13 +2373,13 @@
 {"code":41142615,"name":"The Cheerful Coffin","kind":"spell","effects":[{"when":"activate","actions":["discard"]}]}
 {"code":61505339,"name":"The Creator","kind":"effect","effects":[{"when":"ignition","actions":["tograve","specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"oncePerTurn":true}]}
 {"code":97093037,"name":"The Creator Incarnate","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["code:61505339"],"cost":["tribute-self"]}]}
-{"code":52101615,"name":"The Dark - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
+{"code":52101615,"name":"The Dark - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon","tribute-theirs"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
 {"code":92719314,"name":"The Dark Creator","kind":"effect","effects":[{"when":"ignition","actions":["banish","specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["attribute:DARK"],"cost":["?other"],"oncePerTurn":true,"review":["cost not understood: ?other"]}]}
 {"code":30606547,"name":"The Dark Door","kind":"spell","effects":[{"when":"continuous","actions":["cannot-attack"],"conditional":true}]}
 {"code":93346024,"name":"The Dragon Dwelling in the Cave","kind":"normal","effects":[]}
 {"code":92408984,"name":"The Dragon's Bead","kind":"trap","effects":[{"when":"quick:chaining","actions":["destroy","negate"],"side":"event","zone":"monster","scope":"event","cost":["discard:1"],"conditional":true}]}
 {"code":66989694,"name":"The Earl of Demise","kind":"normal","effects":[]}
-{"code":88696724,"name":"The Earth - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
+{"code":88696724,"name":"The Earth - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon","tribute-theirs"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
 {"code":68400115,"name":"The Emperor's Holiday","kind":"trap","effects":[{"when":"continuous","actions":["negate-effects"],"side":"own","zone":"self","scope":"self"},{"when":"continuous","actions":["negate"],"side":"own","zone":"self","scope":"self"}]}
 {"code":65403020,"name":"The End of Anubis","kind":"effect","effects":[{"when":"continuous","actions":["negate"],"conditional":true}]}
 {"code":34694160,"name":"The Eye of Truth","kind":"trap","effects":[{"when":"trigger:standby","actions":["recover"],"side":"own","zone":"self","scope":"self","amounts":[{"recover":1000,"to":"opp"}],"forced":true,"oncePerTurn":true,"conditional":true}]}
@@ -2406,7 +2406,7 @@
 {"code":66926224,"name":"The Law of the Normal","kind":"spell","effects":[{"when":"activate","actions":["destroy","tograve"],"side":"both","zone":"field","scope":"all","filter":["faceup","level<=2"],"conditional":true}]}
 {"code":55008284,"name":"The League of Uniform Nomenclature","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"monster","scope":"target","count":1,"filter":["faceup","level<=2"]}]}
 {"code":3643300,"name":"The Legendary Fisherman","kind":"effect","effects":[]}
-{"code":15717011,"name":"The Light - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
+{"code":15717011,"name":"The Light - Hex-Sealed Fusion","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon","tribute-theirs"],"side":"own","zone":"monster","scope":"all","cost":["?other"],"review":["cost not understood: ?other"]}]}
 {"code":25109950,"name":"The Little Swordsman of Aile","kind":"effect","effects":[{"when":"ignition","actions":["stat"],"side":"own","zone":"self","scope":"self","stat":{"atk":700},"cost":["tribute:1"]},{"when":"continuous","actions":["stat"],"stat":{"atk":700}}]}
 {"code":22610082,"name":"The Mask of Remnants","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"own","zone":"self","scope":"self","cost":["?other"],"review":["cost not understood: ?other"]}]}
 {"code":49064413,"name":"The Masked Beast","kind":"ritual","effects":[]}
@@ -2459,7 +2459,7 @@
 {"code":31786629,"name":"Thunder Dragon","kind":"effect","effects":[{"when":"ignition","actions":["search"],"side":"own","zone":"deck","scope":"choose","count":2,"filter":["code:id"],"cost":["discard-self"]}]}
 {"code":15510988,"name":"Thunder Kid","kind":"normal","effects":[]}
 {"code":70797118,"name":"Thunder Nyan Nyan","kind":"effect","effects":[]}
-{"code":91781589,"name":"Thunder of Ruler","kind":"trap","effects":[]}
+{"code":91781589,"name":"Thunder of Ruler","kind":"trap","effects":[{"when":"activate","actions":["no-battle"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":49791927,"name":"Tiger Axe","kind":"normal","effects":[]}
 {"code":35316708,"name":"Time Seal","kind":"trap","effects":[]}
 {"code":71625222,"name":"Time Wizard","kind":"effect","effects":[{"when":"ignition","actions":["destroy","damage"],"side":"both","zone":"monster","scope":"all","amounts":[{"damage":"?","to":"own"}],"oncePerTurn":true,"review":["damage amount depends on the duel: sum/2"]}]}

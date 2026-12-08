@@ -120,6 +120,7 @@ final class CardRules {
 
     /** The family of one effect (YGO-120 adds rules 9-18's), for a card of {@code kind} (spell, trap, effect...). */
     static Family family(CardTags.Effect x, String kind) {
+        if (x.does("tribute-theirs") && "opp".equals(x.side())) return Family.STEAL;   // Soul Exchange (YGO-126)
         if (x.does("negate") && (x.when().contains("summoning") || x.when().contains("chaining"))) return Family.NEGATE;
         if (x.does("negate-attack") || x.when().equals("activate:attack") && !x.removes()) return Family.ATTACK_TRAP;
         if (x.removes() && !"own".equals(x.side())) return Family.REMOVAL;
@@ -565,6 +566,8 @@ final class CardRules {
      */
     int tributeValue(Card c) {
         if (values.memory().borrowed(c)) return 0;
+        if (soulTarget != null && c.location() == LOCATION_MZONE && c.sequence() == soulTarget.sequence()
+                && c.controller() == soulTarget.controller()) return -1;   // Soul Exchange's target: Tributed first
         int v = values.value(c);
         if (c.faceUp() && isFlipMonster(c.code())) v /= 2;
         return v;
@@ -642,6 +645,7 @@ final class CardRules {
      */
     Verdict steal(CardTags.Effect e, boolean permanent, boolean spendsCard, Board board) {
         if (!board.myTurn() || board.phase() != MAIN1 && board.phase() != MAIN2) return Verdict.no("steals in the bot's Main Phase");
+        if (e != null && e.does("tribute-theirs")) return soulExchange(e, spendsCard, board);
         List<Card> theirs = board.opponent().fieldMonsters().toList();
         if (theirs.isEmpty()) return Verdict.no("nothing to take");
         if (e != null && "own".equals(e.side()) && "choose".equals(e.scope())) {   // Creature Swap
@@ -675,6 +679,35 @@ final class CardRules {
             if (gain > best.gain()) best = new Verdict(gain, t.ref(), why);
         }
         return best;
+    }
+
+    /**
+     * Soul Exchange (Theo, YGO-126: the bot played it with no monster to Tribute Summon, so it did nothing): only for a
+     * Tribute Summon from the hand it makes possible, before the Normal Summon. Worth that summon (rule 9's {@link
+     * #tributeLine}) plus the opponent's monster it takes, less the card and this turn's attacks (it skips the Battle
+     * Phase); aimed at their most valuable monster. Its target is then a Tribute for the summon ({@link #soulTarget}).
+     */
+    private Verdict soulExchange(CardTags.Effect e, boolean spendsCard, Board board) {
+        if (board.phase() != MAIN1) return Verdict.no("only in Main Phase 1");
+        int summon = tributeLine(board);
+        if (summon <= 0) return Verdict.no("no Tribute Summon it would make possible");
+        Card best = null;
+        for (Card t : board.opponent().fieldMonsters().toList())
+            if (values.passes(e, t) && (best == null || values.worth(t, board) > values.worth(best, board))) best = t;
+        if (best == null) return Verdict.no("nothing of theirs to Tribute");
+        int attacks = e.does("no-battle") && board.turn() > 1 ? battleGainWith(List.of(), List.of(), board) : 0;
+        int gain = summon + values.worth(best, board) - cost(e, spendsCard, board) - attacks;
+        return new Verdict(gain, best.ref(), "Tributes their monster for a Tribute Summon (summon " + summon + ", no attacks " + attacks + ")");
+    }
+
+    /** The opponent's monster the bot may Tribute this turn (Soul Exchange's target), and on which turn. */
+    CardRef soulTarget;
+    int soulTurn = -1;
+
+    /** The opponent's monster Soul Exchange made the bot's to Tribute this turn, if it's still there. */
+    Optional<Card> soulTribute(Board board) {
+        if (soulTarget == null || soulTurn != board.turn()) return Optional.empty();
+        return board.opponent().fieldMonsters().filter(c -> c.sequence() == soulTarget.sequence()).findFirst();
     }
 
     // ---- rule 11: burn
@@ -1014,11 +1047,15 @@ final class CardRules {
      */
     int summonLine(int code, int attack, int tributes, boolean effect, Board board) {
         List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
+        Optional<Card> borrowed = soulTribute(board);   // Soul Exchange's target: a free Tribute, Tributed first
+        borrowed.ifPresent(mine::add);
         if (mine.size() < tributes) return Integer.MIN_VALUE;
         mine.sort(Comparator.comparingInt(this::tributeValue));
-        List<Card> left = mine.subList(tributes, mine.size());
+        List<Card> tributed = mine.subList(0, tributes);
+        List<Card> left = mine.subList(tributes, mine.size()).stream().filter(c -> c.controller() == board.seat()).toList();
         SummonEffect fx = effect ? summonEffect(code, attack, left, board) : SummonEffect.NONE;
-        List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))).toList();
+        List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))
+                && tributed.stream().noneMatch(r -> same(r, c))).toList();
         if (tributes > 0) {
             boolean lethalBefore = Values.damageNextTurn(theirs, mine.size()) >= board.myLp();
             if (!lethalBefore && Values.damageNextTurn(theirs, left.size() + 1) >= board.myLp()) return Integer.MIN_VALUE;
