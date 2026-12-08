@@ -157,7 +157,8 @@ ACTIONS = [  # (Duel function, action name)
     ("Duel.GetControl", "control"), ("Duel.Draw", "draw"), ("Duel.Damage", "damage"), ("Duel.Recover", "recover"),
     ("Duel.SpecialSummon", "specialsummon"), ("Duel.NegateActivation", "negate"), ("Duel.NegateSummon", "negate"),
     ("Duel.NegateEffect", "negate"), ("Duel.Equip", "equip"), ("Duel.DiscardHand", "discard"),
-    ("Duel.SendtoExtraP", "toextra"), ("Duel.SwapControl", "control"),
+    ("Duel.SendtoExtraP", "toextra"), ("Duel.SwapControl", "control"), ("Duel.SpecialSummonStep", "specialsummon"),
+    ("Duel.NegateAttack", "negate-attack"),
 ]
 
 FILTERS = [  # (pattern in a filter body, tag)
@@ -256,7 +257,7 @@ WHEN_CODES = {
 
 def when_of(e):
     t = e.get("Type") or ""
-    code = (e.get("Code") or "").replace(" ", "")
+    code = (e.get("Code") or "").replace(" ", "").replace("|", "+")
     ev = WHEN_CODES.get(code, code.lower().replace("event_", "") if code else "")
     if "EFFECT_TYPE_ACTIVATE" in t:
         return "activate" + (":" + ev if ev and ev != "free" else "")
@@ -396,6 +397,34 @@ def target_info(e, fns):
     return info
 
 
+def variable_amount(expr, bodies):
+    """What a damage or recover amount that depends on the duel is made of (rules 11-12): {"each": 500, "per":
+    "opp-monster"} for Just Desserts, "turn" for Wave-Motion Cannon's turn counter, "attacker-atk" for Magic Cylinder,
+    "target-atk" for a target's ATK. Empty when it can't be followed."""
+    expr = expr.strip()
+    if re.fullmatch(r"\w+", expr):
+        m = re.search(r"(?:local\s+)?" + re.escape(expr) + r"\s*=\s*([^\n]+)", bodies)
+        if m and m.group(1).strip() != expr and "GetChainInfo" not in m.group(1):
+            expr = m.group(1).strip()
+        elif re.search(r"SetTargetParam\((\w+)\)", bodies):
+            inner = re.search(r"SetTargetParam\((\w+)\)", bodies).group(1)
+            m = re.search(r"(?:local\s+)?" + re.escape(inner) + r"\s*=\s*([^\n]+)", bodies)
+            if m:
+                expr = m.group(1).strip()
+    each = re.search(r"\*\s*(\d+)", expr)
+    out = {"each": int(each.group(1))} if each else {}
+    flat = expr.replace(" ", "")
+    if "GetTurnCounter()" in flat:
+        out["per"] = "turn"
+    elif re.search(r"GetFieldGroupCount\(1-tp,LOCATION_MZONE,0\)|GetFieldGroupCount\(tp,0,LOCATION_MZONE\)", flat):
+        out["per"] = "opp-monster"
+    elif "GetAttack()" in flat and ("GetAttacker()" in bodies.replace(" ", "")) and not each:
+        out["per"] = "attacker-atk"
+    elif re.search(r"tc:GetAttack\(\)$", flat):
+        out["per"] = "target-atk"
+    return out if "per" in out else {}
+
+
 def read_effect(e, fns, card_kind):
     t = target_info(e, fns)
     bodies = t.pop("bodies")
@@ -403,7 +432,7 @@ def read_effect(e, fns, card_kind):
     review = []
     actions = []
     for fn, action in ACTIONS:
-        if fn + "(" in bodies:
+        if fn + "(" in bodies and action not in actions:
             actions.append(action)
     cat = e.get("Category") or ""
     if not actions:
@@ -423,6 +452,10 @@ def read_effect(e, fns, card_kind):
             actions.append("direct-attack")
         if re.search(r"EFFECT_DISABLE\b|EFFECT_DISABLE_EFFECT", code + bodies):
             actions.append("negate-effects")
+        if re.search(r"EFFECT_SET_CONTROL", code + bodies):
+            actions.append("control")   # Snatch Steal: control while equipped
+        if code == "EFFECT_ATTACK_COST":
+            actions.append("attack-cost")   # Dark Elf: LP paid to attack (rule 13)
     if not actions:
         return None
     out["actions"] = actions
@@ -437,7 +470,9 @@ def read_effect(e, fns, card_kind):
             out[k] = t[k]
     if t.get("filterKnown") is False:
         review.append("filter not understood: " + ",".join(t.get("filter", [])))
-    if "side" not in out and set(out["actions"]) & {"destroy", "banish", "bounce", "todeck", "tograve", "position", "control"}:
+    if out["when"] == "equip" or "upkeep" in out["actions"]:
+        pass   # the equipped monster, or the card itself when its upkeep isn't paid
+    elif "side" not in out and set(out["actions"]) & {"destroy", "banish", "bounce", "todeck", "tograve", "position", "control"}:
         review.append("no target or group found")
     elif out.get("side") == "?" or "?" in str(out.get("zone", "")):
         review.append("locations not understood")
@@ -454,8 +489,11 @@ def read_effect(e, fns, card_kind):
                 if p_expr in ("p",) and player:
                     p_expr = player[0]
                 who = "opp" if p_expr in ("1-tp", "1-p") else "own" if p_expr in ("tp",) else "both" if p_expr in ("PLAYER_ALL",) else "?"
-                out.setdefault("amounts", []).append({key: n if n is not None else "?", "to": who})
+                amount = {key: n if n is not None else "?", "to": who}
                 if n is None:
+                    amount.update(variable_amount(a[1], bodies))
+                out.setdefault("amounts", []).append(amount)
+                if n is None and "per" not in amount:
                     review.append(f"{key} amount depends on the duel: {a[1]}")
     stat = e.get("Value") if e.get("Code") in ("EFFECT_UPDATE_ATTACK", "EFFECT_UPDATE_DEFENSE") else None
     if stat is not None:
@@ -474,6 +512,13 @@ def read_effect(e, fns, card_kind):
     if re.search(r"RESET_PHASE\s*\+\s*PHASE_END|RESETS_STANDARD_PHASE_END", bodies):
         out["untilEndOfTurn"] = True
     costs, ok = costs_of(e, fns)
+    paid = [first_number(a[1]) for a in calls(bodies, "Duel.PayLPCost") if len(a) > 1]
+    if "attack-cost" in out["actions"] or out["when"] in ("continuous", "trigger:standby") and \
+            "STANDBY" in (e.get("Code") or "") and paid:
+        # Dark Elf's attack cost, Messenger of Peace's upkeep: the LP are paid in the operation, not as a cost.
+        if "attack-cost" not in out["actions"]:
+            out["actions"].append("upkeep")
+        costs, ok = ([f"lp:{paid[0]}"], True) if paid and paid[0] is not None else (["lp:?"], False)
     if costs:
         out["cost"] = costs
     if not ok:
@@ -485,20 +530,11 @@ def read_effect(e, fns, card_kind):
         out["conditional"] = True
     if out["when"].startswith("?"):
         review.append("timing not understood")
+    if "upkeep" in out["actions"]:
+        review = [r for r in review if r != "no target or group found"]
     if review:
         out["review"] = sorted(set(review))
     return out
-
-
-# The rules built in YGO-119 (docs/bot-card-rules.md 1-8 and 20) and the threat model use these; the rest (burn, LP,
-# revival, steals, negation: rules 9-19) are YGO-120's, so their doubtful effects are listed separately.
-NOW = {"destroy", "banish", "bounce", "todeck", "tograve", "position", "stat", "cannot-attack", "battle-protect", "pierce",
-       "direct-attack", "draw", "search", "discard"}
-
-
-def for_now(effect):
-    return bool(set(effect.get("actions", [])) & NOW) or effect.get("when", "").startswith("trigger:destroyed-by-battle") \
-        or effect.get("when", "") == "trigger:battled"
 
 
 def read_card(code, name, kind):
@@ -586,32 +622,21 @@ def main():
         if code in fixed:
             card["reviewed"] = True
         rows.append(card)
-        later_reason = lambda r: r.startswith(("damage amount", "recover amount"))
-        now = sorted({r for e in card.get("effects", []) if for_now(e) for r in e.get("review", []) if not later_reason(r)}
-                     | set(card.get("review", [])))
-        later = sorted({r for e in card.get("effects", []) for r in e.get("review", []) if not for_now(e) or later_reason(r)} - set(now))
-        if (now or later) and code not in fixed:
-            review.append((name, code, kind, now, later))
+        reasons = sorted({r for e in card.get("effects", []) for r in e.get("review", [])} | set(card.get("review", [])))
+        if reasons and code not in fixed:
+            review.append((name, code, kind, reasons))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     meta = {"meta": {"nextTurnBaseline": next_turn_baseline(pool), "pools": sorted(f.stem for f in POOLS.glob("*.tsv"))}}
     OUT.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in [meta] + rows))
-    now = [r for r in review if r[3]]
-    later = [r for r in review if not r[3]]
     lines = ["# Card tags to review", "",
-             f"Generated by `tools/card_tags.py` (YGO-119) from the card scripts. {len(review)} of {len(rows)} pool cards have an",
-             "effect the script reader couldn't fully follow. Correct one by adding its tags to `pools/tag-overrides.jsonl`",
-             "(they replace the generated ones and survive regeneration).", "",
-             f"## For the rules built now (1-8 and 20): {len(now)} cards", "",
-             "Removal, equips and battle tricks, draw and search, and monsters' battle reactions.", "",
+             f"Generated by `tools/card_tags.py` (YGO-119, YGO-120) from the card scripts. {len(review)} of {len(rows)} pool",
+             "cards have an effect the script reader couldn't fully follow. Correct one by adding its tags to",
+             "`pools/tag-overrides.jsonl` (they replace the generated ones and survive regeneration).", "",
              "| Card | Code | Kind | Why |", "|---|---|---|---|"]
-    lines += [f"| {n} | {c} | {k} | {'; '.join(r)} |" for n, c, k, r, _ in now]
-    lines += ["", f"## For the later rules (9-19): {len(later)} cards", "",
-              "Burn and LP amounts, revival, steals, negation.", "",
-              "| Card | Code | Kind | Why |", "|---|---|---|---|"]
-    lines += [f"| {n} | {c} | {k} | {'; '.join(l)} |" for n, c, k, _, l in later]
+    lines += [f"| {n} | {c} | {k} | {'; '.join(r)} |" for n, c, k, r in review]
     REVIEW.write_text("\n".join(lines) + "\n")
-    print(f"{len(rows)} cards, {sum(len(r.get('effects', [])) for r in rows)} effects; to review: {len(now)} now, "
-          f"{len(later)} later -> {OUT.relative_to(ROOT)}, {REVIEW.relative_to(ROOT)}")
+    print(f"{len(rows)} cards, {sum(len(r.get('effects', [])) for r in rows)} effects; {len(review)} to review "
+          f"-> {OUT.relative_to(ROOT)}, {REVIEW.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

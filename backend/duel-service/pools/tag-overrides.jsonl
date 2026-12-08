@@ -1,0 +1,4 @@
+# Hand corrections to tools/card_tags.py's output: one card per line, replacing the generated tags (YGO-120).
+# Acid Trap Hole flips a face-down monster and destroys it only with 2000 or less DEF (else it's turned face-down again):
+# the bot aims it at a monster it doesn't know to be sturdier (rule 3, its memory of cards it has seen).
+{"code":41356845,"name":"Acid Trap Hole","kind":"trap","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["facedown","def<=2000"]}]}
