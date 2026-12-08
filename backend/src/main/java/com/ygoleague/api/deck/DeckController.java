@@ -4,14 +4,18 @@ import com.ygoleague.api.gauntlet.GauntletController;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.deck.DeckService;
 import com.ygoleague.deck.DeckService.CardHit;
+import com.ygoleague.deck.DeckService.CardList;
 import com.ygoleague.deck.DeckService.Cover;
 import com.ygoleague.deck.DeckService.Created;
 import com.ygoleague.deck.DeckService.DeckView;
 import com.ygoleague.deck.DeckService.Folder;
 import com.ygoleague.deck.DeckService.ImportPreview;
 import com.ygoleague.deck.DeckService.Library;
+import com.ygoleague.deck.DeckService.ListEntry;
+import com.ygoleague.deck.DeckService.Saved;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,6 +27,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Your decks and deck folders (YGO-128, docs/deck-editor-plan.md). Everything is the caller's own: another user's deck
@@ -49,6 +54,9 @@ public class DeckController {
 
     /** Null fields: back to the default cover. */
     public record CoverChoice(Long cardId, Long passcode) {}
+
+    /** The editor's autosave: the whole list, and the {@code version} it was edited from. */
+    public record SaveCards(Integer version, List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side) {}
 
     public record NewFolder(String name, String parentId) {}
 
@@ -115,6 +123,13 @@ public class DeckController {
     @PutMapping("/api/decks/{id}/name")
     public void rename(@PathVariable String id, @RequestBody Name body, @AuthenticationPrincipal CurrentUser user) {
         decks.rename(id, body.name(), user);
+    }
+
+    /** Replaces the deck's list; 409 when the deck has been saved elsewhere since {@code version}. */
+    @PutMapping("/api/decks/{id}/cards")
+    public Saved saveCards(@PathVariable String id, @RequestBody SaveCards body, @AuthenticationPrincipal CurrentUser user) {
+        if (body.version() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "version is required");
+        return decks.saveCards(id, body.version(), new CardList(body.main(), body.extra(), body.side()), user);
     }
 
     @PutMapping("/api/decks/{id}/cover")

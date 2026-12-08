@@ -48,9 +48,15 @@ export interface DeckView {
   main: DeckEntry[];
   extra: DeckEntry[];
   side: DeckEntry[];
+  /** How many times the list has been saved; the editor sends it back with its next save (YGO-129). */
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
+
+export interface Saved { version: number; updatedAt: string }
+
+const listEntry = (e: DeckEntry) => ({ cardId: e.card.cardId, passcode: e.passcode, copies: e.copies });
 
 export interface ImportProblem { line: number; text: string; reason: string; suggestions: string[] }
 export interface ImportPreview { format: "ydk" | "text"; main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[]; problems: ImportProblem[] }
@@ -68,6 +74,11 @@ export const deckApi = {
   preview: (content: string) => apiPost<ImportPreview>("/decks/import/preview", { content }),
   importDeck: (name: string, folderId: string | null, content: string) => apiPost<Created>("/decks/import", { name, folderId, content }),
   fromGauntlet: (playerId: string, folderId: string | null) => apiPost<Created>("/decks/from-gauntlet", { playerId, folderId }),
+  /** The editor's autosave: the whole list; a 409 when the deck was saved elsewhere since `version`. */
+  saveCards: (id: string, version: number, list: { main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[] }) =>
+    apiPut<Saved>(`/decks/${id}/cards`, {
+      version, main: list.main.map(listEntry), extra: list.extra.map(listEntry), side: list.side.map(listEntry),
+    }),
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),

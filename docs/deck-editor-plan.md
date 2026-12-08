@@ -240,7 +240,7 @@ with this editor.
 | Ticket | What | Ends in | Status |
 |---|---|---|---|
 | YGO-128 | **Deck library.** Schema (folders, decks, variants, entries), the deck service and API, the `/decks` page: folder tree, deck tiles with cover art, rename, duplicate, move (menu and drag), change cover (art crop picker), soft delete with Undo and Recently deleted, search by name and by card. Import from `.ydk`, pasted text, and Gauntlet decks ("Copy to my decks"). Export `.ydk` and the text list (view and copy). | Theo's Dueling Nexus decks imported and organized in folders, exportable | Built: see [YGO-128 build notes](#ygo-128-build-notes) |
-| YGO-129 | **The editor.** Three-column editor (phone: tabs): catalog search with the Explore filters and paging, click / shift-click / drag to add, `+` / `−` on cards, keyboard shortcuts, Main / Extra / Side with auto-Extra, stacked cards with counts, sort and manual order, card panel, autosave with version conflict handling, undo / redo, section size and 3-copy checks. | Decks built and edited on the site | |
+| YGO-129 | **The editor.** Three-column editor (phone: tabs): catalog search with the Explore filters and paging, click / shift-click / drag to add, `+` / `−` on cards, keyboard shortcuts, Main / Extra / Side with auto-Extra, stacked cards with counts, sort and manual order, card panel, autosave with version conflict handling, undo / redo, section size and 3-copy checks. | Decks built and edited on the site | Built: see [YGO-129 build notes](#ygo-129-build-notes) |
 | YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | |
 | YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | |
 | YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | |
@@ -277,7 +277,39 @@ Built 2026-12-08 on `ygo-128-deck-editor`.
 - **Elsewhere:** "Copy to my decks" on a finished Gauntlet deck (and the import dialog's Gauntlet tab); Decks in the
   top bar for signed-in users.
 - **Not yet:** a "New deck" button for an empty deck (the endpoint exists; it arrives with the editor, YGO-129, since an
-  empty deck can't be filled before then).
+  empty deck can't be filled before then). Done in YGO-129.
+
+## YGO-129 build notes
+
+Built 2026-12-08 on `ygo-129-deck-editor`.
+
+- **Schema (V57):** `deck.version` (existing decks start at 0). It counts saves of the list only; renaming, moving and
+  the cover don't change it, so they never conflict with an open editor.
+- **Saving:** `PUT /api/decks/{id}/cards` with `{version, main, extra, side}` replaces the list, adds up repeated rows,
+  checks each card exists and each artwork is the card's, and answers 409 when the deck was saved since `version`. The
+  game's rules aren't enforced on the server (decision 3); sanity limits only (200 rows, 60 copies a row).
+- **Editor (`/decks/:id`, replaces YGO-128's read-only page):** search on the left (the Cards page's filters, searched
+  as you type, 40 a page, the search in the URL), the deck in the middle, the card panel on the right. Under 1180px the
+  card panel becomes a bottom sheet opened by tapping a card; under 760px the search and the deck are two tabs.
+- **Adding and removing:** click a result to add a copy (Extra Deck monsters go to the Extra Deck on their own),
+  shift-click or "Side" for the Side Deck, drag onto a section or onto a card (to put it before that card). On a deck
+  card: hover for `−` / `+`, click to select it, then `+`, `−`, Delete, `S` (one copy to or from the Side Deck), Escape.
+  Drag deck cards between sections or within one (your own order), or onto the search panel to take one out.
+- **Refused while editing** (a toast says why): a 4th copy, a 61st Main Deck card, a 16th Extra or Side Deck card, a
+  non-Extra card dropped on the Extra Deck. Everything else is a listed problem under the deck (section sizes, copies,
+  cards in the wrong section, as from an old import) and the deck still saves. The limits live in one place
+  (`editor/deckState.ts` `DEFAULT_LIMITS`) for the format to set in YGO-130.
+- **Order:** a new card goes at the end of its kind (monsters, spells, traps); Sort orders monsters by Level (or Rank, or
+  Link rating) highest first, then spells, then traps, each by name. Sort is one undoable change, not a mode.
+- **Undo / redo:** Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y; ⌘ on a Mac) and toolbar buttons, 300 steps, for the session.
+- **Autosave:** 0.7 s after the last change, one save at a time, "Saving… / Saved ✓". A failed save offers Try again
+  (and the next change retries). A 409 stops saving and offers "Load that version" or "Keep this one" (saves on top).
+  Leaving the page saves what's left; closing the tab with a save outstanding asks first. Download, View as text,
+  Duplicate, Change cover and Delete save first, so they see what's on screen.
+- **Elsewhere:** "New deck" in the library (name it, then the editor opens). Inline rename (click the name). "Clear the
+  deck" in the ⋯ menu (undoable).
+- **Fixed on the way:** a YGO-128 bug where a deck with no Main Deck cards and no chosen cover failed to open (500), so
+  an empty deck from "New deck" couldn't be opened.
 
 ## 9. AI help (later, exploratory)
 

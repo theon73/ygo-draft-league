@@ -190,6 +190,10 @@ export default function DecksPage() {
                   load();
                   go({ kind: "folder", id: f.id });
                 }} />);
+  // ---- A new, empty deck (YGO-129): named, then opened in the editor ----
+  const newDeck = () => actions.setDialog(
+    <NameDialog title="New deck" label="Deck name" saveLabel="Create and edit" onClose={actions.close}
+                onSave={async (name) => { const c = await deckApi.create(name, currentFolderId); navigate(`/decks/${c.id}`); }} />);
   const renameFolder = (f: DeckFolder) => actions.setDialog(
     <NameDialog title="Rename folder" label="Folder name" initial={f.name} onClose={actions.close}
                 onSave={async (name) => { await deckApi.renameFolder(f.id, name); load(); }} />);
@@ -267,11 +271,12 @@ export default function DecksPage() {
         <h1>Decks</h1>
         <div className="head-actions">
           <button type="button" className="ghost" onClick={() => newFolder(currentFolderId)}>New folder</button>
-          <button type="button" className="primary" onClick={() => actions.setDialog(
+          <button type="button" onClick={() => actions.setDialog(
             <ImportDialog folders={lib.folders} folderId={currentFolderId} onClose={actions.close}
                           onImported={(id) => navigate(`/decks/${id}`)} />)}>
             Import a deck
           </button>
+          <button type="button" className="primary" onClick={newDeck}>New deck</button>
         </div>
       </div>
 
@@ -369,12 +374,14 @@ export default function DecksPage() {
               {shown.length === 0 ? (
                 searching ? <p className="muted">No deck's name or cards match.</p>
                   : lib.decks.length === 0 ? (
-                    <EmptyState title="No decks yet" actions={
-                      <button type="button" className="primary" onClick={() => actions.setDialog(
+                    <EmptyState title="No decks yet" actions={<>
+                      <button type="button" className="primary" onClick={newDeck}>New deck</button>
+                      <button type="button" onClick={() => actions.setDialog(
                         <ImportDialog folders={lib.folders} folderId={currentFolderId} onClose={actions.close}
-                                      onImported={(id) => navigate(`/decks/${id}`)} />)}>Import a deck</button>}>
-                      <p className="muted">Bring your decks over from Dueling Nexus or YGOPro (a .ydk file or a pasted list), or copy one of your
-                        Gauntlet decks. Then sort them into folders.</p>
+                                      onImported={(id) => navigate(`/decks/${id}`)} />)}>Import a deck</button>
+                    </>}>
+                      <p className="muted">Build a deck from scratch, bring yours over from Dueling Nexus or YGOPro (a .ydk file or a pasted list),
+                        or copy one of your Gauntlet decks. Then sort them into folders.</p>
                     </EmptyState>
                   ) : subfolders.length === 0 && (
                     <p className="muted empty-folder">{place.kind === "folder" ? "This folder is empty. Drag decks onto it in the list of folders, or import one here."
