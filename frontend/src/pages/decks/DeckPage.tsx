@@ -39,6 +39,31 @@ function useMedia(query: string): boolean {
   return on;
 }
 
+/** Which sidebars are folded to a rail (wide screens). */
+interface Folded { search: boolean; card: boolean }
+const FOLDED_KEY = "deckEditor.folded";
+const storedFolded = (): Folded => {
+  try {
+    const f = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "{}") as Partial<Folded>;
+    return { search: f.search === true, card: f.card === true };
+  } catch { return { search: false, card: false }; }
+};
+
+/** A folded sidebar: a slim strip that opens it again. */
+function Rail({ label, side, onOpen }: { label: string; side: "left" | "right"; onOpen: () => void }) {
+  return (
+    <button type="button" className={`editor-rail ${side}`} onClick={onOpen} title={`Show ${label.toLowerCase()}`} aria-label={`Show ${label.toLowerCase()}`}>
+      <span aria-hidden>{side === "left" ? "»" : "«"}</span>
+      <span className="editor-rail-label">{label}</span>
+    </button>
+  );
+}
+
+/** Copies of a card as one tile with a count (the default), or every copy laid out side by side (Dueling Nexus's way). */
+type Layout = "stacked" | "spread";
+const LAYOUT_KEY = "deckEditor.layout";
+const storedLayout = (): Layout => { try { return localStorage.getItem(LAYOUT_KEY) === "spread" ? "spread" : "stacked"; } catch { return "stacked"; } };
+
 const listOf = (d: DeckView): DeckList => ({ main: d.main, extra: d.extra, side: d.side });
 
 export default function DeckPage() {
@@ -79,7 +104,17 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tab, setTab] = useState<"deck" | "add">("deck");
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [layout, setLayout] = useState<Layout>(storedLayout);
+  const chooseLayout = (l: Layout) => { setLayout(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* private mode */ } };
   const narrow = useMedia(NARROW);
+  // Wide screens: either sidebar folds to a slim rail (remembered). A folded card panel works like a narrow screen's:
+  // clicking a card opens the bottom sheet.
+  const [folded, setFolded] = useState<Folded>(storedFolded);
+  const fold = (side: keyof Folded, on: boolean) => setFolded((f) => {
+    const next = { ...f, [side]: on };
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
   const phone = useMedia(PHONE);
   const limits = DEFAULT_LIMITS;
   const problems = useMemo(() => check(list, limits), [list, limits]);
@@ -133,9 +168,12 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     if (selected && !list[selected.section].some((e) => entryKey(e) === selected.key)) setSelected(null);
   }, [list, selected]);
 
+  const searchFolded = folded.search && !phone;
+  const cardFolded = folded.card && !narrow;
+  const sheetMode = narrow || cardFolded;
   const showCard = (card: DeckCard, passcode: number, section: Section | null, open: boolean) => {
     setFocus({ card, passcode, section });
-    if (open && narrow) setSheetOpen(true);
+    if (open && sheetMode) setSheetOpen(true);
   };
 
   const dropOn = (section: Section, beforeKey: string | null) => {
@@ -173,6 +211,12 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         <button type="button" className="ghost sm" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
         <button type="button" className="ghost sm" disabled={sortedAlready} onClick={() => dispatch({ type: "set", list: sortAll(list) })}
                 title="Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order.">Sort</button>
+        <span className="layout-toggle editor-layout" role="group" aria-label="Copies">
+          <button type="button" className={layout === "stacked" ? "on" : ""} aria-pressed={layout === "stacked"} onClick={() => chooseLayout("stacked")}
+                  title="One card per name, with a count (×3)">Stacked</button>
+          <button type="button" className={layout === "spread" ? "on" : ""} aria-pressed={layout === "spread"} onClick={() => chooseLayout("spread")}
+                  title="Every copy as its own card, side by side (as in Dueling Nexus)">Spread</button>
+        </span>
         <SaveNote status={save.status} onRetry={() => void save.flush()}
                   onReload={async () => {
                     const d = await deckApi.get(meta.id);
@@ -182,7 +226,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   onKeepMine={() => void save.overwrite()} />
       </div>
       {(["main", "extra", "side"] as Section[]).map((s) => (
-        <SectionGrid key={s} section={s} entries={list[s]} limits={limits} flagged={flagged} selected={selected} drag={drag}
+        <SectionGrid key={s} section={s} entries={list[s]} layout={layout} limits={limits} flagged={flagged} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -202,7 +246,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   );
 
   const searchColumn = (
-    <SearchPanel list={list} limits={limits}
+    <SearchPanel list={list} limits={limits} onCollapse={phone ? undefined : () => fold("search", true)}
                  onAdd={(card, side) => addCard(card, card.passcodes[0], side)}
                  onFocus={(card, open) => showCard(card, card.passcodes[0], null, open)}
                  onDragCard={(card) => setDrag(card ? { from: "search", card } : null)}
@@ -253,15 +297,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         </nav>
       )}
 
-      <div className={`editor-body${narrow ? " narrow" : ""}`}>
-        {(!phone || tab === "add") && searchColumn}
+      <div className={`editor-body${narrow ? " narrow" : ""}${searchFolded ? " search-folded" : ""}${cardFolded ? " card-folded" : ""}`}>
+        {searchFolded ? <Rail label="Card search" side="left" onOpen={() => fold("search", false)} />
+          : (!phone || tab === "add") && searchColumn}
         {(!phone || tab === "deck") && deckColumn}
-        {!narrow && (
-          <CardPanel focus={focus} list={list} limits={limits} sheet={false}
+        {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
+          <CardPanel focus={focus} list={list} limits={limits} sheet={false} onCollapse={() => fold("card", true)}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))} onClose={() => {}} />
-        )}
+        ))}
       </div>
-      {narrow && sheetOpen && focus && (
+      {sheetMode && sheetOpen && focus && (
         <>
           <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
           <CardPanel focus={focus} list={list} limits={limits} sheet
@@ -335,13 +380,14 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, entries, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ section, entries, layout, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   section: Section;
   entries: DeckEntry[];
   limits: typeof DEFAULT_LIMITS;
   flagged: Set<number>;
   selected: Selected | null;
   drag: Drag | null;
+  layout: Layout;
   onSelect: (e: DeckEntry) => void;
   onHover: (e: DeckEntry) => void;
   onPlus: (e: DeckEntry) => void;
@@ -388,20 +434,21 @@ function SectionGrid({ section, entries, limits, flagged, selected, drag, onSele
         </p>
       ) : (
         <ul className="editor-cards">
-          {entries.map((e) => {
+          {entries.flatMap((e) => (layout === "spread" ? Array.from({ length: e.copies }, (_, i) => i) : [0]).map((copy) => {
             const key = entryKey(e);
             const isSel = selected?.section === section && selected.key === key;
+            const stacked = layout === "stacked";
             return (
-              <li key={key} className={`${isSel ? "selected" : ""}${over === key ? " drop-before" : ""}`}
+              <li key={`${key}#${copy}`} className={`${isSel ? "selected" : ""}${over === key && copy === 0 ? " drop-before" : ""}`}
                   draggable onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.card.name); onDragStart(e); }}
                   onDragEnd={onDragEnd}
                   onDragOver={(ev) => allow(ev, key)} onDrop={(ev) => drop(ev, key)}
                   onMouseEnter={() => onHover(e)}>
                 <button type="button" className="editor-card" onClick={() => onSelect(e)} aria-pressed={isSel}
-                        aria-label={`${e.card.name}, ${e.copies} cop${e.copies === 1 ? "y" : "ies"}`}>
+                        aria-label={stacked ? `${e.card.name}, ${e.copies} cop${e.copies === 1 ? "y" : "ies"}` : `${e.card.name}, copy ${copy + 1} of ${e.copies}`}>
                   <CardImage passcode={e.passcode} size="small" alt="" />
-                  {e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
-                  {e.copies === 1 && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
+                  {stacked && e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
+                  {(!stacked || e.copies === 1) && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
                 </button>
                 <span className="editor-card-controls">
                   <button type="button" onClick={() => onMinus(e)} aria-label={`One fewer ${e.card.name}`}>−</button>
@@ -410,7 +457,7 @@ function SectionGrid({ section, entries, limits, flagged, selected, drag, onSele
                 <span className="deck-card-name" title={e.card.name}>{e.card.name}</span>
               </li>
             );
-          })}
+          }))}
         </ul>
       )}
     </section>

@@ -13,7 +13,7 @@ import { home, placesOf, SECTION_TITLE, type DeckList, type Limits, type Section
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove, onClose }: {
+export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove, onClose, onCollapse }: {
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
@@ -21,6 +21,7 @@ export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove,
   onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
   onRemove: (section: Section, card: DeckCard, passcode: number) => void;
   onClose: () => void;
+  onCollapse?: () => void;   // fold the panel away (wide screens)
 }) {
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const cardId = focus?.card.cardId;
@@ -32,9 +33,17 @@ export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove,
     return () => { live = false; };
   }, [cardId]);
 
+  const head = onCollapse && (
+    <div className="panel-head">
+      <h2>Card</h2>
+      <button type="button" className="ghost sm" onClick={onCollapse} title="Hide the card info" aria-label="Hide the card info">»</button>
+    </div>
+  );
+
   if (!focus) {
     return (
       <aside className="editor-card-panel idle">
+        {head}
         <p className="muted small">Point at a card to read it here.</p>
         <Shortcuts />
       </aside>
@@ -48,7 +57,7 @@ export default function CardPanel({ focus, list, limits, sheet, onAdd, onRemove,
 
   return (
     <aside className={`editor-card-panel${sheet ? " sheet" : ""}`} aria-label={card.name}>
-      {sheet && <button type="button" className="ghost sm sheet-close" onClick={onClose} aria-label="Close">✕</button>}
+      {sheet ? <button type="button" className="ghost sm sheet-close" onClick={onClose} aria-label="Close">✕</button> : head}
       <CardImage passcode={passcode} size="full" alt={card.name} />
       <div className="card-panel-text">
         <p className="popover-name">{card.name}</p>

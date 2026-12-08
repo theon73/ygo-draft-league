@@ -59,20 +59,26 @@ export function useAutosave(deckId: string, initialVersion: number, list: DeckLi
     return () => window.clearTimeout(t);
   }, [rev, flush]);
 
-  // Leaving the page: save what's left. Closing the tab with a save outstanding asks first (the browser's own prompt).
+  // Leaving the page: save what's left. Closing the tab sends the last change with `keepalive`, so the browser finishes
+  // the request after the page is gone; only while an earlier save is still on its way (the last one has to wait for its
+  // version) does the browser ask first.
   useEffect(() => {
-    const unsaved = () => latest.current.rev !== savedRev.current || inFlight.current !== null;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!unsaved() || blocked.current) return;
-      void flush();
-      e.preventDefault();
+      if (blocked.current) return;
+      if (inFlight.current) { e.preventDefault(); return; }
+      const { list, rev } = latest.current;
+      if (rev === savedRev.current) return;
+      savedRev.current = rev;
+      void deckApi.saveCards(deckId, version.current, list, true)
+        .then((s) => { version.current = s.version; })   // if the page stays after all
+        .catch(() => { savedRev.current = -1; });
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
       void flush();   // navigating within the site
     };
-  }, [flush]);
+  }, [deckId, flush]);
 
   /** After loading a fresh copy from the server (its list's rev starts again at 0). */
   const reset = useCallback((freshVersion: number, freshRev = 0) => {

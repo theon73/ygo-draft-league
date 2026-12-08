@@ -75,10 +75,10 @@ export const deckApi = {
   importDeck: (name: string, folderId: string | null, content: string) => apiPost<Created>("/decks/import", { name, folderId, content }),
   fromGauntlet: (playerId: string, folderId: string | null) => apiPost<Created>("/decks/from-gauntlet", { playerId, folderId }),
   /** The editor's autosave: the whole list; a 409 when the deck was saved elsewhere since `version`. */
-  saveCards: (id: string, version: number, list: { main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[] }) =>
+  saveCards: (id: string, version: number, list: { main: DeckEntry[]; extra: DeckEntry[]; side: DeckEntry[] }, keepalive = false) =>
     apiPut<Saved>(`/decks/${id}/cards`, {
       version, main: list.main.map(listEntry), extra: list.extra.map(listEntry), side: list.side.map(listEntry),
-    }),
+    }, keepalive),
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),

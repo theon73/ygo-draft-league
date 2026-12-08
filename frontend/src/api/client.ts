@@ -25,8 +25,9 @@ export async function apiPost<T = void>(path: string, body?: unknown): Promise<T
   return apiSend<T>("POST", path, body);
 }
 
-export async function apiPut<T = void>(path: string, body?: unknown): Promise<T> {
-  return apiSend<T>("PUT", path, body);
+/** `keepalive`: the browser finishes the request even if the page is closed meanwhile (the deck editor's last save). */
+export async function apiPut<T = void>(path: string, body?: unknown, keepalive = false): Promise<T> {
+  return apiSend<T>("PUT", path, body, keepalive);
 }
 
 export async function apiPatch<T = void>(path: string, body?: unknown): Promise<T> {
@@ -37,11 +38,12 @@ export async function apiDelete(path: string, body?: unknown): Promise<void> {
   return apiSend<void>("DELETE", path, body);
 }
 
-async function apiSend<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function apiSend<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   const token = csrfToken();
   const res = await fetch(`/api${path}`, {
     method,
     credentials: "include",
+    keepalive,
     headers: {
       ...(body !== undefined && { "Content-Type": "application/json" }),
       ...(token && { "X-XSRF-TOKEN": decodeURIComponent(token) }),

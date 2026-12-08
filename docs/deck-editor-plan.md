@@ -230,6 +230,7 @@ Gameplay and product calls are Theo's; the recommendation comes first. Technical
 | 6 | Delete: soft delete, Undo toast, "Recently deleted" for 30 days | | Technical: decided |
 | 7 | Whole-list saves with an optimistic `version`; client-side undo | | Technical: decided |
 | 8 | Gauntlet decks stay fixed; "Copy to my decks" makes an editor deck from one | Matches the duel plan (Gauntlet decks are fixed after the draft) | Technical: decided |
+| 9 | Deck sort: YGO-129 has one Sort button (monsters by Level, highest first, then spells, then traps, each by name). Dueling Nexus sorts slightly differently. Match its order, offer several sorts (a Sort ▾ menu), or keep one? | Compare with Dueling Nexus side by side first, then decide; a menu is cheap since sorting is one function in `editor/deckState.ts` | **Open: revisit (Theo, 2026-12-08)** |
 
 ## 8. Tickets
 
@@ -244,9 +245,10 @@ with this editor.
 | YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | |
 | YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | |
 | YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | |
-| YGO-133 | **Season pool as a source.** Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
+| YGO-133 | **Season pool as a source.** Theo (2026-12-08): a deck can be **linked to a league**, and the editor's search then draws from that league's card pool on its own. Open: which season's pool (the league's current season by default, with a choice of season, is the recommendation, since pools and rosters are per season), and what happens when the league moves to a new season.  Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
+| Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
 | Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
 
 ## YGO-128 build notes
@@ -301,10 +303,16 @@ Built 2026-12-08 on `ygo-129-deck-editor`.
   (`editor/deckState.ts` `DEFAULT_LIMITS`) for the format to set in YGO-130.
 - **Order:** a new card goes at the end of its kind (monsters, spells, traps); Sort orders monsters by Level (or Rank, or
   Link rating) highest first, then spells, then traps, each by name. Sort is one undoable change, not a mode.
+- **Stacked or Spread:** a toolbar switch. Stacked (the default) shows a card once with its count (×3); Spread lays every
+  copy out side by side, as Dueling Nexus does. Remembered per browser. In Spread, `−` / `+` and selection act on the card
+  (all its copies), and dragging a copy moves one copy.
+- **Folding the sidebars:** on wide screens the card search and the card panel each fold to a slim rail (« / », the rail
+  opens it again), remembered per browser. With the card panel folded, clicking a card opens the bottom sheet instead.
 - **Undo / redo:** Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y; ⌘ on a Mac) and toolbar buttons, 300 steps, for the session.
 - **Autosave:** 0.7 s after the last change, one save at a time, "Saving… / Saved ✓". A failed save offers Try again
   (and the next change retries). A 409 stops saving and offers "Load that version" or "Keep this one" (saves on top).
-  Leaving the page saves what's left; closing the tab with a save outstanding asks first. Download, View as text,
+  Leaving the page saves what's left: closing the tab sends the last change with `keepalive` (the browser finishes it
+  after the page is gone), and only asks first while an earlier save is still on its way. Download, View as text,
   Duplicate, Change cover and Delete save first, so they see what's on screen.
 - **Elsewhere:** "New deck" in the library (name it, then the editor opens). Inline rename (click the name). "Clear the
   deck" in the ⋯ menu (undoable).
