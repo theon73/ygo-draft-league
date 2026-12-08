@@ -37,6 +37,10 @@ Counts are cards in the March 2008 pool whose scripts declare that effect catego
 | 20 | Turn order | Decided |
 | 21 | Declarations (Reasoning's Level) | Decided, built (YGO-121) |
 | 22 | Dodges (Winged Rhynos, Strike Ninja) | Decided, built (YGO-121) |
+| 23 | Summon effects (Gilford the Lightning, Monarchs, Breaker) | Decided, built (YGO-122) |
+| 24 | Floaters (Sangan, Mystic Tomato, Giant Rat, Spirit Reaper) | Decided, built (YGO-122) |
+| 25 | Card Trooper and Cyber Valley | Decided, built (YGO-122) |
+| 26 | Effects instead of attacking (Black Luster Soldier - Envoy, Chaos Sorcerer) | Decided, built (YGO-122) |
 
 **Scenario tests (Theo, 2026-12-07):** every rule gets tests that set up a board (the engine starts duels from a spec
 with cards placed) and check the bot plays it the way Theo would, his examples first (the Demise and Torrential
@@ -589,14 +593,60 @@ Strike Ninja (banished until the End Phase). The generic bot used every monster 
 abandoned its attack whenever Theo activated any Trap.
 
 **Decision (2026-12-07, Theo):** dodge only when threatened: the opponent's chain link would remove or take that
-monster (it's among the cards the effect can hit), or it's an attack trap answering this monster's attack. Test:
+monster (it's among the cards the effect can hit), or it's an attack trap answering this monster's attack. Since
+YGO-122 a targeting link counts only for the cards it actually targets (the core's target message), so Rhynos stays
+when Michizure targets the bot's other monster. Test:
 `wingedRhynosReturnsOnlyWhenTheTrapThreatensIt` (stays for Just Desserts, returns for Mirror Force).
+
+## 23. Summon effects
+
+Until YGO-122 the bot chose its Normal or Tribute Summon by ATK alone: Gilford the Lightning counted as a plain Level 8
+for two Tributes (its 3-Tribute summon, which destroys all the opponent's monsters, was never weighed), and the
+Monarchs' and Breaker's summon effects added nothing.
+
+**Decision (2026-12-07, Theo):** a monster's summon line counts its on-summon effect, valued by the rule of its family
+(Gilford and Caius/Zaborg: removal, rules 2-3; Mobius and Breaker: Spell/Trap removal, rule 4; Thestalos: discard and
+burn). Where a monster can be summoned more than one way (Gilford with 2 or 3 Tributes), each way is its own line, and
+the best line over all summonable monsters wins (rule 19's comparison).
+
+## 24. Floaters
+
+Monsters that bring something when destroyed: Sangan and Witch of the Black Forest (a search), Mystic Tomato, Giant
+Rat and similar (a summon from the deck), Spirit Reaper, Card Trooper (a draw).
+
+**Decision (2026-12-07, Theo):** they are usually Set, not put in Attack Position, but get priority for their effect:
+when choosing a monster to Set, a floater's DEF counts plus what it brings (a searched or summoned monster's value, a
+draw as one card), the way flip monsters get theirs (rule 18). A Sangan beats a bare 1400-DEF monster, not a 2000-DEF
+wall. Attacking into bigger monsters with them on purpose: not wanted.
+
+## 25. Card Trooper and Cyber Valley
+
+**Card Trooper (Theo, 2026-12-07):** mill 3 in Main Phase 1 every turn it's face-up, attacking or not (the Graveyard
+feeds revival). Fewer only when the deck runs low: below about 10 cards, just enough to win a battle, else none (rule
+8's deck-out rule still holds). Summoned face-up when a 1900 attacker is the best line, Set otherwise; switched to
+Defense Position on later turns when 1900 can't win a battle. (Until YGO-122 it milled a random 1-3: the mill count
+went through the random number declaration.)
+
+**Cyber Valley (Theo, 2026-12-07): a wall only.** Summoned face-up in Attack Position when the opponent's attackers
+outclass the bot's board; when attacked, it always banishes itself to draw 1 and end the Battle Phase. Its other two
+effects (banish it and a face-up monster to draw 2; banish it and a card from hand to put a Graveyard card on top of the
+deck) are never used.
+
+## 26. Effects instead of attacking
+
+Monsters whose effect stops them attacking that turn: Black Luster Soldier - Envoy of the Beginning's banish, Chaos
+Sorcerer, and similar.
+
+**Decision (2026-12-07, Theo):** use the effect in Main Phase 1 when its value (by the removal rules) beats what that
+monster's attack would gain this turn, counting attacks the removal opens up for the bot's other monsters. The attack
+carries the risk of the opponent's face-down Spells/Traps: a **flat penalty**, each Set card taking 25% off the
+attack's value (tunable), so with Set cards out the safe effect can win over the attack.
 
 ## Next
 
-All 20 rules decided (2026-12-07). **YGO-119** built the card-tags file, the value model, and rules 1-8 and 20;
-**YGO-120** rules 9-19 and the bot's memory (build notes below). Later: the summon rules (Card Trooper, Cyber Valley,
-Gilford the Lightning), the duel screen's counters, and the pieces listed under "Not yet" in YGO-120's notes.
+All rules decided (2026-12-07). **YGO-119** built the card-tags file, the value model, and rules 1-8 and 20;
+**YGO-120** rules 9-19 and the bot's memory; **YGO-121** rules 21-22; **YGO-122** rules 23-26 (build notes below).
+Later: the pieces listed under "Not yet" in YGO-120's and YGO-122's notes.
 
 ## Build notes (YGO-119)
 
@@ -654,3 +704,49 @@ Gilford the Lightning), the duel screen's counters, and the pieces listed under 
   Controller's Tribute mode and Dark-Piercing Light (rule 17); Dark Bribe, and Royal Decree valued for both sides (rule
   16: they're still played as the generic bot did); Jirai Gumo's coin as a random cost (rule 13); continuous LP gain
   (Solemn Wishes) is played by the generic rules.
+
+## Build notes (YGO-122)
+
+- **Tags:** `card_tags.py` now reads a monster's own Tribute Summons (`tributeSummons`: Gilford the Lightning's and
+  Moisture Creature's 3, with `effect` since their summon effect needs that way; the Wicked Gods' 3 as `only`; Darklord
+  Zerato's 1, which the bot leaves to the core since its conditions aren't followed), effects that stop the monster
+  attacking (`noAttackAfter`: the script checks `GetAttackAnnouncedCount()==0` and registers `EFFECT_CANNOT_ATTACK`;
+  Envoy, Chaos Sorcerer, Six Samurai - Kamon, Volcanic Slicer and others), mandatory triggers (`forced`), and keeps
+  `statVaries` (Card Trooper's `ct*500`).
+- **Gilford's way:** after a Normal Summon the core asks which way when a monster has more than one (the Level's first,
+  the script's own under the card's description); the bot answers with the way its summon line chose.
+- **Summon lines** (`CardRules.summonLine`, `summonEffect`, `summonWays`): every way of every summonable monster is
+  compared; the effect's removed cards are worth what removing them is, and the battles are judged on the field left.
+  The bot first takes the best summon that holds the field (beats their strongest, or its effect takes their
+  monsters); found in simulation: Senju's search made it the best line, its 1400 ATK then failed the "beats their
+  strongest" check and the bot Set a monster instead of summoning the beater it used to (deck 19, -2.5 points). A
+  mandatory removal with nothing of the opponent's to hit costs the bot its least valuable card it would have to take
+  (Zaborg destroys itself on an empty field); a removal that also draws counts a card less per card it takes (Kuraz:
+  each card's controller draws 1).
+- **Floaters:** `floaterValue` adds what a monster brings when destroyed to its DEF when choosing what to Set. Spirit
+  Reaper isn't one (it isn't destroyed by battle, it brings nothing), so it's Set by its DEF as before.
+- **Card Trooper:** `millBoost` and `millCount`; its number prompt (options 3, 2, 1) used to go to the Level declaration
+  of rule 21, so the count depended on the opponent's Levels. The summon choice counts it as 1900 when it will mill 3.
+- **Cyber Valley:** summoned face-up when `outclassed`; never Set (its effect needs it face-up); its two banish effects
+  vetoed. It may still switch to face-up Defense Position on a later turn like any monster weaker than the opponent's
+  best: its effect works in either position, and Defense keeps the LP if the effect is ever negated.
+- **Effects instead of attacking:** in Main Phase 1, `insteadOfAttacking` compares the removal plus the other monsters'
+  attacks on the field left with the attacks as they are, both scaled by 1 - 0.25 per Set Spell/Trap of the opponent's.
+  In Main Phase 2 (the monster didn't attack) the effect is free removal as before.
+- **Dodges:** `Message.BecomeTarget` (core message 83, places only) is parsed; `CardRules.lastLinkTargets` reads the
+  targets that follow the last link's activation in the messages the bot saw.
+- **Tests:** `SummonRulesTest` (11 scenarios: Gilford's 3 Tributes into a full field and 2 into an empty one, Zaborg
+  over a stronger vanilla and held when it would destroy itself, Sangan Set over a 1400-DEF monster but not a 2000-DEF
+  one, Card Trooper summoned as a 1900 and milling 3 or only what wins a battle, Cyber Valley as a wall only when
+  outclassed and its other effects unused, Envoy's banish with Set cards out but an attack into an open field, Rhynos
+  reading the targets); `SummonRulesEngineTest` in the real engine (Gilford's 3-Tribute summon wiping their field; a
+  target message following its activation).
+- **Result** (2026-12-07): against `generic-plain`, 2,000 duels per pairing, the new bot vs main's (YGO-121) on the
+  same seeds: the three Gauntlet decks' nine pairings unchanged within the noise (-1.4 to +1.8 points; they hold only
+  Envoy and Winged Rhynos of these cards), and a test deck (deck 20 with Card Trooper x2, Cyber Valley, Gilford,
+  Zaborg, Sangan, Mystic Tomato x2) up in all three pairings, by 3.5, 3.8 and 5.5 points. No refused answers or
+  script errors.
+- **Not yet:** monsters with summon effects other than removal, a discard or a draw (Breaker's counter is valued only
+  when it uses it); attacking with floaters on purpose (Theo: not wanted); continuous effects that stop a monster
+  attacking for good.
+

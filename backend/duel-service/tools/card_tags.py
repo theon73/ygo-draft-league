@@ -523,6 +523,14 @@ def read_effect(e, fns, card_kind):
         out["cost"] = costs
     if not ok:
         review.append("cost not understood: " + ",".join(costs))
+    # Black Luster Soldier - Envoy, Chaos Sorcerer (YGO-122, rule 26): an effect usable only if the monster hasn't
+    # attacked, which then stops it attacking this turn.
+    cost_body = fns.get((e.get("Cost") or "").replace("s.", ""), "")
+    if out["when"] == "ignition" and re.search(r"GetAttackAnnouncedCount\(\)\s*==\s*0", cost_body + bodies) \
+            and "EFFECT_CANNOT_ATTACK" in cost_body + bodies:
+        out["noAttackAfter"] = True
+    if "TRIGGER_F" in (e.get("Type") or ""):
+        out["forced"] = True   # a mandatory trigger: Zaborg must destroy one of its own when the opponent has none
     count_limit = e.get("CountLimit")
     if count_limit:
         out["oncePerTurn"] = True
@@ -548,11 +556,29 @@ def read_card(code, name, kind):
     card = {"code": code, "name": name, "kind": kind, "effects": []}
     if "aux.AddEquipProcedure" in src:
         card["equip"] = equip_target(src)
+    summons = tribute_summons(src)
+    if summons:
+        card["tributeSummons"] = summons
     for e in effect_blocks(src):
         eff = read_effect(e, fns, kind)
         if eff:
             card["effects"].append(eff)
     return card
+
+
+def tribute_summons(src):
+    """Tribute Summons other than the Level's (YGO-122, rule 23): Gilford the Lightning's 3 Tributes (its summon effect
+    only then: a summon type of SUMMON_TYPE_TRIBUTE+1), the Wicked Gods' 3 instead of 2 ("only": the Level's way is
+    replaced), Darklord Zerato's 1."""
+    out = []
+    for m in re.finditer(r"aux\.AddNormalSummonProcedure\(c,\s*(true|false),\s*(true|false),\s*(\d+),\s*(\d+)(?:,\s*([^,)]+))?", src):
+        s = {"tributes": int(m.group(3)), "max": int(m.group(4))}
+        if re.search(r"SUMMON_TYPE_TRIBUTE\s*\+\s*\d", m.group(5) or ""):
+            s["effect"] = True
+        if m.group(2) == "false":
+            s["only"] = True
+        out.append(s)
+    return out
 
 
 def equip_target(src):

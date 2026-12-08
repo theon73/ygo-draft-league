@@ -193,6 +193,8 @@ final class CardRules {
         }
         if (theirs.isEmpty()) return Verdict.no("nothing of the opponent's to hit");
 
+        if (e.noAttackAfter() && source != null && source.controller() == board.seat() && source.faceUp()
+                && source.inAttack() && myMain1(board)) return insteadOfAttacking(e, source, theirs, board);
         boolean opensLethal = opensLethal(theirs, board);
         int cost = cost(e, spendsCard, board);
         // Battle first, unless the removal is free (a monster's own effect with no cost: Blowback Dragon, YGO-121): then
@@ -1001,11 +1003,21 @@ final class CardRules {
      * Tributes aren't there or the summon would leave the bot in lethal range (judged after the summon).
      */
     int summonLine(int attack, int tributes, Board board) {
+        return summonLine(0, attack, tributes, false, board);
+    }
+
+    /**
+     * {@link #summonLine(int, int, Board)} for the monster {@code code}, its summon effect counted when {@code effect}
+     * (rule 23: Gilford the Lightning's wipe, a Monarch's removal): the cards it takes off the opponent's field are
+     * worth what removing them is, and the battles are judged on the field left.
+     */
+    int summonLine(int code, int attack, int tributes, boolean effect, Board board) {
         List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
         if (mine.size() < tributes) return Integer.MIN_VALUE;
         mine.sort(Comparator.comparingInt(this::tributeValue));
         List<Card> left = mine.subList(tributes, mine.size());
-        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        SummonEffect fx = effect ? summonEffect(code, attack, left, board) : SummonEffect.NONE;
+        List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))).toList();
         if (tributes > 0) {
             boolean lethalBefore = Values.damageNextTurn(theirs, mine.size()) >= board.myLp();
             if (!lethalBefore && Values.damageNextTurn(theirs, left.size() + 1) >= board.myLp()) return Integer.MIN_VALUE;
@@ -1016,7 +1028,7 @@ final class CardRules {
             attackers.add(attack);
         }
         int battle = values.battleGain(attackers, theirs, board, this::punishesAttack);
-        return battle + left.stream().mapToInt(values::value).sum() + Math.max(Values.CARD, attack);
+        return battle + left.stream().mapToInt(values::value).sum() + Math.max(Values.CARD, attack) + fx.value();
     }
 
     /** The turn's worth without a summon, to compare Tribute Summons against (rule 19). */
@@ -1024,6 +1036,191 @@ final class CardRules {
         int battle = myMain1(board) ? values.battleGain(myAttackers(board), board.opponent().fieldMonsters().toList(), board,
                 this::punishesAttack) : 0;
         return battle + board.me().fieldMonsters().mapToInt(values::value).sum();
+    }
+
+    // ---- rule 23: summon effects (YGO-122)
+
+    /** What a monster's summon effect would do now: the opponent's cards it takes, and its worth. */
+    record SummonEffect(List<Card> removed, int value) {
+        static final SummonEffect NONE = new SummonEffect(List.of(), 0);
+    }
+
+    /**
+     * A monster's effect when it's Normal or Tribute Summoned, valued by its family's rule (rule 23): removal is worth
+     * the opponent's cards it takes (the best ones where the bot picks: Zaborg, Mobius; less a card each when they draw
+     * for them: Kuraz), a random discard one card
+     * (Thestalos), a draw or search one card each. A mandatory removal with nothing of the opponent's to hit takes the
+     * bot's least valuable card it can (Zaborg must destroy a monster: one of {@code left}, the bot's monsters after the
+     * Tributes, or itself at {@code attack}).
+     */
+    SummonEffect summonEffect(int code, int attack, List<Card> left, Board board) {
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (!e.when().equals("trigger:summon")) continue;
+            Family f = family(e, "effect");
+            if (f == Family.REMOVAL) {
+                if ("hand".equals(e.zone()))
+                    return new SummonEffect(List.of(), board.opponent().handCount() > 0 ? Values.CARD : 0);
+                List<Card> options = new ArrayList<>(values.affected(e, board.opponent(), null));
+                if (!"all".equals(e.scope())) {
+                    options.sort(Comparator.comparingInt((Card c) -> worthToRemove(e, c, board)).reversed());
+                    int n = e.count() == null ? 1 : Math.max(1, e.count());
+                    options = new ArrayList<>(options.subList(0, Math.min(n, options.size())));
+                }
+                if (options.isEmpty() && e.forced() && "both".equals(e.side())) {
+                    List<Integer> own = new ArrayList<>();
+                    values.affected(e, board.me(), null).stream()
+                            .filter(c -> c.location() != LOCATION_MZONE || left.stream().anyMatch(l -> same(l, c)))
+                            .forEach(c -> own.add(values.value(c)));
+                    String zone = e.zone() == null ? "" : e.zone();
+                    if ((zone.contains("monster") || zone.equals("field")) && !e.hasFilter("facedown")) own.add(Math.max(Values.CARD, attack));
+                    return new SummonEffect(List.of(), own.isEmpty() ? 0 : -own.stream().min(Integer::compare).orElseThrow());
+                }
+                int worth = options.stream().mapToInt(c -> worthToRemove(e, c, board)).sum();
+                if (e.does("draw")) worth -= Values.CARD * options.size();   // Kuraz: each card's controller draws 1
+                return new SummonEffect(List.copyOf(options), worth);
+            }
+            if (f == Family.DRAW_SEARCH) {
+                int n = e.amounts().stream().filter(a -> "draw".equals(a.kind()) && a.value() != null).mapToInt(CardTags.Amount::value).sum();
+                return new SummonEffect(List.of(), Values.CARD * Math.max(1, n));
+            }
+        }
+        return SummonEffect.NONE;
+    }
+
+    /**
+     * The ways to Normal or Tribute Summon a monster (rule 23): its Level's (0, 1 or 2 Tributes) unless its script
+     * replaces it, and the script's own ways that take more Tributes (Gilford the Lightning's 3, which alone fires its
+     * effect; the Wicked Gods' 3). Ways with fewer Tributes than the Level's (Darklord Zerato's 1) have conditions the
+     * tags don't follow, so they're left to the core.
+     */
+    List<SummonWay> summonWays(int code, int level) {
+        int usual = level >= 7 ? 2 : level >= 5 ? 1 : 0;
+        List<CardTags.TributeSummon> own = values.tags().card(code).map(CardTags.Card::tributeSummons).orElse(List.of());
+        boolean effectNeedsWay = own.stream().anyMatch(CardTags.TributeSummon::effect);
+        List<SummonWay> ways = new ArrayList<>();
+        if (own.stream().noneMatch(CardTags.TributeSummon::only)) ways.add(new SummonWay(usual, !effectNeedsWay, false));
+        for (CardTags.TributeSummon t : own) {
+            if (t.tributes() > usual || t.only()) ways.add(new SummonWay(t.tributes(), t.effect() || !effectNeedsWay, true));
+        }
+        return ways;
+    }
+
+    /**
+     * One way to summon a monster: its Tributes, whether its summon effect fires, and whether it's the script's own way
+     * (the core then asks which way, the script's offered under the card's own description).
+     */
+    record SummonWay(int tributes, boolean effect, boolean own) {}
+
+    // ---- rule 24: floaters (YGO-122)
+
+    /**
+     * What a monster brings when it's destroyed or sent to the Graveyard (rule 24): a search or a draw is one card, a
+     * monster Special Summoned from the deck its ATK limit (Mystic Tomato: 1500), else one card. 0 for anything else.
+     */
+    int floaterValue(int code) {
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            String w = e.when();
+            if (!w.equals("trigger:to-grave") && !w.startsWith("trigger:destroyed")) continue;
+            if (e.does("search") && "own".equals(e.side())) return Values.CARD;
+            if (e.does("draw") && e.amount("draw", "own") != null) return Values.CARD;
+            if (e.does("specialsummon") && "own".equals(e.side()) && e.zone() != null && e.zone().contains("deck")) {
+                for (String f : e.filter()) if (f.startsWith("atk<=")) return parseOr(f.substring(5), Values.CARD);
+                return Values.CARD;
+            }
+        }
+        return 0;
+    }
+
+    private static int parseOr(String s, int fallback) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    // ---- rule 25: Card Trooper and Cyber Valley (YGO-122)
+
+    /** The deck size from which Card Trooper always mills 3 (Theo: fewer only when the deck runs low). */
+    static final int MILL_FREELY = 10;
+
+    /**
+     * The ATK a monster gains per card it mills from the deck as the cost of its own effect (Card Trooper: 500, up to
+     * 3), or 0 for a monster without one.
+     */
+    int millBoost(int code) {
+        List<CardTags.Effect> effects = values.tags().effects(code);
+        boolean mills = effects.stream().anyMatch(e -> e.when().equals("ignition") && e.does("stat") && e.cost().contains("mill"));
+        if (!mills) return 0;
+        for (CardTags.Effect e : effects) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("ct\\*(\\d+)").matcher(e.statVaries() == null ? "" : e.statVaries());
+            if (m.find()) return Integer.parseInt(m.group(1));
+        }
+        return 500;
+    }
+
+    /**
+     * How many cards Card Trooper mills now (rule 25): 3 every turn while the deck has {@link #MILL_FREELY} or more;
+     * below that, only in Main Phase 1 and just enough for {@code attack} to beat one of the opponent's monsters (else
+     * 0); never into an empty deck (rule 8).
+     */
+    int millCount(int attack, int boost, Board board) {
+        int deck = board.me().deckCount();
+        if (deck >= MILL_FREELY) return 3;
+        if (!myMain1(board)) return 0;
+        for (int n = 1; n <= 3 && deck - n >= 1; n++) {
+            int atk = attack + n * boost;
+            if (board.opponent().fieldMonsters().anyMatch(t -> !punishesAttack(t) && atk > statToBeat(t))) return n;
+        }
+        return 0;
+    }
+
+    /** Cyber Valley (Theo, rule 25): a wall only. Its other effects are never used. */
+    static final int CYBER_VALLEY = 3657444;
+
+    /** A monster that ends an attack on itself (Cyber Valley): summoned face-up as a wall (rule 25). */
+    boolean isWall(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("trigger:battletarget"));
+    }
+
+    /** Effects the rules never use: Cyber Valley's own (only its answer to an attack). */
+    boolean neverUsed(Activatable a) {
+        return a.card().code() == CYBER_VALLEY && a.card().location() == LOCATION_MZONE;
+    }
+
+    /**
+     * Whether the opponent's attackers outclass the bot's board (rule 25: when a wall is worth summoning): their
+     * strongest face-up attacker beats every monster of the bot's, or the bot has none and they have one.
+     */
+    boolean outclassed(Board board) {
+        int threat = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        boolean theyHaveOne = board.opponent().fieldMonsters().findAny().isPresent();
+        if (!theyHaveOne) return false;
+        return board.me().fieldMonsters().allMatch(m -> threat > (m.inAttack() ? m.attack() : m.defense()));
+    }
+
+    // ---- rule 26: effects instead of attacking (YGO-122)
+
+    /** What each of the opponent's Set Spells/Traps takes off an attack's value (Theo: a flat penalty, tunable). */
+    static final double SET_CARD_RISK = 0.25;
+
+    /**
+     * A monster's removal that stops it attacking this turn (Black Luster Soldier - Envoy, Chaos Sorcerer), against the
+     * attack (rule 26): the removal is worth the cards it takes plus the bot's other attacks on the field left; the
+     * attack is the bot's attacks as they are. Both sides' attacks lose {@link #SET_CARD_RISK} per Set card of the
+     * opponent's, so the safe effect can win over an attack into Set cards.
+     */
+    private Verdict insteadOfAttacking(CardTags.Effect e, Card source, List<Card> theirs, Board board) {
+        double risk = Math.max(0, 1 - SET_CARD_RISK * setCards(board));
+        List<Integer> all = new ArrayList<>(myAttackers(board));
+        List<Integer> others = new ArrayList<>(all);
+        others.remove(Integer.valueOf(source.attack()));
+        List<Card> left = board.opponent().fieldMonsters().filter(c -> theirs.stream().noneMatch(t -> same(t, c))).toList();
+        int removed = theirs.stream().mapToInt(c -> worthToRemove(e, c, board)).sum();
+        int withEffect = removed + (int) (risk * values.battleGain(others, left, board, this::punishesAttack));
+        int withAttack = (int) (risk * values.battleGain(all, board.opponent().fieldMonsters().toList(), board, this::punishesAttack));
+        CardRef target = theirs.size() == 1 ? theirs.getFirst().ref() : null;
+        return new Verdict(withEffect - withAttack, target, "effect " + withEffect + " vs attack " + withAttack);
     }
 
     // ---- dodging (YGO-121)
@@ -1048,6 +1245,7 @@ final class CardRules {
         if (last.player() == board.seat()) return false;
         Card[] battle = lastAttack(board);
         boolean attacking = battle != null && same(battle[0], mine);
+        List<CardRef> targets = lastLinkTargets(board);
         for (CardTags.Effect e : values.tags().effects(last.code())) {
             if (!e.removes() && !e.does("control")) continue;
             String scope = e.scope() == null ? "" : e.scope();
@@ -1056,9 +1254,29 @@ final class CardRules {
                 continue;
             }
             if (!"opp".equals(e.side()) && !"both".equals(e.side())) continue;
+            if ("target".equals(scope) && targets != null) {
+                // YGO-122: the link's actual targets, not every card it could have chosen.
+                if (targets.stream().anyMatch(t -> t.controller() == mine.controller() && t.location() == mine.location()
+                        && t.sequence() == mine.sequence())) return true;
+                continue;
+            }
             if (values.affected(e, board.me(), null).stream().anyMatch(c -> same(c, mine))) return true;
         }
         return false;
+    }
+
+    /**
+     * The cards the chain's last link targets, from the core's message after its activation (YGO-122); null when the
+     * bot didn't see that activation (then any card the effect could choose counts as threatened).
+     */
+    static List<CardRef> lastLinkTargets(Board board) {
+        if (board.chain().isEmpty()) return null;
+        List<CardRef> targets = null;
+        for (Message m : board.recent()) {
+            if (m instanceof Message.Chaining c) targets = c.link() == board.chain().size() ? new ArrayList<>() : null;
+            else if (m instanceof Message.BecomeTarget t && targets != null) targets.addAll(t.cards());
+        }
+        return targets;
     }
 
     // ---- what happened

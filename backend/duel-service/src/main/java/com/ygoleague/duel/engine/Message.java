@@ -18,7 +18,7 @@ public sealed interface Message {
             MSG_SELECT_COUNTER = 22, MSG_SELECT_SUM = 23, MSG_SELECT_DISFIELD = 24, MSG_SORT_CARD = 25,
             MSG_SELECT_UNSELECT_CARD = 26, MSG_SHUFFLE_DECK = 32, MSG_NEW_TURN = 40, MSG_NEW_PHASE = 41, MSG_MOVE = 50, MSG_POS_CHANGE = 53,
             MSG_SUMMONING = 60, MSG_SPSUMMONING = 62, MSG_FLIPSUMMONING = 64, MSG_CHAINING = 70, MSG_CHAIN_SOLVING = 72,
-            MSG_CHAIN_SOLVED = 73, MSG_CHAIN_END = 74, MSG_CHAIN_NEGATED = 75, MSG_CHAIN_DISABLED = 76, MSG_DRAW = 90,
+            MSG_CHAIN_SOLVED = 73, MSG_BECOME_TARGET = 83, MSG_CHAIN_END = 74, MSG_CHAIN_NEGATED = 75, MSG_CHAIN_DISABLED = 76, MSG_DRAW = 90,
             MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_TOSS_COIN = 130, MSG_TOSS_DICE = 131,
             MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143;
@@ -59,6 +59,14 @@ public sealed interface Message {
     /** A card or effect is activated: link {@code link} of the chain, by {@code player}. */
     record Chaining(CardRef card, int player, long description, int link) implements Message {
         public int type() { return MSG_CHAINING; }
+    }
+
+    /**
+     * Cards became the targets of the chain link being activated (YGO-122: the bot's dodges read them). Places only,
+     * no codes.
+     */
+    record BecomeTarget(List<CardRef> cards) implements Message {
+        public int type() { return MSG_BECOME_TARGET; }
     }
 
     /** An attack is declared; {@code target} is {@code null} for a direct attack. Neither has a code. */

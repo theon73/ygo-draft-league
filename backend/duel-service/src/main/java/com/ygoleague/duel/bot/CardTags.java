@@ -41,11 +41,15 @@ public final class CardTags {
      * @param cost    lp:800, lp:half, discard:1, tribute:1, banish, counters...
      * @param atk     its ATK change, if it's a fixed number (equips, tricks)
      * @param def     its DEF change, if fixed
+     * @param noAttackAfter using it stops the monster attacking this turn, and it can't be used after an attack (Black
+     *                Luster Soldier - Envoy, Chaos Sorcerer: rule 26)
+     * @param statVaries a stat change that isn't a fixed number, as the script writes it (Card Trooper: {@code ct*500})
+     * @param forced  a mandatory trigger (Zaborg the Thunder Monarch must destroy a monster, its controller's if need be)
      */
     public record Effect(String when, List<String> actions, String side, String zone, String scope, Integer count,
                          String pick, List<String> filter, List<String> cost, Integer atk, Integer def,
                          boolean untilEndOfTurn, boolean oncePerTurn, boolean conditional, List<Amount> amounts,
-                         boolean doubtful) {
+                         boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced) {
 
         public boolean does(String action) {
             return actions.contains(action);
@@ -111,8 +115,22 @@ public final class CardTags {
         }
     }
 
-    /** A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, and its effects. */
-    public record Card(int code, String name, String kind, String equip, List<Effect> effects) {}
+    /**
+     * A Tribute Summon a monster's script adds beside its Level's (rule 23): {@code tributes} of them; {@code effect}
+     * when its summon effect needs this way (Gilford the Lightning's 3), {@code only} when it replaces the Level's way
+     * (the Wicked Gods' 3).
+     */
+    public record TributeSummon(int tributes, boolean effect, boolean only) {}
+
+    /**
+     * A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, its effects, and its own Tribute
+     * Summons.
+     */
+    public record Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons) {
+        public Card(int code, String name, String kind, String equip, List<Effect> effects) {
+            this(code, name, kind, equip, effects, List.of());
+        }
+    }
 
     static final Set<String> REMOVAL = Set.of("destroy", "banish", "bounce", "todeck", "tograve");
 
@@ -185,8 +203,11 @@ public final class CardTags {
             List<Effect> effects = new ArrayList<>();
             for (JsonNode e : n.path("effects")) effects.add(effect(e));
             int code = n.get("code").asInt();
+            List<TributeSummon> summons = new ArrayList<>();
+            for (JsonNode t : n.path("tributeSummons"))
+                summons.add(new TributeSummon(t.path("tributes").asInt(), t.path("effect").asBoolean(false), t.path("only").asBoolean(false)));
             cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
-                    n.path("equip").asString(null), List.copyOf(effects)));
+                    n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons)));
         }
         return new CardTags(cards, baseline);
     }
@@ -209,7 +230,9 @@ public final class CardTags {
                 strings(e.path("filter")), strings(e.path("cost")),
                 stat.has("atk") ? stat.get("atk").asInt() : null, stat.has("def") ? stat.get("def").asInt() : null,
                 e.path("untilEndOfTurn").asBoolean(false), e.path("oncePerTurn").asBoolean(false),
-                e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"));
+                e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"),
+                e.path("noAttackAfter").asBoolean(false), e.path("statVaries").asString(null),
+                e.path("forced").asBoolean(false));
     }
 
     private static List<String> strings(JsonNode array) {

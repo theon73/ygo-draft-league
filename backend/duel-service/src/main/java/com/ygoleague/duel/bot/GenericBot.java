@@ -64,6 +64,9 @@ public final class GenericBot implements Bot {
     private int turn = -1, actions;
     private final Map<String, Integer> uses = new HashMap<>();
     private final Set<Integer> skippedAttackers = new HashSet<>();
+    /** The summon way chosen with the last Normal or Tribute Summon (rule 23): the core may ask which way next. */
+    private int summonCode;
+    private boolean summonOwnWay;
     /** Set after choosing an attacker: the attack's target selection follows. */
     private Integer attacker, plannedTarget;
 
@@ -95,7 +98,7 @@ public final class GenericBot implements Bot {
             case SelectChain m -> chain(m, board);
             case SelectEffectYesNo m -> Answers.yesNo(true);
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
-            case SelectOption m -> Answers.index(0);
+            case SelectOption m -> Answers.index(option(m));
             case SelectCard m -> attacker != null ? attackTarget(m, board) : intended(m.cards()).map(i -> Answers.cards(List.of(i)))
                     .orElseGet(() -> selectCard(m, board));
             case SelectUnselectCard m -> unselect(m, board);
@@ -123,7 +126,7 @@ public final class GenericBot implements Bot {
         int threat = threat(board);
         intent = null;
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
-                .mapToInt(CardData::attack).max().orElse(0);
+                .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
 
         if (!tired) {
             // Rule 20's order: draw and search; removal and steals (before summoning: a wipe mustn't take the bot's own
@@ -137,18 +140,26 @@ public final class GenericBot implements Bot {
             for (int i = 0; i < m.activatable().size(); i++) {
                 Activatable a = m.activatable().get(i);
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
+                if (rules.neverUsed(a)) continue;   // rule 25: Cyber Valley is a wall only
+                Card source = board.find(a.card());
+                int boost = rules.millBoost(a.card().code());
+                if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) continue;   // rule 25
                 if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
             }
             for (int i = 0; i < m.specialSummonable().size(); i++) {
                 if (use("special:" + m.specialSummonable().get(i).code())) return Answers.command(SPECIAL_SUMMON, i);
             }
 
-            int best = bestSummon(m.summonable(), board);
-            int bestAttack = best < 0 ? -1 : data(m.summonable().get(best).code()).attack();
-            if (best >= 0 && (bestAttack >= threat || opponentHasNoMonsters(board))) return summon(SUMMON, best);
+            // The best summon that holds the field (beats their strongest, or its effect takes their monsters); a better
+            // line that doesn't (Senju's search on a 1400) mustn't stop a beater from being summoned.
+            SummonPlan safe = bestSummon(m.summonable(), board, threat);
+            if (safe != null) return summon(safe, m.summonable());
+            SummonPlan best = bestSummon(m.summonable(), board, -1);
+            int wall = wall(m.summonable(), board);
+            if (wall >= 0) return summon(SUMMON, wall);   // rule 25: Cyber Valley against attackers it can't stop otherwise
             int set = bestSet(m.monsterSettable());
             if (set >= 0) return summon(SET_MONSTER, set);
-            if (best >= 0) return summon(SUMMON, best);
+            if (best != null) return summon(best, m.summonable());
 
             Integer flip = flipSummon(m.repositionable(), board);
             if (flip != null) return Answers.command(REPOSITION, flip);
@@ -189,7 +200,31 @@ public final class GenericBot implements Bot {
     /** A Normal Summon or Set, which uses up the turn's Normal Summon (rule 9: a revival can feed a Tribute before it). */
     private byte[] summon(int command, int index) {
         rules.normalSummonUsed = true;
+        summonCode = 0;
         return Answers.command(command, index);
+    }
+
+    /** A Normal or Tribute Summon in the way chosen (rule 23), remembered for the core's question which way. */
+    private byte[] summon(SummonPlan plan, List<CardRef> summonable) {
+        byte[] answer = summon(SUMMON, plan.index());
+        summonCode = summonable.get(plan.index()).code();
+        summonOwnWay = plan.way().own();
+        return answer;
+    }
+
+    /**
+     * An option to pick: after a summon, the way chosen (rule 23: Gilford the Lightning's own 3-Tribute way is offered
+     * under its description, the Level's way first); otherwise the first.
+     */
+    private int option(SelectOption m) {
+        int code = summonCode;
+        summonCode = 0;
+        if (code == 0) return 0;
+        for (int i = 0; i < m.options().size(); i++) {
+            boolean ownWay = (m.options().get(i) >> 20) == code;
+            if (ownWay == summonOwnWay) return i;
+        }
+        return 0;
     }
 
     /** A face-down flip monster worth Flip Summoning now (rule 18), its effect's target remembered; or null. */
@@ -283,34 +318,64 @@ public final class GenericBot implements Bot {
     }
 
     /**
-     * The monster to Normal (or Tribute) Summon, or -1: the one whose turn is worth most (rule 19: its battles this
+     * The Normal (or Tribute) Summon, or null: the monster and way whose turn is worth most (rule 19: its battles this
      * turn and the field left after its Tributes); a Tribute Summon only when that beats summoning nothing, never into
-     * lethal range. Flip monsters are Set instead (rule 18).
+     * lethal range. Flip monsters are Set instead (rule 18). With {@code threat} 0 or more, only summons that hold the
+     * field: at least that ATK, an effect that takes their monsters, or an empty field on their side.
      */
-    private int bestSummon(List<CardRef> summonable, Board board) {
-        int best = -1, bestLine = Integer.MIN_VALUE;
+    private SummonPlan bestSummon(List<CardRef> summonable, Board board, int threat) {
+        SummonPlan best = null;
+        int bestLine = Integer.MIN_VALUE;
         int none = rules.noSummonLine(board);
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (rules.isFlipMonster(d.code())) continue;
-            int tributes = d.level() >= 7 ? 2 : d.level() >= 5 ? 1 : 0;
-            int line = rules.summonLine(d.attack(), tributes, board);
-            if (line == Integer.MIN_VALUE || tributes > 0 && line <= none) continue;
-            if (line > bestLine) {
-                best = i;
+            if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;   // Set (rule 18), or a wall (rule 25)
+            int attack = effectiveAttack(d, board);
+            for (CardRules.SummonWay way : rules.summonWays(d.code(), d.level())) {
+                int line = rules.summonLine(d.code(), attack, way.tributes(), way.effect(), board);
+                if (line == Integer.MIN_VALUE || way.tributes() > 0 && line <= none) continue;
+                if (line <= bestLine) continue;
+                boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
+                if (threat >= 0 && attack < threat && !clears && !opponentHasNoMonsters(board)) continue;
+                best = new SummonPlan(i, attack, way, clears);
                 bestLine = line;
             }
         }
         return best;
     }
 
-    /** The monster to Set, or -1: the highest DEF that needs no tribute, a flip monster first (rule 18). */
+    /**
+     * The summon chosen: the monster's index, its ATK this turn (Card Trooper's after its mill), the way, and whether
+     * its summon effect takes opposing monsters (then it's summoned even if it doesn't beat their strongest).
+     */
+    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears) {}
+
+    /** A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25). */
+    private int effectiveAttack(CardData d, Board board) {
+        int boost = rules.millBoost(d.code());
+        return boost == 0 ? d.attack() : d.attack() + boost * rules.millCount(d.attack(), boost, board);
+    }
+
+    /** A wall to summon face-up (rule 25: Cyber Valley) when the opponent's attackers outclass the bot's board, or -1. */
+    private int wall(List<CardRef> summonable, Board board) {
+        if (!rules.outclassed(board)) return -1;
+        for (int i = 0; i < summonable.size(); i++) {
+            CardData d = data(summonable.get(i).code());
+            if (d.level() <= 4 && rules.isWall(d.code())) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * The monster to Set, or -1: the highest DEF that needs no tribute, plus what a flip monster does (rule 18) or a
+     * floater brings when it's destroyed (rule 24: Sangan's search); never a wall, which works only face-up.
+     */
     private int bestSet(List<CardRef> settable) {
         int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
-            if (d.level() >= 5) continue;
-            int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0);
+            if (d.level() >= 5 || rules.isWall(d.code())) continue;
+            int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code());
             if (score > bestScore) {
                 best = i;
                 bestScore = score;
@@ -688,6 +753,8 @@ public final class GenericBot implements Bot {
      */
     private byte[] announceNumber(AnnounceNumber m, Board board) {
         List<Long> options = m.options();
+        Integer mill = millAnswer(options, board);
+        if (mill != null) return Answers.index(mill);
         boolean levels = !options.isEmpty() && options.stream().allMatch(v -> v >= 1 && v <= 12);
         if (!levels) return Answers.index(rng.nextInt(options.size()));
         Map<Long, Integer> seen = new HashMap<>();
@@ -700,6 +767,28 @@ public final class GenericBot implements Bot {
             if (ca > cb || ca == cb && a == 4 && b != 4) best = i;   // ties: Level 4, then the lowest
         }
         return Answers.index(best);
+    }
+
+    /**
+     * Card Trooper's mill count (rule 25), when the number asked is the cost of the bot's own activation: the option
+     * nearest below {@link CardRules#millCount}, else the smallest. Null for any other number.
+     */
+    private Integer millAnswer(List<Long> options, Board board) {
+        Chaining last = null;
+        for (Message e : board.recent()) if (e instanceof Chaining c) last = c;
+        if (last == null || last.player() != board.seat()) return null;
+        Card source = board.find(last.card());
+        int boost = rules.millBoost(last.card().code());
+        if (source == null || boost == 0) return null;
+        int want = Math.max(1, rules.millCount(source.attack(), boost, board));
+        int best = -1;
+        for (int i = 0; i < options.size(); i++) {
+            long v = options.get(i);
+            if (v <= want && (best < 0 || v > options.get(best))) best = i;
+        }
+        if (best >= 0) return best;
+        for (int i = 0; i < options.size(); i++) if (best < 0 || options.get(i) < options.get(best)) best = i;
+        return best;
     }
 
     /** Fusion, Synchro, Xyz, Link and Token monsters: not what a Main Deck excavation turns up. */
