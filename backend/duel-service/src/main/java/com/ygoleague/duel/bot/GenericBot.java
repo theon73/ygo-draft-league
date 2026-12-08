@@ -22,8 +22,9 @@ import static com.ygoleague.duel.engine.Board.*;
 /**
  * Bot level 1: rules of thumb that work for any deck, judging cards by what's on the board (ATK, DEF, position) and,
  * since YGO-119, by what their effects do as the card tags say ({@link CardTags}, read from the card scripts): the
- * card rules of docs/bot-card-rules.md ({@link CardRules}) decide its removal, equips, battle tricks and draws, by the
- * value model ({@link Values}), in the turn order of rule 20. Cards the rules don't cover yet keep the rules of thumb
+ * card rules of docs/bot-card-rules.md ({@link CardRules}) decide its removal, equips, battle tricks, draws, revivals,
+ * steals, burn, LP, attack traps, negation, position tricks, flip monsters and Tributes, by the value model ({@link
+ * Values}) and what it remembers ({@link Memory}), in the turn order of rule 20. Cards the rules don't cover yet keep the rules of thumb
  * below. The fallback under smarter bots ({@link LayeredBot}), not meant to be fun on its own
  * (docs/duel-sim-plan.md, "Bots"; YGO-109).
  * <ul>
@@ -54,6 +55,8 @@ public final class GenericBot implements Bot {
 
     private final Random rng;
     private final Cards cards;
+    private final CardTags tags;
+    private final Memory memory = new Memory();
     private final CardRules rules;
     /** The card a rule chose for the activation just made: the selection prompt that follows picks it. */
     private CardRef intent;
@@ -71,7 +74,8 @@ public final class GenericBot implements Bot {
     public GenericBot(long seed, Cards cards, CardTags tags) {
         this.rng = new Random(seed);
         this.cards = cards;
-        this.rules = new CardRules(new Values(tags), cards);
+        this.tags = tags;
+        this.rules = new CardRules(new Values(tags, memory), cards, rng);
     }
 
     @Override
@@ -81,14 +85,16 @@ public final class GenericBot implements Bot {
             actions = 0;
             uses.clear();
             skippedAttackers.clear();
+            rules.normalSummonUsed = false;
         }
+        memory.update(board, tags);
         if (!(p instanceof SelectCard)) attacker = null;
         return switch (p) {
             case SelectIdleCmd m -> idle(m, board);
             case SelectBattleCmd m -> battle(m, board);
             case SelectChain m -> chain(m, board);
             case SelectEffectYesNo m -> Answers.yesNo(true);
-            case SelectYesNo m -> Answers.yesNo(true);
+            case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
             case SelectOption m -> Answers.index(0);
             case SelectCard m -> attacker != null ? attackTarget(m, board) : intended(m.cards()).map(i -> Answers.cards(List.of(i)))
                     .orElseGet(() -> selectCard(m, board));
@@ -120,12 +126,14 @@ public final class GenericBot implements Bot {
                 .mapToInt(CardData::attack).max().orElse(0);
 
         if (!tired) {
-            // Rule 20's order: draw and search, then removal (before summoning: a wipe mustn't take the bot's own new
-            // monster), then the cards the rules don't cover yet, then summons, then equips.
-            Integer drawn = best(m.activatable(), board, CardRules.Family.DRAW_SEARCH);
-            if (drawn != null) return Answers.command(ACTIVATE, drawn);
-            Integer removal = best(m.activatable(), board, CardRules.Family.REMOVAL);
-            if (removal != null) return Answers.command(ACTIVATE, removal);
+            // Rule 20's order: draw and search; removal and steals (before summoning: a wipe mustn't take the bot's own
+            // new monster); revival; burn when it's lethal or after the attacks; the cards the rules don't cover yet;
+            // summons and Sets (rules 18-19), Flip Summons; equips and position tricks that win battles; LP gain last.
+            for (CardRules.Family f : List.of(CardRules.Family.DRAW_SEARCH, CardRules.Family.REMOVAL, CardRules.Family.STEAL,
+                    CardRules.Family.REVIVAL, CardRules.Family.BURN)) {
+                Integer chosen = best(m.activatable(), board, f);
+                if (chosen != null) return Answers.command(ACTIVATE, chosen);
+            }
             for (int i = 0; i < m.activatable().size(); i++) {
                 Activatable a = m.activatable().get(i);
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
@@ -137,18 +145,22 @@ public final class GenericBot implements Bot {
 
             int best = bestSummon(m.summonable(), board);
             int bestAttack = best < 0 ? -1 : data(m.summonable().get(best).code()).attack();
-            if (best >= 0 && (bestAttack >= threat || opponentHasNoMonsters(board)))
-                return Answers.command(SUMMON, best);
+            if (best >= 0 && (bestAttack >= threat || opponentHasNoMonsters(board))) return summon(SUMMON, best);
             int set = bestSet(m.monsterSettable());
-            if (set >= 0) return Answers.command(SET_MONSTER, set);
-            if (best >= 0) return Answers.command(SUMMON, best);
+            if (set >= 0) return summon(SET_MONSTER, set);
+            if (best >= 0) return summon(SUMMON, best);
 
-            Integer equip = best(m.activatable(), board, CardRules.Family.EQUIP);
-            if (equip != null) return Answers.command(ACTIVATE, equip);
+            Integer flip = flipSummon(m.repositionable(), board);
+            if (flip != null) return Answers.command(REPOSITION, flip);
+
+            for (CardRules.Family f : List.of(CardRules.Family.EQUIP, CardRules.Family.POSITION, CardRules.Family.RECOVER)) {
+                Integer chosen = best(m.activatable(), board, f);
+                if (chosen != null) return Answers.command(ACTIVATE, chosen);
+            }
 
             for (int i = 0; i < m.repositionable().size(); i++) {
                 Card c = board.find(m.repositionable().get(i));
-                if (c == null) continue;
+                if (c == null || !c.faceUp() && rules.isFlipMonster(c.code())) continue;   // rule 18: flipped on purpose only
                 boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle() && c.attack() > threat;
                 boolean toDefense = c.inAttack() && c.faceUp() && c.attack() < threat;
                 if ((toAttack || toDefense) && use("position:" + c.sequence())) return Answers.command(REPOSITION, i);
@@ -174,6 +186,34 @@ public final class GenericBot implements Bot {
         return Answers.command(TO_BATTLE, 0);
     }
 
+    /** A Normal Summon or Set, which uses up the turn's Normal Summon (rule 9: a revival can feed a Tribute before it). */
+    private byte[] summon(int command, int index) {
+        rules.normalSummonUsed = true;
+        return Answers.command(command, index);
+    }
+
+    /** A face-down flip monster worth Flip Summoning now (rule 18), its effect's target remembered; or null. */
+    private Integer flipSummon(List<CardRef> repositionable, Board board) {
+        if (board.phase() != MAIN1) return null;
+        for (int i = 0; i < repositionable.size(); i++) {
+            Card c = board.find(repositionable.get(i));
+            if (c == null || c.faceUp() || !rules.isFlipMonster(c.code())) continue;
+            CardRules.Verdict v = rules.flipVerdict(c, board);
+            if (v.use() && use("flip:" + c.sequence())) {
+                intent = v.target();
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /** Yes/no questions: a card's upkeep is paid only while it's worth it (rule 13); anything else, yes. */
+    private boolean yesNo(SelectYesNo m, Board board) {
+        int code = (int) (m.description() >> 4);
+        boolean upkeep = tags.effects(code).stream().anyMatch(e -> e.does("upkeep"));
+        return !upkeep || rules.payUpkeep(code, board);
+    }
+
     /**
      * The best activation of a family the card rules judge, if one is worth using now (its index), remembering its
      * target for the selection that follows; null if none is.
@@ -185,7 +225,7 @@ public final class GenericBot implements Bot {
             Activatable a = options.get(i);
             if (rules.family(a, board) != family) continue;
             CardRules.Verdict v = judge(a, family, board, null, null);
-            if (v.use() && (bestVerdict == null || v.gain() > bestVerdict.gain())
+            if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
                     && uses.getOrDefault("activate:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
                 best = i;
                 bestVerdict = v;
@@ -202,15 +242,25 @@ public final class GenericBot implements Bot {
     private CardRules.Verdict judge(Activatable a, CardRules.Family family, Board board, Card event, Card other) {
         boolean monsterOnField = a.card().location() == LOCATION_MZONE;
         Card source = board.find(a.card());
+        boolean spends = !monsterOnField && !(source != null && source.faceUp() && a.card().location() == LOCATION_SZONE);
+        if (family == CardRules.Family.EQUIP) return rules.equip(a.card().code(), board);
+        if (family == CardRules.Family.STEAL && tags.card(a.card().code()).map(c -> c.equip() != null).orElse(false))
+            return rules.steal(null, true, true, board);   // Snatch Steal
+        java.util.Optional<CardTags.Effect> effect = rules.effectNow(a, board);
+        if (effect.isEmpty()) return CardRules.Verdict.no("untagged");
+        CardTags.Effect e = effect.get();
         return switch (family) {
-            case DRAW_SEARCH -> rules.effectOf(a, board).map(e -> rules.drawSearch(e, board))
-                    .orElse(CardRules.Verdict.no("untagged"));
-            case REMOVAL -> rules.effectOf(a, board).map(e -> rules.removal(e, source, !monsterOnField, event, board))
-                    .orElse(CardRules.Verdict.no("untagged"));
-            case EQUIP -> rules.equip(a.card().code(), board);
-            case TRICK -> rules.effectOf(a, board).map(e -> rules.trick(e, event, other, board))
-                    .orElse(CardRules.Verdict.no("untagged"));
-            case OTHER -> CardRules.Verdict.no("not a rule's family");
+            case DRAW_SEARCH -> rules.drawSearch(e, board);
+            case REMOVAL -> rules.removal(e, source, !monsterOnField, event, board);
+            case TRICK -> rules.trick(e, event, other, board);
+            case REVIVAL -> rules.revival(e, spends, event, board);
+            case STEAL -> rules.steal(e, false, spends, board);
+            case BURN -> rules.burn(e, source, spends, board);
+            case RECOVER -> rules.recover(e, board);
+            case ATTACK_TRAP -> rules.attackTrap(e, event, other, board);
+            case NEGATE -> rules.negate(e, board);
+            case POSITION -> rules.position(e, a.card().code(), spends, event, other, board);
+            default -> CardRules.Verdict.no("not a rule's family");
         };
     }
 
@@ -232,33 +282,38 @@ public final class GenericBot implements Bot {
         return java.util.Optional.empty();
     }
 
-    /** The summonable monster with the highest ATK worth its tributes, or -1. */
+    /**
+     * The monster to Normal (or Tribute) Summon, or -1: the one whose turn is worth most (rule 19: its battles this
+     * turn and the field left after its Tributes); a Tribute Summon only when that beats summoning nothing, never into
+     * lethal range. Flip monsters are Set instead (rule 18).
+     */
     private int bestSummon(List<CardRef> summonable, Board board) {
-        int best = -1, bestAttack = -1;
-        List<Integer> mine = board.me().fieldMonsters().map(this::value).sorted().toList();
+        int best = -1, bestLine = Integer.MIN_VALUE;
+        int none = rules.noSummonLine(board);
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
+            if (rules.isFlipMonster(d.code())) continue;
             int tributes = d.level() >= 7 ? 2 : d.level() >= 5 ? 1 : 0;
-            if (tributes > mine.size()) continue;
-            int cost = mine.subList(0, tributes).stream().mapToInt(Integer::intValue).sum();
-            if (tributes > 0 && d.attack() <= cost) continue;
-            if (d.attack() > bestAttack) {
+            int line = rules.summonLine(d.attack(), tributes, board);
+            if (line == Integer.MIN_VALUE || tributes > 0 && line <= none) continue;
+            if (line > bestLine) {
                 best = i;
-                bestAttack = d.attack();
+                bestLine = line;
             }
         }
         return best;
     }
 
-    /** The settable monster with the highest DEF that needs no tribute, or -1. */
+    /** The monster to Set, or -1: the highest DEF that needs no tribute, a flip monster first (rule 18). */
     private int bestSet(List<CardRef> settable) {
-        int best = -1, bestDefense = -1;
+        int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
             if (d.level() >= 5) continue;
-            if (d.defense() > bestDefense) {
+            int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0);
+            if (score > bestScore) {
                 best = i;
-                bestDefense = d.defense();
+                bestScore = score;
             }
         }
         return best;
@@ -278,6 +333,7 @@ public final class GenericBot implements Bot {
             Card c = board.find(a.card());
             if (c == null || skippedAttackers.contains(c.sequence())) continue;
             if (targets.isEmpty() || a.canAttackDirectly()) {
+                if (!rules.worthAttackCost(c.code(), c.attack(), board)) continue;   // rule 13: Dark Elf
                 // Direct attacks first, strongest first; the weakest first into Set Spells/Traps (rule 20).
                 int score = 1_000_000 + (CardRules.setCards(board) > 0 ? -c.attack() : c.attack());
                 if (score > bestScore) {
@@ -288,6 +344,7 @@ public final class GenericBot implements Bot {
                 continue;
             }
             Card target = bestTarget(c.attack(), targets);
+            if (target != null && !rules.worthAttackCost(c.code(), rules.values().value(target), board)) target = null;
             if (target != null) {
                 // The most valuable target, by the strongest attacker; into Set Spells/Traps, by the weakest one that
                 // can (rule 20: bait out single-target traps).
@@ -314,7 +371,8 @@ public final class GenericBot implements Bot {
         Card best = null;
         for (Card t : targets) {
             boolean good;
-            if (!t.known()) good = attack >= FACE_DOWN_ATTACK;
+            if (!t.faceUp() && rules.values().memory().recall(t) != null) good = attack > rules.values().statToBeat(t);
+            else if (!t.known()) good = attack >= FACE_DOWN_ATTACK;
             else if (t.inAttack()) good = attack > t.attack() || (attack == t.attack() && t.attack() == strongest && attack > 0);
             else good = attack > t.defense();
             if (good && (best == null || value(t) > value(best))) best = t;
@@ -369,6 +427,7 @@ public final class GenericBot implements Bot {
     private Integer response(List<Activatable> options, Board board) {
         Card summoned = CardRules.lastSummon(board);
         Card[] battle = CardRules.lastAttack(board);
+        boolean theirAttack = battle != null && battle[0].controller() != board.seat();
         boolean theirEnd = !board.myTurn() && board.phase() == END;
         Integer best = null;
         CardRules.Verdict bestVerdict = null;
@@ -376,21 +435,24 @@ public final class GenericBot implements Bot {
             Activatable a = options.get(i);
             CardRules.Family family = rules.family(a, board);
             CardRules.Verdict v = CardRules.Verdict.no("");
+            java.util.Optional<CardTags.Effect> e = rules.effectOf(a, board);
             if (family == CardRules.Family.REMOVAL) {
-                java.util.Optional<CardTags.Effect> e = rules.effectOf(a, board);
                 if (e.isEmpty()) continue;
                 String w = e.get().when();
                 boolean onSummon = w.contains("summon"), onAttack = w.equals("activate:attack");
-                if (onSummon && summoned != null && threatens(summoned, board)) {
+                boolean single = !"all".equals(e.get().scope());
+                if (onSummon && summoned != null && rules.threatens(summoned, board)) {
                     v = judge(a, family, board, summoned, null);
-                } else if (onAttack && battle != null && battle[0].controller() != board.seat() && attackCosts(battle, board)) {
+                    v = new CardRules.Verdict(v.gain(), v.target(), v.why(), v.rank() - rules.versatility(a.card().code()));
+                } else if (onAttack && theirAttack && attackCosts(battle, board)) {
+                    if (single && rules.waitForBiggerAttacker(battle[0], battle[1], board)) continue;   // rule 14: bait
                     v = judge(a, family, board, battle[0], null);
                 } else if (!onSummon && !onAttack) {
-                    if (battle != null && battle[0].controller() != board.seat() && attackCosts(battle, board)) {
-                        v = rules.effectOf(a, board).map(x -> rules.removal(x, null, true, battle[0], board))
-                                .filter(CardRules.Verdict::use).orElse(CardRules.Verdict.no(""));
+                    if (theirAttack && attackCosts(battle, board)) {
+                        if (single && rules.waitForBiggerAttacker(battle[0], battle[1], board)) continue;
+                        v = rules.removal(e.get(), null, true, battle[0], board);
                         if (!v.use() && "target".equals(e.get().scope())) v = targetAttacker(e.get(), battle[0], board);
-                    } else if (summoned != null && threatens(summoned, board) && "target".equals(e.get().scope())) {
+                    } else if (summoned != null && rules.threatens(summoned, board) && "target".equals(e.get().scope())) {
                         v = targetAttacker(e.get(), summoned, board);   // rule 3: before its effect can be used
                     } else if (chainedEquip(board) != null && "target".equals(e.get().scope())) {
                         // Rule 4: it never lands. The opponent loses the card and the effect it would have given.
@@ -406,8 +468,20 @@ public final class GenericBot implements Bot {
                 v = judge(a, family, board, battle[0], battle[1]);
             } else if (family == CardRules.Family.DRAW_SEARCH && theirEnd) {
                 v = judge(a, family, board, null, null);
+            } else if (family == CardRules.Family.NEGATE) {
+                v = judge(a, family, board, summoned, null);   // rules 15-16
+            } else if (family == CardRules.Family.ATTACK_TRAP) {
+                v = theirAttack ? judge(a, family, board, battle[0], battle[1]) : judge(a, family, board, null, null);
+            } else if (family == CardRules.Family.REVIVAL && !board.myTurn()) {
+                // Call of the Haunted: on an attack it blocks or beats, or at the end of their turn (rule 9).
+                if (theirAttack) v = judge(a, family, board, battle[0], null);
+                else if (theirEnd) v = judge(a, family, board, null, null);
+            } else if (family == CardRules.Family.POSITION && (theirAttack || summoned != null)) {
+                v = theirAttack ? judge(a, family, board, battle[0], battle[1]) : judge(a, family, board, null, null);
+            } else if (family == CardRules.Family.BURN || family == CardRules.Family.RECOVER || family == CardRules.Family.STEAL) {
+                v = judge(a, family, board, null, null);   // their own timing rules (rules 10-12)
             }
-            if (v.use() && (bestVerdict == null || v.gain() > bestVerdict.gain())
+            if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
                     && uses.getOrDefault("chain:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
                 best = i;
                 bestVerdict = v;
@@ -425,13 +499,6 @@ public final class GenericBot implements Bot {
         if (!rules.values().passes(e, target)) return CardRules.Verdict.no("filter");
         int gain = rules.worthToRemove(e, target, board) - Values.CARD;
         return new CardRules.Verdict(gain, target.ref(), "removes " + target.code());
-    }
-
-    /** Rule 15's threat test: the monster beats one of the bot's, reaches the next-turn baseline, or has a threat. */
-    private boolean threatens(Card c, Board board) {
-        if (!c.faceUp()) return false;
-        boolean beatsOne = board.me().fieldMonsters().anyMatch(m -> c.attack() > (m.inAttack() ? m.attack() : m.defense()));
-        return beatsOne || c.attack() >= rules.values().tags().nextTurnBaseline() || rules.values().threat(c, board) > 0;
     }
 
     /** Whether an opponent's attack costs the bot: a direct attack, or it destroys the bot's monster. */
@@ -494,7 +561,10 @@ public final class GenericBot implements Bot {
     private byte[] tribute(SelectTribute m, Board board) {
         int n = m.cards().size();
         int[] release = m.cards().stream().mapToInt(TributeCard::releaseParam).toArray();
-        int[] value = m.cards().stream().mapToInt(t -> value(t.card(), board)).toArray();
+        int[] value = m.cards().stream().mapToInt(t -> {
+            Card c = board.find(t.card());
+            return c != null && c.location() == LOCATION_MZONE && c.controller() == board.seat() ? rules.tributeValue(c) : value(t.card(), board);
+        }).toArray();
         // The cheapest set of at most max cards whose tribute values reach min. Few cards, so try every subset.
         int bestMask = 0, bestCost = Integer.MAX_VALUE;
         for (int mask = 1; mask < (1 << Math.min(n, 16)); mask++) {
@@ -554,6 +624,8 @@ public final class GenericBot implements Bot {
     private int preference(CardRef ref, Board board) {
         int v = value(ref, board);
         if (ref.controller() != board.seat()) return v;
+        if (ref.location() == LOCATION_GRAVE && ref.code() != 0 && (data(ref.code()).type() & TYPE_SPELL) != 0)
+            return rules.spellWorth(ref.code(), board);   // rule 18: Magician of Faith takes back the Spell that does most
         return switch (ref.location()) {
             case LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE -> -v;
             default -> v;

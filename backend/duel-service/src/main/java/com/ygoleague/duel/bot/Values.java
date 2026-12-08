@@ -28,18 +28,38 @@ final class Values {
     /** What a face-down Spell or Trap is worth when the bot is about to attack into it (rule 4: it may be Mirror Force). */
     static final int SET_CARD_BEFORE_ATTACK = 500;
 
+    /** A lethal hit, counted as losing (or winning): far beyond any board. */
+    static final int LETHAL = 100_000;
+
     private final CardTags tags;
+    private final Memory memory;
 
     Values(CardTags tags) {
+        this(tags, new Memory());
+    }
+
+    Values(CardTags tags, Memory memory) {
         this.tags = tags;
+        this.memory = memory;
     }
 
     CardTags tags() {
         return tags;
     }
 
-    /** What a card on the field is worth as it stands, without its threat. */
+    Memory memory() {
+        return memory;
+    }
+
+    /**
+     * What a card on the field is worth as it stands, without its threat. A face-down monster the bot remembers
+     * (YGO-120) is worth its DEF, like any monster in Defense Position.
+     */
     int value(Card c) {
+        if (!c.faceUp() && c.location() == LOCATION_MZONE) {
+            Card seen = memory.recall(c);
+            if (seen != null && seen.isMonster()) return isToken(seen) ? seen.defense() : Math.max(CARD, seen.defense());
+        }
         if (!c.known() || !c.faceUp()) return CARD;
         if (!c.isMonster()) return CARD;
         int stat = c.inAttack() ? c.attack() : c.defense();
@@ -127,8 +147,10 @@ final class Values {
         return pool;
     }
 
-    /** Whether a card passes an effect's filters, as far as this seat can see it. */
+    /** Whether a card passes an effect's filters, as far as this seat can see it or remembers it. */
     boolean passes(CardTags.Effect e, Card c) {
+        Card seen = c.known() && c.faceUp() ? c : memory.recall(c);
+        Card stats = seen == null ? c : seen;
         for (String f : e.filter()) {
             boolean ok = switch (f) {
                 case "faceup" -> c.faceUp();
@@ -141,7 +163,7 @@ final class Values {
                 case "spell" -> c.isSpell() || !c.known();
                 case "trap" -> c.isTrap() || !c.known();
                 case "token" -> isToken(c);
-                default -> passesValue(f, c);
+                default -> passesValue(f, stats);
             };
             if (!ok) return false;
         }
@@ -178,10 +200,15 @@ final class Values {
 
     /** Battle damage {@code attackers} could deal past {@code blockers} in one turn. */
     static int damageNextTurn(List<Card> attackers, List<Card> blockers) {
+        return damageNextTurn(attackers, blockers.size());
+    }
+
+    /** Battle damage {@code attackers} could deal past {@code blockers} monsters in one turn. */
+    static int damageNextTurn(List<Card> attackers, int blockers) {
         List<Integer> atk = new ArrayList<>(attackers.stream().filter(Card::faceUp).map(Card::attack).toList());
         attackers.stream().filter(c -> !c.faceUp()).forEach(c -> atk.add(CARD));   // a face-down monster: unknown, about a card
         atk.sort(Comparator.reverseOrder());
-        int blockersLeft = blockers.size();
+        int blockersLeft = blockers;
         int damage = 0;
         for (int a : atk) {
             if (blockersLeft > 0) {
@@ -196,6 +223,73 @@ final class Values {
     /** The bot's monsters' total ATK against an empty field this turn (for "a wipe that opens lethal"). */
     static int directDamage(Stream<Card> attackers) {
         return attackers.filter(c -> c.faceUp() && c.inAttack()).mapToInt(Card::attack).sum();
+    }
+
+    /**
+     * What the bot's attacks would gain this turn (rules 9, 10 and 19): each attacker, strongest first, destroys the
+     * opponent's most valuable monster it beats (skipping monsters whose battle reactions punish it), and once their
+     * field is empty the rest attack directly. The destroyed monsters' worth plus the direct damage, or {@link #LETHAL}
+     * when that damage is lethal.
+     */
+    int battleGain(List<Integer> attackers, List<Card> theirs, Board board, java.util.function.Predicate<Card> punishes) {
+        List<Integer> atk = new ArrayList<>(attackers);
+        atk.sort(Comparator.reverseOrder());
+        List<Card> left = new ArrayList<>(theirs);
+        int gain = 0, direct = 0;
+        for (int a : atk) {
+            if (left.isEmpty()) {
+                direct += a;
+                continue;
+            }
+            Card best = null;
+            for (Card t : left) {
+                if (punishes.test(t)) continue;
+                if (a >= statToBeat(t) + 1 && (best == null || worth(t, board) > worth(best, board))) best = t;
+            }
+            if (best != null) {
+                gain += worth(best, board);
+                left.remove(best);
+            }
+        }
+        if (direct >= board.opponentLp()) return LETHAL;
+        return gain + direct;
+    }
+
+    /** The stat an attack must exceed to destroy a monster; a face-down one the bot doesn't remember: 1499. */
+    int statToBeat(Card t) {
+        if (!t.faceUp()) {
+            Card seen = memory.recall(t);
+            return seen != null && seen.isMonster() ? seen.defense() : 1499;
+        }
+        return t.inAttack() ? t.attack() : t.defense();
+    }
+
+    /**
+     * What {@code attackers} of the opponent's would cost the bot if they all attacked (rules 14 and 17): each,
+     * strongest first, destroys the bot's most valuable monster it beats, else is blocked by one it doesn't beat, else
+     * hits directly. Destroyed monsters' value plus the damage; {@link #LETHAL} when the damage is lethal.
+     */
+    int attacksCost(List<Card> attackers, List<Card> mine, int myLp) {
+        List<Card> atk = new ArrayList<>(attackers.stream().filter(c -> c.faceUp() && c.inAttack()).toList());
+        atk.sort(Comparator.comparingInt(Card::attack).reversed());
+        List<Card> left = new ArrayList<>(mine);
+        int cost = 0, direct = 0;
+        for (Card a : atk) {
+            Card best = null;
+            for (Card m : left) {
+                int stat = m.faceUp() ? (m.inAttack() ? m.attack() : m.defense()) : statToBeat(m);
+                if (a.attack() > stat && (best == null || value(m) > value(best))) best = m;
+            }
+            if (best != null) {
+                cost += value(best);
+                if (best.inAttack() && best.faceUp()) direct += a.attack() - best.attack();
+                left.remove(best);
+            } else if (left.isEmpty()) {
+                direct += a.attack();
+            }
+        }
+        if (direct >= myLp) return LETHAL;
+        return cost + direct;
     }
 
     // ---- races and attributes, by name (the tags write RACE_MACHINE as race:MACHINE)

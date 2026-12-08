@@ -14,15 +14,23 @@ import java.util.Optional;
 import static com.ygoleague.duel.engine.Board.*;
 
 /**
- * The bot's card rules 1-8 and 20 (docs/bot-card-rules.md, decided with Theo; YGO-119): which of its cards are worth
- * using now, judged by the value model ({@link Values}) on the families the tags give ({@link CardTags}). {@link
+ * The bot's card rules (docs/bot-card-rules.md, decided with Theo; 1-8 and 20 in YGO-119, 9-19 in YGO-120): which of
+ * its cards are worth using now, judged by the value model ({@link Values}) on the families the tags give ({@link
+ * CardTags}). {@link
  * GenericBot} asks these for every activation it's offered: a rule says "use it" (and on what), "not now", or nothing
  * (a family the rules don't cover yet, which keeps the generic behaviour).
  */
 final class CardRules {
 
-    /** What a rule says about one activation: worth {@code gain} (positive: use it), aimed at {@code target}. */
-    record Verdict(int gain, CardRef target, String why) {
+    /**
+     * What a rule says about one activation: worth {@code gain} (positive: use it), aimed at {@code target}. {@code rank}
+     * orders the options worth using (the cheaper answer first, rules 15 and 16); it's the gain unless a rule says.
+     */
+    record Verdict(int gain, CardRef target, String why, int rank) {
+        Verdict(int gain, CardRef target, String why) {
+            this(gain, target, why, gain);
+        }
+
         boolean use() {
             return gain > 0;
         }
@@ -33,15 +41,24 @@ final class CardRules {
     }
 
     /** The families the rules judge. */
-    enum Family { DRAW_SEARCH, REMOVAL, EQUIP, TRICK, OTHER }
+    enum Family { DRAW_SEARCH, REMOVAL, EQUIP, TRICK, REVIVAL, STEAL, BURN, RECOVER, ATTACK_TRAP, NEGATE, POSITION, OTHER }
 
     private final Values values;
     private final Cards cards;
+    private final java.util.Random rng;
 
     CardRules(Values values, Cards cards) {
+        this(values, cards, new java.util.Random(0));
+    }
+
+    CardRules(Values values, Cards cards, java.util.Random rng) {
         this.values = values;
         this.cards = cards;
+        this.rng = rng;
     }
+
+    /** Whether the bot has used its Normal Summon this turn (set by the bot): a Special Summon can still feed a Tribute. */
+    boolean normalSummonUsed;
 
     Values values() {
         return values;
@@ -53,7 +70,10 @@ final class CardRules {
     Optional<CardTags.Effect> effectOf(Activatable a, Board board) {
         List<CardTags.Effect> effects = values.tags().effects(a.card().code());
         if (effects.isEmpty()) return Optional.empty();
-        boolean monsterOnField = a.card().location() == LOCATION_MZONE;
+        Card onBoard = board.find(a.card());
+        // A monster's effect, or one of a face-up Spell's or Trap's own (Wave-Motion Cannon), rather than an activation.
+        boolean monsterOnField = a.card().location() == LOCATION_MZONE
+                || a.card().location() == LOCATION_SZONE && onBoard != null && onBoard.faceUp();
         for (CardTags.Effect e : effects) {
             String w = e.when();
             if (monsterOnField && (w.equals("ignition") || w.startsWith("quick"))) return Optional.of(e);
@@ -62,14 +82,57 @@ final class CardRules {
         return Optional.empty();
     }
 
+    /**
+     * For a card with several activations (Solemn Judgment on a summon or on a chain link, Bottomless Trap Hole on a
+     * Normal or Special Summon), the one that fits what the bot is answering: a chain link of the opponent's, else a
+     * summon. Otherwise its first, as {@link #effectOf(Activatable, Board)}.
+     */
+    Optional<CardTags.Effect> effectNow(Activatable a, Board board) {
+        boolean theirLink = !board.chain().isEmpty() && board.chain().getLast().player() != board.seat();
+        if (theirLink) {
+            for (CardTags.Effect e : values.tags().effects(a.card().code()))
+                if (e.when().startsWith("activate") && e.when().contains("chaining")) return Optional.of(e);
+        }
+        Message.Summoning last = null;
+        for (Message m : board.recent()) if (m instanceof Message.Summoning s) last = s;
+        if (last != null && last.card().controller() != board.seat()) {
+            String kind = switch (last.type()) {
+                case Message.MSG_SPSUMMONING -> "spsummon";
+                case Message.MSG_FLIPSUMMONING -> "flipsummon";
+                default -> "summon";
+            };
+            for (CardTags.Effect e : values.tags().effects(a.card().code()))
+                if (e.when().equals("activate:" + kind) || e.when().equals("activate:" + kind + "ing")) return Optional.of(e);
+        }
+        return effectOf(a, board);
+    }
+
     Family family(Activatable a, Board board) {
-        if (values.tags().card(a.card().code()).map(c -> c.equip() != null).orElse(false)) return Family.EQUIP;
+        Optional<CardTags.Card> card = values.tags().card(a.card().code());
+        if (card.map(c -> c.equip() != null).orElse(false)) {
+            boolean steals = card.get().effects().stream().anyMatch(e -> "equip".equals(e.when()) && e.does("control"));
+            return steals ? Family.STEAL : Family.EQUIP;
+        }
         Optional<CardTags.Effect> e = effectOf(a, board);
         if (e.isEmpty()) return Family.OTHER;
-        CardTags.Effect x = e.get();
+        return family(e.get(), card.map(CardTags.Card::kind).orElse(""));
+    }
+
+    /** The family of one effect (YGO-120 adds rules 9-18's), for a card of {@code kind} (spell, trap, effect...). */
+    static Family family(CardTags.Effect x, String kind) {
+        if (x.does("negate") && (x.when().contains("summoning") || x.when().contains("chaining"))) return Family.NEGATE;
+        if (x.does("negate-attack") || x.when().equals("activate:attack") && !x.removes()) return Family.ATTACK_TRAP;
         if (x.removes() && !"own".equals(x.side())) return Family.REMOVAL;
+        if (x.does("control") && !x.does("position")) return Family.STEAL;
+        if (x.does("specialsummon") && x.zone() != null && x.zone().contains("grave")) return Family.REVIVAL;
+        if (x.does("position") && !x.does("specialsummon") && !"own".equals(x.side()) && ("target".equals(x.scope())
+                || "all".equals(x.scope()) && x.hasFilter("facedown"))) return Family.POSITION;   // else generic (Magical Hats)
         if (x.does("stat") && x.untilEndOfTurn()) return Family.TRICK;
         if ((x.does("draw") || x.does("search")) && !x.removes()) return Family.DRAW_SEARCH;
+        if ("trap".equals(kind) && x.when().startsWith("activate") && (x.does("battle-protect") || x.does("cannot-attack")))
+            return Family.ATTACK_TRAP;   // Waboku, Threatening Roar
+        if (x.does("damage") && x.amount("damage", "opp") != null) return Family.BURN;
+        if (x.does("recover") && x.amount("recover", "own") != null) return Family.RECOVER;
         return Family.OTHER;
     }
 
@@ -201,7 +264,7 @@ final class CardRules {
         List<Card> beaten = new ArrayList<>();
         for (Card t : targets) {
             if (punishesAttack(t)) continue;
-            int need = !t.faceUp() ? 1500 : t.inAttack() ? t.attack() + 1 : t.defense() + 1;
+            int need = statToBeat(t) + 1;
             for (int i = 0; i < attackers.size(); i++) {
                 if (attackers.get(i) >= need) {
                     attackers.remove(i);
@@ -330,9 +393,8 @@ final class CardRules {
         return best;
     }
 
-    private static int statToBeat(Card t) {
-        if (!t.faceUp()) return 1499;
-        return t.inAttack() ? t.attack() : t.defense();
+    private int statToBeat(Card t) {
+        return values.statToBeat(t);
     }
 
     static long setCards(Board board) {
@@ -400,6 +462,544 @@ final class CardRules {
             if (w.startsWith("activate:summon") || w.startsWith("activate:spsummon")) return true;
         }
         return false;
+    }
+
+    // ---- shared by rules 9-19 (YGO-120)
+
+    private com.ygoleague.duel.engine.DuelEngine.CardData data(int code) {
+        return cards.card(code).orElse(new com.ygoleague.duel.engine.DuelEngine.CardData(code, null, 0, 0, 0, 0, 0, 0));
+    }
+
+    private List<Integer> myAttackers(Board board) {
+        return board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).toList();
+    }
+
+    private boolean myMain1(Board board) {
+        return board.myTurn() && board.phase() == MAIN1 && board.turn() > 1;
+    }
+
+    /** What the bot's attacks this turn gain, with {@code extra} more attackers (rules 9, 10, 19). */
+    int battleGainWith(List<Integer> extra, List<Card> without, Board board) {
+        List<Integer> attackers = new ArrayList<>(myAttackers(board));
+        attackers.addAll(extra);
+        List<Card> theirs = board.opponent().fieldMonsters().filter(c -> without.stream().noneMatch(w -> same(w, c))).toList();
+        return values.battleGain(attackers, theirs, board, this::punishesAttack);
+    }
+
+    /**
+     * Rule 15's threat test, which rule 16 shares: a monster of the opponent's is worth answering when it beats one of
+     * the bot's in battle, its ATK reaches the next-turn baseline, or it has a tagged threat (Demise).
+     */
+    boolean threatens(Card c, Board board) {
+        if (!c.faceUp()) return false;
+        boolean beatsOne = board.me().fieldMonsters().anyMatch(m -> c.attack() > (m.inAttack() ? m.attack() : m.defense()));
+        return beatsOne || c.attack() >= values.tags().nextTurnBaseline() || values.threat(c, board) > 0;
+    }
+
+    /**
+     * Rule 13's safety limit: paying {@code lp} must not leave the bot in lethal range of the opponent's field next
+     * turn, judged on the board after the play ({@code gone}: their monsters it takes away; {@code added}: blockers it
+     * brings).
+     */
+    boolean lpSafe(int lp, List<Card> gone, int added, Board board) {
+        if (lp <= 0) return true;
+        List<Card> attackers = board.opponent().fieldMonsters().filter(c -> gone.stream().noneMatch(g -> same(g, c))).toList();
+        int blockers = (int) board.me().fieldMonsters().count() + added;
+        return board.myLp() - lp > Values.damageNextTurn(attackers, blockers);
+    }
+
+    /** The monsters in hand that need Tributes, with their stats. */
+    private List<com.ygoleague.duel.engine.DuelEngine.CardData> tributeMonstersInHand(Board board) {
+        return board.me().hand().stream().map(c -> data(c.code()))
+                .filter(d -> (d.type() & TYPE_MONSTER) != 0 && d.level() >= 5).toList();
+    }
+
+    /**
+     * The Tribute Summon from hand that one more monster on the bot's field would enable (Theo's principle, rule 9:
+     * anything that Special Summons is valued with the Tribute Summon it enables): the summoned monster's value minus
+     * the bot's other monsters it Tributes; 0 when there's none, or the Tribute was possible anyway.
+     */
+    int tributeLine(Board board) {
+        if (normalSummonUsed || !board.myTurn()) return 0;
+        List<Integer> mine = board.me().fieldMonsters().map(this::tributeValue).sorted().toList();
+        int best = 0;
+        for (var d : tributeMonstersInHand(board)) {
+            int n = d.level() >= 7 ? 2 : 1;
+            if (mine.size() >= n || mine.size() + 1 < n) continue;   // possible anyway, or still not enough
+            int others = mine.subList(0, n - 1).stream().mapToInt(Integer::intValue).sum();
+            best = Math.max(best, Math.max(Values.CARD, d.attack()) - others);
+        }
+        return best;
+    }
+
+    /**
+     * What a monster of the bot's is worth as a Tribute (rule 19): the least valuable go first: one taken from the
+     * opponent is free, a token only its stats, a face-up flip monster has spent its effect.
+     */
+    int tributeValue(Card c) {
+        if (values.memory().borrowed(c)) return 0;
+        int v = values.value(c);
+        if (c.faceUp() && isFlipMonster(c.code())) v /= 2;
+        return v;
+    }
+
+    /**
+     * A flip-effect monster in rule 18's sense: its flip does something the rules value (removal, a draw or search,
+     * Magician of Faith). A monster whose flip only raises its stats (Slate Warrior) is an ordinary beater.
+     */
+    boolean isFlipMonster(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip")
+                && (family(e, "effect") == Family.REMOVAL || family(e, "effect") == Family.DRAW_SEARCH
+                || family(e, "effect") == Family.STEAL || e.does("todeck") || e.does("tograve")));
+    }
+
+    // ---- rule 9: revival
+
+    /**
+     * Revival (rule 9): the monster worth most this turn and next, from either Graveyard where the card allows. Spells
+     * in Main Phase 1 when the monster wins a battle or gives a Tribute for a Tribute Summon, else in Main Phase 2 as a
+     * monster that holds the field; Call of the Haunted on an attack it blocks or beats, or at the end of the
+     * opponent's turn. A weak monster (it neither holds the field nor wins a battle) is held, unless it gives a Tribute.
+     */
+    Verdict revival(CardTags.Effect e, boolean spendsCard, Card attacker, Board board) {
+        if (board.me().fieldMonsters().count() >= 5) return Verdict.no("no free Monster Zone");
+        List<Card> options = new ArrayList<>();
+        if (!"opp".equals(e.side())) board.me().graveyard().stream().filter(Card::isMonster).forEach(options::add);
+        if ("both".equals(e.side()) || "opp".equals(e.side()))
+            board.opponent().graveyard().stream().filter(Card::isMonster).forEach(options::add);
+        options.removeIf(c -> !values.passes(e, c) || extraDeckMonster(c));
+        if (options.isEmpty()) return Verdict.no("nothing to revive");
+        int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        int baseline = values.tags().nextTurnBaseline();
+        int cost = cost(e, spendsCard, board);
+        boolean theirEnd = !board.myTurn() && board.phase() == END;
+        int tribute = tributeLine(board);
+        Verdict best = Verdict.no("no monster worth reviving");
+        for (Card c : options) {
+            int atk = c.attack(), body = Math.max(Values.CARD, atk);
+            boolean holds = atk > theirBest && atk >= baseline;
+            int worth;
+            String why;
+            if (!board.myTurn()) {
+                if (attacker != null) {
+                    if (atk < attacker.attack()) continue;
+                    worth = body + (atk > attacker.attack() ? values.worth(attacker, board) : 0);
+                    why = "blocks the attacker";
+                } else if (theirEnd) {
+                    int battle = values.battleGain(List.of(atk), board.opponent().fieldMonsters().toList(), board, this::punishesAttack);
+                    if (!holds && battle <= 0) continue;
+                    worth = body + Math.max(0, battle);
+                    why = "a monster for the bot's turn";
+                } else continue;
+            } else {
+                int battle = myMain1(board) ? battleGainWith(List.of(atk), List.of(), board) - battleGainWith(List.of(), List.of(), board) : 0;
+                int keep = battle > 0 ? body + battle : holds && !myMain1(board) ? body : 0;
+                worth = Math.max(keep, tribute);
+                why = worth == tribute && tribute > keep ? "gives a Tribute for a Tribute Summon" : battle > 0 ? "wins a battle" : "holds the field";
+                if (worth <= 0) continue;
+            }
+            int gain = worth - cost;
+            if (!lpSafe(Math.max(0, e.lpCost()), List.of(), 1, board) && worth < Values.LETHAL) continue;
+            if (gain > best.gain()) best = new Verdict(gain, c.ref(), why);
+        }
+        return best;
+    }
+
+    // ---- rule 10: stealing
+
+    /**
+     * Stealing (rule 10). Until-end-of-turn steals (Change of Heart, Brain Control) are worth what the bot does with
+     * the monster this turn: its attacks, or a Tribute for a Tribute Summon (then it never goes back); else held.
+     * Snatch Steal (permanent): removal plus a monster, minus the opponent's 1000 LP a turn. Creature Swap: the
+     * opponent gives their least valuable monster (the worst case for the bot), the bot its own least valuable.
+     */
+    Verdict steal(CardTags.Effect e, boolean permanent, boolean spendsCard, Board board) {
+        if (!board.myTurn() || board.phase() != MAIN1 && board.phase() != MAIN2) return Verdict.no("steals in the bot's Main Phase");
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        if (theirs.isEmpty()) return Verdict.no("nothing to take");
+        if (e != null && "own".equals(e.side()) && "choose".equals(e.scope())) {   // Creature Swap
+            List<Card> mine = board.me().fieldMonsters().toList();
+            if (mine.isEmpty()) return Verdict.no("nothing to give");
+            int theirLeast = theirs.stream().mapToInt(c -> values.worth(c, board)).min().orElse(0);
+            int myLeast = mine.stream().mapToInt(this::tributeValue).min().orElse(0);
+            return new Verdict(2 * (theirLeast - myLeast) - Values.CARD, null, "swaps " + theirLeast + " for " + myLeast);
+        }
+        Verdict best = Verdict.no("nothing worth taking");
+        int lp = e == null ? 0 : Math.max(0, e.lpCost());
+        for (Card t : theirs) {
+            if (e != null && !values.passes(e, t)) continue;
+            if (permanent && !t.faceUp()) continue;
+            int gain;
+            String why;
+            if (permanent) {
+                gain = 2 * values.worth(t, board) - Values.CARD - 1000;   // Snatch Steal: they gain 1000 a turn
+                why = "takes it for good";
+            } else {
+                if (board.phase() != MAIN1) continue;
+                int atk = t.faceUp() ? t.attack() : 0;
+                int attack = battleGainWith(List.of(atk), List.of(t), board) - battleGainWith(List.of(), List.of(), board);
+                int tribute = tributeLine(board);
+                int g = Math.max(attack, tribute > 0 ? tribute + values.worth(t, board) : 0);
+                if (g <= 0) continue;
+                gain = g - cost(e, spendsCard, board);
+                why = tribute > 0 && tribute + values.worth(t, board) >= attack ? "Tributes it for a Tribute Summon" : "attacks with it";
+            }
+            if (!lpSafe(lp, List.of(t), 1, board) && gain < Values.LETHAL / 2) continue;
+            if (gain > best.gain()) best = new Verdict(gain, t.ref(), why);
+        }
+        return best;
+    }
+
+    // ---- rule 11: burn
+
+    /** The damage an effect would deal to {@code to} now (opp or own), or 0 when the bot can't tell. */
+    int damage(CardTags.Effect e, String to, Card source, Card attacker, Card target, Board board) {
+        CardTags.Amount a = e.amount("damage", to);
+        if (a == null) return 0;
+        if (a.value() != null) return a.value();
+        if (a.per() == null) return 0;
+        int each = a.each() == null ? 1 : a.each();
+        return switch (a.per()) {
+            case "opp-monster" -> each * (int) board.opponent().fieldMonsters().count();
+            case "turn" -> source == null ? 0 : each * values.memory().turnsOnField(source, board);
+            case "attacker-atk" -> attacker == null ? 0 : attacker.attack();
+            case "target-atk" -> target == null ? 0 : target.attack();
+            default -> 0;
+        };
+    }
+
+    private int waveMotionTurn = -1;
+
+    /**
+     * Burn (rule 11): lethal burn always; otherwise attacks first, burn after (Main Phase 2, or a Trap at the end of
+     * the opponent's turn); flat burn just played; per-monster burn (Just Desserts) when it deals 1000 or more;
+     * effects that Tribute (Cannon Soldier) when the damage beats the monster; Wave-Motion Cannon by its scale.
+     */
+    Verdict burn(CardTags.Effect e, Card source, boolean spendsCard, Board board) {
+        int dmg = damage(e, "opp", source, null, null, board);
+        if (dmg <= 0) return Verdict.no("no damage to deal");
+        if (dmg >= board.opponentLp()) return new Verdict(Values.LETHAL, null, "lethal burn");
+        CardTags.Amount a = e.amount("damage", "opp");
+        if ("turn".equals(a.per())) return waveMotion(dmg, board);
+        boolean later = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
+        if (!later) return Verdict.no("attacks first, burn after");
+        if ("opp-monster".equals(a.per()) && dmg < 1000) return Verdict.no("deals under 1000");
+        if (e.tributes() > 0) {
+            int tribute = board.me().fieldMonsters().mapToInt(this::tributeValue).sorted().limit(e.tributes()).sum();
+            return new Verdict(dmg - tribute, null, "damage beats the Tribute");
+        }
+        return new Verdict(dmg, null, "burn");
+    }
+
+    /**
+     * Wave-Motion Cannon (rule 11, Theo's scale): fired when lethal or when the bot would otherwise lose; else checked
+     * once a turn in Main Phase 2, with a chance that grows with the charge: 10% at 1000, 30% at 2000... 100% from
+     * 6000; 20 points more when the opponent has Set cards and has used Spell/Trap removal this duel. Seeded.
+     */
+    private Verdict waveMotion(int dmg, Board board) {
+        if (values.lethalNextTurn(board)) return new Verdict(dmg, null, "desperation");
+        if (!board.myTurn() || board.phase() != MAIN2) return Verdict.no("checked in Main Phase 2");
+        if (waveMotionTurn == board.turn()) return Verdict.no("checked this turn");
+        waveMotionTurn = board.turn();
+        double chance = Math.min(1.0, dmg / 1000 * 0.2 - 0.1);
+        if (setCards(board) > 0 && values.memory().opponentRemovedSpellTraps()) chance += 0.2;
+        return rng.nextDouble() < chance ? new Verdict(dmg, null, "fired at " + dmg) : Verdict.no("charging");
+    }
+
+    // ---- rule 12: LP gain
+
+    /** LP gain (rule 12): played when the bot has nothing better to do: its Main Phase 2, or the end of their turn. */
+    Verdict recover(CardTags.Effect e, Board board) {
+        CardTags.Amount a = e.amount("recover", "own");
+        if (a == null) return Verdict.no("no gain");
+        boolean idle = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
+        if (!idle) return Verdict.no("nothing-better-to-do card");
+        if (a.value() == null && a.per() != null && "opp-monster".equals(a.per())) {
+            int n = (int) (board.me().fieldMonsters().count() + board.opponent().fieldMonsters().count());
+            if ((a.each() == null ? 300 : a.each()) * n < 1000) return Verdict.no("heals under 1000");
+        }
+        return new Verdict(1, null, "LP gain");
+    }
+
+    // ---- rule 13: LP costs
+
+    /**
+     * Whether to keep paying a card's upkeep (rule 13): while its value for both sides beats the cost, and paying
+     * doesn't leave the bot in lethal range. A card that stops attacks (Messenger of Peace) is worth the attacks it
+     * stops against the bot minus those it stops the bot making.
+     */
+    boolean payUpkeep(int code, Board board) {
+        int lp = 0;
+        boolean stopsAttacks = false;
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (e.does("upkeep")) lp = Math.max(lp, e.lpCost());
+            if (e.does("cannot-attack") && "continuous".equals(e.when())) stopsAttacks = true;
+        }
+        if (lp <= 0) return true;
+        if (board.myLp() - lp <= 0) return false;
+        int worth = Values.CARD;
+        if (stopsAttacks) {
+            List<Card> theirs = board.opponent().fieldMonsters().toList(), mine = board.me().fieldMonsters().toList();
+            worth = values.attacksCost(theirs, mine, board.myLp())
+                    - values.battleGain(mine.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).toList(),
+                    theirs, board, this::punishesAttack);
+        }
+        return worth >= lp && lpSafe(lp, List.of(), 0, board);
+    }
+
+    /** Whether a monster with an attack cost (Dark Elf) should attack for {@code gain} (rule 13). */
+    boolean worthAttackCost(int code, int gain, Board board) {
+        int lp = values.tags().effects(code).stream().filter(e -> e.does("attack-cost")).mapToInt(CardTags.Effect::lpCost)
+                .max().orElse(0);
+        if (lp <= 0) return true;
+        if (gain >= board.opponentLp()) return board.myLp() > lp;
+        return gain > lp && lpSafe(lp, List.of(), 0, board);
+    }
+
+    // ---- rule 14: attack traps
+
+    /** What the attack under way costs the bot: the monster it destroys and the damage; LETHAL when lethal. */
+    int attackCost(Card attacker, Card target, Board board) {
+        if (attacker == null) return 0;
+        if (target == null) return attacker.attack() >= board.myLp() ? Values.LETHAL : attacker.attack();
+        int stat = target.faceUp() ? (target.inAttack() ? target.attack() : target.defense()) : values.statToBeat(target);
+        if (attacker.attack() <= stat) return 0;
+        int damage = target.faceUp() && target.inAttack() ? attacker.attack() - target.attack() : 0;
+        if (damage >= board.myLp()) return Values.LETHAL;
+        return values.value(target) + damage;
+    }
+
+    /** The opponent's monsters that could still attack this turn, without {@code current}. */
+    List<Card> yetToAttack(Card current, Board board) {
+        return board.opponent().fieldMonsters().filter(c -> c.faceUp() && c.inAttack() && !values.memory().hasAttacked(c)
+                && (current == null || !same(c, current))).toList();
+    }
+
+    /**
+     * Single-target attack traps wait out a harmless attack (no monster lost, not lethal) while a stronger Attack
+     * Position monster of theirs hasn't attacked yet (rule 14: bait).
+     */
+    boolean waitForBiggerAttacker(Card attacker, Card target, Board board) {
+        int cost = attackCost(attacker, target, board);
+        boolean harmless = cost < Values.LETHAL && (target == null || cost == 0);
+        return harmless && yetToAttack(attacker, board).stream().anyMatch(c -> c.attack() > attacker.attack());
+    }
+
+    /**
+     * Attack traps that don't remove the attacker (rule 14): Negate Attack on the first attack when the attacks to come
+     * together would cost the bot; Waboku and Threatening Roar when the remaining attacks are lethal or cost a monster;
+     * Magic Cylinder on the biggest attacker, or at once when its damage is lethal.
+     */
+    Verdict attackTrap(CardTags.Effect e, Card attacker, Card target, Board board) {
+        if (board.myTurn()) return Verdict.no("an answer to the opponent's attacks");
+        if (attacker == null && board.phase() != BATTLE_START && board.phase() != BATTLE_STEP)
+            return Verdict.no("not in their Battle Phase");
+        List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
+        int now = attackCost(attacker, target, board);
+        if (now > 0 && target != null) mine.removeIf(m -> same(m, target));
+        int lpLeft = board.myLp() - (now >= Values.LETHAL ? board.myLp() : Math.max(0, now - (target == null ? 0 : values.value(target))));
+        int later = values.attacksCost(yetToAttack(attacker, board), mine, Math.max(1, lpLeft));
+        int total = Math.min(Values.LETHAL, now + later);
+        if (e.does("damage")) {   // Magic Cylinder
+            if (attacker == null) return Verdict.no("no attacker");
+            int dmg = damage(e, "opp", null, attacker, target, board);
+            if (dmg >= board.opponentLp()) return new Verdict(Values.LETHAL, attacker.ref(), "lethal back");
+            if (yetToAttack(attacker, board).stream().anyMatch(c -> c.attack() > attacker.attack()))
+                return Verdict.no("waits for the bigger attacker");
+            return new Verdict(dmg + now - Values.CARD, attacker.ref(), "reflects " + dmg);
+        }
+        if (e.does("negate-attack")) return new Verdict(total - Values.CARD, attacker == null ? null : attacker.ref(), "stops the attacks to come");
+        boolean losesMonster = total >= Values.LETHAL || now > 0 && target != null
+                || values.attacksCost(yetToAttack(attacker, board), mine, Integer.MAX_VALUE) > 0
+                && yetToAttack(attacker, board).stream().anyMatch(a -> mine.stream().anyMatch(m -> a.attack() > values.statToBeat(m)));
+        if (!losesMonster) return Verdict.no("the attacks cost no monster and aren't lethal");
+        return new Verdict(total - Values.CARD, null, "saves the bot's monsters or LP");
+    }
+
+    // ---- rules 15-16: summon responses and negation
+
+    /** What an opponent's chain link would do to the bot (rule 16): the cards it'd take, its damage, or one card. */
+    int chainImpact(int code, Board board) {
+        int worst = Values.CARD;
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (!e.when().startsWith("activate") && !e.when().equals("ignition") && !e.when().startsWith("quick")) continue;
+            int impact = 0;
+            if (e.removes() && ("opp".equals(e.side()) || "both".equals(e.side()))) {
+                List<Card> hit = values.affected(e, board.me(), null);
+                impact = "all".equals(e.scope()) ? hit.stream().mapToInt(values::value).sum()
+                        : hit.stream().mapToInt(values::value).max().orElse(0);
+            } else if (e.does("control")) {
+                impact = 2 * board.me().fieldMonsters().mapToInt(values::value).max().orElse(0);
+            } else if (e.does("damage")) {
+                CardTags.Amount a = e.amount("damage", "opp");
+                impact = a != null && a.value() != null ? a.value() : Values.CARD;
+            } else if (e.does("draw")) {
+                impact = e.amounts().stream().filter(a -> "draw".equals(a.kind()) && a.value() != null)
+                        .mapToInt(CardTags.Amount::value).sum() * Values.CARD;
+            } else if (e.does("specialsummon")) {
+                impact = board.opponent().graveyard().stream().filter(Card::isMonster)
+                        .mapToInt(c -> Math.max(Values.CARD, c.attack())).max().orElse(Values.CARD);
+            }
+            worst = Math.max(worst, impact);
+        }
+        return worst;
+    }
+
+    /**
+     * Negation (rules 15-16): a summon when the monster passes the threat test, a Spell or Trap when what it would do
+     * beats the cost. Solemn Judgment is a tempo card (Theo): its half of the LP isn't weighed, but it's never paid
+     * into lethal range of the opponent's field, judged after the negation. The cheapest answer that works goes first:
+     * Seven Tools or Magic Jammer before Solemn, a Tribute of the bot's own (Horn of Heaven) last.
+     */
+    Verdict negate(CardTags.Effect e, Board board) {
+        int negated;
+        Card summoned = null;
+        CardRef target = null;
+        if (e.when().contains("summoning")) {
+            summoned = lastSummon(board);
+            if (summoned == null) return Verdict.no("no summon to negate");
+            if (!threatens(summoned, board)) return Verdict.no("not a threat");
+            negated = values.worth(summoned, board);
+            target = summoned.ref();
+        } else {
+            if (board.chain().isEmpty() || board.chain().getLast().player() == board.seat()) return Verdict.no("nothing of theirs to negate");
+            negated = chainImpact(board.chain().getLast().code(), board);
+        }
+        int lp = e.lpCost();
+        boolean solemn = lp < 0;
+        int paid = solemn ? board.myLp() / 2 : lp;
+        if (!lpSafe(paid, summoned == null ? List.of() : List.of(summoned), 0, board))
+            return Verdict.no("paying would leave the bot in lethal range");
+        int cost = Values.CARD + e.discards() * Values.CARD + (solemn ? 0 : paid);
+        int tributes = 0;
+        if (e.tributes() > 0) {
+            tributes = board.me().fieldMonsters().mapToInt(this::tributeValue).sorted().limit(e.tributes()).sum();
+            cost += tributes;
+        }
+        int gain = negated - cost;
+        int rank = gain - (solemn ? 1500 : 0) - (e.tributes() > 0 ? 2000 : 0);
+        return new Verdict(gain, target, "negates " + negated, rank);
+    }
+
+    /**
+     * How much an answer to a summon is held back for later (rule 15: the cheaper answer first): one that also
+     * answers other kinds of summons is worth keeping, so Trap Hole goes before Bottomless Trap Hole.
+     */
+    int versatility(int code) {
+        return (int) values.tags().effects(code).stream().filter(e -> e.when().startsWith("activate:")).count() * 50;
+    }
+
+    // ---- rule 17: battle-position tricks
+
+    /**
+     * Battle-position tricks (rule 17). Swords of Revealing Light by the attacks it stops (played when the opponent's
+     * field beats the bot's). Book of Moon: on an attacker whose attack costs the bot, on a just-summoned threat
+     * (Demise flipped face-down can't wipe), or on the bot's turn on a big monster its DEF lets the bot beat. Stop
+     * Defense the other way round.
+     */
+    Verdict position(CardTags.Effect e, int code, boolean spendsCard, Card attacker, Card attackTarget, Board board) {
+        boolean locks = values.tags().effects(code).stream().anyMatch(x -> x.does("cannot-attack") && "continuous".equals(x.when()));
+        int cost = spendsCard ? Values.CARD : 0;
+        if (locks) {
+            if (!board.myTurn()) return Verdict.no("played on the bot's turn");
+            int stops = values.attacksCost(board.opponent().fieldMonsters().toList(), board.me().fieldMonsters().toList(), board.myLp());
+            if (stops <= 0) return Verdict.no("the bot is ahead");
+            return new Verdict(Math.min(Values.LETHAL, 2 * stops) - cost, null, "stops their attacks");
+        }
+        if ("all".equals(e.scope())) {   // Dark-Piercing Light: their face-down monsters face-up, before the bot's attacks
+            boolean hidden = board.opponent().fieldMonsters().anyMatch(c -> !c.faceUp());
+            return myMain1(board) && hidden ? new Verdict(1, null, "reveals their monsters") : Verdict.no("nothing to reveal now");
+        }
+        boolean toAttack = e.hasFilter("defense");   // Stop Defense; else the monster goes face-down (Book of Moon)
+        if (!board.myTurn() && attacker != null && !toAttack && attacker.controller() != board.seat()) {
+            int stops = attackCost(attacker, attackTarget, board);
+            if (stops > 0) return new Verdict(stops - cost, attacker.ref(), "stops the attack");
+        }
+        Card summoned = lastSummon(board);
+        if (summoned != null && !toAttack && values.threat(summoned, board) > 0)
+            return new Verdict(values.threat(summoned, board) - cost, summoned.ref(), "stops its effect");
+        if (!myMain1(board)) return Verdict.no("no battle to open");
+        Verdict best = Verdict.no("opens no battle");
+        for (Card t : board.opponent().fieldMonsters().filter(Card::faceUp).toList()) {
+            int before = values.statToBeat(t);
+            int after = toAttack ? (t.inAttack() ? before : t.attack()) : t.defense();
+            if (toAttack == t.inAttack() || after >= before) continue;
+            boolean opens = myAttackers(board).stream().anyMatch(a -> a > after && a <= before);
+            if (opens && !punishesAttack(t)) {
+                int gain = values.worth(t, board) - cost;
+                if (gain > best.gain()) best = new Verdict(gain, t.ref(), "opens a battle");
+            }
+        }
+        return best;
+    }
+
+    // ---- rule 18: flip-effect monsters
+
+    /**
+     * What a face-down flip monster of the bot's would do if Flip Summoned now (rule 18), aimed by the earlier rules:
+     * its removal, a draw. Symmetric or unknown flips (Cyber Jar, Morphing Jar) aren't flipped on purpose.
+     */
+    Verdict flipVerdict(Card c, Board board) {
+        for (CardTags.Effect e : values.tags().effects(c.code())) {
+            if (!e.when().equals("flip")) continue;
+            Family f = family(e, "effect");
+            if (f == Family.REMOVAL) return removal(e, c, false, null, board);
+            if (f == Family.DRAW_SEARCH) return new Verdict(Values.CARD, null, "draws");
+            return Verdict.no("a flip the rules don't value");
+        }
+        return Verdict.no("not a flip monster");
+    }
+
+    /** What a Spell in the bot's Graveyard would do if it had it back now (rule 18: Magician of Faith takes the best). */
+    int spellWorth(int code, Board board) {
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (!e.when().startsWith("activate") && !"equip".equals(e.when())) continue;
+            Family f = family(e, "spell");
+            int w = switch (f) {
+                case REMOVAL -> removal(e, null, false, null, board).gain() + Values.CARD;
+                case DRAW_SEARCH -> Values.CARD * Math.max(1, e.amounts().stream().filter(a -> "draw".equals(a.kind()) && a.value() != null)
+                        .mapToInt(CardTags.Amount::value).sum());
+                case REVIVAL -> board.me().graveyard().stream().filter(Card::isMonster).mapToInt(Card::attack).max().orElse(0);
+                case STEAL -> board.opponent().fieldMonsters().mapToInt(c -> values.worth(c, board)).max().orElse(0);
+                default -> Values.CARD / 2;
+            };
+            return Math.max(0, w);
+        }
+        return values.tags().card(code).map(c -> c.equip() != null).orElse(false) ? Values.CARD : 0;
+    }
+
+    // ---- rule 19: what to Tribute
+
+    /**
+     * The turn's worth with a monster summoned (rule 19): the battles it and the bot's other monsters win this turn,
+     * plus the monsters left on the bot's field, its {@code tributes} least valuable gone. Theo's case: two 1700s that
+     * can't get over the opponent's 1800 are worth Tributing for a 2000 that can. {@code Integer.MIN_VALUE} when the
+     * Tributes aren't there or the summon would leave the bot in lethal range (judged after the summon).
+     */
+    int summonLine(int attack, int tributes, Board board) {
+        List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
+        if (mine.size() < tributes) return Integer.MIN_VALUE;
+        mine.sort(Comparator.comparingInt(this::tributeValue));
+        List<Card> left = mine.subList(tributes, mine.size());
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        if (tributes > 0) {
+            boolean lethalBefore = Values.damageNextTurn(theirs, mine.size()) >= board.myLp();
+            if (!lethalBefore && Values.damageNextTurn(theirs, left.size() + 1) >= board.myLp()) return Integer.MIN_VALUE;
+        }
+        List<Integer> attackers = new ArrayList<>();
+        if (myMain1(board)) {
+            left.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).forEach(attackers::add);
+            attackers.add(attack);
+        }
+        int battle = values.battleGain(attackers, theirs, board, this::punishesAttack);
+        return battle + left.stream().mapToInt(values::value).sum() + Math.max(Values.CARD, attack);
+    }
+
+    /** The turn's worth without a summon, to compare Tribute Summons against (rule 19). */
+    int noSummonLine(Board board) {
+        int battle = myMain1(board) ? values.battleGain(myAttackers(board), board.opponent().fieldMonsters().toList(), board,
+                this::punishesAttack) : 0;
+        return battle + board.me().fieldMonsters().mapToInt(values::value).sum();
     }
 
     // ---- what happened

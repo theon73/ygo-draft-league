@@ -559,11 +559,9 @@ when it's positive; with Heavy Storm held, only an attack trap Set against an at
 
 ## Next
 
-All 20 rules decided (2026-12-07). Proposed tickets: **YGO-119** the card-tags file generated from the scripts
-(families, capabilities, battle reactions, how a card picks), Theo reviewing the doubtful ones; the value model (by
-position, the floor, threats, the opponent's worst choice, the next-turn baseline from the pool); the bot's memory of
-cards it has seen; rules 1-8 and 20, with their scenario tests. **YGO-120** rules 9-19. Later: the summon rules (Card
-Trooper, Cyber Valley, Gilford the Lightning) and the duel screen's counters.
+All 20 rules decided (2026-12-07). **YGO-119** built the card-tags file, the value model, and rules 1-8 and 20;
+**YGO-120** rules 9-19 and the bot's memory (build notes below). Later: the summon rules (Card Trooper, Cyber Valley,
+Gilford the Lightning), the duel screen's counters, and the pieces listed under "Not yet" in YGO-120's notes.
 
 ## Build notes (YGO-119)
 
@@ -582,6 +580,42 @@ Trooper, Cyber Valley, Gilford the Lightning) and the duel screen's counters.
 - **Result** (2026-12-07): the new bot (`generic`) against the old one (`generic-plain`, no tags), 2,000 duels per
   matchup on three Gauntlet decks, both seatings: it wins more in all seven matchups, by 1.3 to 5.1 points (about +3 on
   average), against old-vs-old baselines on the same decks. Modest, as expected from rules 1-8 alone.
-- **Not yet (YGO-120):** the bot's memory of cards it has seen (Acid Trap Hole's "unless it knows the DEF is above
-  2000"; it doesn't hold Acid Trap Hole back yet), Theo's review of the doubtful tags (`pools/tags-review.md`), and
-  rules 9-19.
+- **Left for YGO-120:** the bot's memory, Theo's review of the doubtful tags, rules 9-19 (all but the tag review done
+  there, below).
+
+## Build notes (YGO-120)
+
+- **Tags:** the script reader now follows revivals that summon in steps (Call of the Haunted), Negate Attack and Magic
+  Cylinder (`negate-attack`), attack costs (Dark Elf: `attack-cost`, `lp:1000`), upkeep paid in the Standby Phase
+  (Messenger of Peace, Imperial Order: `upkeep`), Snatch Steal's control while equipped, and amounts that depend on the
+  duel when it can tell what they're made of (`each` 500 `per` opp-monster for Just Desserts, `turn` for Wave-Motion
+  Cannon, `attacker-atk` for Magic Cylinder). First hand correction in `pools/tag-overrides.jsonl`: Acid Trap Hole
+  destroys only monsters with 2000 or less DEF. `pools/tags-review.md` is now one list (310 cards), since every rule is
+  built; Theo's review of it is still to come.
+- **Memory** (`bot/Memory.java`): the cards the bot has seen face-up, by zone, until they leave (a monster turned
+  face-down is still known: its DEF is its value and what an attack must beat, and Acid Trap Hole skips one known to
+  have over 2000 DEF); how long its own Spells have been out (Wave-Motion Cannon's charge); which of the opponent's
+  monsters have attacked this turn; whether they've used Spell/Trap removal; the monsters it took from the opponent
+  (free Tributes).
+- **Rules 9-19** in `CardRules`, as new families (revival, steal, burn, LP gain, attack traps, negation, position
+  tricks), each judged as decided above; `GenericBot` asks them in rule 20's order and on the opponent's turn. Shared
+  pieces: what the bot's attacks would gain this turn and what the opponent's would cost it (`Values.battleGain`,
+  `attacksCost`), rule 13's "never pay into lethal range" (`lpSafe`), the Tribute Summon a Special Summon enables
+  (`tributeLine`). A card with several activations is read for the one that fits (Solemn Judgment on a chain link, not
+  its summon effect). The cheaper answer goes first through a rank beside the gain (Seven Tools before Solemn, Trap
+  Hole before Bottomless Trap Hole, Horn of Heaven last).
+- **Families kept narrow:** rule 18's flip monsters are those whose flip the rules value (removal, a draw or search):
+  Slate Warrior, whose flip only raises its stats, is still summoned to attack. Position cards other than targeted
+  ones and Swords-style locks (Magical Hats, Windstorm of Etaqua, Swords of Concealing Light) stay with the generic
+  play. Both came out of the first simulation, where they cost the bot 3-9 points with decks 10 and 20.
+- **Tests:** `LaterCardRulesTest`, 32 scenarios: the ones agreed for each rule above, plus Call of the Haunted on an
+  attack, Ookazi held until after the attacks unless lethal, Slate Warrior summoned, and two for the memory (no attack
+  into a face-down monster it saw had 2500 DEF; Acid Trap Hole on the face-down monster it knows it destroys).
+- **Result** (2026-12-07): against `generic-plain`, 2,000 duels on each of the nine pairings of the three Gauntlet
+  decks (the new bot as deck A): 55.9% on average, against 52.4% for the YGO-119 bot on the same seeds. Up in eight
+  pairings (about 10 points with deck 19, which has Snatch Steal, Rush Recklessly and Chain Destruction); deck 20 vs
+  deck 10 49.2% to 47.5%, within the noise. No refused answers or script errors.
+- **Not yet:** the rare "attack with the Tribute fodder, then Tribute Summon in Main Phase 2" line (rule 19); Enemy
+  Controller's Tribute mode and Dark-Piercing Light (rule 17); Dark Bribe, and Royal Decree valued for both sides (rule
+  16: they're still played as the generic bot did); Jirai Gumo's coin as a random cost (rule 13); continuous LP gain
+  (Solemn Wishes) is played by the generic rules.

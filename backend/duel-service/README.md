@@ -97,7 +97,9 @@ equip +1000 ATK...; whose cards, which zone, all or a target or a card-picked on
 card scripts by `tools/card_tags.py`, with the pool's next-turn baseline (the ATK that beats 95% of its Level 1-4
 monsters). Regenerate after a pool or script change, from `backend/duel-service`: `python3 tools/card_tags.py`
 (`--card "Dark Hole"` prints one card). Effects it can't fully follow are listed in `pools/tags-review.md`; corrections
-go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and survive regeneration).
+go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and survive regeneration). The rules that use them
+(docs/bot-card-rules.md) are `CardRules`, judged by `Values`; `Memory` is what the bot remembers of the duel (cards it
+saw before they were turned face-down, Wave-Motion Cannon's charge, which monsters attacked this turn).
 
 Smarter play comes as `Layer`s over level 1 (`LayeredBot`): per-card rules, an NPC's deck plan. Each answers the prompts
 it knows and leaves the rest to the next.

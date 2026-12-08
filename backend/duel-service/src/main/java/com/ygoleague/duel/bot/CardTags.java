@@ -81,6 +81,17 @@ public final class CardTags {
             return n;
         }
 
+        /** The damage it deals to {@code to} (opp or own), or null when the amount isn't fixed. */
+        public Amount amount(String kind, String to) {
+            for (Amount a : amounts) if (kind.equals(a.kind()) && to.equals(a.to())) return a;
+            return null;
+        }
+
+        /** Whether it's one of the timings in {@code when} (activate:summon...), so a card with several is matched. */
+        public boolean on(String event) {
+            return when.equals(event) || when.endsWith(":" + event);
+        }
+
         /** Monsters it Tributes as a cost. */
         public int tributes() {
             int n = 0;
@@ -89,8 +100,16 @@ public final class CardTags {
         }
     }
 
-    /** A fixed amount an effect deals, gains or draws: {@code kind} damage, recover or draw, {@code to} opp or own. */
-    public record Amount(String kind, Integer value, String to) {}
+    /**
+     * An amount an effect deals, gains or draws: {@code kind} damage, recover or draw, {@code to} opp or own. {@code
+     * value} when it's fixed; otherwise {@code each} per {@code per} when the reader followed it (YGO-120): per
+     * opp-monster (Just Desserts), turn (Wave-Motion Cannon's turn counter), attacker-atk (Magic Cylinder), target-atk.
+     */
+    public record Amount(String kind, Integer value, String to, Integer each, String per) {
+        public Amount(String kind, Integer value, String to) {
+            this(kind, value, to, null, null);
+        }
+    }
 
     /** A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, and its effects. */
     public record Card(int code, String name, String kind, String equip, List<Effect> effects) {}
@@ -179,7 +198,8 @@ public final class CardTags {
             for (String kind : List.of("damage", "recover", "draw")) {
                 if (a.has(kind)) {
                     JsonNode v = a.get(kind);
-                    amounts.add(new Amount(kind, v.isInt() ? v.asInt() : null, a.path("to").asString("?")));
+                    amounts.add(new Amount(kind, v.isInt() ? v.asInt() : null, a.path("to").asString("?"),
+                            a.has("each") ? a.get("each").asInt() : null, a.path("per").asString(null)));
                 }
             }
         }
