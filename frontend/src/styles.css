@@ -2442,6 +2442,38 @@ ul.editor-cards li:hover .editor-card-controls, ul.editor-cards li.selected .edi
 .editor-card-controls button { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; background: rgba(10, 16, 16, 0.88); border-color: var(--accent-line); color: var(--accent); }
 .editor-card-controls button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 @media (hover: none) { .editor-card-controls { opacity: 1; } }
+/* Variants (YGO-131) */
+nav.variant-tabs { display: flex; align-items: flex-end; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); margin-bottom: -0.25rem; }
+button.variant-tab { border: 1px solid transparent; border-bottom: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: transparent;
+  color: var(--text-2); padding: 0.35rem 0.85rem; font-size: 0.88rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.variant-tab:hover:not(:disabled) { color: var(--text); background: var(--surface); }
+button.variant-tab.on { background: var(--surface); border-color: var(--border-soft); color: var(--accent); font-weight: 600; margin-bottom: -1px; padding-bottom: calc(0.35rem + 1px); }
+button.variant-tab.add { font-weight: 700; padding: 0.3rem 0.65rem; }
+.variant-tab-wrap { display: inline-flex; align-items: center; }
+.variant-tab-wrap.on { background: var(--surface); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.variant-tab-wrap.on button.variant-tab.on { border-right: none; border-top-right-radius: 0; }
+.variant-menu button.menu-button { padding: 0.15rem 0.4rem; font-size: 0.85rem; }
+button.new-variant { margin-left: 0.25rem; }
+.variant-changes { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border-soft);
+  border-radius: var(--radius); padding: 0.5rem 0.75rem; }
+.variant-changes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.variant-changes li { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; border-radius: 999px; padding: 0.1rem 0.25rem 0.1rem 0.6rem; border: 1px solid; }
+.variant-changes li.plus { background: var(--good-wash); border-color: var(--good-line); }
+.variant-changes li.minus { background: var(--bad-wash); border-color: var(--bad-line); }
+.variant-changes li.stale { opacity: 0.7; border-style: dashed; }
+.variant-changes li .change-text { color: var(--text); }
+.variant-changes button.link.sm { font-size: 0.76rem; padding: 0 0.3rem; }
+.variant-changes button.drop { color: var(--text-3); }
+.change-mark { position: absolute; left: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800;
+  font-variant-numeric: tabular-nums; border: 1px solid rgba(0, 0, 0, 0.45); }
+.change-mark.plus { background: var(--good); color: #0e2016; }
+.change-mark.minus { background: var(--bad); color: #fff; }
+ul.editor-cards li.ghost { cursor: default; }
+ul.editor-cards li.ghost .card-image { opacity: 0.32; filter: grayscale(0.7); }
+ul.editor-cards li.ghost .deck-card-name { text-decoration: line-through; color: var(--text-3); }
+span.editor-card { position: relative; display: block; border-radius: 5px; }
+span.editor-card .card-image { width: 100%; display: block; }
+
 /* Formats and checks (YGO-130) */
 button.format-chip { margin-left: 0.75rem; padding: 0.12rem 0.6rem; font-size: 0.8rem; border-radius: 999px; background: var(--surface-2); border-color: var(--border-soft); color: var(--text-2); vertical-align: 0.05em; }
 button.format-chip.set { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }

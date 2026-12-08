@@ -43,8 +43,8 @@ export function usePoolParams() {
   const clearFilters = () => {
     setSearchParams((prev) => {
       const next = new URLSearchParams();
-      // "cutoff" and "banList": the Cards page's format, which isn't a filter.
-      for (const keep of ["show", "available", "cutoff", "banList"]) if (prev.get(keep)) next.set(keep, prev.get(keep)!);
+      // "cutoff" and "banList": the Cards page's format, which isn't a filter; "variant": the deck editor's tab.
+      for (const keep of ["show", "available", "cutoff", "banList", "variant"]) if (prev.get(keep)) next.set(keep, prev.get(keep)!);
       return next;
     });
   };

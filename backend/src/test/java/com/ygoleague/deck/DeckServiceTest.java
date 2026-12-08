@@ -126,8 +126,8 @@ class DeckServiceTest {
                 Side Deck:
                 1x Slime Toad
                 ---------
-                """, decks.text(id, alice));
-        String ydk = decks.ydk(id, alice);
+                """, decks.text(id, null, alice));
+        String ydk = decks.ydk(id, null, alice);
         assertTrue(ydk.contains("#main\n84451804\n84451804\n84451804\n26202165\n"));
         assertTrue(ydk.contains("#extra\n9910360\n!side\n31600845\n"));
     }
@@ -138,8 +138,8 @@ class DeckServiceTest {
         DeckView d = decks.deck(id, alice);
         assertEquals(List.of(46986420L, 46986414L, 24094653L), d.main().stream().map(Entry::passcode).toList(),
                 "two artworks of one card are two rows");
-        assertTrue(decks.text(id, alice).startsWith("Main Deck:\n3x Dark Magician\n1x Polymerization\n"), "the text counts the card once");
-        String again = decks.importDeck("DM 2", null, decks.ydk(id, alice), alice).id();
+        assertTrue(decks.text(id, null, alice).startsWith("Main Deck:\n3x Dark Magician\n1x Polymerization\n"), "the text counts the card once");
+        String again = decks.importDeck("DM 2", null, decks.ydk(id, null, alice), alice).id();
         assertEquals(d.main(), decks.deck(again, alice).main());
     }
 
@@ -350,7 +350,7 @@ class DeckServiceTest {
         String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
         assertNull(decks.deck(id, alice).format(), "decks from before YGO-130 have no format");
         assertEquals(List.of("The Main Deck has 10 cards; it needs at least 40"),
-                decks.check(id, null, null, true, alice).stream().map(DeckCheck.Problem::message).toList());
+                decks.check(id, null, null, null, true, alice).stream().map(DeckCheck.Problem::message).toList());
     }
 
     @Test
@@ -363,15 +363,15 @@ class DeckServiceTest {
         assertEquals(LocalDate.of(2005, 4, 1), f.cutoff(), "no cutoff of its own: the list's date");
         assertTrue(f.official());
 
-        List<DeckCheck.Problem> p = decks.check(id, null, null, true, alice);
+        List<DeckCheck.Problem> p = decks.check(id, null, null, null, true, alice);
         assertTrue(p.stream().anyMatch(x -> x.message().equals("3 copies of Sangan; it's Limited (1)")), p.toString());
         assertTrue(p.stream().anyMatch(x -> x.message().equals("Future Card wasn't released in the TCG by 2005-04-01")), p.toString());
-        assertTrue(decks.check(id, null, null, false, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.BAN_LIST),
+        assertTrue(decks.check(id, null, null, null, false, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.BAN_LIST),
                 "without the format, no list");
 
         decks.setFormat(id, goat, LocalDate.of(2006, 6, 1), alice);
         assertEquals(LocalDate.of(2006, 6, 1), decks.deck(id, alice).format().cutoff(), "its own cutoff wins");
-        assertTrue(decks.check(id, null, null, true, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.RELEASE));
+        assertTrue(decks.check(id, null, null, null, true, alice).stream().noneMatch(x -> x.kind() == DeckCheck.Kind.RELEASE));
 
         assertEquals(goat, decks.deck(decks.duplicate(id, alice).id(), alice).format().banListId(), "a copy keeps the format");
         decks.setFormat(id, null, null, alice);
@@ -387,9 +387,9 @@ class DeckServiceTest {
         assertTrue(decks.banLists(bob).stream().noneMatch(l -> l.id() == house));
         assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.banListRules(house, bob)));
         assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.setFormat(b, house, null, bob)));
-        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.check(b, house, null, true, bob)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.check(b, null, house, null, true, bob)));
 
-        assertEquals(DeckCheck.Kind.BAN_LIST, decks.check(a, house, null, true, alice).stream()
+        assertEquals(DeckCheck.Kind.BAN_LIST, decks.check(a, null, house, null, true, alice).stream()
                 .filter(x -> x.message().equals("Des Frog is Forbidden")).findFirst().orElseThrow().kind());
         assertEquals(java.util.Map.of(cardIds.get("Des Frog"), com.ygoleague.banlist.BanStatus.FORBIDDEN),
                 decks.banListRules(house, alice).statuses());
@@ -412,10 +412,137 @@ class DeckServiceTest {
         String clean = decks.importDeck("Clean", null, "3 Des Frog\n1 Sangan", alice).id();
         String limited = decks.importDeck("Two Sangan", null, "2 Sangan", alice).id();
         String late = decks.importDeck("Late", null, "Future Card", alice).id();
-        assertEquals(List.of(new DeckService.LegalIn(goat, "Test Goat List", LocalDate.of(2005, 4, 1), true)), decks.legalIn(clean, alice));
-        assertFalse(decks.legalIn(limited, alice).getFirst().legal());
-        assertFalse(decks.legalIn(late, alice).getFirst().legal(), "released after the list's date");
-        assertTrue(decks.legalIn(decks.create("Empty", null, alice).id(), alice).getFirst().legal());
+        assertEquals(List.of(new DeckService.LegalIn(goat, "Test Goat List", LocalDate.of(2005, 4, 1), true)), decks.legalIn(clean, null, alice));
+        assertFalse(decks.legalIn(limited, null, alice).getFirst().legal());
+        assertFalse(decks.legalIn(late, null, alice).getFirst().legal(), "released after the list's date");
+        assertTrue(decks.legalIn(decks.create("Empty", null, alice).id(), null, alice).getFirst().legal());
+    }
+
+    // ---- Variants (YGO-131) ----
+
+    private DeckService.ChangeEntry change(String section, String name, int copies) {
+        return new DeckService.ChangeEntry(section, cardIds.get(name), null, copies);
+    }
+
+    private DeckService.VariantView variantNamed(String deck, String name) {
+        return decks.deck(deck, alice).variants().stream().filter(v -> v.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aVariantIsTheBaseWithItsChanges() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        DeckView d = decks.deck(id, alice);
+        assertEquals(1, d.variants().size(), "a deck starts with its base only");
+        assertTrue(d.variants().getFirst().base());
+
+        DeckService.CreatedVariant chaos = decks.createVariant(id, "vs Chaos", null, alice);
+        assertEquals(1, chaos.version(), "making a variant moves the version on");
+        decks.saveCards(id, chaos.version(), listOf(decks.deck(id, alice)), List.of(new DeckService.VariantChanges(chaos.id(), List.of(
+                change("MAIN", "Sakuretsu Armor", -2), change("SIDE", "Sakuretsu Armor", 2), change("MAIN", "Sangan", 1),
+                change("MAIN", "Dark Magician", 1)))), alice);
+
+        assertEquals("""
+                Main Deck:
+                3x Des Frog
+                2x Sangan
+                1x Dark Magician
+                2x Shrink
+                1x Polymerization
+                1x Sakuretsu Armor
+                ---------
+                Extra Deck:
+                1x D.3.S. Frog
+                ---------
+                Side Deck:
+                1x Slime Toad
+                2x Sakuretsu Armor
+                ---------
+                """, decks.text(id, chaos.id(), alice), "base order, a new monster after the monsters");
+        assertTrue(decks.text(id, null, alice).contains("3x Sakuretsu Armor"), "the base is as it was");
+        assertEquals("Frogs - vs Chaos", decks.exportName(id, chaos.id(), alice));
+        assertTrue(decks.check(id, chaos.id(), null, null, false, alice).stream()
+                .noneMatch(p -> p.kind() == DeckCheck.Kind.COPIES), "2 + 1 Sakuretsu is 3");
+
+        // A base edit flows into the variant.
+        DeckView now = decks.deck(id, alice);
+        CardList base = listOf(now);
+        List<ListEntry> main = new java.util.ArrayList<>(base.main());
+        main.removeIf(e -> e.cardId().equals(cardIds.get("Shrink")));
+        decks.saveCards(id, now.version(), new CardList(main, base.extra(), base.side()), alice);
+        assertFalse(decks.text(id, chaos.id(), alice).contains("Shrink"));
+        assertEquals(4, variantNamed(id, "vs Chaos").changes().size(), "saving the base alone leaves the variants' changes");
+    }
+
+    @Test
+    void aChangeTheBaseNoLongerAllowsIsKeptAndFlagged() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        DeckService.CreatedVariant v = decks.createVariant(id, "No Sakuretsu", null, alice);
+        decks.saveCards(id, v.version(), listOf(decks.deck(id, alice)),
+                List.of(new DeckService.VariantChanges(v.id(), List.of(change("MAIN", "Sakuretsu Armor", -3)))), alice);
+        assertFalse(variantNamed(id, "No Sakuretsu").changes().getFirst().stale());
+
+        DeckView now = decks.deck(id, alice);
+        CardList base = listOf(now);
+        List<ListEntry> main = new java.util.ArrayList<>(base.main());
+        main.removeIf(e -> e.cardId().equals(cardIds.get("Sakuretsu Armor")));
+        decks.saveCards(id, now.version(), new CardList(main, base.extra(), base.side()), alice);
+        DeckService.Change c = variantNamed(id, "No Sakuretsu").changes().getFirst();
+        assertTrue(c.stale(), "the base has none left to take out");
+        assertEquals(-3, c.copies(), "kept, not dropped");
+        assertFalse(decks.text(id, v.id(), alice).contains("Sakuretsu"));
+    }
+
+    @Test
+    void variantsAreNamedOrderedDeletedAndCopiedOut() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        DeckService.CreatedVariant a = decks.createVariant(id, "A", null, alice);
+        decks.saveCards(id, a.version(), listOf(decks.deck(id, alice)),
+                List.of(new DeckService.VariantChanges(a.id(), List.of(change("MAIN", "Sangan", 2)))), alice);
+        DeckService.CreatedVariant b = decks.createVariant(id, "B", a.id(), alice);
+        assertEquals(1, variantNamed(id, "B").changes().size(), "made from A: A's changes come along");
+
+        decks.renameVariant(id, b.id(), "  vs Frogs ", alice);
+        decks.orderVariants(id, List.of(b.id(), a.id()), alice);
+        assertEquals(List.of("Base", "vs Frogs", "A"), decks.deck(id, alice).variants().stream().map(DeckService.VariantView::name).toList());
+        String baseId = decks.deck(id, alice).variants().getFirst().id();
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.deleteVariant(id, baseId, alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.renameVariant(id, baseId, "X", alice)));
+
+        DeckView copy = decks.deck(decks.copyOut(id, a.id(), alice).id(), alice);
+        assertEquals("Frogs - A", copy.name());
+        assertEquals(3, copy.main().stream().filter(e -> e.card().name().equals("Sangan")).findFirst().orElseThrow().copies());
+        assertEquals(1, copy.variants().size(), "its own deck, with its own base");
+
+        DeckView dup = decks.deck(decks.duplicate(id, alice).id(), alice);
+        assertEquals(List.of("Base", "vs Frogs", "A"), dup.variants().stream().map(DeckService.VariantView::name).toList(),
+                "a duplicate keeps its variants");
+        assertEquals(1, dup.variants().get(2).changes().size());
+
+        int before = decks.deck(id, alice).version();
+        assertEquals(before + 1, decks.deleteVariant(id, a.id(), alice));
+        assertEquals(2, decks.deck(id, alice).variants().size());
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.text(id, a.id(), alice)), "gone");
+    }
+
+    @Test
+    void variantsAreTheDeckOwnersAndChangesAreChecked() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        DeckService.CreatedVariant v = decks.createVariant(id, "V", null, alice);
+        String other = decks.importDeck("Other", null, FROG_LIST, alice).id();
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.text(other, v.id(), alice)), "another deck's variant");
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.renameVariant(id, v.id(), "Mine", bob)));
+        CardList list = listOf(decks.deck(id, alice));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.saveCards(id, v.version(), list,
+                List.of(new DeckService.VariantChanges(v.id(), List.of(change("MAIN", "Sangan", 0)))), alice)), "a change of nothing");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.saveCards(id, v.version(), list,
+                List.of(new DeckService.VariantChanges(v.id(), List.of(change("TOP", "Sangan", 1)))), alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.createVariant(id, " ", null, alice)));
+    }
+
+    private static CardList listOf(DeckView d) {
+        java.util.function.Function<List<Entry>, List<ListEntry>> rows = l -> l.stream()
+                .map(e -> new ListEntry(e.card().cardId(), e.passcode(), e.copies())).toList();
+        return new CardList(rows.apply(d.main()), rows.apply(d.extra()), rows.apply(d.side()));
     }
 
     private ListEntry row(String name, Long passcode, Integer copies) {

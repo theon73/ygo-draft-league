@@ -191,29 +191,29 @@ const names = (entries: DeckEntry[]) => [...new Set(entries.map((e) => e.card.na
 
 // ---- History --------------------------------------------------------------------------------------------------------
 
-/** The list with its undo and redo stacks. `rev` counts changes (undo and redo included): autosave watches it. */
-export interface History { list: DeckList; past: DeckList[]; future: DeckList[]; rev: number }
+/** A value with its undo and redo stacks. `rev` counts changes (undo and redo included): autosave watches it. */
+export interface History<T> { value: T; past: T[]; future: T[]; rev: number }
 
-export type HistoryAction = { type: "set"; list: DeckList } | { type: "undo" } | { type: "redo" } | { type: "load"; list: DeckList };
+export type HistoryAction<T> = { type: "set"; value: T } | { type: "undo" } | { type: "redo" } | { type: "load"; value: T };
 
 const MAX_UNDO = 300;
 
-export function history(state: History, action: HistoryAction): History {
+export function history<T>(state: History<T>, action: HistoryAction<T>): History<T> {
   switch (action.type) {
     case "set":
-      if (action.list === state.list) return state;
-      return { list: action.list, past: [...state.past, state.list].slice(-MAX_UNDO), future: [], rev: state.rev + 1 };
+      if (action.value === state.value) return state;
+      return { value: action.value, past: [...state.past, state.value].slice(-MAX_UNDO), future: [], rev: state.rev + 1 };
     case "undo": {
       const prev = state.past.at(-1);
-      if (!prev) return state;
-      return { list: prev, past: state.past.slice(0, -1), future: [state.list, ...state.future], rev: state.rev + 1 };
+      if (prev === undefined) return state;
+      return { value: prev, past: state.past.slice(0, -1), future: [state.value, ...state.future], rev: state.rev + 1 };
     }
     case "redo": {
       const [next, ...rest] = state.future;
-      if (!next) return state;
-      return { list: next, past: [...state.past, state.list], future: rest, rev: state.rev + 1 };
+      if (next === undefined) return state;
+      return { value: next, past: [...state.past, state.value], future: rest, rev: state.rev + 1 };
     }
     case "load":   // a fresh copy from the server: nothing to save, nothing to undo
-      return { list: action.list, past: [], future: [], rev: 0 };
+      return { value: action.value, past: [], future: [], rev: 0 };
   }
 }

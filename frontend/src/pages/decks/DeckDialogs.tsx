@@ -131,13 +131,15 @@ export function FolderGlyph({ open = false }: { open?: boolean }) {
 }
 
 /** The deck as text ("3x Des Frog"), to read or copy. */
-export function TextListDialog({ deckId, name, onClose }: { deckId: string; name: string; onClose: () => void }) {
+export function TextListDialog({ deckId, variant = null, name, onClose }: {
+  deckId: string; variant?: string | null; name: string; onClose: () => void;
+}) {
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    deckApi.text(deckId).then(setText).catch((e: Error) => setError(e.message));
-  }, [deckId]);
+    deckApi.text(deckId, variant).then(setText).catch((e: Error) => setError(e.message));
+  }, [deckId, variant]);
   const copy = async () => {
     if (text === null) return;
     await navigator.clipboard.writeText(text);

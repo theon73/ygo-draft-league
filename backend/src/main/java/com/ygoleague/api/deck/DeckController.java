@@ -9,6 +9,8 @@ import com.ygoleague.deck.DeckService.BanListRules;
 import com.ygoleague.deck.DeckService.LegalIn;
 import com.ygoleague.deck.DeckService.CardHit;
 import com.ygoleague.deck.DeckService.CardList;
+import com.ygoleague.deck.DeckService.CreatedVariant;
+import com.ygoleague.deck.DeckService.VariantChanges;
 import com.ygoleague.deck.DeckService.Cover;
 import com.ygoleague.deck.DeckService.Created;
 import com.ygoleague.deck.DeckService.DeckView;
@@ -62,7 +64,16 @@ public class DeckController {
     public record CoverChoice(Long cardId, Long passcode) {}
 
     /** The editor's autosave: the whole list, and the {@code version} it was edited from. */
-    public record SaveCards(Integer version, List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side) {}
+    /** {@code variants} (YGO-131, optional): each named variant's whole set of changes; those left out keep theirs. */
+    public record SaveCards(Integer version, List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side,
+                            List<VariantChanges> variants) {}
+
+    /** {@code from}: the variant to copy changes from (none: start as the base). */
+    public record NewVariant(String name, String from) {}
+
+    public record Order(List<String> variantIds) {}
+
+    public record Version(int version) {}
 
     /** A deck's format (YGO-130); both null clears it. */
     public record FormatChoice(Long banListId, LocalDate tcgCutoff) {}
@@ -138,7 +149,7 @@ public class DeckController {
     @PutMapping("/api/decks/{id}/cards")
     public Saved saveCards(@PathVariable String id, @RequestBody SaveCards body, @AuthenticationPrincipal CurrentUser user) {
         if (body.version() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "version is required");
-        return decks.saveCards(id, body.version(), new CardList(body.main(), body.extra(), body.side()), user);
+        return decks.saveCards(id, body.version(), new CardList(body.main(), body.extra(), body.side()), body.variants(), user);
     }
 
     @PutMapping("/api/decks/{id}/format")
@@ -163,17 +174,48 @@ public class DeckController {
      * {@code format=false}).
      */
     @GetMapping("/api/decks/{id}/check")
-    public List<DeckCheck.Problem> check(@PathVariable String id, @RequestParam(required = false) Long banList,
+    public List<DeckCheck.Problem> check(@PathVariable String id, @RequestParam(required = false) String variant,
+                                         @RequestParam(required = false) Long banList,
                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate cutoff,
                                          @RequestParam(defaultValue = "true") boolean format,
                                          @AuthenticationPrincipal CurrentUser user) {
-        return decks.check(id, banList, cutoff, format, user);
+        return decks.check(id, variant, banList, cutoff, format, user);
     }
 
     /** Every official list, oldest first, and whether the saved deck passes it. */
     @GetMapping("/api/decks/{id}/legal-in")
-    public List<LegalIn> legalIn(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return decks.legalIn(id, user);
+    public List<LegalIn> legalIn(@PathVariable String id, @RequestParam(required = false) String variant,
+                                 @AuthenticationPrincipal CurrentUser user) {
+        return decks.legalIn(id, variant, user);
+    }
+
+    // ---- Variants (YGO-131) ----
+
+    @PostMapping("/api/decks/{id}/variants")
+    public CreatedVariant createVariant(@PathVariable String id, @RequestBody NewVariant body, @AuthenticationPrincipal CurrentUser user) {
+        return decks.createVariant(id, body.name(), body.from(), user);
+    }
+
+    @PutMapping("/api/decks/{id}/variants/{variantId}/name")
+    public void renameVariant(@PathVariable String id, @PathVariable String variantId, @RequestBody Name body,
+                              @AuthenticationPrincipal CurrentUser user) {
+        decks.renameVariant(id, variantId, body.name(), user);
+    }
+
+    @DeleteMapping("/api/decks/{id}/variants/{variantId}")
+    public Version deleteVariant(@PathVariable String id, @PathVariable String variantId, @AuthenticationPrincipal CurrentUser user) {
+        return new Version(decks.deleteVariant(id, variantId, user));
+    }
+
+    @PutMapping("/api/decks/{id}/variants/order")
+    public void orderVariants(@PathVariable String id, @RequestBody Order body, @AuthenticationPrincipal CurrentUser user) {
+        decks.orderVariants(id, body.variantIds(), user);
+    }
+
+    /** "Make its own deck": a new deck with the variant's whole list. */
+    @PostMapping("/api/decks/{id}/variants/{variantId}/copy-out")
+    public Created copyOut(@PathVariable String id, @PathVariable String variantId, @AuthenticationPrincipal CurrentUser user) {
+        return decks.copyOut(id, variantId, user);
     }
 
     @PutMapping("/api/decks/{id}/cover")
@@ -193,18 +235,20 @@ public class DeckController {
 
     /** The deck as a {@code .ydk} file named after the deck (Dueling Nexus: Deck Builder → Import). */
     @GetMapping("/api/decks/{id}/deck.ydk")
-    public ResponseEntity<String> ydk(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        DeckView deck = decks.deck(id, user);
+    public ResponseEntity<String> ydk(@PathVariable String id, @RequestParam(required = false) String variant,
+                                      @AuthenticationPrincipal CurrentUser user) {
+        String name = decks.exportName(id, variant, user);
         return ResponseEntity.ok()
                 .contentType(MediaType.TEXT_PLAIN)
-                .header(HttpHeaders.CONTENT_DISPOSITION, GauntletController.contentDisposition(GauntletController.ydkFileName(deck.name())))
-                .body(decks.ydk(id, user));
+                .header(HttpHeaders.CONTENT_DISPOSITION, GauntletController.contentDisposition(GauntletController.ydkFileName(name)))
+                .body(decks.ydk(id, variant, user));
     }
 
     /** The list as text ("3x Des Frog"), for reading and copying. */
     @GetMapping(value = "/api/decks/{id}/deck.txt", produces = "text/plain;charset=UTF-8")
-    public String text(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return decks.text(id, user);
+    public String text(@PathVariable String id, @RequestParam(required = false) String variant,
+                       @AuthenticationPrincipal CurrentUser user) {
+        return decks.text(id, variant, user);
     }
 
     @PostMapping("/api/deck-folders")
