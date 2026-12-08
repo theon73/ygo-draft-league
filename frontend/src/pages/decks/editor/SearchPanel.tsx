@@ -24,7 +24,7 @@ export function deckCard(c: CatalogCard): DeckCard {
   };
 }
 
-export default function SearchPanel({ list, limits, onAdd, onFocus, onDragCard, onDropOut, dropping }: {
+export default function SearchPanel({ list, limits, onAdd, onFocus, onDragCard, onDropOut, dropping, onCollapse }: {
   list: DeckList;
   limits: Limits;
   onAdd: (card: DeckCard, side: boolean) => void;
@@ -32,6 +32,7 @@ export default function SearchPanel({ list, limits, onAdd, onFocus, onDragCard, 
   onDragCard: (card: DeckCard | null) => void;
   onDropOut: () => void;                                // a deck card dropped here
   dropping: boolean;                                    // a deck card is being dragged
+  onCollapse?: () => void;                              // fold the panel away (wide screens)
 }) {
   const { params, setParam, setParams, setList, clearFilters } = usePoolParams();
   const page = Number(params.get("page") ?? 0);
@@ -44,6 +45,12 @@ export default function SearchPanel({ list, limits, onAdd, onFocus, onDragCard, 
     <section className={`editor-search${dropping ? " drop-out" : ""}`} aria-label="Add cards"
              onDragOver={(e) => { if (dropping) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
              onDrop={(e) => { if (dropping) { e.preventDefault(); onDropOut(); } }}>
+      {onCollapse && (
+        <div className="panel-head">
+          <h2>Add cards</h2>
+          <button type="button" className="ghost sm" onClick={onCollapse} title="Hide the card search" aria-label="Hide the card search">«</button>
+        </div>
+      )}
       <PoolFilters live params={params} setOne={setParam} setSome={setParams} setList={setList} clear={clearFilters}
                    facets={facets.data} hasBanList={false} />
       {dropping && <p className="drop-out-note">Drop here to take it out of the deck</p>}
