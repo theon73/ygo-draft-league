@@ -777,8 +777,9 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
               return (
                 <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
-                  <CardFace card={c} />
-                  <small>{c.known ? c.name : "Face-down card"}</small>
+                  {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. */}
+                  {isFaceDown(c.position) ? <span className="duel-card-back" /> : <CardFace card={c} />}
+                  <small>{c.known ? `${c.name}${isFaceDown(c.position) ? " (face-down)" : ""}` : "Face-down card"}</small>
                 </button>
               );
             })}
@@ -837,6 +838,9 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
       <div>
         <h3>{shown?.name ?? card.name}</h3>
         {set && <p className="duel-preview-set">Set: face-down, only you can see it</p>}
+        {!onField && card.location === LOCATION.REMOVED && isFaceDown(card.position) && (
+          <p className="duel-preview-set">Banished face-down: only you can see it</p>
+        )}
         {shown && (
           <>
             <p className="muted">

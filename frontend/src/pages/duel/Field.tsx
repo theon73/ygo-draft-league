@@ -207,14 +207,15 @@ function HandBacks({ count, seat }: { count: number; seat: number }) {
 
 function PileButton({ label, anchor, cards, mark, onClick, onHover, back }: {
   label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
-  /** A face-down pile (your Extra Deck): its top shows as a card back. */
+  /** A face-down pile (your Extra Deck): its top shows as a card back, as does a card banished face-down (YGO-141). */
   back?: boolean;
 }) {
   const top = cards[cards.length - 1];
   return (
     <button type="button" className={`duel-pile ${mark ?? ""}`} onClick={onClick} title={`${label}: ${cards.length}`} data-anchor={anchor}
       onMouseEnter={() => top && onHover(top)}>
-      {top ? (back ? <span className="duel-card-back duel-pile-back" /> : <CardFace card={top} />) : <span className="duel-zone-empty-pile" />}
+      {top ? (back || isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" /> : <CardFace card={top} />)
+        : <span className="duel-zone-empty-pile" />}
       <span className="duel-pile-label">{label} {cards.length}</span>
     </button>
   );

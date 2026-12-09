@@ -47,10 +47,11 @@ export type Cue =
   /**
    * A card flies from one place to another. `hold`: it was on the field, so it stays drawn where it was until it
    * leaves (the board already shows it gone). `shake`: destroyed by battle. `land`: on the field (the card there is
-   * hidden until it lands), into a pile (which bumps), or away (a hand or deck: it fades).
+   * hidden until it lands), into a pile (which bumps), or away (a deck: it fades). Into a hand, `slot` is its place
+   * there (YGO-141): the card in that slot is hidden until it lands on it, as on the field.
    */
   | { kind: "move"; at: number; dur: number; from: Anchor; to: Anchor; look: Look; hold: boolean; shake: number;
-      land: "field" | "pile" | "away"; flash: boolean }
+      land: "field" | "pile" | "away"; flash: boolean; slot?: number }
   /** A card on the field turns over; `before` is how it looked. */
   | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look }
   /** A card on the field turns between Attack and Defense Position. */
@@ -66,6 +67,8 @@ export type Cue =
   | { kind: "toss"; at: number; dur: number; player: number; coins: boolean; results: number[] }
   /** A Deck shuffled: its count wiggles. */
   | { kind: "shuffle"; at: number; dur: number; anchor: Anchor }
+  /** A monster already on the field is Normal Summoned again (a Gemini monster gaining its effect, YGO-141): it bursts. */
+  | { kind: "resummon"; at: number; dur: number; anchor: Anchor }
   /** A monster's ATK or DEF changed: each glows green (up) or red (down); 0 is unchanged. */
   | { kind: "stat"; at: number; dur: number; anchor: Anchor; atk: number; def: number }
   /** The duel just ended: Victory / Defeat over the board before the result. */
@@ -86,7 +89,7 @@ const MS = {
   /** A pause after a card lands or turns, so each action reads as its own beat. */
   beat: 250,
   /** Coins spin, then their results stay up to be read. */
-  toss: 2200, shuffle: 500, stat: 1100,
+  toss: 2200, shuffle: 500, stat: 1100, resummon: 900,
 };
 /** How long Victory / Defeat stays before the result (fixed, like the turn banner). */
 export const END_MS = 2600;
@@ -119,6 +122,11 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
   // A new turn's banner covers the board first: everything waits for it.
   let t = bannerWait(prev, next);
   let lastMove: { at: number; end: number } | null = null; // a run of moves overlaps (Dark Hole's five cards)
+  // Each hand's size as the events play: a card drawn or added goes to its end, so its slot is the size before it.
+  const hands = [0, 1].map((s) => (s === seat ? prev.board.me : prev.board.opponent).handCount);
+  const toHand = (c: CardRef) => (c.location & 0x7f) === LOCATION.HAND;
+  // Places a card moved onto in this batch: a summon there is that card arriving, not one already on the field.
+  const arrived = new Set<Anchor>();
 
   for (const e of events) {
     const k = scale * (actor(e) === seat ? MINE : 1);
@@ -126,16 +134,21 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
     switch (e.kind) {
       case "Move": {
         const a = anchorOf(e.from), b = anchorOf(e.to);
+        if (toHand(e.from)) hands[e.from.controller]--;
+        const slot = toHand(e.to) ? hands[e.to.controller]++ : undefined;
         if (!a && !b) break;
         const from: Anchor = a ?? b!, to: Anchor = b ?? a!; // a token appears or vanishes in place
         if (from === to && !onField(e.to)) break; // shuffled within a hand or deck
         if (from === to && (e.from.location & 0x7f) === (e.to.location & 0x7f) && e.from.sequence === e.to.sequence) break;
         const fieldTo = onField(e.to), fieldFrom = onField(e.from);
+        if (fieldTo) arrived.add(to);
         const land = fieldTo ? "field" : (e.to.location & 0x7f) === LOCATION.GRAVE || (e.to.location & 0x7f) === LOCATION.REMOVED ? "pile" : "away";
         const shown = fieldTo ? e.to : fieldFrom ? e.from : e.to;
         const look: Look = {
           code: e.to.code, name: e.to.name,
-          faceDown: !e.to.code || ((fieldTo || fieldFrom) && isFaceDown(shown.position)),
+          // Set on the field, or banished face-down (Different Dimension Capsule, YGO-141): it flies as a card back.
+          faceDown: !e.to.code || ((fieldTo || fieldFrom) && isFaceDown(shown.position))
+            || ((e.to.location & 0x7f) === LOCATION.REMOVED && isFaceDown(e.to.position)),
           defense: (shown.location & 0x7f) === LOCATION.MZONE && isDefense(shown.position),
         };
         const battle = (e.reason & REASON.DESTROY) !== 0 && (e.reason & REASON.BATTLE) !== 0;
@@ -144,7 +157,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
         const at: number = lastMove ? Math.min(t, lastMove.at + MS.stagger * k) : t;
         cues.push({
           kind: "move", at, dur, from, to, look, hold: fieldFrom, shake, land,
-          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0,
+          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0, slot,
         });
         lastMove = { at, end: at + shake + dur };
         t = Math.max(t, at + shake + dur + (fieldTo ? MS.beat * k : 0));
@@ -156,9 +169,19 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
           cues.push({
             kind: "move", at, dur: MS.draw * k, from: anchors.deck(e.player), to: anchors.hand(e.player),
             look: { code: c.code, name: c.name, faceDown: !c.code, defense: false }, hold: false, shake: 0, land: "away", flash: false,
+            slot: hands[e.player]++,
           });
         });
         t += (MS.draw + Math.max(0, e.cards.length - 1) * MS.stagger) * k;
+        break;
+      }
+      case "Summoning": {
+        // A Normal Summon of a monster that didn't move: a Gemini monster summoned again on the field.
+        const anchor = anchorOf(e.card);
+        if (e.type !== MSG.SUMMONING || !anchor || !onField(e.card) || arrived.has(anchor)) break;
+        const dur = MS.resummon * k;
+        cues.push({ kind: "resummon", at: t, dur, anchor });
+        t += dur + MS.beat * k;
         break;
       }
       case "PosChange": {
@@ -191,7 +214,8 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
       }
       case "LifePoints": {
         const change = e.type === MSG.RECOVER ? e.amount : -e.amount;
-        lp[e.player] += change;
+        // LP stop at 0, as in the engine: a 6200 hit on 4100 LP counts down to 0, not -2100 (the pop still says -6200).
+        lp[e.player] = Math.max(0, lp[e.player] + change);
         cues.push({ kind: "lp", at: t, dur: MS.lp * k, seat: e.player, change, lp: lp[e.player] });
         t += MS.lpGap * k;
         break;

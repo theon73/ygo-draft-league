@@ -142,6 +142,8 @@ public final class GenericBot implements Bot {
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
                 if (rules.neverUsed(a)) continue;   // rule 25: Cyber Valley is a wall only
                 if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
+                if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
+                if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
                 if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) continue;   // rule 25
@@ -170,11 +172,16 @@ public final class GenericBot implements Bot {
                 if (chosen != null) return Answers.command(ACTIVATE, chosen);
             }
 
-            for (int i = 0; i < m.repositionable().size(); i++) {
+            // After the Struggle before any position change: its attacker would otherwise go to Defense Position.
+            Integer struggle = afterTheStruggle(m.activatable(), board);
+            if (struggle != null) return Answers.command(ACTIVATE, struggle);
+
+            for (int i = 0; i < m.repositionable().size() && rules.struggleTurn != board.turn(); i++) {
                 Card c = board.find(m.repositionable().get(i));
                 if (c == null || !c.faceUp() && rules.isFlipMonster(c.code())) continue;   // rule 18: flipped on purpose only
-                boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle() && c.attack() > threat;
-                boolean toDefense = c.inAttack() && c.faceUp() && c.attack() < threat;
+                int attack = rules.battleAttack(c, board);   // Lily's with her boost while the bot can pay it (YGO-141)
+                boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle() && attack > threat;
+                boolean toDefense = c.inAttack() && c.faceUp() && attack < threat;
                 if ((toAttack || toDefense) && use("position:" + c.sequence())) return Answers.command(REPOSITION, i);
             }
         }
@@ -358,7 +365,8 @@ public final class GenericBot implements Bot {
     /** A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25). */
     private int effectiveAttack(CardData d, Board board) {
         int boost = rules.millBoost(d.code());
-        return boost == 0 ? d.attack() : d.attack() + boost * rules.millCount(d.attack(), boost, board);
+        int attack = boost == 0 ? d.attack() : d.attack() + boost * rules.millCount(d.attack(), boost, board);
+        return rules.battleAttack(d.code(), attack, board);   // Injection Fairy Lily's boost (YGO-141)
     }
 
     /** A wall to summon face-up (rule 25: Cyber Valley) when the opponent's attackers outclass the bot's board, or -1. */
@@ -395,6 +403,7 @@ public final class GenericBot implements Bot {
 
     private byte[] battle(SelectBattleCmd m, Board board) {
         boolean tired = ++actions > ACTIONS_PER_TURN;
+        if (rules.struggleTurn == board.turn()) return struggleAttack(m, board);
         List<Card> targets = board.opponent().fieldMonsters().toList();
         int bestIndex = -1, bestScore = Integer.MIN_VALUE;
         Integer bestTarget = null;
@@ -414,6 +423,11 @@ public final class GenericBot implements Bot {
                 continue;
             }
             Card target = bestTarget(c.attack(), targets);
+            if (target == null && rules.canBoost(c.code(), board)) {
+                // Injection Fairy Lily (YGO-141): with her boost, on a monster worth the LP it costs.
+                Card boosted = bestTarget(rules.battleAttack(c, board), targets);
+                if (boosted != null && rules.boostWorth(c.code(), boosted, board)) target = boosted;
+            }
             if (target != null && !rules.worthAttackCost(c.code(), rules.values().value(target), board)) target = null;
             if (target != null) {
                 // The most valuable target, by the strongest attacker; into Set Spells/Traps, by the weakest one that
@@ -431,6 +445,44 @@ public final class GenericBot implements Bot {
             plannedTarget = bestTarget;
             return Answers.command(ATTACK, bestIndex);
         }
+        if (m.canMain2()) return Answers.command(TO_MAIN2, 0);
+        return Answers.command(BATTLE_END, 0);
+    }
+
+    /**
+     * After the Struggle's index among the activations, if its rule says to play it now (YGO-141); the plan it was
+     * judged on (attacker and target) is kept for the Battle Phase.
+     */
+    private Integer afterTheStruggle(List<Activatable> options, Board board) {
+        for (int i = 0; i < options.size(); i++) {
+            if (options.get(i).card().code() != CardRules.AFTER_THE_STRUGGLE) continue;
+            if (!rules.afterTheStruggle(board).use()) return null;
+            rules.struggleTurn = board.turn();
+            rules.struggleAttacker = rules.lastStruggle.attacker().sequence();
+            rules.struggleTarget = rules.lastStruggle.target().sequence();
+            return i;
+        }
+        return null;
+    }
+
+    /**
+     * The Battle Phase after After the Struggle: every monster that battles is destroyed at its end, so only the planned
+     * attacker attacks, into the planned target; the others stay home. If the plan fell through (the target left the
+     * field), nothing attacks, unless direct attacks on an empty field are lethal.
+     */
+    private byte[] struggleAttack(SelectBattleCmd m, Board board) {
+        boolean targetThere = board.opponent().monsters().get(rules.struggleTarget) != null;
+        for (int i = 0; i < m.attackers().size() && targetThere; i++) {
+            Card c = board.find(m.attackers().get(i).card());
+            if (c == null || c.sequence() != rules.struggleAttacker) continue;
+            attacker = c.sequence();
+            plannedTarget = rules.struggleTarget;
+            rules.struggleAttacker = -1;   // one attack
+            return Answers.command(ATTACK, i);
+        }
+        boolean lethal = opponentHasNoMonsters(board) && m.attackers().stream().map(x -> board.find(x.card()))
+                .filter(c -> c != null).mapToInt(Card::attack).sum() >= board.opponentLp();
+        if (lethal && !m.attackers().isEmpty()) return Answers.command(ATTACK, 0);
         if (m.canMain2()) return Answers.command(TO_MAIN2, 0);
         return Answers.command(BATTLE_END, 0);
     }
@@ -481,8 +533,14 @@ public final class GenericBot implements Bot {
         boolean responding = respondingToOpponent(board);
         for (int i = 0; i < m.chains().size(); i++) {
             Activatable a = m.chains().get(i);
+            if (a.card().location() == LOCATION_MZONE && rules.battleBoost(a.card().code()) != null) {
+                // Injection Fairy Lily (YGO-141): only when the boost turns the battle and is worth its LP.
+                if (rules.boostNow(a, board)) return Answers.index(i);
+                continue;
+            }
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
             if (rules.isDodge(a, board) && !rules.threatened(board.find(a.card()), board)) continue;   // Winged Rhynos
+            if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
             if (rules.isStandingTrap(a.card().code())) {
                 // Fairy Box, Mirror Wall: on the opponent's turn when they work, never at its end (YGO-123).
@@ -736,7 +794,7 @@ public final class GenericBot implements Bot {
     private byte[] position(SelectPosition m, Board board) {
         int allowed = m.positions();
         CardData d = data(m.code());
-        boolean attack = d.attack() >= threat(board) || opponentHasNoMonsters(board);
+        boolean attack = rules.battleAttack(d.code(), d.attack(), board) >= threat(board) || opponentHasNoMonsters(board);
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
                 : new int[]{POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE, POS_FACEUP_ATTACK, POS_FACEDOWN_ATTACK};
