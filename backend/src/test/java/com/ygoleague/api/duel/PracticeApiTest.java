@@ -228,6 +228,95 @@ class PracticeApiTest {
         verify(service, never()).start(any());
     }
 
+    // ---- Hand tests (YGO-137)
+
+    @Test
+    void aHandTestPutsTheChosenCardsInYourHandAgainstAnOpponentThatDoesNothing() throws Exception {
+        String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n2 Dark Magician\n1 Blue-Eyes Ultimate Dragon");
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\", \"hand\": [%d, %d], \"second\": true}".formatted(base, dragon, dragon))
+                .andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(captor.capture());
+        DuelSpec spec = captor.getValue();
+        DuelSpec.Player me = spec.players().get(0), them = spec.players().get(1);
+        assertThat(me.startingBoard()).extracting(DuelSpec.BoardCard::card).containsExactly(89631139, 89631139);
+        assertThat(me.startingBoard()).allMatch(b -> b.zone() == DuelSpec.Zone.HAND);
+        assertThat(me.deck().main()).as("the chosen copies leave the deck").containsExactlyInAnyOrder(89631139, 46986414, 46986414);
+        assertThat(me.startingHand(spec.rules())).as("going second: 6 cards, the rest drawn").isEqualTo(4);
+        assertThat(spec.firstPlayer()).as("you still take the first turn").isZero();
+        assertThat(them.bot()).isEqualTo("passive");
+        assertThat(them.deck().main()).as("cards for your effects to hit").hasSize(40).containsOnly(27288416);
+        assertThat(them.startingHand(spec.rules())).isEqualTo(5);
+        assertThat(them.drawPerTurn(spec.rules())).isEqualTo(1);
+        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].purpose").value("HAND_TEST"))
+                .andExpect(jsonPath("$[0].opponent").value("Dragons"));
+    }
+
+    @Test
+    void aHandTestRefusesCardsTheDeckDoesntHaveEnoughOf() throws Exception {
+        String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Dark Magician");
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\", \"hand\": [%d, %d]}".formatted(base, magician, magician))
+                .andExpect(status().isBadRequest());
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\", \"hand\": [%d]}".formatted(base, elf))
+                .andExpect(status().isBadRequest());
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\", \"hand\": [%d,%d,%d,%d,%d,%d]}"
+                .formatted(base, dragon, dragon, dragon, dragon, dragon, dragon)).andExpect(status().isBadRequest());
+        send(post("/api/duels/hand-test"), kaiba, "{\"deck\": \"%s\"}".formatted(base)).andExpect(status().isNotFound());
+        verify(service, never()).start(any());
+    }
+
+    @Test
+    void aNewHandDealsAgainFromTheSameSettingsAndReplacesTheOldOne() throws Exception {
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        when(service.start(any())).thenReturn(first, second);
+        String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n2 Dark Magician");
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\", \"hand\": [%d]}".formatted(base, magician))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(first.toString()));
+        send(post("/api/duels/" + first + "/new-hand"), kaiba, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + first + "/new-hand"), yugi, null)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(second.toString()));
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service, org.mockito.Mockito.times(2)).start(captor.capture());
+        assertThat(captor.getAllValues().get(1).players().get(0).startingBoard())
+                .extracting(DuelSpec.BoardCard::card).as("the chosen card stays chosen").containsExactly(46986414);
+        assertThat(captor.getAllValues().get(1).players().get(0).startingHand(DuelSpec.Rules.DEFAULT)).isEqualTo(4);
+        verify(service).delete(first);
+        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(second.toString()));
+    }
+
+    @Test
+    void aNewDealCanChangeTheHandAndTheTurnOrderAndTheDuelPageSeesTheDecksCards() throws Exception {
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        when(service.start(any())).thenReturn(first, second);
+        String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n2 Dark Magician");
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"%s\"}".formatted(base)).andExpect(status().isCreated());
+        send(get("/api/duels/" + first + "/hand-test"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.deck").value("Dragons"))
+                .andExpect(jsonPath("$.hand.length()").value(0))
+                .andExpect(jsonPath("$.second").value(false))
+                .andExpect(jsonPath("$.cards[0].name").value("Blue-Eyes White Dragon"))
+                .andExpect(jsonPath("$.cards[0].copies").value(3))
+                .andExpect(jsonPath("$.cards[1].copies").value(2));
+        send(get("/api/duels/" + first + "/hand-test"), kaiba, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + first + "/new-hand"), yugi, "{\"hand\": [%d, %d, %d], \"second\": true}".formatted(dragon, dragon, magician))
+                .andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service, org.mockito.Mockito.times(2)).start(captor.capture());
+        DuelSpec.Player me = captor.getAllValues().get(1).players().get(0);
+        assertThat(me.startingBoard()).extracting(DuelSpec.BoardCard::card).containsExactly(89631139, 89631139, 46986414);
+        assertThat(me.startingHand(DuelSpec.Rules.DEFAULT)).isEqualTo(3);
+        send(get("/api/duels/" + second + "/hand-test"), yugi, null)
+                .andExpect(jsonPath("$.hand.length()").value(3)).andExpect(jsonPath("$.second").value(true));
+    }
+
+    @Test
+    void aPracticeDuelIsNoHandTest() throws Exception {
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        send(post("/api/duels/" + duel + "/new-hand"), yugi, null).andExpect(status().isNotFound());
+    }
+
     @Test
     void theLobbysSettingsGoIntoTheDuel() throws Exception {
         String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
