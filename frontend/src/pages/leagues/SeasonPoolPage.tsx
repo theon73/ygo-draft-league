@@ -181,7 +181,7 @@ export default function SeasonPoolPage() {
               <input type="number" className="narrow-num" min={s.minEffectiveWeek} value={week || s.minEffectiveWeek}
                      onChange={(e) => setWeek(e.target.value)} aria-label="Changes take effect from week" />
               <InfoTip>
-                The season has started, so pool changes take effect from a week you choose and earlier weeks keep the pool they had.
+                The league has started, so pool changes take effect from a week you choose and earlier weeks keep the pool they had.
                 {" "}{currentWeekNote(s.minEffectiveWeek)}
               </InfoTip>
             </label>

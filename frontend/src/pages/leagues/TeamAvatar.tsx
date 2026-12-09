@@ -3,17 +3,18 @@ import AvatarPicker, { type AvatarChoice, type AvatarScope } from "../../compone
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 
-// Choosing a player's avatar in a season (YGO-30; shared by the roster header and, since YGO-139, the Players tab). It
-// can be set for this season only or as their default for every season of the league: the player for themselves, a
-// commissioner for a placeholder this season, the league owner for a placeholder's default.
+// Choosing a player's avatar in a league (YGO-30; shared by the roster header and, since YGO-139, the Players tab).
 
-/** Where the viewer may set this member's avatar; empty when they can't. */
-export function avatarScopes(league: LeagueDetail, season: SeasonDetail, you: boolean, placeholder: boolean): { scope: AvatarScope; label: string }[] {
-  const scopes: { scope: AvatarScope; label: string }[] = [];
-  if (league.archivedAt) return scopes;
-  if (you || (league.myRole === "OWNER" && placeholder)) scopes.push({ scope: "default", label: `Every ${league.name} season` });
-  if (you || (season.canManage && placeholder)) scopes.push({ scope: "season", label: `${season.name} only` });
-  return scopes;
+/**
+ * Where the viewer may set this member's avatar; empty when they can't. Since YGO-140 there's one choice, so no
+ * "where" to pick: the league's avatar for yourself (and the owner, for a placeholder); a commissioner who isn't the owner
+ * sets a placeholder's for the season, which is the only place they may (it needs the placeholder to be playing).
+ */
+export function avatarScopes(league: LeagueDetail, season: SeasonDetail, you: boolean, placeholder: boolean, plays = true): { scope: AvatarScope; label: string }[] {
+  if (league.archivedAt) return [];
+  if (you || (league.myRole === "OWNER" && placeholder)) return [{ scope: "default", label: league.name }];
+  if (season.canManage && placeholder && plays) return [{ scope: "season", label: league.name }];
+  return [];
 }
 
 export default function TeamAvatarPicker({ memberId, name, current, scopes, onClose, onChanged }: {
@@ -35,7 +36,8 @@ export default function TeamAvatarPicker({ memberId, name, current, scopes, onCl
   return (
     <AvatarPicker name={name} current={current} scopes={scopes}
                   canRemove={!!part?.ownAvatar || !!league.members.find((m) => m.id === memberId)?.ownAvatar}
-                  initialScope={part?.ownAvatar || !scopes.some((s) => s.scope === "default") ? "season" : "default"}
+                  // A season avatar set before YGO-140 outranks the league's, so that's the one to change.
+                  initialScope={part?.ownAvatar ? "season" : scopes[0].scope}
                   onSave={save} onClose={onClose} />
   );
 }

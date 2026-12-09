@@ -72,7 +72,7 @@ export default function SchedulePage() {
   const playoffsFirst = !!po && (po.started || po.complete);
   const playoffsBlock = po && (
     <section id="playoffs" className="stage">
-      <h3 className="stage-head">{po.enabled ? "Playoffs" : "End of the season"}</h3>
+      <h3 className="stage-head">{po.enabled ? "Playoffs" : "End of the league"}</h3>
       <PlayoffsSection playoffs={po} base={seasonBase} onChanged={() => { playoffs.reload(); schedule.reload(); }} />
     </section>
   );
@@ -360,7 +360,7 @@ export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, br
         </button>{" "}
         <button className="ghost" onClick={onClose} disabled={busy}>Cancel</button>
       </p>
-      {action === "report" && <p className="muted">Your opponent confirms it (or it confirms itself after the season's delay).</p>}
+      {action === "report" && <p className="muted">Your opponent confirms it (or it confirms itself after the league's delay).</p>}
       {error && <p className="bad">{error}</p>}
     </div>
   );

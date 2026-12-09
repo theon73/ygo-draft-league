@@ -18,11 +18,11 @@ import SeasonSetup from "./SeasonSetup";
 // The seat draw isn't a step: it's its own moment on the Overview, once the players are in.
 
 export const SETUP_STEPS = [
-  { n: 1, title: "Calendar", what: "When the season starts." },
+  { n: 1, title: "Calendar", what: "When the league starts." },
   { n: 2, title: "Players", what: "Who plays, and who helps run it." },
   { n: 3, title: "Card pool", what: "Which cards are in this format." },
   { n: 4, title: "Draft", what: "How the cards get shared out." },
-  { n: 5, title: "Season", what: "Matches, trades and playoffs." },
+  { n: 5, title: "Play", what: "Matches, trades and playoffs." },
   { n: 6, title: "Review", what: "Check it over and finish." },
 ] as const;
 
@@ -121,7 +121,7 @@ function PlayersStep({ footer }: { footer: ReactNode }) {
         <div className="panel">
           <h5>Someone missing?</h5>
           <p className="muted small">
-            Add them as a placeholder to set up the season now, then send them a claim link from <Link to={`/leagues/${league.id}/members`}>Members</Link>.
+            Add them as a placeholder to set up the league now, then send them a claim link from the Players tab.
           </p>
           <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void addPlaceholder(); }}>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" maxLength={40} />
@@ -130,7 +130,7 @@ function PlayersStep({ footer }: { footer: ReactNode }) {
           {error && <p className="bad">{error}</p>}
         </div>
       )}
-      {season.participants.length < 2 && <p className="muted small">A season needs at least two players.</p>}
+      {season.participants.length < 2 && <p className="muted small">A league needs at least two players.</p>}
       {footer}
     </>
   );
@@ -245,7 +245,7 @@ function ReviewStep({ base, back, go }: { base: string; back: ReactNode; go: (n:
           {d.timer ? ` · ${Math.round(d.timer.seconds / 60) || d.timer.seconds + "s"}${d.timer.seconds >= 60 ? " min" : ""} per pick` : " · no timer"}
           {d.scheduledStart && ` · planned ${new Date(d.scheduledStart).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`}
         </p>)}
-        {card(5, "Season", <p>
+        {card(5, "Play", <p>
           {r.competition.format === "ROUND_ROBIN" ? `Round-robin${(r.competition.roundRobinCycles ?? 1) > 1 ? ` ×${r.competition.roundRobinCycles}` : ""}` : "Format not chosen"}
           {` · best of ${r.competition.bestOf}`}
           {` · ${r.transactions.tradesPerWeek ?? "unlimited"} trades, ${r.transactions.freeAgencyPerWeek ?? "unlimited"} claims a week`}

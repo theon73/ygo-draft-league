@@ -8,7 +8,7 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import PoolGrid from "./PoolGrid";
-import { countsLine, GROUPS, playable, RosterNav, useRosters } from "./RostersPage";
+import { countsLine, GroupToggle, GROUPS, playable, RosterNav, useCollapsedGroups, useRosters } from "./RostersPage";
 import { Loading } from "../../components/Feedback";
 
 // One player's roster with card art, grouped by deck. Under each card: how many copies they may
@@ -16,6 +16,7 @@ import { Loading } from "../../components/Feedback";
 export default function RosterPage() {
   const { memberId = "" } = useParams();
   const rosters = useRosters();
+  const groups = useCollapsedGroups();
 
   if (rosters.error) return <p className="bad">Couldn't load the rosters ({rosters.error})</p>;
   if (!rosters.data) return <Loading />;
@@ -26,7 +27,7 @@ export default function RosterPage() {
       {roster ? <RosterHeader roster={roster} onChanged={rosters.reload} /> : <h4>Roster</h4>}
       <RosterNav rosters={rosters.data} current={roster?.memberId} />
       {!roster ? (
-        <p>That player isn't in this season. <Link to="..">All rosters</Link></p>
+        <p>That player isn't playing in this league. <Link to="..">All rosters</Link></p>
       ) : (
         <>
           {roster.cards.length === 0 && <p className="muted">No cards yet.</p>}
@@ -36,8 +37,8 @@ export default function RosterPage() {
             const byCard = new Map(entries.map((e) => [e.card.cardId, e]));
             return (
               <section key={group}>
-                <h5>{label} <span className="muted">({entries.length})</span></h5>
-                <PoolGrid
+                <GroupToggle as="h5" label={label} count={`(${entries.length})`} open={!groups.isCollapsed(group)} onToggle={() => groups.toggle(group)} />
+                {!groups.isCollapsed(group) && <PoolGrid
                   cards={entries.map((e) => e.card)}
                   hideOwner
                   action={(c) => {
@@ -52,7 +53,7 @@ export default function RosterPage() {
                       </span>
                     );
                   }}
-                />
+                />}
               </section>
             );
           })}
@@ -93,12 +94,12 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
       )}
       {/* YGO-133: a deck built for this season, searching your roster and the free agents. */}
       {roster.you && (
-        <button className="sm" onClick={() => setNaming(true)} title="A deck built for this season: your roster and the free agents in the search, checked against the season's rules">
+        <button className="sm" onClick={() => setNaming(true)} title="A deck built for this league: your roster and the free agents in the search, checked against the league's rules">
           New deck from my roster
         </button>
       )}
       {naming && (
-        <NameDialog title="New deck from my roster" label="Deck name" saveLabel="Create" initial={`${roster.teamName ?? roster.displayName} - ${season.name}`}
+        <NameDialog title="New deck from my roster" label="Deck name" saveLabel="Create" initial={`${roster.teamName ?? roster.displayName} - ${league.name}`}
                     onClose={() => setNaming(false)}
                     onSave={async (name) => {
                       const d = await deckApi.create(name, null, { leagueId: league.id, seasonId: season.id });

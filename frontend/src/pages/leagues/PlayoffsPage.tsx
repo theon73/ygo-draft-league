@@ -4,6 +4,7 @@ import { Navigate } from "react-router-dom";
 import { apiPost, type BracketMatch, type Playoffs, type SchedulePlayer } from "../../api/client";
 import { GameLinks, Player, ResultForm, type Action } from "./SchedulePage";
 import { useSeason } from "./SeasonLayout";
+import { useLeague } from "./LeagueLayout";
 import { useConfirm, type ConfirmOptions } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 
@@ -22,7 +23,8 @@ export default function PlayoffsRedirect() {
 export const hasPlayoffsSection = (p: Playoffs) => p.enabled || p.complete || p.canComplete;
 
 export function PlayoffsSection({ playoffs: p, base, onChanged }: { playoffs: Playoffs; base: string; onChanged: () => void }) {
-  const { season, reload: reloadSeason } = useSeason();
+  const { league } = useLeague();
+  const { reload: reloadSeason } = useSeason();
   const [selected, setSelected] = useState<{ id: string; action: Action } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,15 +71,15 @@ export function PlayoffsSection({ playoffs: p, base, onChanged }: { playoffs: Pl
       {p.champion && (
         <p className="panel champion">
           🏆 <strong>{p.champion.you ? "You" : p.champion.name}</strong> {p.enabled ? "won the final" : "topped the standings"} and{" "}
-          {p.champion.you ? "are" : "is"} the {season.name} champion{p.champion.you ? "!" : "."}
+          {p.champion.you ? "are" : "is"} the {league.name} champion{p.champion.you ? "!" : "."}
         </p>
       )}
 
       {!p.enabled ? (
         <>
-          {!p.complete && <p className="muted">No playoffs this season: the regular-season standings decide the champion.</p>}
+          {!p.complete && <p className="muted">No playoffs in this league: the regular-season standings decide the champion.</p>}
           {!p.complete && p.canComplete && (
-            <p><button className="primary" disabled={busy} onClick={() => void act("complete", { title: "Complete the season?", message: "The top of the standings becomes champion, and results are locked.", confirmLabel: "Complete the season" })}>Complete the season</button></p>
+            <p><button className="primary" disabled={busy} onClick={() => void act("complete", { title: "Complete the league?", message: "The top of the standings becomes champion, and results are locked.", confirmLabel: "Complete the league" })}>Complete the league</button></p>
           )}
           {!p.complete && !p.canComplete && p.why && <p className="muted">{p.why}.</p>}
         </>

@@ -137,7 +137,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
     <>
       {rules.started && (
         <p className="muted">
-          The season has started: changes take effect from a week you choose (never earlier than week {rules.minEffectiveWeek}), and the
+          The league has started: changes take effect from a week you choose (never earlier than week {rules.minEffectiveWeek}), and the
           calendar is fixed.
         </p>
       )}
@@ -147,7 +147,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
       <div className="form-grid">
         <label><span className="label-text">Format <InfoTip>
           Round-robin: every pair of players meets the chosen number of times, one round per week. The rounds follow the player
-          list until the season starts. Swiss, weekly head-to-head and ladder formats come later.
+          list until the league starts. Swiss, weekly head-to-head and ladder formats come later.
         </InfoTip></span>
           <select value={format} onChange={(e) => setFormat(e.target.value)} disabled={!edit || rules.started}>
             <option value="">Not chosen</option>
@@ -184,7 +184,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
       <div className="form-grid">
         <label><span className="label-text">Start date <InfoTip>
           Week 1 begins at the first week start on or after this date. Weeks start {dayLabel(rules.calendar.weekStartsOn)} {rules.calendar.weekStartsAt}
-          {" "}({rules.calendar.timeZone.replaceAll("_", " ")}){rules.calendar.weekStartLocked ? ", locked in when the season began." : ", from the league settings; that's locked in when the season begins."}
+          {" "}({rules.calendar.timeZone.replaceAll("_", " ")}){rules.calendar.weekStartLocked ? ", locked in when the league began." : ", from the league settings; that's locked in when the season begins."}
         </InfoTip></span>
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={!edit || rules.started} />
         </label>
@@ -224,7 +224,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         </InfoTip></span>
           <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} disabled={!edit} />
         </label>
-        <label><span className="label-text">Ban list <InfoTip>A season keeps the exact revision you pick, even if the list is updated later.</InfoTip></span>
+        <label><span className="label-text">Ban list <InfoTip>The league keeps the exact revision you pick, even if the list is updated later.</InfoTip></span>
           <select value={banList} onChange={(e) => setBanList(e.target.value)} disabled={!edit}>
             <option value="">None</option>
             {pinnedIsOld && pinned && (
@@ -412,11 +412,11 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
   return (
     <>
       <div className="section-head">
-        <h4>This season's rules</h4>
+        <h4>The rules</h4>
         {r.version === null && <span className="muted small">Not set yet</span>}
         {onEdit && <button className="primary sm push-right" onClick={onEdit}>Edit rules</button>}
       </div>
-      {r.started && onEdit && <p className="muted small">The season has started: changes take effect from a week you choose, and the calendar and format are fixed.</p>}
+      {r.started && onEdit && <p className="muted small">The league has started: changes take effect from a week you choose, and the calendar and format are fixed.</p>}
       <div className="rule-cards">
         {card("Matches", [
           c.format === "ROUND_ROBIN" ? <>Round-robin: each pair of players meets <strong>{times(c.roundRobinCycles ?? 1)}</strong></> : "Format not chosen yet",

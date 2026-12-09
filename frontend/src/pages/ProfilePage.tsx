@@ -125,12 +125,12 @@ export default function ProfilePage() {
                 <li key={l.leagueId}>
                   <div className="profile-league-head">
                     <Link to={l.seasonId ? `/leagues/${l.leagueId}/seasons/${l.seasonId}/standings` : `/leagues/${l.leagueId}`}><strong>{l.league}</strong></Link>
-                    {l.season && <span className="muted small">{l.season}</span>}
+                    {l.season && l.season !== l.league && <span className="muted small">{l.season}</span>}
                     {l.nameThere !== h.username && <span className="muted small">as {l.nameThere}</span>}
                   </div>
-                  {!l.season ? <p className="muted small">No season played yet.</p>
+                  {!l.season ? <p className="muted small">Not set up yet.</p>
                     : l.form.length === 0 && l.record.wins + l.record.draws + l.record.losses === 0 ? (
-                      <p className="muted small">No results yet this season.</p>
+                      <p className="muted small">No results yet.</p>
                     ) : (
                     <div className="profile-league-body">
                       <span>{l.rank ? <strong>{ordinal(l.rank)}</strong> : <span className="muted">unranked</span>} <span className="muted small">of {l.players}</span></span>

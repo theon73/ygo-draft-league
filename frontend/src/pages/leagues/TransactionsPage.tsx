@@ -88,7 +88,7 @@ export default function TransactionsPage() {
         {season.status === "ACTIVE"
           ? <>Claim from the <Link to="../rosters/free-agents">Free agents</Link>, or propose trades in{" "}
               <button className="link inline" onClick={() => openChat()}>Messages</button>.</>
-          : season.status === "COMPLETE" ? "The season is over." : "Free agency opens when the draft is complete."}
+          : season.status === "COMPLETE" ? "The league is over." : "Free agency opens when the draft is complete."}
       </p>
       {feed.data.length > 0 && (
         <div className="tx-filters">

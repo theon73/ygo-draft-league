@@ -81,13 +81,13 @@ export default function MessagesPanel({ chat, onChange }: { chat: ChatState; onC
     <>
       {/* Before the season, that's expected and not a problem; later (deadline, playoffs, over) it's worth flagging. */}
       {!o.open && (preSeason
-        ? <p className="muted small">Trades open when the season starts, after the draft. Until then, conversations are for talking.</p>
+        ? <p className="muted small">Trades open when the league starts, after the draft. Until then, conversations are for talking.</p>
         : <p className="bad small">{o.closedReason}. Conversations stay open.</p>)}
 
       {o.approvals.length > 0 && <Approvals base={base} offers={o.approvals} onDone={refresh} />}
 
       {o.actors.length === 0 ? (
-        <p className="muted">You aren't playing this season, so you have no conversations of your own.</p>
+        <p className="muted">You aren't playing, so you have no conversations of your own.</p>
       ) : (
         <>
           <div className="chat-toolbar">
@@ -402,7 +402,7 @@ function OfferBuilder({ base, as, withId, withName, initial, mine, theirs, rules
     const off = !kinds.includes(k);
     const label = k === "TRADE" ? "Trades" : "Free-agent claims";
     return (
-      <div key={k} className={`stepper${off ? " off" : ""}`} title={off ? `${label} are unlimited this season, so they can't be traded` : undefined}>
+      <div key={k} className={`stepper${off ? " off" : ""}`} title={off ? `${label} are unlimited in this league, so they can't be traded` : undefined}>
         <span>{label}{off && <span className="muted"> · unlimited</span>}</span>
         <button type="button" aria-label={`One fewer: ${label}`} disabled={off || count(side, k) === 0}
                 onClick={() => setAllow((a) => ({ ...a, [`${side}.${k}`]: Math.max(0, count(side, k) - 1) }))}>−</button>

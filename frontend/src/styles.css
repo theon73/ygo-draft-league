@@ -682,7 +682,7 @@ dialog.confirm .dialog-body.with-media .dialog-actions { grid-column: 1 / -1; }
 .confirm-slot strong { color: var(--accent-strong); }
 
 /* Rosters (YGO-22): side-by-side columns that scroll sideways inside their box, never the page. */
-.roster-columns { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: flex-start;
+.roster-columns { display: flex; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; align-items: stretch; /* every box as tall as the tallest (YGO-140) */
   scroll-snap-type: x mandatory; scroll-padding-left: 0; overscroll-behavior-x: contain; }
 /* The rosters board (YGO-37): a sticky strip of player chips, then the columns, with a fade on the
    side that has more. */
@@ -708,6 +708,13 @@ button.roster-chip.you.in-view { background: var(--accent-wash); color: var(--ac
 .roster-column.mine { border-color: var(--accent-line); }
 .roster-column h5 { margin: 0; font-size: 0.98rem; }
 .roster-column h6 { margin: 0.7rem 0 0.15rem; }
+/* Collapsible roster sections (YGO-140): the heading is the toggle. */
+.group-toggle button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.1rem 0.2rem 0.1rem 0; margin-left: -0.05rem; background: none;
+  border: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; min-height: 0; cursor: pointer; }
+.group-toggle button:hover:not(:disabled) { background: none; color: var(--text); }
+.group-caret { width: 0.38rem; height: 0.38rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg);
+  margin: 0 0.1rem 0.2rem 0.1rem; transition: transform 0.12s; opacity: 0.7; }
+.group-toggle button[aria-expanded="false"] .group-caret { transform: rotate(-45deg); margin-bottom: 0; }
 .roster-team, .roster-counts { margin: 0.1rem 0 0; font-size: 0.8rem; }
 ul.roster-list { list-style: none; padding: 0; margin: 0; }
 ul.roster-list li { padding: 0.12rem 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1335,7 +1342,7 @@ ol.schedule-weeks .week-band.toggles:hover .week-toggle { color: var(--text); }
 ol.schedule-weeks .week-toggle { margin-left: auto; }
 
 /* Members (YGO-38): the people list, and the owner's invite panel beside it (below on a phone). */
-.members-head h3 { margin: 0; }
+.members-head h3, .members-head h4 { margin: 0; }
 .members-head .members-since { margin-left: auto; }
 .members-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; align-items: start; }
 ul.member-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border-soft); }
@@ -1351,7 +1358,7 @@ ul.member-list > li.you { background: var(--accent-wash); }
 .member-actions { display: flex; gap: 0.3rem; flex: none; }
 button.danger-text { color: var(--bad); }
 button.danger-text:hover:not(:disabled) { background: var(--bad-wash); color: var(--bad); }
-.invite-panel { margin: 0; position: sticky; top: 1rem; }
+.invite-panel { max-width: 44rem; margin: 1.25rem 0 0; }
 .invite-panel h4 { margin: 0 0 0.6rem; }
 .invite-panel h5 { margin: 0 0 0.4rem; font-size: 0.92rem; }
 .invite-block { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid var(--border-soft); }
@@ -1367,6 +1374,8 @@ ul.invite-list li { display: flex; align-items: center; justify-content: space-b
   .members-head .members-since { margin-left: 0; width: 100%; }
 }
 .members-jump { display: none; }
+.members-head a.members-jump { display: inline-flex; margin-left: auto; }
+.league-settings-link { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
 @media (max-width: 760px) { .members-jump { display: inline-flex; margin-left: auto; } }
 @media (max-width: 480px) {
   ul.member-list .player-avatar.md { width: 1.8rem; height: 1.8rem; }

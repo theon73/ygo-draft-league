@@ -1,14 +1,16 @@
 import PlayerAvatar from "../../components/PlayerAvatar";
 import InfoTip from "../../components/InfoTip";
 import { useState } from "react";
-import { apiPatch, apiPost, apiPut } from "../../api/client";
+import { apiDelete, apiPatch, apiPost, apiPut } from "../../api/client";
+import PlayerLink from "../../components/PlayerLink";
+import InvitePanel, { useInvites } from "./InvitePanel";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { useConfirm } from "../../components/Feedback";
 import TeamAvatarPicker, { avatarScopes } from "./TeamAvatar";
 
-// A member's roles in this season. Commissioner and player are independent, so a person can be
-// both; "none" means they're in the league and just follow the season.
+// A member's role. Commissioner and player are independent, so a person can be both; "none" means they're in the
+// league and just follow along. (Underneath, roles belong to the league's season.)
 type SeasonRole = "none" | "player" | "commissioner" | "both";
 
 const ROLE_LABEL: Record<SeasonRole, string> = {
@@ -27,37 +29,42 @@ interface Row {
   placeholder: boolean;
   owner: boolean;
   you: boolean;
+  userId: string | null;
   commissioner: boolean;
   seat: number | null; // null if not playing
   teamName: string | null;
 }
 
 /**
- * The Players tab. In the setup wizard (YGO-32, `wizard`) the seat order is left out: drawing it is
- * its own moment on the Overview, so the wizard is only about who's in and what they do.
+ * The Players tab: everyone in the league, with their role, seat and team name. Since YGO-140 it's also where the
+ * league's people are managed (the Members page merged into it): the owner invites people, adds placeholders, hands
+ * out claim links and removes members, and anyone changes their own avatar here. In the setup wizard (YGO-32,
+ * `wizard`) the seat order is left out: drawing it is its own moment on the Overview.
  */
 export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {}) {
   const { league } = useLeague();
-  const { season, reload } = useSeason();
+  const { season, reload, reloadLeague } = useSeason();
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Row | null>(null);
   const confirm = useConfirm();
   const base = `/leagues/${league.id}/seasons/${season.id}`;
   const manage = season.canManage;
+  const isOwner = league.myRole === "OWNER" && !league.archivedAt;   // a deleted league is read-only (YGO-103)
+  const { invites, claimFor, copyClaimLink } = useInvites(league.id, isOwner);
 
   const act = async (change: () => Promise<unknown>) => {
     setError(null);
     try {
       await change();
       reload();
+      reloadLeague();
     } catch (e) {
       setError((e as Error).message);
     }
   };
 
-  // One row per member: players in seat order, then commissioners who don't play, then (for
-  // commissioners, who can assign roles) everyone else in the league, by name. Everyone else sees
-  // only people with a role, plus always their own row, so nobody wonders where they went.
+  // One row per member: players in seat order, then commissioners who don't play, then everyone else in the league,
+  // by name.
   const players = season.participants;
   const commissionerIds = new Set(season.commissioners.map((c) => c.memberId));
   const ownerId = season.commissioners.find((c) => c.owner)?.memberId;
@@ -68,6 +75,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
       memberId, displayName, placeholder,
       owner: memberId === ownerId,
       you: memberInfo.get(memberId)?.you ?? false,
+      userId: memberInfo.get(memberId)?.userId ?? null,
       commissioner: commissionerIds.has(memberId),
       seat: p?.seat ?? null,
       teamName: p?.teamName ?? null,
@@ -77,14 +85,11 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
     ...players.map((p) => row(p.memberId, p.displayName, p.placeholder)),
     ...season.commissioners.filter((c) => !players.some((p) => p.memberId === c.memberId))
       .map((c) => row(c.memberId, c.displayName, false)),
-    ...(manage
-      ? season.candidates
-          .filter((c) => !players.some((p) => p.memberId === c.memberId) && !commissionerIds.has(c.memberId))
-          .map((c) => row(c.memberId, c.displayName, c.placeholder))
-      : []),
+    ...league.members
+      .filter((m) => !players.some((p) => p.memberId === m.id) && !commissionerIds.has(m.id))
+      .map((m) => row(m.id, m.displayName, m.placeholder)),
   ];
   const me = league.members.find((m) => m.you);
-  if (!manage && me && !rows.some((r) => r.memberId === me.id)) rows.push(row(me.id, me.displayName, me.placeholder));
   const avatarOf = (memberId: string) =>
     players.find((p) => p.memberId === memberId)?.avatar ?? league.members.find((m) => m.id === memberId)?.avatar;
   // After the draft (YGO-139): your team's name and avatar, if you haven't given it them yet (the overview links here).
@@ -93,6 +98,13 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
   const noAvatar = !!mine && !mine.ownAvatar && !meMember?.ownAvatar;
   const needsLook = !!mine && !wizard && (season.status === "DRAFTING" || season.status === "ACTIVE") && !league.archivedAt && (mine.teamName === null || noAvatar);
   const following = !!me && !season.youPlay && !commissionerIds.has(me.id) && me.id !== ownerId;
+
+  const seats = manage && season.editable && !wizard;
+  const actions = seats || isOwner;
+  const remove = async (r: Row) => {
+    if (!(await confirm({ title: `Remove ${r.displayName} from ${league.name}?`, confirmLabel: "Remove", danger: true }))) return;
+    void act(async () => { await apiDelete(`/leagues/${league.id}/members/${r.memberId}`); invites.reload(); });
+  };
 
   const setRole = (r: Row, role: SeasonRole) =>
     act(() => apiPut(`${base}/members/${r.memberId}`, {
@@ -130,7 +142,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
 
   return (
     <>
-      {!season.editable && <p className="muted">This season has started, so who plays and the seat order are fixed. Commissioners can still change.</p>}
+      {!season.editable && <p className="muted">The draft has started, so who plays and the seat order are fixed. Commissioners can still change.</p>}
       {error && <p className="bad">{error}</p>}
       {needsLook && mine && (
         <div className="callout">
@@ -145,24 +157,30 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
         </div>
       )}
 
-      <h4>Members <InfoTip>
-        {manage
-          ? "Give each league member their role this season. Commissioners run the season (you don't have to play to be one); the league owner always is one. Anyone left at — still follows the season."
-          : "Who's running and playing this season. Everyone else in the league can follow along."}
-      </InfoTip></h4>
+      <div className="section-head members-head">
+        <h4>People</h4>
+        <span className="pill">{players.length} {players.length === 1 ? "player" : "players"}</span>
+        {league.members.length > players.length && <span className="pill">{league.members.length} in the league</span>}
+        <InfoTip>
+          {manage
+            ? "Give each member their role. Commissioners run the league (you don't have to play to be one); the league owner always is one. Anyone left at — still follows along."
+            : "Who's running and playing the league. Everyone else in it can follow along."}
+        </InfoTip>
+        {isOwner && <a className="button sm primary members-jump" href="#invite">Invite</a>}
+      </div>
       {following && (
         <p className="muted">
-          You're not playing this season; you can follow along. Ask {season.commissioners.length === 1 ? "the commissioner" : "a commissioner"} if
-          you should be in it.
+          You're not playing; you can follow along. Ask {season.commissioners.length === 1 ? "the commissioner" : "a commissioner"} if
+          you should be.
         </p>
       )}
       {rows.length === 0 ? (
-        <p className="muted">No one has a role in this season yet.</p>
+        <p className="muted">No one is in the league yet.</p>
       ) : (
         <div className="table-scroll">
         <table>
           <thead>
-            <tr>{!wizard && <th>Seat</th>}<th>Member</th><th>Role</th><th>Team name</th>{manage && season.editable && !wizard && <th />}</tr>
+            <tr>{!wizard && <th>Seat</th>}<th>Member</th><th>Role</th><th>Team name</th>{actions && <th />}</tr>
           </thead>
           <tbody>
             {rows.map((r) => {
@@ -172,23 +190,23 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                 <tr key={r.memberId} className={current === "none" ? "dim" : undefined}>
                   {!wizard && <td>{r.seat ?? ""}</td>}
                   <td className="player-cell">
-                    {/* Click your avatar (a commissioner: a placeholder's) to change it, for this season or every one (YGO-139). */}
-                    {r.seat !== null && avatarScopes(league, season, r.you, r.placeholder).length > 0 ? (
+                    {/* Click your avatar (the owner or a commissioner: a placeholder's) to change it (YGO-139). */}
+                    {avatarScopes(league, season, r.you, r.placeholder, r.seat !== null).length > 0 ? (
                       <button type="button" className="avatar-button" onClick={() => setPicking(r)}
                               title="Change avatar" aria-label={`Change ${r.you ? "your" : `${r.displayName}'s`} avatar`}>
                         <PlayerAvatar name={r.displayName} size="sm" passcode={avatarOf(r.memberId)} />
                         <span className="avatar-edit" aria-hidden="true">✎</span>
                       </button>
                     ) : <PlayerAvatar name={r.displayName} size="sm" passcode={avatarOf(r.memberId)} />}
-                    {r.displayName}
+                    <PlayerLink userId={r.userId} name={r.displayName} />
                     {r.you && <span className="badge">you</span>}
                     {r.owner && <span className="muted"> · league owner</span>}
-                    {r.placeholder && <span className="muted"> · no account yet</span>}
+                    {r.placeholder && <span className="muted"> · no account yet{claimFor(r.memberId) ? " · claim link out" : ""}</span>}
                   </td>
                   <td>
                     {manage ? (
                       <select value={current} onChange={(e) => void setRole(r, e.target.value as SeasonRole)}
-                              aria-label={`Role of ${r.displayName} this season`}>
+                              aria-label={`Role of ${r.displayName}`}>
                         {optionsFor(r).map((o) => <option key={o} value={o}>{ROLE_LABEL[o]}</option>)}
                       </select>
                     ) : (
@@ -201,13 +219,22 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                                 onSave={(teamName) => act(() => apiPatch(`${base}/participants/${r.memberId}`, { teamName }))} />
                     )}
                   </td>
-                  {manage && season.editable && !wizard && (
+                  {actions && (
                     <td className="actions">
-                      {r.seat !== null && (
+                      {seats && r.seat !== null && (
                         <>
                           <button onClick={() => move(seatIndex, -1)} disabled={seatIndex === 0} aria-label={`Move ${r.displayName} up`}>↑</button>
                           <button onClick={() => move(seatIndex, 1)} disabled={seatIndex === players.length - 1} aria-label={`Move ${r.displayName} down`}>↓</button>
                         </>
+                      )}
+                      {isOwner && r.placeholder && (
+                        <button className="sm" onClick={() => void act(() => copyClaimLink(r.memberId, r.displayName))}
+                                title="A link that hands this seat to whoever opens it">
+                          {claimFor(r.memberId) ? "Copy claim link" : "Claim link"}
+                        </button>
+                      )}
+                      {isOwner && !r.owner && (
+                        <button className="ghost sm danger-text" onClick={() => void remove(r)}>Remove</button>
                       )}
                     </td>
                   )}
@@ -231,9 +258,12 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
         </p>
       )}
       {!wizard && <p className="muted">The calendar, format and ban list are on the Rules tab; the card pool is on the Pool tab.</p>}
+      {/* Below the table rather than beside it: the table needs the width (YGO-140). */}
+      {isOwner && <InvitePanel leagueId={league.id} leagueName={league.name} invites={invites} onMembersChanged={reloadLeague} />}
       {picking && (
         <TeamAvatarPicker memberId={picking.memberId} name={picking.displayName} current={avatarOf(picking.memberId)}
-                          scopes={avatarScopes(league, season, picking.you, picking.placeholder)} onClose={() => setPicking(null)} />
+                          scopes={avatarScopes(league, season, picking.you, picking.placeholder, picking.seat !== null)}
+                          onClose={() => setPicking(null)} />
       )}
     </>
   );

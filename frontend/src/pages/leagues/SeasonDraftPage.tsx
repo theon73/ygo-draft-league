@@ -630,7 +630,7 @@ export function DraftSummary({ draft: d }: { draft: DraftState }) {
       <StatTile label="Pool" value={(d.status === "NOT_STARTED" ? d.draftableCards : d.availableCards).toLocaleString()}
                 sub={d.status === "NOT_STARTED" ? "draftable cards" : `left of ${d.draftableCards.toLocaleString()} draftable`}
                 tip={d.forbiddenDraftable
-                  ? "Forbidden cards can be drafted this season."
+                  ? "Forbidden cards can be drafted in this league."
                   : "Forbidden and soft-banned cards are left out: with one owner per card, they'd be wasted picks."} />
       {d.status === "NOT_STARTED" ? (
         <StatTile label="Planned start" value={d.scheduledStart ? fmt(d.scheduledStart) : "Not set"}

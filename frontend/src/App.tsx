@@ -9,9 +9,7 @@ import CardView from "./pages/explore/CardView";
 import BanListView from "./pages/explore/BanListView";
 import MyLeagues from "./pages/leagues/MyLeagues";
 import LeagueLayout from "./pages/leagues/LeagueLayout";
-import LeagueHome from "./pages/leagues/LeagueHome";
-import MembersPage from "./pages/leagues/MembersPage";
-import SeasonsPage from "./pages/leagues/SeasonsPage";
+import LeagueHome, { LeagueRedirect } from "./pages/leagues/LeagueHome";
 import LeagueSettings from "./pages/leagues/LeagueSettings";
 import SeasonLayout, { SeasonIndex } from "./pages/leagues/SeasonLayout";
 import SeasonSetup from "./pages/leagues/SeasonSetup";
@@ -20,7 +18,6 @@ import SeasonPoolPage from "./pages/leagues/SeasonPoolPage";
 import SeasonDraftPage from "./pages/leagues/SeasonDraftPage";
 import OverviewPage from "./pages/leagues/OverviewPage";
 import SetupWizard from "./pages/leagues/SetupWizard";
-import NewSeasonPage from "./pages/leagues/NewSeasonPage";
 import NewLeagueWizard from "./pages/leagues/NewLeagueWizard";
 import RostersPage from "./pages/leagues/RostersPage";
 import RosterPage from "./pages/leagues/RosterPage";
@@ -93,9 +90,10 @@ export default function App() {
           {/* League pages share LeagueLayout (loads the league, shows the tabs); children render inside it. */}
           <Route path="/leagues/:leagueId" element={<LeagueLayout />}>
             <Route index element={<LeagueHome />} />
-            <Route path="members" element={<MembersPage />} />
-            <Route path="seasons" element={<SeasonsPage />} />
-            <Route path="seasons/new" element={<NewSeasonPage />} />
+            {/* Seasons are out of sight since YGO-140 and Members is part of the Players tab: old links land in the league. */}
+            <Route path="members" element={<LeagueRedirect tab="players" />} />
+            <Route path="seasons" element={<LeagueRedirect />} />
+            <Route path="seasons/new" element={<LeagueRedirect />} />
             <Route path="settings" element={<LeagueSettings />} />
             {/* A season's own pages. The index opens the tab that fits the season's state (see SeasonIndex). */}
             <Route path="seasons/:seasonId" element={<SeasonLayout />}>
