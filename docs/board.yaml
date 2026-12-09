@@ -1,0 +1,68 @@
+# The local sprint board (YGO-142), shown at /dev/board when the backend runs with -Pdev.
+#
+# Git fills in what it knows, so don't track it here: a ticket with a commit on main is Done, and a pushed
+# ygo-<n>-... branch that isn't merged is Awaiting merge (titles from the ticket's first commit). The checked-out
+# ticket branch shows as In progress. This file holds the rest:
+#   id:      YGO-<n> for a ticket, or a short key for an idea without a number yet
+#   title:   one line
+#   status:  idea | next | doing | review | done   (git overrides review and done)
+#   notes:   optional, a few lines
+#   links:   optional, files or docs sections
+# Items listed for a ticket git already knows add their notes and links to its card.
+
+items:
+  - id: YGO-142
+    title: Local sprint board
+    status: doing
+    notes: This page. Read-only; edit this file, or ask Claude to.
+    links: [docs/board.yaml]
+
+  - id: YGO-143
+    title: Bot rule-coverage report
+    status: next
+    notes: |
+      Every pool card whose effects fall through to the bot's fallback ("use it when offered"), with what the
+      fallback will do and what its tags say. Written to a review file beside pools/tags-review.md; we decide each
+      one: a rule, a retag, or fine as is.
+    links: [backend/duel-service/pools/tags-review.md, docs/bot-card-rules.md]
+
+  - id: YGO-144
+    title: Cleanup and UX consistency
+    status: next
+    notes: >
+      Follows YGO-140 (league is the season). Delete the multi-season backend that no UI reaches any more: copying a
+      season's setup, reverse-standings seat order, "next season". Reword "season" to "league" in backend errors and
+      Discord messages. Replace the ~60 native selects (29 files) with components/Select.tsx. Write down UX
+      guidelines (layout, wording, controls) for later tickets to follow. Old leagues and seasons must keep working.
+
+  - id: header-avatar-menu
+    title: Fold Sign out (and account links) into an avatar menu
+    status: idea
+    notes: >
+      The header has about 20px spare locally (admin badge + dev switcher) and about 140px on the live site. Do it with
+      the next top-level page (other game modes), or in the cleanup and UX-consistency ticket.
+
+  - id: coverage-ranking
+    title: Rank fallback cards by how often bot duels use them
+    status: idea
+    notes: Part 2 of the coverage report, if its list is too long to review in order.
+
+  - id: card-power-sim
+    title: Card-power sim for Gauntlet rating calibration
+    status: idea
+    notes: |
+      Bot-vs-bot duels measuring each card's win rate when drawn, to suggest tier changes. Also: balancing draft
+      packages, bot regression checks. Deprioritized; after the coverage report, since bot misplays skew it.
+
+  - id: equip-traps-as-tricks
+    title: Equip Traps as battle tricks on the opponent's turn
+    status: idea
+    notes: Metalmorph and friends are only played in the bot's own turn since YGO-141.
+
+  - id: multiplayer-duels
+    title: Human-vs-human duels (spike)
+    status: idea
+    notes: |
+      Gauntlet matches played in the app with results recorded automatically, a mutual void, rock-paper-scissors
+      for who goes first; a deck editor for new modes. After the bot sim is polished.
+    links: [docs/duel-sim-plan.md]

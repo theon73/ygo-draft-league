@@ -2969,3 +2969,28 @@ ul.combo-draw-list select { min-width: 0; margin-left: 0.2rem; }
 .layout-toggle.format-kind { display: flex; margin-bottom: 0.25rem; }
 .layout-toggle.format-kind button { flex: 1; }
 .newer-season { margin: 0 0 0.75rem; padding: 0.3rem 0.6rem; border-radius: 6px; background: var(--accent-wash); border: 1px solid var(--accent-line); }
+
+/* The local sprint board (YGO-142): five columns wider than the page's usual width (centred on it); stacked on phones. */
+.dev-board { width: min(96vw, 1500px); position: relative; left: 50%; transform: translateX(-50%); }
+.dev-board-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+.dev-board-head h1 { margin: 0; }
+.dev-board-warning { color: var(--warn); }
+.dev-board-columns { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem;
+  align-items: start; }
+@media (max-width: 760px) {
+  .dev-board { width: auto; left: 0; transform: none; }
+  .dev-board-columns { grid-template-columns: 1fr; }
+}
+.dev-board-column { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.6rem; }
+.dev-board-column h2 { font-size: 0.95rem; margin: 0 0 0.2rem; }
+.dev-board-column > p.small { margin: 0 0 0.5rem; }
+.dev-board-column.doing { border-color: var(--accent); }
+.dev-board-card { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 6px; padding: 0.5rem 0.6rem;
+  margin-bottom: 0.45rem; }
+.dev-board-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.dev-board-id { font-size: 0.8rem; color: var(--accent); }
+.dev-board-id.idea { color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; }
+.dev-board-title { margin: 0.2rem 0 0; font-size: 0.9rem; }
+.dev-board-notes { margin: 0.3rem 0 0; color: var(--text-2); }
+.dev-board-links { margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.dev-board-column.done .dev-board-card { opacity: 0.85; }

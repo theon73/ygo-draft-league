@@ -2,6 +2,7 @@ import BundleWorkshopPage from "./pages/gauntlet/BundleWorkshopPage";
 import CardReviewPage from "./pages/gauntlet/CardReviewPage";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
+import DevBoardPage from "./pages/DevBoardPage";
 import Placeholder from "./pages/Placeholder";
 import AccountMenu from "./auth/AccountMenu";
 import Explore from "./pages/explore/Explore";
@@ -148,6 +149,7 @@ export default function App() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/players/:userId" element={<ProfilePage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/dev/board" element={<DevBoardPage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
         )}
