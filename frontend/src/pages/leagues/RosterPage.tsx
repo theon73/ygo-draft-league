@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { apiPut, type Roster } from "../../api/client";
+import type { Roster } from "../../api/client";
 import { deckApi } from "../../api/decks";
 import { NameDialog } from "../decks/DeckDialogs";
-import AvatarPicker, { type AvatarChoice, type AvatarScope } from "../../components/AvatarPicker";
+import TeamAvatarPicker, { avatarScopes } from "./TeamAvatar";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
@@ -66,29 +66,14 @@ export default function RosterPage() {
 // (for this season or as their default), a commissioner for a placeholder this season, or the
 // league owner for a placeholder's default (YGO-30).
 function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => void }) {
-  const { league, reload: reloadLeague } = useLeague();
-  const { season, reload: reloadSeason } = useSeason();
+  const { league } = useLeague();
+  const { season, openChat } = useSeason();
   const [picking, setPicking] = useState(false);
   const [naming, setNaming] = useState(false);
   const navigate = useNavigate();
-  const part = season.participants.find((p) => p.memberId === roster.memberId);
   // Roughly when trading is open (the Messages page knows about the deadline and says so).
   const tradingOpen = season.status === "ACTIVE" && !season.playoffsStarted;
-  const scopes: { scope: AvatarScope; label: string }[] = [];
-  if (roster.you || (league.myRole === "OWNER" && roster.placeholder)) {
-    scopes.push({ scope: "default", label: `Every ${league.name} season` });
-  }
-  if (roster.you || (season.canManage && roster.placeholder)) scopes.push({ scope: "season", label: `${season.name} only` });
-
-  const save = async (choice: AvatarChoice | null, scope: AvatarScope) => {
-    const path = scope === "season"
-      ? `/leagues/${league.id}/seasons/${season.id}/participants/${roster.memberId}/avatar`
-      : `/leagues/${league.id}/members/${roster.memberId}/avatar`;
-    await apiPut(path, choice ?? { cardId: null });
-    onChanged();
-    reloadSeason();
-    reloadLeague();
-  };
+  const scopes = avatarScopes(league, season, roster.you, roster.placeholder);
 
   return (
     <div className="roster-header">
@@ -102,9 +87,9 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
       </div>
       {/* Trades are made in Messages (YGO-35); this is the way in from the cards you want. */}
       {season.youPlay && !roster.you && (
-        <Link className="button sm" to={`/leagues/${league.id}/seasons/${season.id}/messages?with=${roster.memberId}${tradingOpen ? "&propose=1" : ""}`}>
+        <button className="sm" onClick={() => openChat({ with: roster.memberId, as: "", propose: tradingOpen })}>
           {tradingOpen ? "Propose a trade" : `Message ${roster.displayName}`}
-        </Link>
+        </button>
       )}
       {/* YGO-133: a deck built for this season, searching your roster and the free agents. */}
       {roster.you && (
@@ -122,10 +107,8 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
       )}
       {scopes.length > 0 && <button className="sm" onClick={() => setPicking(true)}>{roster.avatar ? "Change avatar" : "Choose an avatar"}</button>}
       {picking && (
-        <AvatarPicker name={roster.displayName} current={roster.avatar} scopes={scopes}
-                      canRemove={!!part?.ownAvatar || !!league.members.find((m) => m.id === roster.memberId)?.ownAvatar}
-                      initialScope={part?.ownAvatar || !scopes.some((s) => s.scope === "default") ? "season" : "default"}
-                      onSave={save} onClose={() => setPicking(false)} />
+        <TeamAvatarPicker memberId={roster.memberId} name={roster.displayName} current={roster.avatar} scopes={scopes}
+                          onClose={() => setPicking(false)} onChanged={onChanged} />
       )}
     </div>
   );

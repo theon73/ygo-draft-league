@@ -9,6 +9,7 @@ import com.ygoleague.league.LeagueMember;
 import com.ygoleague.league.LeagueMemberRepository;
 import com.ygoleague.season.Season;
 import com.ygoleague.season.SeasonAccess;
+import com.ygoleague.season.SeasonPlayerRepository;
 import com.ygoleague.season.SeasonRepository;
 import com.ygoleague.season.SeasonStatus;
 import com.ygoleague.season.schedule.PlayoffService;
@@ -42,7 +43,7 @@ public class NeedsYouService {
      * One thing waiting on the viewer.
      *
      * @param kind    PICK, REPORT, CONFIRM, TRADE_OFFER, MESSAGE, DISPUTE, TRADE_APPROVAL, START_DRAFT, FINISH_SETUP,
-     *                START_PLAYOFFS or COMPLETE_SEASON
+     *                START_PLAYOFFS, COMPLETE_SEASON or TEAM_SETUP
      * @param title   what to do, e.g. "Confirm Carol's report"
      * @param detail  the specifics, e.g. "Bob 1–2 Carol · week 2"
      * @param tab     the season tab where it's done ("draft", "schedule", "trades", …)
@@ -70,11 +71,13 @@ public class NeedsYouService {
     private final TradeService trades;
     private final PublicIds publicIds;
     private final com.ygoleague.season.rules.SeasonRulesService rules;
+    private final SeasonPlayerRepository players;
 
     public NeedsYouService(SeasonAccess access, SeasonRepository seasons, LeagueMemberRepository members, DraftService draft,
                            ScheduleService schedule, PlayoffService playoffs, TradeService trades, PublicIds publicIds,
-                           com.ygoleague.season.rules.SeasonRulesService rules) {
+                           com.ygoleague.season.rules.SeasonRulesService rules, SeasonPlayerRepository players) {
         this.rules = rules;
+        this.players = players;
         this.access = access;
         this.seasons = seasons;
         this.members = members;
@@ -148,6 +151,7 @@ public class NeedsYouService {
                         "draft", onClock ? d.deadline() : null, null, false);
             }
             case ACTIVE -> {
+                teamSetup(add, s, ref);
                 java.time.Duration confirmIn = java.time.Duration.ofHours(rules.latest(s).results().confirmHours());
                 ScheduleService.ScheduleView sv = schedule.view(leagueId, seasonId, caller);
                 for (ScheduleService.WeekView w : sv.weeks()) {
@@ -192,6 +196,26 @@ public class NeedsYouService {
             add.add("TRADE_APPROVAL", "Approve a trade", o.from() + " ↔ " + o.to(), "messages", null, null, true);
         }
         return out;
+    }
+
+    /**
+     * After the draft (YGO-139): a player whose team has no name, or no avatar of its own in this league (this season's or
+     * the league's; a profile avatar alone doesn't count), is asked to set them up, until the end of week 1. Both are
+     * optional, so it goes away after that whatever they did.
+     */
+    private void teamSetup(Adder add, Season s, SeasonAccess.SeasonRef ref) {
+        if (rules.currentWeek(s) > 1) return;
+        players.findBySeasonIdOrderBySeat(s.getId()).stream()
+                .filter(p -> p.getMember().getId().equals(ref.me().getId()))
+                .findFirst()
+                .ifPresent(p -> {
+                    boolean name = p.getTeamName() == null;
+                    boolean avatar = p.getAvatarPasscode() == null && p.getMember().getAvatarPasscode() == null;
+                    if (!name && !avatar) return;
+                    String title = name && avatar ? "Name your team and pick its avatar" : name ? "Name your team" : "Pick your team's avatar";
+                    add.add("TEAM_SETUP", title, "The draft is done: give your team its look for " + s.getName() + ".",
+                            "players", null, null, false);
+                });
     }
 
     /** The trades view is the caller's own (not a placeholder's a commissioner can act for). */

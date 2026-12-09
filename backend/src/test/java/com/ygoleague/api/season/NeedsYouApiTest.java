@@ -167,6 +167,32 @@ class NeedsYouApiTest {
         mvc.perform(get(s("")).with(as(kaiba))).andExpect(jsonPath("$.weekCount").value(3)).andExpect(jsonPath("$.currentWeek").value(4));
     }
 
+    @Test
+    void afterTheDraftPlayersAreAskedToNameTheirTeamAndPickAnAvatar() throws Exception {
+        ready("", "2030-01-07");   // drafted, the season starts later: before week 1
+        mvc.perform(get(s("/needs-you")).with(as(kaiba)))
+                .andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')].title").value("Name your team and pick its avatar"))
+                .andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')].tab").value("players"))
+                .andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')].commissioner").value(false));
+        mvc.perform(get(s("/needs-you")).with(as(yugi))).andExpect(listAt("$[*].kind", List.of()));   // doesn't play
+        mvc.perform(get("/api/me/needs-you").with(as(joey))).andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')].league").value("Battle City"));
+
+        send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(s("/participants/" + memberId("Kaiba"))), kaiba,
+                "{\"teamName\":\"Blue-Eyes\"}").andExpect(status().isOk());
+        mvc.perform(get(s("/needs-you")).with(as(kaiba))).andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')].title").value("Pick your team's avatar"));
+        // A profile avatar alone doesn't count; one of this league's (or this season's) does.
+        jdbc.update("update app_user set avatar_card_id = (select min(id) from card), avatar_passcode = 89631139 where id = ?", kaiba.getId());
+        mvc.perform(get(s("/needs-you")).with(as(kaiba))).andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')]").isNotEmpty());
+        jdbc.update("update season_player set avatar_card_id = (select min(id) from card), avatar_passcode = 89631139 where league_member_id = (select id from league_member where display_name = 'Kaiba')");
+        mvc.perform(get(s("/needs-you")).with(as(kaiba))).andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')]").isEmpty());
+    }
+
+    @Test
+    void teamSetupStopsAfterWeekOne() throws Exception {
+        ready("", java.time.LocalDate.now(java.time.ZoneId.of("America/Chicago")).minusWeeks(2).toString());   // week 3 now
+        mvc.perform(get(s("/needs-you")).with(as(kaiba))).andExpect(jsonPath("$[?(@.kind == 'TEAM_SETUP')]").isEmpty());
+    }
+
     // ---- helpers ----
 
     private String memberId(String name) throws Exception {

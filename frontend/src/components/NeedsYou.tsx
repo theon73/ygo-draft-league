@@ -13,6 +13,7 @@ const ACTION: Record<NeedsYouItem["kind"], string> = {
   TRADE_APPROVAL: "Review", START_DRAFT: "Go to the draft", FINISH_SETUP: "Continue setup", START_PLAYOFFS: "Start them",
   COMPLETE_SEASON: "Complete it", GAUNTLET_CONFIRM: "Review", GAUNTLET_SETTLE: "Settle",
   GAUNTLET_DISPUTED: "Report again", FRIEND_REQUEST: "Review", GAUNTLET_INVITE: "Join", LEAGUE_INVITE: "Join",
+  TEAM_SETUP: "Set it up",
 };
 
 /** Where an item's main button goes. */

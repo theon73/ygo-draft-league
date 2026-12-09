@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import type { DraftChanged, SeasonDetail, SeasonStatus } from "../../api/client";
 import { Loading } from "../../components/Feedback";
@@ -7,6 +7,7 @@ import { useLeague } from "./LeagueLayout";
 import { seasonStatusLabel } from "./seasonStatus";
 import CountBadge from "../../components/CountBadge";
 import { openEventStream } from "../../hooks/eventStream";
+import MessagesPanel from "./MessagesPage";
 
 // Everything under /leagues/:leagueId/seasons/:seasonId. Same pattern as LeagueLayout: load the
 // season once, show its tabs, and give it (and reload) to every page below via useSeason().
@@ -23,7 +24,13 @@ interface SeasonContext {
   draftVersion: number; // goes up on every live draft event (including on (re)connecting)
   draftLive: DraftChanged | null; // the latest event, null until connected
   messagesVersion: number; // goes up when one of your conversations changes (YGO-35)
+  /** Opens the messages drawer (YGO-139), on a conversation if given ("with" a member id). */
+  openChat: (target?: Partial<ChatState>) => void;
 }
+
+/** What the messages drawer shows: the conversation "with" a member ("" = the list), acting "as" a seat, offer builder open. */
+export interface ChatState { with: string; as: string; propose: boolean }
+const NO_CHAT: ChatState = { with: "", as: "", propose: false };
 
 const SeasonCtx = createContext<SeasonContext | null>(null);
 
@@ -34,7 +41,7 @@ export function useSeason(): SeasonContext {
 }
 
 const TAB_LABEL = {
-  overview: "Overview", players: "Players", rules: "Rules", pool: "Pool", draft: "Draft", rosters: "Rosters", messages: "Messages",
+  overview: "Overview", players: "Players", rules: "Rules", pool: "Pool", draft: "Draft", rosters: "Rosters",
   schedule: "Schedule", standings: "Standings", transactions: "Transactions",
 } as const;
 type Tab = keyof typeof TAB_LABEL;
@@ -43,14 +50,14 @@ type Tab = keyof typeof TAB_LABEL;
 // the draft; a running season about matches. The other pages still open by URL (and then show
 // their tab), they're just not offered where they'd be empty.
 // Every state opens on the Overview (YGO-31), which summarizes it and says what needs you.
+// Messages aren't a tab since YGO-139: they're the chat bubble in the corner, on every tab.
 const TABS: Record<SeasonStatus, Tab[]> = {
-  // Messages work in every state (YGO-35); trade offers wait until the season is active.
-  SETUP: ["overview", "players", "rules", "pool", "draft", "messages"],
-  DRAFTING: ["overview", "draft", "rosters", "messages", "pool", "players", "rules"],
+  SETUP: ["overview", "players", "rules", "pool", "draft"],
+  DRAFTING: ["overview", "draft", "rosters", "pool", "players", "rules"],
   // Most used first; draft, players and rules are mostly history or for commissioners. The playoffs
   // are a section of the Schedule tab.
-  ACTIVE: ["overview", "schedule", "rosters", "pool", "standings", "messages", "transactions", "draft", "players", "rules"],
-  COMPLETE: ["overview", "schedule", "rosters", "pool", "standings", "messages", "transactions", "draft", "players", "rules"],
+  ACTIVE: ["overview", "schedule", "rosters", "pool", "standings", "transactions", "draft", "players", "rules"],
+  COMPLETE: ["overview", "schedule", "rosters", "pool", "standings", "transactions", "draft", "players", "rules"],
 };
 
 /** "Week 4 of 9" for a running season: before week 1, the weeks, then after the regular season. */
@@ -88,6 +95,29 @@ export default function SeasonLayout() {
     && season.data?.participants.find((p) => p.you)?.seat === draftLive.onTheClockSeat;
   useTitlePrefix(myTurn ? "Your pick · " : "");
   const messagesVersion = useLiveMessages(league.id, season.data, season.reload, reloadLeague);
+  // The messages drawer (YGO-139): null while closed. It remembers the last conversation for reopening, and starts over
+  // in another season.
+  const [chat, setChat] = useState<ChatState | null>(null);
+  const lastChat = useRef<ChatState>(NO_CHAT);
+  const openChat = useCallback((target?: Partial<ChatState>) => {
+    const next = { ...lastChat.current, propose: false, ...target };
+    lastChat.current = { ...next, propose: false };
+    setChat(next);
+  }, []);
+  const updateChat = (patch: Partial<ChatState>) => setChat((c) => {
+    if (!c) return c;
+    const next = { ...c, ...patch };
+    lastChat.current = { ...next, propose: false };
+    return next;
+  });
+  // Closed when you switch to another season (not on the first load: …/messages links open it then).
+  const loadedSeasonId = season.data?.id;
+  const chatSeason = useRef(loadedSeasonId);
+  useEffect(() => {
+    if (!loadedSeasonId) return;
+    if (chatSeason.current && chatSeason.current !== loadedSeasonId) { setChat(null); lastChat.current = NO_CHAT; }
+    chatSeason.current = loadedSeasonId;
+  }, [loadedSeasonId]);
 
   if (season.status === 404) {
     return <p className="bad">Season not found. <Link to="../seasons">All seasons</Link></p>;
@@ -108,14 +138,6 @@ export default function SeasonLayout() {
         <span className={`pill status-${s.status}`}>{seasonStatusLabel[s.status]}</span>
         {weekLabel(s) && <span className="pill">{weekLabel(s)}</span>}
         <span className="pill role">{roleLabel(s)}</span>
-        {/* Your messages, with what's unread (YGO-34): always in view, even when the tab row scrolls on a phone. */}
-        {s.youPlay && (
-          <Link to="messages" className={`chat-link${s.unreadMessages ? " unread" : ""}`} title="Messages"
-                aria-label={s.unreadMessages ? `Messages, ${s.unreadMessages} unread` : "Messages"}>
-            <ChatIcon />
-            <CountBadge count={s.unreadMessages} />
-          </Link>
-        )}
         {league.seasons.length > 1 && (
           <label className="season-switch">
             Season
@@ -135,7 +157,7 @@ export default function SeasonLayout() {
       {/* The setup wizard keeps its own steps in view instead of the tabs (YGO-32). */}
       {here !== ("setup" as string) && <nav className="tabs" aria-label="Season">
         {shown.map((t) => (
-          <NavLink key={t} to={t}>{TAB_LABEL[t]}{t === "messages" && <CountBadge count={s.unreadMessages} />}</NavLink>
+          <NavLink key={t} to={t}>{TAB_LABEL[t]}</NavLink>
         ))}
       </nav>}
       {myTurn && !onDraftTab && (
@@ -144,10 +166,43 @@ export default function SeasonLayout() {
           <Link className="button primary sm" to="draft">Go to the draft</Link>
         </div>
       )}
-      <SeasonCtx.Provider value={{ season: s, reload: season.reload, reloadLeague, draftVersion, draftLive, messagesVersion }}>
+      <SeasonCtx.Provider value={{ season: s, reload: season.reload, reloadLeague, draftVersion, draftLive, messagesVersion, openChat }}>
         <Outlet />
+        {/* Messages (YGO-139): a bubble in the corner of every season page for whoever has conversations or approves trades. */}
+        {(s.youPlay || s.canManage) && !chat && (
+          <button className={`chat-bubble${s.unreadMessages ? " unread" : ""}`} onClick={() => openChat()}
+                  aria-label={s.unreadMessages ? `Messages, ${s.unreadMessages} unread` : "Messages"} title="Messages">
+            <ChatIcon />
+            <span className="chat-bubble-label">Messages</span>
+            <CountBadge count={s.unreadMessages} />
+          </button>
+        )}
+        {chat && <ChatDrawer chat={chat} onChange={updateChat} onClose={() => setChat(null)} />}
       </SeasonCtx.Provider>
     </>
+  );
+}
+
+/** The messages drawer: on the right over the page (the whole screen on a phone); Escape or × closes it. */
+function ChatDrawer({ chat, onChange, onClose }: { chat: ChatState; onChange: (patch: Partial<ChatState>) => void; onClose: () => void }) {
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close.current(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <aside className="chat-drawer" aria-label="Messages">
+      <header className="chat-drawer-head">
+        <ChatIcon />
+        <h3>Messages</h3>
+        <button className="ghost sm" onClick={onClose} aria-label="Close messages">✕</button>
+      </header>
+      <div className="chat-drawer-body">
+        <MessagesPanel chat={chat} onChange={onChange} />
+      </div>
+    </aside>
   );
 }
 

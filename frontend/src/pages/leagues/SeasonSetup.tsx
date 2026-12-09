@@ -5,6 +5,7 @@ import { apiPatch, apiPost, apiPut } from "../../api/client";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { useConfirm } from "../../components/Feedback";
+import TeamAvatarPicker, { avatarScopes } from "./TeamAvatar";
 
 // A member's roles in this season. Commissioner and player are independent, so a person can be
 // both; "none" means they're in the league and just follow the season.
@@ -39,6 +40,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
   const { league } = useLeague();
   const { season, reload } = useSeason();
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState<Row | null>(null);
   const confirm = useConfirm();
   const base = `/leagues/${league.id}/seasons/${season.id}`;
   const manage = season.canManage;
@@ -83,6 +85,13 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
   ];
   const me = league.members.find((m) => m.you);
   if (!manage && me && !rows.some((r) => r.memberId === me.id)) rows.push(row(me.id, me.displayName, me.placeholder));
+  const avatarOf = (memberId: string) =>
+    players.find((p) => p.memberId === memberId)?.avatar ?? league.members.find((m) => m.id === memberId)?.avatar;
+  // After the draft (YGO-139): your team's name and avatar, if you haven't given it them yet (the overview links here).
+  const mine = players.find((p) => p.you);
+  const meMember = league.members.find((m) => m.you);
+  const noAvatar = !!mine && !mine.ownAvatar && !meMember?.ownAvatar;
+  const needsLook = !!mine && !wizard && (season.status === "DRAFTING" || season.status === "ACTIVE") && !league.archivedAt && (mine.teamName === null || noAvatar);
   const following = !!me && !season.youPlay && !commissionerIds.has(me.id) && me.id !== ownerId;
 
   const setRole = (r: Row, role: SeasonRole) =>
@@ -123,6 +132,18 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
     <>
       {!season.editable && <p className="muted">This season has started, so who plays and the seat order are fixed. Commissioners can still change.</p>}
       {error && <p className="bad">{error}</p>}
+      {needsLook && mine && (
+        <div className="callout">
+          <span className="grow">
+            <strong>Make your team yours.</strong>{" "}
+            {mine.teamName === null && noAvatar ? "Give it a name (edit, in your row) and pick a card's art as its avatar."
+              : mine.teamName === null ? "Give it a name: edit, in your row below." : "Pick a card's art as its avatar."}
+          </span>
+          {noAvatar && (
+            <button className="primary sm" onClick={() => setPicking(rows.find((r) => r.memberId === mine.memberId) ?? null)}>Choose an avatar</button>
+          )}
+        </div>
+      )}
 
       <h4>Members <InfoTip>
         {manage
@@ -151,8 +172,14 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                 <tr key={r.memberId} className={current === "none" ? "dim" : undefined}>
                   {!wizard && <td>{r.seat ?? ""}</td>}
                   <td className="player-cell">
-                    <PlayerAvatar name={r.displayName} size="sm"
-                                  passcode={players.find((p) => p.memberId === r.memberId)?.avatar ?? league.members.find((m) => m.id === r.memberId)?.avatar} />
+                    {/* Click your avatar (a commissioner: a placeholder's) to change it, for this season or every one (YGO-139). */}
+                    {r.seat !== null && avatarScopes(league, season, r.you, r.placeholder).length > 0 ? (
+                      <button type="button" className="avatar-button" onClick={() => setPicking(r)}
+                              title="Change avatar" aria-label={`Change ${r.you ? "your" : `${r.displayName}'s`} avatar`}>
+                        <PlayerAvatar name={r.displayName} size="sm" passcode={avatarOf(r.memberId)} />
+                        <span className="avatar-edit" aria-hidden="true">✎</span>
+                      </button>
+                    ) : <PlayerAvatar name={r.displayName} size="sm" passcode={avatarOf(r.memberId)} />}
                     {r.displayName}
                     {r.you && <span className="badge">you</span>}
                     {r.owner && <span className="muted"> · league owner</span>}
@@ -204,6 +231,10 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
         </p>
       )}
       {!wizard && <p className="muted">The calendar, format and ban list are on the Rules tab; the card pool is on the Pool tab.</p>}
+      {picking && (
+        <TeamAvatarPicker memberId={picking.memberId} name={picking.displayName} current={avatarOf(picking.memberId)}
+                          scopes={avatarScopes(league, season, picking.you, picking.placeholder)} onClose={() => setPicking(null)} />
+      )}
     </>
   );
 }

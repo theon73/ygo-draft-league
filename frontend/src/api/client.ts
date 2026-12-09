@@ -346,7 +346,7 @@ export interface SeasonRef {
 export interface NeedsYouItem {
   kind: "PICK" | "REPORT" | "CONFIRM" | "TRADE_OFFER" | "MESSAGE" | "DISPUTE" | "TRADE_APPROVAL" | "START_DRAFT" | "FINISH_SETUP"
     | "START_PLAYOFFS" | "COMPLETE_SEASON" | "GAUNTLET_CONFIRM" | "GAUNTLET_SETTLE" | "GAUNTLET_DISPUTED" | "FRIEND_REQUEST"
-    | "GAUNTLET_INVITE" | "LEAGUE_INVITE";
+    | "GAUNTLET_INVITE" | "LEAGUE_INVITE" | "TEAM_SETUP";
   /**
    * For Gauntlet items (YGO-76) the league, season and tab are null, `league` holds the Gauntlet's name, and `gauntletId` is set.
    * For FRIEND_REQUEST (YGO-81) all of them are null and `matchId` holds the asker's user id. For GAUNTLET_INVITE and
@@ -1013,6 +1013,12 @@ export interface OnTheClock {
 // Notifications (league owner only)
 
 export type NotificationEvent = "DRAFT_PICKS" | "DRAFT_ON_THE_CLOCK" | "TRANSACTIONS" | "RESULTS";
+
+/** Your Discord settings on your profile (YGO-139): your user id, and whether each of your leagues pings you. */
+export interface MyDiscord {
+  discordUserId: string | null;
+  leagues: { leagueId: string; name: string; ping: boolean; postsOnTheClock: boolean }[];
+}
 
 export interface MyPings {
   discordUserId: string | null; // the member's Discord user id, for all their leagues
