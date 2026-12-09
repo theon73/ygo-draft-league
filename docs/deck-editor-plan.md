@@ -252,7 +252,8 @@ with this editor.
 | YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | Built: see [YGO-132 build notes](#ygo-132-build-notes) |
 | YGO-133 | **Season pool as a source.** A deck's format can be a league season, pinned (decision 13). Its search draws from that season's pool (with the commissioners' exceptions, without removed cards): your roster and the free agents, yours first; the check uses the season's pool, ban list, soft bans and league limits, and flags every card that isn't on your roster (decision 14). "New deck from my roster" on the roster page. Replaces the PLANNING §4 "Deck check" item. | League decks built from your roster, checked against the season | Built: see [YGO-133 build notes](#ygo-133-build-notes) |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
-| YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
+| YGO-135 | **Combo odds.** Combos as slots of cards (extras optional), their chance in the first 5 to 10 cards by simulation, draw cards marked to draw and discard. See the YGO-135 build notes. | How often your deck does its thing | |
+| YGO-136 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
 | Next after these | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | |
 | Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
 | Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Custom bot instructions** for a player-made deck, alone or in a matchup (Theo, YGO-132). **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
@@ -479,6 +480,65 @@ Built 2026-12-08 on `ygo-134-deck-stats` (stacked on `ygo-133-season-decks`). Fr
     among the cards seen adds N more (chaining), and its discards go to the cards that fill no slot first, a combo
     piece only when nothing else is left. Off unless marked. Costs, timing and once-per-turn limits are ignored, so the
     numbers are an upper bound. Cards that swap the whole hand (Card Destruction) aren't modelled.
+
+## YGO-135 build notes
+
+Built 2026-12-08 on `ygo-135-combo-odds`, per Theo's calls in the YGO-134 notes above.
+
+- **Storage:** one JSON document per deck (`deck.combo_odds`, V62; `deck.DeckCombos`, `GET`/`PUT /api/decks/{id}/combos`),
+  shared by the deck's variants and copied by Duplicate and "Make its own deck". Cards by id (arts together); they needn't
+  be in the deck, so a variant's card can sit in a slot (shown dashed, "Not in this list"). Saved as you go (0.7 s
+  debounce, `keepalive` on leaving). Limits: 20 combos, 8 slots, 30 cards a slot, 30 draw cards drawing 1-5, discarding 0-5.
+- **Combos tab** in the Stats panel (`editor/CombosTab.tsx`): a table of every combo by cards seen (5 to 10), with a
+  "with an extra" row when it has extras, then each combo's slots (cards joined by "or", picked from the Main Deck), then
+  the draw cards. Known draw cards the deck holds are offered with one click (Pot of Greed 2/0, Graceful Charity 3/2,
+  Upstart Goblin, Jar of Greed, Reckless Greed, Trade-In, Common Charity, Allure of Darkness, Destiny Draw); nothing is
+  marked unless chosen.
+- **Conditional draw cards** (Theo, 2026-12-08: Trade-In needs a Level 8 monster, Common Charity a Normal Monster): a
+  draw card can "need one of" a list of cards. It's played only while the hand holds one it can spare (spending it
+  mustn't lose a combo piece in use: nobody discards their only Demise to Trade-In), and that card is used up (discarded
+  or banished). The one-click suggestions fill the list from the deck: Level 8 monsters (Trade-In), Normal Monsters
+  (Common Charity), DARK monsters (Allure of Darkness), Destiny HEROes (Destiny Draw). `needs` is missing from
+  documents saved before it and reads as none. "then discards" reads "then also discards" when there's a need: the
+  needed card is the cost, discards are on top (Theo set both to 1 at first, paying twice).
+- **Before or after drawing** (Theo, 2026-12-08, for parity between Trade-In and Common Charity): `needsAfterDraw`
+  (missing: before). Before: a cost paid up front (Trade-In, Destiny Draw). After (Common Charity, Allure; the
+  suggestions set it): paid with the cheapest needed card once the draws are in, so a drawn card can pay and the held
+  spare stays. Either way the card waits until you hold a spare: a first version that played "after" cards holding only
+  a combo piece lowered the odds below leaving the card unmarked (9.7% vs 9.8%), so it was dropped.
+- **Order:** ↑/↓ on each combo (Theo, 2026-12-08); the table follows. Results are kept by a combo's slots, not its
+  place, so moving or renaming a combo keeps its numbers without a rerun.
+- **Normal Summon** (Theo, 2026-12-08: Senju isn't useful without a Normal Summon): a per-deck list of monsters that
+  use your Normal Summon (`normalSummons` in the document; missing reads as none). A combo can fill at most one slot
+  with them, extras included, since a combo is one turn: Manju and Senju together fill one slot, not two. They carry an
+  NS tag in the slots. Checked against the exact number (22.5% for the Demise example with Manju and Senju marked).
+  Theo chose this over per-slot marks and one Normal Summon per turn seen.
+- **Tribute costs** (Theo, 2026-12-08: End of the World couldn't be modelled): `levelCosts`, a per-deck list of cards
+  that tribute Levels N or more from hand or field to fill a slot (missing: none). The slot search only accepts a
+  filling whose costs are paid by the monsters it leaves in hand plus the one Normal Summoned card it used; nothing else
+  counts on the field (Theo: pessimistic beats optimistic). So Doom Dozer can pay for the base number but not "with an
+  extra" (it's in the extra slot then), and Demise never pays for itself. With costs, every Main Deck card gets its own
+  number so its Level is known. Several cost cards in one filling are checked against the sum of their costs (slightly
+  generous when one tribute could only pay one of them). Suggested for the deck's Ritual Spells except Advanced Ritual
+  Art, at the highest Ritual Monster's Level (End of the World: 8). Checked against the exact number (9.67%; the mean
+  of 4 seeds 9.62%). General on purpose; Theo tests the ritual case only.
+- **Duplicate and "Any of" groups** (Theo, 2026-12-08): Duplicate puts a copy of a combo right below it. A group
+  (`groups`: name and combo ids) shows the chance of hitting at least one of its combos, worked out in the same
+  shuffles (`simulateAll`: a per-shuffle bit mask per combo, ORed per group), so overlaps aren't counted twice. Combos
+  now carry an `id` for groups to name; combos saved before have none and the editor gives them one (saved with the
+  next change). Deleting a combo takes it out of its groups. With draw cards a group is slightly generous, since each
+  combo picks its own discards. Checked against exact numbers (8-seed mean 15.00% vs 15.02%), and a group of "Demise +
+  ARA" and "Demise + EotW" matches the single combo with "ARA or EotW" in one slot (32.7%). This also covers the later
+  dead-hands idea above: a group's "none of them" is 100% minus its number.
+- **Simulation** (`editor/combos.ts`, run in a Web Worker, `comboWorker.ts`): 100,000 shuffles with a fixed seed, so the
+  same deck shows the same numbers. One card fills one slot (a small search over the slots). Without draw cards, only the
+  top 10 cards are shuffled and each shuffle stops at its first hit; checked against the exact hypergeometric numbers
+  (33.8% for 3 in 40 in 5; 21.0% for the two-slot Demise example). With draw cards, each count of cards is played out:
+  cards with no need first, then by fewest discards; a need and each discard is the card whose loss hurts the combo least (a card it doesn't use,
+  then an unplayed draw card, then a combo piece). A marked draw card is always played, so it never fills a slot. About
+  0.05 s per combo without draw cards, 0.2 s with them.
+- **Left for later:** dead hands / groups of combos (Theo's later idea above); timing (a draw card seen on turn 3
+  playing on turn 3) and costs.
 
 ## 9. AI help (later, exploratory)
 

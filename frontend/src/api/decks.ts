@@ -157,6 +157,36 @@ export interface Created { id: string; problems: ImportProblem[] }
 export interface CardHit { deckId: string; cards: string[] }
 
 /** How many days a deleted deck can be restored for. */
+/** A combo (YGO-135): slots, each filled by any one of its cards; extra slots are optional ("with an extra"). */
+export interface ComboSlot { cardIds: number[]; extra: boolean }
+/** `id`: the combo's own, so groups can name it whatever its place or name. */
+export interface Combo { id: string; name: string; slots: ComboSlot[] }
+/** An "any of" group: the chance of hitting at least one of its combos (by id). */
+export interface ComboGroup { name: string; comboIds: string[] }
+/**
+ * A card that draws `draws` more when it's seen, then discards `discards` (Graceful Charity: 3, 2). `needs`: when not
+ * empty, it's only played while the hand holds one of these, which it uses up (Trade-In: a Level 8 monster);
+ * `discards` are on top of that.
+ */
+export interface DrawMark {
+  cardId: number; draws: number; discards: number; needs: number[];
+  /** The need is paid after drawing (Common Charity, Allure of Darkness), so a drawn card can pay; else before (Trade-In). */
+  needsAfterDraw: boolean;
+}
+/**
+ * A deck's combos and draw cards, shared by its variants. `normalSummons`: cards that use your Normal Summon (Senju,
+ * Manju); a combo can use at most one of them.
+ */
+export interface ComboSetup { combos: Combo[]; draws: DrawMark[]; normalSummons: number[]; levelCosts: LevelCost[]; groups: ComboGroup[] }
+/** A card that, to fill a slot, tributes monsters from hand or field whose Levels total `levels` or more (End of the World: 8). */
+export interface LevelCost { cardId: number; levels: number }
+/** The setup with every card it names, including cards that aren't in the list on screen. */
+export interface CombosView extends Omit<ComboSetup, "combos"> {
+  /** `id` is null for combos saved before groups; the editor gives them one. */
+  combos: (Omit<Combo, "id"> & { id: string | null })[];
+  cards: DeckCard[];
+}
+
 export const KEEP_DELETED_DAYS = 30;
 
 export const deckApi = {
@@ -189,6 +219,8 @@ export const deckApi = {
   banListRules: (listId: number) => apiGet<BanListRules>(`/decks/ban-lists/${listId}`),
   legalIn: (id: string, variant: string | null = null) =>
     apiGet<LegalIn[]>(`/decks/${id}/legal-in${variant ? `?variant=${variant}` : ""}`),
+  combos: (id: string) => apiGet<CombosView>(`/decks/${id}/combos`),
+  saveCombos: (id: string, setup: ComboSetup, keepalive = false) => apiPut(`/decks/${id}/combos`, setup, keepalive),
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),

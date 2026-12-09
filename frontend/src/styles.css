@@ -2571,6 +2571,77 @@ table.odds-table .num { text-align: right; font-variant-numeric: tabular-nums; w
 table.odds-table tr.on td { background: rgba(217, 180, 106, 0.05); }
 table.odds-table button.link { text-align: left; }
 
+/* Combo odds (YGO-135): the results table, then each combo's slots, then draw cards. */
+.combos-intro { margin: 0 0 0.6rem; max-width: 52rem; }
+.combos-status { color: var(--text-3); }
+.combos-empty { margin: 0 0 0.6rem; }
+table.combo-odds { width: auto; }
+table.combo-odds th:first-child, table.combo-odds td:first-child { width: auto; padding-right: 0.75rem; }
+table.combo-odds .num { min-width: 3.6rem; }
+table.combo-odds thead th { color: var(--text-3); font-weight: 500; }
+table.combo-odds tbody th { color: var(--text); white-space: normal; min-width: 7rem; }
+table.combo-odds td.num { color: var(--text); }
+table.combo-odds tr.combo-extra-row th { color: var(--text-3); font-weight: 400; padding-left: 1.2rem; }
+table.combo-odds tr.combo-extra-row td.num { color: var(--text-2); }
+table.combo-odds.working td.num { opacity: 0.45; transition: opacity 0.2s; }
+table.combo-odds tr.combo-group-row.first th, table.combo-odds tr.combo-group-row.first td { border-top: 2px solid var(--border); }
+table.combo-odds tr.combo-group-row th { color: var(--accent); }
+table.combo-odds tr.combo-group-row th .muted { font-weight: 400; text-transform: none; letter-spacing: 0; }
+ul.combo-group-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.6rem; }
+ul.combo-group-list > li { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; background: var(--surface-2); }
+ul.combo-group-list .chip-group { margin: 0; }
+.combos .odds-table-wrap { margin: 0 0 0.9rem; }
+.combos .odds-table-wrap p { margin: 0.4rem 0 0; }
+ol.combo-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.6rem; }
+li.combo-edit { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; background: var(--surface-2); }
+.combo-edit-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem; }
+.combo-edit-head input { min-width: 0; flex: 1 1 auto; max-width: 20rem; font-weight: 600; }
+.combo-move { display: inline-flex; margin-left: auto; }
+.combo-move .ghost { padding: 0.1rem 0.45rem; }
+.combo-edit-head .combo-delete { margin-left: auto; }
+.combo-move + .combo-delete { margin-left: 0; }
+ol.combo-slots { list-style: none; margin: 0 0 0.45rem; padding: 0; display: grid; gap: 0.35rem; }
+ol.combo-slots > li { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+.combo-slot-label { color: var(--text-2); font-size: 0.8rem; }
+ol.combo-slots > li.extra .combo-slot-label { color: var(--accent); }
+.combo-slot-cards { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.combo-slot-card { display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; min-width: 0; }
+.combos .chip-removable { max-width: 100%; min-width: 0; }
+.combos .chip-removable button.link { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.combo-or { font-size: 0.75rem; }
+.combos .chip-removable button.link { font-size: 0.85rem; }
+.combos .chip-removable.missing { border-style: dashed; opacity: 0.7; }
+.combo-ns { font-size: 0.65rem; font-weight: 600; letter-spacing: 0.04em; color: var(--accent); border: 1px solid var(--accent-line); border-radius: 3px; padding: 0 0.2rem; margin-left: 0.15rem; }
+select.combo-card-select { min-width: 0; width: auto; max-width: 11rem; font-size: 0.82rem; padding: 0.15rem 0.35rem; }
+.combo-slot-actions { display: inline-flex; align-items: center; gap: 0.2rem; }
+.combo-slot-actions input[type="checkbox"] { min-width: 0; }
+.combo-add-slots { display: inline-flex; gap: 0.35rem; }
+section.combo-draws { margin-top: 1rem; border-top: 1px solid var(--border-soft); padding-top: 0.7rem; }
+section.combo-draws h4 { margin: 0 0 0.2rem; font-size: 0.9rem; }
+section.combo-draws > p { margin: 0 0 0.5rem; max-width: 52rem; }
+ul.combo-draw-list { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.3rem; }
+ul.combo-draw-list { gap: 0.55rem; }
+ul.combo-draw-list li { font-size: 0.85rem; }
+.combo-draw-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; }
+.combo-draw-needs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.25rem 0 0 0.75rem; }
+.combo-draw-needs > .muted:first-child { margin-right: 0.2rem; }
+.combo-pays { margin-left: 0.4rem; }
+.combo-pays button { font-size: 0.78rem; }
+ul.combo-draw-list li.missing { opacity: 0.7; }
+.combo-draw-name { min-width: 10rem; }
+ul.combo-draw-list select { min-width: 0; margin-left: 0.2rem; }
+.combo-draw-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+@media (max-width: 560px) {
+  ol.combo-slots > li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label actions" "cards cards"; row-gap: 0.15rem; }
+  .combo-slot-label { grid-area: label; }
+  .combo-slot-actions { grid-area: actions; }
+  .combo-slot-cards { grid-area: cards; }
+  table.combo-odds { font-size: 0.76rem; }
+  table.combo-odds th, table.combo-odds td { padding: 0.25rem 0.22rem; }
+  table.combo-odds .num { min-width: 0; }
+  table.combo-odds tbody th { min-width: 3.8rem; }
+}
+
 .editor-card-panel .card-image-full { width: 100%; max-width: 17rem; display: block; margin: 0 auto; }
 .editor-card-panel.idle { min-height: 8rem; }
 .card-panel-count { font-size: 0.85rem; margin: 0 0 0.5rem; }

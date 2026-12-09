@@ -3,6 +3,7 @@ package com.ygoleague.api.deck;
 import com.ygoleague.api.gauntlet.GauntletController;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.deck.DeckCheck;
+import com.ygoleague.deck.DeckCombos;
 import com.ygoleague.deck.DeckService;
 import com.ygoleague.deck.SeasonDecks;
 import com.ygoleague.deck.DeckService.BanListChoice;
@@ -86,10 +87,12 @@ public class DeckController {
 
     private final DeckService decks;
     private final SeasonDecks seasons;
+    private final DeckCombos combos;
 
-    public DeckController(DeckService decks, SeasonDecks seasons) {
+    public DeckController(DeckService decks, SeasonDecks seasons, DeckCombos combos) {
         this.decks = decks;
         this.seasons = seasons;
+        this.combos = combos;
     }
 
     @GetMapping("/api/decks")
@@ -233,6 +236,18 @@ public class DeckController {
     @PostMapping("/api/decks/{id}/variants/{variantId}/copy-out")
     public Created copyOut(@PathVariable String id, @PathVariable String variantId, @AuthenticationPrincipal CurrentUser user) {
         return decks.copyOut(id, variantId, user);
+    }
+
+    /** The deck's combos and draw cards, for the Stats panel's combo odds (YGO-135); shared by its variants. */
+    @GetMapping("/api/decks/{id}/combos")
+    public DeckCombos.CombosView combos(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return combos.combos(id, user);
+    }
+
+    /** Replaces the deck's combos and draw cards. */
+    @PutMapping("/api/decks/{id}/combos")
+    public void saveCombos(@PathVariable String id, @RequestBody DeckCombos.Setup body, @AuthenticationPrincipal CurrentUser user) {
+        combos.save(id, body, user);
     }
 
     @PutMapping("/api/decks/{id}/cover")

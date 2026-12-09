@@ -2,31 +2,32 @@ import { useEffect, useMemo, useState } from "react";
 import type { DeckCard, DeckEntry } from "../../../api/decks";
 import CardImage from "../../../components/CardImage";
 import DeckBreakdown from "../../gauntlet/DeckBreakdown";
+import CombosTab from "./CombosTab";
 import { kind, sectionTotal, type DeckList } from "./deckState";
 import {
   cardsByCopies, chanceOfAtLeastOne, copiesOf, kindCounts, levelCurve, monsterKind, percent, shuffled, tally, type Count,
 } from "./stats";
 
 // The Stats panel under the deck (YGO-134): what's in the deck (kinds, Level curve, Types and Attributes), a test hand,
-// and the odds of opening with a card. Everything reads the list on screen (the variant's, on a variant's tab), so it
+// the odds of opening with a card, and your combos' odds (YGO-135, CombosTab). Everything reads the list on screen (the variant's, on a variant's tab), so it
 // follows each edit. The open tab is remembered like the editor's other layout choices.
 
-type Tab = "breakdown" | "hand" | "odds";
+type Tab = "breakdown" | "hand" | "odds" | "combos";
 const TAB_KEY = "deckEditor.statsTab";
 const storedTab = (): Tab | null => {
   try {
     const t = localStorage.getItem(TAB_KEY);
-    return t === "breakdown" || t === "hand" || t === "odds" ? t : null;
+    return t === "breakdown" || t === "hand" || t === "odds" || t === "combos" ? t : null;
   } catch { return null; }
 };
 
-export default function StatsPanel({ list, onShow }: { list: DeckList; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
+export default function StatsPanel({ deckId, list, onShow }: { deckId: string; list: DeckList; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
   const [tab, setTab] = useState<Tab | null>(storedTab);   // null: folded
   const choose = (t: Tab | null) => {
     setTab(t);
     try { if (t) localStorage.setItem(TAB_KEY, t); else localStorage.removeItem(TAB_KEY); } catch { /* private mode */ }
   };
-  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["hand", "Test hand"], ["odds", "Opening odds"]];
+  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["hand", "Test hand"], ["odds", "Opening odds"], ["combos", "Combos"]];
 
   return (
     <section className="panel editor-stats" aria-label="Deck stats">
@@ -42,6 +43,7 @@ export default function StatsPanel({ list, onShow }: { list: DeckList; onShow: (
       {tab === "breakdown" && <Breakdown list={list} />}
       {tab === "hand" && <TestHand main={list.main} onShow={onShow} />}
       {tab === "odds" && <Odds main={list.main} onShow={onShow} />}
+      {tab === "combos" && <CombosTab deckId={deckId} main={list.main} onShow={onShow} />}
     </section>
   );
 }
