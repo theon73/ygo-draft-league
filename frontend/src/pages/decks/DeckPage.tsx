@@ -7,7 +7,7 @@ import { Loading, useConfirm, useToast } from "../../components/Feedback";
 import { statusLabel } from "../explore/banStatus";
 import CardPanel, { type Focus } from "./editor/CardPanel";
 import {
-  add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, holding, isSorted, kind, maxCopies, moveOne, remove, reorder, SECTION_TITLE,
+  add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, holding, isSorted, kind, maxCopies, moveOne, remove, reorder, SECTION_TITLE, setArt,
   sectionTotal, sortAll, toggleSide, type CheckRules, type DeckList, type Edit, type History, type HistoryAction, type Holding, type Problem,
   type Section,
 } from "./editor/deckState";
@@ -132,7 +132,12 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const commit = (next: DeckList) => dispatch({ type: "set", value: withList(state.value, variantId, next) });
   const commitState = (next: DeckState) => dispatch({ type: "set", value: next });
   const [selected, setSelected] = useState<Selected | null>(null);
-  const [focus, setFocus] = useState<Focus | null>(null);
+  // The card panel's card: the one you last clicked (pinned) unless you're pointing at another (hovered). Moving the
+  // mouse into the panel drops the hover, so the clicked card comes back however many cards the mouse crossed on the way.
+  const [pinned, setPinned] = useState<Focus | null>(null);
+  const [hovered, setHovered] = useState<Focus | null>(null);
+  const focus = hovered ?? pinned;
+  const setFocus = (f: Focus) => { setPinned(f); setHovered(null); };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [tab, setTab] = useState<"deck" | "add">("deck");
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -195,6 +200,25 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     if (apply(edit) && "list" in edit && edit.section) setFocus({ card, passcode, section: edit.section });
   };
   const removeOne = (section: Section, key: string, n = 1) => commit(remove(list, section, key, n));
+  /**
+   * An artwork chosen in the card panel (YGO-136): a card picked from the deck switches that entry, every copy, to it;
+   * any other card (a search result) is just shown in it, so + adds that art.
+   */
+  const chooseArt = (passcode: number) => {
+    if (!focus || passcode === focus.passcode) return;
+    const key = entryKey(focus);
+    if (focus.section && list[focus.section].some((e) => entryKey(e) === key)) {
+      commit(setArt(list, focus.section, key, passcode));
+      const moved = entryKey({ card: focus.card, passcode });
+      if (selected && selected.section === focus.section && selected.key === key) setSelected({ section: focus.section, key: moved });
+    }
+    setFocus({ ...focus, passcode });
+  };
+  const makeCover = async (card: DeckCard, passcode: number) => {
+    await deckApi.cover(meta.id, { cardId: card.cardId, passcode });
+    reloadMeta();
+    toast(`${card.name} is the cover`);
+  };
 
   // Keyboard: on the selected card, + / − / Delete / S; anywhere, undo and redo. Not while typing in a box or a dialog.
   useEffect(() => {
@@ -229,7 +253,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const cardFolded = folded.card && !narrow;
   const sheetMode = narrow || cardFolded;
   const showCard = (card: DeckCard, passcode: number, section: Section | null, open: boolean) => {
-    setFocus({ card, passcode, section });
+    if (open) setFocus({ card, passcode, section });
+    else setHovered({ card, passcode, section });
     if (open && sheetMode) setSheetOpen(true);
   };
 
@@ -486,7 +511,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         {(!phone || tab === "deck") && deckColumn}
         {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
           <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} onCollapse={() => fold("card", true)}
-                     onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))} onClose={() => {}} />
+                     onEnter={() => { if (pinned) setHovered(null); }}
+                     onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
+                     onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)} onClose={() => {}} />
         ))}
       </div>
       {sheetMode && sheetOpen && focus && (
@@ -494,6 +521,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
           <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
+                     onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)}
                      onClose={() => setSheetOpen(false)} />
         </>
       )}

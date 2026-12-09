@@ -253,7 +253,7 @@ with this editor.
 | YGO-133 | **Season pool as a source.** A deck's format can be a league season, pinned (decision 13). Its search draws from that season's pool (with the commissioners' exceptions, without removed cards): your roster and the free agents, yours first; the check uses the season's pool, ban list, soft bans and league limits, and flags every card that isn't on your roster (decision 14). "New deck from my roster" on the roster page. Replaces the PLANNING §4 "Deck check" item. | League decks built from your roster, checked against the season | Built: see [YGO-133 build notes](#ygo-133-build-notes) |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Combo odds.** Combos as slots of cards (extras optional), their chance in the first 5 to 10 cards by simulation, draw cards marked to draw and discard. See the YGO-135 build notes. | How often your deck does its thing | |
-| YGO-136 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
+| YGO-136 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | Built: see [YGO-136 build notes](#ygo-136-build-notes) |
 | Next after these | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | |
 | Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
 | Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Custom bot instructions** for a player-made deck, alone or in a matchup (Theo, YGO-132). **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
@@ -539,6 +539,18 @@ Built 2026-12-08 on `ygo-135-combo-odds`, per Theo's calls in the YGO-134 notes 
   0.05 s per combo without draw cards, 0.2 s with them.
 - **Left for later:** dead hands / groups of combos (Theo's later idea above); timing (a draw card seen on turn 3
   playing on turn 3) and costs.
+
+## YGO-136 build notes
+
+Built 2026-12-08 on `ygo-136-alt-arts`. Frontend only: entries already kept their art's passcode (decision 5), and the
+grid, `.ydk`, text export, duels (YGO-132's engine mapping) and the cover picker already used it.
+
+- **Artworks strip** in the card panel, under the + / − buttons, when a card has more than one art (taken from the
+  card's details, since a search result's card carries only its first). The art on show is outlined.
+- **Picking an art:** on a card picked from the deck, the entry (all its copies) switches to it in place; if the section
+  already holds the card in that art, the two entries merge (`deckState.setArt`). Undo works as for any edit; on a
+  variant it becomes that variant's changes. On a search result the panel just shows that art, so + adds it in it.
+- **Use as cover** in the panel sets the deck's cover to the card in the art on show ("The cover" when it is).
 
 ## 9. AI help (later, exploratory)
 

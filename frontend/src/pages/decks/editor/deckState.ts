@@ -111,6 +111,27 @@ export function moveOne(list: DeckList, from: Section, key: string, to: Section,
   return add(remove(list, from, key), e.card, e.passcode, target, { ...limits, copies: Infinity });
 }
 
+/**
+ * Switches an entry, all its copies, to another artwork of its card (YGO-136), in place. When the section already has the
+ * card in that artwork, the two entries become one, where the switched one was.
+ */
+export function setArt(list: DeckList, section: Section, key: string, passcode: number): DeckList {
+  const e = list[section].find((x) => entryKey(x) === key);
+  // Not checked against `card.passcodes`: a card added from a search carries only its first art there. The server checks
+  // every art is its card's when the deck is saved.
+  if (!e || e.passcode === passcode) return list;
+  const target = entryKey({ card: e.card, passcode });
+  const merged = list[section].find((x) => entryKey(x) === target);
+  return {
+    ...list,
+    [section]: list[section].flatMap((x) => {
+      if (entryKey(x) === target) return [];
+      if (x === e) return [{ ...e, passcode, copies: e.copies + (merged?.copies ?? 0) }];
+      return [x];
+    }),
+  };
+}
+
 /** Puts an entry before another in its section (at the end with null): your own order. */
 export function reorder(list: DeckList, section: Section, key: string, beforeKey: string | null): DeckList {
   const entries = list[section];
