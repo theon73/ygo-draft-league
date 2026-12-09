@@ -9,13 +9,15 @@ import { statusLabel } from "../../explore/banStatus";
 import { fmtDay } from "../../explore/Explore";
 import { holding, home, maxCopies, placesOf, releasedBy, SECTION_TITLE, type CheckRules, type DeckList, type Limits, type Section } from "./deckState";
 
-// The editor's card panel (YGO-129): the card last hovered or chosen stays here, as on the duel screen, with its text,
+// The editor's card panel (YGO-129): the card last clicked stays here (one you point at shows meanwhile, until the mouse
+// comes into the panel), or with nothing clicked the card last pointed at, as on the duel screen, with its text,
 // how many copies the deck has and where, and buttons to add or take out a copy. On narrower screens it's a sheet at the
-// bottom of the screen, opened by tapping a card.
+// bottom of the screen, opened by tapping a card. A card with several artworks shows them (YGO-136): pick one to switch a
+// deck entry to it, or to add a search result in it.
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, rules, listName, sheet, onAdd, onRemove, onClose, onCollapse }: {
+export default function CardPanel({ focus, list, limits, rules, listName, sheet, coverPasscode, onAdd, onRemove, onArt, onCover, onClose, onCollapse, onEnter }: {
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
@@ -24,8 +26,12 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
   sheet: boolean;   // shown as the bottom sheet (narrow screens) rather than the column
   onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
   onRemove: (section: Section, card: DeckCard, passcode: number) => void;
+  coverPasscode: number | null;   // the deck's chosen cover, if any
+  onArt: (passcode: number) => void;
+  onCover: (card: DeckCard, passcode: number) => void;
   onClose: () => void;
   onCollapse?: () => void;   // fold the panel away (wide screens)
+  onEnter?: () => void;      // the mouse came into the panel: show the clicked card again
 }) {
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const cardId = focus?.card.cardId;
@@ -46,7 +52,7 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
 
   if (!focus) {
     return (
-      <aside className="editor-card-panel idle">
+      <aside className="editor-card-panel idle" onMouseEnter={onEnter}>
         {head}
         <p className="muted small">Point at a card to read it here.</p>
         <Shortcuts />
@@ -71,9 +77,15 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
     : <span className="muted">Nobody holds it</span>;
   const deckSection = home(card);
   const inSection = (s: Section) => list[s].some((e) => e.card.cardId === card.cardId && e.passcode === passcode);
+  // Every artwork: the card's details have them all (a search result's card carries only its first).
+  const arts = detail?.id === card.cardId && detail.passcodes.length ? detail.passcodes : card.passcodes;
+  const entry = focus.section ? list[focus.section].find((e) => e.card.cardId === card.cardId && e.passcode === passcode) : undefined;
+  const artHint = entry
+    ? `Pick one for ${entry.copies === 1 ? "this copy" : `these ${entry.copies} copies`} in the ${SECTION_TITLE[focus.section!]}`
+    : "Pick one to add the card in it";
 
   return (
-    <aside className={`editor-card-panel${sheet ? " sheet" : ""}`} aria-label={card.name}>
+    <aside className={`editor-card-panel${sheet ? " sheet" : ""}`} aria-label={card.name} onMouseEnter={onEnter}>
       {sheet ? <button type="button" className="ghost sm sheet-close" onClick={onClose} aria-label="Close">✕</button> : head}
       <CardImage passcode={passcode} size="full" alt={card.name} />
       <div className="card-panel-text">
@@ -103,7 +115,23 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
           <button type="button" className="sm" onClick={() => onAdd(card, passcode, true)}>+ Side</button>
           {inSection(deckSection) && <button type="button" className="sm" onClick={() => onRemove(deckSection, card, passcode)}>− {SECTION_TITLE[deckSection].replace(" Deck", "")}</button>}
           {inSection("side") && <button type="button" className="sm" onClick={() => onRemove("side", card, passcode)}>− Side</button>}
+          {coverPasscode !== passcode
+            ? <button type="button" className="ghost sm" onClick={() => onCover(card, passcode)} title="Make this card, in this artwork, the deck's cover">Use as cover</button>
+            : <span className="muted small card-panel-cover">The cover</span>}
         </div>
+        {arts.length > 1 && (
+          <div className="card-panel-arts">
+            <p className="muted small">Artworks · {artHint}</p>
+            <div className="card-panel-arts-list" role="radiogroup" aria-label={`${card.name} artworks`}>
+              {arts.map((p, i) => (
+                <button key={p} type="button" role="radio" aria-checked={p === passcode} className={p === passcode ? "on" : undefined}
+                        onClick={() => onArt(p)} aria-label={`Artwork ${i + 1}`} title={`Artwork ${i + 1}`}>
+                  <CardImage passcode={p} size="small" alt="" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {!detail ? <Loading /> : <p className="popover-text">{detail.description}</p>}
       </div>
       {!sheet && <Shortcuts />}
