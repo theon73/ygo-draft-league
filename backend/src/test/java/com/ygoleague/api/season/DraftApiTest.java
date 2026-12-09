@@ -755,6 +755,24 @@ class DraftApiTest {
     }
 
     @Test
+    void yourProfileHasYourDiscordIdAndEveryLeaguesPing() throws Exception {
+        notifyOn("DRAFT_ON_THE_CLOCK");
+        mvc.perform(get("/api/me/discord").with(as(kaiba)))
+                .andExpect(jsonPath("$.discordUserId").doesNotExist())
+                .andExpect(jsonPath("$.leagues[0].name").value("Battle City"))
+                .andExpect(jsonPath("$.leagues[0].ping").value(false))
+                .andExpect(jsonPath("$.leagues[0].postsOnTheClock").value(true));
+        send(put("/api/me/discord"), kaiba, "{\"discordUserId\":\"@kaiba\"}").andExpect(status().isBadRequest());
+        send(put("/api/me/discord"), kaiba, "{\"discordUserId\":\" 284104569123456789 \"}")
+                .andExpect(jsonPath("$.discordUserId").value("284104569123456789"));
+        send(put(l("/notifications/me")), kaiba, "{\"ping\":true}").andExpect(status().isOk());
+        mvc.perform(get("/api/me/discord").with(as(kaiba))).andExpect(jsonPath("$.leagues[0].ping").value(true));
+        // The same id, seen from the league (it's account-wide), and removing it.
+        mvc.perform(get(l("/notifications/me")).with(as(kaiba))).andExpect(jsonPath("$.discordUserId").value("284104569123456789"));
+        send(put("/api/me/discord"), kaiba, "{\"discordUserId\":\"\"}").andExpect(jsonPath("$.discordUserId").doesNotExist());
+    }
+
+    @Test
     void withoutAWebhookNothingIsPosted() throws Exception {
         ready(3);
         send(post(draft("/start")), yugi, null).andExpect(status().isOk());

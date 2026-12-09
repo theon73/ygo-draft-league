@@ -1,20 +1,16 @@
 import InfoTip from "../../components/InfoTip";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useSession } from "../../auth/session";
 import { apiDelete, apiPatch, apiPost, apiPut, type MyPings, type NotificationEvent, type NotificationSettings, type Weekday } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
-import { useConfirm, useToast } from "../../components/Feedback";
+import { EmptyState, useConfirm, useToast } from "../../components/Feedback";
 
 // Every IANA zone the browser knows, e.g. "America/Chicago".
 const ZONES: string[] = Intl.supportedValuesOf("timeZone");
 const WEEKDAYS: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const dayLabel = (d: Weekday) => d.charAt(0) + d.slice(1).toLowerCase();
-/** "00:00" → "12:00 AM", in the viewer's locale. */
-const fmtTime = (hhmm: string) => {
-  const [h, m] = hhmm.split(":").map(Number);
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-};
 
 export default function LeagueSettings() {
   const { league, reload } = useLeague();
@@ -23,26 +19,17 @@ export default function LeagueSettings() {
   const [time, setTime] = useState(league.weekStartsAt);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const toast = useToast();
+  const user = useSession().session?.user;
 
-  // Every member gets their own Discord pings; the league settings are the owner's (YGO-38: each
-  // group is its own panel with its own save, so it's clear what a button saves).
-  // A deleted league kept for its results is read-only for everyone, its owner included (YGO-103).
+  // The league settings are the owner's (YGO-38: each group is its own panel with its own save, so it's clear what a
+  // button saves). Since YGO-139 nobody else sees them (the League menu leaves them out), and your own Discord pings
+  // are on your profile. A deleted league kept for its results is read-only for everyone, its owner included (YGO-103).
   if (league.myRole !== "OWNER" || league.archivedAt) {
     return (
-      <>
-        <h3>Settings</h3>
-        <div className="settings-grid">
-          <section className="panel">
-            <h4>League schedule</h4>
-            <p>
-              Times are in <strong>{league.timeZone.replaceAll("_", " ")}</strong>; weeks start{" "}
-              <strong>{dayLabel(league.weekStartsOn)}s at {fmtTime(league.weekStartsAt)}</strong>.
-            </p>
-            <p className="muted small">{league.archivedAt ? "This league was deleted, so nothing can be changed." : "Only the league owner can change these."}</p>
-          </section>
-          {!league.archivedAt && <section className="panel"><MyDiscordPings leagueId={league.id} /></section>}
-        </div>
-      </>
+      <EmptyState title="Settings" actions={user ? <Link className="button" to={`/players/${user.userId}`}>Your profile</Link> : undefined}>
+        <p>{league.archivedAt ? "This league was deleted, so its settings can't be changed." : "Only the league owner sees the league's settings."}</p>
+        <p className="muted small">Your Discord pings for every league are on your profile.</p>
+      </EmptyState>
     );
   }
 
@@ -99,14 +86,14 @@ export default function LeagueSettings() {
       </section>
 
       <section className="panel"><DiscordSettings leagueId={league.id} /></section>
-      <section className="panel settings-wide"><MyDiscordPings leagueId={league.id} /></section>
       <section className="panel settings-wide"><DeleteLeague /></section>
       </div>
     </>
   );
 }
 
-// A member's own pings: their Discord user id (entered by hand; the same for all their leagues) and
+// A member's own pings in one league (the welcome after joining; the profile has them for every league since YGO-139):
+// their Discord user id (entered by hand; the same for all their leagues) and
 // whether this league's "on the clock" messages should @mention them. Discord only pings by id, so
 // a typed @name wouldn't work.
 export function MyDiscordPings({ leagueId }: { leagueId: string }) {

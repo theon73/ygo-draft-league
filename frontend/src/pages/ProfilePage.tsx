@@ -10,6 +10,7 @@ import { useApi } from "../hooks/useApi";
 import { FriendButton } from "./FriendsPage";
 import { HistoryTable, RatingChart } from "./gauntlet/PlayerHistoryPage";
 import { UsernameField } from "./AccountPage";
+import MyDiscordWidget from "../components/MyDiscord";
 
 // A player's profile (YGO-84; Theo 2026-12-03): widgets rather than one long page. Who they are (their first and last
 // name only for friends); their Gauntlet stats with the rating chart and results; their top 3 most-picked cards; the
@@ -158,6 +159,9 @@ export default function ProfilePage() {
             )}
           </section>
         )}
+
+        {/* Your Discord pings (YGO-139), only on your own profile. */}
+        {h.you && <section className="panel widget widget-discord"><MyDiscordWidget /></section>}
       </div>
     </section>
   );

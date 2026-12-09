@@ -1,8 +1,9 @@
 import CountBadge from "../../components/CountBadge";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import InfoTip from "../../components/InfoTip";
+import Select from "../../components/Select";
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   apiPost, type AllowanceKind, type Roster, type RosterCard, type TradeAsset, type TradeOffer, type TradesOverview, type TradeThread,
 } from "../../api/client";
@@ -12,14 +13,15 @@ import { cardStats } from "../../components/cardStats";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import { GROUPS, seasonCardPath, useRosters } from "./RostersPage";
-import { useSeason } from "./SeasonLayout";
+import { useSeason, type ChatState } from "./SeasonLayout";
 import { useConfirm, Loading } from "../../components/Feedback";
 
-// The Messages tab (YGO-24 as Trades; YGO-35): one private conversation per pair of players, and a
-// trade offer is one kind of message in it, proposed from the composer. Who you're talking to is in
-// the URL (?with=…), and, for a commissioner acting for a placeholder seat, who you're acting as
-// (?as=…); ?propose=1 opens the offer builder (the "Propose a trade" button on a roster). Messages
-// work from setup on; offers only while trading is open. The API keeps its /trades paths.
+// Messages (YGO-24 as Trades; YGO-35): one private conversation per pair of players, and a trade
+// offer is one kind of message in it, proposed from the composer. Since YGO-139 it's a drawer, opened
+// from the chat bubble in the corner of every season page (SeasonLayout holds what it shows: who
+// you're talking to, who you're acting as when a commissioner acts for a placeholder seat, and
+// whether to open the offer builder), instead of a tab. Messages work from setup on; offers only
+// while trading is open. The API keeps its /trades paths.
 
 const STATUS: Record<TradeOffer["status"], string> = {
   OPEN: "Open",
@@ -35,44 +37,52 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // "unlimited trades" / "1 trade" / "3 claims"
 const left = (n: number | null, word: string) => (n === null ? `unlimited ${word}s` : plural(n, word));
 
-/** …/trades (the tab's name until YGO-35) goes to …/messages, keeping ?with= and the rest. */
-export function TradesRedirect() {
-  const { search } = useLocation();
-  return <Navigate to={{ pathname: "../messages", search }} replace />;
+/**
+ * …/messages (the old tab, and links in notifications) and …/trades (its name before YGO-35): opens the
+ * drawer on the conversation in ?with= (and ?as=, ?propose=1), over the season's Overview.
+ */
+export function MessagesRedirect() {
+  const { openChat } = useSeason();
+  const [params] = useSearchParams();
+  useEffect(() => {
+    openChat({ with: params.get("with") ?? "", as: params.get("as") ?? "", propose: params.get("propose") === "1" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Navigate to="../overview" replace />;
 }
 
-export default function MessagesPage() {
+/** The drawer: the chosen conversation, or the list of them (with approvals and who you're messaging as). */
+export default function MessagesPanel({ chat, onChange }: { chat: ChatState; onChange: (patch: Partial<ChatState>) => void }) {
   const { league } = useLeague();
   const { season, messagesVersion } = useSeason();
   const base = `/leagues/${league.id}/seasons/${season.id}/trades`;
-  const [params, setParams] = useSearchParams();
-  const as = params.get("as") ?? "";
-  const withId = params.get("with") ?? "";
+  const { as, with: withId, propose } = chat;
   const [version, setVersion] = useState(0);
   // Refetched on live changes to your conversations (messagesVersion), so each one's unread count keeps up.
   const overview = useApi<TradesOverview>(`${base}${as ? `?as=${encodeURIComponent(as)}` : ""}`, `${version}-${messagesVersion}`);
   const refresh = () => setVersion((v) => v + 1);
-  const propose = params.get("propose") === "1";
-
-  const choose = (values: Record<string, string>) => setParams((prev) => {
-    const next = new URLSearchParams(prev);
-    for (const [k, v] of Object.entries(values)) { if (v) next.set(k, v); else next.delete(k); }
-    return next;
-  });
 
   if (overview.error) return <p className="bad">Couldn't load messages ({overview.error})</p>;
   if (!overview.data) return <Loading />;
   const o = overview.data;
   const r = o.rules;
   const preSeason = season.status === "SETUP" || season.status === "DRAFTING";
+  const avatar = (memberId: string, name: string) =>
+    <PlayerAvatar name={name} passcode={season.participants.find((p) => p.memberId === memberId)?.avatar} size="sm" />;
+
+  if (withId && o.actors.length > 0) {
+    return (
+      <Thread key={`${o.as}-${withId}`} base={base} as={o.as ?? ""} withId={withId} open={o.open} rules={o.rules} onChange={refresh}
+              onBack={() => onChange({ with: "", propose: false })}
+              propose={propose && o.open} onProposeHandled={() => onChange({ propose: false })} />
+    );
+  }
 
   return (
     <>
-
       {/* Before the season, that's expected and not a problem; later (deadline, playoffs, over) it's worth flagging. */}
       {!o.open && (preSeason
-        ? <p className="muted">Trades open when the season starts, after the draft. Until then, conversations are for talking.</p>
-        : <p className="bad">{o.closedReason}. Conversations stay open.</p>)}
+        ? <p className="muted small">Trades open when the season starts, after the draft. Until then, conversations are for talking.</p>
+        : <p className="bad small">{o.closedReason}. Conversations stay open.</p>)}
 
       {o.approvals.length > 0 && <Approvals base={base} offers={o.approvals} onDone={refresh} />}
 
@@ -80,13 +90,12 @@ export default function MessagesPage() {
         <p className="muted">You aren't playing this season, so you have no conversations of your own.</p>
       ) : (
         <>
-          <div className="pool-toolbar">
+          <div className="chat-toolbar">
             {o.actors.length > 1 && (
-              <label className="inline-label">Messaging as{" "}
-                <select value={o.as ?? ""} onChange={(e) => choose({ as: e.target.value, with: "" })}>
-                  {o.actors.map((a) => <option key={a.memberId} value={a.memberId}>{a.name}{a.you ? " (you)" : " (placeholder)"}</option>)}
-                </select>
-              </label>
+              <span className="inline-label">Messaging as{" "}
+                <Select value={o.as ?? ""} ariaLabel="Messaging as" onChange={(v) => onChange({ as: v, with: "" })}
+                        options={o.actors.map((a) => ({ value: a.memberId, label: a.name, hint: a.you ? "you" : "placeholder", icon: avatar(a.memberId, a.name) }))} />
+              </span>
             )}
             {/* What's left this week, with the league's trade rules in the tip (YGO-34). */}
             <span className="limits">
@@ -105,46 +114,34 @@ export default function MessagesPage() {
               </InfoTip>}
             </span>
           </div>
-          <div className="trades-layout">
-            <aside>
-              {o.threads.length === 0 && (
-                <p className="muted small thread-hint">
-                  {o.open
-                    ? "Trades happen in conversations: pick a player below, then propose a trade or just say hello."
-                    : "Pick a player below to start a conversation."}
-                </p>
-              )}
-              <ul className="thread-list">
-                {o.threads.map((t) => (
-                  <li key={t.withMemberId} className={t.withMemberId === withId ? "selected" : undefined}>
-                    <button onClick={() => choose({ with: t.withMemberId })}>
-                      <PlayerAvatar name={t.with} passcode={season.participants.find((p) => p.memberId === t.withMemberId)?.avatar} size="sm" />
-                      <span className="grow">{t.with}</span>
-                      {t.awaitingYou > 0 && <span className="badge ban-limited">{t.awaitingYou} for you</span>}
-                      <CountBadge count={t.unread} />
-                      {t.live > t.awaitingYou && <span className="badge">{t.live - t.awaitingYou} open</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <select aria-label="Start a conversation" value="" onChange={(e) => e.target.value && choose({ with: e.target.value })}>
-                <option value="">{o.threads.length ? "New conversation…" : "Message a player…"}</option>
-                {o.players.map((p) => <option key={p.memberId} value={p.memberId}>{p.name}</option>)}
-              </select>
-            </aside>
-            <section>
-              {withId ? (
-                <Thread key={`${o.as}-${withId}`} base={base} as={o.as ?? ""} withId={withId} open={o.open} rules={o.rules} onChange={refresh}
-                        propose={propose && o.open} onProposeHandled={() => choose({ propose: "" })} />
-              ) : (
-                <p className="muted">
-                  {o.open
-                    ? "Choose a conversation, or start one. To trade, open a conversation with that player and use “Propose a trade”."
-                    : "Choose a conversation, or start one."}
-                </p>
-              )}
-            </section>
-          </div>
+          {o.threads.length === 0 && (
+            <p className="muted small thread-hint">
+              {o.open
+                ? "Trades happen in conversations: pick a player below, then propose a trade or just say hello."
+                : "Pick a player below to start a conversation."}
+            </p>
+          )}
+          {o.threads.length > 0 && <h5 className="chat-section">Your conversations</h5>}
+          <ul className="thread-list">
+            {o.threads.map((t) => (
+              <li key={t.withMemberId}>
+                <button onClick={() => onChange({ with: t.withMemberId })}>
+                  <PlayerAvatar name={t.with} passcode={season.participants.find((p) => p.memberId === t.withMemberId)?.avatar} size="sm" />
+                  <span className="grow">{t.with}</span>
+                  {t.awaitingYou > 0 && <span className="badge ban-limited">{t.awaitingYou} for you</span>}
+                  <CountBadge count={t.unread} />
+                  {t.live > t.awaitingYou && <span className="badge">{t.live - t.awaitingYou} open</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <h5 className="chat-section">{o.threads.length ? "New conversation" : "Message a player"}</h5>
+          <Select className="chat-new" value="" placeholder="Choose a player…" ariaLabel="Start a conversation with"
+                  onChange={(v) => onChange({ with: v })}
+                  options={[...o.players].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({
+                    value: p.memberId, label: p.name, icon: avatar(p.memberId, p.name),
+                    hint: o.threads.some((t) => t.withMemberId === p.memberId) ? "open conversation" : undefined,
+                  }))} />
         </>
       )}
     </>
@@ -223,8 +220,8 @@ function Approvals({ base, offers, onDone }: { base: string; offers: TradeOffer[
   );
 }
 
-function Thread({ base, as, withId, open, rules, onChange, propose, onProposeHandled }: {
-  base: string; as: string; withId: string; open: boolean; rules: TradesOverview["rules"]; onChange: () => void;
+function Thread({ base, as, withId, open, rules, onChange, onBack, propose, onProposeHandled }: {
+  base: string; as: string; withId: string; open: boolean; rules: TradesOverview["rules"]; onChange: () => void; onBack: () => void;
   propose: boolean; onProposeHandled: () => void;
 }) {
   const [version, setVersion] = useState(0);
@@ -264,7 +261,9 @@ function Thread({ base, as, withId, open, rules, onChange, propose, onProposeHan
     if (data) { reloadSeason(); reloadLeague(); onChange(); }
   }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (thread.error) return <p className="bad">Couldn't load the conversation ({thread.error})</p>;
+  if (thread.error) {
+    return <p className="bad">Couldn't load the conversation ({thread.error}). <button className="link" onClick={onBack}>All conversations</button></p>;
+  }
   if (!thread.data) return <Loading />;
   const t = thread.data;
   const myRoster = rosters.data?.players.find((p) => p.memberId === as) ?? rosters.data?.players.find((p) => p.you) ?? null;
@@ -302,6 +301,7 @@ function Thread({ base, as, withId, open, rules, onChange, propose, onProposeHan
   return (
     <>
       <h5 className="thread-head">
+        <button className="ghost sm chat-back" onClick={onBack} aria-label="Back to all conversations">←</button>
         With {t.with}
         {open && <span className="muted">
           You: {left(t.mine.tradesLeft, "trade")}, {left(t.mine.claimsLeft, "claim")} left · {t.with}: {left(t.theirs.tradesLeft, "trade")},{" "}

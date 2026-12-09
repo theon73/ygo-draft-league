@@ -1,6 +1,9 @@
 package com.ygoleague.notify;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.common.PublicIdType;
+import com.ygoleague.common.PublicIds;
+import com.ygoleague.league.LeagueMemberRepository;
 import com.ygoleague.league.League;
 import com.ygoleague.league.LeagueAccess;
 import com.ygoleague.league.LeagueRole;
@@ -48,6 +51,18 @@ public class LeagueNotifications {
     /** @param discordUserId null keeps it, "" removes it; ping null keeps it */
     public record MyPingsUpdate(String discordUserId, Boolean ping) {}
 
+    /**
+     * Your Discord settings on your profile (YGO-139): the user id (account-wide) and, for each league you're in, whether
+     * you're pinged there.
+     */
+    public record MyDiscord(String discordUserId, List<LeaguePing> leagues) {}
+
+    /** @param postsOnTheClock the league posts "on the clock" messages (pings only come with those) */
+    public record LeaguePing(String leagueId, String name, boolean ping, boolean postsOnTheClock) {}
+
+    /** @param discordUserId the new id; "" or null removes it */
+    public record MyDiscordUpdate(String discordUserId) {}
+
     /** Where a league's notifications of one kind go. */
     public record Target(String webhookUrl, String leagueName) {}
 
@@ -55,7 +70,13 @@ public class LeagueNotifications {
     private final DiscordWebhook discord;
     private final JdbcClient jdbc;
 
-    public LeagueNotifications(LeagueAccess access, DiscordWebhook discord, JdbcClient jdbc) {
+    private final LeagueMemberRepository members;
+    private final PublicIds publicIds;
+
+    public LeagueNotifications(LeagueAccess access, DiscordWebhook discord, JdbcClient jdbc, LeagueMemberRepository members,
+                               PublicIds publicIds) {
+        this.members = members;
+        this.publicIds = publicIds;
         this.access = access;
         this.discord = discord;
         this.jdbc = jdbc;
@@ -117,18 +138,41 @@ public class LeagueNotifications {
     public MyPings updateMyPings(String leagueId, MyPingsUpdate update, CurrentUser caller) {
         var me = access.require(leagueId, caller, LeagueRole.MEMBER);
         if (update == null) throw bad("Send the settings");
-        if (update.discordUserId() != null) {
-            String id = update.discordUserId().strip();
-            if (!id.isEmpty() && !id.matches("[0-9]{17,20}")) {
-                throw bad("A Discord user id is a 17 to 20 digit number (Discord: Developer Mode on, then right-click your name, Copy User ID)");
-            }
-            jdbc.sql("update app_user set discord_user_id = :id where id = :u")
-                    .param("id", id.isEmpty() ? null : id, java.sql.Types.VARCHAR).param("u", caller.userId()).update();
-        }
+        if (update.discordUserId() != null) saveDiscordUserId(update.discordUserId(), caller);
         if (update.ping() != null) {
             jdbc.sql("update league_member set discord_ping = :p where id = :m").param("p", update.ping()).param("m", me.getId()).update();
         }
         return myPings(me.getLeague().getId(), me.getId(), caller.userId());
+    }
+
+    /** Your Discord user id and your pings in every league you're in (not deleted ones), by league name. */
+    @Transactional(readOnly = true)
+    public MyDiscord myDiscord(CurrentUser caller) {
+        String id = jdbc.sql("select discord_user_id from app_user where id = :u").param("u", caller.userId())
+                .query(String.class).optional().orElse(null);
+        List<LeaguePing> leagues = members.findMembershipsOfUser(caller.userId()).stream()
+                .filter(m -> !m.getLeague().isArchived())
+                .map(m -> new LeaguePing(publicIds.encode(PublicIdType.LEAGUE, m.getLeague().getId()), m.getLeague().getName(),
+                        jdbc.sql("select discord_ping from league_member where id = :m").param("m", m.getId()).query(Boolean.class).single(),
+                        target(m.getLeague().getId(), NotificationEvent.DRAFT_ON_THE_CLOCK).isPresent()))
+                .sorted(java.util.Comparator.comparing(LeaguePing::name, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        return new MyDiscord(id, leagues);
+    }
+
+    @Transactional
+    public MyDiscord updateMyDiscord(MyDiscordUpdate update, CurrentUser caller) {
+        saveDiscordUserId(update == null || update.discordUserId() == null ? "" : update.discordUserId(), caller);
+        return myDiscord(caller);
+    }
+
+    private void saveDiscordUserId(String raw, CurrentUser caller) {
+        String id = raw.strip();
+        if (!id.isEmpty() && !id.matches("[0-9]{17,20}")) {
+            throw bad("A Discord user id is a 17 to 20 digit number (Discord: Developer Mode on, then right-click your name, Copy User ID)");
+        }
+        jdbc.sql("update app_user set discord_user_id = :id where id = :u")
+                .param("id", id.isEmpty() ? null : id, java.sql.Types.VARCHAR).param("u", caller.userId()).update();
     }
 
     /**

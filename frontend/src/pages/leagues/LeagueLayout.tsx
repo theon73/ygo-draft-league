@@ -99,7 +99,8 @@ function LeagueMenu({ owner }: { owner: boolean }) {
       <nav className="menu-list" aria-label="League">
         <NavLink to="seasons" end>Seasons</NavLink>
         <NavLink to="members">Members</NavLink>
-        <NavLink to="settings">Settings</NavLink>
+        {/* The owner's alone (YGO-139); your Discord pings are on your profile. */}
+        {owner && <NavLink to="settings">Settings</NavLink>}
         {owner && <NavLink to="seasons/new" className="menu-extra">New season</NavLink>}
       </nav>
     </details>
