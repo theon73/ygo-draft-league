@@ -768,3 +768,47 @@ Later: the pieces listed under "Not yet" in YGO-120's and YGO-122's notes.
   when it uses it); attacking with floaters on purpose (Theo: not wanted); continuous effects that stop a monster
   attacking for good.
 
+
+## Build notes (YGO-141)
+
+Theo's notes from practice Gauntlet duels (2026-12-09):
+
+- **Second copies of a Continuous card.** The bot chained two Skill Drains, paying 2000 LP for one effect. Now a
+  Continuous Spell or Trap stays Set while the same card is face-up on the bot's field or is one of its links on the
+  chain, until that copy leaves the field (`CardRules.redundantCopy`). It doesn't apply when the face-up copy has
+  targets (a second Spellbinding Circle goes on another monster), or to effects that stack (burn, LP gain, draws, stat
+  changes: Solemn Wishes, The A. Forces).
+- **After the Struggle.** It was played at random, even on the first turn. Theo: its purpose is to destroy a stronger
+  opposing monster by attacking it with a weaker one. Every monster that battles is destroyed at the end of the Battle
+  Phase. The rule (`CardRules.afterTheStruggle`) runs only in the bot's Main Phase 1, after turn 1, and compares two
+  futures, each through the opponent's next attacks:
+  - **With the card:** one Attack Position monster attacks an opposing monster it can't destroy in battle, and both
+    are destroyed. It gains the target's worth and loses the attacker, the card and the battle damage.
+  - **Without it:** the bot's usual attacks.
+
+  A weak monster that the opponent's would run over next turn anyway costs little, so a 1200 into a 2400 is worth it.
+  It's played after the summons and before any position change. The planned monster then attacks alone, into the
+  planned target, and the bot's other monsters stay home. If the target has left the field, nothing attacks unless
+  attacking directly is lethal.
+- **Injection Fairy Lily** (Theo: she went to Defense Position instead of destroying his Green Baboon, and paid in
+  Defense Position, where it does nothing). Her damage-calculation boost (2000 LP for +3000 ATK) counts in the bot's
+  plans for attacks, summons and positions, as long as the bot can pay. The rule (`CardRules.battleBoost`) applies to
+  any monster tagged with its own damage-calculation boost paid in LP; in this pool that's only Lily.
+  - **When it pays (Theo):** only in Attack Position, attacking or attacked, when the boost destroys a monster it
+    otherwise wouldn't and that monster is worth at least the LP paid. It also pays when the boost makes a direct
+    attack lethal.
+  - **Dire (Theo):** she counts as 400 and may go to Defense Position only when paying would leave the bot in lethal
+    range of the opponent's field next turn (rule 13's limit, as for Solemn Judgment).
+- **Equip Traps** (Theo: the bot put Metalmorph on his monster). Traps that equip themselves as a plain stat boost
+  (Metalmorph, Brutal Potion, Blast with Chain, D - Chain) were judged by no rule. Now the equip rules (5 and 6) judge
+  them as Equip Spells: in the bot's own turn, on its own monster, when the boost wins a battle or protects the
+  monster.
+- **Tests:** `PracticeDuelNotesTest` covers these cases:
+  - the Skill Drain held while one is face-up or on the chain;
+  - Spellbinding Circle not held;
+  - After the Struggle played with a 1200 against a 2400, not on turn 1, not when battle wins anyway, and not against
+    an empty field;
+  - only the weaker of two monsters attacks;
+  - Lily attacks a Green Baboon and pays, doesn't pay for a 1200, pays when attacked in Attack Position but never in
+    Defense Position, and goes to Defense Position only when paying is unsafe;
+  - Metalmorph goes on the bot's own monster, and stays Set when only the opponent's monster could take it.

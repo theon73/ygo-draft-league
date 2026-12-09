@@ -128,6 +128,7 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
         break;
       }
       case "flip": out.push([c.at + c.dur / 2, "flip", 1]); break;
+      case "resummon": out.push([c.at, "summon", 1]); break;
       case "turn": out.push([c.at, "turn", 1]); break;
       case "attack": out.push([c.at, "attack", 1], [c.at + c.dur * 0.5, "hit", 1]); break;
       case "lp": out.push([c.at, c.change < 0 ? "damage" : "gain", Math.max(0.6, Math.min(2, Math.abs(c.change) / 1500))]); break;
@@ -212,6 +213,18 @@ class Running {
         return;
       }
       case "stat": return this.stat(c);
+      case "resummon": {
+        // The monster swells and a gold ring bursts from it, as a Special Summon lands (the card is already there).
+        const card = this.card(c.anchor);
+        if (!card) return;
+        this.run(card, [
+          { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(232,198,130,0.95)", zIndex: 6 },
+          { transform: "scale(1.25)", boxShadow: "0 0 22px 8px rgba(232,198,130,0.9)", zIndex: 6, offset: 0.35 },
+          { transform: "scale(0.97)", boxShadow: "0 0 34px 14px rgba(232,198,130,0)", zIndex: 6, offset: 0.7 },
+          { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(232,198,130,0)", zIndex: 6 },
+        ], { duration: c.dur, delay: c.at, easing: "ease-out" });
+        return;
+      }
       default: return;
     }
   }
@@ -219,7 +232,10 @@ class Running {
   // ---- the cues
 
   private move(c: Extract<Cue, { kind: "move" }>) {
-    const from = this.center(c.from), to = this.center(c.to);
+    // Into a hand: onto the card's own slot, which stays hidden until it lands (YGO-141: the drawn card was already
+    // showing while it flew in). A slot no longer there (the card left the hand again) falls back to the hand's middle.
+    const slot = c.slot === undefined ? null : this.handSlot(c.to, c.slot);
+    const from = this.center(c.from), to = slot ? this.centerOf(slot) : this.center(c.to);
     if (!from || !to) return;
     const ghost = this.ghost(c.look, c.hold ? c.from : null);
     const { w, h } = size(ghost);
@@ -238,8 +254,9 @@ class Running {
       [-5, 5, -4, 3].forEach((dx, i) => frames.push({ offset: o(c.at + step * (i + 1)), transform: at({ x: from.x + dx, y: from.y }), opacity: 1 }));
     }
     frames.push({ offset: o(fly), transform: at(from), opacity: 1, easing: "cubic-bezier(.3,.7,.4,1)" });
-    const end = c.land === "field" ? at(to) : at(to, " scale(0.6)");
-    frames.push({ offset: 1, transform: end, opacity: c.land === "field" ? 1 : 0.15 });
+    const fit = slot ? ` scale(${slot.offsetWidth / (w || 1)})` : "";
+    const end = c.land === "field" ? at(to) : slot ? at(to, fit) : at(to, " scale(0.6)");
+    frames.push({ offset: 1, transform: end, opacity: c.land === "field" || slot ? 1 : 0.15 });
     const a = ghost.animate(frames, { duration: Math.max(1, total), fill: "forwards" });
     this.animations.push(a);
     a.onfinish = () => ghost.remove();
@@ -249,6 +266,10 @@ class Running {
       if (card) this.hideUntil(card, landed, () => {
         this.run(card, [{ transform: "scale(1.22)" }, { transform: "scale(0.96)", offset: 0.6 }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
         if (c.flash) this.run(card, [{ boxShadow: "0 0 0 0 rgba(232,198,130,0.95)" }, { boxShadow: "0 0 28px 10px rgba(232,198,130,0)" }], { duration: 700 });
+      });
+    } else if (slot) {
+      this.hideUntil(slot, landed, () => {
+        this.run(slot, [{ transform: "translateY(-6px)" }, { transform: "translateY(0)" }], { duration: 180, easing: "ease-out" });
       });
     } else if (c.land === "pile") {
       this.later(landed, () => {
@@ -360,10 +381,19 @@ class Running {
     return el?.classList.contains("duel-card") ? el : null;
   }
 
+  /** The card in a hand's `slot` (yours, or a card back in your opponent's), if the hand has that many. */
+  private handSlot(hand: Anchor, slot: number): HTMLElement | null {
+    const cards = this.find(hand)?.querySelectorAll<HTMLElement>(":scope > .duel-card, :scope > .duel-card-back");
+    return cards?.[slot] ?? null;
+  }
+
   /** An anchor's centre, in the board's coordinates (the layer's: it scrolls with the board). */
   private center(anchor: Anchor): Point | null {
     const el = this.find(anchor);
-    if (!el) return null;
+    return el ? this.centerOf(el) : null;
+  }
+
+  private centerOf(el: HTMLElement): Point {
     const r = el.getBoundingClientRect();
     return {
       x: r.left + r.width / 2 - this.origin.left - this.board.clientLeft + this.board.scrollLeft,

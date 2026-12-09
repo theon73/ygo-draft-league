@@ -113,9 +113,24 @@ final class CardRules {
             boolean steals = card.get().effects().stream().anyMatch(e -> "equip".equals(e.when()) && e.does("control"));
             return steals ? Family.STEAL : Family.EQUIP;
         }
+        if (isEquipTrap(card)) return Family.EQUIP;   // Metalmorph, Brutal Potion (YGO-141)
         Optional<CardTags.Effect> e = effectOf(a, board);
         if (e.isEmpty()) return Family.OTHER;
         return family(e.get(), card.map(CardTags.Card::kind).orElse(""));
+    }
+
+    /**
+     * A Trap that equips itself as a plain stat boost (Metalmorph, Brutal Potion, Blast with Chain, D - Chain; YGO-141:
+     * Metalmorph went on Theo's monster): judged by the equip rules (5 and 6) like an Equip Spell, so a boost goes on the
+     * bot's own monster, in its own turn. Equips that summon (Premature Burial) or take a card are left to their rules.
+     */
+    static boolean isEquipTrap(Optional<CardTags.Card> card) {
+        if (card.isEmpty() || card.get().equip() != null) return false;
+        List<CardTags.Effect> effects = card.get().effects();
+        boolean equipsItself = effects.stream().anyMatch(e -> e.when().startsWith("activate") && e.does("equip")
+                && !e.does("specialsummon") && !e.does("destroy") && !e.does("tograve") && !e.does("position"));
+        boolean boosts = effects.stream().anyMatch(e -> "equip".equals(e.when()) && e.atk() != null);
+        return equipsItself && boosts;
     }
 
     /** The family of one effect (YGO-120 adds rules 9-18's), for a card of {@code kind} (spell, trap, effect...). */
@@ -1299,6 +1314,161 @@ final class CardRules {
 
     /** Mirror Wall: its upkeep is its only tagged effect, but it works on attacks. */
     static final int MIRROR_WALL = 22359980;
+
+    // ---- second copies of a Continuous card (YGO-141)
+
+    static final int TYPE_CONTINUOUS = 0x20000;
+
+    /**
+     * A second copy of a Continuous Spell or Trap that adds nothing (Theo: two Skill Drains in one chain paid 2000 LP for
+     * one effect): the same card is face-up on the bot's field, or is one of the bot's links on the chain, and works on
+     * the whole field (no targets: a second Spellbinding Circle on another monster is fine). Copies that stack (burn,
+     * LP gain, draws, stat changes: Solemn Wishes, The A. Forces) aren't held. The copy waits, face-down, until the
+     * first leaves the field.
+     */
+    boolean redundantCopy(Activatable a, Board board) {
+        int code = a.card().code();
+        boolean continuous = cards.card(code).map(d -> (d.type() & TYPE_CONTINUOUS) != 0).orElse(false);
+        if (!continuous) return false;
+        Card self = board.find(a.card());
+        if (self != null && self.faceUp()) return false;   // a face-up card's own effect, not a second activation
+        if (values.tags().effects(code).stream().anyMatch(e -> e.does("damage") || e.does("recover") || e.does("draw")
+                || e.does("stat") || e.does("search") || e.does("specialsummon"))) return false;
+        boolean onField = board.me().fieldSpells().anyMatch(c -> c.faceUp() && c.code() == code && c.targets().isEmpty()
+                && (self == null || !same(c, self)));
+        boolean onChain = board.chain().stream().anyMatch(l -> l.player() == board.seat() && l.code() == code
+                && l.targets().isEmpty());
+        return onField || onChain;
+    }
+
+    // ---- battle boosts paid in LP (YGO-141: Injection Fairy Lily)
+
+    /**
+     * A monster's own damage-calculation boost paid in LP (Injection Fairy Lily: 2000 LP for +3000 ATK): {@code atk}
+     * gained, {@code lp} paid; null for any other card.
+     */
+    record Boost(int atk, int lp) {}
+
+    Boost battleBoost(int code) {
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (!e.when().equals("quick:damage-calc") || !"self".equals(e.scope()) || e.atk() == null || e.atk() <= 0) continue;
+            if (e.lpCost() > 0) return new Boost(e.atk(), e.lpCost());
+        }
+        return null;
+    }
+
+    /**
+     * Whether the bot can pay a monster's battle boost now (Theo, YGO-141): only while paying doesn't leave it in lethal
+     * range of the opponent's field next turn (rule 13's limit). Otherwise the game is dire: no boost, and the monster is
+     * judged on its own ATK (Lily goes to Defense Position).
+     */
+    boolean canBoost(int code, Board board) {
+        Boost b = battleBoost(code);
+        return b != null && board.myLp() > b.lp() && lpSafe(b.lp(), List.of(), 0, board);
+    }
+
+    /** A monster's ATK for the bot's battle plans: with its boost while the bot can pay it. */
+    int battleAttack(Card c, Board board) {
+        return c.attack() + (c.faceUp() && canBoost(c.code(), board) ? battleBoost(c.code()).atk() : 0);
+    }
+
+    /** The same for a monster in hand (its printed ATK), for summons and their position. */
+    int battleAttack(int code, int attack, Board board) {
+        return attack + (canBoost(code, board) ? battleBoost(code).atk() : 0);
+    }
+
+    /**
+     * Whether a boost is worth paying to destroy {@code target} (Theo, YGO-141): its worth is at least the LP paid
+     * (Green Baboon yes, a 1200 vanilla no).
+     */
+    boolean boostWorth(int code, Card target, Board board) {
+        Boost b = battleBoost(code);
+        return b != null && values.worth(target, board) >= b.lp();
+    }
+
+    /**
+     * The boost during damage calculation (YGO-141): paid when the bot's monster is in the battle in Attack Position, the
+     * bot can pay, and the boost turns the battle: it destroys a monster it wouldn't otherwise, worth at least the LP
+     * paid; or, attacking directly, it makes the damage lethal.
+     */
+    boolean boostNow(Activatable a, Board board) {
+        Card mine = board.find(a.card());
+        Boost b = mine == null ? null : battleBoost(mine.code());
+        Message.Attack last = null;
+        for (Message m : board.recent()) if (m instanceof Message.Attack x) last = x;
+        if (b == null || last == null || !mine.inAttack() || !canBoost(mine.code(), board)) return false;
+        Card attacker = board.find(last.attacker());
+        Card target = last.target() == null ? null : board.find(last.target());
+        boolean attacking = attacker != null && same(attacker, mine);
+        Card other = attacking ? target : attacker;
+        if (attacking && other == null) return mine.attack() < board.opponentLp() && mine.attack() + b.atk() >= board.opponentLp();
+        if (other == null) return false;
+        int stat = attacking ? statToBeat(other) : other.attack();
+        return mine.attack() <= stat && mine.attack() + b.atk() > stat && boostWorth(mine.code(), other, board);
+    }
+
+    // ---- After the Struggle (YGO-141)
+
+    static final int AFTER_THE_STRUGGLE = 25345186;
+
+    /**
+     * After the Struggle's plan for this turn (set by the bot when it activates it): every monster that battles is
+     * destroyed at the end of the Battle Phase, so only {@code struggleAttacker} (the bot's Monster Zone) attacks, into
+     * {@code struggleTarget} (the opponent's).
+     */
+    int struggleTurn = -1, struggleAttacker = -1, struggleTarget = -1;
+
+    /** The plan behind an After the Struggle verdict: the bot's attacker and the opponent's monster it attacks. */
+    record Struggle(Card attacker, Card target) {}
+
+    Struggle lastStruggle;
+
+    /**
+     * After the Struggle (Theo: its purpose is to destroy an opponent's stronger monster by attacking it with a weaker
+     * one). In the bot's Main Phase 1, two futures compared, each through the opponent's next attacks: with the card,
+     * one of the bot's Attack Position monsters attacks an opponent's monster it can't destroy in battle and both are
+     * destroyed (the target's worth gained; the attacker, the card and the battle damage lost), and the bot's other
+     * monsters stay home, since every monster that battles is destroyed; without it, the bot's usual attacks. A weak
+     * attacker that their monster would run over next turn anyway costs little, so the trade comes out ahead.
+     */
+    Verdict afterTheStruggle(Board board) {
+        lastStruggle = null;
+        if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return Verdict.no("no battle this turn");
+        if (struggleTurn == board.turn()) return Verdict.no("already played this turn");
+        List<Card> attackers = board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).toList();
+        if (attackers.isEmpty()) return Verdict.no("no monster to attack with");
+        List<Card> mine = board.me().fieldMonsters().toList();
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        List<Card> beatable = beatableInBattle(board);
+        List<Card> afterAttacks = theirs.stream().filter(t -> beatable.stream().noneMatch(b -> same(b, t))).toList();
+        int without = values.battleGain(myAttackers(board), theirs, board, this::punishesAttack)
+                - values.attacksCost(afterAttacks, mine, board.myLp());
+        int best = Integer.MIN_VALUE;
+        Struggle plan = null;
+        for (Card t : afterAttacks) {
+            if (!t.faceUp() && values.memory().recall(t) == null) continue;   // a face-down monster it knows nothing of
+            int stat = statToBeat(t);
+            for (Card a : attackers) {
+                if (a.attack() > stat) continue;   // wins the battle anyway
+                int damage = stat - a.attack();
+                if (damage >= board.myLp()) continue;
+                List<Card> theirsLeft = theirs.stream().filter(c -> !same(c, t)).toList();
+                List<Card> mineLeft = mine.stream().filter(c -> !same(c, a)).toList();
+                int with = values.worth(t, board) - values.value(a) - Values.CARD - damage
+                        - values.attacksCost(theirsLeft, mineLeft, board.myLp() - damage);
+                if (with > best) {
+                    best = with;
+                    plan = new Struggle(a, t);
+                }
+            }
+        }
+        if (plan == null) return Verdict.no("nothing it can't destroy in battle");
+        int gain = best - without;
+        if (gain <= 0) return Verdict.no("with " + best + " vs without " + without);
+        lastStruggle = plan;
+        return new Verdict(gain, null, "with " + best + " vs without " + without);
+    }
+
 
     // ---- dodging (YGO-121)
 
