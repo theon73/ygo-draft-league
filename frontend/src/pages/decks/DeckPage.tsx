@@ -387,7 +387,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                 : bySeason && season.error ? `Couldn't load ${seasonFmt!.name}'s rules (${season.error}); checking sizes only.` : null}
               picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
-      <StatsPanel list={list} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
+      <StatsPanel deckId={initial.id} list={list} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
     </section>
   );
 

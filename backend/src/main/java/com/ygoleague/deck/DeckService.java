@@ -415,14 +415,18 @@ public class DeckService {
         boolean taken = jdbc.sql("select exists (select 1 from deck where user_id = :u and name = :n and deleted_at is null)")
                 .param("u", user.userId()).param("n", name).query(Boolean.class).single();
         long copy = insert(user, taken ? copyName(name, user.userId()) : name, d.folderId, cover, sections);
-        copyFormat(d, copy);
+        copySettings(d, copy);
         return new Created(deckId(copy), List.of());
     }
 
-    private void copyFormat(DeckRow from, long to) {
-        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s where id = :d")
+    /** A copy keeps the deck's format and its combos (YGO-135). */
+    private void copySettings(DeckRow from, long to) {
+        jdbc.sql("""
+                        update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s,
+                                        combo_odds = (select combo_odds from deck where id = :from)
+                        where id = :d""")
                 .param("l", from.formatList).param("c", from.formatCutoff).param("s", from.formatSeason, java.sql.Types.BIGINT)
-                .param("d", to).update();
+                .param("from", from.id).param("d", to).update();
     }
 
     private int bump(long deckId) {
@@ -730,7 +734,7 @@ public class DeckService {
                 .list();
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         long copy = insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections);
-        copyFormat(d, copy);
+        copySettings(d, copy);
         jdbc.sql("""
                         insert into deck_variant (deck_id, name, position, is_base)
                         select :copy, name, position, false from deck_variant where deck_id = :d and not is_base order by position, id""")
@@ -1103,7 +1107,8 @@ public class DeckService {
         return out;
     }
 
-    private Map<Long, DeckCard> cards(Collection<Long> cardIds) {
+    /** The catalog's cards by id (unknown ids left out). */
+    Map<Long, DeckCard> cards(Collection<Long> cardIds) {
         if (cardIds.isEmpty()) return Map.of();
         Map<Long, DeckCard> out = new HashMap<>();
         jdbc.sql("""
@@ -1124,6 +1129,11 @@ public class DeckService {
     private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
                            int version, Long formatList, LocalDate formatCutoff, Long formatSeason, Instant createdAt,
                            Instant updatedAt) {}
+
+    /** The caller's (not deleted) deck's row id, or 404: for the deck's other parts' services (DeckCombos). */
+    long ownedDeck(String deckId, CurrentUser user) {
+        return require(deckId, user, false).id;
+    }
 
     /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
     private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
