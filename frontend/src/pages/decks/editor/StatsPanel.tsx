@@ -1,23 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { DeckCard, DeckEntry } from "../../../api/decks";
-import CardImage from "../../../components/CardImage";
 import DeckBreakdown from "../../gauntlet/DeckBreakdown";
 import CombosTab from "./CombosTab";
 import { kind, sectionTotal, type DeckList } from "./deckState";
 import {
-  cardsByCopies, chanceOfAtLeastOne, copiesOf, kindCounts, levelCurve, monsterKind, percent, shuffled, tally, type Count,
+  cardsByCopies, chanceOfAtLeastOne, kindCounts, levelCurve, monsterKind, percent, tally, type Count,
 } from "./stats";
 
-// The Stats panel under the deck (YGO-134): what's in the deck (kinds, Level curve, Types and Attributes), a test hand,
+// The Stats panel under the deck (YGO-134): what's in the deck (kinds, Level curve, Types and Attributes),
 // the odds of opening with a card, and your combos' odds (YGO-135, CombosTab). Everything reads the list on screen (the variant's, on a variant's tab), so it
-// follows each edit. The open tab is remembered like the editor's other layout choices.
+// follows each edit. The open tab is remembered like the editor's other layout choices. (The Test hand tab went in YGO-138:
+// hand-test duels, YGO-137, do it with the real game.)
 
-type Tab = "breakdown" | "hand" | "odds" | "combos";
+type Tab = "breakdown" | "odds" | "combos";
 const TAB_KEY = "deckEditor.statsTab";
 const storedTab = (): Tab | null => {
   try {
     const t = localStorage.getItem(TAB_KEY);
-    return t === "breakdown" || t === "hand" || t === "odds" || t === "combos" ? t : null;
+    return t === "breakdown" || t === "odds" || t === "combos" ? t : null;
   } catch { return null; }
 };
 
@@ -27,7 +27,7 @@ export default function StatsPanel({ deckId, list, onShow }: { deckId: string; l
     setTab(t);
     try { if (t) localStorage.setItem(TAB_KEY, t); else localStorage.removeItem(TAB_KEY); } catch { /* private mode */ }
   };
-  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["hand", "Test hand"], ["odds", "Opening odds"], ["combos", "Combos"]];
+  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["odds", "Opening odds"], ["combos", "Combos"]];
 
   return (
     <section className="panel editor-stats" aria-label="Deck stats">
@@ -41,7 +41,6 @@ export default function StatsPanel({ deckId, list, onShow }: { deckId: string; l
         {tab && <button type="button" className="ghost sm stats-fold" onClick={() => choose(null)} title="Fold the stats away">Hide</button>}
       </div>
       {tab === "breakdown" && <Breakdown list={list} />}
-      {tab === "hand" && <TestHand main={list.main} onShow={onShow} />}
       {tab === "odds" && <Odds main={list.main} onShow={onShow} />}
       {tab === "combos" && <CombosTab deckId={deckId} main={list.main} onShow={onShow} />}
     </section>
@@ -88,53 +87,6 @@ function Breakdown({ list }: { list: DeckList }) {
         </figure>
       )}
       {monsters.length > 0 && <DeckBreakdown monsters={monsters} />}
-    </div>
-  );
-}
-
-// ---- Test hand ------------------------------------------------------------------------------------------------------
-
-const HAND_KEY = "deckEditor.handSize";
-
-function TestHand({ main, onShow }: { main: DeckEntry[]; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
-  const [size, setSize] = useState<5 | 6>(() => { try { return localStorage.getItem(HAND_KEY) === "6" ? 6 : 5; } catch { return 5; } });
-  const [order, setOrder] = useState<DeckEntry[]>([]);
-  const [drawn, setDrawn] = useState(0);
-  // A new hand whenever the Main Deck changes: an old one could hold a card that's no longer in it.
-  const signature = main.map((e) => `${e.card.cardId}:${e.passcode}x${e.copies}`).join(",");
-  const deal = (n: number) => { setOrder(shuffled(copiesOf(main))); setDrawn(n); };
-  useEffect(() => { deal(size); }, [signature]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const total = order.length;
-  if (total === 0) return <p className="muted small">Add cards to the Main Deck to draw a test hand.</p>;
-  const hand = order.slice(0, Math.min(drawn, total));
-  const pickSize = (n: 5 | 6) => {
-    setSize(n);
-    try { localStorage.setItem(HAND_KEY, String(n)); } catch { /* private mode */ }
-    deal(n);
-  };
-
-  return (
-    <div className="test-hand">
-      <div className="test-hand-controls">
-        <span className="layout-toggle" role="group" aria-label="Opening hand">
-          <button type="button" className={size === 5 ? "on" : ""} aria-pressed={size === 5} onClick={() => pickSize(5)} title="Going first">5 cards</button>
-          <button type="button" className={size === 6 ? "on" : ""} aria-pressed={size === 6} onClick={() => pickSize(6)} title="Going second (5 and your first draw)">6 cards</button>
-        </span>
-        <button type="button" className="sm" onClick={() => deal(size)}>New hand</button>
-        <button type="button" className="sm" disabled={drawn >= total} onClick={() => setDrawn((d) => d + 1)}>Draw a card</button>
-        <span className="muted small">{total - hand.length} left in the deck</span>
-      </div>
-      <ul className="test-hand-cards">
-        {hand.map((e, i) => (
-          <li key={i} className={i >= size ? "drew" : undefined}>
-            <button type="button" className="editor-card" onMouseEnter={() => onShow(e.card, e.passcode, false)} onClick={() => onShow(e.card, e.passcode, true)}
-                    aria-label={`${e.card.name}${i >= size ? " (drawn)" : ""}`}>
-              <CardImage passcode={e.passcode} size="small" alt="" />
-            </button>
-            <span className="deck-card-name" title={e.card.name}>{i >= size ? `Draw ${i - size + 1}: ` : ""}{e.card.name}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

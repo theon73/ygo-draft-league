@@ -34,7 +34,7 @@ export default function Home() {
       </div>
       <div className="features">
         <div className="panel"><h4>Any format</h4><p>Choose a TCG date and ban list; the card pool and copy limits follow from it.</p></div>
-        <div className="panel"><h4>A live draft</h4><p>Snake or linear, with pick timers, queues and Discord pings when you're on the clock.</p></div>
+        <div className="panel"><h4>A live draft</h4><p>Snake or linear, with pick timers, draft plans and Discord pings when you're on the clock.</p></div>
         <div className="panel"><h4>A full season</h4><p>Trades, free agency, a round-robin schedule, standings and playoffs to crown a champion.</p></div>
       </div>
     </section>

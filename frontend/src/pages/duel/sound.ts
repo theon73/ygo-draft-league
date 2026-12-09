@@ -7,7 +7,9 @@
  */
 export type SoundName =
   | "draw" | "land" | "summon" | "set" | "flip" | "turn" | "toGrave" | "attack" | "hit" | "damage" | "gain"
-  | "chain" | "negate" | "coin" | "dice" | "shuffle" | "yourTurn" | "theirTurn" | "victory" | "defeat";
+  | "chain" | "negate" | "coin" | "dice" | "shuffle" | "yourTurn" | "theirTurn" | "victory" | "defeat"
+  // The draft room's reveal (YGO-138): the card shakes, flips, lands big, flies off.
+  | "rumble" | "shimmer" | "reveal" | "whoosh";
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -86,6 +88,24 @@ export class Sfx {
       case "victory":
         [523, 659, 784, 1047].forEach((f, i) => this.tone(t + i * 0.14, i === 3 ? 0.9 : 0.25, "triangle", f, f, 0.22));
         return;
+      case "rumble":
+        this.tone(t, 0.55, "sine", 62, 44, 0.4);
+        for (let i = 0; i < 6; i++) this.noise(t + i * 0.08, 0.09, 420, 160, 0.16);
+        return;
+      case "shimmer":
+        this.noise(t, 0.16, 1800, 7000, 0.22);
+        [1047, 1319, 1568, 2093].forEach((f, i) => this.tone(t + 0.04 + i * 0.035, 0.45, "sine", f, f, 0.05));
+        return;
+      case "reveal":
+        // A deep hit with a bright chord over it: the card arriving with weight.
+        this.tone(t, 0.7, "sine", 120, 38, 0.85);
+        this.noise(t, 0.3, 1400, 160, 0.4);
+        this.tone(t, 0.9, "sawtooth", 65, 60, 0.07);
+        [262, 330, 392, 523, 659].forEach((f, i) => this.tone(t + 0.03 + i * 0.012, 1.4, "triangle", f, f, 0.1));
+        return;
+      case "whoosh":
+        this.noise(t, 0.6, 260, 4200, 0.32);
+        return this.tone(t, 0.5, "sine", 180, 420, 0.06);
       case "defeat":
         [392, 330, 262, 196].forEach((f, i) => this.tone(t + i * 0.18, i === 3 ? 1 : 0.3, "triangle", f, f, 0.2));
         return;

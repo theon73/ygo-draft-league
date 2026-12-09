@@ -114,7 +114,7 @@ button.link { background: none; border: none; color: var(--text-2); padding: 0 0
   text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
 button.link:hover:not(:disabled) { background: none; color: var(--accent-strong); }
 /* Small square icon buttons (↑ ↓) */
-button.icon, td.actions button[aria-label*="Move"], ol.queue button[aria-label*="Move"], .tiebreaker-moves button {
+button.icon, td.actions button[aria-label*="Move"], .tiebreaker-moves button {
   padding: 0; width: 1.9rem; height: 1.9rem; font-size: 0.85rem;
 }
 
@@ -406,12 +406,31 @@ table.board td.slot > div { padding: 0.1rem 0.15rem; }
 .board-art.card-image-small { width: 18px; flex: 0 0 auto; border-radius: 2px; }
 .board-name { overflow: hidden; text-overflow: ellipsis; }
 .board-pick sup { font-size: 0.65rem; }
-ol.queue { padding-left: 1.4rem; margin: 0.5rem 0; }
-ol.queue li { display: flex; align-items: center; gap: 0.3rem; margin: 0.25rem 0; font-size: 0.85rem; }
-ol.queue button.icon { width: 1.6rem; height: 1.6rem; padding: 0; }
-ol.queue li.taken .queue-name { text-decoration: line-through; color: var(--text-3); }
-.queue-thumb.card-image-small, img.queue-thumb { width: 28px; }
-.queue-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The draft plan (YGO-138): available cards in order (the first is what an auto-pick takes), then the gone ones, greyed. */
+.plan-intro { margin: 0 0 0.5rem; }
+ol.plan, ul.plan { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; gap: 0.2rem; }
+.plan li { display: flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.3rem; border-radius: var(--radius-sm); font-size: 0.85rem; min-width: 0; }
+.plan li.next { background: var(--accent-wash); }
+.plan-no { width: 1.1rem; flex: 0 0 auto; text-align: right; color: var(--text-3); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.plan li.next .plan-no { color: var(--accent); }
+.plan-thumb.card-image-small, img.plan-thumb { width: 28px; display: block; }
+.plan-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan li button.primary.sm { padding: 0.2rem 0.55rem; }
+.plan-move { display: inline-flex; gap: 0.1rem; }
+.plan button.icon { width: 1.6rem; height: 1.6rem; }
+.plan-move button.icon { width: 1.35rem; }
+.plan li { gap: 0.3rem; }
+.plan-move button.icon { border-color: transparent; background: transparent; color: var(--text-2); }
+.plan-move button.icon:hover:not(:disabled) { background: var(--surface-2); }
+.plan button.plan-remove { margin-left: 0.25rem; color: var(--text-2); }
+.plan button.plan-remove:hover:not(:disabled) { color: var(--bad); border-color: var(--bad-line); background: var(--bad-wash); }
+.plan li.gone .card-preview-anchor, .plan li.gone .plan-thumb { filter: grayscale(1); opacity: 0.45; }
+.plan li.gone .plan-name { color: var(--text-3); display: flex; flex-direction: column; white-space: normal; }
+.plan li.gone .plan-name s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-note { font-size: 0.72rem; }
+.plan-gone { margin-top: 0.75rem; border-top: 1px solid var(--border-soft); padding-top: 0.5rem; }
+.plan-gone-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.plan-gone-head button { text-transform: none; letter-spacing: 0; }
 .commish { margin: 0.75rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; padding: 0.55rem 0.75rem;
   border: 1px dashed var(--border); border-radius: var(--radius); }
 .commish-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin-right: 0.35rem; }
@@ -482,7 +501,7 @@ button.info-tip:hover:not(:disabled), button.info-tip[aria-expanded="true"] { ba
 .draft-work { margin: 1rem 0; }
 .draft-work.with-queue { display: grid; gap: 0 1.5rem; }
 @media (min-width: 960px) {
-  .draft-work.with-queue { grid-template-columns: minmax(0, 1fr) 20rem; grid-template-areas: "picker queue"; align-items: start; }
+  .draft-work.with-queue { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-areas: "picker queue"; align-items: start; }
   .draft-work.with-queue .draft-picker { grid-area: picker; }
   .draft-work.with-queue .draft-queue { grid-area: queue; position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
 }
@@ -493,6 +512,156 @@ button.info-tip:hover:not(:disabled), button.info-tip[aria-expanded="true"] { ba
 .private { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.68rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2);
   border: 1px solid var(--border); border-radius: 999px; padding: 0.05rem 0.4rem; }
 label.check.away { font-size: 0.88rem; }
+
+/* The draft room (YGO-138): no panels, the layout makes the columns. Up next | the pick on the clock | recent picks,
+   then your plan along the bottom. The reveal: shake, flip, pop up, shrink, fly off right while a new "?" slides in. */
+nav.tabs.small.draft-view-toggle { margin: 0 0 0.75rem; justify-content: flex-end; }
+.room { --room-card: 13rem; margin-top: 0.25rem; }
+.room-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.room-progress { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); }
+.room-top-actions { display: inline-flex; align-items: center; gap: 0.4rem; }
+button.room-sound { padding: 0.45rem; border-radius: 999px; color: var(--text-2); display: inline-grid; place-items: center; }
+button.room-sound.off { color: var(--text-3); }
+button.room-full { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 1rem; border-radius: 999px; font-weight: 600;
+  background: var(--accent-wash); border: 1px solid var(--accent-line); color: var(--accent-strong); }
+button.room-full:hover:not(:disabled) { background: rgba(217, 180, 106, 0.2); border-color: var(--accent); color: var(--accent-strong); }
+.room-grid { display: grid; grid-template-columns: 12rem minmax(0, 1fr) 15rem; gap: 2rem; align-items: start; }
+.room-col h5, .room-plan h5 { margin: 0 0 0.75rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-3); }
+.room-col ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.room-col li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.9rem; }
+.room-n { flex: 0 0 2.2rem; color: var(--text-3); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-upnext li .player-avatar { margin-right: 0; }
+.room-upnext li.mine .room-name { color: var(--accent-strong); font-weight: 600; }
+.room-empty { color: var(--text-3); font-size: 0.85rem; margin: 0; }
+.room-recent .card-preview-anchor { min-width: 0; flex: 1; }
+.room-card { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.room-thumb.card-image-small { width: 26px; flex: 0 0 auto; border-radius: 3px; }
+.room-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.room-by { font-size: 0.75rem; color: var(--text-3); }
+
+.room-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.room-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; width: 100%; margin-bottom: 1.75rem; }
+.room-who { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.room-who .player-avatar.lg { margin: 0; }
+.room-who > div { display: flex; flex-direction: column; min-width: 0; }
+.room-pickno { font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.room-who strong { font-size: 1.6rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
+.room-who.mine strong { color: var(--accent-strong); }
+.room-who.mine .player-avatar.lg { box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(217, 180, 106, 0.35); }
+.room-team { font-size: 0.82rem; color: var(--text-2); }
+.room-clock { display: flex; align-items: flex-start; gap: 0.4rem; transition: opacity 0.4s; }
+.room-clock.waiting { opacity: 0.35; }
+.room-status { margin: 1.5rem 0 0; color: var(--text-2); text-align: center; min-height: 1.5rem; }
+.room-status strong { color: var(--text); }
+.room-owed { margin: 0.4rem 0 0; font-size: 0.85rem; color: var(--warn); text-align: center; }
+
+.room-menu { position: relative; }
+button.room-menu-btn { font-size: 1.2rem; line-height: 1; padding: 0.2rem 0.5rem; letter-spacing: 0.05em; }
+.room-menu-pop { position: absolute; right: 0; top: calc(100% + 0.4rem); z-index: 40; width: min(19rem, calc(100vw - 2rem));
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 0.4rem; }
+.commish-menu { display: flex; flex-direction: column; gap: 0.1rem; }
+.commish-menu-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-3); padding: 0.35rem 0.6rem 0.4rem; }
+button.commish-item { display: flex; align-items: flex-start; justify-content: flex-start; gap: 0.7rem; width: 100%; text-align: left; padding: 0.55rem 0.6rem;
+  background: transparent; border: none; border-radius: var(--radius-sm); color: var(--text); font-weight: 500; }
+button.commish-item:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.commish-icon { flex: 0 0 1.2rem; text-align: center; color: var(--text-2); font-size: 0.85rem; line-height: 1.35rem; }
+.commish-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.commish-text small { color: var(--text-3); font-size: 0.75rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.commish-item.danger, button.commish-item.danger .commish-icon { color: var(--bad); }
+button.commish-item.danger:hover:not(:disabled) { background: var(--bad-wash); color: var(--bad); }
+.commish-menu .timer-change { margin: 0.2rem 0.3rem 0.4rem; }
+.commish-menu .timer-change .round-block { line-height: 2.2; }
+.commish-menu > p.bad { margin: 0.4rem 0.6rem; }
+.reveal-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
+.reveal-slot { position: relative; width: var(--room-card); aspect-ratio: 59 / 86; perspective: 1400px; }
+.reveal-card { position: absolute; inset: 0; transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s; will-change: transform; }
+.reveal-inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+.reveal-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 10px; overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+.reveal-face.front { transform: rotateY(180deg); background: var(--surface-2); }
+.reveal-face.front .card-image { width: 100%; height: 100%; display: block; }
+.reveal-face.front img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card-back-big { position: relative; display: block; width: 100%; height: 100%; border-radius: 10px; overflow: hidden;
+  background: #3a2412; border: 1px solid #1c1108; box-shadow: inset 0 0 0 5px #4b2f17, inset 0 0 0 6px rgba(201, 163, 90, 0.55); }
+/* The vortex: dark spokes turning round the centre, fading to the brown frame at the edges. */
+.cb-vortex { position: absolute; inset: 7px; border-radius: 5px; overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 50%, rgba(20, 10, 4, 0) 0%, rgba(20, 10, 4, 0.35) 55%, rgba(40, 22, 9, 0.9) 100%),
+    radial-gradient(circle at 50% 50%, #c26a1e 0%, #7a3b10 9%, rgba(60, 28, 8, 0) 30%),
+    repeating-conic-gradient(from 12deg at 50% 50%, #2a1609 0deg 7deg, #4a2a12 9deg 14deg, #201106 16deg 22deg),
+    #2a1609; }
+.cb-vortex::after { content: ""; position: absolute; inset: -20%;
+  background: repeating-radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0 9px, rgba(0, 0, 0, 0.18) 10px 12px);
+  mix-blend-mode: multiply; }
+/* The oval at the heart, with the "?" in it. */
+.cb-oval { position: absolute; left: 50%; top: 50%; width: 56%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%;
+  display: grid; place-items: center; border: 3px solid #c9a35a; box-shadow: 0 0 0 2px #2a1609, 0 0 22px rgba(230, 150, 60, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.8);
+  background: radial-gradient(ellipse at 50% 40%, #6b3510 0%, #2c1507 65%, #140902 100%); }
+.cb-oval span { font: 700 3.6rem/1 Georgia, "Times New Roman", serif; color: #f0c97a; text-shadow: 0 0 18px rgba(240, 180, 90, 0.6), 0 2px 0 #3a1f08; }
+.phase-idle .reveal-card.waiting .reveal-face { animation: reveal-breathe 3.5s ease-in-out infinite; }
+@keyframes reveal-breathe { 50% { box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 38px rgba(230, 150, 60, 0.22); } }
+.phase-shake .reveal-card.picked { animation: reveal-shake 0.5s ease-in-out; }
+@keyframes reveal-shake {
+  0%, 100% { transform: none; } 15% { transform: rotate(-3deg) translateX(-5px); } 30% { transform: rotate(3deg) translateX(5px); }
+  45% { transform: rotate(-2.5deg) translateX(-4px); } 60% { transform: rotate(2deg) translateX(3px); } 80% { transform: rotate(-1deg); }
+}
+.phase-flip .reveal-inner, .phase-show .reveal-inner, .phase-shrink .reveal-inner, .phase-out .reveal-inner { transform: rotateY(180deg); }
+.phase-show .reveal-card.picked { transform: scale(1.8); }
+.phase-show .reveal-slot, .phase-shrink .reveal-slot { z-index: 56; }
+.phase-out .reveal-card.picked { transform: translateX(120vw) rotate(14deg); transition: transform 0.7s cubic-bezier(0.55, 0, 0.8, 0.2); }
+.reveal-card.incoming { animation: reveal-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes reveal-in { from { transform: translateX(-120vw) rotate(-10deg); } to { transform: none; } }
+.reveal-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(8, 12, 12, 0.62); backdrop-filter: blur(4px); opacity: 0;
+  pointer-events: none; transition: opacity 0.4s; }
+.phase-show .reveal-backdrop { opacity: 1; }
+.reveal-caption { position: absolute; top: calc(100% + 1rem); left: 50%; transform: translateX(-50%); z-index: 57; margin: 0; white-space: nowrap;
+  font-size: 1.05rem; font-weight: 600; animation: reveal-fade 0.3s ease both; }
+.phase-show .reveal-caption { top: calc(100% + 8.5rem); }
+@media (max-width: 900px) { .phase-show .reveal-caption { top: calc(100% + 6rem); white-space: normal; text-align: center; width: 90vw; } }
+.reveal-caption span { color: var(--text-2); font-weight: 400; }
+@keyframes reveal-fade { from { opacity: 0; } }
+.room-center:has(.phase-show) { overflow: visible; }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-card, .reveal-inner, .phase-shake .reveal-card.picked, .reveal-card.incoming { transition: opacity 0.3s !important; animation: none !important; }
+  .phase-show .reveal-card.picked { transform: none; }
+  .phase-out .reveal-card.picked { transform: none; opacity: 0; }
+}
+
+.room-plan { margin-top: 2.75rem; }
+.room-plan-head { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.room-plan-head h5 { margin: 0; }
+.room-plan-note { font-size: 0.8rem; color: var(--text-3); }
+.room-plan-head button.link { margin-left: auto; }
+ol.room-plan-cards { list-style: none; margin: 0; padding: 0.4rem 0.1rem 0.6rem; display: flex; gap: 0.8rem; overflow-x: auto; scrollbar-width: thin; }
+ol.room-plan-cards li { flex: 0 0 5.4rem; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.room-plan-card { position: relative; display: block; width: 100%; padding: 0; border: none; background: none; border-radius: 6px; }
+.room-plan-card .card-image { width: 100%; display: block; border-radius: 6px; }
+button.room-plan-card { transition: transform 0.15s, box-shadow 0.15s; }
+button.room-plan-card:hover:not(:disabled) { background: none; transform: translateY(-4px); box-shadow: 0 0 0 2px var(--accent), 0 10px 22px rgba(0, 0, 0, 0.4); }
+button.room-plan-card:disabled { opacity: 0.5; }
+.room-plan-n { position: absolute; top: 0.25rem; left: 0.25rem; min-width: 1.2rem; padding: 0 0.25rem; border-radius: 999px; background: rgba(10, 14, 14, 0.8);
+  color: var(--text-2); font-size: 0.68rem; text-align: center; font-variant-numeric: tabular-nums; }
+ol.room-plan-cards li:first-child .room-plan-n { background: var(--accent); color: var(--accent-ink); }
+.room-plan-name { font-size: 0.75rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .room { --room-card: 10.5rem; }
+  .room-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .room-center { order: -1; }
+  .room-col ol { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; }
+  .room-col li { flex: 0 0 auto; background: var(--surface); border-radius: 999px; padding: 0.3rem 0.7rem 0.3rem 0.4rem; opacity: 1 !important; }
+  .room-recent li { border-radius: var(--radius-sm); max-width: 13rem; }
+  .room-n { flex-basis: auto; }
+  .room-col h5 { margin-bottom: 0.5rem; }
+  .room-who strong { font-size: 1.3rem; }
+  .room-who .player-avatar.lg { width: 3rem; height: 3rem; }
+  .cb-oval span { font-size: 2.8rem; }
+  .phase-show .reveal-card.picked { transform: scale(1.6); }
+  .room-top { margin-bottom: 1rem; }
+  .room-progress { font-size: 0.7rem; }
+  button.room-full { padding: 0.45rem 0.8rem; font-size: 0.85rem; }
+}
 
 ul.my-picks { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: 0.75rem; }
 ul.my-picks li { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; min-width: 0; }
@@ -2549,7 +2718,7 @@ dialog.legal-in { width: min(34rem, calc(100vw - 2 * var(--gutter))); }
 .editor-checks p { margin: 0; }
 .editor-checks.has-problems { background: var(--bad-wash); border-color: var(--bad-line); }
 .editor-checks ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
-/* Deck stats (YGO-134): Breakdown, Test hand, Opening odds under the deck. */
+/* Deck stats (YGO-134): Breakdown, Opening odds under the deck. */
 .editor-stats { padding: 0.6rem 0.9rem; }
 .stats-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.75rem; }
 .stats-head h3 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
@@ -2572,10 +2741,6 @@ figure.level-curve li.one .level-curve-bar { background: #8f7444; }
 figure.level-curve li.two .level-curve-bar { background: #6b5835; }
 .level-curve-level { font-size: 0.75rem; color: var(--text-3); border-top: 1px solid var(--border-soft); width: 100%; text-align: center; padding-top: 0.15rem; }
 figure.level-curve p { margin: 0.4rem 0 0; }
-.test-hand-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-ul.test-hand-cards { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.9rem, 1fr)); gap: 0.55rem 0.45rem; }
-ul.test-hand-cards li { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
-ul.test-hand-cards li.drew button.editor-card { outline: 2px dashed var(--accent-line); outline-offset: 2px; }
 .odds-head { margin: 0 0 0.4rem; }
 .odds-head select { margin: 0 0.2rem; }
 .odds-any { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); background: var(--accent-wash); border: 1px solid var(--accent-line); display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; }

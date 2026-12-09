@@ -19,11 +19,14 @@ import com.ygoleague.notify.DiscordWebhook;
 import com.ygoleague.support.PostgresTestConfig;
 import com.ygoleague.user.AppUser;
 import com.ygoleague.user.AppUserRepository;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -278,7 +281,7 @@ class DraftApiTest {
     // ---- queue, timer, away (YGO-18) ----
 
     @Test
-    void theQueueIsPrivateHoldsPoolCardsAndLosesDraftedOnes() throws Exception {
+    void theQueueIsPrivateHoldsPoolCardsAndKeepsDraftedOnesMarked() throws Exception {
         readyWithKaibaInSeat2();
         mvc.perform(get(draft("/queue")).with(as(yugi))).andExpect(status().isForbidden());   // not a player
         queue(kaiba, "Card 3");
@@ -292,7 +295,12 @@ class DraftApiTest {
 
         send(post(draft("/start")), yugi, null).andExpect(status().isOk());
         pick(yugi, "Card 1", 1).andExpect(status().isOk());
-        mvc.perform(get(draft("/queue")).with(as(kaiba))).andExpect(listAt("$.cards[*].name", List.of("Card 3")));
+        // YGO-138: a drafted card stays in the plan, unavailable, until its owner clears it.
+        mvc.perform(get(draft("/queue")).with(as(kaiba)))
+                .andExpect(listAt("$.cards[*].name", List.of("Card 1", "Card 3")))
+                .andExpect(listAt("$.cards[*].available", List.of(false, true)));
+        send(post(draft("/undo")), yugi, null).andExpect(status().isOk());   // an undone pick makes it available again, in place
+        mvc.perform(get(draft("/queue")).with(as(kaiba))).andExpect(listAt("$.cards[*].available", List.of(true, true)));
     }
 
     @Test
@@ -374,6 +382,36 @@ class DraftApiTest {
                 .andExpect(jsonPath("$.onTheClock.overallPick").value(4));
         Assertions.assertEquals(List.of("PICK", "AUTO", "SKIP"),
                 jdbc.queryForList("select kind from draft_pick order by sequence", String.class));
+    }
+
+    @Test
+    void aRevealHoldsTheNextPickItsTimerAndAwayModeUntilItEnds() throws Exception {
+        DraftService target = AopTestUtils.getTargetObject(drafts);
+        ReflectionTestUtils.setField(target, "reveal", Duration.ofSeconds(5));
+        try {
+            readyWithKaibaInSeat2();
+            timer(60, "AUTO_PICK", null, null);
+            queue(kaiba, "Card 5");
+            send(put(draft("/away")), kaiba, "{\"away\":true}").andExpect(status().isOk());
+            send(post(draft("/start")), yugi, null).andExpect(status().isOk());
+
+            pick(yugi, "Card 1", 1).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.onTheClock.seat").value(2))   // Kaiba is away, but the reveal comes first
+                    .andExpect(jsonPath("$.revealUntil").exists());
+            drafts.expireDue(Instant.now().plusSeconds(6));   // the reveal is over: away mode picks
+            String body = mvc.perform(get(draft("")).with(as(yugi)))
+                    .andExpect(jsonPath("$.board[1].pick.name").value("Card 5"))
+                    .andExpect(jsonPath("$.board[1].pick.auto").value(true))
+                    .andExpect(jsonPath("$.onTheClock.seat").value(3))
+                    .andReturn().getResponse().getContentAsString();
+            // The next timer starts when this reveal ends, and nobody picks before then.
+            var view = new tools.jackson.databind.ObjectMapper().readTree(body);
+            Instant revealUntil = Instant.parse(view.get("revealUntil").asString());
+            Assertions.assertEquals(revealUntil.plusSeconds(60), Instant.parse(view.get("deadline").asString()));
+            pick(yugi, "Card 2", 3).andExpect(status().isConflict());
+        } finally {
+            ReflectionTestUtils.setField(target, "reveal", Duration.ZERO);
+        }
     }
 
     @Test
@@ -681,7 +719,7 @@ class DraftApiTest {
         Assertions.assertEquals("""
                 **S1 draft**
                 #1 · **P1** drafted **Card 1** (picked by Yugi)
-                #2 · **Kaiba** auto-drafted **Card 5** from their queue.
+                #2 · **Kaiba** auto-drafted **Card 5** from their draft plan.
                 ⏰ **P3** is on the clock: pick #3 (round 1).""", posts().getLast());
     }
 

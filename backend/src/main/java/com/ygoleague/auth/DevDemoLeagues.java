@@ -386,7 +386,7 @@ class DevDemoLeagues implements ApplicationRunner {
         CurrentUser picker = run.demo().users().values().stream()
                 .filter(u -> u.displayName().equals(clock.displayName())).findFirst().orElse(run.demo().alice());
         long card = run.board().remove(run.random().nextInt(Math.min(5, run.board().size())));
-        return draft.pick(run.demo().leagueId(), run.seasonId(), new DraftService.PickRequest(card, clock.overallPick()), picker);
+        return draft.pickWithoutReveal(run.demo().leagueId(), run.seasonId(), new DraftService.PickRequest(card, clock.overallPick()), picker);
     }
 
     private void draftAll(Run run, int rounds) {

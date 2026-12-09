@@ -465,7 +465,7 @@ Built 2026-12-08 on `ygo-134-deck-stats` (stacked on `ygo-133-season-decks`). Fr
   of the 3 ticked (6 cards): 57.7%"), e.g. a deck's starters.
 - **Left for later:** the Hand test duels row below (a real duel from a chosen or random hand).
 - **Test hand is temporary** (Theo, 2026-12-08): Hand test duels will take its place. Keep it until then in case its
-  logic (`stats.ts`: `copiesOf`, `shuffled`) is reused there, then delete the tab.
+  logic (`stats.ts`: `copiesOf`, `shuffled`) is reused there, then delete the tab. Deleted in YGO-138 (2026-12-09), with those two helpers.
 - **Next (Theo, 2026-12-08): combo odds.** Single-card odds are useful, but what a player wants is how often they hit
   *their combos* by a given turn, and how often they open a dead hand. Example: the Demise combo is Demise + Advanced
   Ritual Art, or either one with Manju (a searcher for both); Senju searches the Ritual Monster too; Doom Dozer and
@@ -577,8 +577,7 @@ Built 2026-12-08 on `ygo-137-hand-test-duels`, then reworked with Theo's feedbac
   check (it's for trying starts); cards the engine can't play are refused as for practice duels.
 - **Duel page:** a "Hand test" badge; "Choose hand" and "New hand" where Concede would be; the page is keyed by duel,
   so a new deal starts on a clean screen.
-- **Left for later:** deleting YGO-134's Test hand tab, as Theo planned once hand-test duels exist (kept for now: it's
-  the instant look with no duel; Theo's call).
+- **Deleted in YGO-138** (Theo, 2026-12-09): YGO-134's Test hand tab, now that hand-test duels exist.
 
 ## 9. AI help (later, exploratory)
 

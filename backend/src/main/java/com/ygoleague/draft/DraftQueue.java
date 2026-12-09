@@ -26,7 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>Only the player sees and edits their queue, not even commissioners: it's their plan.
  *   <li>It can be edited during setup and the draft; it only holds cards in the pool.
- *   <li>A card leaves every queue once all its copies are drafted.
+ *   <li>A drafted card stays in the queue, marked unavailable, until the player removes it (YGO-138: the queue is
+ *       their draft plan, and seeing what went is part of it; an undone pick makes it available again in place).
+ *       Auto-picks skip unavailable cards.
  * </ul>
  */
 @Service
@@ -66,11 +68,11 @@ public class DraftQueue {
         SeasonPlayer me = me(ref);
         editable(ref.season());
         List<Long> cards = new ArrayList<>(new LinkedHashSet<>(cardIds == null ? List.of() : cardIds));
-        if (cards.size() > MAX_CARDS) throw bad("A queue holds at most " + MAX_CARDS + " cards");
+        if (cards.size() > MAX_CARDS) throw bad("A draft plan holds at most " + MAX_CARDS + " cards");
         if (!cards.isEmpty()) {
             long inPool = jdbc.sql("select count(*) from pool_card where season_id = :s and card_id in (:c) and removed_in_week is null")
                     .param("s", ref.season().getId()).param("c", cards).query(Long.class).single();
-            if (inPool != cards.size()) throw bad("Only cards in the pool can be queued");
+            if (inPool != cards.size()) throw bad("Only cards in the pool can go in a draft plan");
         }
         jdbc.sql("delete from draft_queue where season_player_id = :p").param("p", me.getId()).update();
         for (int i = 0; i < cards.size(); i++) {
@@ -86,12 +88,12 @@ public class DraftQueue {
         SeasonAccess.SeasonRef ref = access.member(leagueId, seasonId, caller);
         SeasonPlayer me = me(ref);
         editable(ref.season());
-        if (cardId == null) throw bad("Choose a card to queue");
+        if (cardId == null) throw bad("Choose a card to add to your plan");
         boolean inPool = jdbc.sql("select exists (select 1 from pool_card where season_id = :s and card_id = :c and removed_in_week is null)")
                 .param("s", ref.season().getId()).param("c", cardId).query(Boolean.class).single();
-        if (!inPool) throw bad("Only cards in the pool can be queued");
+        if (!inPool) throw bad("Only cards in the pool can go in a draft plan");
         long size = jdbc.sql("select count(*) from draft_queue where season_player_id = :p").param("p", me.getId()).query(Long.class).single();
-        if (size >= MAX_CARDS) throw bad("A queue holds at most " + MAX_CARDS + " cards");
+        if (size >= MAX_CARDS) throw bad("A draft plan holds at most " + MAX_CARDS + " cards: clear the drafted ones to make room");
         jdbc.sql("""
                         insert into draft_queue (season_player_id, card_id, position)
                         values (:p, :c, (select coalesce(max(position), 0) + 1 from draft_queue where season_player_id = :p))
@@ -113,16 +115,6 @@ public class DraftQueue {
                 .param("s", season.getId()).param("p", seasonPlayerId).param("rev", banListRevision(season), java.sql.Types.BIGINT)
                 .param("forbiddenOk", draft.forbiddenDraftable())
                 .query(Long.class).optional();
-    }
-
-    /** Takes a card out of every queue in the season once all its copies are held. */
-    void dropIfTaken(Season season, long cardId) {
-        jdbc.sql("""
-                        delete from draft_queue q using season_player sp
-                        where sp.id = q.season_player_id and sp.season_id = :s and q.card_id = :c
-                          and (select p.copies <= %s from pool_card p where p.season_id = :s and p.card_id = :c)"""
-                        .formatted(PoolOwnership.HELD_COPIES))
-                .param("s", season.getId()).param("c", cardId).update();
     }
 
     // ---- Internals ----------------------------------------------------------------------------
@@ -157,7 +149,7 @@ public class DraftQueue {
         return players.findBySeasonIdOrderBySeat(ref.season().getId()).stream()
                 .filter(p -> p.getSeat() != null && p.getMember().getId().equals(ref.me().getId()))
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only players in this season have a pick queue"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only players in this season have a draft plan"));
     }
 
     private static void editable(Season season) {

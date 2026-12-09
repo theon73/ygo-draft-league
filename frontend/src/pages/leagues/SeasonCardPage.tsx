@@ -96,7 +96,7 @@ function describe(h: OwnershipChange, who: (memberId: string | null, name: strin
   return (
     <>
       {who(h.toMemberId, h.to)} drafted it{h.draftPick != null && ` with pick ${h.draftPick}`}
-      {h.auto ? " (auto-pick from the queue)" : h.onBehalfBy ? ` (picked by ${h.onBehalfBy})` : ""}
+      {h.auto ? " (auto-picked from their draft plan)" : h.onBehalfBy ? ` (picked by ${h.onBehalfBy})` : ""}
     </>
   );
 }

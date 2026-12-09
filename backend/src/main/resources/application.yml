@@ -56,6 +56,9 @@ app:
     # Site admins as provider:subject, comma-separated. Your own identity is shown by
     # GET /api/auth/session once you're signed in. Config only, never the DB (see AdminAllowlist).
     admins: ${APP_ADMINS:}
+  draft:
+    # After each pick the draft room reveals the card (YGO-138); the next pick waits this long. Tests use 0.
+    reveal-seconds: 5
   catalog:
     ygoprodeck:
       base-url: https://db.ygoprodeck.com/api/v7
