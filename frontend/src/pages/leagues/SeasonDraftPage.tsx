@@ -1,9 +1,9 @@
 import PlayerAvatar from "../../components/PlayerAvatar";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   apiPost, apiPut, type DraftQueueState, type DraftSlot, type DraftState, type PickableSlot, type PickTimer, type PoolCard, type PoolCardPage,
-  type PoolFacets, type PoolSummary, type RoundBlock, type TimerExpiry,
+  type PoolFacets, type PoolSummary, type QueuedCard, type RoundBlock, type TimerExpiry,
 } from "../../api/client";
 import CardImage from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
@@ -19,16 +19,26 @@ import { seasonCardPath } from "./RostersPage";
 import { useSeason } from "./SeasonLayout";
 import { usePoolParams } from "./usePoolParams";
 import { useConfirm, type ConfirmOptions, Loading } from "../../components/Feedback";
+import { Countdown, serverOffset, useRevealing } from "./DraftClock";
+import DraftRoom, { type PickCard } from "./DraftRoom";
 
 // The draft room (the season's Draft tab). Before the start: settings, a board preview, the
 // readiness checklist and Start draft. During: who's on the clock, the latest picks, the board
 // filling in, and the available cards to pick from. After: the final board. It refetches whenever
 // the live connection (held by SeasonLayout) says the draft changed. Players also get their
-// private queue and away switch, before and during the draft.
+// private draft plan (the API calls it the queue) and away switch, before and during the draft.
 //
 // YGO-29 layout: a summary row of stat tiles replaces the old paragraph, the clock is a banner,
-// the latest picks show their card art, and when it's your pick the picker (with your queue
+// the latest picks show their card art, and when it's your pick the picker (with your plan
 // beside it on a wide screen) comes before the board instead of under 40 rounds of it.
+//
+// YGO-138: during the draft the default is the calm draft room (DraftRoom), with each pick revealed; the
+// full view is a click away, and drafting from it takes you back to the room to see your card revealed.
+// The choice is remembered in this browser.
+
+type View = "full" | "room";
+const VIEW_KEY = "draft.view";
+const storedView = (): View => { try { return localStorage.getItem(VIEW_KEY) === "full" ? "full" : "room"; } catch { return "room"; } };
 
 export default function SeasonDraftPage() {
   const { league, reload: reloadLeague } = useLeague();
@@ -36,14 +46,25 @@ export default function SeasonDraftPage() {
   const base = `/leagues/${league.id}/seasons/${season.id}/draft`;
   const draft = useApi<DraftState>(base, String(draftVersion));
   const [error, setError] = useState<string | null>(null);
+  const [view, setViewState] = useState<View>(storedView);
   const confirm = useConfirm();
-  // Players' own queue; refetched with the draft (an auto-pick or someone's pick changes it).
+  // Players' own plan; refetched with the draft (an auto-pick or someone's pick changes it).
   const playing = draft.data?.mySeat != null && draft.data.status !== "COMPLETE";
   const queue = useApi<DraftQueueState>(playing ? `${base}/queue` : null, String(draftVersion));
+  const setView = (v: View) => {
+    setViewState(v);
+    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
+  };
+  // After a pick from the full view, the room shows it being revealed.
+  const picker = usePick(base, (ok) => {
+    draft.reload();
+    if (ok) { setView("room"); window.scrollTo(0, 0); }
+  });
 
   if (draft.error) return <p className="bad">Couldn't load the draft ({draft.error})</p>;
   if (!draft.data) return <Loading />;
   const d = draft.data;
+  serverOffset(d);   // pins this response's clock offset now, while it's fresh (see DraftClock)
 
   const start = async () => {
     if (!(await confirm({
@@ -62,16 +83,42 @@ export default function SeasonDraftPage() {
     }
   };
 
-  // Your own pick (on the clock, or a skipped one to make up) puts the picker before the board.
-  const myTurn = d.status === "IN_PROGRESS" && d.pickable.some((p) => p.seat === d.mySeat);
-  const showPicker = d.status === "IN_PROGRESS" || playing;
+  const plan = playing && queue.data && (
+    <PlanPanel base={base} draft={d} queue={queue.data} picker={picker} onChanged={() => { queue.reload(); draft.reload(); }} />
+  );
+  const commishDone = () => { draft.reload(); reloadSeason(); reloadLeague(); };
+  const commish = d.status === "IN_PROGRESS" && d.canManage && <CommissionerControls draft={d} base={base} onDone={commishDone} />;
+  const live = d.status === "IN_PROGRESS";
+  const viewToggle = live && (
+    <nav className="tabs small draft-view-toggle" aria-label="Draft view">
+      <button className={view === "room" ? "active" : undefined} aria-pressed={view === "room"} onClick={() => setView("room")}
+              title="The clock, who's next, the latest picks and your plan">Draft room</button>
+      <button className={view === "full" ? "active" : undefined} aria-pressed={view === "full"} onClick={() => setView("full")}
+              title="Everything: the pool to pick from, the board and the full history">Full view</button>
+    </nav>
+  );
+
+  if (live && view === "room") {
+    return (
+      <>
+        <DraftRoom draft={d} plan={playing ? queue.data ?? null : null} picking={picker.busy} onFullView={() => setView("full")}
+                   commish={d.canManage && <CommissionerControls draft={d} base={base} onDone={commishDone} menu />}
+                   onDraft={(c, slot) => void picker.pick(c, slot, d.mySeat)} />
+        {picker.error && <p className="bad">{picker.error}</p>}
+      </>
+    );
+  }
+
+  // Your own pick (on the clock, or a skipped one to make up) puts the picker before the board, and so does
+  // planning before the start: the board is still empty then.
+  const myTurn = live && d.pickable.some((p) => p.seat === d.mySeat);
+  const workFirst = myTurn || (d.status === "NOT_STARTED" && playing);
+  const showPicker = live || playing;
   const work = showPicker && (
-    <div className={`draft-work${playing && queue.data ? " with-queue" : ""}`}>
-      {playing && queue.data && (
-        <aside className="draft-queue"><QueuePanel base={base} queue={queue.data} onChanged={() => { queue.reload(); draft.reload(); }} /></aside>
-      )}
+    <div className={`draft-work${plan ? " with-queue" : ""}`}>
+      {plan && <aside className="draft-queue">{plan}</aside>}
       <div className="draft-picker">
-        <Picker draft={d} base={base} queue={playing ? queue.data : null} onQueued={queue.reload} onPicked={() => draft.reload()} />
+        <Picker draft={d} base={base} queue={playing ? queue.data : null} picker={picker} onQueued={queue.reload} />
       </div>
     </div>
   );
@@ -104,19 +151,60 @@ export default function SeasonDraftPage() {
         </>
       ) : (
         <>
-          {d.status === "IN_PROGRESS" && <ClockBanner draft={d} />}
+          {viewToggle}
+          {live && <ClockBanner draft={d} />}
           <DraftSummary draft={d} />
           <RecentPicks draft={d} />
-          {d.status === "IN_PROGRESS" && d.canManage && <CommissionerControls draft={d} base={base} onDone={() => { draft.reload(); reloadSeason(); reloadLeague(); }} />}
+          {commish}
         </>
       )}
-      {myTurn ? <>{work}{board}</> : <>{board}{work}</>}
+      {workFirst ? <>{work}{board}</> : <>{board}{work}</>}
     </>
   );
 }
 
+// Drafting a card: the confirm dialog (with the card's art), then the pick. Shared by the pool browser and the plan.
+function usePick(base: string, onPicked: (ok: boolean) => void) {
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pick = async (c: PickCard, slot: PickableSlot, mySeat: number | null) => {
+    const forWhom = mySeat === slot.seat ? "" : ` for ${slot.displayName}`;
+    if (!(await confirm({
+      title: `Draft ${c.name}${forWhom}?`,
+      media: <CardImage passcode={c.passcode} size="small" alt="" className="confirm-art" />,
+      message: (
+        <>
+          <span className="confirm-stats">{c.detail}</span>
+          <span className="confirm-slot">
+            <strong>{slot.makeup ? "Make-up pick" : "Pick"} #{slot.overallPick}</strong> · Round {slot.round}
+          </span>
+          <span className="muted">Picks are final.</span>
+        </>
+      ),
+      confirmLabel: "Draft it",
+    }))) return;
+    setBusy(true);
+    setError(null);
+    let ok = false;
+    try {
+      // overallPick guards against a stale board: if someone else's pick landed first, it's refused.
+      await apiPost(`${base}/picks`, { cardId: c.cardId, overallPick: slot.overallPick });
+      ok = true;
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+      onPicked(ok);
+    }
+  };
+  return { pick, busy, error };
+}
+type Picking = ReturnType<typeof usePick>;
+
 // Pause/resume, undo the last pick, and (before any pick) back to setup.
-function CommissionerControls({ draft: d, base, onDone }: { draft: DraftState; base: string; onDone: () => void }) {
+// menu: laid out as the draft room's ⋯ menu (YGO-138), one row per action with a hint under it.
+function CommissionerControls({ draft: d, base, onDone, menu = false }: { draft: DraftState; base: string; onDone: () => void; menu?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingTimer, setEditingTimer] = useState(false);
@@ -154,6 +242,43 @@ function CommissionerControls({ draft: d, base, onDone }: { draft: DraftState; b
     ? "The pick will be owed again."
     : `${u.displayName} will be on the clock again${d.timer ? " with a fresh timer" : ""}.`)
     + (u?.kind === "AUTO" ? ` Their away mode turns off so it isn't picked again.` : "");
+  const pauseOrResume = () => void act(d.held ? "resume" : "pause");
+  const undo = () => void act("undo", { title: `Undo ${undoLabel}?`, message: `${undoNote} The undo is kept in the draft log.`, confirmLabel: "Undo pick", danger: true });
+  const unstart = () => void act("unstart", {
+    title: "Take the draft back to setup?",
+    message: "Its log (including undone picks) is cleared, and players, seats, the pool and the calendar can change again.",
+    confirmLabel: "Back to setup", danger: true,
+  });
+  const timerEditor = editingTimer && (
+    <div className="timer-change">
+      <TimerFields value={timer} onChange={setTimer} timeZone={d.timeZone} />
+      <p>
+        <button className="primary" onClick={() => void saveTimer()} disabled={busy}>Save timer</button>{" "}
+        <InfoTip>The pick on the clock gets the full new time from now (from the resume, if the draft is paused).</InfoTip>
+      </p>
+    </div>
+  );
+  if (menu) {
+    const item = (icon: string, label: string, hint: string, onClick: () => void, danger = false) => (
+      <button type="button" role="menuitem" className={`commish-item${danger ? " danger" : ""}`} onClick={onClick} disabled={busy}>
+        <span className="commish-icon" aria-hidden>{icon}</span>
+        <span className="commish-text"><span>{label}</span><small>{hint}</small></span>
+      </button>
+    );
+    return (
+      <div className="commish-menu" role="menu" aria-label="Commissioner controls">
+        <div className="commish-menu-label">Commissioner</div>
+        {d.held ? item("▶", "Resume draft", d.heldBy ? `Paused by ${d.heldBy}` : "Picks and the timer start again", pauseOrResume)
+          : item("❚❚", "Pause draft", "Stops picks and the timer", pauseOrResume)}
+        {u && item("↩", "Undo last pick", undoLabel!, undo)}
+        {item("⏱", editingTimer ? "Cancel timer change" : "Change timer",
+          d.timer ? `Now ${formatDuration(d.timer.seconds)} per pick` : "No time limit now", () => setEditingTimer((v) => !v))}
+        {timerEditor}
+        {d.canUnstart && item("⟲", "Back to setup", "Players, seats and the pool can change again", unstart, true)}
+        {error && <p className="bad">{error}</p>}
+      </div>
+    );
+  }
   return (
     <div className="commish">
       <span className="commish-label">Commissioner</span>
@@ -255,52 +380,8 @@ function pickList(picks: number[], show = 4): string {
 const EXPIRY_LABEL: Record<TimerExpiry, string> = {
   WAIT: "the draft waits",
   SKIP: "the pick is skipped (made up later)",
-  AUTO_PICK: "it auto-picks from the queue (or skips)",
+  AUTO_PICK: "it auto-picks from the player's draft plan (or skips)",
 };
-
-// Time left on the pick, ticking every second. The server's clock is the reference: the offset
-// between serverTime and the browser's clock when the draft was fetched corrects for a wrong local clock.
-function Countdown({ draft: d, timer, deadline }: { draft: DraftState; timer: PickTimer; deadline: string }) {
-  const [offset] = useState(() => Date.parse(d.serverTime) - Date.now());
-  const [now, setNow] = useState(() => Date.now() + offset);
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now() + offset), 1000);
-    return () => window.clearInterval(t);
-  }, [offset]);
-  const left = Date.parse(deadline) - now;
-  if (d.paused) {
-    return (
-      <div className="clock-time">
-        <span className="clock-left small">Overnight</span>
-        <span className="clock-caption">paused until {timer.pauseTo?.slice(0, 5)} ({d.timeZone.replaceAll("_", " ")})</span>
-      </div>
-    );
-  }
-  if (left <= 0) {
-    return (
-      <div className="clock-time overdue">
-        <span className="clock-left">0:00</span>
-        <span className="clock-caption">{timer.onExpiry === "WAIT" ? "time's up: waiting for the pick" : "time's up…"}</span>
-      </div>
-    );
-  }
-  return (
-    <div className={`clock-time${left < 30_000 ? " overdue" : ""}`}>
-      <span className="clock-left">{formatLeft(left)}</span>
-      <span className="clock-caption">left to pick</span>
-    </div>
-  );
-}
-
-function formatLeft(ms: number): string {
-  const s = Math.ceil(ms / 1000);
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d}d ${h}h`;
-  if (h > 0) return `${h}h ${m}m`;
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
-}
 
 const EXPIRY_SHORT: Record<TimerExpiry, string> = { WAIT: "waits", SKIP: "skips", AUTO_PICK: "auto-pick" };
 
@@ -328,8 +409,12 @@ function formatDuration(seconds: number, short = false): string {
   return short ? `${seconds} sec` : `${seconds} seconds`;
 }
 
-// The player's private queue: reorder, remove, and the away switch.
-function QueuePanel({ base, queue, onChanged }: { base: string; queue: DraftQueueState; onChanged: () => void }) {
+// The player's private draft plan (the queue, YGO-18; YGO-138 made it the plan): the cards they want, best first.
+// Available cards on top, in order, with a Draft button on each when it's their pick; cards that are gone (drafted, or
+// otherwise no longer available) greyed out below, with who took them and one button to clear them all.
+function PlanPanel({ base, draft: d, queue, picker, onChanged }: {
+  base: string; draft: DraftState; queue: DraftQueueState; picker: Picking; onChanged: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const act = async (change: () => Promise<unknown>) => {
@@ -344,42 +429,92 @@ function QueuePanel({ base, queue, onChanged }: { base: string; queue: DraftQueu
       onChanged();
     }
   };
-  const ids = queue.cards.map((c) => c.cardId);
-  const save = (next: number[]) => act(() => apiPut(`${base}/queue`, { cardIds: next }));
+  const open = queue.cards.filter((c) => c.available);
+  const gone = queue.cards.filter((c) => !c.available);
+  // Saved with the gone cards last: auto-picks skip them anyway, and this keeps the stored order matching the screen.
+  const save = (next: QueuedCard[]) => act(() => apiPut(`${base}/queue`, { cardIds: [...next, ...gone].map((c) => c.cardId) }));
+  const saveAll = (cards: QueuedCard[]) => act(() => apiPut(`${base}/queue`, { cardIds: cards.map((c) => c.cardId) }));
   const move = (i: number, by: number) => {
-    const next = [...ids];
+    const next = [...open];
     [next[i], next[i + by]] = [next[i + by], next[i]];
     void save(next);
   };
+  const remove = (c: QueuedCard) => saveAll(queue.cards.filter((x) => x.cardId !== c.cardId));
+
+  // My pick to make from the plan: the one on the clock if it's mine, else a skipped one I owe.
+  const mine = d.pickable.filter((p) => p.seat === d.mySeat);
+  const slot = mine.find((p) => !p.makeup) ?? mine[0];
+  const revealing = useRevealing(d);
+  const takenBy = new Map(d.board.filter((s) => s.pick).map((s) => [s.pick!.cardId, s]));
+  const names = new Map(d.seats.map((s) => [s.seat, s.displayName]));
+  const goneNote = (c: QueuedCard) => {
+    const s = takenBy.get(c.cardId);
+    if (!s) return "no longer available";
+    return s.seat === d.mySeat ? `you drafted it, #${s.overallPick}` : `${names.get(s.seat)} took it, #${s.overallPick}`;
+  };
+  const detail = (c: QueuedCard) => c.cardType;
 
   return (
     <>
       <h4 className="queue-head">
-        My queue <span className="private" title="Only you see your queue"><LockIcon /> private</span>
-        <InfoTip>Only you see your queue. If your timer runs out (or you're away), the first card in it that's still available is picked for you.</InfoTip>
+        My draft plan <span className="private" title="Only you see your plan"><LockIcon /> private</span>
+        <InfoTip>
+          The cards you want, best first. Only you see it. When it's your pick, draft straight from here. If your time runs out
+          (or you're away), the first card in it that's still available is picked for you.
+        </InfoTip>
       </h4>
+      {d.status === "NOT_STARTED" && (
+        <p className="muted small plan-intro">Line up the cards you want before the draft starts, best first. Add them with <strong>Add to plan</strong> on any card.</p>
+      )}
       <label className="check away">
         <input type="checkbox" checked={queue.away} disabled={busy}
                onChange={(e) => void act(() => apiPut(`${base}/away`, { away: e.target.checked }))} />{" "}
-        Away: auto-pick from my queue
-        <InfoTip>As soon as you're on the clock, the first available card in your queue is picked for you, without waiting for the timer. It turns off by itself when nothing in your queue is left.</InfoTip>
+        Away: auto-pick from my plan
+        <InfoTip>As soon as you're on the clock, the first available card in your plan is picked for you, without waiting for the timer. It turns off by itself when nothing in your plan is left.</InfoTip>
       </label>
-      {queue.cards.length === 0 ? (
-        <p className="muted small">Empty. Use Queue on a card to add it.</p>
+      {open.length === 0 ? (
+        <p className="muted small">{gone.length ? "Nothing left in your plan is still available." : "Empty. Use Add to plan on a card to add it."}</p>
       ) : (
-        <ol className="queue">
-          {queue.cards.map((c, i) => (
-            <li key={c.cardId} className={c.available ? undefined : "taken"}>
-              <CardPreview cardId={c.cardId}><CardImage passcode={c.passcode} size="small" alt="" className="queue-thumb" /></CardPreview>
-              <span className="queue-name">{c.name}{!c.available && <span className="muted"> (no longer available)</span>}</span>
-              <button onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Move ${c.name} up`}>↑</button>
-              <button onClick={() => move(i, 1)} disabled={busy || i === ids.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
-              <button className="icon" onClick={() => void save(ids.filter((id) => id !== c.cardId))} disabled={busy} aria-label={`Remove ${c.name}`} title="Remove">✕</button>
+        <ol className="plan">
+          {open.map((c, i) => (
+            <li key={c.cardId} className={i === 0 ? "next" : undefined}>
+              <span className="plan-no">{i + 1}</span>
+              <CardPreview cardId={c.cardId}><CardImage passcode={c.passcode} size="small" alt="" className="plan-thumb" /></CardPreview>
+              <span className="plan-name" title={c.name}>{c.name}</span>
+              {slot && (
+                <button className="primary sm" disabled={picker.busy || revealing} title={revealing ? "Revealing the last pick…" : undefined}
+                        onClick={() => void picker.pick({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: detail(c) }, slot, d.mySeat)}>
+                  Draft
+                </button>
+              )}
+              <span className="plan-move">
+                <button className="icon" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Move ${c.name} up`}>↑</button>
+                <button className="icon" onClick={() => move(i, 1)} disabled={busy || i === open.length - 1} aria-label={`Move ${c.name} down`}>↓</button>
+              </span>
+              <button className="icon plan-remove" onClick={() => void remove(c)} disabled={busy} aria-label={`Remove ${c.name}`} title="Remove from the plan">✕</button>
             </li>
           ))}
         </ol>
       )}
+      {gone.length > 0 && (
+        <div className="plan-gone">
+          <div className="plan-gone-head">
+            <span>Gone <span className="muted">({gone.length})</span></span>
+            <button className="sm" onClick={() => void saveAll(open)} disabled={busy}>Clear drafted</button>
+          </div>
+          <ul className="plan">
+            {gone.map((c) => (
+              <li key={c.cardId} className="gone">
+                <CardPreview cardId={c.cardId}><CardImage passcode={c.passcode} size="small" alt="" className="plan-thumb" /></CardPreview>
+                <span className="plan-name" title={c.name}><s>{c.name}</s><span className="plan-note">{goneNote(c)}</span></span>
+                <button className="icon plan-remove" onClick={() => void remove(c)} disabled={busy} aria-label={`Remove ${c.name}`} title="Remove from the plan">✕</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {error && <p className="bad">{error}</p>}
+      {picker.error && <p className="bad">{picker.error}</p>}
     </>
   );
 }
@@ -387,8 +522,8 @@ function QueuePanel({ base, queue, onChanged }: { base: string; queue: DraftQueu
 // The available cards, with the pool's filters (kept in this page's URL). Everyone can browse them
 // to plan; players can queue them; whoever may fill a slot gets a Draft button on each card, for the
 // slot chosen under "Picking for" (the one on the clock, or a skipped pick being made up).
-function Picker({ draft: d, base, queue, onQueued, onPicked }: {
-  draft: DraftState; base: string; queue: DraftQueueState | null; onQueued: () => void; onPicked: () => void;
+function Picker({ draft: d, base, queue, picker, onQueued }: {
+  draft: DraftState; base: string; queue: DraftQueueState | null; picker: Picking; onQueued: () => void;
 }) {
   const { league } = useLeague();
   const { season } = useSeason();
@@ -401,43 +536,15 @@ function Picker({ draft: d, base, queue, onQueued, onPicked }: {
   const cards = useApi<PoolCardPage>(`${poolBase}/cards?${query}`, String(d.picksMade));
   const facets = useApi<PoolFacets>(`${poolBase}/facets`);
   const summary = useApi<PoolSummary>(poolBase);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
-  const confirm = useConfirm();
   // The slot to fill: the one chosen, if still pickable, else the first (the clock comes first).
   const slot: PickableSlot | undefined = d.pickable.find((p) => p.overallPick === chosen) ?? d.pickable[0];
   const queued = new Set(queue?.cards.map((c) => c.cardId) ?? []);
+  const revealing = useRevealing(d);
+  const detail = (c: PoolCard) =>
+    `${/Spell|Trap/.test(c.cardType) ? cardStats(c) : `${c.cardType} · ${cardStats(c)}`}${c.banStatus ? ` · ${c.banStatus.replace("_", "-").toLowerCase()}` : ""}`;
 
-  const pick = async (c: PoolCard) => {
-    if (!slot) return;
-    const forWhom = d.mySeat === slot.seat ? "" : ` for ${slot.displayName}`;
-    if (!(await confirm({
-      title: `Draft ${c.name}${forWhom}?`,
-      media: <CardImage passcode={c.passcode} size="small" alt="" className="confirm-art" />,
-      message: (
-        <>
-          <span className="confirm-stats">{/Spell|Trap/.test(c.cardType) ? cardStats(c) : `${c.cardType} · ${cardStats(c)}`}{c.banStatus ? ` · ${c.banStatus.replace("_", "-").toLowerCase()}` : ""}</span>
-          <span className="confirm-slot">
-            <strong>{slot.makeup ? "Make-up pick" : "Pick"} #{slot.overallPick}</strong> · Round {slot.round}
-          </span>
-          <span className="muted">Picks are final.</span>
-        </>
-      ),
-      confirmLabel: "Draft it",
-    }))) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // overallPick guards against a stale board: if someone else's pick landed first, it's refused.
-      await apiPost(`${base}/picks`, { cardId: c.cardId, overallPick: slot.overallPick });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-      onPicked();
-    }
-  };
   const addToQueue = async (c: PoolCard) => {
     setError(null);
     try {
@@ -450,10 +557,11 @@ function Picker({ draft: d, base, queue, onQueued, onPicked }: {
   };
   const actions = (c: PoolCard) => (
     <>
-      {slot && <button className="primary" onClick={() => void pick(c)} disabled={busy}>Draft</button>}{" "}
+      {slot && <button className="primary" onClick={() => void picker.pick({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: detail(c) }, slot, d.mySeat)}
+                       disabled={picker.busy || revealing} title={revealing ? "Revealing the last pick…" : undefined}>Draft</button>}{" "}
       {queue && (queued.has(c.cardId)
-        ? <span className="muted">queued</span>
-        : <button onClick={() => void addToQueue(c)}>Queue</button>)}
+        ? <span className="muted small">in plan</span>
+        : <button onClick={() => void addToQueue(c)} title="Add to your draft plan">Add to plan</button>)}
     </>
   );
 
@@ -473,6 +581,7 @@ function Picker({ draft: d, base, queue, onQueued, onPicked }: {
         </label>
       )}
       {error && <p className="bad">{error}</p>}
+      {picker.error && <p className="bad">{picker.error}</p>}
       <PoolFilters key={`${params.get("q") ?? ""}|${params.get("cardText") ?? ""}`} params={params} setOne={setParam} setSome={setParams} setList={setList}
                    clear={clearFilters} facets={facets.data} hasBanList={!!summary.data?.banList} />
       {cards.error && <p className="bad">Couldn't load cards ({cards.error})</p>}
@@ -541,7 +650,7 @@ export function RecentPicks({ draft: d }: { draft: DraftState }) {
   const { league } = useLeague();
   const { season } = useSeason();
   const names = new Map(d.seats.map((s) => [s.seat, s.displayName]));
-  const picks = d.board.filter((s) => s.pick).sort((a, b) => b.pick!.madeAt.localeCompare(a.pick!.madeAt)).slice(0, 7);
+  const picks = d.board.filter((s) => s.pick).sort((a, b) => Date.parse(b.pick!.madeAt) - Date.parse(a.pick!.madeAt) || b.overallPick - a.overallPick).slice(0, 7);
   if (picks.length === 0) return null;
   return (
     <section className="recent-picks" aria-label="Latest picks">
@@ -618,7 +727,7 @@ function TimerFields({ value: f, onChange, timeZone }: { value: TimerForm; onCha
             </select>{" "}
             per pick; when it runs out{" "}
             <select value={f.onExpiry} onChange={(e) => set({ onExpiry: e.target.value as TimerExpiry })} aria-label="When time runs out">
-              <option value="AUTO_PICK">auto-pick from the player's queue (skip if empty)</option>
+              <option value="AUTO_PICK">auto-pick from the player's draft plan (skip if empty)</option>
               <option value="SKIP">skip (the player makes it up later)</option>
               <option value="WAIT">wait for the pick</option>
             </select>

@@ -41,6 +41,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -183,6 +186,8 @@ public class DraftService {
      * @param away             the caller's away mode (null if they don't play)
      * @param canPick          the caller may fill some slot now
      * @param serverTime       the server's clock, so a countdown can correct for the browser's
+     * @param revealUntil      while the latest pick is being revealed (YGO-138), when the reveal ends: nobody picks and the
+     *                         next timer doesn't run until then. Null when no reveal is on.
      */
     public record DraftView(DraftStatus status, boolean canManage, String timeZone, DraftOrder order, List<RoundBlock> rounds,
                             Instant scheduledStart, boolean forbiddenDraftable, PickTimer timer, int roundCount, int picksPerPlayer,
@@ -191,7 +196,8 @@ public class DraftService {
                             Instant heldSince, String heldBy, UndoView undoable, boolean canUnstart, String timerChangedBy,
                             Instant timerChangedAt, List<OwedPick> owed,
                             List<PickableSlot> pickable, Integer mySeat, Boolean away, boolean canPick,
-                            List<Check> readiness, Instant startedAt, String startedBy, Instant completedAt, Instant serverTime) {}
+                            List<Check> readiness, Instant startedAt, String startedBy, Instant completedAt, Instant serverTime,
+                            Instant revealUntil) {}
 
     private final SeasonAccess access;
     private final SeasonRulesService rules;
@@ -205,10 +211,20 @@ public class DraftService {
     private final LeagueNotifications notifications;
     private final ScheduleService schedule;
     private final TransactionTemplate tx;
+    /**
+     * The reveal (YGO-138): after each pick of a card, the draft room shows it for this long. Until it ends nobody can pick,
+     * away mode waits, and the next pick's timer hasn't started. {@code app.draft.reveal-seconds}, 5 by default (0 in tests).
+     * Not final so a test can turn it on for one case.
+     */
+    private Duration reveal;
+    /** Wakes a draft when a reveal ends, so away mode picks on time; null when the timer is off (tests). */
+    private final TaskScheduler wakeups;
 
     public DraftService(SeasonAccess access, SeasonRulesService rules, SeasonRepository seasons, SeasonPlayerRepository players,
                         DraftQueue queue, JdbcClient jdbc, ObjectMapper json, DraftEvents events, DraftAnnouncer announcer,
-                        LeagueNotifications notifications, ScheduleService schedule, PlatformTransactionManager txManager) {
+                        LeagueNotifications notifications, ScheduleService schedule, PlatformTransactionManager txManager,
+                        @Value("${app.draft.reveal-seconds:5}") long revealSeconds,
+                        @Value("${app.draft.timer.enabled:true}") boolean timerEnabled, ObjectProvider<TaskScheduler> scheduler) {
         this.access = access;
         this.rules = rules;
         this.seasons = seasons;
@@ -221,6 +237,8 @@ public class DraftService {
         this.notifications = notifications;
         this.schedule = schedule;
         this.tx = new TransactionTemplate(txManager);
+        this.reveal = Duration.ofSeconds(Math.max(0, revealSeconds));
+        this.wakeups = timerEnabled && revealSeconds > 0 ? scheduler.getIfAvailable() : null;
     }
 
     /**
@@ -273,7 +291,7 @@ public class DraftService {
                 + draft.picksPerPlayer() * seats.size() + " picks." + (draft.pickTimer() == null ? "" : " " + timerText(draft.pickTimer())));
         announcer.clockMoved(season);
         // Whoever is up first may be away already.
-        advance(season);
+        advance(season, Instant.now());
         changed(season);
         return view(season, true, caller);
     }
@@ -286,11 +304,22 @@ public class DraftService {
      */
     @Transactional
     public DraftView pick(String leagueId, String seasonId, PickRequest req, CurrentUser caller) {
+        return pick(leagueId, seasonId, req, caller, true);
+    }
+
+    /** {@link #pick} without waiting for reveals: for the dev seeds, which draft a whole board at once. */
+    @Transactional
+    public DraftView pickWithoutReveal(String leagueId, String seasonId, PickRequest req, CurrentUser caller) {
+        return pick(leagueId, seasonId, req, caller, false);
+    }
+
+    private DraftView pick(String leagueId, String seasonId, PickRequest req, CurrentUser caller, boolean waitForReveal) {
         SeasonAccess.SeasonRef ref = access.member(leagueId, seasonId, caller);
         Season season = ref.season();
         if (req == null || req.cardId() == null) throw bad("Choose a card to draft");
         Loaded d = lockOpen(season);
         if (d.pausedNow().isPresent()) throw conflict("The draft is paused");
+        if (waitForReveal && revealing(d, Instant.now())) throw conflict("The last pick is still being revealed: try again in a moment");
 
         OnTheClock clock = d.clock();
         Slot target;
@@ -314,7 +343,7 @@ public class DraftService {
 
         checkDraftable(season, d.config().draft(), req.cardId());
         record(season, target.overallPick(), player.getId(), "PICK", req.cardId(), caller.userId(), makeup);
-        if (!makeup) advance(season);
+        if (!makeup) advance(season, waitForReveal ? Instant.now() : null);
         changed(season);
         return view(season, ref.commissioner(), caller);
     }
@@ -333,7 +362,7 @@ public class DraftService {
             case DRAFTING -> {
                 lockOpen(season);
                 setAwayFlag(me.getId(), req.away());
-                if (req.away() && advance(season)) changed(season);
+                if (req.away() && advance(season, Instant.now())) changed(season);
             }
             default -> throw conflict("The draft is over");
         }
@@ -364,7 +393,7 @@ public class DraftService {
                 .param("s", season.getId()).param("u", caller.userId()).update();
         announcer.note(season, "▶️ " + DiscordText.escape(caller.displayName()) + " resumed the draft.");
         announcer.clockMoved(season);
-        advance(season);   // whoever is up may be away
+        advance(season, Instant.now());   // whoever is up may be away
         changed(season);
         return view(season, true, caller);
     }
@@ -472,18 +501,23 @@ public class DraftService {
         if (season == null) return;
         Loaded d = load(season, true).orElse(null);
         if (d == null || d.completed()) return;
+        // Away mode first: its pick waits for the reveal before it, and the wake-up scheduled for that may have been lost.
+        if (!revealing(d, now) && d.pausedNow().isEmpty() && advance(season, now)) {
+            changed(season);
+            return;
+        }
         PickTimer timer = d.timer();
         OnTheClock clock = d.clock();
         if (timer == null || clock == null || timer.onExpiry() == TimerExpiry.WAIT) return;
         Instant deadline = deadline(d, timer, zone(season));
-        if (deadline == null || now.isBefore(deadline)) return;   // paused, or not due
+        if (deadline == null || now.isBefore(deadline)) return;   // paused, revealing, or not due
 
         SeasonPlayer player = playerAt(season, d.config(), clock.slot().seat());
         Optional<Long> card = timer.onExpiry() == TimerExpiry.AUTO_PICK
                 ? queue.firstAvailable(season, player.getId(), d.config().draft()) : Optional.empty();
         if (card.isPresent()) record(season, clock.slot().overallPick(), player.getId(), "AUTO", card.get(), null, false);
         else record(season, clock.slot().overallPick(), player.getId(), "SKIP", null, null, false);
-        advance(season);
+        advance(season, now);
         changed(season);
     }
 
@@ -491,8 +525,11 @@ public class DraftService {
      * After the clock moves (or the draft resumes): completes the draft if every slot is filled, else
      * (unless paused) auto-picks for whoever is up while they're away (and their queue has something; if not, away turns off and
      * they're on the clock as usual). Returns whether it picked anything.
+     *
+     * <p>Away mode waits for the reveal of the pick before it (YGO-138): then it stops, and the wake-up at the reveal's end
+     * (or the timer's next tick) comes back here. {@code now} null: don't wait for reveals (the dev seeds).
      */
-    private boolean advance(Season season) {
+    private boolean advance(Season season, Instant now) {
         boolean picked = false;
         while (true) {
             Loaded d = load(season, false).orElseThrow();
@@ -501,6 +538,7 @@ public class DraftService {
                 return picked;
             }
             if (d.pausedNow().isPresent()) return picked;   // away mode waits for the resume
+            if (now != null && revealing(d, now)) return picked;
             Slot slot = d.clock().slot();
             SeasonPlayer player = playerAt(season, d.config(), slot.seat());
             boolean away = jdbc.sql("select draft_away from season_player where id = :p").param("p", player.getId())
@@ -525,9 +563,36 @@ public class DraftService {
                 .param("s", season.getId()).param("kind", kind).param("pick", overallPick).param("player", seasonPlayerId)
                 .param("card", cardId, java.sql.Types.BIGINT).param("by", madeBy, java.sql.Types.BIGINT).param("makeup", makeup)
                 .update();
-        if (cardId != null) queue.dropIfTaken(season, cardId);
         announcer.note(season, pickLine(overallPick, seasonPlayerId, kind, cardId, madeBy, makeup));
         if (!makeup) announcer.clockMoved(season);
+        if (cardId != null) wakeAfterReveal(season.getId());
+    }
+
+    /** Whether the latest pick is still being revealed at {@code now}. */
+    private boolean revealing(Loaded d, Instant now) {
+        Instant until = d.revealUntil(reveal);
+        return until != null && now.isBefore(until);
+    }
+
+    /** Once this reveal is over, lets away mode pick (if the draft has moved on by then, it finds nothing to do). */
+    private void wakeAfterReveal(long seasonId) {
+        if (wakeups == null) return;
+        wakeups.schedule(() -> {
+            try {
+                tx.executeWithoutResult(status -> wake(seasonId, Instant.now()));
+            } catch (RuntimeException e) {
+                log.warn("Draft wake-up failed for season {}", seasonId, e);
+            }
+        }, Instant.now().plus(reveal).plusMillis(250));
+    }
+
+    /** A reveal has ended: away mode may pick now. */
+    void wake(long seasonId, Instant now) {
+        Season season = seasons.findById(seasonId).orElse(null);
+        if (season == null) return;
+        Loaded d = load(season, true).orElse(null);
+        if (d == null || d.completed() || d.pausedNow().isPresent() || revealing(d, now)) return;
+        if (advance(season, now)) changed(season);
     }
 
     /** A pick-log row as a line of Discord news. */
@@ -542,7 +607,7 @@ public class DraftService {
         String prefix = "#" + overallPick + " · ";
         return switch (kind) {
             case "SKIP" -> prefix + player + " ran out of time: skipped (they can make it up later).";
-            case "AUTO" -> prefix + player + " auto-drafted " + card + " from their queue.";
+            case "AUTO" -> prefix + player + " auto-drafted " + card + " from their draft plan.";
             default -> {
                 boolean onBehalf = madeBy != null && !madeBy.equals(who[1] == null ? null : ((Number) who[1]).longValue());
                 String by = onBehalf ? " (picked by " + DiscordText.escape((String) who[3]) + ")" : "";
@@ -585,7 +650,7 @@ public class DraftService {
         String then = switch (t.onExpiry()) {
             case WAIT -> "the draft waits";
             case SKIP -> "the pick is skipped";
-            case AUTO_PICK -> "it auto-picks from the queue";
+            case AUTO_PICK -> "it auto-picks from the draft plan";
         };
         return per + " per pick; when it runs out, " + then + ".";
     }
@@ -691,9 +756,21 @@ public class DraftService {
          * restarts the timer, like any pick; after an undo or a timer change, whoever is on the clock
          * gets a fresh timer.
          */
-        Instant onClockSince() {
+        Instant onClockSince(Duration reveal) {
             Instant lastRow = log.isEmpty() ? startedAt : log.getLast().madeAt();
+            Instant revealed = revealUntil(reveal);   // the timer starts when the reveal of the pick before ends (YGO-138)
+            if (revealed != null) lastRow = revealed;
             return timerChange != null && timerChange.at().isAfter(lastRow) ? timerChange.at() : lastRow;
+        }
+
+        /**
+         * When the reveal of the latest row ends: only a card pick (on the clock or a make-up) is revealed; a skip or an undo
+         * isn't. Null for none. It may be in the past.
+         */
+        Instant revealUntil(Duration reveal) {
+            if (reveal.isZero() || log.isEmpty()) return null;
+            LogRow last = log.getLast();
+            return last.cardId() != null && !last.kind().equals("UNDO") ? last.madeAt().plus(reveal) : null;
         }
 
         /** The commissioner pause that's on, if any. */
@@ -786,8 +863,8 @@ public class DraftService {
     }
 
     /** When the pick on the clock runs out; null while the draft is paused. */
-    private static Instant deadline(Loaded d, PickTimer timer, ZoneId zone) {
-        return PickClock.deadline(d.onClockSince(), Duration.ofSeconds(timer.seconds()), zone, timer.pauseFrom(), timer.pauseTo(),
+    private Instant deadline(Loaded d, PickTimer timer, ZoneId zone) {
+        return PickClock.deadline(d.onClockSince(reveal), Duration.ofSeconds(timer.seconds()), zone, timer.pauseFrom(), timer.pauseTo(),
                 d.holds());
     }
 
@@ -822,7 +899,7 @@ public class DraftService {
                     draft.picksPerPlayer() * seated.size(), draftable, draftable,
                     seated.stream().map(p -> new SeatView(p.getSeat(), p.getMember().getDisplayName(), p.getTeamName(), p.avatar())).toList(),
                     board, 0, null, null, false, false, null, null, null, false, null, null, List.of(), List.of(), mySeat, away, false,
-                    readiness(season), null, null, null, now);
+                    readiness(season), null, null, null, now, null);
         }
 
         // Started: the draft runs from the config recorded at the start, filled in from the pick log.
@@ -876,7 +953,8 @@ public class DraftService {
                 pause.map(Pause::from).orElse(null), pause.map(Pause::by).orElse(null), undoable,
                 canManage && running && d.effective().isEmpty(), d.timerChange() == null ? null : d.timerChange().by(),
                 d.timerChange() == null ? null : d.timerChange().at(), owed, pickable,
-                mySeat, away, !pickable.isEmpty(), List.of(), d.startedAt(), d.startedBy(), d.completedAt(), now);
+                mySeat, away, !pickable.isEmpty(), List.of(), d.startedAt(), d.startedBy(), d.completedAt(), now,
+                running && revealing(d, now) ? d.revealUntil(reveal) : null);
     }
 
     /** The draft's state as the live stream announces it. */

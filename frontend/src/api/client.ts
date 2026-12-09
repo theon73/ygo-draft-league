@@ -928,6 +928,7 @@ export interface DraftState {
   startedBy: string | null;
   completedAt: string | null;
   serverTime: string; // the server's clock when this was sent, to correct a countdown for the browser's
+  revealUntil: string | null; // YGO-138: while the latest pick is being revealed, when that ends (nobody picks until then)
 }
 
 export type TimerExpiry = "WAIT" | "SKIP" | "AUTO_PICK";

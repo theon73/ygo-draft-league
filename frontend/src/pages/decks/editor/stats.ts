@@ -1,7 +1,7 @@
 import type { DeckCard, DeckEntry } from "../../../api/decks";
 import { kind } from "./deckState";
 
-// Deck stats and test hands (YGO-134), as plain functions: what the Stats panel under the deck shows. No React here.
+// Deck stats (YGO-134), as plain functions: what the Stats panel under the deck shows. No React here.
 
 /** One row of a count: a label and how many copies. */
 export type Count = [label: string, n: number];
@@ -84,17 +84,4 @@ export function cardsByCopies(entries: DeckEntry[]): { card: DeckCard; passcode:
     m.set(e.card.cardId, c);
   }
   return [...m.values()].sort((a, b) => b.copies - a.copies || kind(a.card) - kind(b.card) || a.card.name.localeCompare(b.card.name));
-}
-
-/** Every copy in the Main Deck as its own card, in deck order: what a test hand shuffles. */
-export const copiesOf = (entries: DeckEntry[]): DeckEntry[] => entries.flatMap((e) => Array.from({ length: e.copies }, () => ({ ...e, copies: 1 })));
-
-/** A shuffled copy (Fisher-Yates); `random` is replaceable for tests. */
-export function shuffled<T>(items: T[], random: () => number = Math.random): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
