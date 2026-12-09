@@ -66,8 +66,8 @@ export default function LeagueSettings() {
 
       <h5>Week starts <InfoTip>
         Each league week (weekly trade and free-agent limits, match deadlines, "this week's matchups") runs from this moment to
-        the same moment a week later. Seasons lock in the week start when they begin, so changing it later won't reshuffle
-        a running season.
+        the same moment a week later. A league locks in the week start when it begins, so changing it later won't reshuffle
+        a running one.
       </InfoTip></h5>
       <select value={day} onChange={(e) => setDay(e.target.value as Weekday)} aria-label="Week starts on">
         {WEEKDAYS.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}
@@ -258,8 +258,8 @@ function DeleteLeague() {
       message: kept
         ? <>A result has been reported, so the league is kept, read-only: nothing in it can be changed, its invite links stop
             working, and you{others > 0 && <> and its {others} other member{others === 1 ? "" : "s"}</>} can still open it under{" "}
-            <strong>Past leagues</strong> to look back at its seasons. It can't be undone.</>
-        : <>This deletes the league and everything in it{seasons === 1 && <>: its season, with its pool, draft and trades</>}
+            <strong>Past leagues</strong> to look back at its draft and results. It can't be undone.</>
+        : <>This deletes the league and everything in it{seasons === 1 && <>: its pool, draft and trades</>}
             {seasons > 1 && <>: {seasons} seasons, with their pools, drafts and trades</>}
             {others > 0 && <>, for its {others} other member{others === 1 ? "" : "s"} too</>}. It can't be undone.</>,
       confirmLabel: "Delete league", danger: true,

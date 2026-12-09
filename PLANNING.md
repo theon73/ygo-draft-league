@@ -26,6 +26,7 @@ Realistically Theo will be one of the few users, and our league is the main real
 | Draft types | **Snake** (configurable rounds/picks per turn), **auction / salary cap**, **pack / booster** | Snake |
 | Packs | Both **real sets** (set lists, rarities, pack odds) and **commissioner-built cubes** | n/a |
 | Season continuity | **Fresh each season**: new pool, new draft. League history carries over; rosters don't. | ✓ |
+| League is the season (decided 2026-12-09, YGO-140) | **The UI shows only leagues.** A league is one run of play; playing again means a **new league made from scratch** (rules, pool, members re-invited), with no link to the old one: no "next season", no copy-from-season, no reverse-standings order. Underneath, the schema keeps League → Season (each new league gets one season, named after it). Leagues from before with several seasons keep a small season switcher. The league's Members page is part of the Players tab. | ✓ |
 | Drafts per season | One draft, held at the start of the season | ✓ |
 | Competition | **Round-robin + playoffs**, **Swiss**, **weekly H2H schedule** (fantasy-style), **ad hoc / ladder** | Round-robin + playoffs |
 | Players without accounts | **Placeholders allowed**: the owner can add named members, and a user claims the spot later through an invite | ✓ (lets a commissioner set up the season and draft order before everyone signs up) |

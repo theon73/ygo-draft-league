@@ -167,7 +167,7 @@ function Welcome({ leagueId }: { leagueId: string }) {
       {me && season.data && (
         <div className="panel welcome-step">
           <div className="grow">
-            <h5>Your team name in {season.data.name}</h5>
+            <h5>Your team name</h5>
             <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void saveTeam(); }}>
               <input value={team ?? me.teamName ?? ""} onChange={(e) => { setTeam(e.target.value); setSaved(false); }} placeholder="Optional" maxLength={40} />
               <button type="submit" disabled={team === null}>Save</button>

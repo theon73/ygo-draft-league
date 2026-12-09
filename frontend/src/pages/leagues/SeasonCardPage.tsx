@@ -19,7 +19,7 @@ export default function SeasonCardPage() {
   const info = useApi<SeasonCard>(`/leagues/${league.id}/seasons/${season.id}/cards/${encodeURIComponent(cardId)}`, String(draftVersion));
   const detail = useApi<CardDetail>(`/explore/cards/${encodeURIComponent(cardId)}`);
 
-  if (info.status === 404) return <p>That card isn't in this season's pool. <Link to={`/cards/${cardId}`}>See it in Cards</Link></p>;
+  if (info.status === 404) return <p>That card isn't in this league's pool. <Link to={`/cards/${cardId}`}>See it in Cards</Link></p>;
   if (info.error) return <p className="bad">Couldn't load the card ({info.error})</p>;
   if (!info.data) return <Loading />;
   const { card: c, owners, history } = info.data;
@@ -40,7 +40,7 @@ export default function SeasonCardPage() {
           </p>
           {detail.data && <p className="card-text">{detail.data.description}</p>}
 
-          <h5>This season</h5>
+          <h5>In this league</h5>
           <ul>
             {c.removedInWeek !== null ? (
               <li>Removed from the pool{c.removedInWeek > 0 ? ` from week ${c.removedInWeek}` : " during setup"}.</li>
@@ -66,7 +66,7 @@ export default function SeasonCardPage() {
 
           <h5>Ownership history</h5>
           {history.length === 0 ? (
-            <p className="muted">Nobody has held it this season.</p>
+            <p className="muted">Nobody has held it yet.</p>
           ) : (
             <ul>
               {history.map((h, i) => (

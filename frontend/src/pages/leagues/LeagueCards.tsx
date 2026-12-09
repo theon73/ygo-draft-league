@@ -19,9 +19,9 @@ export default function LeagueCards({ leagues }: { leagues: LeagueSummary[] }) {
               <span className="league-season muted">Deleted {new Date(l.archivedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
             ) : l.currentSeason ? (
               <span className="league-season">
-                {l.currentSeason.name} <span className={`pill status-${l.currentSeason.status}`}>{seasonStatusLabel[l.currentSeason.status]}</span>
+                <span className={`pill status-${l.currentSeason.status}`}>{seasonStatusLabel[l.currentSeason.status]}</span>
               </span>
-            ) : <span className="league-season muted">No seasons yet</span>}
+            ) : <span className="league-season muted">Not set up yet</span>}
           </Link>
         </li>
       ))}

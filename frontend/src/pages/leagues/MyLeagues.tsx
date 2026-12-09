@@ -29,7 +29,7 @@ export default function MyLeagues() {
       {leagues.data &&
         (leagues.data.length === 0 ? (
           <EmptyState title="No leagues yet" actions={<Link className="button primary" to="/leagues/new">Create a league</Link>}>
-            <p>Create one and you'll be its owner: you invite people, create seasons and commission them. Or ask a league owner for an invite link.</p>
+            <p>Create one and you'll be its owner: you invite people, set the rules and run it. Or ask a league owner for an invite link.</p>
           </EmptyState>
         ) : (
           <>

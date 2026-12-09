@@ -103,7 +103,7 @@ function SetupOverview({ base }: { base: string }) {
       )}
 
       <section className="overview-section">
-        <h4>The season ahead</h4>
+        <h4>What's ahead</h4>
         <div className="stat-tiles">
           <div className="stat-tile">
             <div className="stat-label">Cards</div>
@@ -116,7 +116,7 @@ function SetupOverview({ base }: { base: string }) {
             <div className="stat-sub">{d.order === "SNAKE" ? "Snake" : "Linear"}{d.roundCount ? ` · ${d.roundCount} rounds` : ""}</div>
           </div>
           <div className="stat-tile">
-            <div className="stat-label">Season</div>
+            <div className="stat-label">Matches</div>
             <div className="stat-value">{r.calendar.startDate ? `From ${fmtDate(r.calendar.startDate)}` : "Dates not set"}</div>
             <div className="stat-sub">
               {r.competition.format === "ROUND_ROBIN" ? "Round-robin" : "Format not chosen"} · best of {r.competition.bestOf}
@@ -148,8 +148,8 @@ function SetupOverview({ base }: { base: string }) {
 /**
  * The seat draw (YGO-32): its own moment, not a wizard step. The order is drawn at random (and
  * recorded for the league to see); it can be drawn again, or adjusted by hand on the Players tab,
- * until the draft starts. A season copied from a completed one can instead take that season's
- * reverse standings, last place first (YGO-39).
+ * until the draft starts. (YGO-39's "reverse of the previous season's standings" went with seasons in YGO-140; a draw
+ * made that way before still reads as one.)
  */
 function SeatDraw({ base }: { base: string }) {
   const { season, reload } = useSeason();
@@ -159,22 +159,6 @@ function SeatDraw({ base }: { base: string }) {
   if (seated.length < 2) return null;
   const drawn = season.lastDraw;
   const reversed = drawn?.method === "REVERSE_STANDINGS";
-  const from = season.copiedFrom?.status === "COMPLETE" ? season.copiedFrom : null;
-
-  const reverse = async () => {
-    if (drawn && !(await confirm({
-      title: `Use ${from!.name}'s reverse standings?`,
-      message: "Last place picks first and the champion last. This replaces the current order, and is recorded like a draw.",
-      confirmLabel: "Use reverse standings",
-    }))) return;
-    setError(null);
-    try {
-      await apiPost(`${base}/seats/reverse-standings`);
-      reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
 
   const draw = async () => {
     if (drawn && !(await confirm({
@@ -209,20 +193,14 @@ function SeatDraw({ base }: { base: string }) {
         ))}
       </ol>
       <p className="button-row">
-        {from && (
-          <button type="button" className={drawn ? undefined : "primary"} onClick={() => void reverse()} disabled={reversed}>
-            Reverse of {from.name}'s standings
-          </button>
-        )}
-        <button type="button" className={drawn || from ? undefined : "primary"} onClick={() => void draw()}>
+        <button type="button" className={drawn ? undefined : "primary"} onClick={() => void draw()}>
           {drawn && !reversed ? "Draw again" : "Draw at random"}
         </button>
         <Link className="button ghost" to="../players">Adjust by hand</Link>
       </p>
       <p className="muted small">
-        {from && <>Reverse standings: last place in {from.name} picks first and the champion last; anyone new picks before them. </>}
-        A random draw is shown to the league. If something's off, {from ? "change it" : "draw again"} or move players by hand on the
-        Players tab, until the draft starts.
+        A random draw is shown to the league. If something's off, draw again or move players by hand on the Players tab, until the
+        draft starts.
       </p>
       {error && <p className="bad">{error}</p>}
     </section>
@@ -230,42 +208,27 @@ function SeatDraw({ base }: { base: string }) {
 }
 
 /**
- * A completed season's way on (YGO-39): the owner starts the next season from a copy of this one
- * (the New season page, with this season ticked); once there is one, everyone gets a link to it.
+ * A finished league (YGO-140): there's no "next season" any more; playing again means a new league, made from scratch.
+ * An old league with a newer season (from before YGO-140) links to it.
  */
 function WhatsNext() {
   const { league } = useLeague();
   const { season } = useSeason();
-  const leagueBase = `/leagues/${league.id}`;
   if (season.next) {
     return (
       <div className="callout next-season">
-        <span className="grow"><strong>{season.next.name}</strong> {nextStatus(season.next.status)}</span>
-        <Link className="button sm primary" to={`${leagueBase}/seasons/${season.next.id}`}>Go to {season.next.name}</Link>
+        <span className="grow"><strong>This league went on</strong> in {season.next.name}.</span>
+        <Link className="button sm primary" to={`/leagues/${league.id}/seasons/${season.next.id}`}>Go to {season.next.name}</Link>
       </div>
     );
   }
-  if (league.myRole !== "OWNER") {
-    return <p className="callout next-season muted">This season is over. The league owner starts the next one.</p>;
-  }
   return (
     <div className="callout next-season">
-      <span className="grow">
-        <strong>This season is over.</strong> Start the next one from a copy of it: the players, rules, draft settings and card pool
-        come along, and you pick the dates.
-      </span>
-      <Link className="button sm primary" to={`${leagueBase}/seasons/new?from=${season.id}`}>Start the next season</Link>
+      <span className="grow"><strong>This league is over.</strong> Up for another one? A new league starts from scratch: its own
+        rules, card pool and players.</span>
+      <Link className="button sm" to="/leagues/new">Create a league</Link>
     </div>
   );
-}
-
-function nextStatus(status: string): string {
-  switch (status) {
-    case "SETUP": return "is being set up.";
-    case "DRAFTING": return "is drafting.";
-    case "ACTIVE": return "is under way.";
-    default: return "is complete.";
-  }
 }
 
 // ---- Drafting -------------------------------------------------------------------------------
@@ -296,6 +259,7 @@ function DraftingOverview({ base }: { base: string }) {
 // ---- Active / complete ----------------------------------------------------------------------
 
 function SeasonOverview({ base }: { base: string }) {
+  const { league } = useLeague();
   const { season, messagesVersion } = useSeason();
   const navigate = useNavigate();
   const schedule = useApi<Schedule>(`${base}/schedule`);
@@ -318,7 +282,7 @@ function SeasonOverview({ base }: { base: string }) {
         <p className="panel champion overview-champion">
           <PlayerAvatar name={p.champion.name} passcode={p.champion.avatar} size="lg" />
           <span>
-            <span className="eyebrow">{season.name} champion</span>
+            <span className="eyebrow">{league.name} champion</span>
             <strong>{p.champion.you ? "You!" : p.champion.name}</strong>
             {p.champion.teamName && <span className="muted"> · {p.champion.teamName}</span>}
           </span>
@@ -346,7 +310,7 @@ function SeasonOverview({ base }: { base: string }) {
       ) : !complete && s.generated && s.currentWeek > s.weeks.length ? (
         <section className="overview-section">
           <h4>The regular season is over</h4>
-          <p className="muted">{p.enabled ? "The playoffs come next." : "A commissioner completes the season once every result is final."}</p>
+          <p className="muted">{p.enabled ? "The playoffs come next." : "A commissioner completes the league once every result is final."}</p>
           <Link className="button sm" to="../schedule#playoffs">{p.enabled ? "Playoffs" : "Schedule"}</Link>
         </section>
       ) : null}

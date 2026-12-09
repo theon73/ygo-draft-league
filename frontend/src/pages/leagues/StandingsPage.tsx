@@ -69,7 +69,7 @@ export default function StandingsPage() {
         <span className="muted">Ranked by wins</span>
         <InfoTip>
           Ties are broken by {s.tiebreakers.map((t) => TIEBREAKER[t]).join(", then ")}. Only final results count: a reported result
-          becomes final when the opponent confirms it, or on its own after the season's delay. Results are reported on
+          becomes final when the opponent confirms it, or on its own after the league's delay. Results are reported on
           the <Link to="../schedule">Schedule</Link> tab.
         </InfoTip>
         {s.remaining > 0 && <span className="pill">{s.remaining} match{s.remaining === 1 ? "" : "es"} to go</span>}
@@ -77,7 +77,7 @@ export default function StandingsPage() {
         {s.remaining === 0 && s.waiting === 0 && s.rows.some((r) => r.played > 0) && <span className="pill">Final</span>}
       </p>
       {s.rows.length === 0 ? (
-        <p className="muted">Nobody is playing this season yet.</p>
+        <p className="muted">Nobody is playing yet.</p>
       ) : (
         <div className="table-scroll">
           <table className="standings">

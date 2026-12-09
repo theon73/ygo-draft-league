@@ -1,9 +1,8 @@
-import { createContext, useContext, useEffect, useRef } from "react";
-import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
+import { createContext, useContext } from "react";
+import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import type { LeagueDetail } from "../../api/client";
 import { useSession } from "../../auth/session";
 import { useApi } from "../../hooks/useApi";
-import { roleLabel } from "./roles";
 import { EmptyState, Loading } from "../../components/Feedback";
 
 // The shell for everything under /leagues/:leagueId. It loads the league once and renders the
@@ -14,10 +13,10 @@ import { EmptyState, Loading } from "../../components/Feedback";
 // only reaches the *direct* child route, and season pages sit two levels down (league → season →
 // setup), where they'd get the season layout's context instead.
 //
-// A league is the lasting group (members, settings); a season is one run of play inside it. The
-// league opens on its current season, so most of the time the season layer stays out of the way.
-// YGO-32 flattened the header: the league is one light line (name, your role and a "League" menu
-// for Seasons, Members and Settings), and the season below it is the main thing on screen.
+// Underneath, a league holds seasons (League → Season), but since YGO-140 the app shows only leagues: a league is one
+// run of play, and playing again means a new league. The league opens on its season, whose layout (SeasonLayout)
+// carries the tabs; this bar is just the league's name and, for its owner, Settings. Old leagues with several seasons
+// (from before YGO-140) get a small season switcher in the season's header.
 
 interface LeagueContext {
   league: LeagueDetail;
@@ -63,9 +62,10 @@ export default function LeagueLayout() {
           <Link to="/leagues" className="crumb">Leagues</Link>
           <span className="sep" aria-hidden="true">/</span>
           <h1><Link to={`/leagues/${l.id}`}>{l.name}</Link></h1>
-          <span className="badge neutral">{roleLabel[l.myRole]}</span>
         </div>
-        <LeagueMenu owner={l.myRole === "OWNER" && !l.archivedAt} />
+        {l.myRole === "OWNER" && !l.archivedAt && (
+          <NavLink to="settings" className="button sm ghost league-settings-link"><GearIcon /> Settings</NavLink>
+        )}
       </div>
       {l.archivedAt && (
         // Kept for its results (YGO-103, like a deleted Gauntlet): members can look back, nobody can change anything.
@@ -81,28 +81,11 @@ export default function LeagueLayout() {
   );
 }
 
-/** The league's own pages, in a small menu (a native <details>, closed again on navigation). */
-function LeagueMenu({ owner }: { owner: boolean }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const location = useLocation();
-  useEffect(() => { if (ref.current) ref.current.open = false; }, [location.pathname]);
-  useEffect(() => {
-    const close = (e: PointerEvent) => {
-      if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false;
-    };
-    window.addEventListener("pointerdown", close);
-    return () => window.removeEventListener("pointerdown", close);
-  }, []);
+function GearIcon() {
   return (
-    <details className="menu league-menu" ref={ref}>
-      <summary>League</summary>
-      <nav className="menu-list" aria-label="League">
-        <NavLink to="seasons" end>Seasons</NavLink>
-        <NavLink to="members">Members</NavLink>
-        {/* The owner's alone (YGO-139); your Discord pings are on your profile. */}
-        {owner && <NavLink to="settings">Settings</NavLink>}
-        {owner && <NavLink to="seasons/new" className="menu-extra">New season</NavLink>}
-      </nav>
-    </details>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+    </svg>
   );
 }

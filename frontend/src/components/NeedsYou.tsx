@@ -79,7 +79,7 @@ export default function NeedsYou({ items, showWhere = false, onChanged }: { item
             <span className="needs-detail">
               {i.detail}
               {i.due && <> · {i.kind === "START_DRAFT" ? "planned for" : i.gauntletId ? "counts from" : "due"} {when(i.due)}</>}
-              {showWhere && !["FRIEND_REQUEST", "GAUNTLET_INVITE", "LEAGUE_INVITE"].includes(i.kind) && (i.gauntletId ? <> · Gauntlet: {i.league}</> : <> · {i.league}, {i.season}</>)}
+              {showWhere && !["FRIEND_REQUEST", "GAUNTLET_INVITE", "LEAGUE_INVITE"].includes(i.kind) && (i.gauntletId ? <> · Gauntlet: {i.league}</> : <> · {i.league}{i.season && i.season !== i.league ? `, ${i.season}` : ""}</>)}
             </span>
           </span>
           {i.commissioner && <span className="badge neutral">{i.gauntletId ? "creator" : "commissioner"}</span>}

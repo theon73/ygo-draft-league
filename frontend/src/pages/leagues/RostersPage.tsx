@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { PoolCard, Roster, RosterCard, RosterGroup, Rosters } from "../../api/client";
@@ -13,19 +13,53 @@ import { Loading } from "../../components/Feedback";
 // The Rosters tab: every player's cards side by side. One player's roster (with card art) is
 // RosterPage, the free agents FreeAgentsPage; all three share RosterNav at the top.
 
+// The Extra Deck last (Theo, YGO-140): the main deck's monsters, spells and traps read together first.
 export const GROUPS: { group: RosterGroup; label: string }[] = [
   { group: "MONSTER", label: "Monsters" },
-  { group: "EXTRA", label: "Extra Deck" },
   { group: "SPELL", label: "Spells" },
   { group: "TRAP", label: "Traps" },
+  { group: "EXTRA", label: "Extra Deck" },
 ];
+
+const COLLAPSED_KEY = "rosters.collapsed";
+const readCollapsed = (): RosterGroup[] => {
+  try { return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]") as RosterGroup[]; } catch { return []; }
+};
+
+/**
+ * Which roster sections (Monsters, Spells, Traps, Extra Deck) are folded away (YGO-140). One choice for every roster
+ * (so the Rosters tab's columns stay lined up) and every visit: it's kept in the browser's localStorage.
+ */
+export function useCollapsedGroups() {
+  const [collapsed, setCollapsed] = useState<RosterGroup[]>(readCollapsed);
+  const toggle = (g: RosterGroup) => setCollapsed((prev) => {
+    const next = prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g];
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+    return next;
+  });
+  return { isCollapsed: (g: RosterGroup) => collapsed.includes(g), toggle };
+}
+
+/** A section's heading as a button that folds it away or opens it (aria-expanded says which). */
+export function GroupToggle({ label, count, open, onToggle, as: Tag = "h6" }: {
+  label: string; count: ReactNode; open: boolean; onToggle: () => void; as?: "h5" | "h6";
+}) {
+  return (
+    <Tag className="group-toggle">
+      <button type="button" aria-expanded={open} onClick={onToggle}>
+        <span className="group-caret" aria-hidden="true" />
+        {label} <span className="muted">{count}</span>
+      </button>
+    </Tag>
+  );
+}
 
 /** Copies a player may put in a deck: none if soft-banned, else the league's or the ban list's limit. */
 export const playable = (c: PoolCard) => (c.softBanned ? 0 : c.effectiveMax);
 
 export function countsLine(r: Roster): string {
   const c = r.counts;
-  return `${c.total} card${c.total === 1 ? "" : "s"} · ${c.monsters} monsters · ${c.extra} extra · ${c.spells} spells · ${c.traps} traps`;
+  return `${c.total} card${c.total === 1 ? "" : "s"} · ${c.monsters} monsters · ${c.spells} spells · ${c.traps} traps · ${c.extra} extra`;
 }
 
 /** Fetches the rosters, refetching whenever the live draft moves (picks land on rosters as they're made). */
@@ -78,7 +112,7 @@ export default function RostersPage() {
     <>
       <RosterNav rosters={r} />
       {r.players.length === 0 ? (
-        <p className="muted">Nobody is playing this season yet. Players are added on the Players tab.</p>
+        <p className="muted">Nobody is playing yet. Players are added on the Players tab.</p>
       ) : (
         <>
           {season.status === "SETUP" && <p className="muted">Rosters fill up as the draft is made.</p>}
@@ -101,6 +135,7 @@ export default function RostersPage() {
  * page scroll to a scroll inside each column).
  */
 function RosterBoard({ players }: { players: Roster[] }) {
+  const groups = useCollapsedGroups();
   const board = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState<Set<string>>(new Set());
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -169,7 +204,7 @@ function RosterBoard({ players }: { players: Roster[] }) {
       )}
       <div className={`roster-columns-wrap${edges.left ? " more-left" : ""}${edges.right ? " more-right" : ""}`}>
         <div className="roster-columns" ref={board}>
-          {players.map((p) => <RosterColumn key={p.memberId} roster={p} flash={flash === p.memberId} />)}
+          {players.map((p) => <RosterColumn key={p.memberId} roster={p} flash={flash === p.memberId} groups={groups} />)}
         </div>
       </div>
     </div>
@@ -177,7 +212,7 @@ function RosterBoard({ players }: { players: Roster[] }) {
 }
 
 // One player's cards as a compact list, grouped by deck. Hover a name for the card.
-function RosterColumn({ roster, flash }: { roster: Roster; flash: boolean }) {
+function RosterColumn({ roster, flash, groups }: { roster: Roster; flash: boolean; groups: ReturnType<typeof useCollapsedGroups> }) {
   return (
     <section className={`roster-column${roster.you ? " mine" : ""}${flash ? " flash" : ""}`} data-member={roster.memberId}>
       <h5 className="roster-head">
@@ -192,10 +227,12 @@ function RosterColumn({ roster, flash }: { roster: Roster; flash: boolean }) {
         if (cards.length === 0) return null;
         return (
           <div key={group}>
-            <h6>{label} <span className="muted">{cards.length}</span></h6>
-            <ul className="roster-list">
-              {cards.map((c) => <RosterLine key={c.card.cardId} entry={c} />)}
-            </ul>
+            <GroupToggle label={label} count={cards.length} open={!groups.isCollapsed(group)} onToggle={() => groups.toggle(group)} />
+            {!groups.isCollapsed(group) && (
+              <ul className="roster-list">
+                {cards.map((c) => <RosterLine key={c.card.cardId} entry={c} />)}
+              </ul>
+            )}
           </div>
         );
       })}

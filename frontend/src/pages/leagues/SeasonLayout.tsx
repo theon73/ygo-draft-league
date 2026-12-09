@@ -120,10 +120,10 @@ export default function SeasonLayout() {
   }, [loadedSeasonId]);
 
   if (season.status === 404) {
-    return <p className="bad">Season not found. <Link to="../seasons">All seasons</Link></p>;
+    return <p className="bad">Not found. <Link to={`/leagues/${league.id}`}>Back to {league.name}</Link></p>;
   }
-  if (season.error) return <p className="bad">Couldn't load the season ({season.error})</p>;
-  if (!season.data) return <Loading what="the season" />;
+  if (season.error) return <p className="bad">Couldn't load the league ({season.error})</p>;
+  if (!season.data) return <Loading what="the league" />;
 
   const s = season.data;
   // The tab being viewed, e.g. "rosters" for …/rosters/free-agents; added to the row if the state hides it.
@@ -133,11 +133,12 @@ export default function SeasonLayout() {
   const shown = here && here in TAB_LABEL && !tabs.includes(here) ? [...tabs, here] : tabs;
   return (
     <>
+      {/* The league's name is the page's title (LeagueLayout); the season's own name stays out of sight (YGO-140). */}
       <div className="season-head">
-        <h2>{s.name}</h2>
         <span className={`pill status-${s.status}`}>{seasonStatusLabel[s.status]}</span>
         {weekLabel(s) && <span className="pill">{weekLabel(s)}</span>}
         <span className="pill role">{roleLabel(s)}</span>
+        {/* Only old leagues have more than one season (YGO-140): a small switcher keeps the older ones in reach. */}
         {league.seasons.length > 1 && (
           <label className="season-switch">
             Season
@@ -155,7 +156,7 @@ export default function SeasonLayout() {
         )}
       </div>
       {/* The setup wizard keeps its own steps in view instead of the tabs (YGO-32). */}
-      {here !== ("setup" as string) && <nav className="tabs" aria-label="Season">
+      {here !== ("setup" as string) && <nav className="tabs" aria-label="League">
         {shown.map((t) => (
           <NavLink key={t} to={t}>{TAB_LABEL[t]}</NavLink>
         ))}

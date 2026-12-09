@@ -34,7 +34,7 @@ function ListOptions({ lists }: { lists: BanListChoice[] }) {
 export function formatSummary(f: DeckFormat | null): string {
   if (!f) return "No format";
   if (f.unavailable) return "A league list or season you can't see any more";
-  if (f.season) return `${f.season.league} · ${f.season.name}`;
+  if (f.season) return f.season.name === f.season.league ? f.season.league : `${f.season.league} · ${f.season.name}`;
   const list = f.banList ? listLabel({ name: f.banList, league: f.league }) : "No ban list";
   return f.cutoff ? `${list} · cards to ${fmtDay(f.cutoff)}` : list;
 }
