@@ -2530,8 +2530,46 @@ dialog.legal-in { width: min(34rem, calc(100vw - 2 * var(--gutter))); }
 .editor-checks p { margin: 0; }
 .editor-checks.has-problems { background: var(--bad-wash); border-color: var(--bad-line); }
 .editor-checks ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
-.editor-stats summary { cursor: pointer; color: var(--text-2); }
-.editor-stats[open] summary { margin-bottom: 0.6rem; }
+/* Deck stats (YGO-134): Breakdown, Test hand, Opening odds under the deck. */
+.editor-stats { padding: 0.6rem 0.9rem; }
+.stats-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.75rem; }
+.stats-head h3 { margin: 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
+.stats-head nav.tabs.small { margin: 0; }
+.stats-head .stats-fold { margin-left: auto; order: 2; }
+@media (max-width: 760px) { .stats-head nav.tabs.small { order: 3; flex-basis: 100%; } }
+.editor-stats .stats-head + * { margin-top: 0.8rem; }
+.stats-breakdown { display: grid; gap: 1rem; }
+dl.stats-kinds { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.9rem; margin: 0; font-size: 0.85rem; }
+dl.stats-kinds dt { color: var(--text-2); }
+dl.stats-kinds dt strong { color: var(--text); margin-left: 0.25rem; font-variant-numeric: tabular-nums; }
+dl.stats-kinds dd { margin: 0; }
+figure.level-curve { margin: 0; }
+figure.level-curve figcaption { font-size: 0.8rem; font-weight: 600; color: var(--text-2); margin-bottom: 0.35rem; }
+figure.level-curve ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 0.3rem; height: 6.5rem; max-width: 30rem; }
+figure.level-curve li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+.level-curve-n { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1rem; }
+.level-curve-bar { width: 100%; max-width: 2rem; min-height: 0; background: #b8924d; border-radius: 3px 3px 0 0; }
+figure.level-curve li.one .level-curve-bar { background: #8f7444; }
+figure.level-curve li.two .level-curve-bar { background: #6b5835; }
+.level-curve-level { font-size: 0.75rem; color: var(--text-3); border-top: 1px solid var(--border-soft); width: 100%; text-align: center; padding-top: 0.15rem; }
+figure.level-curve p { margin: 0.4rem 0 0; }
+.test-hand-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+ul.test-hand-cards { list-style: none; margin: 0.75rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.9rem, 1fr)); gap: 0.55rem 0.45rem; }
+ul.test-hand-cards li { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+ul.test-hand-cards li.drew button.editor-card { outline: 2px dashed var(--accent-line); outline-offset: 2px; }
+.odds-head { margin: 0 0 0.4rem; }
+.odds-head select { margin: 0 0.2rem; }
+.odds-any { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); background: var(--accent-wash); border: 1px solid var(--accent-line); display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; align-items: baseline; }
+.odds-any strong { color: var(--accent); }
+table.odds-table td, table.odds-table th { padding: 0.25rem 0.5rem; }
+table.odds-table td:first-child, table.odds-table th:first-child { width: 1.5rem; padding-right: 0; }
+table.odds-table input[type="checkbox"] { min-width: 0; }
+table.odds-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.odds-chance { display: inline-flex; align-items: center; gap: 0.5rem; }
+.odds-track { width: 4.5rem; height: 0.45rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.odds-fill { display: block; height: 100%; background: #b8924d; }
+table.odds-table tr.on td { background: rgba(217, 180, 106, 0.05); }
+table.odds-table button.link { text-align: left; }
 
 .editor-card-panel .card-image-full { width: 100%; max-width: 17rem; display: block; margin: 0 auto; }
 .editor-card-panel.idle { min-height: 8rem; }

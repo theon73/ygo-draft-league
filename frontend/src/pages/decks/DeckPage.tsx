@@ -5,7 +5,6 @@ import { deckApi, folderPath, type BanListChoice, type DeckCard, type DeckEntry,
 import CardImage from "../../components/CardImage";
 import { Loading, useConfirm, useToast } from "../../components/Feedback";
 import { statusLabel } from "../explore/banStatus";
-import DeckBreakdown from "../gauntlet/DeckBreakdown";
 import CardPanel, { type Focus } from "./editor/CardPanel";
 import {
   add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, holding, isSorted, kind, maxCopies, moveOne, remove, reorder, SECTION_TITLE,
@@ -15,6 +14,7 @@ import {
 import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against, type FormatChoice } from "./editor/FormatPieces";
 import { useSeasonRules } from "./editor/useSeasonRules";
 import SearchPanel from "./editor/SearchPanel";
+import StatsPanel from "./editor/StatsPanel";
 import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
 import { applyToBase, dropChange, listFor, withList, type DeckState } from "./editor/variants";
@@ -387,12 +387,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                 : bySeason && season.error ? `Couldn't load ${seasonFmt!.name}'s rules (${season.error}); checking sizes only.` : null}
               picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
-      {list.main.some((e) => kind(e.card) === 0) && (
-        <details className="panel editor-stats">
-          <summary>Monster Types and Attributes</summary>
-          <DeckBreakdown monsters={list.main.filter((e) => kind(e.card) === 0).flatMap((e) => Array.from({ length: e.copies }, () => e.card))} />
-        </details>
-      )}
+      <StatsPanel list={list} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
     </section>
   );
 

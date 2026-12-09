@@ -445,6 +445,41 @@ Built 2026-12-08 on `ygo-133-season-decks` (stacked on `ygo-132-editor-duels`), 
   (it never moves on its own).
 - **Duels:** a season deck's lobby defaults are its season's cutoff and its list when that's an official one.
 
+## YGO-134 build notes
+
+Built 2026-12-08 on `ygo-134-deck-stats` (stacked on `ygo-133-season-decks`). Frontend only: no schema or API change.
+
+- **Stats panel** under the checks (`editor/StatsPanel.tsx`, pure functions in `editor/stats.ts`), replacing the old
+  "Monster Types and Attributes" fold-out. Three tabs; clicking the open one (or Hide) folds it; the open tab is
+  remembered in the browser. Everything reads the list on screen, so a variant's tab shows the variant.
+- **Breakdown:** monsters, spells and traps with their sorts ("20 Effect"; "7 Normal · 4 Quick-Play · 2 Equip"; the
+  catalog keeps a spell's or trap's sort in `race`), the Extra Deck by frame, the Side Deck's size (not counted). A Level
+  curve of Main Deck monsters (1 to the highest held, gaps kept) shaded by Tributes, with "No Tribute: 12 · One: 7 ·
+  Two: 1". Then `DeckBreakdown` (Types and Attributes) as before.
+- **Test hand:** 5 or 6 cards (remembered), New hand, Draw a card (drawn cards outlined and named "Draw 1: …"), and
+  what's left in the deck. A shuffle of the Main Deck's copies; a new hand whenever the Main Deck changes, since the old
+  one could hold a card that's gone. Hover or click a card for the card panel.
+- **Opening odds:** every Main Deck card (arts together, most copies first) with its chance of at least one in the first
+  5 to 10 cards (hypergeometric: 3 in 40, 5 seen = 33.8%). Tick several for the chance of any of them ("at least one
+  of the 3 ticked (6 cards): 57.7%"), e.g. a deck's starters.
+- **Left for later:** the Hand test duels row below (a real duel from a chosen or random hand).
+- **Test hand is temporary** (Theo, 2026-12-08): Hand test duels will take its place. Keep it until then in case its
+  logic (`stats.ts`: `copiesOf`, `shuffled`) is reused there, then delete the tab.
+- **Next (Theo, 2026-12-08): combo odds.** Single-card odds are useful, but what a player wants is how often they hit
+  *their combos* by a given turn, and how often they open a dead hand. Example: the Demise combo is Demise + Advanced
+  Ritual Art, or either one with Manju (a searcher for both); Senju searches the Ritual Monster too; Doom Dozer and
+  Megamorph are extra pieces on top. Theo's calls so far, for **YGO-135** (its own ticket; YGO-134 ships as is):
+  - **Slots:** a combo is a few slots, each listing the cards that fill it (one card fills one slot, so two Manju fill
+    both); optional slots are extras, shown as a second number ("with an extra").
+  - **Dead hands:** dropped for now (Theo, 2026-12-08). A later idea: titled groups of combos with the chance of
+    hitting none of them.
+  - **Turns:** cards seen (5 to 10), as now.
+  - **Draw and discard cards** (Theo: yes, discards included): mark a card as "draws N, then discards M" (Pot of Greed
+    2/0, Graceful Charity 3/2). Worked out by simulation (about 100,000 shuffles, so numbers read "about"); a draw card
+    among the cards seen adds N more (chaining), and its discards go to the cards that fill no slot first, a combo
+    piece only when nothing else is left. Off unless marked. Costs, timing and once-per-turn limits are ignored, so the
+    numbers are an upper bound. Cards that swap the whole hand (Card Destruction) aren't modelled.
+
 ## 9. AI help (later, exploratory)
 
 Staged so each step is useful on its own and cost stays controlled:
