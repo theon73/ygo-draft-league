@@ -313,8 +313,8 @@ playoffs:
 | Setting | Options | Scope | Status / built with |
 |---|---|---|---|
 | Roster export | download a player's roster in a format Dueling Nexus imports (`.ydk` or its card-list text) | — | later |
-| Deck check | paste a deck to check it against the roster, ban list, soft bans and ownership-required cards; stateless, nothing stored | Season | later |
-| Deck rules for the check | copy limit (normally 3, lowered by ban list status; "own 1, play up to N"), main/extra/side size limits by format | Season | later, with the deck check |
+| Deck check | paste a deck to check it against the roster, ban list, soft bans and ownership-required cards; stateless, nothing stored | Season | ✓ replaced by season decks in the deck editor (YGO-133, docs/deck-editor-plan.md) |
+| Deck rules for the check | copy limit (normally 3, lowered by ban list status; "own 1, play up to N"), main/extra/side size limits by format | Season | ✓ copy limits from the season (YGO-133); "play up to N" and size limits per format later |
 
 *Matches and standings*
 
@@ -501,6 +501,7 @@ Casual modes that run on their own, without a league, or inside one without coun
 
 ### Theo's additions
 - **Gauntlet: deck makeup by Type and Attribute** (a friend's request, 2026-12-07; not scheduled). While drafting, show how many Main Deck monsters the deck holds of each Monster Type and Attribute, e.g. as a histogram beside the deck, so a player can judge how strong their Type and Attribute synergies are and let that steer their next picks. Copies count separately. Open: whether hovering an offered card should preview how it would change the counts.
+- **Draft and league UX pass** (Theo, 2026-12-08; not scheduled). After running through the draft and league flows again, Theo feels they can be simpler for the user and the drafting process more refined. Come back to this with a walkthrough of both flows (create a league, set up a season, draft, manage the roster) and a list of rough spots to choose from. No specifics yet.
 
 ---
 

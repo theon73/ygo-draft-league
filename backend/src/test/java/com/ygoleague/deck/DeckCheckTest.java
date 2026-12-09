@@ -96,4 +96,61 @@ class DeckCheckTest {
         assertEquals(List.of("Fusion belongs in the Extra Deck", "Spell can't be in the Extra Deck"), messages,
                 "the Side Deck can hold anything");
     }
+
+    // ---- Season decks (YGO-133) ----
+
+    static DeckCheck.SeasonRules season(java.util.Set<Long> mine, Map<Long, String> others, Map<Long, DeckCheck.Limit> limits) {
+        java.util.Set<Long> pool = new java.util.HashSet<>();
+        for (long i = 1; i <= 14; i++) pool.add(i);
+        return new DeckCheck.SeasonRules("Spring", pool, limits, mine, others);
+    }
+
+    static java.util.Set<Long> all14() {
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (long i = 1; i <= 14; i++) ids.add(i);
+        return ids;
+    }
+
+    @Test
+    void aSeasonDeckOfYourOwnCardsHasNoProblems() {
+        assertEquals(List.of(), DeckCheck.check(legal40(), Rules.season(season(all14(), Map.of(), Map.of()))));
+    }
+
+    @Test
+    void theSeasonsPoolReplacesTheReleaseDate() {
+        List<Row> rows = new ArrayList<>(legal40());
+        rows.removeLast();
+        rows.add(new Row(14, "Late exception", Section.MAIN, 1, false, LocalDate.of(2009, 1, 1)));
+        rows.add(new Row(99, "Not in the pool", Section.SIDE, 1, false, OLD));
+        List<Problem> p = DeckCheck.check(rows, Rules.season(season(all14(), Map.of(), Map.of())));
+        assertEquals(List.of("Not in the pool isn't in the Spring pool"), p.stream().map(Problem::message).toList(),
+                "an exception past the cutoff is fine; a card outside the pool isn't, and isn't also an ownership problem");
+        assertEquals(Kind.POOL, p.getFirst().kind());
+    }
+
+    @Test
+    void seasonLimitsSoftBansAndHouseLimits() {
+        Map<Long, DeckCheck.Limit> limits = Map.of(
+                1L, new DeckCheck.Limit(1, DeckCheck.Why.LIMITED),
+                2L, new DeckCheck.Limit(0, DeckCheck.Why.SOFT_BANNED),
+                3L, new DeckCheck.Limit(2, DeckCheck.Why.LEAGUE_LIMIT),
+                4L, new DeckCheck.Limit(0, DeckCheck.Why.FORBIDDEN),
+                5L, new DeckCheck.Limit(2, DeckCheck.Why.SEMI_LIMITED));
+        List<Problem> p = DeckCheck.check(legal40(), Rules.season(season(all14(), Map.of(), limits)));
+        assertEquals(List.of("3 copies of Card 1; it's Limited (1)", "Card 2 is soft-banned in Spring", "3 copies of Card 3; the league allows 2",
+                "Card 4 is Forbidden", "3 copies of Card 5; it's Semi-Limited (2)"), p.stream().map(Problem::message).toList());
+        assertEquals(List.of(Kind.BAN_LIST, Kind.BAN_LIST, Kind.COPIES, Kind.BAN_LIST, Kind.BAN_LIST), p.stream().map(Problem::kind).toList());
+    }
+
+    @Test
+    void cardsOffYourRosterAreFlagged() {
+        java.util.Set<Long> mine = all14();
+        mine.removeAll(List.of(1L, 2L, 3L, 4L));
+        List<Problem> p = DeckCheck.check(legal40(), Rules.season(season(mine, Map.of(1L, "Bob", 3L, "Bob", 2L, "Ann"), Map.of())));
+        assertEquals(List.of("Card 2 is on Ann's roster", "Card 1, Card 3 are on Bob's roster",
+                "Not on your roster: Card 4 (free agent: claim it to play it in league matches)"), p.stream().map(Problem::message).toList());
+        assertEquals(List.of(List.of(2L), List.of(1L, 3L), List.of(4L)), p.stream().map(Problem::cardIds).toList());
+        // Someone who doesn't play in the season isn't checked for ownership.
+        assertEquals(List.of(), DeckCheck.check(legal40(), Rules.season(season(null, Map.of(1L, "Bob"), Map.of()))));
+    }
 }

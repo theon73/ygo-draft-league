@@ -7,7 +7,7 @@ import { cardStats } from "../../../components/cardStats";
 import { Loading } from "../../../components/Feedback";
 import { statusLabel } from "../../explore/banStatus";
 import { fmtDay } from "../../explore/Explore";
-import { home, MAX_COPIES, placesOf, releasedBy, SECTION_TITLE, type CheckRules, type DeckList, type Limits, type Section } from "./deckState";
+import { holding, home, maxCopies, placesOf, releasedBy, SECTION_TITLE, type CheckRules, type DeckList, type Limits, type Section } from "./deckState";
 
 // The editor's card panel (YGO-129): the card last hovered or chosen stays here, as on the duel screen, with its text,
 // how many copies the deck has and where, and buttons to add or take out a copy. On narrower screens it's a sheet at the
@@ -57,8 +57,18 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
   const places = placesOf(list, card.cardId);
   const total = places.main + places.extra + places.side;
   const status = rules.statuses.get(card.cardId);
-  const max = status ? MAX_COPIES[status] : limits.copies;
+  const max = maxCopies(rules, card.cardId, limits);
   const late = !releasedBy(card, rules.cutoff);
+  // A season deck (YGO-133): where the card stands in the season.
+  const season = rules.season ?? null;
+  const h = season ? holding(season, card.cardId) : null;
+  const why = season?.limits.get(card.cardId)?.why;
+  const standing = !season || !h ? null
+    : h === "outside" ? <span className="bad">Not in the {season.name} pool</span>
+    : h === "mine" ? <span className="good">On your roster</span>
+    : h === "other" ? <span className="bad">On {season.others.get(card.cardId)}'s roster</span>
+    : season.mine ? <span className="holder-free-text">A free agent: claim it to play it in league matches</span>
+    : <span className="muted">Nobody holds it</span>;
   const deckSection = home(card);
   const inSection = (s: Section) => list[s].some((e) => e.card.cardId === card.cardId && e.passcode === passcode);
 
@@ -73,6 +83,13 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
           <p className="card-panel-status small">
             {status && <><span className={`badge ban-${status.toLowerCase()}`}>{statusLabel[status]}</span>{listName && <span className="muted"> on {listName}</span>}</>}
             {late && <span className="bad">{status ? " · " : ""}{card.tcgDate ? `Released ${fmtDay(card.tcgDate)}, after ${fmtDay(rules.cutoff!)}` : "Never released in the TCG"}</span>}
+          </p>
+        )}
+        {standing && (
+          <p className="card-panel-status small">
+            {standing}
+            {why === "SOFT_BANNED" && <span className="bad"> · soft-banned</span>}
+            {why === "LEAGUE_LIMIT" && <span className="muted"> · league limit {max}</span>}
           </p>
         )}
         <p className={`card-panel-count${total > max ? " bad" : ""}`}>

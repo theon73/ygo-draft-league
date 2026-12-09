@@ -4,6 +4,7 @@ import com.ygoleague.api.gauntlet.GauntletController;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.deck.DeckCheck;
 import com.ygoleague.deck.DeckService;
+import com.ygoleague.deck.SeasonDecks;
 import com.ygoleague.deck.DeckService.BanListChoice;
 import com.ygoleague.deck.DeckService.BanListRules;
 import com.ygoleague.deck.DeckService.LegalIn;
@@ -44,7 +45,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class DeckController {
 
-    public record NewDeck(String name, String folderId) {}
+    /** {@code leagueId} and {@code seasonId} (optional): build it for that season (YGO-133). */
+    public record NewDeck(String name, String folderId, String leagueId, String seasonId) {}
 
     /** {@code content}: a .ydk file's text or a pasted list. */
     public record ImportDeck(String name, String folderId, String content) {}
@@ -75,17 +77,19 @@ public class DeckController {
 
     public record Version(int version) {}
 
-    /** A deck's format (YGO-130); both null clears it. */
-    public record FormatChoice(Long banListId, LocalDate tcgCutoff) {}
+    /** A deck's format: a list and cutoff (YGO-130), or a league season (YGO-133); all null clears it. */
+    public record FormatChoice(Long banListId, LocalDate tcgCutoff, String leagueId, String seasonId) {}
 
     public record NewFolder(String name, String parentId) {}
 
     public record Parent(String parentId) {}
 
     private final DeckService decks;
+    private final SeasonDecks seasons;
 
-    public DeckController(DeckService decks) {
+    public DeckController(DeckService decks, SeasonDecks seasons) {
         this.decks = decks;
+        this.seasons = seasons;
     }
 
     @GetMapping("/api/decks")
@@ -101,7 +105,7 @@ public class DeckController {
 
     @PostMapping("/api/decks")
     public Created create(@RequestBody NewDeck body, @AuthenticationPrincipal CurrentUser user) {
-        return decks.create(body.name(), body.folderId(), user);
+        return decks.create(body.name(), body.folderId(), body.leagueId(), body.seasonId(), user);
     }
 
     @PostMapping("/api/decks/import/preview")
@@ -154,7 +158,20 @@ public class DeckController {
 
     @PutMapping("/api/decks/{id}/format")
     public void format(@PathVariable String id, @RequestBody FormatChoice body, @AuthenticationPrincipal CurrentUser user) {
-        decks.setFormat(id, body.banListId(), body.tcgCutoff(), user);
+        decks.setFormat(id, body.banListId(), body.tcgCutoff(), body.leagueId(), body.seasonId(), user);
+    }
+
+    /** The seasons you can build a deck for: every season of every league you're in (YGO-133). */
+    @GetMapping("/api/decks/seasons")
+    public List<SeasonDecks.SeasonChoice> seasons(@AuthenticationPrincipal CurrentUser user) {
+        return seasons.seasons(user);
+    }
+
+    /** A season's rules as a deck sees them: its pool, copy limits and rosters (YGO-133). Any member of the league. */
+    @GetMapping("/api/leagues/{leagueId}/seasons/{seasonId}/deck-rules")
+    public SeasonDecks.DeckRules deckRules(@PathVariable String leagueId, @PathVariable String seasonId,
+                                           @AuthenticationPrincipal CurrentUser user) {
+        return seasons.rules(leagueId, seasonId, user);
     }
 
     /** The ban lists you can check decks against: official ones, and your leagues' own. */

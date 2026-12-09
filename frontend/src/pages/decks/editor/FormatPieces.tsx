@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import type { BanListChoice, DeckFormat, LegalIn } from "../../../api/decks";
+import { deckApi, type BanListChoice, type DeckFormat, type LegalIn, type SeasonChoice, type SeasonStatus } from "../../../api/decks";
 import { Loading } from "../../../components/Feedback";
 import { fmtDay } from "../../explore/Explore";
 import { Modal } from "../DeckDialogs";
 
-// The deck's format and checks (YGO-130): pick the format (a ban list and a release cutoff), check against any list you
-// can see, and see every official list the deck is legal in.
+// The deck's format and checks (YGO-130): pick the format (a ban list and a release cutoff, or a league season, YGO-133),
+// check against any list you can see, and see every official list the deck is legal in.
 
 /** What the checks run against: the deck's format, no list, or one list (by id). */
 export type Against = "format" | "none" | number;
@@ -33,52 +33,120 @@ function ListOptions({ lists }: { lists: BanListChoice[] }) {
 
 export function formatSummary(f: DeckFormat | null): string {
   if (!f) return "No format";
-  if (f.unavailable) return "A league list you can't see any more";
+  if (f.unavailable) return "A league list or season you can't see any more";
+  if (f.season) return `${f.season.league} · ${f.season.name}`;
   const list = f.banList ? listLabel({ name: f.banList, league: f.league }) : "No ban list";
   return f.cutoff ? `${list} · cards to ${fmtDay(f.cutoff)}` : list;
 }
 
-/** Choose the deck's format: a list (optional) and a cutoff (optional; empty means the list's own date). */
+/** What the format dialog saves: a list and cutoff, a league season, or nothing. */
+export type FormatChoice =
+  | { kind: "list"; banListId: number | null; tcgCutoff: string | null }
+  | { kind: "season"; leagueId: string; seasonId: string }
+  | { kind: "none" };
+
+const STATUS_NOTE: Record<SeasonStatus, string> = { SETUP: "being set up", DRAFTING: "drafting", ACTIVE: "being played", COMPLETE: "finished" };
+
+/** "Spring 2027 (being played · you play)" for the season drop-down. */
+const seasonLabel = (s: SeasonChoice) => `${s.name} (${STATUS_NOTE[s.status]}${s.player ? " · you play" : ""}${s.current ? " · current" : ""})`;
+
+/**
+ * Choose the deck's format: a list (optional) and a cutoff (optional; empty means the list's own date), or one of your
+ * leagues' seasons (YGO-133), which brings its pool, its rules and your roster there.
+ */
 export function FormatDialog({ format, lists, onSave, onClose }: {
   format: DeckFormat | null;
   lists: BanListChoice[] | null;
-  onSave: (banListId: number | null, tcgCutoff: string | null) => Promise<void>;
+  onSave: (choice: FormatChoice) => Promise<void>;
   onClose: () => void;
 }) {
+  const [kind, setKind] = useState<"list" | "season">(format?.season ? "season" : "list");
   const [listId, setListId] = useState<string>(format?.banListId ? String(format.banListId) : "");
   const [cutoff, setCutoff] = useState(format?.tcgCutoff ?? "");
+  const [seasons, setSeasons] = useState<SeasonChoice[] | null>(null);
+  const [seasonKey, setSeasonKey] = useState(format?.season ? `${format.season.leagueId}/${format.season.seasonId}` : "");
+  useEffect(() => { deckApi.seasons().then(setSeasons, () => setSeasons([])); }, []);
+  // With no season chosen yet, start on a current season you play in (the likeliest choice).
+  useEffect(() => {
+    if (seasonKey || !seasons) return;
+    const pick = seasons.find((s) => s.current && s.player) ?? seasons.find((s) => s.current) ?? seasons[0];
+    if (pick) setSeasonKey(`${pick.leagueId}/${pick.seasonId}`);
+  }, [seasons, seasonKey]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chosen = lists?.find((l) => String(l.id) === listId) ?? null;
-  const save = async (id: number | null, date: string | null) => {
+  const chosenSeason = seasons?.find((s) => `${s.leagueId}/${s.seasonId}` === seasonKey) ?? null;
+  const leagues = seasons ? [...new Map(seasons.map((s) => [s.leagueId, s.league])).entries()] : [];
+  const save = async (choice: FormatChoice) => {
     setBusy(true);
     setError(null);
-    try { await onSave(id, date); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); }
+    try { await onSave(choice); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  const submit = () => {
+    if (kind === "season") {
+      if (!chosenSeason) { setError("Choose a season"); return; }
+      void save({ kind: "season", leagueId: chosenSeason.leagueId, seasonId: chosenSeason.seasonId });
+    } else {
+      void save({ kind: "list", banListId: listId ? Number(listId) : null, tcgCutoff: cutoff || null });
+    }
   };
   return (
     <Modal title="Deck format" onClose={onClose}>
-      <form className="dialog-form" onSubmit={(e) => { e.preventDefault(); void save(listId ? Number(listId) : null, cutoff || null); }}>
-        <p className="muted small">What the deck is built for. The checks use it, and the card search shows only cards released by its date.</p>
-        {!lists ? <Loading /> : (
-          <label className="field">
-            <span>Ban list</span>
-            <select value={listId} onChange={(e) => setListId(e.target.value)} autoFocus>
-              <option value="">None (up to 3 of any card)</option>
-              <ListOptions lists={lists} />
-            </select>
-          </label>
+      <form className="dialog-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <p className="muted small">What the deck is built for. The checks use it, and the card search follows it.</p>
+        <span className="layout-toggle format-kind" role="group" aria-label="Kind of format">
+          <button type="button" className={kind === "list" ? "on" : ""} aria-pressed={kind === "list"} onClick={() => setKind("list")}>Ban list</button>
+          <button type="button" className={kind === "season" ? "on" : ""} aria-pressed={kind === "season"} onClick={() => setKind("season")}>League season</button>
+        </span>
+        {kind === "season" ? (
+          !seasons ? <Loading /> : seasons.length === 0 ? (
+            <p className="muted small">You aren't in a league with a season yet.</p>
+          ) : (
+            <>
+              <label className="field">
+                <span>Season</span>
+                <select value={seasonKey} onChange={(e) => setSeasonKey(e.target.value)} autoFocus>
+                  {leagues.map(([id, name]) => (
+                    <optgroup key={id} label={name}>
+                      {seasons.filter((s) => s.leagueId === id).map((s) => (
+                        <option key={s.seasonId} value={`${s.leagueId}/${s.seasonId}`}>{seasonLabel(s)}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+              <p className="muted small">
+                The search shows the season's pool (its exceptions in, removed cards out): your roster and the free agents.
+                The checks use its ban list, soft bans and league limits{chosenSeason?.player === false ? "" : ", and flag cards that aren't on your roster"}.
+                The deck stays with this season when the league starts a new one.
+              </p>
+              {chosenSeason && !chosenSeason.player && <p className="muted small">You don't play in this season, so there's no roster to check against.</p>}
+            </>
+          )
+        ) : (
+          <>
+            {!lists ? <Loading /> : (
+              <label className="field">
+                <span>Ban list</span>
+                <select value={listId} onChange={(e) => setListId(e.target.value)} autoFocus>
+                  <option value="">None (up to 3 of any card)</option>
+                  <ListOptions lists={lists} />
+                </select>
+              </label>
+            )}
+            <label className="field">
+              <span>Cards released by <span className="muted">(optional)</span></span>
+              <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
+            </label>
+            <p className="muted small">
+              {cutoff ? `Cards released in the TCG after ${fmtDay(cutoff)} are flagged.`
+                : chosen?.effectiveDate ? `Empty: the list's own date, ${fmtDay(chosen.effectiveDate)}.` : "Empty: no release check."}
+            </p>
+          </>
         )}
-        <label className="field">
-          <span>Cards released by <span className="muted">(optional)</span></span>
-          <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
-        </label>
-        <p className="muted small">
-          {cutoff ? `Cards released in the TCG after ${fmtDay(cutoff)} are flagged.`
-            : chosen?.effectiveDate ? `Empty: the list's own date, ${fmtDay(chosen.effectiveDate)}.` : "Empty: no release check."}
-        </p>
         {error && <p className="bad small">{error}</p>}
         <div className="dialog-actions">
-          {format && <button type="button" className="ghost" disabled={busy} onClick={() => void save(null, null)}>Clear the format</button>}
+          {format && <button type="button" className="ghost" disabled={busy} onClick={() => void save({ kind: "none" })}>Clear the format</button>}
           <button type="button" className="ghost" onClick={onClose}>Cancel</button>
           <button type="submit" className="primary" disabled={busy}>Save</button>
         </div>

@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * What's wrong with a deck under a set of rules (YGO-130, docs/deck-editor-plan.md §5). No Spring: the deck service feeds
@@ -24,21 +25,48 @@ public final class DeckCheck {
     public record Row(long cardId, String name, Section section, int copies, boolean extraDeckCard, LocalDate tcgDate) {}
 
     /**
-     * The rules: section sizes, copies per card, a ban list's statuses (empty: none), and a release cutoff (null: none).
+     * The rules: section sizes, copies per card, a ban list's statuses (empty: none), and a release cutoff (null: none);
+     * or, for a deck built for a league season, that season's rules ({@code season}), which replace the list and cutoff.
      */
     public record Rules(int mainMin, int mainMax, int extraMax, int sideMax, int copies, Map<Long, BanStatus> statuses,
-                        LocalDate cutoff) {
+                        LocalDate cutoff, SeasonRules season) {
         public Rules {
             statuses = statuses == null ? Map.of() : Map.copyOf(statuses);
         }
 
         /** Today's TCG sizes and 3 copies, with a ban list and cutoff (either may be absent). */
         public static Rules standard(Map<Long, BanStatus> statuses, LocalDate cutoff) {
-            return new Rules(40, 60, 15, 15, 3, statuses, cutoff);
+            return new Rules(40, 60, 15, 15, 3, statuses, cutoff, null);
+        }
+
+        /** Today's TCG sizes, with a season's pool, limits and rosters (YGO-133). */
+        public static Rules season(SeasonRules season) {
+            return new Rules(40, 60, 15, 15, 3, Map.of(), null, season);
         }
     }
 
-    public enum Kind { SIZE, COPIES, BAN_LIST, RELEASE, SECTION }
+    /** Why a season allows fewer than 3 copies of a card (or more, for a house limit): its list, a soft ban, or the league. */
+    public enum Why { FORBIDDEN, LIMITED, SEMI_LIMITED, SOFT_BANNED, LEAGUE_LIMIT }
+
+    public record Limit(int max, Why why) {}
+
+    /**
+     * A league season's rules for a deck (YGO-133): the valid cards are its pool (the dated pool with the commissioners'
+     * exceptions and removals, not a list plus a cutoff), copies come from {@code limits} (cards not in it: 3), and every
+     * card should be on your roster (Theo, 2026-12-08: league matches take only cards you own; free agents are allowed
+     * while planning, and flagged). {@code mine} is null when you don't play in the season: then ownership isn't checked.
+     * {@code others}: cards on other players' rosters, with their names.
+     */
+    public record SeasonRules(String name, Set<Long> pool, Map<Long, Limit> limits, Set<Long> mine, Map<Long, String> others) {
+        public SeasonRules {
+            pool = Set.copyOf(pool);
+            limits = Map.copyOf(limits);
+            mine = mine == null ? null : Set.copyOf(mine);
+            others = others == null ? Map.of() : Map.copyOf(others);
+        }
+    }
+
+    public enum Kind { SIZE, COPIES, BAN_LIST, RELEASE, SECTION, POOL, OWNERSHIP }
 
     public record Problem(Kind kind, String message, List<Long> cardIds) {}
 
@@ -46,7 +74,6 @@ public final class DeckCheck {
         List<Problem> out = new ArrayList<>();
         Map<Section, Integer> sizes = new EnumMap<>(Section.class);
         for (Section s : Section.values()) sizes.put(s, 0);
-        record Card(String name, int copies, LocalDate tcgDate) {}
         Map<Long, Card> cards = new LinkedHashMap<>();
         for (Row r : rows) {
             sizes.merge(r.section(), r.copies(), Integer::sum);
@@ -57,7 +84,8 @@ public final class DeckCheck {
         size(out, "Extra Deck", sizes.get(Section.EXTRA), 0, rules.extraMax());
         size(out, "Side Deck", sizes.get(Section.SIDE), 0, rules.sideMax());
 
-        for (var e : cards.entrySet()) {
+        if (rules.season() != null) season(out, rules.season(), cards);
+        else for (var e : cards.entrySet()) {
             Card c = e.getValue();
             BanStatus status = rules.statuses().get(e.getKey());
             if (status == BanStatus.FORBIDDEN) {
@@ -90,6 +118,61 @@ public final class DeckCheck {
         section(out, rows, Section.MAIN, true, " belong%s in the Extra Deck");
         section(out, rows, Section.EXTRA, false, " can't be in the Extra Deck");
         return out;
+    }
+
+    /** A card of the deck: its copies across sections and artworks. */
+    private record Card(String name, int copies, LocalDate tcgDate) {}
+
+    /** A season's copies, pool and ownership problems; {@code cards} in the deck's order. */
+    private static void season(List<Problem> out, SeasonRules season, Map<Long, Card> cards) {
+        for (var e : cards.entrySet()) {
+            long id = e.getKey();
+            String name = e.getValue().name();
+            int n = e.getValue().copies();
+            Limit limit = season.limits().get(id);
+            if (limit == null) {
+                if (n > 3) out.add(new Problem(Kind.COPIES, n + " copies of " + name + "; at most 3", List.of(id)));
+                continue;
+            }
+            switch (limit.why()) {
+                case SOFT_BANNED -> out.add(new Problem(Kind.BAN_LIST, name + " is soft-banned in " + season.name(), List.of(id)));
+                case FORBIDDEN -> out.add(new Problem(Kind.BAN_LIST, name + " is Forbidden", List.of(id)));
+                case LIMITED, SEMI_LIMITED -> {
+                    if (n > limit.max()) out.add(new Problem(Kind.BAN_LIST, n + " copies of " + name + "; it's "
+                            + (limit.why() == Why.LIMITED ? "Limited (1)" : "Semi-Limited (2)"), List.of(id)));
+                }
+                case LEAGUE_LIMIT -> {
+                    if (n > limit.max()) out.add(new Problem(Kind.COPIES, n + " copies of " + name + "; the league allows "
+                            + (limit.max() == 0 ? "none" : String.valueOf(limit.max())), List.of(id)));
+                }
+            }
+        }
+
+        List<Long> outside = cards.keySet().stream().filter(id -> !season.pool().contains(id)).toList();
+        if (!outside.isEmpty()) {
+            out.add(new Problem(Kind.POOL, join(outside, cards) + (outside.size() == 1 ? " isn't" : " aren't") + " in the "
+                    + season.name() + " pool", outside));
+        }
+        if (season.mine() == null) return;
+        Map<String, List<Long>> byOwner = new TreeMap<>();
+        List<Long> free = new ArrayList<>();
+        for (long id : cards.keySet()) {
+            if (!season.pool().contains(id) || season.mine().contains(id)) continue;
+            String owner = season.others().get(id);
+            if (owner != null) byOwner.computeIfAbsent(owner, k -> new ArrayList<>()).add(id);
+            else free.add(id);
+        }
+        byOwner.forEach((owner, ids) -> out.add(new Problem(Kind.OWNERSHIP, join(ids, cards) + (ids.size() == 1 ? " is" : " are")
+                + " on " + owner + "'s roster", ids)));
+        if (!free.isEmpty()) {
+            out.add(new Problem(Kind.OWNERSHIP, "Not on your roster: " + join(free, cards) + " (free agent" + (free.size() == 1 ? "" : "s")
+                    + ": claim " + (free.size() == 1 ? "it" : "them") + " to play " + (free.size() == 1 ? "it" : "them")
+                    + " in league matches)", free));
+        }
+    }
+
+    private static String join(List<Long> ids, Map<Long, Card> cards) {
+        return String.join(", ", ids.stream().map(id -> cards.get(id).name()).toList());
     }
 
     /** Whether the deck passes a ban list and its cutoff: copies against the list's statuses and release dates only. */
