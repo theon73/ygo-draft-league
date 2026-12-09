@@ -15,6 +15,7 @@ import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, t
 import { useSeasonRules } from "./editor/useSeasonRules";
 import SearchPanel from "./editor/SearchPanel";
 import StatsPanel from "./editor/StatsPanel";
+import { duelApi } from "../../api/duel";
 import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
 import { applyToBase, dropChange, listFor, withList, type DeckState } from "./editor/variants";
@@ -469,6 +470,13 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null))}>View as text</button>
           <button type="button" className="sm" title="Practice against the bot with this deck (or the variant on screen)"
                   onClick={() => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`))}>Duel a bot</button>
+          <button type="button" className="sm" title="Try your opening hands against an opponent that does nothing: a random hand, going first; choose cards on the duel page"
+                  onClick={() => void saved(async () => {   // saved first: the duel reads the saved deck
+                    try {
+                      const { id } = await duelApi.startHandTest(variantId ?? baseVariantId);
+                      navigate(`/duels/${id}`);
+                    } catch (e) { toast((e as Error).message, "bad"); }
+                  })}>Test hands</button>
           <Menu label="More deck actions" items={[
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },

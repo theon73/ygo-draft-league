@@ -129,6 +129,22 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
     }
   }
 
+  // A hand test (YGO-137): the deck against an opponent that does nothing, with a random hand going first; the duel page's
+  // Hand test tab chooses the cards and turn order. No ban list or numbers: it's for trying starts.
+  const ownUnplayable = (check?.deckCards?.unplayable.length ?? 0) > 0;
+  const canHandTest = !!mine && mine.cards > 0 && !starting && !ownUnplayable;
+  async function startHandTest() {
+    setStarting(true);
+    setError(null);
+    try {
+      const { id } = await duelApi.startHandTest(deck);
+      navigate(`/duels/${id}`);
+    } catch (e) {
+      setError({ message: (e as Error).message, tooMany: e instanceof ApiError && e.status === 409 });
+      setStarting(false);
+    }
+  }
+
   return (
     <section className="panel duel-lobby">
       <h2>New duel</h2>
@@ -207,6 +223,10 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
       <div className="lobby-start">
         <button type="button" className="primary" disabled={!canStart} onClick={() => void start()}>
           {starting ? "Starting…" : "Start duel"}
+        </button>
+        <button type="button" disabled={!canHandTest} onClick={() => void startHandTest()}
+                title="Your deck against an opponent that does nothing, to try your opening hands: a random hand, going first. Choose cards and turn order on the duel page.">
+          Hand test
         </button>
         {checking && <span className="muted small">Checking the decks…</span>}
         {!checking && !legal && <span className="bad small">Both decks must keep to the ban list.</span>}

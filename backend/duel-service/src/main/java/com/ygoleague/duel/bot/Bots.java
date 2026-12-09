@@ -17,8 +17,10 @@ public final class Bots {
     public static final String GENERIC_PLAIN = "generic-plain";
     /** Level 1: generic rules of thumb ({@link GenericBot}); the default. */
     public static final String GENERIC = "generic";
+    /** Does nothing and lets you play ({@link PassiveBot}): the opponent of a hand-test duel (YGO-137). */
+    public static final String PASSIVE = "passive";
 
-    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN);
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE);
 
     private Bots() {}
 
@@ -28,6 +30,7 @@ public final class Bots {
             case GENERIC -> new GenericBot(seed, cards);
             case RANDOM -> new RandomBot(seed, cards);
             case GENERIC_PLAIN -> new GenericBot(seed, cards, CardTags.none());
+            case PASSIVE -> new PassiveBot(seed, cards);
             default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
         };
     }

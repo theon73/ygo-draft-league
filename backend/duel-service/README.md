@@ -95,6 +95,7 @@ duel, so replays are unaffected. Bots take their randomness from a seed (`Bots.s
 |---|---|---|
 | `generic` (default) | `GenericBot` | Level 1: rules of thumb from ATK/DEF and position, for any deck (its Javadoc lists them), and since YGO-119 the card rules of docs/bot-card-rules.md (`CardRules`, by the value model `Values`) on what card effects do (`CardTags`). The fallback under smarter bots. |
 | `generic-plain` | `GenericBot` without card tags | Level 1 as before YGO-119, judging by the board alone: for measuring the card rules in simulations. |
+| `passive` | `PassiveBot` | Does nothing: ends every turn, never chains, says no. The opponent of a hand-test duel (YGO-137), with a deck of a vanilla it never plays. Forced choices (a discard, the hand-size limit) get a level-0 answer. |
 | `random` | `RandomBot` | Level 0: a random legal answer to everything. |
 
 **Card tags** (YGO-119): `src/main/resources/bot/card-tags.jsonl` says what each pool card's effects do (destroy, banish,

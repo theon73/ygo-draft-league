@@ -1,9 +1,10 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { useToast } from "../../components/Feedback";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt,
-  RACES, bitNames, counterLabel, isFaceDown, phaseName,
+  RACES, bitNames, counterLabel, duelApi, isFaceDown, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
@@ -16,6 +17,7 @@ import {
 import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
+import HandTestPanel from "./HandTestPanel";
 import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
 
 /**
@@ -27,6 +29,41 @@ import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
  */
 export default function DuelPage({ replay = false }: { replay?: boolean }) {
   const { duelId = "" } = useParams();
+  // Keyed by the duel, so moving to another (a hand test's "New hand") starts the screen afresh.
+  return <DuelScreen key={duelId} duelId={duelId} replay={replay} />;
+}
+
+/**
+ * A hand test (YGO-137): the duel's summary says so. Its "New hand" deals again from the same settings as a new duel
+ * and moves the page there.
+ */
+function useHandTest(duelId: string, replay: boolean) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [handTest, setHandTest] = useState(false);
+  const [dealing, setDealing] = useState(false);
+  useEffect(() => {
+    if (replay) return;
+    let live = true;
+    duelApi.get(duelId).then((d) => live && setHandTest(d.purpose === "HAND_TEST"), () => {});
+    return () => { live = false; };
+  }, [duelId, replay]);
+  /** Deals again: the same settings, or with the chosen hand or turn order changed (the Hand test tab). */
+  const newHand = async (deal: { hand?: number[]; second?: boolean } = {}) => {
+    setDealing(true);
+    try {
+      const { id } = await duelApi.newHand(duelId, deal);
+      navigate(`/duels/${id}`, { replace: true });
+    } catch (e) {
+      setDealing(false);
+      toast(e instanceof Error ? e.message : "Couldn't deal a new hand", "bad");
+    }
+  };
+  return { handTest, dealing, newHand };
+}
+
+function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
+  const hand = useHandTest(duelId, replay);
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
   const [volume, setVolume] = useVolumeSetting();
@@ -198,7 +235,7 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
   let dialog: ReactNode = null;
   if (finished) {
     // After the last moves and Victory / Defeat have played (YGO-116).
-    if (!animating) dialog = <ResultDialog state={state} />;
+    if (!animating) dialog = <ResultDialog state={state} onNewHand={hand.handTest ? () => void hand.newHand() : undefined} />;
   } else if (prompt?.kind === "SelectChain" && !chainPicking && prompt.chains.length > 0 && prompt.specialCount > 0 && !quiet) {
     // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
     const cards = chainCards(actions);
@@ -260,7 +297,17 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
         {replay && <ReplayBar controls={replayed.controls} />}
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
-        {!finished && !replay && (
+        {hand.handTest && !replay && <span className="duel-badge">Hand test</span>}
+        {hand.handTest && !replay && (
+          <span className="duel-new-hand">
+            <button type="button" className="link sm" onClick={() => setTab("hand")}>Choose hand</button>
+            <button type="button" className="sm" disabled={hand.dealing} onClick={() => void hand.newHand()}
+                    title="Deal a new hand: the board clears and the duel starts again (your chosen cards stay chosen)">
+              {hand.dealing ? "Dealing…" : "New hand"}
+            </button>
+          </span>
+        )}
+        {!finished && !replay && !hand.handTest && (
           <button type="button" className="link duel-concede"
             onClick={() => window.confirm("Concede this duel? It counts as a loss.") && concede()}>
             Concede
@@ -295,7 +342,7 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
 
         <aside className="duel-sidebar">
           <nav className="tabs small duel-tabs" aria-label="Side panel" role="tablist">
-            {SIDE_TABS.map(([id, label]) => (
+            {(hand.handTest && !replay ? HAND_TEST_TABS : SIDE_TABS).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""}
                 onClick={() => setTab(id)}>
                 {label}
@@ -303,6 +350,7 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
               </button>
             ))}
           </nav>
+          {tab === "hand" && <HandTestPanel duelId={duelId} dealing={hand.dealing} onDeal={(h, second) => void hand.newHand({ hand: h, second })} />}
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
           {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
@@ -671,7 +719,7 @@ function useCountTo(target: number, ms: number): number {
   return value;
 }
 
-function ResultDialog({ state }: { state: DuelState }) {
+function ResultDialog({ state, onNewHand }: { state: DuelState; onNewHand?: () => void }) {
   const r = state.result;
   if (state.status === "VOID") {
     return (
@@ -690,7 +738,10 @@ function ResultDialog({ state }: { state: DuelState }) {
   return (
     <Dialog title={heading}>
       {r && <p className="muted">{how[r.reason]} · {r.turns} turns</p>}
-      <Link to="/duels" className="button">Back to duels</Link>
+      <div className="duel-buttons">
+        {onNewHand && <button type="button" className="primary" onClick={onNewHand}>New hand</button>}
+        <Link to="/duels" className="button">Back to duels</Link>
+      </div>
     </Dialog>
   );
 }
@@ -905,8 +956,10 @@ function cachedDetail(passcode: number): Promise<CardDetail> {
 
 // ---- the side panel's tabs: one thing at a time, so the card's text never moves under you
 
-type SideTab = "card" | "log" | "settings";
+type SideTab = "card" | "log" | "settings" | "hand";
 const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["settings", "Settings"]];
+/** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
+const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
 function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;

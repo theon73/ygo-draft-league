@@ -112,8 +112,11 @@ public class Practice {
     private final Duels duels;
     private final DuelServiceClient service;
     private final DeckService decks;
+    private final tools.jackson.databind.json.JsonMapper json;
 
-    public Practice(JdbcClient db, PublicIds ids, Duels duels, DuelServiceClient service, DeckService decks) {
+    public Practice(JdbcClient db, PublicIds ids, Duels duels, DuelServiceClient service, DeckService decks,
+                    tools.jackson.databind.json.JsonMapper json) {
+        this.json = json;
         this.db = db;
         this.ids = ids;
         this.duels = duels;
@@ -204,6 +207,108 @@ public class Practice {
                 new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null)), first);
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
     }
+
+    // ---- hand tests (YGO-137)
+
+    /**
+     * A hand test's settings: your deck (a variant's id, or a finished Gauntlet deck's), cards of its Main Deck to start
+     * in the hand (card ids, a card twice for two copies; the rest of the hand is drawn), and whether you go second (you
+     * start with 6 cards instead of 5). Everything but {@code deck} is optional: a random hand, going first.
+     */
+    public record HandTest(String deck, List<Long> hand, Boolean second) {
+        public HandTest {
+            hand = hand == null ? List.of() : hand.stream().filter(java.util.Objects::nonNull).toList();
+            second = Boolean.TRUE.equals(second);
+        }
+
+        int handSize() {
+            return second ? 6 : 5;
+        }
+    }
+
+    /** A new deal of a hand test: either setting absent keeps the duel's. */
+    public record Deal(List<Long> hand, Boolean second) {}
+
+    /** A hand test as its duel page shows it: the settings, and the Main Deck's cards to choose the hand from. */
+    public record HandTestView(String deck, List<Long> hand, boolean second, List<HandCard> cards) {}
+
+    /** A Main Deck card: its id, name, the artwork it's played in, and how many copies. */
+    public record HandCard(long cardId, String name, long passcode, int copies) {}
+
+    /**
+     * The opponent's deck in a hand test (Theo, 2026-12-08): 40 copies of a vanilla it never plays, with a hand and a
+     * draw each turn as usual, so your cards that hit the opponent's hand or deck (Hand Destruction, Delinquent Duo,
+     * Confiscation) have something to hit. Mokey Mokey: Level 1, 300 ATK, no effect.
+     */
+    static final int FODDER = 27288416, FODDER_COPIES = 40;
+
+    /**
+     * Starts a hand test (Theo, 2026-12-08): your deck against an opponent that does nothing (the duel service's passive
+     * bot with a deck of {@link #FODDER}), with the chosen cards in your opening hand and the rest drawn. Going second is
+     * modelled as 6 cards in hand on turn 1 (no waiting for the opponent's turn; the engine still counts it as turn 1, so
+     * no attacks). It replaces your earlier hand tests, so there's only ever one. No ban list: it's for trying starts. 400
+     * for a chosen card the Main Deck doesn't have (enough copies of) or one the engine can't play.
+     */
+    public UUID handTest(long userId, HandTest t) {
+        if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
+        Loaded mine = load(userId, t.deck()).orElseThrow(Practice::noDeck);
+        if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
+        if (t.hand().size() > t.handSize()) throw bad("Choose at most " + t.handSize() + " cards for your opening hand");
+        // The chosen copies leave the deck for the hand.
+        List<Card> rest = new ArrayList<>(mine.main()), chosen = new ArrayList<>();
+        for (long cardId : t.hand()) {
+            Card c = rest.stream().filter(x -> x.cardId() == cardId).findFirst()
+                    .orElseThrow(() -> bad("Your Main Deck doesn't have that many copies of a card you chose"));
+            rest.remove(c);
+            chosen.add(c);
+        }
+        Map<Integer, DuelServiceClient.CardSupport> support = support(List.of(mine)).orElse(null);
+        if (support != null) {
+            List<String> cant = notes(mine, support).unplayable();
+            if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in your deck yet: " + String.join(", ", cant));
+        }
+        Loaded deck = new Loaded(mine.id(), mine.source(), mine.label(), rest, mine.extra(), mine.all(), mine.cutoff());
+        List<DuelSpec.BoardCard> hand = chosen.stream()
+                .map(c -> new DuelSpec.BoardCard(code(c, support), DuelSpec.Zone.HAND, null, null, null)).toList();
+        DuelSpec spec = new DuelSpec(RANDOM.nextLong(), null, List.of(
+                new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(deck, support), null,
+                        t.handSize() - chosen.size(), null, null, hand),
+                new DuelSpec.Player(DuelSpec.Controller.BOT, PASSIVE_BOT,
+                        new DuelSpec.Deck(java.util.Collections.nCopies(FODDER_COPIES, FODDER), List.of()), null, null, null, null, null)),
+                0);
+        // The earlier hand tests go first, so the cap on unfinished duels never counts them.
+        for (UUID old : duels.handTests(userId)) duels.delete(old, userId);
+        UUID id = duels.start(userId, spec, Duels.HAND_TEST, mine.label());
+        duels.rememberHandTest(id, userId, json.writeValueAsString(t));
+        return id;
+    }
+
+    /** A new deal of a hand test, replacing it: its settings, with whatever {@code deal} changes (chosen cards, turn order). */
+    public UUID newHand(long userId, UUID duel, Deal deal) {
+        HandTest t = settings(userId, duel);
+        return handTest(userId, new HandTest(t.deck(),
+                deal != null && deal.hand() != null ? deal.hand() : t.hand(),
+                deal != null && deal.second() != null ? deal.second() : t.second()));
+    }
+
+    /** A hand test's settings and its deck's Main Deck cards, for the duel page's hand slots. 404 unless it's yours. */
+    public HandTestView handTestView(long userId, UUID duel) {
+        HandTest t = settings(userId, duel);
+        Loaded mine = load(userId, t.deck()).orElseThrow(Practice::noDeck);
+        Map<Long, HandCard> cards = new LinkedHashMap<>();
+        for (Card c : mine.main()) {
+            HandCard h = cards.get(c.cardId());
+            cards.put(c.cardId(), new HandCard(c.cardId(), c.name(), c.passcode(), h == null ? 1 : h.copies() + 1));
+        }
+        return new HandTestView(mine.label(), t.hand(), t.second(), List.copyOf(cards.values()));
+    }
+
+    private HandTest settings(long userId, UUID duel) {
+        return json.readValue(duels.handTest(duel, userId), HandTest.class);
+    }
+
+    /** The duel service's bot that does nothing (its {@code Bots.PASSIVE}). */
+    static final String PASSIVE_BOT = "passive";
 
     // ---- decks
 
@@ -366,9 +471,13 @@ public class Practice {
 
     /** The deck as the engine takes it: each card's artwork passcode, or its first when the engine lacks that artwork. */
     private static DuelSpec.Deck duelDeck(Loaded l, Map<Integer, DuelServiceClient.CardSupport> s) {
-        java.util.function.Function<List<Card>, List<Integer>> codes = cards -> cards.stream()
-                .map(c -> s != null && ok(s.get(c.passcode()), true) ? c.passcode() : c.firstPasscode()).toList();
+        java.util.function.Function<List<Card>, List<Integer>> codes = cards -> cards.stream().map(c -> code(c, s)).toList();
         return new DuelSpec.Deck(codes.apply(l.main()), codes.apply(l.extra()));
+    }
+
+    /** One card as the engine takes it: its artwork's passcode, or its first when the engine lacks that artwork. */
+    private static int code(Card c, Map<Integer, DuelServiceClient.CardSupport> s) {
+        return s != null && ok(s.get(c.passcode()), true) ? c.passcode() : c.firstPasscode();
     }
 
     // ---- the ban list

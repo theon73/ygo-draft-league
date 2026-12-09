@@ -1896,6 +1896,25 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-replay-turn select { min-width: 4rem; width: auto; padding: 0.1rem 1.6rem 0.1rem 0.5rem; }
 .duel-turn { color: var(--text-2); font-size: 0.9rem; }
 .duel-concede { margin-left: auto; }
+/* Hand tests (YGO-137): a badge, and New hand where Concede would be. */
+.duel-topline > .duel-badge:not(.warn) { font-size: 0.8rem; background: var(--accent-wash); color: var(--accent); border: 1px solid var(--accent-line); border-radius: 999px; padding: 0.1rem 0.6rem; }
+.duel-new-hand { margin-left: auto; display: inline-flex; align-items: center; gap: 0.6rem; }
+.hand-test-panel { display: grid; gap: 0.6rem; }
+.hand-test-panel > p { margin: 0; }
+.hand-test-panel .hand-test-chosen { margin: 0; }
+.hand-test-deal { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.hand-test-chosen { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; margin: 0.75rem 0; }
+.hand-test-slot { width: 2.9rem; aspect-ratio: 59 / 86; border: 1px dashed var(--border); border-radius: 4px; display: grid; place-items: center;
+  color: var(--text-3); font-size: 1rem; padding: 0; background: none; line-height: 0; }
+.hand-test-slot.filled { border: 1px solid var(--accent-line); }
+.hand-test-slot .card-image-small { width: 100%; }
+ul.hand-test-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr));
+  gap: 0.5rem 0.4rem; max-height: 60vh; overflow-y: auto; }
+ul.hand-test-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 0.1rem; width: 100%; padding: 0; border: none;
+  background: none; text-align: left; min-width: 0; }
+ul.hand-test-cards button:disabled { opacity: 0.4; }
+ul.hand-test-cards .card-image-small { width: 100%; }
+
 .duel-badge.warn { font-size: 0.8rem; color: var(--accent); border: 1px solid var(--accent-line); border-radius: 999px; padding: 0.1rem 0.6rem; }
 
 /* The board, and beside it the card you last hovered and the log. */

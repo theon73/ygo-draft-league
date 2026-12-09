@@ -17,7 +17,7 @@ export interface DuelResult {
 export interface DuelSummary {
   id: string;
   player: number;
-  purpose: string; // PRACTICE, TEST
+  purpose: string; // PRACTICE, HAND_TEST (YGO-137), TEST
   opponent: string | null;
   status: "ACTIVE" | "FINISHED" | "VOID";
   result: DuelResult | null;
@@ -92,10 +92,28 @@ export const duelApi = {
     return apiGet<PracticeCheck>(`/duels/practice/check?${q}`);
   },
   startPractice: (settings: PracticeSettings) => apiPost<{ id: string }>("/duels/practice", settings),
+  /**
+   * A hand test (YGO-137): your deck (a variant's id) against an opponent that does nothing, with chosen Main Deck cards
+   * (card ids; one per copy) in your opening hand and the rest drawn; going second is 6 cards. It replaces your earlier
+   * hand tests.
+   */
+  startHandTest: (deck: string, hand: number[] = [], second = false) => apiPost<{ id: string }>("/duels/hand-test", { deck, hand, second }),
+  /** A new deal of a hand test, as a new duel (this one is deleted): the same settings, or with the hand or turn order changed. */
+  newHand: (id: string, deal: { hand?: number[]; second?: boolean } = {}) => apiPost<{ id: string }>(`/duels/${id}/new-hand`, deal),
+  /** A hand test's settings and its deck's Main Deck cards, for the duel page's hand slots. */
+  handTest: (id: string) => apiGet<HandTestView>(`/duels/${id}/hand-test`),
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
   replay: (id: string, turn: number) => apiGet<{ turns: number; turn: number; steps: DuelState[] }>(`/duels/${id}/replay?turn=${turn}`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
 };
+
+/** A hand test as its duel page shows it (YGO-137). */
+export interface HandTestView {
+  deck: string;
+  hand: number[];      // the chosen cards, by card id, one per copy
+  second: boolean;     // 6 cards instead of 5
+  cards: { cardId: number; name: string; passcode: number; copies: number }[];   // the Main Deck
+}
 
 // ---- the socket's messages
 

@@ -77,6 +77,31 @@ public class DuelController {
         return new Started(practice.start(user.userId(), body));
     }
 
+    /** A hand test (YGO-137): your deck against an opponent that does nothing, replacing your earlier hand tests. */
+    @PostMapping("/hand-test")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Started startHandTest(@org.springframework.web.bind.annotation.RequestBody Practice.HandTest body,
+                                 @AuthenticationPrincipal CurrentUser user) {
+        return new Started(practice.handTest(user.userId(), body));
+    }
+
+    /**
+     * "New hand": the hand test dealt again (a new duel, this one deleted). The body may change the chosen cards or the
+     * turn order; without one, the same settings.
+     */
+    @PostMapping("/{id}/new-hand")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
+    public Started newHand(@PathVariable UUID id, @org.springframework.web.bind.annotation.RequestBody(required = false) Practice.Deal body,
+                           @AuthenticationPrincipal CurrentUser user) {
+        return new Started(practice.newHand(user.userId(), id, body));
+    }
+
+    /** A hand test's settings and its deck's Main Deck cards, for the duel page's hand slots. */
+    @GetMapping("/{id}/hand-test")
+    public Practice.HandTestView handTest(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
+        return practice.handTestView(user.userId(), id);
+    }
+
     @GetMapping("/{id}")
     public Duels.View get(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
         return duels.view(id, user.userId());

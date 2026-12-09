@@ -254,7 +254,7 @@ with this editor.
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Combo odds.** Combos as slots of cards (extras optional), their chance in the first 5 to 10 cards by simulation, draw cards marked to draw and discard. See the YGO-135 build notes. | How often your deck does its thing | |
 | YGO-136 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | Built: see [YGO-136 build notes](#ygo-136-build-notes) |
-| Next after these | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | |
+| YGO-137 | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | Built: see [YGO-137 build notes](#ygo-137-build-notes) |
 | Low priority | **Sharper deck covers.** Covers use the `art` image size, which is cached at 200×200 for round avatars (YGO-30) and looks grainy on the square library tiles (YGO-129) on high-density screens. Add a cover size: YGOPRODeck's crop (`cards_cropped`, ~620px) cached at ~480px (~40 KB), fetched on first view like full images (not warmed); used by library tiles, the editor's cover and the cover picker; avatars stay on `art`. Check the production bucket and Worker serve a new size like the others. | Covers as sharp as the cards | |
 | Later | **Collections** (with the pack-opening mode): a card library with counts as a source and a format; built when that mode is designed. **Sharing**: read-only links, copy a deck, public decks, league deck registration. **History**: restore an earlier version of a variant. **`ydke://`** import and export. **Custom bot instructions** for a player-made deck, alone or in a matchup (Theo, YGO-132). **Matchup sims**: run the headless bot runner (YGO-109) between two of your variants, or a variant against sample decks, for a win rate. **AI help** (§9). | | |
 
@@ -551,6 +551,34 @@ grid, `.ydk`, text export, duels (YGO-132's engine mapping) and the cover picker
   already holds the card in that art, the two entries merge (`deckState.setArt`). Undo works as for any edit; on a
   variant it becomes that variant's changes. On a search result the panel just shows that art, so + adds it in it.
 - **Use as cover** in the panel sets the deck's cover to the card in the art on show ("The cover" when it is).
+
+## YGO-137 build notes
+
+Built 2026-12-08 on `ygo-137-hand-test-duels`, then reworked with Theo's feedback (same day) before commit.
+
+- **The opponent:** the duel service's new `passive` bot (`PassiveBot`): it ends every turn and phase, never chains,
+  says no, picks the first option; a forced choice (discarding for your Hand Destruction, the hand-size limit) gets a
+  level-0 (random legal) answer. Its deck is 40 Mokey Mokey (a vanilla it never plays), with a hand and a draw as usual,
+  so your cards that hit the opponent's hand or deck have something to hit (Theo: an empty-handed bot made Hand
+  Destruction do nothing). Life Points 8000, so an OTK ends the duel as a win. Engine tests: a deck plays it to a Life
+  Points win with no refused answer; chosen cards start in the hand; your Hand Destruction makes it discard 2.
+- **Straight in** (Theo): "Test hands" in the editor and "Hand test" in the lobby start the duel at once with a random
+  hand, going first. No settings dialog.
+- **The duel page's Hand test tab** (opened by "Choose hand" in the top bar): the opening hand's slots, filled by
+  clicking the deck's Main Deck cards (a card once per copy; click a filled slot to empty it), Going first (5) or second
+  (6), and "Deal this hand": a new duel with that hand, empty slots drawn at random. "New hand" in the top bar (and the
+  result dialog) deals the same settings again.
+- **Going second is 6 cards on turn 1** (Theo: no waiting through the opponent's turn). The engine still counts it as
+  the first turn, so no attacks that turn.
+- **League app:** purpose `HAND_TEST`; `POST /api/duels/hand-test` (deck, hand, second), `POST /api/duels/{id}/new-hand`
+  (optionally a new hand or turn order) and `GET /api/duels/{id}/hand-test` (the settings and the deck's Main Deck
+  cards). Settings stay with the duel (V63 `player_duel.hand_test`). One hand test at a time: starting one deletes your
+  earlier ones, finished or not, so they never pile up in Duels or count against the 3 unfinished duels. No ban list
+  check (it's for trying starts); cards the engine can't play are refused as for practice duels.
+- **Duel page:** a "Hand test" badge; "Choose hand" and "New hand" where Concede would be; the page is keyed by duel,
+  so a new deal starts on a clean screen.
+- **Left for later:** deleting YGO-134's Test hand tab, as Theo planned once hand-test duels exist (kept for now: it's
+  the instant look with no duel; Theo's call).
 
 ## 9. AI help (later, exploratory)
 

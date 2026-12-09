@@ -23,6 +23,8 @@ public class Duels {
 
     /** Purposes: what a duel is for. Modes (runs) add theirs. */
     public static final String TEST = "TEST", PRACTICE = "PRACTICE";
+    /** A hand test (YGO-137): your deck against an opponent that does nothing. One at a time; settings in {@code hand_test}. */
+    public static final String HAND_TEST = "HAND_TEST";
 
     /** Where the browser connects (same origin: the site's Worker forwards it, Vite does locally) and with what. */
     public record Connection(String socketPath, String token, Instant expiresAt) {}
@@ -108,6 +110,25 @@ public class Duels {
                 .params(duel, userId).query(Integer.class).single() > 0;
         if (!others) service.delete(duel);   // first: if the duel service can't be reached, nothing is deleted
         db.sql("delete from player_duel where duel_id = ? and user_id = ?").params(duel, userId).update();
+    }
+
+    /** Keeps a hand test's settings with its duel (JSON), for "New hand". */
+    void rememberHandTest(UUID duel, long userId, String settings) {
+        db.sql("update player_duel set hand_test = cast(? as jsonb) where duel_id = ? and user_id = ?")
+                .params(settings, duel, userId).update();
+    }
+
+    /** A hand test's settings (JSON), or 404 unless the duel is the user's hand test. */
+    String handTest(UUID duel, long userId) {
+        return db.sql("select hand_test::text from player_duel where duel_id = ? and user_id = ? and purpose = ? and hand_test is not null")
+                .params(duel, userId, HAND_TEST).query(String.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such hand test"));
+    }
+
+    /** The user's hand tests, finished or not: a new one replaces them, since they're throwaway. */
+    java.util.List<UUID> handTests(long userId) {
+        return db.sql("select duel_id from player_duel where user_id = ? and purpose = ?").params(userId, HAND_TEST)
+                .query(UUID.class).list();
     }
 
     /** A fresh token for the user's socket to one of their duels. */
