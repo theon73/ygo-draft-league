@@ -62,7 +62,8 @@ export interface DeckView {
 
 /**
  * A deck's format: a ban list and a release cutoff (`tcgCutoff` its own, `cutoff` the one that applies: its own, else the
- * list's date). `unavailable`: a league's list you're no longer in.
+ * list's date). `unavailable`: a league's list (or season) you're no longer in. Or a league season (YGO-133): `season`
+ * set and the rest empty, since the season's pool and rules take the list's and cutoff's place.
  */
 export interface DeckFormat {
   banListId: number | null;
@@ -73,6 +74,58 @@ export interface DeckFormat {
   tcgCutoff: string | null;
   cutoff: string | null;
   unavailable: boolean;
+  season: SeasonFormat | null;
+}
+
+export type SeasonStatus = "SETUP" | "DRAFTING" | "ACTIVE" | "COMPLETE";
+
+/**
+ * The season a deck is built for (pinned: it never moves on its own). `player`: you play in it, so your roster counts.
+ * `newerSeasonId` / `newerSeason`: the season the league now opens on, when it's newer (the editor offers to move).
+ */
+export interface SeasonFormat {
+  leagueId: string;
+  league: string;
+  seasonId: string;
+  name: string;
+  status: SeasonStatus;
+  player: boolean;
+  newerSeasonId: string | null;
+  newerSeason: string | null;
+}
+
+/** A season you can build a deck for: every season of your leagues. `current`: the one its league opens on. */
+export interface SeasonChoice {
+  leagueId: string;
+  league: string;
+  seasonId: string;
+  name: string;
+  status: SeasonStatus;
+  player: boolean;
+  current: boolean;
+}
+
+/** Why a season allows other than 3 copies of a card. */
+export type LimitWhy = "FORBIDDEN" | "LIMITED" | "SEMI_LIMITED" | "SOFT_BANNED" | "LEAGUE_LIMIT";
+
+/**
+ * A season's rules as a deck sees them (YGO-133). Keys of the maps are card ids (strings in JSON). `pool`: the cards in
+ * the season's pool now; `limits`: pool cards allowed other than 3 copies; `mine`: your roster (empty when you don't
+ * play); `others`: cards on other players' rosters, with their names.
+ */
+export interface DeckRules {
+  leagueId: string;
+  league: string;
+  seasonId: string;
+  season: string;
+  status: SeasonStatus;
+  banList: string | null;
+  player: boolean;
+  pool: number[];
+  limits: Record<string, { max: number; why: LimitWhy }>;
+  banStatuses: Record<string, BanStatus>;
+  mine: number[];
+  others: Record<string, string>;
 }
 
 /** A list you can check against: official ones, and your leagues' own (`league` names it). */
@@ -110,7 +163,8 @@ export const deckApi = {
   library: () => apiGet<DeckLibrary>("/decks"),
   get: (id: string) => apiGet<DeckView>(`/decks/${id}`),
   withCard: (q: string) => apiGet<CardHit[]>(`/decks/with-card?q=${encodeURIComponent(q)}`),
-  create: (name: string, folderId: string | null) => apiPost<Created>("/decks", { name, folderId }),
+  create: (name: string, folderId: string | null, season: { leagueId: string; seasonId: string } | null = null) =>
+    apiPost<Created>("/decks", { name, folderId, ...season }),
   preview: (content: string) => apiPost<ImportPreview>("/decks/import/preview", { content }),
   importDeck: (name: string, folderId: string | null, content: string) => apiPost<Created>("/decks/import", { name, folderId, content }),
   fromGauntlet: (playerId: string, folderId: string | null) => apiPost<Created>("/decks/from-gauntlet", { playerId, folderId }),
@@ -127,6 +181,10 @@ export const deckApi = {
   orderVariants: (id: string, variantIds: string[]) => apiPut(`/decks/${id}/variants/order`, { variantIds }),
   copyOut: (id: string, variantId: string) => apiPost<Created>(`/decks/${id}/variants/${variantId}/copy-out`),
   setFormat: (id: string, banListId: number | null, tcgCutoff: string | null) => apiPut(`/decks/${id}/format`, { banListId, tcgCutoff }),
+  /** Builds the deck for a league season (YGO-133), in place of a list and cutoff. */
+  setSeason: (id: string, leagueId: string, seasonId: string) => apiPut(`/decks/${id}/format`, { leagueId, seasonId }),
+  seasons: () => apiGet<SeasonChoice[]>("/decks/seasons"),
+  deckRules: (leagueId: string, seasonId: string) => apiGet<DeckRules>(`/leagues/${leagueId}/seasons/${seasonId}/deck-rules`),
   banLists: () => apiGet<BanListChoice[]>("/decks/ban-lists"),
   banListRules: (listId: number) => apiGet<BanListRules>(`/decks/ban-lists/${listId}`),
   legalIn: (id: string, variant: string | null = null) =>

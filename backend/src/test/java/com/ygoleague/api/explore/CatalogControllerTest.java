@@ -113,7 +113,7 @@ class CatalogControllerTest {
     }
 
     private static PoolQuery query(List<String> banStatus, List<Kind> kind) {
-        return new PoolQuery(null, null, null, null, kind, null, null, null, null, null, null, null, null, null, banStatus,
+        return new PoolQuery(null, null, null, null, null, kind, null, null, null, null, null, null, null, null, null, banStatus,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 

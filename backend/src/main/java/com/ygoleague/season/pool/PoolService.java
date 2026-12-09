@@ -199,6 +199,9 @@ public class PoolService {
 
     public enum Sort { NAME, RELEASE, ATK, DEF, LEVEL }
 
+    /** Whose cards (YGO-133, the deck editor): yours, free agents (nobody's), or both. */
+    public enum Holder { MINE, FREE, MINE_OR_FREE }
+
     /**
      * Everything the pool list can be narrowed and ordered by. Every field is optional. A list means
      * "any of these" (multiple selection); different fields must all match. Filters that only make
@@ -210,8 +213,10 @@ public class PoolService {
      * @param banStatus   FORBIDDEN, LIMITED, SEMI_LIMITED, or UNLIMITED (not on the list)
      * @param available   only cards that can still be drafted: not soft-banned, not Forbidden (unless the
      *                    draft allows it), and with a copy nobody holds
+     * @param holder      only cards on your roster, free agents (held by nobody), or either; for someone who doesn't
+     *                    play in the season, "yours" is nothing. Pool only (the catalog ignores it).
      */
-    public record PoolQuery(String q, String cardText, Filter show, Boolean available, List<Kind> kind, List<Deck> deck, List<SummonType> summon, List<Text> text,
+    public record PoolQuery(String q, String cardText, Filter show, Boolean available, Holder holder, List<Kind> kind, List<Deck> deck, List<SummonType> summon, List<Text> text,
                             List<Ability> ability, List<String> attribute, List<String> monsterType, List<String> spellType,
                             List<String> trapType, List<String> archetype, List<String> banStatus,
                             Integer levelMin, Integer levelMax, Integer rankMin, Integer rankMax, Integer linkMin, Integer linkMax,
@@ -221,7 +226,8 @@ public class PoolService {
 
     @Transactional(readOnly = true)
     public CardPage cards(String leagueId, String seasonId, PoolQuery query, CurrentUser caller) {
-        Season season = access.member(leagueId, seasonId, caller).season();
+        SeasonAccess.SeasonRef ref = access.member(leagueId, seasonId, caller);
+        Season season = ref.season();
         int page = query.page() == null ? 0 : query.page();
         int size = query.pageSize() == null ? PAGE_SIZE : query.pageSize();
         if (page < 0) throw bad("page must be >= 0");
@@ -240,11 +246,13 @@ public class PoolService {
         });
 
         if (Boolean.TRUE.equals(query.available())) where.add(availableCondition(season));
+        // Yours and free agents together: yours first (YGO-133), so the few you hold aren't lost among the many free.
+        String first = query.holder() == null ? null : holderCondition(where, query.holder(), season, ref.me().getId());
         CardFilter.apply(query, where);   // the card filters, shared with the catalog (YGO-38)
 
 
 
-        String order = CardFilter.order(query.sort());
+        String order = (first == null ? "" : first + " desc, ") + CardFilter.order(query.sort());
 
         Long rev = banListRevision(season);
         String conditions = where.where();
@@ -271,6 +279,19 @@ public class PoolService {
     private String availableCondition(Season season) {
         return "p.removed_in_week is null and not p.soft_banned and p.copies > " + PoolOwnership.HELD_COPIES
                 + (rules.latest(season).draft().forbiddenDraftable() ? "" : " and b.status is distinct from 'FORBIDDEN'");
+    }
+
+    /** Adds the holder condition; returns "is it yours" as SQL to order by when both kinds are shown, else null. */
+    private String holderCondition(CardFilter.Conditions where, Holder holder, Season season, long memberId) {
+        Long me = jdbc.sql("select id from season_player where season_id = :s and league_member_id = :m")
+                .param("s", season.getId()).param("m", memberId).query(Long.class).optional().orElse(null);
+        String held = "exists (select 1 from card_holding h where h.season_id = p.season_id and h.card_id = p.card_id)";
+        String mine = "exists (select 1 from card_holding h where h.season_id = p.season_id and h.card_id = p.card_id"
+                + " and h.season_player_id = :holderMe)";
+        if (holder == Holder.FREE || (me == null && holder == Holder.MINE_OR_FREE)) where.add("not " + held);
+        else if (me == null) where.add("false");
+        else where.add(holder == Holder.MINE ? mine : "(" + mine + " or not " + held + ")", "holderMe", me);
+        return holder == Holder.MINE_OR_FREE && me != null ? mine : null;
     }
 
     /** How many cards are available (see {@link #availableCondition}): the free agents once the draft is over. */

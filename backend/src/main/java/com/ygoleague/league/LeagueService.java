@@ -167,7 +167,7 @@ public class LeagueService {
      * in setup, else the newest; {@code all} is newest first. A season being set up for later doesn't
      * take over from the one being played (Theo, YGO-31).
      */
-    private static java.util.Optional<Season> current(List<Season> all) {
+    public static java.util.Optional<Season> current(List<Season> all) {
         return all.stream().filter(s -> s.getStatus() == SeasonStatus.DRAFTING || s.getStatus() == SeasonStatus.ACTIVE).findFirst()
                 .or(() -> all.stream().filter(s -> s.getStatus() == SeasonStatus.SETUP).findFirst())
                 .or(() -> all.stream().findFirst());

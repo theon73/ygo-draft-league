@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiPut, type Roster } from "../../api/client";
+import { deckApi } from "../../api/decks";
+import { NameDialog } from "../decks/DeckDialogs";
 import AvatarPicker, { type AvatarChoice, type AvatarScope } from "../../components/AvatarPicker";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useLeague } from "./LeagueLayout";
@@ -67,6 +69,8 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
   const { league, reload: reloadLeague } = useLeague();
   const { season, reload: reloadSeason } = useSeason();
   const [picking, setPicking] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const navigate = useNavigate();
   const part = season.participants.find((p) => p.memberId === roster.memberId);
   // Roughly when trading is open (the Messages page knows about the deadline and says so).
   const tradingOpen = season.status === "ACTIVE" && !season.playoffsStarted;
@@ -101,6 +105,20 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
         <Link className="button sm" to={`/leagues/${league.id}/seasons/${season.id}/messages?with=${roster.memberId}${tradingOpen ? "&propose=1" : ""}`}>
           {tradingOpen ? "Propose a trade" : `Message ${roster.displayName}`}
         </Link>
+      )}
+      {/* YGO-133: a deck built for this season, searching your roster and the free agents. */}
+      {roster.you && (
+        <button className="sm" onClick={() => setNaming(true)} title="A deck built for this season: your roster and the free agents in the search, checked against the season's rules">
+          New deck from my roster
+        </button>
+      )}
+      {naming && (
+        <NameDialog title="New deck from my roster" label="Deck name" saveLabel="Create" initial={`${roster.teamName ?? roster.displayName} - ${season.name}`}
+                    onClose={() => setNaming(false)}
+                    onSave={async (name) => {
+                      const d = await deckApi.create(name, null, { leagueId: league.id, seasonId: season.id });
+                      navigate(`/decks/${d.id}`);
+                    }} />
       )}
       {scopes.length > 0 && <button className="sm" onClick={() => setPicking(true)}>{roster.avatar ? "Change avatar" : "Choose an avatar"}</button>}
       {picking && (

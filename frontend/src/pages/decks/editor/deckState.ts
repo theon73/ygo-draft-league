@@ -1,5 +1,5 @@
 import type { BanStatus } from "../../../api/client";
-import type { DeckCard, DeckEntry } from "../../../api/decks";
+import type { DeckCard, DeckEntry, DeckRules, LimitWhy } from "../../../api/decks";
 
 // The deck editor's list and every edit to it (YGO-129), as plain functions: no React here. The page keeps one of these
 // lists in a reducer with an undo history (below), and autosaves the whole list after each change.
@@ -138,12 +138,48 @@ export function isSorted(entries: DeckEntry[]): boolean {
 // ---- Checks ---------------------------------------------------------------------------------------------------------
 // The same rules as the backend's DeckCheck (YGO-130), run here on every change so the list never waits on the server.
 
-export type ProblemKind = "SIZE" | "COPIES" | "BAN_LIST" | "RELEASE" | "SECTION";
+export type ProblemKind = "SIZE" | "COPIES" | "BAN_LIST" | "RELEASE" | "SECTION" | "POOL" | "OWNERSHIP";
 export interface Problem { kind: ProblemKind; message: string; cardIds?: number[] }
 
-/** A ban list's statuses (cards not on it are unlimited) and a release cutoff ("YYYY-MM-DD"); either may be empty. */
-export interface CheckRules { statuses: Map<number, BanStatus>; cutoff: string | null }
+/**
+ * A ban list's statuses (cards not on it are unlimited) and a release cutoff ("YYYY-MM-DD"); either may be empty. Or a
+ * league season's rules (YGO-133), which replace both: then `statuses` holds the season's list, for the badges only.
+ */
+export interface CheckRules { statuses: Map<number, BanStatus>; cutoff: string | null; season?: SeasonCheck | null }
 export const NO_RULES: CheckRules = { statuses: new Map(), cutoff: null };
+
+/**
+ * A season's rules for the check (YGO-133, the backend's DeckCheck.SeasonRules): the valid cards are its pool, copies
+ * come from `limits` (others: 3), and every card should be on your roster. `mine` null: you don't play in the season,
+ * so ownership isn't checked. `others`: cards on other players' rosters, with their names.
+ */
+export interface SeasonCheck {
+  name: string;
+  pool: Set<number>;
+  limits: Map<number, { max: number; why: LimitWhy }>;
+  mine: Set<number> | null;
+  others: Map<number, string>;
+}
+
+export function seasonCheck(r: DeckRules): SeasonCheck {
+  const ids = <T,>(o: Record<string, T>) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v]));
+  return { name: r.season, pool: new Set(r.pool), limits: ids(r.limits), mine: r.player ? new Set(r.mine) : null, others: ids(r.others) };
+}
+
+/** Where a card stands in a season: on your roster, a free agent, on someone else's, or not in the pool at all. */
+export type Holding = "mine" | "free" | "other" | "outside";
+export function holding(season: SeasonCheck, cardId: number): Holding {
+  if (!season.pool.has(cardId)) return "outside";
+  if (season.mine?.has(cardId)) return "mine";
+  return season.others.has(cardId) ? "other" : "free";
+}
+
+/** Copies a card may have: the season's limit, else the checked list's, else the format's. */
+export function maxCopies(rules: CheckRules, cardId: number, limits: Limits): number {
+  if (rules.season) return rules.season.limits.get(cardId)?.max ?? limits.copies;
+  const status = rules.statuses.get(cardId);
+  return status ? MAX_COPIES[status] : limits.copies;
+}
 
 export const MAX_COPIES: Record<BanStatus, number> = { FORBIDDEN: 0, LIMITED: 1, SEMI_LIMITED: 2 };
 
@@ -166,7 +202,8 @@ export function check(list: DeckList, limits = DEFAULT_LIMITS, rules: CheckRules
     c.n += e.copies;
     counts.set(e.card.cardId, c);
   }
-  for (const [cardId, { card, n }] of counts) {
+  if (rules.season) seasonProblems(out, rules.season, counts);
+  else for (const [cardId, { card, n }] of counts) {
     const status = rules.statuses.get(cardId);
     if (status === "FORBIDDEN") out.push({ kind: "BAN_LIST", message: `${card.name} is Forbidden`, cardIds: [cardId] });
     else if (status && n > MAX_COPIES[status]) {
@@ -185,6 +222,43 @@ export function check(list: DeckList, limits = DEFAULT_LIMITS, rules: CheckRules
   const wrongExtra = list.extra.filter((e) => !isExtraDeck(e.card));
   if (wrongExtra.length) out.push({ kind: "SECTION", message: `${names(wrongExtra)} can't be in the Extra Deck`, cardIds: wrongExtra.map((e) => e.card.cardId) });
   return out;
+}
+
+/** A season's copies, pool and ownership problems, in the deck's order (as the backend's DeckCheck words them). */
+function seasonProblems(out: Problem[], season: SeasonCheck, counts: Map<number, { card: DeckCard; n: number }>) {
+  for (const [cardId, { card, n }] of counts) {
+    const limit = season.limits.get(cardId);
+    if (!limit) { if (n > 3) out.push({ kind: "COPIES", message: `${n} copies of ${card.name}; at most 3`, cardIds: [cardId] }); continue; }
+    switch (limit.why) {
+      case "SOFT_BANNED": out.push({ kind: "BAN_LIST", message: `${card.name} is soft-banned in ${season.name}`, cardIds: [cardId] }); break;
+      case "FORBIDDEN": out.push({ kind: "BAN_LIST", message: `${card.name} is Forbidden`, cardIds: [cardId] }); break;
+      case "LIMITED": case "SEMI_LIMITED":
+        if (n > limit.max) out.push({ kind: "BAN_LIST", message: `${n} copies of ${card.name}; it's ${limit.why === "LIMITED" ? "Limited (1)" : "Semi-Limited (2)"}`, cardIds: [cardId] });
+        break;
+      case "LEAGUE_LIMIT":
+        if (n > limit.max) out.push({ kind: "COPIES", message: `${n} copies of ${card.name}; the league allows ${limit.max === 0 ? "none" : limit.max}`, cardIds: [cardId] });
+        break;
+    }
+  }
+  const nameOf = (ids: number[]) => ids.map((id) => counts.get(id)!.card.name).join(", ");
+  const outside = [...counts.keys()].filter((id) => !season.pool.has(id));
+  if (outside.length) out.push({ kind: "POOL", message: `${nameOf(outside)} ${outside.length === 1 ? "isn't" : "aren't"} in the ${season.name} pool`, cardIds: outside });
+  if (!season.mine) return;
+  const byOwner = new Map<string, number[]>();
+  const free: number[] = [];
+  for (const id of counts.keys()) {
+    const h = holding(season, id);
+    if (h === "other") byOwner.set(season.others.get(id)!, [...(byOwner.get(season.others.get(id)!) ?? []), id]);
+    else if (h === "free") free.push(id);
+  }
+  for (const owner of [...byOwner.keys()].sort()) {
+    const ids = byOwner.get(owner)!;
+    out.push({ kind: "OWNERSHIP", message: `${nameOf(ids)} ${ids.length === 1 ? "is" : "are"} on ${owner}'s roster`, cardIds: ids });
+  }
+  if (free.length) {
+    const one = free.length === 1;
+    out.push({ kind: "OWNERSHIP", message: `Not on your roster: ${nameOf(free)} (free agent${one ? "" : "s"}: claim ${one ? "it" : "them"} to play ${one ? "it" : "them"} in league matches)`, cardIds: free });
+  }
 }
 
 const names = (entries: DeckEntry[]) => [...new Set(entries.map((e) => e.card.name))].join(", ");

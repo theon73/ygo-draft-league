@@ -2574,3 +2574,18 @@ dialog.legal-in { width: min(34rem, calc(100vw - 2 * var(--gutter))); }
   .import-fields { grid-template-columns: minmax(0, 1fr); }
   table.deck-table th:nth-child(n+4), table.deck-table td:nth-child(n+4):not(:last-child) { display: none; }
 }
+
+/* Season decks (YGO-133): whose card it is, the holder switch, a newer season */
+.holder-mark { position: absolute; right: 0.2rem; top: 0.2rem; padding: 0 0.3rem; border-radius: 999px; font-size: 0.66rem; font-weight: 800;
+  letter-spacing: 0.02em; color: var(--warn); background: rgba(10, 16, 16, 0.85); border: 1px solid var(--warn-line); }
+.badge.holder-mine { color: var(--accent); background: var(--accent-wash); border-color: var(--accent-line); }
+.badge.holder-free { color: var(--warn); background: var(--warn-wash); border-color: var(--warn-line); }
+.holder-free-text { color: var(--warn); }
+.holder-note { margin: -0.3rem 0 0.6rem; }
+.result-text .badge { font-size: 0.62rem; padding: 0 0.3rem; margin-right: 0.35rem; vertical-align: 0.1em; }
+.editor-counts a { margin-left: 0.6rem; }
+.layout-toggle.holder-toggle { display: flex; margin: -0.25rem 0 0.6rem; }
+.layout-toggle.holder-toggle button { flex: 1; font-size: 0.78rem; }
+.layout-toggle.format-kind { display: flex; margin-bottom: 0.25rem; }
+.layout-toggle.format-kind button { flex: 1; }
+.newer-season { margin: 0 0 0.75rem; padding: 0.3rem 0.6rem; border-radius: 6px; background: var(--accent-wash); border: 1px solid var(--accent-line); }

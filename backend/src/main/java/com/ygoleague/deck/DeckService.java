@@ -12,6 +12,9 @@ import com.ygoleague.deck.DeckLists.Parsed;
 import com.ygoleague.deck.DeckLists.Row;
 import com.ygoleague.deck.DeckLists.Section;
 import com.ygoleague.gauntlet.GauntletService;
+import com.ygoleague.season.Season;
+import com.ygoleague.season.SeasonAccess.SeasonRef;
+import com.ygoleague.season.SeasonStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -101,10 +104,20 @@ public class DeckService {
 
     /**
      * A deck's format (YGO-130): a ban list and a release cutoff, either or both absent. {@code cutoff} is the one that
-     * applies: the format's own, else the list's date. {@code unavailable}: the list is a league's you're no longer in.
+     * applies: the format's own, else the list's date. {@code unavailable}: the list (or season) is a league's you're no
+     * longer in. Or a league season (YGO-133): {@code season} set and the rest empty, since the season's pool and rules
+     * replace the list and cutoff.
      */
     public record Format(Long banListId, String banList, LocalDate listDate, boolean official, String league,
-                         LocalDate tcgCutoff, LocalDate cutoff, boolean unavailable) {}
+                         LocalDate tcgCutoff, LocalDate cutoff, boolean unavailable, SeasonFormat season) {}
+
+    /**
+     * A deck's season (YGO-133). {@code player}: you play in it (your roster counts). {@code newerSeasonId} and
+     * {@code newerSeason}: the season the league now opens on, when it's newer than this one (the deck stays pinned; the
+     * editor offers to move it).
+     */
+    public record SeasonFormat(String leagueId, String league, String seasonId, String name, SeasonStatus status, boolean player,
+                               String newerSeasonId, String newerSeason) {}
 
     /** A ban list you can check a deck against: every official list, and the lists of leagues you're in. */
     public record BanListChoice(long id, String name, LocalDate effectiveDate, boolean official, String league) {}
@@ -137,11 +150,13 @@ public class DeckService {
     private final JdbcClient jdbc;
     private final PublicIds ids;
     private final GauntletService gauntlets;
+    private final SeasonDecks seasons;
 
-    public DeckService(JdbcClient jdbc, PublicIds ids, GauntletService gauntlets) {
+    public DeckService(JdbcClient jdbc, PublicIds ids, GauntletService gauntlets, SeasonDecks seasons) {
         this.jdbc = jdbc;
         this.ids = ids;
         this.gauntlets = gauntlets;
+        this.seasons = seasons;
     }
 
     // ---- Reading ------------------------------------------------------------------------------------------------
@@ -214,18 +229,22 @@ public class DeckService {
         Map<Long, String[]> folders = new HashMap<>();   // id -> {name, parent id or null}
         jdbc.sql("select id, name, parent_id from deck_folder where user_id = :u").param("u", userId)
                 .query((rs, n) -> folders.put(rs.getLong(1), new String[] {rs.getString(2), rs.getString(3)})).list();
-        record D(long id, String name, Long folder, LocalDate cutoff, Long official, Instant updated) {}
+        record D(long id, String name, Long folder, LocalDate cutoff, Long official, Long season, Instant updated) {}
         List<D> rows = jdbc.sql("""
                         select d.id, d.name, d.folder_id, coalesce(d.format_tcg_cutoff, l.effective_date),
-                               case when l.official_key is not null then l.id end, d.updated_at
+                               case when l.official_key is not null then l.id end, d.format_season_id, d.updated_at
                         from deck d left join ban_list l on l.id = d.format_ban_list_id
                         where d.user_id = :u and d.deleted_at is null order by d.updated_at desc, d.id desc""")
                 .param("u", userId)
                 .query((rs, n) -> new D(rs.getLong(1), rs.getString(2), rs.getObject(3, Long.class),
-                        rs.getObject(4, LocalDate.class), rs.getObject(5, Long.class), instant(rs, 6)))
+                        rs.getObject(4, LocalDate.class), rs.getObject(5, Long.class), rs.getObject(6, Long.class), instant(rs, 7)))
                 .list();
         List<DuelDeck> out = new ArrayList<>();
-        for (D d : rows) {
+        for (D row : rows) {
+            // A season deck's defaults are its season's: the cutoff, and the list when it's an official one (YGO-133).
+            D d = row.season == null ? row : seasons.duelFormat(row.season, userId)
+                    .map(f -> new D(row.id, row.name, row.folder, f.cutoff(), f.officialList(), row.season, row.updated))
+                    .orElse(new D(row.id, row.name, row.folder, null, null, row.season, row.updated));
             List<String> path = folderPath(folders, d.folder);
             List<VariantRow> variants = variantRows(d.id);
             long baseId = variants.stream().filter(VariantRow::base).findFirst().orElseThrow().id();
@@ -396,9 +415,14 @@ public class DeckService {
         boolean taken = jdbc.sql("select exists (select 1 from deck where user_id = :u and name = :n and deleted_at is null)")
                 .param("u", user.userId()).param("n", name).query(Boolean.class).single();
         long copy = insert(user, taken ? copyName(name, user.userId()) : name, d.folderId, cover, sections);
-        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c where id = :d")
-                .param("l", d.formatList).param("c", d.formatCutoff).param("d", copy).update();
+        copyFormat(d, copy);
         return new Created(deckId(copy), List.of());
+    }
+
+    private void copyFormat(DeckRow from, long to) {
+        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s where id = :d")
+                .param("l", from.formatList).param("c", from.formatCutoff).param("s", from.formatSeason, java.sql.Types.BIGINT)
+                .param("d", to).update();
     }
 
     private int bump(long deckId) {
@@ -420,8 +444,20 @@ public class DeckService {
     // ---- Formats, ban lists and checks (YGO-130) -------------------------------------------------------------------
 
     private Format format(DeckRow d, CurrentUser user) {
+        if (d.formatSeason != null) {
+            return seasons.ref(d.formatSeason, user).map(ref -> {
+                Season s = ref.season();
+                java.util.Optional<Season> newer = seasons.newer(s);
+                boolean player = jdbc.sql("select exists (select 1 from season_player where season_id = :s and league_member_id = :m)")
+                        .param("s", s.getId()).param("m", ref.me().getId()).query(Boolean.class).single();
+                return new Format(null, null, null, false, null, null, null, false, new SeasonFormat(
+                        ids.encode(PublicIdType.LEAGUE, s.getLeague().getId()), s.getLeague().getName(),
+                        ids.encode(PublicIdType.SEASON, s.getId()), s.getName(), s.getStatus(), player,
+                        newer.map(n -> ids.encode(PublicIdType.SEASON, n.getId())).orElse(null), newer.map(Season::getName).orElse(null)));
+            }).orElseGet(() -> new Format(null, null, null, false, null, null, null, true, null));
+        }
         if (d.formatList == null) {
-            return d.formatCutoff == null ? null : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, false);
+            return d.formatCutoff == null ? null : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, false, null);
         }
         record L(String name, LocalDate date, boolean official, String league) {}
         L l = jdbc.sql("""
@@ -433,17 +469,39 @@ public class DeckService {
         boolean visible = l.official || listVisible(d.formatList, user);
         LocalDate cutoff = d.formatCutoff != null ? d.formatCutoff : l.date;
         return visible
-                ? new Format(d.formatList, l.name, l.date, l.official, l.league, d.formatCutoff, cutoff, false)
-                : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, true);
+                ? new Format(d.formatList, l.name, l.date, l.official, l.league, d.formatCutoff, cutoff, false, null)
+                : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, true, null);
     }
 
-    /** Sets the deck's format; both null clears it. The list must be one you can see. */
+    /** Sets the deck's format; all null clears it. The list must be one you can see. */
     @Transactional
     public void setFormat(String deckId, Long banListId, LocalDate tcgCutoff, CurrentUser user) {
+        setFormat(deckId, banListId, tcgCutoff, null, null, user);
+    }
+
+    /**
+     * Sets the deck's format: a list and cutoff, or a league season ({@code leagueId} and {@code seasonId}: one of your
+     * leagues' seasons, YGO-133), not both; all null clears it.
+     */
+    @Transactional
+    public void setFormat(String deckId, Long banListId, LocalDate tcgCutoff, String leagueId, String seasonId, CurrentUser user) {
         DeckRow d = require(deckId, user, false);
+        Long season = seasonOf(leagueId, seasonId, user);
+        if (season != null && (banListId != null || tcgCutoff != null)) throw bad("A deck is built for a season or for a ban list, not both");
         if (banListId != null && !listVisible(banListId, user)) throw notFound();
-        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, updated_at = now() where id = :d")
-                .param("l", banListId).param("c", tcgCutoff).param("d", d.id).update();
+        jdbc.sql("""
+                        update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s, updated_at = now()
+                        where id = :d""")
+                .param("l", banListId).param("c", tcgCutoff).param("s", season, java.sql.Types.BIGINT).param("d", d.id).update();
+    }
+
+    /** A season of one of your leagues by its public ids (404 if not), or null when neither is given. */
+    private Long seasonOf(String leagueId, String seasonId, CurrentUser user) {
+        boolean noLeague = leagueId == null || leagueId.isBlank();
+        boolean noSeason = seasonId == null || seasonId.isBlank();
+        if (noLeague && noSeason) return null;
+        if (noLeague || noSeason) throw bad("Choose a league and one of its seasons");
+        return seasons.require(leagueId, seasonId, user);
     }
 
     /** The lists you can check against: official ones, newest first, then your leagues' own lists by league and name. */
@@ -481,6 +539,12 @@ public class DeckService {
         VariantRow v = variant(d, variantId);
         Long list = banListId;
         LocalDate date = cutoff;
+        if (useFormat && list == null && date == null && d.formatSeason != null) {
+            java.util.Optional<SeasonRef> ref = seasons.ref(d.formatSeason, user);
+            if (ref.isPresent()) {
+                return DeckCheck.check(checkRows(listOf(d, v)), DeckCheck.Rules.season(SeasonDecks.checkRules(seasons.rulesOf(ref.get()))));
+            }
+        }
         if (useFormat && list == null && date == null) {
             Format f = format(d, user);
             if (f != null) { list = f.banListId(); date = f.cutoff(); }
@@ -594,7 +658,16 @@ public class DeckService {
 
     @Transactional
     public Created create(String name, String folderId, CurrentUser user) {
-        return new Created(deckId(insert(user, validName(name), folder(folderId, user), null, Map.of())), List.of());
+        return create(name, folderId, null, null, user);
+    }
+
+    /** A new empty deck; with a league and season, built for that season (YGO-133: "New deck from my roster"). */
+    @Transactional
+    public Created create(String name, String folderId, String leagueId, String seasonId, CurrentUser user) {
+        Long season = seasonOf(leagueId, seasonId, user);
+        long id = insert(user, validName(name), folder(folderId, user), null, Map.of());
+        if (season != null) jdbc.sql("update deck set format_season_id = :s where id = :d").param("s", season).param("d", id).update();
+        return new Created(deckId(id), List.of());
     }
 
     /** What importing {@code content} (a .ydk or a text list) would make. */
@@ -657,8 +730,7 @@ public class DeckService {
                 .list();
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         long copy = insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections);
-        jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = :c where id = :d")
-                .param("l", d.formatList).param("c", d.formatCutoff).param("d", copy).update();
+        copyFormat(d, copy);
         jdbc.sql("""
                         insert into deck_variant (deck_id, name, position, is_base)
                         select :copy, name, position, false from deck_variant where deck_id = :d and not is_base order by position, id""")
@@ -1050,7 +1122,8 @@ public class DeckService {
     // ---- Access and validation ------------------------------------------------------------------------------------
 
     private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
-                           int version, Long formatList, LocalDate formatCutoff, Instant createdAt, Instant updatedAt) {}
+                           int version, Long formatList, LocalDate formatCutoff, Long formatSeason, Instant createdAt,
+                           Instant updatedAt) {}
 
     /** The caller's deck, or 404; a deleted one only when {@code deletedToo}. */
     private DeckRow require(String deckId, CurrentUser user, boolean deletedToo) {
@@ -1061,13 +1134,13 @@ public class DeckService {
     private DeckRow requireRow(long id, long userId, boolean deletedToo) {
         return jdbc.sql("""
                         select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version,
-                               d.format_ban_list_id, d.format_tcg_cutoff, d.created_at, d.updated_at
+                               d.format_ban_list_id, d.format_tcg_cutoff, d.format_season_id, d.created_at, d.updated_at
                         from deck d join deck_variant v on v.deck_id = d.id and v.is_base
                         where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
                 .param("d", id).param("u", userId).param("all", deletedToo)
                 .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
                         rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), rs.getObject(8, Long.class),
-                        rs.getObject(9, LocalDate.class), instant(rs, 10), instant(rs, 11)))
+                        rs.getObject(9, LocalDate.class), rs.getObject(10, Long.class), instant(rs, 11), instant(rs, 12)))
                 .optional().orElseThrow(DeckService::notFound);
     }
 

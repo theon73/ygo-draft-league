@@ -233,6 +233,8 @@ Gameplay and product calls are Theo's; the recommendation comes first. Technical
 | 10 | A variant's change that no longer applies (it takes out a card the base no longer has) | Keep it and flag it in the changes summary with "Drop this change"; it takes effect again if the base gets the card back | Decided (Theo, 2026-12-08): keep and flag |
 | 11 | Edits on a variant's tab go to | That variant only; each change can be applied to the base from the changes summary | Decided (Theo, 2026-12-08): the variant only |
 | 12 | What differs per variant | Only the card list (Main, Extra, Side); name, cover, folder and format are the deck's | Decided (Theo, 2026-12-08): only the list |
+| 13 | Which season a league deck uses, and what happens when the league starts a new one | Follow the league's current season | Decided (Theo, 2026-12-08): **pinned to one season**, chosen per deck; seasons have their own rules and drafts, and leagues are only groups of people, so a deck never links to a league as such. The editor says when a newer season is current and offers to move it |
+| 14 | Which cards a league deck may play | Yours or unowned; must-own cards only if yours | Decided (Theo, 2026-12-08): the search offers **your roster and the free agents** (for planning and visualizing); the check **flags every card not on your roster** like a ban list problem, since league matches take only cards you own (claim a free agent to clear it). Cards on other rosters aren't offered |
 | 9 | Deck sort: YGO-129 has one Sort button (monsters by Level, highest first, then spells, then traps, each by name). Dueling Nexus sorts slightly differently. Match its order, offer several sorts (a Sort ▾ menu), or keep one? | Compare with Dueling Nexus side by side first, then decide; a menu is cheap since sorting is one function in `editor/deckState.ts` | **Open: revisit (Theo, 2026-12-08)** |
 
 ## 8. Tickets
@@ -248,7 +250,7 @@ with this editor.
 | YGO-130 | **Checks and ban lists.** The check function and endpoint; "Check against" any official or league list; release-date check from the list's date; problems list and badges on cards; the "Legal in" view; a format on the deck (cutoff + ban list) that sets the default check and limits the search. | Any deck checked against any list | Built: see [YGO-130 build notes](#ygo-130-build-notes) |
 | YGO-131 | **Variants.** Variant tabs, make / rename / reorder / delete, deltas over the base (decision 1), the changes view and summary, "Make its own deck", export and check per variant. | Theo's base list with per-opponent variants under one deck | Built: see [YGO-131 build notes](#ygo-131-build-notes) |
 | YGO-132 | **Editor decks in duels.** `Practice.Source.EDITOR`, the lobby lists editor decks by folder and variant, the engine-playable check, art passcodes mapped for the engine, the bot's opponent deck for an editor deck, "Duel a bot with this deck" in the editor. | Duel the bot with any deck you've built | Built: see [YGO-132 build notes](#ygo-132-build-notes) |
-| YGO-133 | **Season pool as a source.** Theo (2026-12-08): a deck can be **linked to a league**, and the editor's search then draws from that league's card pool on its own. Open: which season's pool (the league's current season by default, with a choice of season, is the recommendation, since pools and rosters are per season), and what happens when the league moves to a new season. Theo (2026-12-08): a league's pool can include cards the ban list and date alone wouldn't (exceptions just past the cutoff) and leave some out (soft bans, removals), so a league deck's check and search must use the season's pool (`season.pool`, with its commissioner exceptions) as the set of valid cards, not the list plus a cutoff (YGO-130's format). The release check becomes "in the season's pool"; copies still come from the season's ban list and rules.  Card sources (the interface; catalog, season pool, your roster); a "My pool" tab with owned counts and "in deck / own"; a season format on a deck with the season's rules in the check (the PLANNING §4 "Deck check" item, which this replaces); "New deck from my roster" on the roster page. | League decks built from your roster, checked against the season | |
+| YGO-133 | **Season pool as a source.** A deck's format can be a league season, pinned (decision 13). Its search draws from that season's pool (with the commissioners' exceptions, without removed cards): your roster and the free agents, yours first; the check uses the season's pool, ban list, soft bans and league limits, and flags every card that isn't on your roster (decision 14). "New deck from my roster" on the roster page. Replaces the PLANNING §4 "Deck check" item. | League decks built from your roster, checked against the season | Built: see [YGO-133 build notes](#ygo-133-build-notes) |
 | YGO-134 | **Deck stats and test hands.** Counts by kind, level curve, Type / Attribute (reusing `DeckBreakdown`), a test hand (draw 5 or 6, redraw, draw the next card), opening odds for a card ("at least one Des Frog in 5 cards: 33.8%"). | Decks you can judge before playing them | |
 | YGO-135 | **Alternate artworks.** The card panel's arts strip, choosing an art per entry, the art in images and `.ydk`, the cover's art. Alternate arts fetched on demand as now. | Your choice of art | |
 | Next after these | **Hand test duels** (Theo, 2026-12-08). A duel mode for trying a deck's starts: the opponent does nothing and lets you play. You get a random opening hand; a button on the duel page deals a new random hand, clearing the board and resetting the duel, so you can try another start without making a new duel. Or choose up to 5 cards for the opening hand to practise a specific start. Started from the editor and the lobby, for any of your decks or variants. Builds on the duel engine and YGO-132's editor decks; YGO-134's test hand (draw 5 or 6, no duel) stays the quick look in the editor. | Combos practised against a board that waits | |
@@ -412,6 +414,36 @@ Built 2026-12-08 on `ygo-132-editor-duels`, after Theo's calls:
   about whenever the page finished loading.
 - **Later:** bot decks (their own ticket, with the per-deck bot logic), and **custom bot instructions for player-made
   decks**, alone or for a matchup (Theo: "really cool", design unknown, pushed to later).
+
+## YGO-133 build notes
+
+Built 2026-12-08 on `ygo-133-season-decks` (stacked on `ygo-132-editor-duels`), after decisions 13 and 14.
+
+- **Schema (V61):** `deck.format_season_id` (references `season`, `on delete set null` like the list link, V59), and a check
+  that a deck has a season or a list and cutoff, not both. Existing decks have none.
+- **Format:** `DeckView.format.season` (league, season, status, whether you play, and the newer current season if any).
+  Chosen in the format dialog (Ban list | League season; every season of your leagues, grouped by league), or made with
+  the deck: "New deck from my roster" on your roster page names it "Team - Season" and opens the editor. Leave the league
+  and the deck keeps the link but shows "A league list or season you can't see any more". Duplicate and "Make its own
+  deck" keep the season.
+- **Rules (`deck.SeasonDecks`, `GET /api/leagues/{l}/seasons/{s}/deck-rules`, any member):** the pool now (card ids), the
+  limits other than 3 (soft-banned 0, a league limit, the season's list), the list's statuses, your roster, and other
+  players' cards with their names. ~22 KB for a March 2008 pool. The editor reloads it when the window regains focus, so
+  a claim or trade on the league's pages shows on return.
+- **Check (`DeckCheck.SeasonRules`, `editor/deckState.ts` the same):** the season replaces the list and release cutoff:
+  copies from the limits ("Card is soft-banned in S1", "2 copies of X; the league allows 1", Forbidden / Limited /
+  Semi-Limited as before), "X isn't in the S1 pool", "X is on Bob's roster", and "Not on your roster: … (free agents:
+  claim them to play them in league matches)". Someone who doesn't play in the season (a commissioner) isn't checked for
+  ownership, and the editor says so. "Check against" another list still works as before. `GET /api/decks/{id}/check`
+  uses the season for a season deck.
+- **Search:** the season's pool (`…/pool/cards?holder=`, new: `MINE`, `FREE`, `MINE_OR_FREE`, the last with yours
+  first): "Mine + free agents" (default), "My roster", "Free agents"; for a non-player "Whole pool" and "Free agents".
+  Rows carry "Yours" or "FA" and the season's list badge; "n/max" uses the season's limit. On the deck, free agents carry
+  an amber FA mark; other problem cards the red mark. The card panel says where the card stands ("On your roster", "A
+  free agent…", "On Bob's roster", "Not in the S1 pool"). A Rosters link sits beside the format chip.
+- **Newer season:** when the league's current season is newer than the deck's, a note offers "Build it for <season>"
+  (it never moves on its own).
+- **Duels:** a season deck's lobby defaults are its season's cutoff and its list when that's an official one.
 
 ## 9. AI help (later, exploratory)
 

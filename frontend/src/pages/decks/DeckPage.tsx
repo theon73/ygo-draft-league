@@ -8,10 +8,12 @@ import { statusLabel } from "../explore/banStatus";
 import DeckBreakdown from "../gauntlet/DeckBreakdown";
 import CardPanel, { type Focus } from "./editor/CardPanel";
 import {
-  add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, isSorted, kind, moveOne, remove, reorder, SECTION_TITLE, sectionTotal, sortAll,
-  toggleSide, type CheckRules, type DeckList, type Edit, type History, type HistoryAction, type Problem, type Section,
+  add, check, DEFAULT_LIMITS, MAX_COPIES, entryKey, history, holding, isSorted, kind, maxCopies, moveOne, remove, reorder, SECTION_TITLE,
+  sectionTotal, sortAll, toggleSide, type CheckRules, type DeckList, type Edit, type History, type HistoryAction, type Holding, type Problem,
+  type Section,
 } from "./editor/deckState";
-import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against } from "./editor/FormatPieces";
+import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against, type FormatChoice } from "./editor/FormatPieces";
+import { useSeasonRules } from "./editor/useSeasonRules";
 import SearchPanel from "./editor/SearchPanel";
 import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
@@ -151,15 +153,24 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   // What the checks run against (YGO-130): the deck's format by default, or any list you can see, or none.
   const [lists, setLists] = useState<BanListChoice[] | null>(null);
   useEffect(() => { deckApi.banLists().then(setLists, () => setLists([])); }, []);
-  const fmt = meta.format && !meta.format.unavailable && (meta.format.banListId !== null || meta.format.cutoff !== null) ? meta.format : null;
+  const fmt = meta.format && !meta.format.unavailable && (meta.format.season || meta.format.banListId !== null || meta.format.cutoff !== null)
+    ? meta.format : null;
+  // A season deck (YGO-133): the season's pool, limits and rosters drive the search and, by default, the checks.
+  const seasonFmt = fmt?.season ?? null;
+  const season = useSeasonRules(seasonFmt);
   const [againstChoice, setAgainst] = useState<Against>("format");
   const against: Against = againstChoice === "format" && !fmt ? "none" : againstChoice;
+  const bySeason = against === "format" && seasonFmt !== null;
   const target = against === "format" ? { listId: fmt!.banListId, cutoff: fmt!.cutoff }
     : against === "none" ? { listId: null, cutoff: null }
     : { listId: against, cutoff: lists?.find((l) => l.id === against)?.effectiveDate ?? null };
-  const statuses = useListStatuses(target.listId);
-  const rules: CheckRules = useMemo(() => ({ statuses, cutoff: target.cutoff }), [statuses, target.cutoff]);
+  const listStatuses = useListStatuses(target.listId);
+  const statuses = bySeason ? season.rules?.statuses ?? listStatuses : listStatuses;
+  const seasonCheck = bySeason ? season.rules?.check ?? null : null;
+  const rules: CheckRules = useMemo(() => ({ statuses, cutoff: target.cutoff, season: seasonCheck }), [statuses, target.cutoff, seasonCheck]);
+  const holdingOf = useCallback((cardId: number): Holding | null => (seasonCheck ? holding(seasonCheck, cardId) : null), [seasonCheck]);
   const targetList = lists?.find((l) => l.id === target.listId) ?? null;
+  const checkedListName = bySeason ? (season.rules?.raw.banList ?? null) : targetList ? listLabel(targetList) : fmt?.banList ?? null;
   const problems = useMemo(() => check(list, limits, rules), [list, limits, rules]);
   const flagged = useMemo(() => new Set(problems.flatMap((p) => p.cardIds ?? [])), [problems]);
 
@@ -178,6 +189,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   };
   const addCard = (card: DeckCard, passcode: number, side: boolean) => {
     const edit = add(list, card, passcode, side ? "side" : "main", limits);
+    if ("list" in edit && seasonCheck && holding(seasonCheck, card.cardId) === "other") {
+      toast(`${card.name} is on ${seasonCheck.others.get(card.cardId)}'s roster`, "bad");   // added all the same: problems are advice
+    }
     if (apply(edit) && "list" in edit && edit.section) setFocus({ card, passcode, section: edit.section });
   };
   const removeOne = (section: Section, key: string, n = 1) => commit(remove(list, section, key, n));
@@ -359,7 +373,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                         onDrop={(c) => commitState(dropChange(state.value, variant.id, c))} />
       )}
       {(["main", "extra", "side"] as Section[]).map((s) => (
-        <SectionGrid key={s} section={s} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} selected={selected} drag={drag}
+        <SectionGrid key={s} section={s} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -369,6 +383,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                      onDrop={(beforeKey) => dropOn(s, beforeKey)} />
       ))}
       <Checks problems={problems}
+              note={bySeason && seasonFmt && !seasonFmt.player ? `You don't play in ${seasonFmt.name}, so cards aren't checked against a roster.`
+                : bySeason && season.error ? `Couldn't load ${seasonFmt!.name}'s rules (${season.error}); checking sizes only.` : null}
               picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
       {list.main.some((e) => kind(e.card) === 0) && (
@@ -384,7 +400,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const legalIn = useCallback(async () => { await flush(); return deckApi.legalIn(initial.id, variantId); }, [flush, initial.id, variantId]);
 
   const searchColumn = (
-    <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} statuses={statuses}
+    <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} statuses={statuses} maxOf={(id) => maxCopies(rules, id, limits)}
+                 season={seasonFmt && { leagueId: seasonFmt.leagueId, seasonId: seasonFmt.seasonId, player: seasonFmt.player,
+                                        banList: !!season.rules?.raw.banList, check: season.rules?.check ?? null }}
                  officialList={targetList?.official ? targetList.id : null} onCollapse={phone ? undefined : () => fold("search", true)}
                  onAdd={(card, side) => addCard(card, card.passcodes[0], side)}
                  onFocus={(card, open) => showCard(card, card.passcodes[0], null, open)}
@@ -410,16 +428,21 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         }} />
         <p className="editor-counts muted">
           Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
-          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: its ban list and release cutoff"
+          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: a ban list and release cutoff, or a league season"
                   onClick={() => actions.setDialog(
                     <FormatDialog format={meta.format} lists={lists} onClose={actions.close}
-                                  onSave={async (banListId, tcgCutoff) => {
-                                    await deckApi.setFormat(meta.id, banListId, tcgCutoff);
+                                  onSave={async (choice: FormatChoice) => {
+                                    if (choice.kind === "season") await deckApi.setSeason(meta.id, choice.leagueId, choice.seasonId);
+                                    else if (choice.kind === "list") await deckApi.setFormat(meta.id, choice.banListId, choice.tcgCutoff);
+                                    else await deckApi.setFormat(meta.id, null, null);
                                     setAgainst("format");
                                     reloadMeta();
                                   }} />)}>
             {formatSummary(meta.format)} <span aria-hidden>▾</span>
           </button>
+          {seasonFmt && (
+            <Link className="small" to={`/leagues/${seasonFmt.leagueId}/seasons/${seasonFmt.seasonId}/rosters`} title="The season's rosters">Rosters</Link>
+          )}
         </p>
         <div className="editor-header-actions">
           <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref, variantId))}>Download .ydk</button>
@@ -441,6 +464,20 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         </div>
       </header>
 
+      {seasonFmt?.newerSeasonId && (
+        <p className="newer-season small">
+          {seasonFmt.newerSeason} is now {seasonFmt.league}'s current season; this deck is still built for {seasonFmt.name}.{" "}
+          <button type="button" className="link" onClick={async () => {
+            try {
+              await deckApi.setSeason(meta.id, seasonFmt.leagueId, seasonFmt.newerSeasonId!);
+              setAgainst("format");
+              reloadMeta();
+              toast(`Built for ${seasonFmt.newerSeason} now`, "good");
+            } catch (e) { toast((e as Error).message, "bad"); }
+          }}>Build it for {seasonFmt.newerSeason}</button>
+        </p>
+      )}
+
       {phone && (
         <nav className="tabs small editor-tabs" aria-label="Editor">
           <button type="button" className={tab === "deck" ? "active" : ""} onClick={() => setTab("deck")}>Deck ({sectionTotal(list.main)})</button>
@@ -453,14 +490,14 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           : (!phone || tab === "add") && searchColumn}
         {(!phone || tab === "deck") && deckColumn}
         {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
-          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={targetList ? listLabel(targetList) : fmt?.banList ?? null} sheet={false} onCollapse={() => fold("card", true)}
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} onCollapse={() => fold("card", true)}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))} onClose={() => {}} />
         ))}
       </div>
       {sheetMode && sheetOpen && focus && (
         <>
           <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
-          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={targetList ? listLabel(targetList) : fmt?.banList ?? null} sheet
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onClose={() => setSheetOpen(false)} />
         </>
@@ -531,13 +568,14 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits, flagged, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   section: Section;
   entries: DeckEntry[];
   marks: Map<string, number>;   // on a variant's tab: "section:card:passcode" → its change (+2 / −1)
   ghosts: DeckEntry[];          // on a variant's tab: base cards it takes out entirely
   limits: typeof DEFAULT_LIMITS;
   flagged: Set<number>;
+  holdingOf: (cardId: number) => Holding | null;   // a season deck: whose card it is (YGO-133)
   selected: Selected | null;
   drag: Drag | null;
   layout: Layout;
@@ -608,6 +646,9 @@ function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits
                   )}
                   {stacked && e.copies > 1 && <span className={`copies${flagged.has(e.card.cardId) ? " over" : ""}`}>×{e.copies}</span>}
                   {(!stacked || e.copies === 1) && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
+                  {holdingOf(e.card.cardId) === "free" && (
+                    <span className="holder-mark" title="A free agent: claim it to play it in league matches">FA</span>
+                  )}
                   {copy === 0 && marks.has(`${section}:${key}`) && (
                     <span className={`change-mark ${marks.get(`${section}:${key}`)! > 0 ? "plus" : "minus"}`} title="Changed from the base">
                       {marks.get(`${section}:${key}`)! > 0 ? "+" : "−"}{Math.abs(marks.get(`${section}:${key}`)!)}
@@ -640,13 +681,14 @@ function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits
   );
 }
 
-function Checks({ problems, picker, onLegalIn }: { problems: Problem[]; picker: ReactNode; onLegalIn: () => void }) {
+function Checks({ problems, picker, note, onLegalIn }: { problems: Problem[]; picker: ReactNode; note: string | null; onLegalIn: () => void }) {
   return (
     <section className={`editor-checks${problems.length ? " has-problems" : ""}`} aria-label="Checks">
       <div className="checks-head">
         {picker}
         <button type="button" className="ghost sm" onClick={onLegalIn} title="Every official list this deck keeps to">Legal in…</button>
       </div>
+      {note && <p className="muted small">{note}</p>}
       {problems.length === 0 ? (
         <p className="good small">✓ No problems</p>
       ) : (

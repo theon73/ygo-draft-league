@@ -92,22 +92,28 @@ class GauntletExtraDeckTest {
 
     @Test
     void theBundleOfferShowsItsExtraDeckCardsApartAndUsesOnePickPerMainDeckCard() {
-        String id = gauntlets.create(new CreateRequest("Extra", CUTOFF, goat, WITH_BUNDLES), alice);
-        Optional<OfferView> offer = gauntlets.offer(id, alice);
-        while (offer.isPresent()) {
-            OfferView o = offer.get();
-            if (o.bundle() != null) {
-                assertNotEquals("Only fusions", o.bundle().name(), "a bundle needs a Main Deck card");
-                assertEquals(List.of("Instant Fusion"), o.bundle().cards().stream().map(CatalogCard::name).toList());
-                assertEquals(List.of("Thousand-Eyes Restrict"), o.bundle().extraDeck().stream().map(CatalogCard::name).toList());
-                assertEquals(1, o.bundle().picks());
-                Optional<OfferView> next = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
-                next.ifPresent(n -> assertEquals(o.pickNumber() + 1, n.pickNumber()));
-                return;
+        // The bundle fits only a Spell offer (5 of 20), at 1 in 2: one Gauntlet misses it about 1 time in 32, so draft
+        // fresh ones until one shows it (all 10 missing: about 1 in 10^15). Picks avoid Instant Fusion itself, whose
+        // copies would crowd the bundle out.
+        for (int attempt = 0; attempt < 10; attempt++) {
+            String id = gauntlets.create(new CreateRequest("Extra " + attempt, CUTOFF, goat, WITH_BUNDLES), alice);
+            Optional<OfferView> offer = gauntlets.offer(id, alice);
+            while (offer.isPresent()) {
+                OfferView o = offer.get();
+                if (o.bundle() != null) {
+                    assertNotEquals("Only fusions", o.bundle().name(), "a bundle needs a Main Deck card");
+                    assertEquals(List.of("Instant Fusion"), o.bundle().cards().stream().map(CatalogCard::name).toList());
+                    assertEquals(List.of("Thousand-Eyes Restrict"), o.bundle().extraDeck().stream().map(CatalogCard::name).toList());
+                    assertEquals(1, o.bundle().picks());
+                    Optional<OfferView> next = gauntlets.pickBundle(id, o.pickNumber(), o.bundle().name(), alice);
+                    next.ifPresent(n -> assertEquals(o.pickNumber() + 1, n.pickNumber()));
+                    return;
+                }
+                CatalogCard pick = o.cards().stream().filter(c -> !c.name().equals("Instant Fusion")).findFirst().orElse(o.cards().getFirst());
+                offer = gauntlets.pick(id, o.pickNumber(), pick.cardId(), alice);
             }
-            offer = gauntlets.pick(id, o.pickNumber(), o.cards().getFirst().cardId(), alice);
         }
-        throw new AssertionError("at 1 in 2, some offer held the Instant Fusion bundle");
+        throw new AssertionError("at 1 in 2, some offer in 10 Gauntlets held the Instant Fusion bundle");
     }
 
     @Test
