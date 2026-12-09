@@ -101,6 +101,18 @@ tasks.register('checkEngineCoverage', JavaExec) {
     args nativeLib.path, 'vendor/BabelCDB', 'vendor/CardScripts', 'pools'
 }
 
+// The bot's rule coverage (YGO-143): which pool cards a card rule judges and which fall to the generic fallback.
+// Reads the card databases (no native core) and the Gauntlet ratings; writes pools/rule-coverage.md.
+tasks.register('botRuleCoverage', JavaExec) {
+    group = 'verification'
+    description = 'Report the pool cards whose effects the bot leaves to its generic fallback (pools/rule-coverage.md).'
+    dependsOn 'fetchEngineSources'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.RuleCoverage'
+    workingDir = projectDir
+    args 'vendor/BabelCDB', 'pools', '../src/main/resources/gauntlet/ratings/tcg-2008-03.csv'
+}
+
 // The tests that run duels in the real engine (@Tag("engine"); support.TestEngine finds the engine from these).
 tasks.register('engineTest', Test) {
     group = 'verification'

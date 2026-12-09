@@ -812,3 +812,35 @@ Theo's notes from practice Gauntlet duels (2026-12-09):
   - Lily attacks a Green Baboon and pays, doesn't pay for a 1200, pays when attacked in Attack Position but never in
     Defense Position, and goes to Defense Position only when paying is unsafe;
   - Metalmorph goes on the bot's own monster, and stays Set when only the opponent's monster could take it.
+
+## Coverage review: tiers 4-6 (YGO-143)
+
+`./gradlew :duel-service:botRuleCoverage` writes `backend/duel-service/pools/rule-coverage.md`. It lists every pool
+card whose effects the bot leaves to its generic fallback, which uses an effect whenever the engine offers it. For
+the March 2008 pool, 623 of the 1,335 cards with an activated effect fall to the fallback somewhere, 43 of them at
+tiers 4-6. Theo's decisions on those 43 (2026-12-09), all as recommended:
+
+1. **Fine whenever offered:** Mirage of Nightmare, Card of Safe Return, Future Fusion, Wave-Motion Cannon (placing it;
+   firing it is the burn rule), Time Seal and Exchange of the Spirit (both retagged first).
+2. **Locks, played only when they cost the opponent more than the bot:** Skill Drain, Royal Decree, Gravity Bind,
+   Level Limit - Area B, Messenger of Peace, Wall of Revealing Light, Nightmare's Steelcage, Cold Wave. This is the
+   same test Messenger of Peace's upkeep uses (rule 13):
+   - Skill Drain: the opponent's face-up effect monsters against the bot's.
+   - Gravity Bind and Level Limit: the attacks they stop on each side.
+   - Royal Decree: the opponent's Set cards against Traps the bot relies on.
+3. **Responses at the right moment:**
+   - Spellbinding Circle and Shadow Spell: on an attack declaration, at the attacker.
+   - Zoma the Spirit and Metal Reflect Slime: as blockers on an attack.
+   - Scapegoat: on an attack it stops, or at the opponent's End Phase.
+   - Ojama Trio: at the opponent's End Phase.
+   - Shrink and Adhesion Trap Hole: retagged, so the battle-trick and on-summon rules cover them.
+4. **Special-summon spells, judged by the summon rule (rule 19):** the best monster the card brings, used only when it
+   wins a battle or holds the field. LP are paid only while the bot stays out of lethal range (rule 13's limit, as for
+   Lily). Cards: Cyber-Stein, Magical Scientist, Instant Fusion, Metamorphosis, Dimension Fusion, Monster Gate, Last
+   Will, Advanced Ritual Art, Overload Fusion, Mausoleum of the Emperor, Ultimate Offering.
+5. **Deck and hand cards, played whenever offered, but choosing like a search:** Painful Choice, Foolish Burial, Gold
+   Sarcophagus, Different Dimension Capsule, Dark Grepher. Hand Destruction only when the bot's hand is the worse.
+6. **Monsters that turn themselves face-down** (Golem Sentry, Guardian Sphinx, Stealth Bird): in Main Phase 2, after
+   attacking, so the flip is ready next turn.
+
+Untagged cards (161 in the pool, 6 of them at tiers 4-6) get tagged before any rule can judge them.
