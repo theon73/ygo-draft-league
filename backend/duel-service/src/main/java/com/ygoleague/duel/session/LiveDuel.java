@@ -70,7 +70,9 @@ public final class LiveDuel implements AutoCloseable {
     private final EngineDuel duel;
     private final Bot[] bots = new Bot[2], fallbacks = new Bot[2];   // by player; null for a human
     private int answers;
-    private DuelResult conceded;
+    private DuelResult conceded;   // or timed out, or abandoned: an end the core didn't decide
+    /** By player: ask every "respond?", even those not worth asking (YGO-148, a person's Manual or Bluff setting). */
+    private final boolean[] askEvery = new boolean[2];
 
     private LiveDuel(DuelSpec spec, DuelEngine engine) {
         this.spec = spec;
@@ -179,7 +181,7 @@ public final class LiveDuel implements AutoCloseable {
             if (bots[player] == null) {
                 // A "respond?" not worth asking: pass for them, as EDOPro's client does, so the opponent's turn isn't
                 // split into a round trip per moment. Logged like any answer, so replays don't depend on this rule.
-                if (!(p instanceof SelectChain c) || !notWorthAsking(c)) break;
+                if (!(p instanceof SelectChain c) || !notWorthAsking(c) || askEvery[player]) break;
                 // Their "what happened" keeps growing: they haven't seen this moment (the start of their turn, say).
                 if (refused(duel.answer(Answers.none(), true))) break;
                 out.add(new Logged(answers++, player, Answers.none()));
@@ -258,9 +260,32 @@ public final class LiveDuel implements AutoCloseable {
 
     /** A player gives up; the other wins. */
     public DuelResult concede(int player) {
+        return lose(player, DuelResult.Reason.CONCEDED);
+    }
+
+    /** A player loses without the core deciding it (YGO-148: out of time, or gone and the opponent claimed the win). */
+    public DuelResult lose(int player, DuelResult.Reason reason) {
         if (finished()) throw new IllegalStateException("the duel is over");
-        conceded = new DuelResult(1 - player, DuelResult.Reason.CONCEDED, null, duel.turn(), lp());
+        conceded = new DuelResult(1 - player, reason, null, duel.turn(), lp());
         return conceded;
+    }
+
+    /**
+     * Whether a human's "respond?" prompts are all asked (YGO-148: their Manual or Bluff setting), or only those worth
+     * asking (Automatic, the default). Not saved: the player's screen sends it on connecting.
+     */
+    public void askEvery(int player, boolean every) {
+        askEvery[player] = every;
+    }
+
+    /** Whether the prompt waiting for {@code player} is a "respond?" Automatic would pass (a Bluff screen passes it). */
+    public boolean passable(int player) {
+        return promptFor(player).orElse(null) instanceof SelectChain c && notWorthAsking(c);
+    }
+
+    /** The turn being played, from 1. */
+    public int turn() {
+        return duel.turn();
     }
 
     public boolean finished() {

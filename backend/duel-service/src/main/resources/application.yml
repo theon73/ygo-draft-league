@@ -42,3 +42,7 @@ app:
     allowed-origins: ${DUEL_ALLOWED_ORIGINS:http://localhost:5173}
     # How long a token from the league app may be used to connect.
     token-ttl: 10m
+    # Duels between two people (YGO-148): how often sockets are pinged (one silent for three is closed), and how long a
+    # player must be away before their opponent can claim the win.
+    heartbeat: ${APP_SESSIONS_HEARTBEAT:15s}
+    claim-after: ${APP_SESSIONS_CLAIM_AFTER:5m}

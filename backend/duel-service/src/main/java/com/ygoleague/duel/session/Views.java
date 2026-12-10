@@ -64,6 +64,7 @@ public final class Views {
         out.put("type", "state");
         out.put("duel", id.toString());
         out.put("seat", duel.seatOf(player));
+        out.put("player", player);   // the spec's player: whose result is whose (YGO-148: a person's opponent may be player 0)
         out.put("seq", duel.answers());
         out.put("status", status);
         out.set("board", board(json, board));

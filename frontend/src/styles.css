@@ -2164,6 +2164,13 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .duel-replay-turn { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; color: var(--text-2); }
 .duel-turn { color: var(--text-2); font-size: 0.9rem; }
 .duel-concede { margin-left: auto; }
+/* Against a person (YGO-148): the turn clock and a player who left. */
+.duel-clock { display: inline-flex; gap: 0.4rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.duel-clock-side { padding: 0.1rem 0.55rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-2); }
+.duel-clock-side.running { color: var(--accent); border-color: var(--accent-line); background: var(--accent-wash); }
+.duel-clock-side.running.low { color: var(--bad); border-color: var(--bad); background: var(--bad-wash); }
+.duel-away { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-2); }
+.duel-settings label.duel-settings-respond { margin-bottom: 0.25rem; }
 /* Hand tests (YGO-137): a badge, and New hand where Concede would be. */
 .duel-topline > .duel-badge:not(.warn) { font-size: 0.8rem; background: var(--accent-wash); color: var(--accent); border: 1px solid var(--accent-line); border-radius: 999px; padding: 0.1rem 0.6rem; }
 .duel-new-hand { margin-left: auto; display: inline-flex; align-items: center; gap: 0.6rem; }
@@ -3065,3 +3072,51 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 /* The preview's name shares its bar with the Attribute: a little smaller, so "Skyblaster Token" fits. */
 .token-card.detailed .token-name { font-size: 7cqw; }
 .token-card.detailed .token-attribute { font-size: 4.4cqw; }
+
+/* Matches against a person (YGO-148): the lobby, rock-paper-scissors, the coin. */
+.match-page .panel { margin-bottom: 1rem; }
+.match-score { display: flex; align-items: center; justify-content: center; gap: 1.25rem; flex-wrap: wrap; }
+.match-score-side { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.match-score-games { font-size: 1.6rem; font-variant-numeric: tabular-nums; color: var(--accent); }
+.match-panel h2 { margin-top: 0; }
+.match-link { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.match-link input { flex: 1; min-width: 14rem; }
+.match-people { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.4rem; }
+.match-people li { display: flex; align-items: center; gap: 0.6rem; }
+.match-people .match-person-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-people .player-avatar { margin: 0; }
+.match-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+.match-forfeit { justify-content: flex-end; }
+.rps-buttons { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin: 0.75rem 0; }
+.rps-button { display: inline-flex; flex-direction: column; align-items: center; gap: 0.35rem; min-width: 6.5rem; padding: 0.8rem 1rem 0.6rem; }
+.rps-button .rps-icon { color: var(--accent); transition: transform 0.15s ease; }
+.rps-button:hover:not(:disabled) .rps-icon { transform: translateY(-2px) rotate(-6deg); }
+.rps-icon { width: 2.75rem; height: 2.75rem; flex: none; display: block; }
+.rps-icon.sm { width: 1.6rem; height: 1.6rem; color: var(--accent); }
+.rps-played { display: flex; align-items: center; gap: 0.6rem; }
+.rps-reveal { display: flex; align-items: center; justify-content: center; gap: 1.5rem; margin: 0.75rem 0; }
+.rps-reveal-side { display: inline-flex; flex-direction: column; align-items: center; gap: 0.3rem; font-weight: 600; }
+.rps-reveal-side .rps-icon { width: 4.5rem; height: 4.5rem; color: var(--text-2);
+  animation: rps-shake calc(var(--reveal-ms, 2800ms) * 0.35) ease-out both, rps-won 0.4s ease calc(var(--reveal-ms, 2800ms) * 0.5) both; }
+.rps-reveal-side:not(.won) .rps-icon { animation-name: rps-shake, rps-lost; }
+@keyframes rps-won { to { color: var(--accent); filter: drop-shadow(0 0 10px rgba(217, 180, 106, 0.45)); } }
+@keyframes rps-lost { to { opacity: 0.45; } }
+.match-reveal-result { text-align: center; animation: match-coin-result var(--reveal-ms, 2800ms) ease both; }
+.match-choose.center { text-align: center; }
+.match-choose.center .match-actions { justify-content: center; margin-top: 0.5rem; }
+.coin-call { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.45rem 1rem 0.45rem 0.5rem; }
+.coin-call .duel-toss-item { width: 2rem; height: 2rem; font-size: 0.8rem; border-width: 2px; animation: none; }
+@keyframes rps-shake { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 15% { opacity: 1; } 25%, 55% { transform: translateY(-0.6rem); }
+  40%, 70% { transform: translateY(0); } 100% { transform: scale(1); opacity: 1; } }
+.match-coin { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin: 0.75rem 0; perspective: 600px; }
+.match-coin .duel-toss-item { width: 5rem; height: 5rem; font-size: 0.95rem; }
+.match-coin-result { font-weight: 600; animation: duel-toss-strip var(--toss-ms, 2800ms) ease both; animation-name: match-coin-result; }
+@keyframes match-coin-result { 0%, 45% { opacity: 0; } 60%, 100% { opacity: 1; } }
+.lobby-clock { display: flex; align-items: center; gap: 0.4rem 0.8rem; flex-wrap: wrap; align-content: flex-start; }
+.lobby-clock-label { flex-basis: 100%; display: inline-flex; align-items: center; gap: 0.3rem; }
+.form-grid .lobby-clock label.check { flex-direction: row; align-items: center; gap: 0.4rem; min-height: 2.3rem; }
+.form-grid .lobby-clock input[type="checkbox"] { min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .rps-reveal-side .rps-icon, .match-coin .duel-toss-item, .match-coin-result, .match-reveal-result { animation: none; }
+  .rps-reveal-side.won .rps-icon { color: var(--accent); }
+}

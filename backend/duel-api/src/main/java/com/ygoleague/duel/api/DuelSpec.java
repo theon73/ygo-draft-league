@@ -32,16 +32,28 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
      * @param startingLp   Life Points at the start
      * @param startingHand cards drawn at the start
      * @param drawPerTurn  cards drawn in each Draw Phase
+     * @param turnSeconds  the turn clock (YGO-148): how long each human player may spend deciding in each turn, from
+     *                     {@value #MIN_TURN_SECONDS} to {@value #MAX_TURN_SECONDS}; running out loses the duel. {@code
+     *                     null}: no clock (bot duels, and specs from before it)
      */
-    public record Rules(Ruleset ruleset, Integer startingLp, Integer startingHand, Integer drawPerTurn) {
+    public record Rules(Ruleset ruleset, Integer startingLp, Integer startingHand, Integer drawPerTurn, Integer turnSeconds) {
 
-        public static final Rules DEFAULT = new Rules(null, null, null, null);
+        public static final Rules DEFAULT = new Rules(null, null, null, null, null);
+        public static final int MIN_TURN_SECONDS = 30, MAX_TURN_SECONDS = 3600;
 
         public Rules {
             ruleset = ruleset == null ? Ruleset.MR5 : ruleset;
             startingLp = positive("startingLp", startingLp == null ? 8000 : startingLp);
             startingHand = notNegative("startingHand", startingHand == null ? 5 : startingHand);
             drawPerTurn = notNegative("drawPerTurn", drawPerTurn == null ? 1 : drawPerTurn);
+            if (turnSeconds != null && (turnSeconds < MIN_TURN_SECONDS || turnSeconds > MAX_TURN_SECONDS))
+                throw new IllegalArgumentException("turnSeconds must be " + MIN_TURN_SECONDS + " to " + MAX_TURN_SECONDS
+                        + " or absent, got " + turnSeconds);
+        }
+
+        /** Rules without a turn clock. */
+        public Rules(Ruleset ruleset, Integer startingLp, Integer startingHand, Integer drawPerTurn) {
+            this(ruleset, startingLp, startingHand, drawPerTurn, null);
         }
     }
 

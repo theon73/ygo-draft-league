@@ -1,0 +1,235 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import type { ExploreSummary } from "../../api/client";
+import { type MatchView, type PracticeCheck, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
+import { useSession } from "../../auth/session";
+import { EmptyState, Loading } from "../../components/Feedback";
+import InfoTip from "../../components/InfoTip";
+import Select from "../../components/Select";
+import { useApi } from "../../hooks/useApi";
+import DeckPicker from "./DeckPicker";
+import { DeckLine, EngineNotes, NumberField, Violations, inRange, whole } from "./DuelLobby";
+import { matchStatusLine } from "./MatchPage";
+
+const DEFAULT_LP = 8000;
+// The backend's limits (Matches.MAX_LP and friends).
+const MAX_LP = 100_000;
+const MAX_HAND = 20;
+const MAX_DRAW = 5;
+/** The turn clock's choices, in seconds. */
+const CLOCK_CHOICES = [60, 120, 180, 300, 600];
+
+/**
+ * Duels against a person (YGO-148): open a lobby with your deck and the match's rules, then share its link or invite
+ * people from the lobby; below, your matches. Not tied to Gauntlets or leagues yet.
+ */
+export default function PlayerDuelPage() {
+  const { session } = useSession();
+  const [matches, setMatches] = useState<MatchView[] | null>(null);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    matchApi.mine().then(setMatches).catch(() => setMatches([]));
+  }, [session?.user]);
+
+  if (session && !session.user) {
+    return (
+      <div className="page">
+        <h1>Player Duel</h1>
+        <p>Sign in to duel.</p>
+      </div>
+    );
+  }
+
+  const going = matches?.filter((m) => m.status !== "FINISHED") ?? [];
+  const over = matches?.filter((m) => m.status === "FINISHED") ?? [];
+  return (
+    <div className="page duels-page">
+      <h1>Player Duel</h1>
+      <NewMatch />
+      <section>
+        <h2>Your matches</h2>
+        {matches === null ? <Loading what="your matches" />
+          : matches.length === 0 ? <p className="muted">No matches yet: open a lobby above and send its link to your opponent.</p>
+          : (
+            <ul className="duel-list">
+              {[...going, ...over].map((m) => <MatchRow key={m.code} match={m} />)}
+            </ul>
+          )}
+      </section>
+    </div>
+  );
+}
+
+function MatchRow({ match: m }: { match: MatchView }) {
+  const other = m.you === 0 ? m.guest : m.host;
+  const title = other ? `vs ${other.name}` : "Open lobby";
+  const score = m.you === 1 ? `${m.guestWins}–${m.hostWins}` : `${m.hostWins}–${m.guestWins}`;
+  const outcome = m.status === "FINISHED" ? (m.winner === m.you ? "Won" : "Lost") : null;
+  return (
+    <li className="duel-list-item">
+      <div>
+        <strong>{title}</strong>
+        <span className="muted"> · {matchStatusLine(m)} · {new Date(m.createdAt).toLocaleString()}</span>
+      </div>
+      {m.guest && <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome ?? score}</span>}
+      <div className="duel-row-actions">
+        <Link to={`/duels/match/${m.code}`} className={`button sm ${m.status === "FINISHED" ? "" : "primary"}`}>
+          {m.status === "FINISHED" ? "View" : "Open"}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The lobby's form: your deck, and the match's rules (ban list, Life Points, starting hand, draws per turn, best of 1 or
+ * 3, the turn clock, rock-paper-scissors or a coin toss). Your deck is checked against the ban list as you choose;
+ * your opponent's when they join.
+ */
+function NewMatch() {
+  const navigate = useNavigate();
+  const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
+  const banLists = useApi<ExploreSummary>("/explore/summary").data?.banLists ?? [];
+  const [deck, setDeck] = useState("");
+  const [banList, setBanList] = useState<number | null>(null);
+  const [lp, setLp] = useState(String(DEFAULT_LP));
+  const [hand, setHand] = useState("5");
+  const [draw, setDraw] = useState("1");
+  const [bestOf, setBestOf] = useState(1);
+  const [clock, setClock] = useState(false);
+  const [clockSeconds, setClockSeconds] = useState(180);
+  const [firstTurn, setFirstTurn] = useState<"RPS" | "COIN">("RPS");
+  const [check, setCheck] = useState<PracticeCheck | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    duelApi.practiceDecks().then((list) => {
+      setDecks(list);
+      const chosen = list.find((d) => d.cards > 0) ?? list[0];
+      if (chosen) {
+        setDeck(chosen.id);
+        setBanList(chosen.banListId);
+      }
+    }).catch(() => setDecks([]));
+  }, []);
+
+  // Your deck against the ban list and the engine, again when either changes.
+  useEffect(() => {
+    setCheck(null);
+    if (!deck) return;
+    let cancelled = false;
+    duelApi.checkPractice(deck, null, null, banList).then((c) => { if (!cancelled) setCheck(c); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [deck, banList]);
+
+  if (decks === null) return <section className="panel duel-lobby"><h2>New match</h2><Loading what="your decks" /></section>;
+  if (decks.length === 0) {
+    return (
+      <section className="panel duel-lobby">
+        <EmptyState title="You need a deck to duel">
+          Build one in <Link to="/decks">Decks</Link>, or draft one in a <Link to="/gauntlets">Gauntlet</Link>.
+        </EmptyState>
+      </section>
+    );
+  }
+
+  const mine = decks.find((d) => d.id === deck);
+  const numbers = { lp: whole(lp), hand: whole(hand), draw: whole(draw) };
+  const invalid = {
+    lp: !inRange(numbers.lp, 1, MAX_LP),
+    hand: !inRange(numbers.hand, 0, MAX_HAND),
+    draw: !inRange(numbers.draw, 0, MAX_DRAW),
+  };
+  const legal = banList == null || (check !== null && check.deck.length === 0);
+  const unplayable = (check?.deckCards?.unplayable.length ?? 0) > 0;
+  const canOpen = !!mine && mine.cards > 0 && !opening && check !== null && legal && !unplayable
+    && !Object.values(invalid).some(Boolean);
+
+  async function open() {
+    setOpening(true);
+    setError(null);
+    try {
+      const m = await matchApi.create(deck, {
+        banList, startingLp: numbers.lp, startingHand: numbers.hand, drawPerTurn: numbers.draw, bestOf,
+        turnSeconds: clock ? clockSeconds : null, firstTurn,
+      });
+      navigate(`/duels/match/${m.code}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setOpening(false);
+    }
+  }
+
+  return (
+    <section className="panel duel-lobby">
+      <h2>New match</h2>
+      <p className="muted small">Open a lobby, then invite someone or send them its link. They join with a deck of their own.</p>
+
+      <div className="lobby-decks">
+        <div className="lobby-side">
+          <h3>Your deck</h3>
+          <DeckPicker label="Your deck" decks={decks} value={deck || null}
+            onChange={(id) => { const d = decks.find((x) => x.id === id); if (d) { setDeck(d.id); setBanList(d.banListId); } }} />
+          {mine && <DeckLine deck={mine} />}
+          {check && <Violations list={check.deck} whose="Your deck" />}
+          {check?.deckCards && <EngineNotes notes={check.deckCards} pools={check.testedPools} whose="Your deck" />}
+        </div>
+      </div>
+
+      <h3>Rules</h3>
+      <div className="form-grid lobby-rules">
+        <label>
+          Ban list
+          <Select value={banList == null ? "" : String(banList)} onChange={(v) => setBanList(v === "" ? null : Number(v))} options={[
+            { value: "", label: "No ban list" },
+            ...banLists.map((b) => ({ value: String(b.id), label: b.name })),
+          ]} />
+        </label>
+        <label>
+          Match
+          <Select value={String(bestOf)} onChange={(v) => setBestOf(Number(v))} options={[
+            { value: "1", label: "Best of 1" },
+            { value: "3", label: "Best of 3", hint: "the loser of each game chooses who goes first in the next" },
+          ]} />
+        </label>
+        <label>
+          Who goes first
+          <Select value={firstTurn} onChange={(v) => setFirstTurn(v as "RPS" | "COIN")} options={[
+            { value: "RPS", label: "Rock-paper-scissors", hint: "the winner chooses first or second" },
+            { value: "COIN", label: "Coin toss", hint: "you call it; the winner chooses first or second" },
+          ]} />
+        </label>
+        <div className="lobby-clock">
+          <span className="lobby-clock-label">
+            Turn clock
+            <InfoTip>Each of you has this long to decide in every turn, counted only while the duel waits for you. Running out loses the duel.</InfoTip>
+          </span>
+          <label className="check">
+            <input type="checkbox" checked={clock} onChange={(e) => setClock(e.target.checked)} />
+            On
+          </label>
+          {clock && (
+            <Select className="compact" ariaLabel="Time per turn" value={String(clockSeconds)}
+              onChange={(v) => setClockSeconds(Number(v))}
+              options={CLOCK_CHOICES.map((s) => ({ value: String(s), label: `${s / 60} min per turn` }))} />
+          )}
+        </div>
+        <NumberField label="Life Points" value={lp} onChange={setLp} invalid={invalid.lp} min={1} max={MAX_LP} step={100} />
+        <NumberField label="Starting hand" value={hand} onChange={setHand} invalid={invalid.hand} min={0} max={MAX_HAND} />
+        <NumberField label="Cards drawn per turn" value={draw} onChange={setDraw} invalid={invalid.draw} min={0} max={MAX_DRAW} />
+      </div>
+
+      <div className="lobby-start">
+        <button type="button" className="primary" disabled={!canOpen} onClick={() => void open()}>
+          {opening ? "Opening…" : "Open the lobby"}
+        </button>
+        {check === null && mine && <span className="muted small">Checking your deck…</span>}
+        {check !== null && !legal && <span className="bad small">Your deck must keep to the ban list.</span>}
+        {unplayable && <span className="bad small">The duel engine can't play every card in your deck yet.</span>}
+      </div>
+      {error && <p className="bad small" role="alert">{error}</p>}
+    </section>
+  );
+}

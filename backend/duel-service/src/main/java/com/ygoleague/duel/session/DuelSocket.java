@@ -2,8 +2,12 @@ package com.ygoleague.duel.session;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -13,7 +17,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 
 /**
@@ -21,6 +29,13 @@ import java.util.UUID;
  * player). The service sends {@code state} messages ({@link Views}) and {@code error}s; the player sends
  * <pre>{"type": "answer", "seq": n, "answer": {...}}</pre> (the answer's shape: {@link AnswerCodec}) or
  * <pre>{"type": "concede"}</pre> or, for a "declare a card name" prompt, <pre>{"type": "declarable", "query": "pot"}</pre>
+ * Against a person (YGO-148): <pre>{"type": "respond", "every": true}</pre> to be asked every "respond?" (Manual or Bluff;
+ * also {@code &respond=every} on the socket's address, so it holds from the first prompt), {@code false} for Automatic;
+ * and <pre>{"type": "claim"}</pre> to claim the win over an opponent who has been away long enough.
+ * <p>
+ * Heartbeat (YGO-148): every {@code app.sessions.heartbeat} each socket gets a ping (browsers answer it by themselves);
+ * one that hasn't been heard from in three of them is closed and its player counts as gone. A laptop that sleeps or a
+ * network that drops never closes its socket, and without this the opponent would never see them leave.
  */
 @Component
 public class DuelSocket extends TextWebSocketHandler {
@@ -31,24 +46,50 @@ public class DuelSocket extends TextWebSocketHandler {
     private final DuelSessions sessions;
     private final DuelTokens tokens;
     private final JsonMapper json;
+    private final Duration heartbeat;
+    private final Set<Conn> open = ConcurrentHashMap.newKeySet();
 
-    public DuelSocket(DuelSessions sessions, Optional<DuelTokens> tokens, JsonMapper json) {
+    public DuelSocket(DuelSessions sessions, Optional<DuelTokens> tokens, JsonMapper json,
+                      @Value("${app.sessions.heartbeat:15s}") Duration heartbeat) {
         this.sessions = sessions;
         this.tokens = tokens.orElse(null);
         this.json = json;
+        this.heartbeat = heartbeat;
+    }
+
+    /** Pings every socket; closes those not heard from in three heartbeats (their player has gone). */
+    @Scheduled(fixedDelayString = "${app.sessions.heartbeat:15s}")
+    public void heartbeat() {
+        long now = System.nanoTime(), silent = heartbeat.multipliedBy(3).toNanos();
+        for (Conn c : open) {
+            if (now - c.lastHeard > silent) {
+                log.debug("Duel socket for {} player {} went silent; closing it", c.duel, c.player);
+                gone(c);
+                c.close("no answer to pings");
+            } else {
+                c.ping();
+            }
+        }
+    }
+
+    /** The socket is done: its player leaves the duel once (a close after a timeout doesn't count twice). */
+    private void gone(Conn c) {
+        if (open.remove(c)) sessions.disconnect(c.duel, c);
     }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession raw) throws Exception {
-        String token = raw.getUri() == null ? null
-                : UriComponentsBuilder.fromUri(raw.getUri()).build().getQueryParams().getFirst("token");
+        var query = raw.getUri() == null ? null : UriComponentsBuilder.fromUri(raw.getUri()).build().getQueryParams();
+        String token = query == null ? null : query.getFirst("token");
+        boolean every = query != null && "every".equals(query.getFirst("respond"));
         Optional<DuelTokens.Claims> claims = tokens == null ? Optional.empty() : tokens.verify(token);
         if (claims.isEmpty()) {
             raw.close(CloseStatus.POLICY_VIOLATION.withReason("a valid token is needed"));
             return;
         }
         WebSocketSession ws = new ConcurrentWebSocketSessionDecorator(raw, 10_000, 1024 * 1024);
-        Conn c = new Conn(ws, claims.get().player());
+        Conn c = new Conn(ws, claims.get().duel(), claims.get().player(), every);
+        open.add(c);
         raw.getAttributes().put(CONNECTION, c);
         raw.getAttributes().put(DUEL, claims.get().duel());
         try {
@@ -59,10 +100,16 @@ public class DuelSocket extends TextWebSocketHandler {
     }
 
     @Override
+    protected void handlePongMessage(WebSocketSession raw, PongMessage message) {
+        if (raw.getAttributes().get(CONNECTION) instanceof Conn c) c.lastHeard = System.nanoTime();
+    }
+
+    @Override
     protected void handleTextMessage(WebSocketSession raw, TextMessage message) {
         Conn c = (Conn) raw.getAttributes().get(CONNECTION);
         UUID duel = (UUID) raw.getAttributes().get(DUEL);
         if (c == null) return;
+        c.lastHeard = System.nanoTime();
         JsonNode m;
         try {
             m = json.readTree(message.getPayload());
@@ -81,6 +128,11 @@ public class DuelSocket extends TextWebSocketHandler {
                 sessions.answer(duel, c, seq.intValue(), m.get("answer"));
             }
             case "concede" -> sessions.concede(duel, c);
+            case "respond" -> {
+                c.every = m.path("every").asBoolean(false);
+                sessions.respondMode(duel, c, c.every);
+            }
+            case "claim" -> sessions.claim(duel, c);
             case "declarable" -> sessions.searchDeclarable(duel, c, m.path("query").asString(""));
             default -> c.send(Views.error(json, "unknown message type '" + type + "'"));
         }
@@ -89,21 +141,38 @@ public class DuelSocket extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession raw, CloseStatus status) {
         Conn c = (Conn) raw.getAttributes().get(CONNECTION);
-        UUID duel = (UUID) raw.getAttributes().get(DUEL);
-        if (c != null) sessions.disconnect(duel, c);
+        if (c != null) gone(c);
     }
 
     private final class Conn implements DuelSessions.Connection {
         private final WebSocketSession ws;
+        private final UUID duel;
         private final int player;
+        volatile boolean every;
+        volatile long lastHeard = System.nanoTime();
 
-        Conn(WebSocketSession ws, int player) {
+        Conn(WebSocketSession ws, UUID duel, int player, boolean every) {
             this.ws = ws;
+            this.duel = duel;
             this.player = player;
+            this.every = every;
+        }
+
+        void ping() {
+            try {
+                if (ws.isOpen()) ws.sendMessage(new PingMessage(ByteBuffer.allocate(0)));
+            } catch (IOException | RuntimeException e) {
+                log.debug("Couldn't ping a duel socket: {}", e.toString());
+            }
         }
 
         public int player() {
             return player;
+        }
+
+        @Override
+        public boolean askEvery() {
+            return every;
         }
 
         public void send(JsonNode message) {

@@ -18,9 +18,14 @@ const NOT_CONNECTED = "Not connected. Reconnecting…";
  * state; `skip` jumps to the end. A state whose animations take longer (YGO-115: `holdFor`, given the state on screen
  * and the next) is held until they're done, your own included: `animating` is true meanwhile. Your prompt only appears
  * once playback and animations are over, so you never answer a board you haven't seen.
+ *
+ * `respondEvery` (YGO-148, against a person): ask every "respond?", even those Automatic passes (your Manual or Bluff
+ * setting). Sent on the socket's address when connecting, so it holds from the first prompt, and again when it changes.
  */
 export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number,
-  enabled = true) {
+  enabled = true, respondEvery = false) {
+  const every = useRef(respondEvery);
+  every.current = respondEvery;
   const stepMs = useRef(STEP_MS);
   stepMs.current = STEP_MS * 100 / Math.max(10, speed);
   const hold = useRef(holdFor);
@@ -85,7 +90,8 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
         const { socketPath, token } = await duelApi.connection(duelId);
         if (stopped) return;
         const scheme = location.protocol === "https:" ? "wss" : "ws";
-        const ws = new WebSocket(`${scheme}://${location.host}${socketPath}?token=${encodeURIComponent(token)}`);
+        const respond = every.current ? "&respond=every" : "";
+        const ws = new WebSocket(`${scheme}://${location.host}${socketPath}?token=${encodeURIComponent(token)}${respond}`);
         socket.current = ws;
         ws.onopen = () => {
           retries = 0;
@@ -129,10 +135,16 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
       timer = setTimeout(connect, wait);
     }
 
+    // Leaving the page for another site can keep it frozen in the browser's back/forward cache, and the browser goes on
+    // answering the duel service's pings for it: you'd never count as gone (YGO-148). Close the socket when the page
+    // is hidden that way; coming back reconnects (the retry's timer was frozen with the page and fires then).
+    const hide = (e: PageTransitionEvent) => { if (e.persisted) socket.current?.close(); };
+    window.addEventListener("pagehide", hide);
     connect();
     return () => {
       stopped = true;
       clearTimeout(timer);
+      window.removeEventListener("pagehide", hide);
       socket.current?.close();
     };
   }, [duelId, enqueue, enabled]);
@@ -162,8 +174,19 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
   );
 
   const concede = useCallback(() => send({ type: "concede" }), [send]);
+  /** Claims the win over an opponent who has been away long enough (YGO-148). */
+  const claim = useCallback(() => send({ type: "claim" }), [send]);
+
+  // A changed respond setting goes to the service at once (a reconnect sends it on the address).
+  const sentEvery = useRef(respondEvery);
+  useEffect(() => {
+    if (sentEvery.current === respondEvery) return;
+    sentEvery.current = respondEvery;
+    const ws = socket.current;
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "respond", every: respondEvery }));
+  }, [respondEvery]);
   /** For "declare a card name": the duel service answers with the allowed cards matching `query` (`declarable`). */
   const searchDeclarable = useCallback((query: string) => send({ type: "declarable", query }), [send]);
 
-  return { state: shown.state, instant: shown.instant, error, connection, answer, concede, playing, animating, skip, declarable, searchDeclarable, clearError: () => setError(null) };
+  return { state: shown.state, instant: shown.instant, error, connection, answer, concede, claim, playing, animating, skip, declarable, searchDeclarable, clearError: () => setError(null) };
 }

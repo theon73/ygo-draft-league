@@ -1,0 +1,303 @@
+package com.ygoleague.api.duel;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.duel.api.DuelResult;
+import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duels.DuelServiceClient;
+import com.ygoleague.image.CardImageService;
+import com.ygoleague.support.PostgresTestConfig;
+import com.ygoleague.user.AppUser;
+import com.ygoleague.user.AppUserRepository;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * Duels against a person (YGO-148): a lobby anyone with the link can join, who goes first, games counted from the duel
+ * service's results. The duel service is mocked: each started duel is ACTIVE until the test finishes it.
+ */
+@SpringBootTest(properties = {"app.catalog.sync.scheduled=false", "app.banlists.import-on-startup=false", "app.draft.timer.enabled=false"})
+@AutoConfigureMockMvc
+@Import(PostgresTestConfig.class)
+class MatchApiTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired AppUserRepository users;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired com.ygoleague.deck.DeckService decks;
+    @Autowired com.ygoleague.common.PublicIds ids;
+    @MockitoBean CardImageService images;
+    @MockitoBean DuelServiceClient service;
+
+    AppUser yugi, kaiba, joey;
+    String yugiDeck, kaibaDeck;
+    /** The duel service's duels: status and result by id. */
+    final Map<UUID, DuelServiceClient.Summary> duels = new ConcurrentHashMap<>();
+
+    @BeforeEach
+    void reset() {
+        jdbc.execute("truncate duel_match, player_duel, notification, friendship, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
+        duels.clear();
+        yugi = users.save(new AppUser("Yugi"));
+        kaiba = users.save(new AppUser("Kaiba"));
+        joey = users.save(new AppUser("Joey"));
+        card("Dark Magician", 46986414);
+        card("Blue-Eyes White Dragon", 89631139);
+        when(service.configured()).thenReturn(true);
+        when(service.start(any())).thenAnswer(i -> {
+            UUID id = UUID.randomUUID();
+            duels.put(id, new DuelServiceClient.Summary(id, "ACTIVE", null, 0));
+            return id;
+        });
+        when(service.get(any())).thenAnswer(i -> duels.get((UUID) i.getArgument(0)));
+        when(service.support(any())).thenAnswer(i -> new DuelServiceClient.Support(((java.util.Collection<Integer>) i.getArgument(0))
+                .stream().map(p -> new DuelServiceClient.CardSupport(p, true, true)).toList(), List.of("tcg-2008-03-01")));
+        yugiDeck = editorDeck(yugi, "Magicians", "3 Dark Magician");
+        kaibaDeck = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+    }
+
+    @Test
+    void aBestOfThreeFromTheLobbyToTheLastGame() throws Exception {
+        String code = create(yugi, yugiDeck, "{\"bestOf\": 3, \"turnSeconds\": 120}");
+        // Anyone with the link sees the open lobby, but not the host's deck.
+        send(get("/api/duels/matches/" + code), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.you").doesNotExist())
+                .andExpect(jsonPath("$.yourDeck").doesNotExist())
+                .andExpect(jsonPath("$.host.name").value("Yugi"));
+
+        send(post("/api/duels/matches/" + code + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DECIDING"))
+                .andExpect(jsonPath("$.you").value(1))
+                .andExpect(jsonPath("$.decision.method").value("RPS"));
+        assertThat(jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'DUEL_JOINED'",
+                Integer.class, yugi.getId())).isOne();
+        // The match is the two of theirs now.
+        send(get("/api/duels/matches/" + code), joey, null).andExpect(status().isNotFound());
+
+        // Rock-paper-scissors: a hand stays hidden until both have played; a tie plays again.
+        play(yugi, code, "ROCK").andExpect(jsonPath("$.decision.yours").value("ROCK"));
+        send(get("/api/duels/matches/" + code), kaiba, null)
+                .andExpect(jsonPath("$.decision.opponentPlayed").value(true))
+                .andExpect(jsonPath("$.decision.host").doesNotExist());
+        play(yugi, code, "PAPER").andExpect(status().isConflict());
+        play(kaiba, code, "ROCK").andExpect(jsonPath("$.decision.ties.length()").value(1))
+                .andExpect(jsonPath("$.decision.yours").doesNotExist());
+        play(yugi, code, "PAPER");
+        // Yugi won: he chooses, and chooses to go first.
+        play(kaiba, code, "ROCK").andExpect(jsonPath("$.status").value("DECIDING"))
+                .andExpect(jsonPath("$.decision.chooser").value(0))
+                .andExpect(jsonPath("$.decision.first").doesNotExist())
+                .andExpect(jsonPath("$.decision.host").value("PAPER"))
+                .andExpect(jsonPath("$.decision.guest").value("ROCK"));
+        play(yugi, code, "ROCK").andExpect(status().isConflict());
+        choose(kaiba, code, true).andExpect(status().isConflict());
+        choose(yugi, code, true).andExpect(jsonPath("$.status").value("PLAYING"))
+                .andExpect(jsonPath("$.decision.first").value(0));
+
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().firstPlayer()).isZero();
+        assertThat(spec.getValue().rules().turnSeconds()).isEqualTo(120);
+        assertThat(spec.getValue().players()).allMatch(p -> p.controller() == DuelSpec.Controller.HUMAN);
+        assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(46986414, 46986414, 46986414);
+        assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(89631139, 89631139, 89631139);
+        String first = JsonPath.read(send(get("/api/duels/matches/" + code), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId");
+        // Both players have the game in their duels, against each other, and may connect to their own seat.
+        send(get("/api/duels"), kaiba, null).andExpect(jsonPath("$[0].opponent").value("Yugi"))
+                .andExpect(jsonPath("$[0].player").value(1))
+                .andExpect(jsonPath("$[0].match").value(code));
+        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].opponent").value("Kaiba"));
+
+        // Kaiba wins game 1: Yugi, who lost, chooses who goes first.
+        finish(first, 1);
+        send(get("/api/duels/matches/" + code), kaiba, null)
+                .andExpect(jsonPath("$.status").value("DECIDING"))
+                .andExpect(jsonPath("$.guestWins").value(1))
+                .andExpect(jsonPath("$.decision.method").value("CHOICE"))
+                .andExpect(jsonPath("$.decision.chooser").value(0));
+        choose(kaiba, code, true).andExpect(status().isConflict());
+        choose(yugi, code, false).andExpect(jsonPath("$.status").value("PLAYING"));
+        verify(service, times(2)).start(spec.capture());
+        assertThat(spec.getValue().firstPlayer()).as("Yugi goes second").isOne();
+
+        // A drawn game doesn't count: rock-paper-scissors again.
+        String second = JsonPath.read(send(get("/api/duels/matches/" + code), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId");
+        finish(second, null);
+        send(get("/api/duels/matches/" + code), yugi, null)
+                .andExpect(jsonPath("$.status").value("DECIDING"))
+                .andExpect(jsonPath("$.decision.method").value("RPS"))
+                .andExpect(jsonPath("$.games.length()").value(2));
+        play(yugi, code, "SCISSORS");
+        play(kaiba, code, "PAPER").andExpect(jsonPath("$.decision.chooser").value(0));
+        // The winner may go second.
+        choose(yugi, code, false).andExpect(jsonPath("$.decision.first").value(1));
+        verify(service, times(3)).start(spec.capture());
+        assertThat(spec.getValue().firstPlayer()).as("Yugi chose to go second").isOne();
+
+        String third = JsonPath.read(send(get("/api/duels/matches/" + code), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId");
+        finish(third, 1);
+        send(get("/api/duels/matches/" + code), yugi, null)
+                .andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.winner").value(1))
+                .andExpect(jsonPath("$.guestWins").value(2))
+                .andExpect(jsonPath("$.games[2].winner").value(1))
+                .andExpect(jsonPath("$.games[2].reason").value("LP"));
+        send(get("/api/duels/matches"), kaiba, null).andExpect(jsonPath("$[0].code").value(code));
+    }
+
+    @Test
+    void theHostCallsTheCoinAndTheTossWinnerChooses() throws Exception {
+        String code = create(yugi, yugiDeck, "{\"firstTurn\": \"COIN\"}");
+        send(post("/api/duels/matches/" + code + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}")
+                .andExpect(jsonPath("$.status").value("DECIDING"))
+                .andExpect(jsonPath("$.decision.method").value("COIN"))
+                .andExpect(jsonPath("$.decision.heads").doesNotExist());
+        call(kaiba, code, true).andExpect(status().isConflict());   // the host calls
+        String called = call(yugi, code, false).andExpect(jsonPath("$.decision.call").value(false))
+                .andExpect(jsonPath("$.status").value("DECIDING"))
+                .andReturn().getResponse().getContentAsString();
+        call(yugi, code, true).andExpect(status().isConflict());    // tossed already
+        boolean heads = JsonPath.read(called, "$.decision.heads");
+        int chooser = JsonPath.read(called, "$.decision.chooser");
+        assertThat(chooser).as("Yugi called tails").isEqualTo(heads ? 1 : 0);
+        AppUser winner = chooser == 0 ? yugi : kaiba;
+        String body = choose(winner, code, false).andExpect(jsonPath("$.status").value("PLAYING"))
+                .andReturn().getResponse().getContentAsString();
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().firstPlayer()).as("the toss's winner went second").isEqualTo(1 - chooser);
+        assertThat(spec.getValue().rules().turnSeconds()).as("no clock unless set").isNull();
+        // Best of 1: one game decides it.
+        finish(JsonPath.read(body, "$.duelId"), 0);
+        send(get("/api/duels/matches/" + code), kaiba, null).andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.winner").value(0));
+    }
+
+    @Test
+    void theLobbysRules() throws Exception {
+        create(yugi, yugiDeck, "{\"bestOf\": 2}", 400);
+        create(yugi, yugiDeck, "{\"turnSeconds\": 5}", 400);
+        create(kaiba, yugiDeck, "{}", 404);   // not your deck
+        String code = create(yugi, yugiDeck, "{}");
+        send(post("/api/duels/matches/" + code + "/join"), yugi, "{\"deck\": \"" + yugiDeck + "\"}").andExpect(status().isBadRequest());
+        send(post("/api/duels/matches/" + code + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}").andExpect(status().isOk());
+        String joeyDeck = editorDeck(joey, "Joey's", "3 Dark Magician");
+        send(post("/api/duels/matches/" + code + "/join"), joey, "{\"deck\": \"" + joeyDeck + "\"}").andExpect(status().isConflict());
+        // Between games either player may give the match up; once joined, the host can't just close it.
+        send(post("/api/duels/matches/" + code + "/cancel"), yugi, null).andExpect(status().isConflict());
+        send(post("/api/duels/matches/" + code + "/forfeit"), kaiba, null).andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.winner").value(0))
+                .andExpect(jsonPath("$.forfeitedBy").value(1));
+
+        String open = create(yugi, yugiDeck, "{}");
+        send(post("/api/duels/matches/" + open + "/cancel"), kaiba, null).andExpect(status().isNotFound());
+        send(post("/api/duels/matches/" + open + "/cancel"), yugi, null).andExpect(jsonPath("$.status").value("CANCELLED"));
+        send(post("/api/duels/matches/" + open + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void invitesGoToFriendsAndPeopleYouShareAGroupWith() throws Exception {
+        jdbc.update("insert into friendship (requester_id, addressee_id, status, accepted_at) values (?, ?, 'ACCEPTED', now())",
+                yugi.getId(), kaiba.getId());
+        String code = create(yugi, yugiDeck, "{\"bestOf\": 3, \"turnSeconds\": 180}");
+        String kaibaId = JsonPath.read(send(get("/api/duels/matches/people"), yugi, null)
+                .andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getContentAsString(), "$[0].userId");
+        send(post("/api/duels/matches/" + code + "/invite"), yugi, "{\"userId\": \"" + kaibaId + "\"}").andExpect(status().isNoContent());
+        Map<String, Object> note = jdbc.queryForMap("select title, detail, link from notification where user_id = ? and kind = 'DUEL_INVITE'", kaiba.getId());
+        assertThat(note.get("title")).isEqualTo("Yugi challenged you to a duel");
+        assertThat(note.get("detail")).isEqualTo("Best of 3 · 3 min per turn · rock-paper-scissors");
+        assertThat(note.get("link")).isEqualTo("/duels/match/" + code);
+        // Joey is neither a friend nor in a group with Yugi.
+        String joeyId = ids.encode(com.ygoleague.common.PublicIdType.USER, joey.getId());
+        send(post("/api/duels/matches/" + code + "/invite"), yugi, "{\"userId\": \"" + joeyId + "\"}").andExpect(status().isBadRequest());
+        send(post("/api/duels/matches/" + code + "/invite"), kaiba, "{\"userId\": \"" + kaibaId + "\"}").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aMatchStoredWithFewerSettingsReadsWithTheDefaults() throws Exception {
+        jdbc.update("insert into duel_match (code, host_id, host_deck, settings) values ('old', ?, ?, '{}'::jsonb)", yugi.getId(), yugiDeck);
+        send(get("/api/duels/matches/old"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.settings.bestOf").value(1))
+                .andExpect(jsonPath("$.settings.firstTurn").value("RPS"))
+                .andExpect(jsonPath("$.yourDeck").value("Magicians"));
+    }
+
+    // ---- helpers
+
+    String create(AppUser host, String deck, String settings) throws Exception {
+        return JsonPath.read(create(host, deck, settings, 201).andReturn().getResponse().getContentAsString(), "$.code");
+    }
+
+    ResultActions create(AppUser host, String deck, String settings, int expected) throws Exception {
+        return send(post("/api/duels/matches"), host, "{\"deck\": \"" + deck + "\", \"settings\": " + settings + "}")
+                .andExpect(status().is(expected));
+    }
+
+    ResultActions play(AppUser user, String code, String hand) throws Exception {
+        return send(post("/api/duels/matches/" + code + "/play"), user, "{\"hand\": \"" + hand + "\"}");
+    }
+
+    ResultActions call(AppUser user, String code, boolean heads) throws Exception {
+        return send(post("/api/duels/matches/" + code + "/call"), user, "{\"heads\": " + heads + "}");
+    }
+
+    ResultActions choose(AppUser user, String code, boolean goFirst) throws Exception {
+        return send(post("/api/duels/matches/" + code + "/choose"), user, "{\"goFirst\": " + goFirst + "}");
+    }
+
+    /** The duel service reports the duel over: {@code winner} 0 or 1, or null for a draw. */
+    void finish(String duelId, Integer winner) {
+        UUID id = UUID.fromString(duelId);
+        DuelResult r = new DuelResult(winner, winner == null ? DuelResult.Reason.DRAW : DuelResult.Reason.LP, 1, 5, List.of(0, 8000));
+        duels.put(id, new DuelServiceClient.Summary(id, "FINISHED", r, 100));
+    }
+
+    String editorDeck(AppUser owner, String name, String list) {
+        CurrentUser u = new CurrentUser(owner.getId(), owner.getDisplayName(), null, "dev", "u" + owner.getId(), false);
+        String id = decks.importDeck(name, null, list, u).id();
+        return decks.deck(id, u).variants().getFirst().id();
+    }
+
+    long card(String name, long passcode) {
+        return jdbc.queryForObject("""
+                insert into card (passcodes, name, card_type, frame_type, race, description, tcg_date, raw, content_hash)
+                values (array[?]::bigint[], ?, 'Normal Monster', 'normal', 'Dragon', 'text', '2002-03-08', '{}', ?) returning id""",
+                Long.class, passcode, name, name);
+    }
+
+    private ResultActions send(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {
+        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), false);
+        req.with(csrf()).with(authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "dev")));
+        if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(req);
+    }
+}

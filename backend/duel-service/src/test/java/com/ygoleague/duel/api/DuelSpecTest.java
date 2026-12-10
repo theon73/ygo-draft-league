@@ -34,6 +34,18 @@ class DuelSpecTest {
     }
 
     @Test
+    void theTurnClockIsOptionalAndBounded() {
+        // Rules saved before the clock (YGO-148) read without one.
+        DuelSpec old = json.readValue("""
+                {"seed": 1, "rules": {"startingLp": 4000}, "players": [{}, {}]}""", DuelSpec.class);
+        assertThat(old.rules().turnSeconds()).isNull();
+        DuelSpec timed = json.readValue("""
+                {"seed": 1, "rules": {"turnSeconds": 180}, "players": [{}, {}]}""", DuelSpec.class);
+        assertThat(timed.rules().turnSeconds()).isEqualTo(180);
+        assertThatThrownBy(() -> new DuelSpec.Rules(null, null, null, null, 10)).hasMessageContaining("turnSeconds");
+    }
+
+    @Test
     void aPlayerOverridesTheRulesForThemselvesOnly() {
         DuelSpec spec = json.readValue("""
                 {"seed": 1, "rules": {"startingLp": 4000, "startingHand": 6},

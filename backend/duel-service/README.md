@@ -83,6 +83,30 @@ places (code 0): the screen finds the cards on the board.
 | `DUEL_ENGINE_PRELOAD` | false | Load the engine at startup rather than at the first duel |
 | `DUEL_IDLE` | 10m | How long a duel no one is connected to stays in memory |
 | `DUEL_ALLOWED_ORIGINS` | `http://localhost:5173` | Browser origins allowed to open a socket |
+| `APP_SESSIONS_HEARTBEAT` | 15s | How often each socket is pinged; one silent for three of them is closed (YGO-148) |
+| `APP_SESSIONS_CLAIM_AFTER` | 5m | How long a person must be away before their opponent can claim the win (YGO-148) |
+
+### Duels between two people (YGO-148)
+
+Both of a spec's players can be `HUMAN`: each gets a token for their own seat, and sees the other's moves as `steps`
+like a bot's. Nothing else changes in the protocol; these are added:
+
+- **The turn clock:** `rules.turnSeconds` (30 to 3600, absent for none) is how long each human may spend deciding in
+  each turn, counted only while the duel waits for them; both start afresh at a new turn. Running out loses the duel
+  (`result.reason` TIMEOUT). Kept in memory: a duel replayed from its log starts the turn's time again. The state
+  carries `clock`: `limit` (seconds), `me` and `opponent` (ms left this turn, as sent) and `running` (you / opponent / null).
+- **Away and claiming the win:** a human with no socket open is away; the opponent's state carries `opponentAway` (ms,
+  null while connected) and `claimAfter` (seconds). After `APP_SESSIONS_CLAIM_AFTER` they may send `{"type": "claim"}`:
+  the absent player loses (ABANDONED). A socket that stops answering pings (a laptop asleep, a dropped network) counts as
+  closed after three heartbeats; the duel screen also closes its socket when the browser freezes the page in its
+  back/forward cache, which would otherwise keep answering pings.
+- **Respond modes:** `{"type": "respond", "every": true}` (or `&respond=every` on the socket's address) asks the player
+  every "respond?", even those Automatic passes; `passable: true` in the state marks those (the screen's Bluff setting
+  passes them after a random pause; Manual shows them). `false` goes back to Automatic. Not saved: the screen sends it.
+  On replay, a pass the player gave by hand to a passable prompt keeps its "what happened" as a pass given for them would
+  (views only; the duel is the same).
+- **The state** carries `player` (your player in the spec, for the result; a person's opponent may be player 0) and
+  `opponentHuman`.
 
 ## Bots and bot duels
 
