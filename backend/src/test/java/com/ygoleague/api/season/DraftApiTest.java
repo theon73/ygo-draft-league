@@ -670,14 +670,14 @@ class DraftApiTest {
         ready(3);
         send(post(draft("/start")), yugi, null).andExpect(status().isOk());
         Assertions.assertEquals(List.of("""
-                **S1 draft**
+                **Battle City · S1 draft**
                 🏁 The draft has started: 3 players, 6 picks.
                 ⏰ **P1** is on the clock: pick #1 (round 1)."""), posts());
 
         pick(yugi, "Card 1", 1).andExpect(status().isOk());
         pick(yugi, "Card 1", 2).andExpect(status().isConflict());   // refused: nothing posted
         Assertions.assertEquals("""
-                **S1 draft**
+                **Battle City · S1 draft**
                 #1 · **P1** drafted **Card 1** (picked by Yugi)
                 ⏰ **P2** is on the clock: pick #2 (round 1).""", posts().getLast());
         Assertions.assertEquals(2, posts().size());
@@ -717,7 +717,7 @@ class DraftApiTest {
         pick(yugi, "Card 1", 1).andExpect(status().isOk());
         Assertions.assertEquals(before + 1, posts().size());
         Assertions.assertEquals("""
-                **S1 draft**
+                **Battle City · S1 draft**
                 #1 · **P1** drafted **Card 1** (picked by Yugi)
                 #2 · **Kaiba** auto-drafted **Card 5** from their draft plan.
                 ⏰ **P3** is on the clock: pick #3 (round 1).""", posts().getLast());

@@ -5,6 +5,7 @@ import InviteFriends from "../../components/InviteFriends";
 import { useToast } from "../../components/Feedback";
 import { useApi } from "../../hooks/useApi";
 import InviteList, { copyText } from "./InviteList";
+import Select from "../../components/Select";
 
 // Inviting people into a league (YGO-38 on the Members page; on the Players tab since YGO-140, when Members merged
 // into it): invite friends, make a link for anyone, the links out, and placeholders for people without an account.
@@ -108,12 +109,12 @@ function CreateInvite({ leagueId, onCreated }: { leagueId: string; onCreated: ()
   return (
     <>
       <form onSubmit={submit} className="stack-form">
-        <select value={days} onChange={(e) => setDays(e.target.value)} aria-label="Expires">
-          <option value="1">Expires in 1 day</option>
-          <option value="7">Expires in 7 days</option>
-          <option value="30">Expires in 30 days</option>
-          <option value="never">Never expires</option>
-        </select>
+        <Select value={days} onChange={setDays} ariaLabel="Expires" options={[
+          { value: "1", label: "Expires in 1 day" },
+          { value: "7", label: "Expires in 7 days" },
+          { value: "30", label: "Expires in 30 days" },
+          { value: "never", label: "Never expires" },
+        ]} />
         <input
           value={maxUses}
           onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ""))}

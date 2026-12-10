@@ -4,6 +4,8 @@ import { useConfirm } from "../../../components/Feedback";
 import { SEEN, SHUFFLES, type ComboOdds } from "./combos";
 import type { ComboAnswer, ComboRequest } from "./comboWorker";
 import { cardsByCopies, percent } from "./stats";
+import Select from "../../../components/Select";
+import { numberOptions } from "../../../components/selectOptions";
 
 // The Stats panel's Combos tab (YGO-135): your combos, each a few slots filled by any one of their cards, and how often
 // you see each in your first 5 to 10 cards. The setup is the deck's (shared by its variants, saved as you go); the odds
@@ -388,9 +390,8 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
                 <li key={c.cardId} className={inList.has(c.cardId) ? undefined : "missing"}>
                   <div className="combo-draw-line">
                     <span className="combo-draw-name">{cardButton(c.cardId)}{!inList.has(c.cardId) && <span className="muted small"> (not in this list)</span>}</span>
-                    <label className="small">tributes Levels <select value={c.levels} onChange={(e) => set({ ...c, levels: Number(e.target.value) })}>
-                      {COST_LEVELS.map((n) => <option key={n}>{n}</option>)}
-                    </select> or more</label>
+                    <label className="small">tributes Levels <Select className="compact sm" value={String(c.levels)} ariaLabel="Levels"
+                                                                onChange={(v) => set({ ...c, levels: Number(v) })} options={numberOptions(COST_LEVELS)} /> or more</label>
                     <button type="button" className="ghost sm" aria-label={`${name(c.cardId)} costs nothing`} onClick={() => set(null)}>Remove</button>
                   </div>
                 </li>
@@ -427,9 +428,9 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
                 <li key={d.cardId} className={inList.has(d.cardId) ? undefined : "missing"}>
                   <div className="combo-draw-line">
                     <span className="combo-draw-name">{cardButton(d.cardId)}{!inList.has(d.cardId) && <span className="muted small"> (not in this list)</span>}</span>
-                    <label className="small">draws <select value={d.draws} onChange={(e) => set({ ...d, draws: Number(e.target.value) })}>{DRAWS.map((n) => <option key={n}>{n}</option>)}</select></label>
+                    <label className="small">draws <Select className="compact sm" value={String(d.draws)} ariaLabel="Draws" onChange={(v) => set({ ...d, draws: Number(v) })} options={numberOptions(DRAWS)} /></label>
                     <label className="small" title={needs(d).length ? "On top of the needed card, which it already uses up" : undefined}>
-                      {needs(d).length ? "then also discards" : "then discards"} <select value={d.discards} onChange={(e) => set({ ...d, discards: Number(e.target.value) })}>{DISCARDS.map((n) => <option key={n}>{n}</option>)}</select></label>
+                      {needs(d).length ? "then also discards" : "then discards"} <Select className="compact sm" value={String(d.discards)} ariaLabel="Discards" onChange={(v) => set({ ...d, discards: Number(v) })} options={numberOptions(DISCARDS)} /></label>
                     <button type="button" className="ghost sm" aria-label={`Unmark ${name(d.cardId)}`} onClick={() => set(null)}>Unmark</button>
                   </div>
                   <div className="combo-draw-needs small">
@@ -477,16 +478,14 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
   );
 }
 
-/** A Main Deck card picker: a plain select, so it works the same with a mouse, a keyboard and a phone. */
+/** A Main Deck card picker: an action menu (a placeholder, no value), so it works the same with a mouse, a keyboard and a phone. */
 function CardSelect({ rows, except, label, onPick }: {
   rows: { card: DeckCard; copies: number }[]; except: number[]; label: string; onPick: (cardId: number) => void;
 }) {
   const left = rows.filter((r) => !except.includes(r.card.cardId));
   if (left.length === 0) return null;
   return (
-    <select className="combo-card-select" value="" aria-label={label} onChange={(e) => { if (e.target.value) onPick(Number(e.target.value)); }}>
-      <option value="">{label}</option>
-      {left.map((r) => <option key={r.card.cardId} value={r.card.cardId}>{r.card.name} ({r.copies})</option>)}
-    </select>
+    <Select className="combo-card-select sm" value="" placeholder={label} ariaLabel={label} onChange={(v) => onPick(Number(v))}
+            options={left.map((r) => ({ value: String(r.card.cardId), label: r.card.name, hint: `×${r.copies}` }))} />
   );
 }

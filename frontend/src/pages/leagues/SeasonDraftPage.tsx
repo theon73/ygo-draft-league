@@ -21,6 +21,8 @@ import { usePoolParams } from "./usePoolParams";
 import { useConfirm, type ConfirmOptions, Loading } from "../../components/Feedback";
 import { Countdown, serverOffset, useRevealing } from "./DraftClock";
 import DraftRoom, { type PickCard } from "./DraftRoom";
+import Select from "../../components/Select";
+import { numberOptions, zoneOptions } from "../../components/selectOptions";
 
 // The draft room (the season's Draft tab). Before the start: settings, a board preview, the
 // readiness checklist and Start draft. During: who's on the clock, the latest picks, the board
@@ -571,13 +573,11 @@ function Picker({ draft: d, base, queue, picker, onQueued }: {
       <h4>Available cards <span className="muted">({d.availableCards.toLocaleString()} left)</span></h4>
       {d.pickable.length > 1 && (
         <label className="inline-label">Picking for{" "}
-          <select value={slot?.overallPick} onChange={(e) => setChosen(Number(e.target.value))}>
-            {d.pickable.map((p) => (
-              <option key={p.overallPick} value={p.overallPick}>
-                #{p.overallPick} {p.displayName}{p.makeup ? " (skipped, make-up)" : " (on the clock)"}
-              </option>
-            ))}
-          </select>
+          <Select value={String(slot?.overallPick ?? "")} onChange={(v) => setChosen(Number(v))}
+                  options={d.pickable.map((p) => ({
+                    value: String(p.overallPick), label: `#${p.overallPick} ${p.displayName}`,
+                    hint: p.makeup ? "skipped, make-up" : "on the clock",
+                  }))} />
         </label>
       )}
       {error && <p className="bad">{error}</p>}
@@ -720,17 +720,14 @@ function TimerFields({ value: f, onChange, timeZone }: { value: TimerForm; onCha
         <>
           <p className="round-block">
             <input type="number" className="narrow-num" min={1} value={f.amount} onChange={(e) => set({ amount: e.target.value })} aria-label="Time per pick" />{" "}
-            <select value={f.unit} onChange={(e) => set({ unit: e.target.value as Unit })} aria-label="Unit">
-              <option value="seconds">seconds</option>
-              <option value="minutes">minutes</option>
-              <option value="hours">hours</option>
-            </select>{" "}
+            <Select className="compact" value={f.unit} onChange={(v) => set({ unit: v as Unit })} ariaLabel="Unit"
+                    options={(["seconds", "minutes", "hours"] as Unit[]).map((u) => ({ value: u, label: u }))} />{" "}
             per pick; when it runs out{" "}
-            <select value={f.onExpiry} onChange={(e) => set({ onExpiry: e.target.value as TimerExpiry })} aria-label="When time runs out">
-              <option value="AUTO_PICK">auto-pick from the player's draft plan (skip if empty)</option>
-              <option value="SKIP">skip (the player makes it up later)</option>
-              <option value="WAIT">wait for the pick</option>
-            </select>
+            <Select value={f.onExpiry} onChange={(v) => set({ onExpiry: v as TimerExpiry })} ariaLabel="When time runs out" options={[
+              { value: "AUTO_PICK", label: "auto-pick from the player's draft plan (skip if empty)" },
+              { value: "SKIP", label: "skip (the player makes it up later)" },
+              { value: "WAIT", label: "wait for the pick" },
+            ]} />
           </p>
           <label className="check">
             <input type="checkbox" checked={f.pauseOn} onChange={(e) => set({ pauseOn: e.target.checked })} /> Pause overnight from{" "}
@@ -793,20 +790,16 @@ export function DraftSettings({ draft: d, base, onSaved, saveLabel, extraFooter 
       <h4>Draft settings</h4>
       <div className="form-grid">
         <label>Order
-          <select value={order} onChange={(e) => setOrder(e.target.value as DraftState["order"])}>
-            <option value="SNAKE">Snake (direction flips each round)</option>
-            <option value="LINEAR">Linear (same order every round)</option>
-          </select>
+          <Select value={order} onChange={(v) => setOrder(v as DraftState["order"])} options={[
+            { value: "SNAKE", label: "Snake", hint: "direction flips each round" },
+            { value: "LINEAR", label: "Linear", hint: "same order every round" },
+          ]} />
         </label>
         <label>Planned start
           <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
         </label>
         <label>Time zone
-          <select value={zone} onChange={(e) => setZone(e.target.value)}>
-            {(ZONES.includes(d.timeZone) ? ZONES : [d.timeZone, ...ZONES]).map((z) => (
-              <option key={z} value={z}>{z.replaceAll("_", " ")}{z === d.timeZone ? " (league)" : ""}</option>
-            ))}
-          </select>
+          <Select value={zone} onChange={setZone} options={zoneOptions(d.timeZone, d.timeZone)} />
         </label>
       </div>
       <p className="muted small">
@@ -820,9 +813,8 @@ export function DraftSettings({ draft: d, base, onSaved, saveLabel, extraFooter 
           {i === 0 ? "First" : "Then"}{" "}
           <input type="number" className="narrow-num" min={1} value={b.rounds} onChange={(e) => setBlock(i, { rounds: e.target.value })} aria-label="Rounds" />{" "}
           rounds at{" "}
-          <select value={b.picks} onChange={(e) => setBlock(i, { picks: e.target.value })} aria-label="Picks per turn">
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>{" "}
+          <Select className="compact" value={b.picks} onChange={(v) => setBlock(i, { picks: v })} ariaLabel="Picks per turn"
+                  options={numberOptions([1, 2, 3, 4, 5])} />{" "}
           pick{b.picks === "1" ? "" : "s"} per turn
           {blocks.length > 1 && <button type="button" className="link" onClick={() => setBlocks((bs) => bs.filter((_, j) => j !== i))}>remove</button>}
         </p>
@@ -972,7 +964,6 @@ function when(instant: string, zone: string): string {
 }
 
 // Every IANA zone the browser knows, e.g. "America/Chicago".
-const ZONES: string[] = Intl.supportedValuesOf("timeZone");
 
 /** A "YYYY-MM-DDTHH:mm" wall-clock time in `zone` as an ISO instant (DST-aware). */
 function zonedToInstant(local: string, zone: string): string {

@@ -199,6 +199,9 @@ public class PoolService {
 
     public enum Sort { NAME, RELEASE, ATK, DEF, LEVEL }
 
+    /** A sort's direction (YGO-144). Missing means the sort's own default: names A to Z, the rest newest or highest first. */
+    public enum Direction { ASC, DESC }
+
     /** Whose cards (YGO-133, the deck editor): yours, free agents (nobody's), or both. */
     public enum Holder { MINE, FREE, MINE_OR_FREE }
 
@@ -215,13 +218,14 @@ public class PoolService {
      *                    draft allows it), and with a copy nobody holds
      * @param holder      only cards on your roster, free agents (held by nobody), or either; for someone who doesn't
      *                    play in the season, "yours" is nothing. Pool only (the catalog ignores it).
+     * @param dir         the sort's direction, or null for its default (YGO-144)
      */
     public record PoolQuery(String q, String cardText, Filter show, Boolean available, Holder holder, List<Kind> kind, List<Deck> deck, List<SummonType> summon, List<Text> text,
                             List<Ability> ability, List<String> attribute, List<String> monsterType, List<String> spellType,
                             List<String> trapType, List<String> archetype, List<String> banStatus,
                             Integer levelMin, Integer levelMax, Integer rankMin, Integer rankMax, Integer linkMin, Integer linkMax,
                             Integer atkMin, Integer atkMax, Integer defMin, Integer defMax, Integer scaleMin, Integer scaleMax,
-                            Sort sort, Integer page, Integer pageSize) {}
+                            Sort sort, Direction dir, Integer page, Integer pageSize) {}
 
 
     @Transactional(readOnly = true)
@@ -252,7 +256,7 @@ public class PoolService {
 
 
 
-        String order = (first == null ? "" : first + " desc, ") + CardFilter.order(query.sort());
+        String order = (first == null ? "" : first + " desc, ") + CardFilter.order(query.sort(), query.dir());
 
         Long rev = banListRevision(season);
         String conditions = where.where();
@@ -393,7 +397,7 @@ public class PoolService {
     @Transactional
     public PoolSummary generate(String leagueId, String seasonId, CurrentUser caller) {
         Season season = access.commissioner(leagueId, seasonId, caller).season();
-        if (started(season)) throw conflict("The pool can't be regenerated once the season has started; add or remove cards instead");
+        if (started(season)) throw conflict("The pool can't be regenerated once the draft has started; add or remove cards instead");
         LocalDate cutoff = rules.latest(season).format().tcgCutoff();
         if (cutoff == null) throw bad("Set the TCG cutoff on the Rules tab first");
         long s = season.getId();

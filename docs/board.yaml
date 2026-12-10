@@ -11,29 +11,23 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-145
-    title: Bot coverage rules, tiers 4-6
-    status: doing
-    notes: |
-      The 43 tier 4-6 fallback cards from the coverage report, in Theo's six groups: fine as is, locks, timed
-      responses, special-summon spells, deck and hand cards, monsters that turn face-down. Retag where needed.
-    links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
-
   - id: YGO-144
     title: Cleanup and UX consistency
-    status: next
+    status: doing
     notes: >
       Follows YGO-140 (league is the season). Delete the multi-season backend that no UI reaches any more: copying a
       season's setup, reverse-standings seat order, "next season". Reword "season" to "league" in backend errors and
       Discord messages. Replace the ~60 native selects (29 files) with components/Select.tsx. Write down UX
       guidelines (layout, wording, controls) for later tickets to follow. Old leagues and seasons must keep working.
 
-  - id: header-avatar-menu
-    title: Fold Sign out (and account links) into an avatar menu
-    status: idea
+  - id: draw-animation
+    title: Drawn cards still show in hand before they land (live)
+    status: next
     notes: >
-      The header has about 20px spare locally (admin badge + dev switcher) and about 140px on the live site. Do it with
-      the next top-level page (other game modes), or in the cleanup and UX-consistency ticket.
+      Theo, 2026-12-09: still seen on the live site after YGO-141, whose fix (hide the card's own hand slot until the
+      flying copy lands) is in the live bundle but was never watched live. Both players' draw-phase draws: the card
+      appears in the hand first, then a card flies in to it. Next ticket after YGO-144; reproduce with the duel service.
+    links: [frontend/src/pages/duel/useBoardAnimations.ts, frontend/src/pages/duel/animations.ts]
 
   - id: coverage-ranking
     title: Rank fallback cards by how often bot duels use them

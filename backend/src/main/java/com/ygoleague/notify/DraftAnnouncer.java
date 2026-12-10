@@ -86,7 +86,7 @@ public class DraftAnnouncer {
         Pending p = bound().get(season.getId());
         if (p == null) return;
         long leagueId = season.getLeague().getId();
-        p.seasonName = season.getName();
+        p.seasonName = season.title();
         p.picks = settings.target(leagueId, NotificationEvent.DRAFT_PICKS);
         p.clock = settings.target(leagueId, NotificationEvent.DRAFT_ON_THE_CLOCK);
         if (p.clockMoved && p.clock.isPresent()) p.clockLine = clockLine.get();

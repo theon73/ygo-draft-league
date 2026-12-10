@@ -20,6 +20,8 @@ import { seasonCardPath } from "./RostersPage";
 import { useConfirm, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import StatTile from "../../components/StatTile";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 type Show = "ALL" | "EXCEPTIONS" | "FLAGGED" | "BAN_LIST" | "REMOVED";
 const SHOWS: { value: Show; label: string }[] = [
@@ -228,9 +230,8 @@ export default function SeasonPoolPage() {
                 </span>
                 <label className="per-page muted">
                   Per page{" "}
-                  <select value={pageSize} onChange={(e) => choosePageSize(Number(e.target.value))} aria-label="Cards per page">
-                    {PAGE_SIZES[shownView].map((n) => <option key={n} value={n}>{n}</option>)}
-                  </select>
+                  <Select className="compact sm" value={String(pageSize)} onChange={(v) => choosePageSize(Number(v))} ariaLabel="Cards per page"
+                          options={numberOptions(PAGE_SIZES[shownView])} />
                 </label>
               </div>
               {shownView === "grid" ? (
@@ -267,11 +268,13 @@ export default function SeasonPoolPage() {
                           <td><input type="checkbox" checked={c.requiresOwnership} disabled={busy} aria-label={`${c.name} must be owned`}
                                      onChange={(e) => void setFlags(c, { requiresOwnership: e.target.checked })} /></td>
                           <td>
-                            <select value={c.maxPlayable ?? ""} disabled={busy} aria-label={`Max playable copies of ${c.name}`}
-                                    onChange={(e) => void setFlags(c, e.target.value === "" ? { clearMaxPlayable: true } : { maxPlayable: Number(e.target.value) })}>
-                              <option value="">{c.banStatus ? `Ban list (${listLimit(c)})` : `Normal (3)`}</option>
-                              {[3, 2, 1, 0].map((n) => <option key={n} value={n}>{n} (league rule)</option>)}
-                            </select>
+                            <Select className="compact sm" value={c.maxPlayable == null ? "" : String(c.maxPlayable)} disabled={busy}
+                                    ariaLabel={`Max playable copies of ${c.name}`}
+                                    onChange={(v) => void setFlags(c, v === "" ? { clearMaxPlayable: true } : { maxPlayable: Number(v) })}
+                                    options={[
+                                      { value: "", label: c.banStatus ? `Ban list (${listLimit(c)})` : "Normal (3)" },
+                                      ...numberOptions([3, 2, 1, 0], (n) => `${n} (league rule)`),
+                                    ]} />
                           </td>
                           <td className="actions"><button className="quiet-danger sm" onClick={() => void remove(c)} disabled={busy}>Remove</button></td>
                         </>
@@ -377,10 +380,8 @@ function ArchetypeFlags({ base, effective, onDone }: { base: string; effective: 
   };
   return (
     <div className="tool-panel">
-      <select value={archetype} onChange={(e) => setArchetype(e.target.value)} aria-label="Archetype">
-        <option value="">Choose an archetype…</option>
-        {archetypes.data?.map((a) => <option key={a.archetype} value={a.archetype}>{a.archetype} ({a.cards})</option>)}
-      </select>{" "}
+      <Select value={archetype} onChange={setArchetype} ariaLabel="Archetype" placeholder="Choose an archetype…"
+              options={(archetypes.data ?? []).map((a) => ({ value: a.archetype, label: a.archetype, hint: `${a.cards}` }))} />{" "}
       <button disabled={!archetype} onClick={() => void apply({ softBanned: true }, "Soft-ban")}>Soft-ban all</button>{" "}
       <button disabled={!archetype} onClick={() => void apply({ softBanned: false }, "Lift the soft ban on")}>Lift soft ban</button>
       {error && <p className="bad">{error}</p>}

@@ -103,7 +103,7 @@ export function PlayoffsSection({ playoffs: p, base, onChanged }: { playoffs: Pl
                   </button>{" "}
                   {p.canStart
                     ? <span className="muted">Seeding is fixed from the standings, and trades and free agency close.</span>
-                    : <span className="warn-text">Not yet: {p.why!.charAt(0).toLowerCase() + p.why!.slice(1)}.{p.why!.includes("final result") && " A reported result becomes final when the opponent confirms it, or on its own after the season's confirm delay."}</span>}
+                    : <span className="warn-text">Not yet: {p.why!.charAt(0).toLowerCase() + p.why!.slice(1)}.{p.why!.includes("final result") && " A reported result becomes final when the opponent confirms it, or on its own after the league's confirm delay."}</span>}
                 </p>
               )}
             </>

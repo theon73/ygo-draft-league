@@ -9,6 +9,7 @@ import { activeFilterCount, poolQueryString } from "./poolQuery";
 import { GROUPS, RosterNav, useRosters } from "./RostersPage";
 import { useSeason } from "./SeasonLayout";
 import { usePoolParams } from "./usePoolParams";
+import Select from "../../components/Select";
 
 const PAGE_SIZE = 50;
 
@@ -66,9 +67,8 @@ export default function FreeAgentsPage() {
             </InfoTip>
             {players.length > 1 && (
               <label className="inline-label">Claiming for{" "}
-                <select value={claimant.memberId} onChange={(e) => { setChosen(e.target.value); setClaiming(null); }}>
-                  {players.map((p) => <option key={p.memberId} value={p.memberId}>{p.displayName}{p.you ? " (you)" : ""}</option>)}
-                </select>{" "}
+                <Select value={claimant.memberId} onChange={(v) => { setChosen(v); setClaiming(null); }} ariaLabel="Claim for"
+                        options={players.map((p) => ({ value: p.memberId, label: p.displayName + (p.you ? " (you)" : "") }))} />{" "}
               </label>
             )}
             <span className={`pill${canClaim ? " accent" : ""}`}>
@@ -157,17 +157,9 @@ function ClaimPanel({ seasonBase, card, memberId, roster, onCancel, onClaimed }:
         <p className="muted">There's nothing on this roster to drop.</p>
       ) : (
         <p>
-          <select value={drop} onChange={(e) => setDrop(e.target.value)} aria-label="Card to drop">
-            <option value="">Choose a card to drop…</option>
-            {GROUPS.map(({ group, label }) => {
-              const inGroup = cards.filter((c) => c.group === group);
-              return inGroup.length === 0 ? null : (
-                <optgroup key={group} label={label}>
-                  {inGroup.map((c) => <option key={c.card.cardId} value={c.card.cardId}>{c.card.name}</option>)}
-                </optgroup>
-              );
-            })}
-          </select>{" "}
+          <Select value={drop} onChange={setDrop} ariaLabel="Card to drop" placeholder="Choose a card to drop…"
+                  options={GROUPS.flatMap(({ group, label }) => cards.filter((c) => c.group === group)
+                    .map((c) => ({ value: String(c.card.cardId), label: c.card.name, group: label })))} />{" "}
           <button className="primary" onClick={() => void confirm()} disabled={!drop || busy}>Claim and drop</button>{" "}
           <button className="ghost" onClick={onCancel} disabled={busy}>Cancel</button>
         </p>

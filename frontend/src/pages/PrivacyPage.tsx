@@ -32,7 +32,7 @@ export default function PrivacyPage() {
           Discord channel).
         </li>
         <li>
-          <strong>What you do in the app.</strong> Leagues and seasons you join, draft picks, trades,
+          <strong>What you do in the app.</strong> Leagues you join, draft picks, trades,
           transactions, match results, messages, friend requests and Gauntlet runs. Other players in your
           leagues and Gauntlets see this activity, as the game needs them to.
         </li>

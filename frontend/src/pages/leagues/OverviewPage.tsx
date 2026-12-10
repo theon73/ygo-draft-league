@@ -214,11 +214,14 @@ function SeatDraw({ base }: { base: string }) {
 function WhatsNext() {
   const { league } = useLeague();
   const { season } = useSeason();
-  if (season.next) {
+  // league.seasons is newest first: the one just before this season in the list came after it.
+  const at = league.seasons.findIndex((s) => s.id === season.id);
+  const next = at > 0 ? league.seasons[at - 1] : null;
+  if (next) {
     return (
       <div className="callout next-season">
-        <span className="grow"><strong>This league went on</strong> in {season.next.name}.</span>
-        <Link className="button sm primary" to={`/leagues/${league.id}/seasons/${season.next.id}`}>Go to {season.next.name}</Link>
+        <span className="grow"><strong>This league went on</strong> in {next.name}.</span>
+        <Link className="button sm primary" to={`/leagues/${league.id}/seasons/${next.id}`}>Go to {next.name}</Link>
       </div>
     );
   }

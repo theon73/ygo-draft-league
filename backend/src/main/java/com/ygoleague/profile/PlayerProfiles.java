@@ -60,10 +60,15 @@ public class PlayerProfiles {
     /** Your record against them overall: Gauntlet games and league matches. Null on your own profile. */
     public record HeadToHead(int gauntletGamesWon, int gauntletGamesLost, Record leagues) {}
 
+    /**
+     * @param leagues     the most recent {@value #SHOWN_LEAGUES} (YGO-144); the rest are on the Leagues page
+     * @param leagueCount how many leagues there are in all (shared ones, on someone else's profile)
+     */
     public record ProfileView(Header header, GauntletStats gauntlet, List<TopCard> topCards, List<LeagueCard> leagues,
-                              HeadToHead headToHead) {}
+                              int leagueCount, HeadToHead headToHead) {}
 
     static final int TOP_CARDS = 3;
+    static final int SHOWN_LEAGUES = 3;
     static final int FORM = 5;
 
     private final JdbcClient jdbc;
@@ -99,8 +104,9 @@ public class PlayerProfiles {
         Header header = new Header(userPublicId, u.name(), u.avatar(), u.since(), realName, you, friend);
 
         List<LeagueCard> leagues = leagues(userId, viewer.userId(), you);
-        HeadToHead h2h = you ? null : headToHead(userId, viewer.userId(), leagues);
-        return new ProfileView(header, gauntlet(userPublicId, userId, viewer), topCards(userId), leagues, h2h);
+        HeadToHead h2h = you ? null : headToHead(userId, viewer.userId(), leagues);   // every shared league counts
+        return new ProfileView(header, gauntlet(userPublicId, userId, viewer), topCards(userId),
+                leagues.subList(0, Math.min(SHOWN_LEAGUES, leagues.size())), leagues.size(), h2h);
     }
 
     private static String realName(String first, String last) {
@@ -148,7 +154,10 @@ public class PlayerProfiles {
 
     // ---- Leagues --------------------------------------------------------------------------------
 
-    /** The leagues they're in that the viewer is in too (all of theirs on their own profile), newest season first. */
+    /**
+     * The leagues they're in that the viewer is in too (all of theirs on their own profile), most recent first: by the
+     * league's newest season, else when the league was made.
+     */
     private List<LeagueCard> leagues(long userId, long viewerId, boolean you) {
         record L(long leagueId, String name, long memberId, String nameThere, Long viewerMemberId) {}
         List<L> shared = jdbc.sql("""
@@ -156,7 +165,7 @@ public class PlayerProfiles {
                         from league_member m join league l on l.id = m.league_id
                         join league_member v on v.league_id = l.id and v.user_id = :viewer
                         where m.user_id = :u
-                        order by l.name""")
+                        order by coalesce((select max(se.created_at) from season se where se.league_id = l.id), l.created_at) desc, l.id desc""")
                 .param("u", userId).param("viewer", viewerId)
                 .query((rs, n) -> new L(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), (Long) rs.getObject(5)))
                 .list();

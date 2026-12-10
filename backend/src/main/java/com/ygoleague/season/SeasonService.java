@@ -68,13 +68,10 @@ public class SeasonService {
     /**
      * The latest recorded seat order.
      *
-     * @param method  RANDOM (a draw) or REVERSE_STANDINGS (YGO-39; every earlier row is RANDOM)
+     * @param method  RANDOM (a draw), or REVERSE_STANDINGS on a few old seasons (YGO-39, since removed)
      * @param basedOn for REVERSE_STANDINGS, the season whose standings were reversed
      */
     public record SeatDraw(String drawnBy, Instant drawnAt, List<String> order, String method, String basedOn) {}
-
-    /** A season this one relates to (YGO-39), e.g. the one it was copied from. */
-    public record SeasonRef(String id, String name, SeasonStatus status) {}
 
     /**
      * @param canManage  the caller commissions this season (show setup controls)
@@ -86,15 +83,11 @@ public class SeasonService {
      * @param playoffsStarted a commissioner has started the playoffs
      * @param setupStep   the setup wizard's step to resume at (YGO-32), or null when it isn't in use
      * @param unreadMessages the caller's unread trade messages and offers in this season (YGO-34)
-     * @param copiedFrom  the season this one was copied from (YGO-39), or null; when it's complete, its
-     *                    reverse standings can set the seats
-     * @param next        the league's next season after this one (YGO-39), or null
      */
     public record SeasonDetail(String id, String name, SeasonStatus status, Instant createdAt, boolean canManage,
                                boolean youPlay, boolean editable, List<Commissioner> commissioners,
                                List<Participant> participants, List<Candidate> candidates, SeatDraw lastDraw,
-                               Integer currentWeek, Integer weekCount, boolean playoffsStarted, Integer setupStep, int unreadMessages,
-                               SeasonRef copiedFrom, SeasonRef next) {}
+                               Integer currentWeek, Integer weekCount, boolean playoffsStarted, Integer setupStep, int unreadMessages) {}
 
     private final LeagueAccess access;
     private final LeagueRepository leagues;
@@ -105,19 +98,14 @@ public class SeasonService {
     private final JdbcClient jdbc;
     private final SeasonAccess seasonAccess;
     private final com.ygoleague.season.rules.SeasonRulesService rules;
-    private final SeasonCopier copier;
     private final com.ygoleague.season.transaction.TradeInbox inbox;
-    private final com.ygoleague.season.schedule.StandingsService standings;
 
     public SeasonService(LeagueAccess access, LeagueRepository leagues, LeagueMemberRepository members,
                          SeasonRepository seasons, SeasonPlayerRepository players, PublicIds publicIds, JdbcClient jdbc,
-                         SeasonAccess seasonAccess, com.ygoleague.season.rules.SeasonRulesService rules, SeasonCopier copier,
-                         com.ygoleague.season.transaction.TradeInbox inbox,
-                         com.ygoleague.season.schedule.StandingsService standings) {
+                         SeasonAccess seasonAccess, com.ygoleague.season.rules.SeasonRulesService rules,
+                         com.ygoleague.season.transaction.TradeInbox inbox) {
         this.inbox = inbox;
-        this.standings = standings;
         this.rules = rules;
-        this.copier = copier;
         this.access = access;
         this.leagues = leagues;
         this.members = members;
@@ -145,26 +133,16 @@ public class SeasonService {
     // ---- League owner -------------------------------------------------------------------------
 
     /**
-     * A new season (owner only). Optionally started from an earlier season of the league (see
-     * {@link SeasonCopier}) and set up with the guided wizard ({@code guided}: it starts at step 1).
-     * Every option is optional, so the old {"name"} request still works.
+     * A new season (owner only), optionally set up with the guided wizard ({@code guided}: it starts
+     * at step 1). The UI makes one per league, named after it (YGO-140). Copying an earlier season
+     * (YGO-39) is gone (YGO-144); old clients' extra copy fields are ignored.
      */
-    public record CreateRequest(String name, String copyFrom, Boolean copyPlayers, Boolean copyRules, Boolean copyDraft,
-                                Boolean copyPool, Boolean guided) {}
+    public record CreateRequest(String name, Boolean guided) {}
 
     @Transactional
     public SeasonSummary create(String publicLeagueId, CreateRequest req, CurrentUser caller) {
         SeasonSummary created = create(publicLeagueId, req.name(), caller);
         Season season = seasons.findById(publicIds.decode(PublicIdType.SEASON, created.id()).orElseThrow()).orElseThrow();
-        if (req.copyFrom() != null && !req.copyFrom().isBlank()) {
-            Season from = publicIds.decode(PublicIdType.SEASON, req.copyFrom())
-                    .flatMap(seasons::findById)
-                    .filter(s -> s.getLeague().getId().equals(season.getLeague().getId()))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such season to copy from"));
-            copier.copy(from, season, new SeasonCopier.Parts(Boolean.TRUE.equals(req.copyPlayers()), Boolean.TRUE.equals(req.copyRules()),
-                    Boolean.TRUE.equals(req.copyDraft()), Boolean.TRUE.equals(req.copyPool())), caller.userId());
-            season.setCopiedFromSeasonId(from.getId());
-        }
         if (Boolean.TRUE.equals(req.guided())) season.setSetupStep(1);
         return summary(season);
     }
@@ -177,7 +155,7 @@ public class SeasonService {
     public SeasonDetail setSetupStep(String publicLeagueId, String publicSeasonId, Integer step, CurrentUser caller) {
         SeasonAccess.SeasonRef ref = seasonAccess.commissioner(publicLeagueId, publicSeasonId, caller);
         Season season = ref.season();
-        if (season.getStatus() != SeasonStatus.SETUP) throw conflict("This season's setup is over");
+        if (season.getStatus() != SeasonStatus.SETUP) throw conflict("This league's setup is over");
         if (step != null && (step < 1 || step > 6)) throw bad("Setup has steps 1 to 6");
         season.setSetupStep(step);
         return detail(season, ref.me());
@@ -188,7 +166,7 @@ public class SeasonService {
         LeagueMember me = access.require(publicLeagueId, caller, LeagueRole.OWNER);
         League league = leagues.lockById(me.getLeague().getId()).orElseThrow();
         String cleaned = clean(name, MAX_NAME_LENGTH, "Season name");
-        if (cleaned == null) throw bad("Season name is required");
+        if (cleaned == null) throw bad("Name is required");
         if (seasons.existsByLeagueIdAndNameIgnoreCase(league.getId(), cleaned)) {
             throw conflict("This league already has a season called " + cleaned);
         }
@@ -310,39 +288,13 @@ public class SeasonService {
         Season season = requireEditable(m.season());
         List<Long> participants = players.findBySeasonIdOrderBySeat(season.getId()).stream()
                 .map(p -> p.getMember().getId()).toList();
-        if (participants.size() < 2) throw bad("Add at least two participants before drawing seats");
+        if (participants.size() < 2) throw bad("Add at least two players before drawing seats");
         List<Long> order = SeatOrder.shuffled(participants, RANDOM);
         assignSeats(season, order);
         jdbc.sql("insert into season_seat_draw (season_id, drawn_by, seat_order) values (:s, :u, :o)")
                 .param("s", season.getId()).param("u", caller.userId()).param("o", order.toArray(Long[]::new))
                 .update();
         return detail(season, me);
-    }
-
-    /**
-     * Last place picks first (YGO-39): the seats in the reverse of the final placement of the season
-     * this one was copied from, which must be complete (see {@link SeatOrder#reverseOfPlacement} for
-     * newcomers). Recorded like a draw, so everyone sees how the order was set.
-     */
-    @Transactional
-    public SeasonDetail reverseStandingsSeats(String publicLeagueId, String publicSeasonId, CurrentUser caller) {
-        Managing m = lockAsCommissioner(publicLeagueId, publicSeasonId, caller);
-        Season season = requireEditable(m.season());
-        Season from = season.getCopiedFromSeasonId() == null ? null : seasons.findById(season.getCopiedFromSeasonId()).orElse(null);
-        if (from == null || from.getStatus() != SeasonStatus.COMPLETE) {
-            throw bad("This season wasn't copied from a completed season, so there are no final standings to reverse");
-        }
-        List<Long> participants = players.findBySeasonIdOrderBySeat(season.getId()).stream()
-                .map(p -> p.getMember().getId()).toList();
-        if (participants.size() < 2) throw bad("Add at least two participants before setting seats");
-        List<Long> order = SeatOrder.reverseOfPlacement(participants, standings.finalPlacement(from));
-        assignSeats(season, order);
-        jdbc.sql("""
-                        insert into season_seat_draw (season_id, drawn_by, seat_order, method, based_on_season_id)
-                        values (:s, :u, :o, 'REVERSE_STANDINGS', :f)""")
-                .param("s", season.getId()).param("u", caller.userId()).param("o", order.toArray(Long[]::new))
-                .param("f", from.getId()).update();
-        return detail(season, m.me());
     }
 
     /** Commissioners can name any team; players can name their own. Blank clears it. */
@@ -358,7 +310,7 @@ public class SeasonService {
         SeasonPlayer player = players.findBySeasonIdOrderBySeat(season.getId()).stream()
                 .filter(p -> p.getMember().getId().equals(target.getId()))
                 .findFirst()
-                .orElseThrow(() -> bad(target.getDisplayName() + " isn't in this season"));
+                .orElseThrow(() -> bad(target.getDisplayName() + " isn't playing in this league"));
         player.setTeamName(clean(teamName, MAX_TEAM_NAME_LENGTH, "Team name"));
         return detail(season, me);
     }
@@ -394,23 +346,7 @@ public class SeasonService {
                 jdbc.sql("select exists (select 1 from stage where season_id = :s and kind = 'PLAYOFFS' and started_at is not null)")
                         .param("s", season.getId()).query(Boolean.class).single(),
                 season.getStatus() == SeasonStatus.SETUP ? season.getSetupStep() : null,
-                me.getUser() == null ? 0 : inbox.inSeason(me.getUser().getId(), season.getId()),
-                season.getCopiedFromSeasonId() == null ? null : seasons.findById(season.getCopiedFromSeasonId()).map(this::ref).orElse(null),
-                nextAfter(season));
-    }
-
-    private SeasonRef ref(Season s) {
-        return new SeasonRef(publicIds.encode(PublicIdType.SEASON, s.getId()), s.getName(), s.getStatus());
-    }
-
-    /** The league's oldest season created after this one, if any. */
-    private SeasonRef nextAfter(Season season) {
-        Season next = null;
-        for (Season s : seasons.findByLeagueIdOrderByCreatedAtDesc(season.getLeague().getId())) {
-            if (s.getId().equals(season.getId())) break;
-            next = s;
-        }
-        return next == null ? null : ref(next);
+                me.getUser() == null ? 0 : inbox.inSeason(me.getUser().getId(), season.getId()));
     }
 
     private boolean commissions(Season season, LeagueMember member) {
@@ -468,7 +404,7 @@ public class SeasonService {
     }
 
     private static Season requireEditable(Season season) {
-        if (season.getStatus() != SeasonStatus.SETUP) throw conflict("This season has started; participants and seats are fixed");
+        if (season.getStatus() != SeasonStatus.SETUP) throw conflict("The draft has started; players and seats are fixed");
         return season;
     }
 

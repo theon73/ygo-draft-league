@@ -134,7 +134,7 @@ public class NeedsYouService {
                 DraftView d = draft.get(leagueId, seasonId, caller);
                 List<DraftService.Check> missing = d.readiness().stream().filter(c -> !c.ok()).toList();
                 if (missing.isEmpty()) add.add("START_DRAFT", "Start the draft", "Everything is ready.", "draft", d.scheduledStart(), null, true);
-                else add.add("FINISH_SETUP", "Finish setting up " + s.getName(),
+                else add.add("FINISH_SETUP", "Finish setting up " + s.title(),
                         missing.getFirst().detail() + (missing.size() > 1 ? " (and " + (missing.size() - 1) + " more)" : ""),
                         // Into the setup wizard where it was left (YGO-32), else the Overview's checklist.
                         s.getSetupStep() != null ? "setup/" + s.getSetupStep() : "overview", null, null, true);
@@ -171,7 +171,7 @@ public class NeedsYouService {
                 }
                 if (pv.canStart()) add.add("START_PLAYOFFS", "Start the playoffs", "The regular season is final.", "schedule", null, null, true);
                 if (pv.canComplete() && !pv.complete()) {
-                    add.add("COMPLETE_SEASON", "Complete the season", pv.enabled() ? "The final has a result." : "Every match has a final result.",
+                    add.add("COMPLETE_SEASON", "Complete the league", pv.enabled() ? "The final has a result." : "Every match has a final result.",
                             "schedule", null, null, true);
                 }
             }
@@ -213,7 +213,7 @@ public class NeedsYouService {
                     boolean avatar = p.getAvatarPasscode() == null && p.getMember().getAvatarPasscode() == null;
                     if (!name && !avatar) return;
                     String title = name && avatar ? "Name your team and pick its avatar" : name ? "Name your team" : "Pick your team's avatar";
-                    add.add("TEAM_SETUP", title, "The draft is done: give your team its look for " + s.getName() + ".",
+                    add.add("TEAM_SETUP", title, "The draft is done: give your team its look for " + s.title() + ".",
                             "players", null, null, false);
                 });
     }

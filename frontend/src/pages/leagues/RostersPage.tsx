@@ -9,6 +9,7 @@ import { statusLabel } from "../explore/banStatus";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { Loading } from "../../components/Feedback";
+import Select from "../../components/Select";
 
 // The Rosters tab: every player's cards side by side. One player's roster (with card art) is
 // RosterPage, the free agents FreeAgentsPage; all three share RosterNav at the top.
@@ -85,12 +86,11 @@ export function RosterNav({ rosters, current }: { rosters: Rosters | null; curre
         </NavLink>
       </nav>
       {rosters && rosters.players.length > 0 && (
-        <select aria-label="Show a player's roster" value={current ?? ""} onChange={(e) => e.target.value && navigate(`${base}/${e.target.value}`)}>
-          <option value="">A player's roster…</option>
-          {rosters.players.map((p) => (
-            <option key={p.memberId} value={p.memberId}>{p.displayName}{p.teamName ? ` (${p.teamName})` : ""}{p.you ? " · you" : ""}</option>
-          ))}
-        </select>
+        <Select ariaLabel="Show a player's roster" value={current ?? ""} placeholder="A player's roster…"
+                onChange={(v) => navigate(`${base}/${v}`)}
+                options={rosters.players.map((p) => ({
+                  value: p.memberId, label: p.displayName + (p.you ? " (you)" : ""), hint: p.teamName ?? undefined,
+                }))} />
       )}
     </div>
   );

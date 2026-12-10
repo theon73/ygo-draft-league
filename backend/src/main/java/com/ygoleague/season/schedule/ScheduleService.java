@@ -168,7 +168,7 @@ public class ScheduleService {
         if (season.getStatus() == SeasonStatus.SETUP || season.getStatus() == SeasonStatus.DRAFTING) {
             return "The schedule is drawn when the draft completes";
         }
-        if (season.getStatus() == SeasonStatus.COMPLETE) return "The season is over";
+        if (season.getStatus() == SeasonStatus.COMPLETE) return "This league is over";
         String rulesProblem = schedulable(season);
         if (rulesProblem != null) return rulesProblem;
         Optional<Long> stage = stageId(season);

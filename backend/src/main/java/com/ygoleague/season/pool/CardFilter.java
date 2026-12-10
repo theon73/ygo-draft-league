@@ -3,6 +3,7 @@ package com.ygoleague.season.pool;
 import com.ygoleague.season.pool.PoolService.Deck;
 import com.ygoleague.season.pool.PoolService.Kind;
 import com.ygoleague.season.pool.PoolService.PoolQuery;
+import com.ygoleague.season.pool.PoolService.Direction;
 import com.ygoleague.season.pool.PoolService.Sort;
 import com.ygoleague.season.pool.PoolService.Text;
 import java.util.List;
@@ -119,14 +120,21 @@ public final class CardFilter {
         where.range("c.pendulum_scale", "scale", query.scaleMin(), query.scaleMax());
     }
 
-    /** The ORDER BY for a sort (name by default), ending in the card id so pages are stable. */
-    public static String order(Sort sort) {
-        return switch (sort == null ? Sort.NAME : sort) {
-            case NAME -> "lower(c.name), c.id";
-            case RELEASE -> "c.tcg_date desc, lower(c.name), c.id";
-            case ATK -> "c.atk desc nulls last, lower(c.name), c.id";
-            case DEF -> "c.def desc nulls last, lower(c.name), c.id";
-            case LEVEL -> "coalesce(c.level, c.rank, c.link_rating) desc nulls last, lower(c.name), c.id";
+    /**
+     * The ORDER BY for a sort (name by default) and direction (null: names A to Z, the rest newest or highest first),
+     * ending in the name and card id so ties and pages are stable. Cards without the value (a spell's ATK) go last
+     * either way.
+     */
+    public static String order(Sort sort, Direction dir) {
+        Sort s = sort == null ? Sort.NAME : sort;
+        boolean desc = dir == null ? s != Sort.NAME : dir == Direction.DESC;
+        String d = desc ? " desc" : "";
+        return switch (s) {
+            case NAME -> "lower(c.name)" + d + ", c.id";
+            case RELEASE -> "c.tcg_date" + d + " nulls last, lower(c.name), c.id";
+            case ATK -> "c.atk" + d + " nulls last, lower(c.name), c.id";
+            case DEF -> "c.def" + d + " nulls last, lower(c.name), c.id";
+            case LEVEL -> "coalesce(c.level, c.rank, c.link_rating)" + d + " nulls last, lower(c.name), c.id";
         };
     }
 

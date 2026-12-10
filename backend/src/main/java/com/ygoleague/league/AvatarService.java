@@ -86,7 +86,7 @@ public class AvatarService {
         Long[] art = art(body);
         int updated = jdbc.sql("update season_player set avatar_card_id = :c, avatar_passcode = :p where season_id = :s and league_member_id = :m")
                 .param("c", art[0]).param("p", art[1]).param("s", ref.season().getId()).param("m", target.id()).update();
-        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "They aren't playing this season");
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "They aren't playing in this league");
     }
 
     private record Target(long id, boolean placeholder) {}

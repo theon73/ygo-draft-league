@@ -336,13 +336,13 @@ public class PlayoffService {
 
     /** Why the playoffs can't start now (null if they can). */
     private String whyNotStart(Season season, SeasonRulesDocument.PlayoffRules p) {
-        if (season.getStatus() == SeasonStatus.COMPLETE) return "The season is over";
-        if (!p.on()) return "This season has no playoffs (turn them on in the Rules tab)";
+        if (season.getStatus() == SeasonStatus.COMPLETE) return "This league is over";
+        if (!p.on()) return "This league has no playoffs (turn them on in the Rules tab)";
         if (stage(season, "PLAYOFFS").isPresent()) return "The playoffs have started";
         if (season.getStatus() != SeasonStatus.ACTIVE) return "The playoffs start after the regular season";
         int players = jdbc.sql("select count(*) from season_player where season_id = :s").param("s", season.getId()).query(Integer.class).single();
         int needed = p.directQualifiers() + p.playIn();
-        if (players < needed) return "The playoffs need " + needed + " players, and this season has " + players;
+        if (players < needed) return "The playoffs need " + needed + " players, and this league has " + players;
         String unfinished = unfinishedRegular(season);
         return unfinished;
     }
@@ -438,9 +438,9 @@ public class PlayoffService {
     }
 
     private String whyNotComplete(Season season, SeasonRulesDocument.PlayoffRules p) {
-        if (season.getStatus() == SeasonStatus.COMPLETE) return "The season is complete";
-        if (p.on()) return "With playoffs, the final's result completes the season";
-        if (season.getStatus() != SeasonStatus.ACTIVE) return "The season completes after the regular season";
+        if (season.getStatus() == SeasonStatus.COMPLETE) return "This league is over";
+        if (p.on()) return "With playoffs, the final's result completes the league";
+        if (season.getStatus() != SeasonStatus.ACTIVE) return "The league completes after the regular season";
         return unfinishedRegular(season);
     }
 
@@ -450,14 +450,14 @@ public class PlayoffService {
         season.setStatus(SeasonStatus.COMPLETE);
         // Offers still open can never be accepted now (the season-end rule from YGO-24).
         jdbc.sql("""
-                        update trade_offer set status = 'CANCELLED', decided_at = now(), cancel_reason = 'The season ended'
+                        update trade_offer set status = 'CANCELLED', decided_at = now(), cancel_reason = 'The league ended'
                         where season_id = :s and status in ('OPEN', 'PENDING_APPROVAL')""")
                 .param("s", season.getId()).update();
         String name = jdbc.sql("""
                         select m.display_name from season_player sp join league_member m on m.id = sp.league_member_id where sp.id = :p""")
                 .param("p", champion).query(String.class).single();
         announcer.announce(season, NotificationEvent.RESULTS, "results", "🏆 **" + DiscordText.escape(name) + "** " + how + " and is the "
-                + DiscordText.escape(season.getName()) + " champion!");
+                + DiscordText.escape(season.title()) + " champion!");
     }
 
     // ---- Helpers ------------------------------------------------------------------------------

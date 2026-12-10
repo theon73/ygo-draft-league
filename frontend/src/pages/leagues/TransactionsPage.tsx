@@ -7,6 +7,7 @@ import { useApi } from "../../hooks/useApi";
 import CardChip from "./CardChip";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
+import Select from "../../components/Select";
 
 // The Transactions tab: the league's activity feed, newest first: free-agent claims and executed
 // trades. For a trade, the entry is from the proposer's side (the other player got the reverse).
@@ -93,10 +94,10 @@ export default function TransactionsPage() {
       {feed.data.length > 0 && (
         <div className="tx-filters">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search for a card" aria-label="Search for a card" />
-          <select value={player} onChange={(e) => setPlayer(e.target.value)} aria-label="Player">
-            <option value="">All players</option>
-            {season.participants.map((p) => <option key={p.memberId} value={p.memberId}>{p.displayName}</option>)}
-          </select>
+          <Select value={player} onChange={setPlayer} ariaLabel="Player" options={[
+            { value: "", label: "All players" },
+            ...season.participants.map((p) => ({ value: p.memberId, label: p.displayName })),
+          ]} />
           {filtering && (
             <span className="muted small">
               {shown.length} of {feed.data.length}{" "}

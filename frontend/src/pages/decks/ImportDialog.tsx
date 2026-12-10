@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { deckApi, flatten, folderTree, total, type DeckFolder, type ImportPreview, type ImportProblem } from "../../api/decks";
 import { duelApi, type PracticeDeck } from "../../api/duel";
 import { Modal } from "./DeckDialogs";
+import Select from "../../components/Select";
 
 // Importing a deck (YGO-128): paste a list or a .ydk, choose or drop a file, or copy one of your Gauntlet decks. The
 // pasted text is previewed on the server as you type (the same matching as the import), so you see what it will make
@@ -83,10 +84,10 @@ export default function ImportDialog({ folders, folderId, onImported, onClose }:
   const folderSelect = (
     <label className="field">
       <span>Folder</span>
-      <select value={folder ?? ""} onChange={(e) => setFolder(e.target.value || null)}>
-        <option value="">Top level</option>
-        {folderRows.map((f) => <option key={f.id} value={f.id}>{"  ".repeat(f.depth)}{f.name}</option>)}
-      </select>
+      <Select value={folder ?? ""} onChange={(v) => setFolder(v || null)} options={[
+        { value: "", label: "Top level" },
+        ...folderRows.map((f) => ({ value: String(f.id), label: f.name, indent: f.depth + 1 })),
+      ]} />
     </label>
   );
 

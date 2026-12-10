@@ -7,6 +7,7 @@ import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feed
 import { ago, FolderGlyph, FolderPicker, Menu, NameDialog } from "./DeckDialogs";
 import ImportDialog from "./ImportDialog";
 import { useDeckActions } from "./useDeckActions";
+import Select from "../../components/Select";
 
 // The deck library (YGO-128): your decks in folders. Folders nest (a tree on the left; a drop-down on phones). Decks
 // show as tiles with their cover art, or as a list. Select with the tick on a tile or shift-click, then move or delete
@@ -299,15 +300,14 @@ export default function DecksPage() {
         {/* Phones: the tree is a drop-down. */}
         <label className="deck-place-select">
           <span className="sr-only">Folder</span>
-          <select value={placeKey} onChange={(e) => {
-            const v = e.target.value;
+          <Select value={placeKey} ariaLabel="Folder" onChange={(v) => {
             go(v === "all" ? { kind: "all" } : v === "unfiled" ? { kind: "unfiled" } : v === "deleted" ? { kind: "deleted" } : { kind: "folder", id: v });
-          }}>
-            <option value="all">All decks ({lib.decks.length})</option>
-            {flat(tree).map((f) => <option key={f.id} value={f.id}>{"  ".repeat(f.depth + 1)}{f.name} ({counts.get(f.id) ?? 0})</option>)}
-            <option value="unfiled">Unfiled ({unfiled})</option>
-            <option value="deleted">Recently deleted ({lib.deleted.length})</option>
-          </select>
+          }} options={[
+            { value: "all", label: "All decks", hint: `${lib.decks.length}` },
+            ...flat(tree).map((f) => ({ value: String(f.id), label: f.name, hint: `${counts.get(f.id) ?? 0}`, indent: f.depth + 1 })),
+            { value: "unfiled", label: "Unfiled", hint: `${unfiled}` },
+            { value: "deleted", label: "Recently deleted", hint: `${lib.deleted.length}` },
+          ]} />
         </label>
 
         <section className="deck-main" aria-label={title}>
@@ -324,10 +324,8 @@ export default function DecksPage() {
               <div className="deck-toolbar">
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search decks by name or card"
                        aria-label="Search decks by name or card" />
-                <select value={sort} aria-label="Sort" onChange={(e) => { setSort(e.target.value as Sort); store("decks.sort", e.target.value); }}>
-                  <option value="edited">Last edited</option>
-                  <option value="name">Name</option>
-                </select>
+                <Select className="compact" value={sort} ariaLabel="Sort" onChange={(v) => { setSort(v as Sort); store("decks.sort", v); }}
+                        options={[{ value: "edited", label: "Last edited" }, { value: "name", label: "Name" }]} />
                 <div className="layout-toggle" role="group" aria-label="Layout">
                   <button type="button" className={layout === "tiles" ? "on" : ""} aria-pressed={layout === "tiles"} title="Tiles"
                           onClick={() => { setLayout("tiles"); store("decks.layout", "tiles"); }}>▦</button>
@@ -407,7 +405,6 @@ export default function DecksPage() {
                         <td>
                           <Link to={`/decks/${d.id}`} className="deck-row-name"
                                 onClick={(e) => { if (e.shiftKey || selected.size > 0) { e.preventDefault(); toggle(d.id); } }}>
-                            {d.coverPasscode ? <CardImage passcode={d.coverPasscode} size="art" alt="" className="row-art" /> : <span className="row-art" />}
                             {d.name}
                           </Link>
                           {hits.get(d.id) && <span className="muted small"> · has {hits.get(d.id)!.join(", ")}</span>}
@@ -484,7 +481,6 @@ function DeletedList({ decks, folders, onRestore }: {
           const left = Math.max(0, KEEP_DELETED_DAYS - Math.floor((Date.now() - new Date(d.deletedAt!).getTime()) / 86_400_000));
           return (
             <li key={d.id}>
-              {d.coverPasscode ? <CardImage passcode={d.coverPasscode} size="art" alt="" className="row-art" /> : <span className="row-art" />}
               <div>
                 <strong>{d.name}</strong>
                 <span className="muted small"> · deleted {ago(d.deletedAt!)} · {left === 0 ? "goes today" : `${left} day${left === 1 ? "" : "s"} left`}

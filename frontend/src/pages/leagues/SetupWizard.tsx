@@ -168,9 +168,9 @@ function PoolStep({ base, back, next }: { base: string; back: ReactNode; next: (
         <div className="panel pool-result">
           <strong>{p.total.toLocaleString()} cards in the pool</strong>
           <span className="muted">
+            {p.banList && ` · ${p.banList}`}
             {p.generatedCutoff && ` · released by ${p.generatedCutoff}`}
             {p.exceptions > 0 && ` · ${p.exceptions} exception${p.exceptions === 1 ? "" : "s"}`}
-            {p.banList && ` · ${p.banList}`}
           </span>
           <p className="muted small">
             Fine-tune it (add exceptions, ban or limit cards) any time in the <Link to={`${base}/pool`}>pool browser</Link>.
@@ -238,7 +238,7 @@ function ReviewStep({ base, back, go }: { base: string; back: ReactNode; go: (n:
         ))}
         {card(3, "Card pool", <p>
           {pool.data.total > 0 ? `${pool.data.total.toLocaleString()} cards` : "Not built yet"}
-          {r.format.tcgCutoff && ` · up to ${r.format.tcgCutoff}`} · {r.format.banList?.name ?? "no ban list"}
+           · {r.format.banList?.name ?? "no ban list"}{r.format.tcgCutoff && ` · up to ${r.format.tcgCutoff}`}
         </p>)}
         {card(4, "Draft", <p>
           {d.order === "SNAKE" ? "Snake" : "Linear"} · {d.roundCount ? `${d.roundCount} rounds` : "rounds not set"}

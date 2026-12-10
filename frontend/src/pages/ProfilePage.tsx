@@ -116,7 +116,7 @@ export default function ProfilePage() {
           </section>
         )}
 
-        {/* Leagues you share: their place, record and form in their latest season there, and your head to head. */}
+        {/* Leagues you share (the 3 most recent): their place, record and form in their latest season there, and your head to head. */}
         <section className="panel widget widget-leagues">
           <h2>{h.you ? "Your leagues" : "Leagues you share"}</h2>
           {p.leagues.length === 0 ? <p className="muted small">{h.you ? "You're not in a league yet." : "None: you're not in a league together."}</p> : (
@@ -146,6 +146,10 @@ export default function ProfilePage() {
                 </li>
               ))}
             </ul>
+          )}
+          {/* Only the most recent few show (YGO-144); the Leagues page has every one of yours. */}
+          {(p.leagueCount ?? 0) > p.leagues.length && (
+            <p className="small"><Link to="/leagues">See all {p.leagueCount} {h.you ? "of your leagues" : "leagues you share"} on the Leagues page</Link></p>
           )}
         </section>
 

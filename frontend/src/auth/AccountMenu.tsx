@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { apiGet, apiPost, apiPut, type DevUser } from "../api/client";
 import AvatarPicker from "../components/AvatarPicker";
 import PlayerAvatar from "../components/PlayerAvatar";
 import { useSession } from "./session";
+import HeaderMenu, { type HeaderMenuItem } from "../components/HeaderMenu";
 
-// Header widget: who's signed in, sign in / sign out, and (dev profile only) "log in as…".
+// Header widget: signed in, your avatar opens the account menu; signed out, sign in. Under the dev profile, both offer
+// "log in as…".
 export default function AccountMenu() {
   const { session, refresh } = useSession();
   const [devUsers, setDevUsers] = useState<DevUser[]>([]);
@@ -29,17 +30,35 @@ export default function AccountMenu() {
   };
 
   const user = session.user;
+  const devItems: HeaderMenuItem[] = session.devLogin && devUsers.length > 0 ? [
+    { kind: "divider" },
+    { kind: "heading", label: "Dev: log in as" },
+    ...devUsers.filter((u) => u.subject !== user?.identity?.replace(/^dev:/, ""))
+      .map((u): HeaderMenuItem => ({ kind: "button", label: u.displayName, hint: u.admin ? "admin" : undefined, disabled: busy,
+        onClick: () => void run(() => apiPost("/dev/login", { subject: u.subject })) })),
+  ] : [];
   return (
     <div className="account">
       {user ? (
         <>
-          {/* The profile avatar (card art, YGO-30) if chosen, else the sign-in photo, else initials.
-              Clicking it opens the picker. */}
-          <button className="avatar avatar-button" onClick={() => setPicking(true)} title="Change your avatar" aria-label="Change your avatar">
-            {!user.avatar && user.avatarUrl
-              ? <img className="player-avatar sm" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
-              : <PlayerAvatar name={user.displayName} passcode={user.avatar} size="sm" />}
-          </button>
+          {/* Your avatar opens the account menu (YGO-144): profile, friends, settings, avatar, sign out. The profile
+              avatar (card art, YGO-30) if chosen, else the sign-in photo, else initials. */}
+          <HeaderMenu className="account-menu" align="right" label="Your account"
+                      trigger={<>
+                        {!user.avatar && user.avatarUrl
+                          ? <img className="player-avatar sm" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                          : <PlayerAvatar name={user.displayName} passcode={user.avatar} size="sm" />}
+                        <span className="menu-caret" aria-hidden="true" />
+                      </>}
+                      items={[
+                        { kind: "heading", label: <>{user.displayName}{user.admin && <span className="badge neutral">admin</span>}</> },
+                        { kind: "link", to: user.userId ? `/players/${user.userId}` : "/account", label: "Your Profile" },
+                        { kind: "link", to: "/friends", label: "Friends" },
+                        { kind: "button", label: "Change avatar", onClick: () => setPicking(true) },
+                        ...devItems,
+                        { kind: "divider" },
+                        { kind: "button", label: "Sign out", disabled: busy, onClick: () => void run(() => apiPost("/auth/logout")) },
+                      ]} />
           {picking && (
             <AvatarPicker name={user.displayName} current={user.avatar} onClose={() => setPicking(false)}
                           scopes={[{ scope: "profile", label: "Everywhere (your profile)" }]}
@@ -49,37 +68,21 @@ export default function AccountMenu() {
                             await refresh();
                           }} />
           )}
-          <Link className="account-name" to={user.userId ? `/players/${user.userId}` : "/account"} title="Your profile">
-            {user.displayName}
-            {user.admin && <span className="badge neutral">admin</span>}
-          </Link>
-          <button className="ghost sm" disabled={busy} onClick={() => run(() => apiPost("/auth/logout"))}>Sign out</button>
         </>
-      ) : session.providers.includes("google") ? (
-        // A full-page navigation, not fetch: the OAuth flow redirects through Google and back.
-        <a className="button primary sm" href="/api/oauth2/authorization/google">Sign in with Google</a>
       ) : (
-        !session.devLogin && <span className="muted">Sign-in isn't configured</span>
-      )}
-
-      {session.devLogin && devUsers.length > 0 && (
-        <select
-          aria-label="Log in as (dev)"
-          disabled={busy}
-          value=""
-          onChange={(e) => {
-            const subject = e.target.value;
-            if (subject) void run(() => apiPost("/dev/login", { subject }));
-          }}
-        >
-          <option value="">Dev: log in as…</option>
-          {devUsers.map((u) => (
-            <option key={u.subject} value={u.subject}>
-              {u.displayName}
-              {u.admin ? " (admin)" : ""}
-            </option>
-          ))}
-        </select>
+        <>
+          {session.providers.includes("google") ? (
+            // A full-page navigation, not fetch: the OAuth flow redirects through Google and back.
+            <a className="button primary sm" href="/api/oauth2/authorization/google">Sign in with Google</a>
+          ) : (
+            !session.devLogin && <span className="muted">Sign-in isn't configured</span>
+          )}
+          {/* Signed out under the dev profile: the same "log in as" list, from a plain menu. */}
+          {devItems.length > 0 && (
+            <HeaderMenu align="right" label="Dev: log in as" trigger={<>Dev: log in as <span className="menu-caret" aria-hidden="true" /></>}
+                        className="dev-login" items={devItems.slice(2)} />
+          )}
+        </>
       )}
     </div>
   );

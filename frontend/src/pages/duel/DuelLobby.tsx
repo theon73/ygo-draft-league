@@ -4,6 +4,7 @@ import { ApiError, type ExploreSummary } from "../../api/client";
 import { type BanViolation, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings, duelApi } from "../../api/duel";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
+import Select from "../../components/Select";
 
 const DEFAULT_LP = 8000;
 // The backend's limits (Practice.MAX_LP and friends).
@@ -201,18 +202,16 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
       <div className="form-grid lobby-rules">
         <label>
           Ban list
-          <select value={banList ?? ""} onChange={(e) => setBanList(e.target.value === "" ? null : Number(e.target.value))}>
-            <option value="">No ban list</option>
-            {banLists.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <Select value={banList == null ? "" : String(banList)} onChange={(v) => setBanList(v === "" ? null : Number(v))} options={[
+            { value: "", label: "No ban list" },
+            ...banLists.map((b) => ({ value: String(b.id), label: b.name })),
+          ]} />
         </label>
         <label>
           Who goes first
-          <select value={first} onChange={(e) => setFirst(e.target.value as typeof first)}>
-            <option value="COIN">Coin toss</option>
-            <option value="ME">You</option>
-            <option value="BOT">The bot</option>
-          </select>
+          <Select value={first} onChange={(v) => setFirst(v as typeof first)} options={[
+            { value: "COIN", label: "Coin toss" }, { value: "ME", label: "You" }, { value: "BOT", label: "The bot" },
+          ]} />
         </label>
         <NumberField label="Your Life Points" value={lp} onChange={setLp} invalid={invalid.lp} min={1} max={MAX_LP} step={100} />
         <NumberField label="The bot's Life Points" value={botLp} onChange={setBotLp} invalid={invalid.botLp} min={1} max={MAX_LP} step={100} />

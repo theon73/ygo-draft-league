@@ -16,6 +16,7 @@ import { TIER_SHORT, TierLegend, TierMixBar, tierClass } from "./tiers";
 import { useRatingQueue } from "./useRatingQueue";
 import { DEFAULT_ODDS, offerOdds, pct } from "./offerOdds";
 import { PassDecisionPanel } from "./ClaudePassPanel";
+import Select from "../../components/Select";
 
 // The Gauntlet rating pages (site admins): go through a ratings file one card (YGO-46) or one bundle
 // (YGO-47) at a time and press 1-6 to set its value tier. Ratings save as you go; Export writes them
@@ -40,7 +41,7 @@ export function RatingSetsPage() {
   return (
     <section>
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link></p>
-      <h1>Card ratings</h1>
+      <h1>Card Ratings</h1>
       <div className="ratings-home">
       <RatingsGuide set={set} />
       <div className="ratings-home-links">
@@ -164,7 +165,7 @@ function RatingsGuide({ set }: { set: string }) {
 }
 
 function NotAdmin() {
-  return <section><h1>Card ratings</h1><p>Only site admins can rate cards.</p></section>;
+  return <section><h1>Card Ratings</h1><p>Only site admins can rate cards.</p></section>;
 }
 
 /** The page frame both rating pages share: header with export, the key help, progress tiles, filters, the item and recent list. */
@@ -376,7 +377,7 @@ export default function RatingsPage() {
 
   if (!session) return <Loading />;
   if (!user?.admin) return <NotAdmin />;
-  if (view.status === 404) return <section><h1>Card ratings</h1><p>There's no rating set called {set}.</p></section>;
+  if (view.status === 404) return <section><h1>Card Ratings</h1><p>There's no rating set called {set}.</p></section>;
   if (view.error) return <p className="bad">Couldn't load the ratings ({view.error})</p>;
   if (!r.byKey) return <Loading />;
   const current = r.current;
@@ -413,11 +414,9 @@ export default function RatingsPage() {
                      <label><input type="checkbox" checked={onlyUndraftable} onChange={(e) => setOnlyUndraftable(e.target.checked)} /> Only undraftable</label>
                      <label><input type="checkbox" checked={onlyLocked} onChange={(e) => setOnlyLocked(e.target.checked)} /> Only locked</label>
                      <label>Core pool{" "}
-                       <select value={core} onChange={(e) => setCore(e.target.value as "any" | "in" | "out")}>
-                         <option value="any">any</option>
-                         <option value="in">in it</option>
-                         <option value="out">not in it</option>
-                       </select>
+                       <Select className="compact sm" value={core} onChange={(v) => setCore(v as "any" | "in" | "out")} options={[
+                         { value: "any", label: "any" }, { value: "in", label: "in it" }, { value: "out", label: "not in it" },
+                       ]} />
                      </label>
                      <input type="search" placeholder="Card name" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search by card name" />
                    </div>

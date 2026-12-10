@@ -6,6 +6,8 @@ import { kind, sectionTotal, type DeckList } from "./deckState";
 import {
   cardsByCopies, chanceOfAtLeastOne, kindCounts, levelCurve, monsterKind, percent, tally, type Count,
 } from "./stats";
+import Select from "../../../components/Select";
+import { numberOptions } from "../../../components/selectOptions";
 
 // The Stats panel under the deck (YGO-134): what's in the deck (kinds, Level curve, Types and Attributes),
 // the odds of opening with a card, and your combos' odds (YGO-135, CombosTab). Everything reads the list on screen (the variant's, on a variant's tab), so it
@@ -110,9 +112,7 @@ function Odds({ main, onShow }: { main: DeckEntry[]; onShow: (card: DeckCard, pa
     <div className="odds">
       <p className="small odds-head">
         <label>Chance of at least one in the first{" "}
-          <select value={seen} onChange={(e) => setSeen(Number(e.target.value))}>
-            {SEEN.map((n) => <option key={n} value={n}>{seenLabel(n)}</option>)}
-          </select>
+          <Select className="compact sm" value={String(seen)} onChange={(v) => setSeen(Number(v))} options={numberOptions(SEEN, seenLabel)} />
         </label>{" "}
         <span className="muted">cards of {deck}</span>
       </p>

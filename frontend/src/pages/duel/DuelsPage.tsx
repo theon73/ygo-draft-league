@@ -35,7 +35,7 @@ export default function DuelsPage() {
   if (session && !session.user) {
     return (
       <div className="page">
-        <h1>Duels</h1>
+        <h1>Bot Duel</h1>
         <p>Sign in to duel.</p>
       </div>
     );
@@ -51,7 +51,7 @@ export default function DuelsPage() {
 
   return (
     <div className="page duels-page">
-      <h1>Duels</h1>
+      <h1>Bot Duel</h1>
       <DuelLobby initialDeck={params.get("deck")} />
 
       <section>

@@ -8,6 +8,8 @@ import InfoTip from "../../components/InfoTip";
 import { useApi } from "../../hooks/useApi";
 import { DEFAULT_LIST_DATE, newGauntletName, PURE_RANDOM_PRESET, STANDARD_PRESET } from "./presets";
 import { rulesSentence } from "./settingsSummary";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 /** About 55% monsters, 25% spells, the rest traps (the backend's GauntletSettings.Proportions.defaultFor). */
 function defaultProportions(size: number) {
@@ -65,6 +67,7 @@ const STANDARD_STARTER_ODDS: StarterOdds = { tier1: 5, tier2: 25, tier3: 40, tie
 // A Yu-Gi-Oh! deck is 40 to 60 cards (Theo, 2026-12-03); the backend still takes 20 for tests and older Gauntlets.
 const MIN_DECK = 40;
 const MAX_DECK = 60;
+const TIER_CHOICES = [{ value: "", label: "Any" }, ...numberOptions([1, 2, 3, 4, 5, 6])];
 
 
 // Starting a Gauntlet (YGO-43): a name, a card pool (a cutoff date; the official lists' dates are
@@ -368,10 +371,10 @@ export default function NewGauntletPage() {
           </InfoTip></legend>
           <div className="format-controls">
             <label><span className="label-text">Cards released up to</span>
-              <select value={format} onChange={(e) => chooseFormat(e.target.value)}>
-                {lists.map((b) => <option key={b.id} value={b.id}>{b.name.replace(/^TCG /, "")}</option>)}
-                <option value="">Another date…</option>
-              </select>
+              <Select value={format} onChange={chooseFormat} options={[
+                ...lists.map((b) => ({ value: String(b.id), label: b.name.replace(/^TCG /, "") })),
+                { value: "", label: "Another date…" },
+              ]} />
             </label>
             {format === "" && (
               <label><span className="label-text">Date</span>
@@ -434,11 +437,9 @@ export default function NewGauntletPage() {
                   <div className="inline-number nested">
                     <span className="label-text">Starting tier</span>
                     <span className="range-row">
-                      <select className="wide" value={customStarters ? "custom" : "standard"}
-                              onChange={(e) => setCustomStarters(e.target.value === "custom")} aria-label="Starting tier odds">
-                        <option value="standard">Standard odds</option>
-                        <option value="custom">Custom odds</option>
-                      </select>
+                      <Select className="wide" value={customStarters ? "custom" : "standard"}
+                              onChange={(v) => setCustomStarters(v === "custom")} ariaLabel="Starting tier odds"
+                              options={[{ value: "standard", label: "Standard odds" }, { value: "custom", label: "Custom odds" }]} />
                       {!customStarters && <span className="muted small">usually tier 3, sometimes 2 or 4, rarely 1 or 5–6</span>}
                     </span>
                   </div>
@@ -458,15 +459,11 @@ export default function NewGauntletPage() {
                 <div className="inline-number nested">
                   <span className="label-text">Package tiers</span>
                   <span className="range-row">
-                    <select value={tierMin ?? ""} onChange={(e) => setTierMin(e.target.value === "" ? null : Number(e.target.value))} aria-label="Lowest package tier">
-                      <option value="">Any</option>
-                      {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    <Select className="compact" value={tierMin == null ? "" : String(tierMin)} ariaLabel="Lowest package tier"
+                            onChange={(v) => setTierMin(v === "" ? null : Number(v))} options={TIER_CHOICES} />
                     <span className="muted small">to</span>
-                    <select value={tierMax ?? ""} onChange={(e) => setTierMax(e.target.value === "" ? null : Number(e.target.value))} aria-label="Highest package tier">
-                      <option value="">Any</option>
-                      {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    <Select className="compact" value={tierMax == null ? "" : String(tierMax)} ariaLabel="Highest package tier"
+                            onChange={(v) => setTierMax(v === "" ? null : Number(v))} options={TIER_CHOICES} />
                   </span>
                 </div>
                 {!rangeOk && <p className="bad small">The lowest tier can't be above the highest.</p>}
@@ -484,9 +481,8 @@ export default function NewGauntletPage() {
                 different Crystal Beasts); unticked, none of that, and held-back cards never come up.
               </InfoTip></legend>
               <label className="inline-number"><span className="label-text">Offers</span>
-                <select value={tierPreset} onChange={(e) => setTierPreset(e.target.value)}>
-                  {Object.entries(TIER_PRESETS).map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
-                </select>
+                <Select value={tierPreset} onChange={setTierPreset}
+                        options={Object.entries(TIER_PRESETS).map(([k, p]) => ({ value: k, label: p.label }))} />
               </label>
               {tierPreset === "pool" && <p className="muted small">Each offer is three random cards from the whole pool, whatever their tier.</p>}
               {tiered && odds && (

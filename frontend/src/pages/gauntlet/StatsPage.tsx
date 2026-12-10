@@ -10,6 +10,7 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
 import { TIER_LABEL, tierClass } from "./tiers";
 import PlayerLink from "../../components/PlayerLink";
+import Select from "../../components/Select";
 
 // Gauntlet stats (YGO-77): how often each card and bundle is offered and taken, how decks holding it do, and how players
 // do, across every Gauntlet or those made from one preset. Each rate also shows over its latest uses, so a card that was
@@ -162,7 +163,7 @@ export default function StatsPage() {
   }), [s, q, sort]);
 
   if (!session) return <Loading />;
-  if (!user) return <section><h1>Gauntlet stats</h1><p>Sign in to see the stats.</p></section>;
+  if (!user) return <section><h1>Gauntlet Stats</h1><p>Sign in to see the stats.</p></section>;
 
   return (
     <section className="gauntlet-stats">
@@ -171,11 +172,9 @@ export default function StatsPage() {
         <h1>Stats</h1>
         {tab !== "ladder" && <label className="stats-preset">
           <span className="muted small">Gauntlets</span>
-          <select value={preset} onChange={(e) => set("preset", e.target.value === "all" ? null : e.target.value)}>
-            {(s?.presets ?? [{ id: preset, name: preset === "all" ? "All Gauntlets" : preset, gauntlets: 0 }]).map((p) => (
-              <option key={p.id} value={p.id}>{p.name}{s ? ` (${p.gauntlets})` : ""}</option>
-            ))}
-          </select>
+          <Select value={preset} onChange={(v) => set("preset", v === "all" ? null : v)}
+                  options={(s?.presets ?? [{ id: preset, name: preset === "all" ? "All Gauntlets" : preset, gauntlets: 0 }])
+                    .map((p) => ({ value: p.id, label: p.name, hint: s ? `${p.gauntlets}` : undefined }))} />
         </label>}
       </div>
       {s && tab !== "ladder" && (
@@ -210,17 +209,17 @@ export default function StatsPage() {
               <input type="search" placeholder={tab === "players" ? "Find a player" : tab === "cards" ? "Find a card" : "Find a bundle"}
                      value={search} onChange={(e) => { setSearch(e.target.value); setShown(PAGE); }} aria-label="Search" />
               {tab === "cards" && (
-                <select value={kind} onChange={(e) => setKind(e.target.value as CardKind | "")} aria-label="Kind">
-                  <option value="">All kinds</option>
-                  {(["MONSTER", "SPELL", "TRAP"] as CardKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}s</option>)}
-                </select>
+                <Select value={kind} onChange={(v) => setKind(v as CardKind | "")} ariaLabel="Kind" options={[
+                  { value: "", label: "All kinds" },
+                  ...(["MONSTER", "SPELL", "TRAP"] as CardKind[]).map((k) => ({ value: k, label: `${KIND_LABEL[k]}s` })),
+                ]} />
               )}
               {tab === "bundles" && (
-                <select value={bundleKind} onChange={(e) => setBundleKind(e.target.value as "" | "starter" | "mid")} aria-label="Kind of bundle">
-                  <option value="">Starters and mid-draft</option>
-                  <option value="starter">Starters</option>
-                  <option value="mid">Mid-draft</option>
-                </select>
+                <Select value={bundleKind} onChange={(v) => setBundleKind(v as "" | "starter" | "mid")} ariaLabel="Kind of bundle" options={[
+                  { value: "", label: "Starters and mid-draft" },
+                  { value: "starter", label: "Starters" },
+                  { value: "mid", label: "Mid-draft" },
+                ]} />
               )}
               {tab !== "players" && (
                 <label className="check small"><input type="checkbox" checked={enough} onChange={(e) => setEnough(e.target.checked)} />

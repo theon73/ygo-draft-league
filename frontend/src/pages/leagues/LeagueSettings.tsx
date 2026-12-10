@@ -6,9 +6,10 @@ import { apiDelete, apiPatch, apiPost, apiPut, type MyPings, type NotificationEv
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import { EmptyState, useConfirm, useToast } from "../../components/Feedback";
+import Select from "../../components/Select";
+import { zoneOptions } from "../../components/selectOptions";
 
 // Every IANA zone the browser knows, e.g. "America/Chicago".
-const ZONES: string[] = Intl.supportedValuesOf("timeZone");
 const WEEKDAYS: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const dayLabel = (d: Weekday) => d.charAt(0) + d.slice(1).toLowerCase();
 
@@ -57,11 +58,8 @@ export default function LeagueSettings() {
       <section className="panel">
       <h4>League schedule</h4>
       <h5>Time zone <InfoTip>Weeks, deadlines and draft times are in this zone.</InfoTip></h5>
-      <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="League time zone">
-        {(ZONES.includes(league.timeZone) ? ZONES : [league.timeZone, ...ZONES]).map((z) => (
-          <option key={z} value={z}>{z.replaceAll("_", " ")}</option>
-        ))}
-      </select>
+      <Select value={zone} onChange={setZone} ariaLabel="League time zone"
+              options={zoneOptions(league.timeZone)} />
       <p className="muted small">It's currently {now} there.</p>
 
       <h5>Week starts <InfoTip>
@@ -69,9 +67,8 @@ export default function LeagueSettings() {
         the same moment a week later. A league locks in the week start when it begins, so changing it later won't reshuffle
         a running one.
       </InfoTip></h5>
-      <select value={day} onChange={(e) => setDay(e.target.value as Weekday)} aria-label="Week starts on">
-        {WEEKDAYS.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}
-      </select>{" "}
+      <Select value={day} onChange={(v) => setDay(v as Weekday)} ariaLabel="Week starts on"
+              options={WEEKDAYS.map((d) => ({ value: d, label: dayLabel(d) }))} />{" "}
       at{" "}
       <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Week starts at" required />
       <p className="muted small">

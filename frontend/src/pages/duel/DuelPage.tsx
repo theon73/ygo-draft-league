@@ -1,6 +1,6 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { useToast } from "../../components/Feedback";
+import { useConfirm, useToast } from "../../components/Feedback";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt,
@@ -19,6 +19,8 @@ import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { useDuelSocket } from "./useDuelSocket";
 import HandTestPanel from "./HandTestPanel";
 import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
@@ -63,6 +65,7 @@ function useHandTest(duelId: string, replay: boolean) {
 }
 
 function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
+  const confirm = useConfirm();
   const hand = useHandTest(duelId, replay);
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
@@ -309,7 +312,9 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
         )}
         {!finished && !replay && !hand.handTest && (
           <button type="button" className="link duel-concede"
-            onClick={() => window.confirm("Concede this duel? It counts as a loss.") && concede()}>
+            onClick={async () => {
+              if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
+            }}>
             Concede
           </button>
         )}
@@ -389,9 +394,8 @@ function ReplayBar({ controls: c }: { controls: ReplayControls }) {
       <button type="button" className="sm ghost" onClick={c.next} disabled={atEnd || c.loading} aria-label="Step forward" title="Step forward (→)">▶</button>
       <label className="duel-replay-turn">
         Turn{" "}
-        <select value={c.turn} onChange={(e) => c.goToTurn(Number(e.target.value))} aria-label="Go to turn">
-          {Array.from({ length: c.turns }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
-        </select>{" "}
+        <Select className="compact sm" value={String(c.turn)} onChange={(v) => c.goToTurn(Number(v))} ariaLabel="Go to turn"
+                options={numberOptions(Array.from({ length: c.turns }, (_, i) => i + 1))} />{" "}
         of {c.turns}
       </label>
       <span className="muted small">step {c.steps ? c.step + 1 : 0}/{c.steps}</span>

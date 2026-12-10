@@ -205,28 +205,25 @@ class PlayoffApiTest {
                 .andExpect(jsonPath("$.champion.name").value("Kaiba"))
                 .andExpect(jsonPath("$.complete").value(true));
         Assertions.assertEquals("COMPLETE", jdbc.queryForObject("select status from season", String.class));
-        Assertions.assertTrue(posts().getLast().contains("**Kaiba** won the final and is the S1 champion"), posts().getLast());
+        Assertions.assertTrue(posts().getLast().contains("**Kaiba** won the final and is the Battle City · S1 champion"), posts().getLast());
 
-        // Next season (YGO-39): copied with its players, its seats can be the reverse of the final placement:
-        // the champion picks last, the final's loser just before, everyone else in reverse standings order.
-        List<String> standings = JsonPath.read(mvc.perform(get(s("/standings")).with(as(yugi))).andReturn().getResponse().getContentAsString(),
-                "$.rows[*].name");
-        List<String> placement = new java.util.ArrayList<>(List.of("Kaiba", "P2"));
-        standings.stream().filter(n -> !placement.contains(n)).forEach(placement::add);
-        java.util.Collections.reverse(placement);
+        // A season copied from this one under YGO-39 (copying and reverse standings are gone, YGO-144) still reads:
+        // an old client's copy fields are ignored, and its stored link and reverse-standings draw still show.
         String s2 = JsonPath.read(send(post(l("/seasons")), yugi, "{\"name\":\"S2\",\"copyFrom\":\"" + season + "\",\"copyPlayers\":true}")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(get(l("/seasons/" + season)).with(as(joey))).andExpect(jsonPath("$.next.name").value("S2"));
+        jdbc.update("update season set copied_from_season_id = (select id from season where name = 'S1') where name = 'S2'");
+        jdbc.update("""
+                insert into season_seat_draw (season_id, drawn_by, seat_order, method, based_on_season_id)
+                select s2.id, (select id from app_user order by id limit 1),
+                       (select array_agg(league_member_id) from season_player where season_id = s1.id), 'REVERSE_STANDINGS', s1.id
+                from season s1 join season s2 on s2.name = 'S2' where s1.name = 'S1'""");
         mvc.perform(get(l("/seasons/" + s2)).with(as(joey)))
-                .andExpect(jsonPath("$.copiedFrom.name").value("S1")).andExpect(jsonPath("$.copiedFrom.status").value("COMPLETE"));
-        send(post(l("/seasons/" + s2 + "/seats/reverse-standings")), joey, null).andExpect(status().isForbidden());
-        String detail = send(post(l("/seasons/" + s2 + "/seats/reverse-standings")), yugi, null)
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participants").isEmpty())
                 .andExpect(jsonPath("$.lastDraw.method").value("REVERSE_STANDINGS"))
-                .andExpect(jsonPath("$.lastDraw.basedOn").value("S1"))
-                .andReturn().getResponse().getContentAsString();
-        Assertions.assertEquals(placement, JsonPath.read(detail, "$.participants[*].displayName"));
-        Assertions.assertEquals(placement, JsonPath.read(detail, "$.lastDraw.order"));
+                .andExpect(jsonPath("$.lastDraw.basedOn").value("S1"));
+        mvc.perform(post(l("/seasons/" + s2 + "/seats/reverse-standings")).with(as(yugi)).with(csrf()))
+                .andExpect(status().is4xxClientError());
     }
 
     @Test
