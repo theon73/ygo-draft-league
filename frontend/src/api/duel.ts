@@ -158,14 +158,23 @@ export interface MatchView {
   winner: number | null;
   forfeitedBy: number | null;
   createdAt: string;
+  gauntlet: { id: string; name: string } | null;   // a Gauntlet duel (YGO-149): its games count in the Gauntlet's results
+  challenge: boolean;            // OPEN and reserved for the guest, who accepts or declines
+  declined: boolean;             // the guest turned the challenge down
+  rematch: string | null;        // a finished match's "Play again" match, once either player asked for it
 }
 
 export const matchApi = {
   mine: () => apiGet<MatchView[]>("/duels/matches"),
   get: (code: string) => apiGet<MatchView>(`/duels/matches/${encodeURIComponent(code)}`),
   create: (deck: string, settings: MatchSettings) => apiPost<MatchView>("/duels/matches", { deck, settings }),
+  /** A Gauntlet duel (YGO-149): {@code opponent} is their Gauntlet player id. */
+  challenge: (gauntlet: string, opponent: string, settings: MatchSettings) =>
+    apiPost<MatchView>("/duels/matches/challenge", { gauntlet, opponent, settings }),
+  rematch: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/rematch`),
+  decline: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/decline`),
   people: () => apiGet<MatchPerson[]>("/duels/matches/people"),
-  join: (code: string, deck: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/join`, { deck }),
+  join: (code: string, deck?: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/join`, { deck }),
   play: (code: string, hand: Hand) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/play`, { hand }),
   call: (code: string, heads: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/call`, { heads }),
   choose: (code: string, goFirst: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/choose`, { goFirst }),

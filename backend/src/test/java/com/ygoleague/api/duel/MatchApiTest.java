@@ -44,7 +44,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * Duels against a person (YGO-148): a lobby anyone with the link can join, who goes first, games counted from the duel
  * service's results. The duel service is mocked: each started duel is ACTIVE until the test finishes it.
  */
-@SpringBootTest(properties = {"app.catalog.sync.scheduled=false", "app.banlists.import-on-startup=false", "app.draft.timer.enabled=false"})
+@SpringBootTest(properties = {"app.catalog.sync.scheduled=false", "app.banlists.import-on-startup=false", "app.draft.timer.enabled=false",
+        "app.duels.match-sweep.enabled=false"})
 @AutoConfigureMockMvc
 @Import(PostgresTestConfig.class)
 class MatchApiTest {

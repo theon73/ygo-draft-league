@@ -20,6 +20,7 @@ import { copyText } from "../leagues/InviteList";
 import { RatingTag, ResultsSection, useGauntletResults, WaitingForYou } from "./Results";
 import { ruleParts } from "./settingsSummary";
 import DeckBreakdown from "./DeckBreakdown";
+import { Menu } from "../decks/DeckDialogs";
 import { deckApi } from "../../api/decks";
 import { TIER_LABEL, TierLegend, tierClass } from "./tiers";
 import PlayerLink from "../../components/PlayerLink";
@@ -37,7 +38,7 @@ export function kindOf(c: CatalogCard): CardKind {
 export const gauntletInviteLink = (code: string) => `${window.location.origin}/gauntlet-invite/${code}`;
 
 // One Gauntlet (YGO-43). The main column is your draft: the offer on the table (three cards with
-// their text; take one, or press 1-3), or your finished deck with its .ydk download. The side
+// their text; take one, or press 1-3), or your finished deck (its .ydk download in the deck's more-actions menu since YGO-149). The side
 // column has the players (progress always, cards when picks are visible) and the deck you're
 // looking at: yours by default, or another player's.
 /** Inside a top offer: per-card weights (YGO-56), or the old Elite / Premium / Broken split a pre-YGO-56 Gauntlet keeps. */
@@ -550,16 +551,27 @@ function Done({ gauntlet: g, onRenamed }: { gauntlet: GauntletView; onRenamed: (
               {me.finishedAt && <span className="muted small drafted-at">Drafted {draftedAt(me.finishedAt)}</span>}
             </p>
           )}
+          {/* YGO-149: duels are played here now, so the .ydk download (for other sims) is a quiet "more" menu item. */}
           <div className="download-line">
             {finished && <DuelBotButton playerId={me.playerId} />}
-            <a className={`button ${finished ? "" : "primary"}`} href={`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`} download>Download .ydk</a>
-            <InfoTip>Saved as the deck's name. On Dueling Nexus: Deck Builder → Import, then choose the file.</InfoTip>
             {finished && <CopyToDecksButton playerId={me.playerId} />}
+            <Menu label="More deck actions" items={[
+              { label: "Download .ydk", hint: "For Dueling Nexus, YGOPro or EDOPro; saved as the deck's name",
+                onClick: () => download(`/api/gauntlets/${g.id}/players/${me.playerId}/deck.ydk`) },
+            ]} />
           </div>
         </>
       )}
     </section>
   );
+}
+
+/** Downloads a file the backend serves with its own name (Content-Disposition). */
+function download(href: string) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = "";
+  a.click();
 }
 
 /** YGO-128: copies the finished deck into your decks (the Gauntlet's own deck stays as drafted), then opens the copy. */
@@ -579,7 +591,7 @@ function CopyToDecksButton({ playerId }: { playerId: string }) {
     }
   };
   return (
-    <button type="button" className="ghost" disabled={busy} onClick={() => void copy()}
+    <button type="button" disabled={busy} onClick={() => void copy()}
             title="A copy in Decks that you can organise and change; this deck stays as drafted">
       Copy to my decks
     </button>

@@ -40,10 +40,3 @@ items:
     notes: |
       Bot-vs-bot duels measuring each card's win rate when drawn, to suggest tier changes. Also: balancing draft
       packages, bot regression checks. Deprioritized; after the coverage report, since bot misplays skew it.
-
-  - id: gauntlet-pvp
-    title: Gauntlet matches played in-app
-    status: idea
-    notes: |
-      Theo, 2026-12-09: after the general Player Duel. A Gauntlet match played as a Player Duel records its result
-      (no report and confirm), with a void both players agree to; decide whether it uses the Gauntlet's match length.

@@ -37,11 +37,11 @@ function lostBy(reason: string, loser: string): string {
 export function matchStatusLine(m: MatchView): string {
   const bestOf = m.settings.bestOf === 1 ? "best of 1" : `best of ${m.settings.bestOf}`;
   switch (m.status) {
-    case "OPEN": return `waiting for an opponent · ${bestOf}`;
+    case "OPEN": return m.challenge ? `waiting for ${m.guest!.name} to accept · ${bestOf}` : `waiting for an opponent · ${bestOf}`;
     case "DECIDING": return `deciding who goes first · ${bestOf}`;
     case "PLAYING": return `game ${m.games.length} in progress · ${bestOf}`;
     case "FINISHED": return m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
-    default: return "closed";
+    default: return m.declined ? "declined" : "closed";
   }
 }
 
@@ -71,7 +71,8 @@ export default function MatchPage() {
     load();
   }, [session?.user, load]);
 
-  const live = match !== null && (match.status === "OPEN" || match.status === "DECIDING" || match.status === "PLAYING");
+  // A finished match is looked at too, so a "Play again" from the other player shows (YGO-149).
+  const live = match !== null && match.status !== "CANCELLED";
   useEffect(() => {
     if (!live) return;
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
@@ -112,21 +113,25 @@ export default function MatchPage() {
   const m = match;
   const you = m.you;
   const other = you === 0 ? m.guest : you === 1 ? m.host : null;
-  const title = m.status === "OPEN" ? (you === 0 ? "Your lobby" : `${m.host.name} challenges you`)
+  const title = m.status === "OPEN"
+    ? (you === 0 ? (m.challenge ? `Your challenge to ${m.guest!.name}` : "Your lobby") : `${m.host.name} challenges you`)
     : `${m.host.name} vs ${m.guest?.name}`;
 
   return (
     <div className="page match-page">
-      <p className="crumbs"><Link to="/duels/players">Player Duel</Link></p>
+      <p className="crumbs">
+        {m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>}
+      </p>
       <div className="section-head page-head">
         <h1>{title}</h1>
         <span className="muted small">{matchStatusLine(m)}</span>
       </div>
 
-      {m.guest && <Scoreboard m={m} />}
+      {m.guest && m.status !== "OPEN" && <Scoreboard m={m} />}
       <p className="muted small">{rulesLine(m)}{m.yourDeck && <> · Your deck: {m.yourDeck}</>}</p>
 
-      {m.status === "OPEN" && you === 0 && <Waiting m={m} busy={busy} act={act} />}
+      {m.status === "OPEN" && you === 0 && (m.challenge ? <Challenged m={m} busy={busy} act={act} /> : <Waiting m={m} busy={busy} act={act} />)}
+      {m.status === "OPEN" && you === 1 && m.challenge && <Accept m={m} busy={busy} act={act} />}
       {m.status === "OPEN" && you === null && <JoinForm m={m} busy={busy} act={act} />}
       {m.status === "DECIDING" && you !== null && other && (
         <Deciding m={m} you={you} other={other} busy={busy} act={act} />
@@ -134,8 +139,13 @@ export default function MatchPage() {
       {m.status === "PLAYING" && m.duelId && you !== null && (
         <Playing key={m.duelId} m={m} onGo={() => navigate(`/duels/${m.duelId}`)} />
       )}
-      {m.status === "FINISHED" && <Finished m={m} />}
-      {m.status === "CANCELLED" && <p className="panel">This lobby was closed.</p>}
+      {m.status === "FINISHED" && <Finished m={m} busy={busy} act={act} onGo={(code) => navigate(`/duels/match/${code}`)} />}
+      {m.status === "CANCELLED" && (
+        <p className="panel">
+          {m.declined ? (you === 1 ? "You declined this challenge." : `${m.guest!.name} declined.`)
+            : m.challenge || m.guest ? "This challenge was withdrawn." : "This lobby was closed."}
+        </p>
+      )}
       {error && <p className="bad" role="alert">{error}</p>}
 
       {m.games.length > 0 && <Games m={m} />}
@@ -166,7 +176,7 @@ function Scoreboard({ m }: { m: MatchView }) {
 function rulesLine(m: MatchView): string {
   const s = m.settings;
   const parts = [s.bestOf === 1 ? "Best of 1" : `Best of ${s.bestOf}`];
-  parts.push(m.banListName ?? "no ban list");
+  parts.push(m.gauntlet ? "Gauntlet decks" : m.banListName ?? "no ban list");
   if (s.turnSeconds) parts.push(`${s.turnSeconds % 60 === 0 ? `${s.turnSeconds / 60} min` : `${s.turnSeconds} s`} per turn`);
   else parts.push("no turn clock");
   if (s.startingLp && s.startingLp !== 8000) parts.push(`${s.startingLp.toLocaleString()} LP`);
@@ -237,6 +247,41 @@ function Waiting({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
           if (await confirm({ title: "Close this lobby?", message: "Its link stops working.", confirmLabel: "Close the lobby", danger: true }))
             void act(() => matchApi.cancel(m.code));
         }}>Close the lobby</button>
+      </div>
+    </section>
+  );
+}
+
+/** Your challenge (a Gauntlet duel, or "Play again"), waiting for the player it's for. */
+function Challenged({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  const confirm = useConfirm();
+  return (
+    <section className="panel match-panel">
+      <h2>Waiting for {m.guest!.name}</h2>
+      <p>{m.guest!.name} has been told about it. This page moves on once they accept.</p>
+      {m.gauntlet && <p className="muted small">Every game counts in {m.gauntlet.name}'s results as it ends.</p>}
+      <div className="match-actions">
+        <button type="button" className="ghost" disabled={busy} onClick={async () => {
+          if (await confirm({ title: "Withdraw your challenge?", message: `${m.guest!.name} can't accept it any more.`, confirmLabel: "Withdraw", danger: true }))
+            void act(() => matchApi.cancel(m.code));
+        }}>Withdraw the challenge</button>
+      </div>
+    </section>
+  );
+}
+
+/** A challenge for you: your deck is already set (your Gauntlet deck, or your deck from the last match). */
+function Accept({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  return (
+    <section className="panel match-panel">
+      <h2>{m.host.name} challenges you{m.gauntlet ? ` in ${m.gauntlet.name}` : ""}</h2>
+      <p>You play {m.gauntlet ? "your Gauntlet deck" : "the same deck as last time"}: <strong>{m.yourDeck ?? "your deck"}</strong>.</p>
+      {m.gauntlet && <p className="muted small">Every game counts in the Gauntlet's results as it ends. Leaving a game, or forfeiting the match, counts as a loss.</p>}
+      <div className="match-actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void act(() => matchApi.join(m.code))}>
+          {busy ? "Accepting…" : "Accept"}
+        </button>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void act(() => matchApi.decline(m.code))}>Decline</button>
       </div>
     </section>
   );
@@ -513,17 +558,42 @@ function Coin({ m, d, you }: { m: MatchView; d: MatchDecision; you: number | nul
   );
 }
 
-function Finished({ m }: { m: MatchView }) {
+/**
+ * The match is over: who won, and "Play again" (YGO-149), which challenges the same opponent with the same decks and
+ * rules. Once either player asked, both get a link to that match instead.
+ */
+function Finished({ m, busy, act, onGo }: { m: MatchView; busy: boolean; act: Act; onGo: (code: string) => void }) {
   const players = [m.host, m.guest!];
   const winner = m.winner === null ? null : players[m.winner];
+  const other = m.you === 0 ? m.guest! : m.host;
   const heading = m.winner === m.you ? "You won the match" : winner ? `${winner.name} won the match` : "Match over";
   return (
     <section className="panel match-panel">
       <h2>{heading}</h2>
       {m.forfeitedBy !== null && <p className="muted">{m.forfeitedBy === m.you ? "You" : players[m.forfeitedBy].name} forfeited.</p>}
-      <div className="match-actions">
-        <Link to="/duels/players" className="button">New match</Link>
-      </div>
+      {m.gauntlet && (
+        <p className="muted small">
+          {m.games.length === 1 ? "The game is" : "The games are"} in <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link>'s results.
+        </p>
+      )}
+      {m.you !== null && (
+        <div className="match-actions">
+          {m.rematch ? (
+            <Link to={`/duels/match/${m.rematch}`} className="button primary">Go to the rematch</Link>
+          ) : (
+            <button type="button" className="primary" disabled={busy} onClick={() => void (async () => {
+              try {
+                onGo((await matchApi.rematch(m.code)).code);
+              } catch (e) {
+                await act(() => Promise.reject(e));
+              }
+            })()}>Play {other.name} again</button>
+          )}
+          <Link to={m.gauntlet ? `/gauntlets/${m.gauntlet.id}` : "/duels/players"} className="button">
+            {m.gauntlet ? "Back to the Gauntlet" : "New match"}
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

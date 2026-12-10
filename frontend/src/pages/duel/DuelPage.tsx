@@ -195,10 +195,10 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
     else if (spot.kind === "pile") marks.set(spot.key, actionMark);
   }
   if (pickOnBoard && spec) {
-    spec.cards.forEach((c, i) => marks.set(cardKey(c), picked.includes(i) ? "picked" : attacking ? "target" : "select"));
+    spec.cards.forEach((c, i) => marks.set(cardKey(c), picked.includes(i) ? "picked" : attacking ? "target" : "selectable"));
     if (attacking && attacker) marks.set(attacker, "picked");
   } else if (pickOnBoard && unselect) {
-    unselect.select.forEach((c) => marks.set(cardKey(c), "select"));
+    unselect.select.forEach((c) => marks.set(cardKey(c), "selectable"));
     unselect.unselect.forEach((c) => marks.set(cardKey(c), "picked"));
   }
   const elsewhere = actions.filter((a) => spotOf(a.card, board).kind === "none");

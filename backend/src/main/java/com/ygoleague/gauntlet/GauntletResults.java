@@ -43,6 +43,10 @@ import org.springframework.web.server.ResponseStatusException;
  *   <li><b>The creator</b> can correct any result (final at once) or remove a match.
  *   <li>Reports are append-only history: a new report or a correction supersedes the live one, and each match keeps both
  *       decks' scores from when it was first reported, for stats (YGO-77) and ratings (YGO-78).
+ *   <li><b>Games played in the app</b> (YGO-149; Theo, 2026-12-10) are recorded by {@link #recordGame} as each ends: a
+ *       one-game sitting, confirmed at once. A game won because the opponent left, or given up by forfeiting a match,
+ *       is a <b>walkover</b>: it counts for standings and the ladder (nobody dodges a loss) but not for card stats.
+ *       Reporting by hand stays for games played elsewhere.
  * </ul>
  */
 @Service
@@ -64,12 +68,21 @@ public class GauntletResults {
      * @param autoConfirmAt when a pending report confirms itself
      * @param bestOf        a YGO-76 best-of match's length; null for a sitting (YGO-78)
      * @param changeA       how much a confirmed result moved A's ladder rating, rounded (B's moved the opposite); null otherwise
+     * @param inApp         played in the app (YGO-149): recorded by itself, nobody reported it
+     * @param walkover      won without being played out (the opponent left, or forfeited the match)
+     * @param replay        the game's duel, for its replay: only for its two players (the replay is theirs)
      */
     public record MatchView(String id, PlayerRef a, PlayerRef b, Integer bestOf, Double scoreA, Double scoreB, int gamesA, int gamesB,
                             String status, boolean autoConfirmed, boolean byOwner, String reportedBy, Instant reportedAt,
                             Instant confirmedAt, Instant autoConfirmAt, String disputeNote, String disputedBy,
                             boolean canConfirm, boolean canDispute, boolean canWithdraw, boolean canReport, boolean canCorrect,
-                            Integer changeA) {}
+                            Integer changeA, boolean inApp, boolean walkover, java.util.UUID replay) {}
+
+    /**
+     * Two players of a Gauntlet who may play each other in the app (YGO-149): ids are the Gauntlet's and its players' row
+     * ids, {@code opponentUserId} the opponent's user.
+     */
+    public record Pairing(long gauntletId, String gauntletName, long me, long opponent, long opponentUserId, String opponentName) {}
 
     /** A player's confirmed games in this Gauntlet (YGO-78: by games), with their ladder rating. */
     public record Standing(PlayerRef player, int sittings, int gamesWon, int gamesLost, LadderRating rating) {}
@@ -153,7 +166,8 @@ public class GauntletResults {
                     m.bestOf, m.scoreA, m.scoreB, m.gamesA, m.gamesB, m.status, m.autoConfirmed, m.byOwner, m.reportedByName, m.reportedAt,
                     m.confirmedAt, pending ? m.reportedAt.plus(confirmHours, ChronoUnit.HOURS) : null, m.disputeNote, m.disputedByName,
                     mine && byOpponent, mine && byOpponent, mine && byMe, mine && (byMe || m.status.equals("DISPUTED")), owner,
-                    m.status.equals("CONFIRMED") && elo.changeA().containsKey(m.id) ? (int) Math.round(elo.changeA().get(m.id)) : null);
+                    m.status.equals("CONFIRMED") && elo.changeA().containsKey(m.id) ? (int) Math.round(elo.changeA().get(m.id)) : null,
+                    m.duelMatchId != null, m.walkover, m.a == me.id || m.b == me.id ? m.duelId : null);
         }).toList();
 
         // Games from confirmed results, for every player whose deck is done (or who has a result).
@@ -248,6 +262,52 @@ public class GauntletResults {
             }
         }
         return out;
+    }
+
+    // ---- Games played in the app (YGO-149) --------------------------------------------------------
+
+    /**
+     * The caller and {@code opponentPlayerId} as two players of the Gauntlet who may play each other: both decks done, the
+     * Gauntlet not deleted. 404 for a Gauntlet the caller isn't in; 400 / 409 as {@link #report} says.
+     */
+    @Transactional(readOnly = true)
+    public Pairing pairing(String gauntletId, String opponentPlayerId, CurrentUser user) {
+        Row g = gauntlets.require(gauntletId, user);
+        Map<Long, P> players = players(g);
+        P me = me(players, user);
+        long oppId = opponentPlayerId == null ? -1
+                : ids.decode(PublicIdType.GAUNTLET_PLAYER, opponentPlayerId).orElseThrow(() -> bad("Choose your opponent"));
+        P opp = players.get(oppId);
+        if (opp == null) throw bad("Your opponent isn't in this Gauntlet");
+        if (opp.id == me.id) throw bad("Choose someone else: you can't play yourself");
+        if (!ready(g, me)) throw conflict("Finish your deck before you duel");
+        if (!ready(g, opp)) throw conflict(opp.name + "'s deck isn't done yet");
+        return new Pairing(g.id(), g.name(), me.id, opp.id, opp.userId, opp.name);
+    }
+
+    /**
+     * Records a game played in the app as a confirmed one-game sitting between Gauntlet players {@code a} and {@code b}
+     * ({@code aWon}: who won). {@code duelId}: the game's duel, recorded once however often this is called; null for a
+     * game given up by forfeiting the match. {@code walkover}: won without being played out (not in card stats).
+     * {@code by}: the user it's recorded as (the match's host).
+     */
+    @Transactional
+    public void recordGame(long gauntletId, long a, long b, boolean aWon, long duelMatchId, java.util.UUID duelId,
+                           boolean walkover, long by) {
+        if (duelId != null && jdbc.sql("select exists (select 1 from gauntlet_match where duel_id = :d)").param("d", duelId)
+                .query(Boolean.class).single()) return;
+        long matchId = jdbc.sql("""
+                        insert into gauntlet_match (gauntlet_id, player_a_id, player_b_id, best_of, score_a, score_b, created_by,
+                                                    duel_match_id, duel_id, walkover)
+                        values (:g, :a, :b, null, :sa, :sb, :u, :dm, :d, :w) returning id""")
+                .param("g", gauntletId).param("a", a).param("b", b)
+                .param("sa", gauntlets.deckScore(gauntletId, a)).param("sb", gauntlets.deckScore(gauntletId, b))
+                .param("u", by).param("dm", duelMatchId).param("d", duelId).param("w", walkover)
+                .query(Long.class).single();
+        jdbc.sql("""
+                        insert into gauntlet_match_report (match_id, games_a, games_b, status, reported_by, confirmed_at)
+                        values (:m, :ga, :gb, 'CONFIRMED', :u, now())""")
+                .param("m", matchId).param("ga", aWon ? 1 : 0).param("gb", aWon ? 0 : 1).param("u", by).update();
     }
 
     // ---- Players --------------------------------------------------------------------------------
@@ -448,7 +508,7 @@ public class GauntletResults {
     /** A match with its live report (the latest that isn't superseded). */
     private record M(long id, long a, long b, Integer bestOf, Double scoreA, Double scoreB, long reportId, int gamesA, int gamesB, String status,
                      boolean byOwner, Long reportedPlayer, String reportedByName, Instant reportedAt, Instant confirmedAt, boolean autoConfirmed,
-                     String disputeNote, String disputedByName) {}
+                     String disputeNote, String disputedByName, Long duelMatchId, java.util.UUID duelId, boolean walkover) {}
 
     private Map<Long, P> players(Row g) {
         Map<Long, P> out = new LinkedHashMap<>();
@@ -494,7 +554,7 @@ public class GauntletResults {
     }
 
     private static final String SELECT_MATCH = """
-            select m.id, m.player_a_id, m.player_b_id, m.best_of, m.score_a, m.score_b,
+            select m.id, m.player_a_id, m.player_b_id, m.best_of, m.score_a, m.score_b, m.duel_match_id, m.duel_id, m.walkover,
                    r.id as report_id, r.games_a, r.games_b, r.status, r.by_owner, r.reported_player, ru.display_name as reported_by,
                    r.reported_at, r.confirmed_at, r.auto_confirmed, r.dispute_note, du.display_name as disputed_by
             from gauntlet_match m
@@ -508,7 +568,8 @@ public class GauntletResults {
                 rs.getInt("games_b"), rs.getString("status"), rs.getBoolean("by_owner"), (Long) rs.getObject("reported_player"),
                 rs.getString("reported_by"), rs.getTimestamp("reported_at").toInstant(),
                 rs.getTimestamp("confirmed_at") == null ? null : rs.getTimestamp("confirmed_at").toInstant(), rs.getBoolean("auto_confirmed"),
-                rs.getString("dispute_note"), rs.getString("disputed_by"));
+                rs.getString("dispute_note"), rs.getString("disputed_by"), (Long) rs.getObject("duel_match_id"),
+                rs.getObject("duel_id", java.util.UUID.class), rs.getBoolean("walkover"));
     }
 
     private static Double dbl(BigDecimal d) {
