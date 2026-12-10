@@ -45,6 +45,7 @@ import SiteFooter from "./components/SiteFooter";
 import DuelsPage from "./pages/duel/DuelsPage";
 import DuelPage from "./pages/duel/DuelPage";
 import PlayerDuelPage from "./pages/duel/PlayerDuelPage";
+import BotDecksPage from "./pages/duel/BotDecksPage";
 import MatchPage from "./pages/duel/MatchPage";
 import DecksPage from "./pages/decks/DecksPage";
 import DeckPage from "./pages/decks/DeckPage";
@@ -149,6 +150,7 @@ export default function App() {
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="/duels" element={<DuelsPage />} />
           <Route path="/duels/players" element={<PlayerDuelPage />} />
+          <Route path="/duels/bot-decks" element={<BotDecksPage />} />
           <Route path="/duels/match/:code" element={<MatchPage />} />
           <Route path="/decks" element={<DecksPage />} />
           <Route path="/decks/:deckId" element={<DeckPage />} />

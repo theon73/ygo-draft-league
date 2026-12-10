@@ -68,6 +68,13 @@ export default function DuelsPage() {
           : shown.length === 0 ? <p className="muted">{TABS.find((t) => t.id === tab)!.empty}</p>
           : <ul className="duel-list">{shown.map((d) => <DuelRow key={d.id} duel={d} onChange={reload} />)}</ul>}
       </section>
+      {session?.user?.admin && (
+        <div className="admin-tools small">
+          <span className="pill">Admin</span>
+          <Link to="/duels/bot-decks">Bot decks</Link>
+          <span className="muted">folders by format; publish decks from the deck editor</span>
+        </div>
+      )}
     </div>
   );
 }

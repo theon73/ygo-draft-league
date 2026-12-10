@@ -11,13 +11,27 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: bot-decks
-    title: Preset bot decks, published from the deck editor
-    status: idea
+  - id: YGO-150
+    title: Bot decks in format folders
+    status: doing
     notes: >
-      Site admins build a deck in the editor and publish it as a bot deck (frozen copy, name, blurb, difficulty,
-      format); checked against its format and the engine. Admin list; the lobby's "random bot deck" and "choose".
-      Open (Theo): admins only? tied to one format? show the list after the duel?
+      Site admins publish frozen copies of editor decks (Play › Publish as a bot deck) into folders by format, each with
+      a default ban list (Theo). Lobby, source first (Theo): Bot decks / Gauntlet decks / Your decks, then one
+      list of only those, "Random" on top; bot decks also by folder, whose list becomes the lobby's (still changeable). Editor decks default to random bot decks. Admin page: /duels/bot-decks.
+
+  - id: admin-reveal
+    title: Admin "see everything" in bot duels
+    status: next
+    notes: >
+      Theo: an admin option in Bot Duel to show the bot's hand face up and read its face-down cards on hover, to check
+      whether it makes the right plays with general or custom decks. Its own ticket, after YGO-150.
+
+  - id: replay-deck-tools
+    title: Replay deck tools
+    status: next
+    notes: >
+      Click either player's deck in a replay: save it to my decks (scouting), or show the cards left in the deck, in
+      order, at that point (for "could they have won"). First check the replay knows the deck order at every step.
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

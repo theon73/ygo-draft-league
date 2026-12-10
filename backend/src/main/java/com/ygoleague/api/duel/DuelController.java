@@ -49,21 +49,31 @@ public class DuelController {
         return practice.decks(user.userId());
     }
 
-    /** The decks the bot can play against your deck {@code deck} (YGO-127, YGO-132): Gauntlet decks, then your editor decks. */
+    /** The decks the bot can play against your deck {@code deck} (YGO-127, YGO-132): Gauntlet decks, your editor decks, bot decks. */
     @GetMapping("/practice/opponents")
     public java.util.List<Practice.Deck> practiceOpponents(@org.springframework.web.bind.annotation.RequestParam String deck,
                                                            @AuthenticationPrincipal CurrentUser user) {
         return practice.opponents(user.userId(), deck);
     }
 
-    /** The lobby's ban list check (YGO-127): both decks' cards over the list's limits; no {@code opponent}: a random deck. */
+    /** The bot decks' folders (YGO-150), for "a random bot deck from…"; each with its ban list, the lobby's default. */
+    @GetMapping("/practice/bot-folders")
+    public java.util.List<com.ygoleague.duels.BotDecks.Folder> botFolders() {
+        return practice.botFolders();
+    }
+
+    /**
+     * The lobby's ban list check (YGO-127): both decks' cards over the list's limits; no {@code opponent}: a random deck
+     * of {@code random}, bot decks from {@code botFolder} (absent: all of them).
+     */
     @GetMapping("/practice/check")
     public Practice.Check checkPractice(@org.springframework.web.bind.annotation.RequestParam String deck,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) String opponent,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Practice.Source random,
+                                        @org.springframework.web.bind.annotation.RequestParam(required = false) String botFolder,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Long banList,
                                         @AuthenticationPrincipal CurrentUser user) {
-        return practice.check(user.userId(), deck, opponent, random, banList);
+        return practice.check(user.userId(), deck, opponent, random, botFolder, banList);
     }
 
     /**

@@ -58,7 +58,7 @@ class PracticeApiTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate player_duel, gauntlet_extra_card, gauntlet_offer, gauntlet_player, gauntlet, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate bot_deck_folder, bot_deck, player_duel, gauntlet_extra_card, gauntlet_offer, gauntlet_player, gauntlet, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
         yugi = users.save(new AppUser("Yugi"));
         kaiba = users.save(new AppUser("Kaiba"));
         elf = card("Gemini Elf", 69140098);
@@ -408,6 +408,109 @@ class PracticeApiTest {
                 "\"drawPerTurn\": -1", "\"banList\": 999"))
             send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", " + setting + "}").andExpect(status().isBadRequest());
         verify(service, never()).start(any());
+    }
+
+    // ---- Bot decks (YGO-150)
+
+    @Test
+    void onlyAdminsPublishBotDecksAsFrozenCopies() throws Exception {
+        String dragons = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");
+        send(get("/api/admin/bot-decks"), yugi, null).andExpect(status().isForbidden());
+        send(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"GOAT\"}").andExpect(status().isForbidden());
+
+        long list = banList("TCG 2005-04-01", java.util.Map.of());
+        String goat = folder("GOAT", list);
+        admin(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"goat\"}").andExpect(status().isBadRequest());
+        admin(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"House\", \"banListId\": " + (list + 99) + "}")
+                .andExpect(status().isBadRequest());
+
+        // Someone else's editor deck can't be published.
+        admin(post("/api/admin/bot-decks"), kaiba, "{\"variantId\": \"" + dragons + "\", \"folderId\": \"" + goat + "\"}")
+                .andExpect(status().isNotFound());
+        String bot = publish(yugi, dragons, goat, "");
+        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.folders[0].decks").value(1))
+                .andExpect(jsonPath("$.decks[0].name").value("Dragons"))
+                .andExpect(jsonPath("$.decks[0].main").value(3))
+                .andExpect(jsonPath("$.decks[0].extra").value(1))
+                .andExpect(jsonPath("$.decks[0].publishedBy").value("Yugi"))
+                .andExpect(jsonPath("$.decks[0].sourceVariantId").value(dragons))
+                .andExpect(jsonPath("$.notes['" + bot + "'].banList.length()").value(0))
+                .andExpect(jsonPath("$.notes['" + bot + "'].unplayable.length()").value(0));
+
+        // The copy is frozen: editing the editor deck changes nothing until it's updated from there.
+        jdbc.update("update deck_entry set copies = 2 where card_id = ?", dragon);
+        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].main").value(3));
+        admin(post("/api/admin/bot-decks/" + bot + "/refresh"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.main").value(2));
+
+        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/folders/" + goat), yugi, null)
+                .andExpect(status().isBadRequest());
+        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/" + bot), yugi, null)
+                .andExpect(status().isNoContent());
+        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/folders/" + goat), yugi, null)
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void theBotPlaysABotDeckChosenOrDrawnFromAFolder() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        long list = banList("TCG 2005-04-01", java.util.Map.of());
+        String goat = folder("GOAT", list), edison = folder("Edison", null);
+        String goatDeck = publish(yugi, editorDeck(yugi, "Magicians", "3 Dark Magician"), goat, "Chaos");
+        publish(yugi, editorDeck(yugi, "Elves", "2 Gemini Elf"), edison, "");
+        // Kaiba isn't an admin; he duels against them all the same.
+        String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+
+        send(get("/api/duels/practice/bot-folders"), kaiba, null)
+                .andExpect(jsonPath("$[*].name").value(org.hamcrest.Matchers.contains("Edison", "GOAT")))
+                .andExpect(jsonPath("$[1].banListId").value(list));
+        send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Elves", "Chaos")))
+                .andExpect(jsonPath("$[?(@.id == '" + goatDeck + "')].folders[0]").value("GOAT"))
+                .andExpect(jsonPath("$[?(@.id == '" + goatDeck + "')].banListId").value((int) list));
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=" + goat), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(1));
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT"), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(2));
+
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + goatDeck + "\"}").andExpect(status().isCreated());
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(46986414, 46986414, 46986414);
+
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"random\": \"BOT\", \"botFolder\": \"" + edison + "\"}")
+                .andExpect(status().isCreated());
+        verify(service, org.mockito.Mockito.times(2)).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(69140098, 69140098);
+
+        // An editor deck's random opponent is a bot deck by default, once there are any.
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        verify(service, org.mockito.Mockito.times(3)).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main().getFirst()).isIn(46986414, 69140098);
+
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=nope"), kaiba, null).andExpect(status().isNotFound());
+    }
+
+    String folder(String name, Long banList) throws Exception {
+        String body = admin(post("/api/admin/bot-decks/folders"), yugi,
+                "{\"name\": \"" + name + "\", \"banListId\": " + banList + "}").andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    String publish(AppUser admin, String variant, String folder, String name) throws Exception {
+        String body = admin(post("/api/admin/bot-decks"), admin,
+                "{\"variantId\": \"" + variant + "\", \"folderId\": \"" + folder + "\", \"name\": \"" + name + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private ResultActions admin(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {
+        CurrentUser principal = new CurrentUser(user.getId(), user.getDisplayName(), null, "dev", "u" + user.getId(), true);
+        req.with(csrf()).with(authentication(new OAuth2AuthenticationToken(principal, principal.getAuthorities(), "dev")));
+        if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(req);
     }
 
     // ---- fixtures
