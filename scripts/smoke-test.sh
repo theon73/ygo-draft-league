@@ -206,7 +206,10 @@ req "$SITE/api/explore/summary"
 cards=$(json_field cards)
 check "Card catalog is loaded (${cards:-?} cards)" "expected at least 10000 cards, $(got)" at_least "$cards" 10000
 sync=$(sed -n 's/.*"lastSync":{"status":"\([A-Z_]*\)".*/\1/p' "$TMP/b")
-check "Last catalog sync succeeded" "last sync status: ${sync:-none} (Railway logs: CatalogSync)" is "$sync" SUCCEEDED
+# SKIPPED is healthy too: YGOPRODeck's database hadn't changed since the last import, so there was nothing to do (the
+# usual result between their updates). FAILED, or no sync at all, is the problem.
+check "Last catalog sync worked (${sync:-none})" "last sync status: ${sync:-none} (Railway logs: CatalogSync)" \
+  eval 'is "$sync" SUCCEEDED || is "$sync" SKIPPED' 
 lists=$(grep -o '"effectiveDate"' "$TMP/b" | wc -l | tr -d ' ')
 expected_lists=$(ls "$ROOT"/backend/src/main/resources/banlists/tcg/*.yaml 2>/dev/null | wc -l | tr -d ' ')
 if at_least "$expected_lists" 1; then
