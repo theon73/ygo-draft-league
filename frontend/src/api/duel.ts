@@ -64,6 +64,7 @@ export interface PracticeSettings {
   startingHand?: number;
   drawPerTurn?: number;
   firstPlayer?: "COIN" | "ME" | "BOT";
+  reveal?: boolean;              // site admins (YGO-151): see the bot's hand and Set cards
 }
 
 export interface BanViolation {
@@ -341,6 +342,8 @@ export interface DuelState {
   prompt: Prompt | null;
   waitingFor: "you" | "opponent" | null;
   result: DuelResult | null;
+  /** The opponent's hand, Set cards and Extra Deck are shown (YGO-151): a revealed bot duel (admins), or any replay. */
+  revealed?: boolean;
   // Live duels only (YGO-148), absent in replays:
   /** Your opponent is a person, not a bot. */
   opponentHuman?: boolean;

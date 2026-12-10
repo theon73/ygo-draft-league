@@ -2140,6 +2140,7 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .lobby-side .select { width: 100%; }
 .lobby-deck-line { margin: 0.35rem 0 0; }
 .lobby-source { margin: 0 0 0.75rem; }
+.lobby-reveal { margin: 0.25rem 0 0.75rem; }
 .lobby-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); margin: 0 0 0.6rem; }
 .deck-picker-random { border-bottom: 1px solid var(--border); }
 .lobby-deck-line .badge { margin-left: 0; }

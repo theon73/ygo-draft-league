@@ -19,12 +19,13 @@ items:
       a default ban list (Theo). Lobby, source first (Theo): Bot decks / Gauntlet decks / Your decks, then one
       list of only those, "Random" on top; bot decks also by folder, whose list becomes the lobby's (still changeable). Editor decks default to random bot decks. Admin page: /duels/bot-decks.
 
-  - id: admin-reveal
-    title: Admin "see everything" in bot duels
-    status: next
+  - id: YGO-151
+    title: Admin "see everything" in bot duels; replays show everything
+    status: doing
     notes: >
-      Theo: an admin option in Bot Duel to show the bot's hand face up and read its face-down cards on hover, to check
-      whether it makes the right plays with general or custom decks. Its own ticket, after YGO-150.
+      Lobby checkbox for site admins: the bot's hand face up, its Set cards and Extra Deck readable on hover, never its
+      deck (Theo: the bot doesn't know it either). DuelSpec.reveal, set only by the league app for admins. Every
+      replay shows both sides' hands and Set cards (Theo), Player Duels included.
 
   - id: replay-deck-tools
     title: Replay deck tools

@@ -184,16 +184,25 @@ class DuelSocketTest {
         for (JsonNode step : first.get("steps")) {
             assertThat(step.get("prompt").isNull()).isTrue();
             assertThat(step.at("/board/turn").intValue()).isEqualTo(1);
-            assertThat(step.at("/board/opponent/hand").size()).isZero();   // the bot's hand stays hidden
+            // YGO-151 (Theo): replays show the bot's hand too, card for card; its deck still only as a count.
+            assertThat(step.at("/board/opponent/hand").size()).isEqualTo(step.at("/board/opponent/handCount").intValue());
+            assertThat(step.at("/board/opponent/deckCount").isInt()).isTrue();
         }
+        assertThat(first.get("steps")).anySatisfy(step -> assertThat(step.at("/board/opponent/hand").size()).isPositive());
         JsonNode end = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=" + turns, null, 200);
         JsonNode last = end.get("steps").get(end.get("steps").size() - 1);
         assertThat(last.get("status").asString()).isEqualTo("FINISHED");
         assertThat(last.at("/result/winner").intValue()).isEqualTo(1);
-        // The replay ends on the board the player last saw live.
+        // The replay ends on the board the player last saw live, with the bot's hidden cards shown on top (YGO-151).
         ObjectNode replayed = (ObjectNode) last.get("board").deepCopy(), live = (ObjectNode) state.get("board").deepCopy();
         replayed.remove("recent");
         live.remove("recent");
+        assertThat(replayed.get("me")).isEqualTo(live.get("me"));
+        assertThat(replayed.at("/opponent/handCount")).isEqualTo(live.at("/opponent/handCount"));
+        assertThat(replayed.at("/opponent/graveyard")).isEqualTo(live.at("/opponent/graveyard"));
+        assertThat(replayed.at("/opponent/deckCount")).isEqualTo(live.at("/opponent/deckCount"));
+        replayed.remove("opponent");
+        live.remove("opponent");
         assertThat(replayed).isEqualTo(live);
     }
 

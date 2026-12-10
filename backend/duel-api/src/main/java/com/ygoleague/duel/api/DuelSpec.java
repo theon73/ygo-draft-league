@@ -15,10 +15,18 @@ import java.util.Objects;
  * @param rules       defaults for both players
  * @param players     exactly two; index 0 and 1 are how results and answers name them, whoever goes first
  * @param firstPlayer 0 or 1: who takes the first turn; {@code null} tosses a coin from the seed
+ * @param reveal      a human facing a bot sees what the bot knows (YGO-151, site admins checking the bot's plays): its
+ *                    hand, face-down cards and Extra Deck, never its deck. Absent: false. Replays always show this.
  */
-public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer) {
+public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer, Boolean reveal) {
+
+    /** A duel without the reveal. */
+    public DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer) {
+        this(seed, rules, players, firstPlayer, null);
+    }
 
     public DuelSpec {
+        reveal = Boolean.TRUE.equals(reveal);
         Objects.requireNonNull(seed, "seed is required");
         rules = rules == null ? Rules.DEFAULT : rules;
         players = players == null ? List.of() : List.copyOf(players);

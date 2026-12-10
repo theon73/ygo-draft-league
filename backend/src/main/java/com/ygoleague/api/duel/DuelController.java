@@ -84,7 +84,7 @@ public class DuelController {
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public Started startPractice(@org.springframework.web.bind.annotation.RequestBody Practice.Settings body,
                                  @AuthenticationPrincipal CurrentUser user) {
-        return new Started(practice.start(user.userId(), body));
+        return new Started(practice.start(user.userId(), body, user.admin()));
     }
 
     /** A hand test (YGO-137): your deck against an opponent that does nothing, replacing your earlier hand tests. */

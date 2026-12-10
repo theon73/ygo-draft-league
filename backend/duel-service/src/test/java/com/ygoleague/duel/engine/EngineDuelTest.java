@@ -189,6 +189,37 @@ class EngineDuelTest {
         assertThat(kinds).contains("Move", "Draw", "LifePoints", "ChainLink", "ChainEnd");
     }
 
+    /**
+     * YGO-151: the revealed board shows a seat what its opponent knows (their hand, Set cards and Extra Deck, as they see
+     * them) and never a deck; the ordinary board, which the bots play from, still hides all of it.
+     */
+    @Test
+    void theRevealedBoardShowsWhatTheOpponentKnowsAndNeverADeck() throws Exception {
+        DuelSpec spec = gauntletSpec();
+        RandomBot[] bots = {new RandomBot(spec.seed(), TestEngine.cards()), new RandomBot(spec.seed() + 1, TestEngine.cards())};
+        boolean sawSetCard = false, sawHand = false;
+        try (EngineDuel duel = TestEngine.get().start(spec)) {
+            duel.advance();
+            while (!duel.finished() && duel.turn() <= 30) {
+                for (int seat = 0; seat < 2; seat++) {
+                    Board hidden = duel.board(seat), revealed = duel.revealedBoard(seat), theirs = duel.board(1 - seat);
+                    assertThat(hidden.opponent().hand()).isEmpty();
+                    assertThat(revealed.me()).isEqualTo(hidden.me());
+                    assertThat(revealed.opponent()).isEqualTo(theirs.me());   // exactly what the opponent sees of its side
+                    assertThat(revealed.opponent().hand()).hasSize(theirs.me().handCount());
+                    sawHand |= !revealed.opponent().hand().isEmpty();
+                    sawSetCard |= revealed.opponent().fieldSpells().anyMatch(c -> !c.faceUp() && c.known())
+                            || revealed.opponent().fieldMonsters().anyMatch(c -> !c.faceUp() && c.known());
+                    assertThat(hidden.opponent().fieldSpells()).allSatisfy(c -> assertThat(c.faceUp() || !c.known()).isTrue());
+                }
+                Prompt p = duel.prompt().orElseThrow();
+                duel.answer(bots[p.player()].answer(p, null));
+            }
+        }
+        assertThat(sawHand).isTrue();
+        assertThat(sawSetCard).isTrue();
+    }
+
     private static List<Message.CardRef> refs(Message e) {
         return switch (e) {
             case Message.Move v -> List.of(v.from(), v.to());

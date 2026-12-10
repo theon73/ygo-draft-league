@@ -59,13 +59,23 @@ public final class Views {
      */
     public static ObjectNode state(JsonMapper json, Texts texts, UUID id, LiveDuel duel, int player, String status,
                                    DuelResult result) {
-        Board board = duel.board(player);
+        return state(json, texts, id, duel, player, status, result, false);
+    }
+
+    /**
+     * {@link #state}; a {@code replay}'s shows the opponent's hand, face-down cards and Extra Deck (YGO-151, Theo), as a
+     * revealed duel's does live. {@code "revealed"} says when the opponent's cards are shown.
+     */
+    public static ObjectNode state(JsonMapper json, Texts texts, UUID id, LiveDuel duel, int player, String status,
+                                   DuelResult result, boolean replay) {
+        Board board = duel.view(player, replay);
         ObjectNode out = json.createObjectNode();
         out.put("type", "state");
         out.put("duel", id.toString());
         out.put("seat", duel.seatOf(player));
         out.put("player", player);   // the spec's player: whose result is whose (YGO-148: a person's opponent may be player 0)
         out.put("seq", duel.answers());
+        out.put("revealed", replay || duel.revealed(player));
         out.put("status", status);
         out.set("board", board(json, board));
         boolean active = "ACTIVE".equals(status);   // a conceded duel's engine still has a prompt waiting
@@ -161,11 +171,16 @@ public final class Views {
         for (Map.Entry<String, JsonNode> e : o.properties()) mask(e.getValue(), board);
     }
 
-    /** Whether the board's seat may know which card {@code ref} is. */
+    /**
+     * Whether the board's seat may know which card {@code ref} is. The opponent's hand and Extra Deck only when the board
+     * has their cards (a revealed one, YGO-151); decks never.
+     */
     static boolean visible(CardRef ref, Board board) {
         if (ref.controller() == board.seat()) return true;
         return switch (ref.location()) {
             case Board.LOCATION_GRAVE -> true;
+            case Board.LOCATION_HAND -> board.opponent().hand().stream().anyMatch(c -> c.sequence() == ref.sequence());
+            case Board.LOCATION_EXTRA -> !board.opponent().extra().isEmpty();
             case Board.LOCATION_MZONE, Board.LOCATION_SZONE, Board.LOCATION_REMOVED -> {
                 Board.Card c = board.find(ref);
                 yield c != null && c.known();
