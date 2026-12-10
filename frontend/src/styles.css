@@ -2225,7 +2225,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-card:hover:not(:disabled) { background: var(--surface-2); }
 .duel-card.action, .duel-pile.action, .duel-pick.action { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(217, 180, 106, 0.35); }
 .duel-card.chain, .duel-pile.chain, .duel-pick.chain { border: 2px solid var(--accent-strong); animation: duel-flash 0.9s ease-in-out infinite alternate; }
-.duel-card.select { border: 2px dashed var(--accent); background: var(--accent-wash); }
+.duel-card.selectable, .duel-pile.selectable { border: 2px dashed var(--accent); background: var(--accent-wash); }
 .duel-card.picked { border: 2px solid var(--accent-strong); background: rgba(217, 180, 106, 0.3); }
 .duel-card.target { border: 2px solid var(--bad); box-shadow: 0 0 10px rgba(229, 115, 115, 0.45); }
 .duel-card.target:hover { background: var(--bad-wash); border-color: var(--bad); }

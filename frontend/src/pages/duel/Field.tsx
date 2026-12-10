@@ -19,7 +19,8 @@ export type Pile = "graveyard" | "banished" | "extra";
  * How a card or pile is lit up now: it has actions (gold outline), it can be chained (flashing), it can be picked
  * (outlined), it's picked, or it can be attacked.
  */
-export type Mark = "action" | "chain" | "select" | "picked" | "target";
+// "selectable", not "select": that is the Select drop-down's class (min-width 12rem), which widened pickable slots.
+export type Mark = "action" | "chain" | "selectable" | "picked" | "target";
 
 interface Props {
   board: Board;
