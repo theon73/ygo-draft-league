@@ -2,6 +2,7 @@ package com.ygoleague.api.admin;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.duels.BotDecks;
+import com.ygoleague.duels.DuelServiceClient;
 import com.ygoleague.duels.Practice;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,8 +27,14 @@ import java.util.Map;
 @RequestMapping("/api/admin/bot-decks")
 public class AdminBotDeckController {
 
-    /** The admin page: folders, decks, and what keeps each deck out of duels. */
-    public record Overview(List<BotDecks.Folder> folders, List<BotDecks.BotDeck> decks, Map<String, Practice.BotDeckNotes> notes) {}
+    /**
+     * The admin page: folders, decks, what keeps each deck out of duels, and the game plans the duel service has
+     * (YGO-152; empty when it can't be asked).
+     */
+    public record Overview(List<BotDecks.Folder> folders, List<BotDecks.BotDeck> decks, Map<String, Practice.BotDeckNotes> notes,
+                           List<DuelServiceClient.Plan> plans) {}
+
+    public record PlanBody(String plan) {}
 
     public record FolderBody(String name, Long banListId) {}
 
@@ -38,15 +45,30 @@ public class AdminBotDeckController {
 
     private final BotDecks bots;
     private final Practice practice;
+    private final DuelServiceClient service;
 
-    public AdminBotDeckController(BotDecks bots, Practice practice) {
+    public AdminBotDeckController(BotDecks bots, Practice practice, DuelServiceClient service) {
         this.bots = bots;
         this.practice = practice;
+        this.service = service;
     }
 
     @GetMapping
     public Overview overview() {
-        return new Overview(bots.folders(), bots.decks(), practice.botDeckNotes());
+        List<DuelServiceClient.Plan> plans;
+        try {
+            plans = service.configured() ? service.plans() : List.of();
+        } catch (RuntimeException e) {
+            plans = List.of();   // an older duel service (before YGO-152), or one that's down
+        }
+        return new Overview(bots.folders(), bots.decks(), practice.botDeckNotes(), plans);
+    }
+
+    /** Sets a bot deck's game plan (YGO-152); {@code plan} null or blank: none. */
+    @PutMapping("/{id}/plan")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setPlan(@PathVariable String id, @RequestBody PlanBody body) {
+        bots.setPlan(id, body.plan());
     }
 
     @PostMapping("/folders")

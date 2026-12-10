@@ -38,7 +38,7 @@ public final class BotDuel {
     public static Outcome play(DuelEngine engine, DuelSpec spec) {
         Cards cards = Cards.of(engine);
         Bot[] bots = new Bot[2];
-        for (int p = 0; p < 2; p++) bots[p] = Bots.create(spec.players().get(p).bot(), Bots.seed(spec, p), cards);
+        for (int p = 0; p < 2; p++) bots[p] = Bots.create(spec.players().get(p).bot(), spec.players().get(p).plan(), Bots.seed(spec, p), cards);
         return play(engine, spec, bots[0], bots[1]);
     }
 

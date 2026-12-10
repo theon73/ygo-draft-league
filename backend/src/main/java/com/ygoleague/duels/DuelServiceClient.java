@@ -58,6 +58,13 @@ public class DuelServiceClient {
                 .body(java.util.Map.of("passcodes", List.copyOf(passcodes))).retrieve().body(Support.class));
     }
 
+    /** A bot game plan the duel service has (YGO-152): its id, name and what it knows. */
+    public record Plan(String id, String name, String description) {}
+
+    public List<Plan> plans() {
+        return call(() -> http.get().uri("/internal/plans").retrieve().body(new org.springframework.core.ParameterizedTypeReference<List<Plan>>() {}));
+    }
+
     public boolean configured() {
         return configured;
     }

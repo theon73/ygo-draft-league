@@ -78,9 +78,17 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
      * @param deck          catalog passcodes, as the league app knows them
      * @param effects       effects from the effects library attached to this player; none exist yet, so any is refused
      * @param startingBoard cards on the field (or in the hand, Graveyard, banished) before the duel starts
+     * @param plan          a bot's game plan for its deck (YGO-152), by the duel service's id, over its profile; absent:
+     *                      none. An id the duel service doesn't know plays without one, so old duels still replay.
      */
     public record Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
-                         Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard) {
+                         Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard, String plan) {
+
+        /** A player without a game plan. */
+        public Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
+                      Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard) {
+            this(controller, bot, deck, startingLp, startingHand, drawPerTurn, effects, startingBoard, null);
+        }
 
         public Player {
             controller = controller == null ? Controller.BOT : controller;
@@ -90,6 +98,7 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
             if (drawPerTurn != null) notNegative("drawPerTurn", drawPerTurn);
             effects = effects == null ? List.of() : List.copyOf(effects);
             startingBoard = startingBoard == null ? List.of() : List.copyOf(startingBoard);
+            plan = plan == null || plan.isBlank() ? null : plan;
         }
 
         public int startingLp(Rules rules) {

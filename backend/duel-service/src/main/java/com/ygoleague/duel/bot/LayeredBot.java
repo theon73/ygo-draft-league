@@ -7,11 +7,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Layers asked in order, most specific first (an NPC's plan, then card rules), and a bot that answers whatever none
- * of them do (normally {@link GenericBot}).
+ * Layers asked in order, most specific first (a deck's game plan, YGO-152), and a bot that answers whatever none of
+ * them do (normally {@link GenericBot}). Each layer is given the rest of the stack, to answer by asking it a narrower
+ * question ({@link Layer}).
  * <p>
  * The fallback only sees the prompts it answers, so its own per-turn bookkeeping (how often it activated a card)
- * misses what the layers did; layers that take over a whole decision (a main phase) should answer all of it.
+ * misses what the layers did; a layer that starts something (an activation) should answer what follows from it (the
+ * card the effect picks).
  */
 public final class LayeredBot implements Bot {
 
@@ -25,10 +27,13 @@ public final class LayeredBot implements Bot {
 
     @Override
     public byte[] answer(Prompt prompt, Board board) {
-        for (Layer layer : layers) {
-            Optional<byte[]> a = layer.answer(prompt, board);
-            if (a.isPresent()) return a.get();
-        }
-        return fallback.answer(prompt, board);
+        return answer(0, prompt, board);
+    }
+
+    private byte[] answer(int from, Prompt prompt, Board board) {
+        if (from == layers.size()) return fallback.answer(prompt, board);
+        Bot below = (p, b) -> answer(from + 1, p, b);
+        Optional<byte[]> a = layers.get(from).answer(prompt, board, below);
+        return a.orElseGet(() -> below.answer(prompt, board));
     }
 }

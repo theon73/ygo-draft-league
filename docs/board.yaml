@@ -39,10 +39,23 @@ items:
     status: idea
     notes: Aggression, LP risk, removal patience, recklessness; stored per bot deck, applied by the existing rules.
 
-  - id: bot-game-plans
-    title: Deck-specific bot game plans
+  - id: YGO-152
+    title: Deck game plans; first plan Demise, King of Armageddon
+    status: doing
+    notes: >
+      Plans are code in the duel service (a Layer over the card rules), picked per bot deck on the Bot Decks page. The
+      Demise plan is Theo's old-sim notes (docs/deck-plans/demise.md); his rules win over the general ones for this
+      deck. Sim: 68-71% to 84-93% against the spike's Gauntlet decks.
+    links: [docs/deck-plans/demise.md]
+
+  - id: general-rule-candidates
+    title: General card rules suggested by the Demise plan
     status: idea
-    notes: A Layer per deck that needs one (above the card rules), picked by a plan id; checked with bot-vs-bot duels.
+    notes: >
+      Built Demise-only first (Theo, 2026-12-10); decide later which become card rules for every deck: discard priority
+      (spares before key cards), search for the missing piece, Set only what you'll use (Common Charity, Karma Cut),
+      chain a Set card about to be destroyed (Karma Cut vs Harpies' Hunting Ground).
+    links: [docs/deck-plans/demise.md]
 
   - id: coverage-ranking
     title: Rank fallback cards by how often bot duels use them

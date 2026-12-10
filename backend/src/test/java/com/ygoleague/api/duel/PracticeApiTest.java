@@ -507,6 +507,37 @@ class PracticeApiTest {
         assertThat(spec.getAllValues()).extracting(DuelSpec::reveal).containsExactly(false, true);
     }
 
+    /** YGO-152: a bot deck's game plan, set on the admin page, goes with it into the duel (chosen or drawn at random). */
+    @Test
+    void aBotDecksGamePlanGoesWithItIntoTheDuel() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        when(service.plans()).thenReturn(List.of(new DuelServiceClient.Plan("demise-koa", "Demise, King of Armageddon", "...")));
+        String goat = folder("GOAT", null);
+        String bot = publish(yugi, editorDeck(yugi, "Magicians", "3 Dark Magician"), goat, "Chaos");
+        String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+
+        admin(get("/api/admin/bot-decks"), yugi, null)
+                .andExpect(jsonPath("$.plans[0].id").value("demise-koa"))
+                .andExpect(jsonPath("$.decks[0].plan").doesNotExist());
+        send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
+                "{\"plan\": \"demise-koa\"}").andExpect(status().isForbidden());
+        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
+                "{\"plan\": \"demise-koa\"}").andExpect(status().isNoContent());
+        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].plan").value("demise-koa"));
+
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + bot + "\"}").andExpect(status().isCreated());
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"random\": \"BOT\"}").andExpect(status().isCreated());
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"random\": \"EDITOR\"}").andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service, org.mockito.Mockito.times(3)).start(spec.capture());
+        assertThat(spec.getAllValues()).extracting(s -> s.players().get(1).plan()).containsExactly("demise-koa", "demise-koa", null);
+        assertThat(spec.getAllValues()).extracting(s -> s.players().get(0).plan()).containsOnlyNulls();
+
+        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
+                "{\"plan\": null}").andExpect(status().isNoContent());
+        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].plan").doesNotExist());
+    }
+
     String folder(String name, Long banList) throws Exception {
         String body = admin(post("/api/admin/bot-decks/folders"), yugi,
                 "{\"name\": \"" + name + "\", \"banListId\": " + banList + "}").andExpect(status().isCreated())

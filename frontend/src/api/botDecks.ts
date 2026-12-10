@@ -16,12 +16,16 @@ export interface BotDeck {
   publishedBy: string | null;
   sourceVariantId: string | null; // the editor deck it was copied from, while that exists
   sourceDeckId: string | null;
+  plan: string | null;            // its game plan's id (YGO-152), or none
 }
+
+/** A bot game plan the duel service has (YGO-152): deck-specific play over the card rules. */
+export interface BotPlan { id: string; name: string; description: string }
 
 /** What keeps a bot deck out of duels: cards over its folder's ban list, cards the engine can't play (null: can't say). */
 export interface BotDeckNotes { banList: BanViolation[]; unplayable: string[] | null }
 
-export interface BotDeckOverview { folders: BotFolder[]; decks: BotDeck[]; notes: Record<string, BotDeckNotes> }
+export interface BotDeckOverview { folders: BotFolder[]; decks: BotDeck[]; notes: Record<string, BotDeckNotes>; plans: BotPlan[] }
 
 export const botDeckApi = {
   overview: () => apiGet<BotDeckOverview>("/admin/bot-decks"),
@@ -32,5 +36,6 @@ export const botDeckApi = {
   publish: (variantId: string, folderId: string, name: string) => apiPost<BotDeck>("/admin/bot-decks", { variantId, folderId, name }),
   update: (id: string, name: string, folderId: string) => apiPut(`/admin/bot-decks/${id}`, { name, folderId }),
   refresh: (id: string) => apiPost<BotDeck>(`/admin/bot-decks/${id}/refresh`),
+  setPlan: (id: string, plan: string | null) => apiPut(`/admin/bot-decks/${id}/plan`, { plan }),
   remove: (id: string) => apiDelete(`/admin/bot-decks/${id}`),
 };

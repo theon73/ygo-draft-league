@@ -35,10 +35,10 @@ public class BotDecks {
 
     /**
      * A bot deck as the admin page lists it. {@code sourceVariantId}/{@code sourceDeckId}: the editor deck it was copied
-     * from, while that exists (null after it's deleted for good).
+     * from, while that exists (null after it's deleted for good). {@code plan}: its game plan's id (YGO-152), or null.
      */
     public record BotDeck(String id, String name, String folderId, String folder, Long banListId, int main, int extra,
-                          Instant publishedAt, String publishedBy, String sourceVariantId, String sourceDeckId) {}
+                          Instant publishedAt, String publishedBy, String sourceVariantId, String sourceDeckId, String plan) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -71,7 +71,7 @@ public class BotDecks {
                         select d.id, d.name, f.id, f.name, f.ban_list_id,
                                (select count(*) from bot_deck_card c where c.bot_deck_id = d.id and c.section = 'MAIN'),
                                (select count(*) from bot_deck_card c where c.bot_deck_id = d.id and c.section = 'EXTRA'),
-                               d.published_at, u.display_name, d.source_variant_id, v.deck_id
+                               d.published_at, u.display_name, d.source_variant_id, v.deck_id, d.plan
                         from bot_deck d join bot_deck_folder f on f.id = d.folder_id
                         left join app_user u on u.id = d.published_by
                         left join deck_variant v on v.id = d.source_variant_id
@@ -80,7 +80,7 @@ public class BotDecks {
                         ids.encode(PublicIdType.BOT_DECK_FOLDER, rs.getLong(3)), rs.getString(4), rs.getObject(5, Long.class),
                         rs.getInt(6), rs.getInt(7), rs.getTimestamp(8).toInstant(), rs.getString(9),
                         rs.getObject(10) == null ? null : ids.encode(PublicIdType.DECK_VARIANT, rs.getLong(10)),
-                        rs.getObject(11) == null ? null : ids.encode(PublicIdType.DECK, rs.getLong(11))))
+                        rs.getObject(11) == null ? null : ids.encode(PublicIdType.DECK, rs.getLong(11)), rs.getString(12)))
                 .list();
     }
 
@@ -101,6 +101,14 @@ public class BotDecks {
                         .add(new DeckService.DuelCard(rs.getLong(2), rs.getString(3), rs.getLong(4), rs.getLong(5))))
                 .list();
         return Optional.of(new DeckService.DuelList(label.get(), main, extra, List.of()));
+    }
+
+    /** A bot deck's game plan (YGO-152), or null for none or no such deck. */
+    @Transactional(readOnly = true)
+    public String plan(String botDeckId) {
+        Optional<Long> id = ids.decode(PublicIdType.BOT_DECK, botDeckId);
+        if (id.isEmpty()) return null;
+        return db.sql("select plan from bot_deck where id = ?").param(id.get()).query(String.class).optional().orElse(null);
     }
 
     /** The bot decks of a folder (null: all of them), by public id. 404 for no such folder. */
@@ -202,6 +210,18 @@ public class BotDecks {
         writeCards(id, list);
         db.sql("update bot_deck set published_at = now(), published_by = ? where id = ?").params(userId, id).update();
         return find(id);
+    }
+
+    /**
+     * Sets a bot deck's game plan (YGO-152): a plan's id as the duel service names it, or null/blank for none. Not
+     * checked against the duel service's list: an id it doesn't know plays without a plan.
+     */
+    @Transactional
+    public void setPlan(String botDeckId, String plan) {
+        long id = deck(botDeckId);
+        String p = plan == null || plan.isBlank() ? null : plan.strip();
+        if (p != null && (p.length() > MAX_NAME || !p.matches("[a-z0-9-]+"))) throw bad("No such game plan");
+        db.sql("update bot_deck set plan = :p where id = :id").param("p", p, java.sql.Types.VARCHAR).param("id", id).update();
     }
 
     @Transactional

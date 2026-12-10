@@ -666,6 +666,10 @@ All rules decided (2026-12-07). **YGO-119** built the card-tags file, the value 
 **YGO-120** rules 9-19 and the bot's memory; **YGO-121** rules 21-22; **YGO-122** rules 23-26 (build notes below).
 Later: the pieces listed under "Not yet" in YGO-120's and YGO-122's notes.
 
+Deck-specific play sits above these rules as game plans (YGO-152, `docs/deck-plans/`); where a plan's rules and these
+disagree, the plan wins for its deck. The Demise plan suggested a few general rules to consider here; they're listed
+at the end of `docs/deck-plans/demise.md` and on the board (`general-rule-candidates`).
+
 ## Build notes (YGO-119)
 
 - **Card tags:** `backend/duel-service/tools/card_tags.py` reads every pool card's script and writes
