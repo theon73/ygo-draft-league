@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { matchApi } from "../../api/duel";
 import { apiDelete, apiGet, apiPost, apiPut, type GauntletMatch, type GauntletPlayerRef, type GauntletRating, type GauntletResults } from "../../api/client";
 import { useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
@@ -10,6 +12,8 @@ import Select from "../../components/Select";
 // any number of games, no best-of); one reports, the other confirms with one press (from the callout at the top of the
 // Gauntlet page, the Results list, or Home), and a report nobody answers confirms itself after 3 days. The creator can
 // correct or remove any result. Each confirmed result moves both players' ladder ratings (YGO-78), shown beside it.
+// YGO-149: games are played in the app instead. "Duel" challenges another player, and each game is recorded by itself
+// as it ends; reporting by hand stays, tucked away, for games played elsewhere (Dueling Nexus, another sim).
 
 /** The Results section's data, refetched every 20 s while the tab is visible (no live push yet). */
 export function useGauntletResults(gauntletId: string, enabled: boolean) {
@@ -135,17 +139,21 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
       <h2>
         Results
         <InfoTip label="How results work">
-          Played some games? Record them here: choose your opponent and how many games each of you won, as many as you played
-          (up to {r.maxGames} at a time). Play more later and record them too. Your opponent confirms (or disputes it if
-          it's wrong); if nobody answers, it counts after {Math.round(r.confirmHours / 24)} days. A disputed result doesn't
-          count until one of you reports it again or the Gauntlet's creator settles it. Every game counts for the ladder
-          rating (on the Stats page): beating a stronger player, or winning with a weaker deck, gains more.
+          Duel another player here: each game counts as soon as it ends, as many as you like. Leaving a game or forfeiting
+          a match counts as a loss. Every game counts for the ladder rating (on the Stats page): beating a stronger player,
+          or winning with a weaker deck, gains more.
         </InfoTip>
       </h2>
 
-      {r.cantReport ? <p className="muted small">{r.cantReport}</p>
-        : <RecordForm maxGames={r.maxGames} opponents={r.opponents} busy={busy}
-                      onRecord={(opponentId, yourGames, theirGames) => act(() => apiPost<GauntletResults>(base, { opponentId, yourGames, theirGames }), "Result recorded. Your opponent confirms it.")} />}
+      {r.cantReport ? <p className="muted small">{r.cantReport}</p> : (
+        <>
+          <DuelPanel gauntletId={gauntletId} opponents={r.opponents} />
+          <ReportElsewhere>
+            <RecordForm maxGames={r.maxGames} opponents={r.opponents} busy={busy}
+                        onRecord={(opponentId, yourGames, theirGames) => act(() => apiPost<GauntletResults>(base, { opponentId, yourGames, theirGames }), "Result recorded. Your opponent confirms it.")} />
+          </ReportElsewhere>
+        </>
+      )}
 
       {showStandings && (
         <div className="table-scroll">
@@ -177,6 +185,8 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
               <div className="match-line">
                 <span className="match-score">{scoreLine(m)}</span>
                 <MatchStatus m={m} />
+                {m.walkover && <span className="muted small" title="Won without being played out: not in card stats">walkover</span>}
+                {m.replay && <Link to={`/duels/${m.replay}/replay`} className="small">Replay</Link>}
                 {m.changeA !== null && (
                   <span className="small rating-change" title="How much it moved each player's ladder rating">
                     {m.b.you ? `you ${signed(-m.changeA)}, ${m.a.name} ${signed(m.changeA)}`
@@ -235,8 +245,73 @@ function MatchStatus({ m }: { m: GauntletMatch }) {
     case "DISPUTED":
       return <span className="badge bad">Disputed{m.disputedBy ? ` by ${m.disputedBy}` : ""}</span>;
     default:
+      if (m.inApp && !m.byOwner) return <span className="badge good" title="Played in the app: it counted as it ended">Played here</span>;
       return <span className="badge good">{m.byOwner ? "Set by the creator" : m.autoConfirmed ? "Confirmed (no answer)" : "Confirmed"}</span>;
   }
+}
+
+/**
+ * Challenge another player whose deck is done (YGO-149): a Duel button each. Best of 1 unless "Match format" asks for a
+ * best of 3. The challenge opens its match page, where you wait for them to accept.
+ */
+function DuelPanel({ gauntletId, opponents }: { gauntletId: string; opponents: GauntletPlayerRef[] }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [bestOf3, setBestOf3] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const duel = async (o: GauntletPlayerRef) => {
+    setBusy(o.playerId);
+    try {
+      const m = await matchApi.challenge(gauntletId, o.playerId, { bestOf: bestOf3 ? 3 : 1 });
+      navigate(`/duels/match/${m.code}`);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="gauntlet-duel">
+      <div className="gauntlet-duel-head">
+        <strong className="small">Duel</strong>
+        <label className="check small">
+          <input type="checkbox" checked={bestOf3} onChange={(e) => setBestOf3(e.target.checked)} />
+          Match format: best of 3
+        </label>
+      </div>
+      <ul className="gauntlet-duel-list">
+        {opponents.map((o) => (
+          <li key={o.playerId}>
+            <PlayerAvatar name={o.name} passcode={o.avatarPasscode} size="sm" />
+            <span className="gauntlet-duel-name">{o.name}</span>
+            <button type="button" className="sm" disabled={busy !== null} onClick={() => void duel(o)}>
+              {busy === o.playerId ? "Challenging…" : "Duel"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Reporting by hand, for games played outside the app: closed until asked for. */
+function ReportElsewhere({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className="report-elsewhere-toggle">
+        {/* A plain button (ux-guidelines: other actions), not ghost: it should read as a button, yet not as required. */}
+        <button type="button" className="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide the report form" : "Report a result from elsewhere"}
+        </button>
+        <InfoTip label="Games played outside the app">
+          For games played somewhere else, such as Dueling Nexus or another duel sim. Choose your opponent and how many games
+          each of you won; they confirm it (or dispute it), and if nobody answers it counts after 3 days. Games played here
+          count by themselves.
+        </InfoTip>
+      </p>
+      {open && children}
+    </>
+  );
 }
 
 /** Whether a sitting's score works (as the backend checks it): 1 to maxGames games in all. */

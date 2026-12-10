@@ -1317,6 +1317,12 @@ export interface GauntletMatch {
   canCorrect: boolean;
   /** How much a confirmed result moved a's ladder rating, rounded (b moved the opposite); null otherwise (YGO-78). */
   changeA: number | null;
+  /** Played in the app (YGO-149): recorded by itself as the game ended. */
+  inApp: boolean;
+  /** Won without being played out: the opponent left the duel, or forfeited the match. Not in card stats. */
+  walkover: boolean;
+  /** The game's duel, for its replay: only when you played it. */
+  replay: string | null;
 }
 
 /** A player's ladder rating across every Gauntlet (YGO-78). */

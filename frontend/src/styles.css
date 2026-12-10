@@ -3120,3 +3120,14 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
   .rps-reveal-side .rps-icon, .match-coin .duel-toss-item, .match-coin-result, .match-reveal-result { animation: none; }
   .rps-reveal-side.won .rps-icon { color: var(--accent); }
 }
+
+/* Gauntlet duels (YGO-149): challenge a player from the Results section; reporting by hand tucked away. */
+.gauntlet-duel { margin: 0.25rem 0 0.75rem; }
+.gauntlet-duel-head { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.35rem; }
+.gauntlet-duel-head label.check { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-2); }
+.gauntlet-duel-head input[type="checkbox"] { min-width: 0; }
+.gauntlet-duel-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem 1rem; }
+.gauntlet-duel-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.5rem; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
+.gauntlet-duel-list .player-avatar { margin: 0; }
+.gauntlet-duel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-elsewhere-toggle { display: flex; align-items: center; gap: 0.3rem; margin: 0 0 0.75rem; }

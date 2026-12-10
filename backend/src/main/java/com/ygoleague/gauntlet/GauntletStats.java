@@ -166,10 +166,11 @@ public class GauntletStats {
                         (Long) rs.getObject(5), rs.getString(6), rs.getString(7), (Integer) rs.getObject(8), rs.getBoolean(9), rs.getString(10)))
                 .list();
 
+        // Walkovers (YGO-149: the opponent left, or forfeited) count on the ladder but say nothing about the cards.
         List<Match> matches = scopeIds.isEmpty() ? List.of() : jdbc.sql("""
                         select m.player_a_id, m.player_b_id, r.games_a, r.games_b, m.created_at
                         from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
-                        where m.gauntlet_id in (:g)""")
+                        where m.gauntlet_id in (:g) and not m.walkover""")
                 .param("g", scopeIds)
                 .query((rs, n) -> new Match(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4), rs.getTimestamp(5).toInstant()))
                 .list();

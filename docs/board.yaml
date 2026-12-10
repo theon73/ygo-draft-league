@@ -41,9 +41,12 @@ items:
       Bot-vs-bot duels measuring each card's win rate when drawn, to suggest tier changes. Also: balancing draft
       packages, bot regression checks. Deprioritized; after the coverage report, since bot misplays skew it.
 
-  - id: gauntlet-pvp
-    title: Gauntlet matches played in-app
-    status: idea
+  - id: YGO-149
+    title: Gauntlet duels played in the app
+    status: doing
     notes: |
-      Theo, 2026-12-09: after the general Player Duel. A Gauntlet match played as a Player Duel records its result
-      (no report and confirm), with a void both players agree to; decide whether it uses the Gauntlet's match length.
+      Theo, 2026-12-10: challenge a player from the Gauntlet's Results (Duel button); both play their Gauntlet decks under
+      standard rules. Best of 1 by default, "Match format: best of 3" checkbox; Play again for more games. Each game is
+      recorded as it ends (confirmed one-game sitting). Leaving or forfeiting counts as a loss (a walkover: on the ladder,
+      not in card stats). Reporting by hand moved behind "Report a result from elsewhere".
+    links: [docs/gauntlet-design.md]

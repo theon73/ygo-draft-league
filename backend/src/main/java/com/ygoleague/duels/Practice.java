@@ -404,8 +404,16 @@ public class Practice {
                 .map(DeckService.DuelDeck::cutoff).orElse(null);
     }
 
+    /**
+     * The user's own playable Gauntlet deck: finished, or (once the drafting has ended) any deck with picks, as Gauntlet
+     * results count it (YGO-149: a Gauntlet duel plays the deck the results would).
+     */
     private boolean owns(long userId, long playerId) {
-        return db.sql("select count(*) from gauntlet_player where id = ? and user_id = ? and finished_at is not null")
+        return db.sql("""
+                        select count(*) from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
+                        where p.id = ? and p.user_id = ?
+                          and (p.finished_at is not null
+                               or g.status = 'ENDED' and exists (select 1 from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null))""")
                 .params(playerId, userId).query(Integer.class).single() > 0;
     }
 

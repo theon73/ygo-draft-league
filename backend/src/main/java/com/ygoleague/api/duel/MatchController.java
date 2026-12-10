@@ -41,6 +41,25 @@ public class MatchController {
     }
 
     /** Who you can invite: friends, then people you share a Gauntlet or league with. */
+    /** A Gauntlet duel (YGO-149): challenge another player of the Gauntlet. */
+    @PostMapping("/challenge")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Matches.View challenge(@RequestBody Matches.ChallengeRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.challenge(body, user);
+    }
+
+    /** "Play again": the same opponent, decks and rules, from a finished match. */
+    @PostMapping("/{code}/rematch")
+    public Matches.View rematch(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.rematch(code, user);
+    }
+
+    /** The challenged player turns it down. */
+    @PostMapping("/{code}/decline")
+    public Matches.View decline(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.decline(code, user);
+    }
+
     @GetMapping("/people")
     public List<Matches.Person> people(@AuthenticationPrincipal CurrentUser user) {
         return matches.people(user);
