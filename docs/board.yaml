@@ -11,13 +11,6 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-146
-    title: Token pictures
-    status: review
-    notes: >
-      Printed tokens show their own card; the rest a grey token card with the art of the card that makes it (Skyblaster
-      Token → Phantom Skyblaster), from tools/token_art.py. The draw animation moved to its own entry below.
-
   - id: bot-decks
     title: Preset bot decks, published from the deck editor
     status: idea
@@ -36,15 +29,6 @@ items:
     status: idea
     notes: A Layer per deck that needs one (above the card rules), picked by a plan id; checked with bot-vs-bot duels.
 
-  - id: draw-animation
-    title: Drawn cards still show in hand before they land (live)
-    status: next
-    notes: >
-      Theo, 2026-12-09: still seen on the live site after YGO-141, whose fix (hide the card's own hand slot until the
-      flying copy lands) is in the live bundle but was never watched live. Both players' draw-phase draws: the card
-      appears in the hand first, then a card flies in to it. Next ticket after YGO-144; reproduce with the duel service.
-    links: [frontend/src/pages/duel/useBoardAnimations.ts, frontend/src/pages/duel/animations.ts]
-
   - id: coverage-ranking
     title: Rank fallback cards by how often bot duels use them
     status: idea
@@ -57,10 +41,12 @@ items:
       Bot-vs-bot duels measuring each card's win rate when drawn, to suggest tier changes. Also: balancing draft
       packages, bot regression checks. Deprioritized; after the coverage report, since bot misplays skew it.
 
-  - id: equip-traps-as-tricks
-    title: Equip Traps as battle tricks on the opponent's turn
-    status: idea
-    notes: Metalmorph and friends are only played in the bot's own turn since YGO-141.
+  - id: YGO-147
+    title: Equip Traps as battle tricks
+    status: doing
+    notes: >
+      Metalmorph and friends were only played in the bot's own Main Phase since YGO-141. Now also mid-battle on either
+      turn, when the boost flips the battle (rule 7's test).
 
   - id: multiplayer-duels
     title: Human-vs-human duels (spike)

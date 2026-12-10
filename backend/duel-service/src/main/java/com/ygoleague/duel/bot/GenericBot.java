@@ -637,6 +637,9 @@ public final class GenericBot implements Bot {
                 }
             } else if (family == CardRules.Family.TRICK && battle != null) {
                 v = judge(a, family, board, battle[0], battle[1]);
+            } else if (family == CardRules.Family.EQUIP && battle != null
+                    && CardRules.isEquipTrap(tags.card(a.card().code()))) {
+                v = rules.equipTrick(a.card().code(), battle[0], battle[1], board);   // Metalmorph mid-battle (YGO-147)
             } else if (family == CardRules.Family.DRAW_SEARCH && theirEnd && !(e.isPresent() && e.get().does("skip-draw"))) {
                 // A draw that skips the bot's Draw Phase (Reckless Greed) waits for its Main Phase 1 (rule 8): fired at
                 // the end of the opponent's turn it would cost the draw the bot is about to make (Theo, YGO-123).
