@@ -8,6 +8,7 @@ import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { useConfirm } from "../../components/Feedback";
 import TeamAvatarPicker, { avatarScopes } from "./TeamAvatar";
+import Select from "../../components/Select";
 
 // A member's role. Commissioner and player are independent, so a person can be both; "none" means they're in the
 // league and just follow along. (Underneath, roles belong to the league's season.)
@@ -205,10 +206,8 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                   </td>
                   <td>
                     {manage ? (
-                      <select value={current} onChange={(e) => void setRole(r, e.target.value as SeasonRole)}
-                              aria-label={`Role of ${r.displayName}`}>
-                        {optionsFor(r).map((o) => <option key={o} value={o}>{ROLE_LABEL[o]}</option>)}
-                      </select>
+                      <Select value={current} onChange={(v) => void setRole(r, v as SeasonRole)} ariaLabel={`Role of ${r.displayName}`}
+                              options={optionsFor(r).map((o) => ({ value: o, label: ROLE_LABEL[o] }))} />
                     ) : (
                       ROLE_LABEL[current]
                     )}

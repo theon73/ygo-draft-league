@@ -14,6 +14,7 @@ import PoolFilters from "../leagues/PoolFilters";
 import { poolQueryString } from "../leagues/poolQuery";
 import { usePoolParams } from "../leagues/usePoolParams";
 import { statusLabel } from "./banStatus";
+import Select from "../../components/Select";
 
 const PAGE_SIZE = 50;
 
@@ -54,21 +55,26 @@ export default function CardsPage() {
 
   return (
     <section className="cards-page">
-      <h2>Cards</h2>
+      <h2>Card Database</h2>
       <p className="muted lead">
-        Every TCG card, or one format's pool: pick a cutoff and a ban list to see what a season with them would draft from.
+        Every TCG card, or one format's pool: pick a ban list (and a cutoff) to see what a league with them would draft from.
       </p>
 
       <section className="panel format-panel">
         <div className="format-controls">
-          <label><span className="label-text">TCG cutoff <InfoTip>Cards released in the TCG on or before this date. Empty: the whole catalog.</InfoTip></span>
-            <input type="date" value={cutoff} onChange={(e) => setParam("cutoff", e.target.value)} />
-          </label>
+          {/* The ban list first; it sets the cutoff to its date unless one was typed by hand (YGO-144, as in league rules). */}
           <label><span className="label-text">Ban list</span>
-            <select value={banList} onChange={(e) => setParam("banList", e.target.value)}>
-              <option value="">None (up to 3 of anything)</option>
-              {lists.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
+            <Select value={banList} onChange={(v) => {
+              const date = (id: string) => lists.find((b) => String(b.id) === id)?.effectiveDate ?? "";
+              const follows = !cutoff || cutoff === date(banList);
+              setParams(follows && date(v) ? { banList: v, cutoff: date(v) } : { banList: v });
+            }} options={[
+              { value: "", label: "None (up to 3 of anything)" },
+              ...lists.map((b) => ({ value: String(b.id), label: b.name })),
+            ]} />
+          </label>
+          <label><span className="label-text">TCG cutoff <InfoTip>Cards released in the TCG on or before this date: the ban list's date when you pick one. Empty: the whole catalog.</InfoTip></span>
+            <input type="date" value={cutoff} onChange={(e) => setParam("cutoff", e.target.value)} />
           </label>
           {(cutoff || banList) && <button className="ghost" onClick={() => setParams({ cutoff: "", banList: "" })}>Whole catalog</button>}
         </div>
@@ -77,7 +83,7 @@ export default function CardsPage() {
         {(cutoff || banList) && (
           <p className="muted small format-note">
             A preview{cutoff && <> of cards released by {fmtDay(cutoff)}</>}{chosenList && <> with {chosenList.name}</>}.
-            A season's pool can differ: commissioners add exceptions and soft bans on its Pool tab.
+            A league's pool can differ: commissioners add exceptions and soft bans on its Pool tab.
           </p>
         )}
 
@@ -118,7 +124,8 @@ const SHOWN_LISTS = 6;      // the first few in the chosen order; the rest behin
 const FILTER_FROM = 10;     // a name/year filter once there are this many lists
 
 // The official ban lists as a compact table (YGO-38: built for 20+ lists), newest first or oldest
-// first. The first six show; "Show all" reveals the rest, and with many lists a filter matches name or year.
+// first. The first six show; "Show all" reveals the rest, and with many lists a filter matches name or year. Collapsed
+// by default (YGO-144): most people come for the cards, and a format is also chosen from the Ban list drop-down above.
 function BanListTable({ lists, cutoff, banList, onBrowse }: {
   lists: BanListInfo[]; cutoff: string; banList: string; onBrowse: (b: BanListInfo) => void;
 }) {
@@ -137,9 +144,9 @@ function BanListTable({ lists, cutoff, banList, onBrowse }: {
   const shown = all || term ? matching : matching.filter((b, i) => i < SHOWN_LISTS || isActive(b));
 
   return (
-    <div className="banlist-table">
+    <details className="banlist-table">
+      <summary><h4>Official ban lists <span className="muted">{lists.length}</span></h4></summary>
       <div className="lists-head">
-        <h4>Official ban lists <span className="muted">{lists.length}</span></h4>
         {lists.length > 1 && (
           <nav className="tabs small" aria-label="Sort ban lists">
             <button className={oldestFirst ? undefined : "active"} aria-pressed={!oldestFirst} onClick={() => setOldestFirst(false)}>Newest first</button>
@@ -181,7 +188,7 @@ function BanListTable({ lists, cutoff, banList, onBrowse }: {
       {!term && matching.length > SHOWN_LISTS && (
         <button className="link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${matching.length} lists`}</button>
       )}
-    </div>
+    </details>
   );
 }
 

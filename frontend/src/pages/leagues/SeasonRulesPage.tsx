@@ -7,6 +7,8 @@ import { currentWeekNote } from "./currentWeek";
 import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { Loading } from "../../components/Feedback";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 const dayLabel = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
 // The same description the server gives (PlayoffService.shape), live while editing.
@@ -28,6 +30,8 @@ function playoffShape(direct: number, playIn: number): string {
 
 /** Today's date (YYYY-MM-DD) in a time zone. */
 const today = (zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());
+
+const BEST_OF = numberOptions([1, 3, 5, 7, 9]);
 
 const TIEBREAKERS: Record<Tiebreaker, string> = { GAME_DIFF: "Game difference", GAMES_WON: "Games won", HEAD_TO_HEAD: "Head-to-head" };
 
@@ -130,6 +134,15 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   // that as its own option so the form doesn't silently move it.
   const pinned = rules.format.banList;
   const pinnedIsOld = pinned && pinned.revisionId !== pinned.latestRevisionId;
+  // The ban list comes first and sets the cutoff to its own date (YGO-144). A cutoff typed by hand stays: it only
+  // follows the list while it's empty or still the previous list's date.
+  const listDate = (revisionId: string) => banLists.find((b) => String(b.latestRevisionId) === revisionId)?.effectiveDate ?? null;
+  const chooseBanList = (revisionId: string) => {
+    const previous = listDate(banList);
+    const next = listDate(revisionId);
+    if (next && (!cutoff || cutoff === previous)) setCutoff(next);
+    setBanList(revisionId);
+  };
   const fmtWeek = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { timeZone: rules.calendar.timeZone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -149,10 +162,8 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
           Round-robin: every pair of players meets the chosen number of times, one round per week. The rounds follow the player
           list until the league starts. Swiss, weekly head-to-head and ladder formats come later.
         </InfoTip></span>
-          <select value={format} onChange={(e) => setFormat(e.target.value)} disabled={!edit || rules.started}>
-            <option value="">Not chosen</option>
-            <option value="ROUND_ROBIN">Round-robin</option>
-          </select>
+          <Select value={format} onChange={setFormat} disabled={!edit || rules.started}
+                  options={[{ value: "", label: "Not chosen" }, { value: "ROUND_ROBIN", label: "Round-robin" }]} />
         </label>
         {roundRobin && (
           <label>Each pair plays
@@ -164,9 +175,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         )}
         <label>Matches are best of
           {/* Unlike the format, this can change mid-season (from the week you choose below). */}
-          <select value={bestOf} onChange={(e) => setBestOf(e.target.value)} disabled={!edit}>
-            {[1, 3, 5, 7, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <Select className="compact" value={bestOf} onChange={setBestOf} disabled={!edit} options={BEST_OF} />
         </label>
       </div>
       {rules.competition.format === "ROUND_ROBIN" && rules.competition.rounds !== null && (
@@ -184,7 +193,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
       <div className="form-grid">
         <label><span className="label-text">Start date <InfoTip>
           Week 1 begins at the first week start on or after this date. Weeks start {dayLabel(rules.calendar.weekStartsOn)} {rules.calendar.weekStartsAt}
-          {" "}({rules.calendar.timeZone.replaceAll("_", " ")}){rules.calendar.weekStartLocked ? ", locked in when the league began." : ", from the league settings; that's locked in when the season begins."}
+          {" "}({rules.calendar.timeZone.replaceAll("_", " ")}){rules.calendar.weekStartLocked ? ", locked in when the league began." : ", from the league settings; that's locked in when the league begins."}
         </InfoTip></span>
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={!edit || rules.started} />
         </label>
@@ -218,24 +227,21 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
       {show("format") && (<>
       <h4>Format</h4>
       <div className="form-grid">
+        <label><span className="label-text">Ban list <InfoTip>The league keeps the exact revision you pick, even if the list is updated later.</InfoTip></span>
+          <Select value={banList} onChange={chooseBanList} disabled={!edit} options={[
+            { value: "", label: "None" },
+            ...(pinnedIsOld && pinned ? [{ value: String(pinned.revisionId), label: pinned.name, hint: `revision ${pinned.revision}, current` }] : []),
+            ...banLists.map((b) => ({
+              value: String(b.latestRevisionId), label: b.name,
+              hint: `${b.official ? "official" : "league list"}, revision ${b.latestRevision}`,
+            })),
+          ]} />
+        </label>
         <label><span className="label-text">TCG cutoff <InfoTip>
           Cards released in the TCG on or before the cutoff make up the dated pool; add exceptions on top of it on the Pool tab.
-          Left empty, it's set to today when you save.
+          Picking a ban list sets it to the list's date; change it for a different cutoff. Left empty, it's set to today when you save.
         </InfoTip></span>
           <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} disabled={!edit} />
-        </label>
-        <label><span className="label-text">Ban list <InfoTip>The league keeps the exact revision you pick, even if the list is updated later.</InfoTip></span>
-          <select value={banList} onChange={(e) => setBanList(e.target.value)} disabled={!edit}>
-            <option value="">None</option>
-            {pinnedIsOld && pinned && (
-              <option value={pinned.revisionId}>{pinned.name} (revision {pinned.revision}, current)</option>
-            )}
-            {banLists.map((b) => (
-              <option key={b.listId} value={b.latestRevisionId}>
-                {b.name} ({b.official ? "official" : "league list"}, revision {b.latestRevision})
-              </option>
-            ))}
-          </select>
         </label>
       </div>
       {pinnedIsOld && pinned && (
@@ -316,7 +322,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
       <h4>Playoffs</h4>
       {rules.playoffsStarted && <p className="muted">The playoffs have started, so these settings are fixed.</p>}
       <label className="check">
-        <input type="checkbox" checked={poOn} onChange={(e) => setPoOn(e.target.checked)} disabled={!edit || rules.playoffsStarted} /> This season has playoffs
+        <input type="checkbox" checked={poOn} onChange={(e) => setPoOn(e.target.checked)} disabled={!edit || rules.playoffsStarted} /> This league has playoffs
         <InfoTip>Without playoffs, the regular-season standings decide the champion.</InfoTip>
       </label>
       {poOn && (
@@ -326,11 +332,11 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
               <input type="number" min={1} max={64} value={direct} onChange={(e) => setDirect(e.target.value)} disabled={!edit || rules.playoffsStarted} />
             </label>
             <label>Play-in
-              <select value={playIn} onChange={(e) => setPlayIn(e.target.value)} disabled={!edit || rules.playoffsStarted}>
-                <option value="0">None</option>
-                <option value="2">2 teams: one match for one spot</option>
-                <option value="4">4 teams: two spots</option>
-              </select>
+              <Select value={playIn} onChange={setPlayIn} disabled={!edit || rules.playoffsStarted} options={[
+                { value: "0", label: "None" },
+                { value: "2", label: "2 teams: one match for one spot" },
+                { value: "4", label: "4 teams: two spots" },
+              ]} />
             </label>
           </div>
           <p className="muted">{playoffShape(Number(direct), Number(playIn))}</p>
@@ -340,7 +346,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
           </label>
           {poOwnBo && (
             <label className="inline-label indent">Playoff matches are best of{" "}
-              <select value={poBo} onChange={(e) => setPoBo(e.target.value)} disabled={!edit || rules.playoffsStarted}>{[1, 3, 5, 7, 9].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+              <Select className="compact" value={poBo} onChange={setPoBo} disabled={!edit || rules.playoffsStarted} options={BEST_OF} />
             </label>
           )}
           {Number(playIn) > 0 && (
@@ -351,7 +357,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
               </label>
               {piOwnBo && (
                 <label className="inline-label indent">Play-in matches are best of{" "}
-                  <select value={piBo} onChange={(e) => setPiBo(e.target.value)} disabled={!edit || rules.playoffsStarted}>{[1, 3, 5, 7, 9].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                  <Select className="compact" value={piBo} onChange={setPiBo} disabled={!edit || rules.playoffsStarted} options={BEST_OF} />
                 </label>
               )}
             </>
@@ -429,12 +435,12 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
           `Weeks start ${r.calendar.weekStartsOn.charAt(0) + r.calendar.weekStartsOn.slice(1).toLowerCase()} ${r.calendar.weekStartsAt} (${r.calendar.timeZone.replaceAll("_", " ")})`,
         ])}
         {card("Cards", [
-          r.format.tcgCutoff ? <>Released in the TCG by <strong>{fmtDay(r.format.tcgCutoff)}</strong></> : "No cutoff yet",
           r.format.banList
             ? <>Ban list: <strong>{r.format.banList.official
                 ? <Link to={`/cards/banlists/${r.format.banList.listId}`}>{r.format.banList.name}</Link>
                 : r.format.banList.name}</strong></>
             : "No ban list: up to 3 copies of anything",
+          r.format.tcgCutoff ? <>Released in the TCG by <strong>{fmtDay(r.format.tcgCutoff)}</strong></> : "No cutoff yet",
           "One owner per card; house rules per card are on the Pool tab",
         ])}
         {card("Trades and free agents", [

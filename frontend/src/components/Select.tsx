@@ -6,6 +6,9 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 // arrow keys move the highlight, so it works from the keyboard and with screen readers like a native one:
 //   ↑/↓ open it and move, Home/End jump, Enter/Space choose, Escape/Tab close, typing a letter jumps to a match.
 // With `placeholder` and a value of "" it shows the placeholder, which makes it an action menu ("New conversation…").
+// Options with a `group` sit under that group's heading (like <optgroup>; keep a group's options together), and
+// `indent` steps an option in (a folder tree). Size: it's at least 12rem wide; className "compact" fits its content
+// (numbers, short words).
 
 export interface SelectOption {
   value: string;
@@ -13,9 +16,11 @@ export interface SelectOption {
   icon?: ReactNode;
   hint?: string;
   disabled?: boolean;
+  group?: string; // shown as a heading above the first option of each run of the same group
+  indent?: number; // levels to step the option in
 }
 
-export default function Select({ value, options, onChange, placeholder, ariaLabel, className, disabled }: {
+export default function Select({ value, options, onChange, placeholder, ariaLabel, className, disabled, autoFocus }: {
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;
@@ -23,10 +28,12 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
+  autoFocus?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [up, setUp] = useState(false); // opens upwards when there's no room below
+  const [left, setLeft] = useState(false); // lines up with the button's right edge when there's no room on the right
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -44,14 +51,15 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
 
   // Keeps the highlighted option in view as it moves.
   useLayoutEffect(() => {
-    if (open) list.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, id]);
 
   const enabled = (i: number) => !!options[i] && !options[i].disabled;
   const show = () => {
     if (disabled || options.length === 0) return;
     const r = button.current!.getBoundingClientRect();
     setUp(window.innerHeight - r.bottom < 280 && r.top > window.innerHeight - r.bottom);
+    setLeft(window.innerWidth - r.left < 360 && r.right > window.innerWidth - r.left);
     const at = options.findIndex((o) => o.value === value);
     setActive(at >= 0 ? at : Math.max(0, options.findIndex((o) => !o.disabled)));
     setOpen(true);
@@ -94,22 +102,27 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
     <div className={`select${open ? " open" : ""}${className ? ` ${className}` : ""}`} ref={root}>
       <button type="button" ref={button} className="select-button" role="combobox" aria-haspopup="listbox" aria-expanded={open}
               aria-controls={`${id}-list`} aria-label={ariaLabel} aria-activedescendant={open ? `${id}-${active}` : undefined}
-              disabled={disabled} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
+              disabled={disabled} autoFocus={autoFocus} onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
         {chosen?.icon}
         <span className={`select-value${chosen ? "" : " placeholder"}`}>{chosen?.label ?? placeholder ?? ""}</span>
         <span className="select-caret" aria-hidden="true" />
       </button>
       {open && (
-        <ul className={`select-list${up ? " up" : ""}`} role="listbox" id={`${id}-list`} ref={list} aria-label={ariaLabel}>
-          {options.map((o, i) => (
+        <ul className={`select-list${up ? " up" : ""}${left ? " left" : ""}`} role="listbox" id={`${id}-list`} ref={list} aria-label={ariaLabel}>
+          {options.map((o, i) => [
+            o.group && o.group !== options[i - 1]?.group
+              ? <li key={`group-${i}`} role="presentation" className="select-group">{o.group}</li> : null,
             <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value} aria-disabled={o.disabled || undefined}
                 className={`${i === active ? "active" : ""}${o.value === value ? " chosen" : ""}${o.disabled ? " disabled" : ""}`}
-                onPointerMove={() => enabled(i) && setActive(i)} onClick={() => choose(i)}>
+                style={o.indent ? { paddingLeft: `${0.5 + o.indent}rem` } : undefined}
+                // preventDefault: inside a <label>, the click would otherwise reach the label, which clicks the button again
+                // and reopens the list.
+                onPointerMove={() => enabled(i) && setActive(i)} onClick={(e) => { e.preventDefault(); choose(i); }}>
               {o.icon}
               <span className="select-label">{o.label}{o.hint && <span className="select-hint">{o.hint}</span>}</span>
               {o.value === value && <span className="select-check" aria-hidden="true">✓</span>}
-            </li>
-          ))}
+            </li>,
+          ])}
         </ul>
       )}
     </div>

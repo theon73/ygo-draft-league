@@ -323,23 +323,15 @@ export interface SeasonDetail {
   playoffsStarted?: boolean;
   setupStep?: number | null; // the setup wizard's step to resume at (YGO-32); null when not in use
   unreadMessages?: number; // your unread trade messages and offers in this season (YGO-34)
-  copiedFrom?: SeasonRef | null; // the season this one was copied from (YGO-39)
-  next?: SeasonRef | null; // the league's next season after this one (YGO-39)
 }
 
-/** The latest recorded seat order: a random draw, or (YGO-39) the reverse of an earlier season's standings. */
+/** The latest recorded seat order: a random draw, or on a few old seasons (YGO-39, since removed) the reverse of an earlier one's standings. */
 export interface SeatDrawRecord {
   drawnBy: string;
   drawnAt: string;
   order: string[];
   method?: "RANDOM" | "REVERSE_STANDINGS"; // missing before YGO-39 means RANDOM
   basedOn?: string | null; // REVERSE_STANDINGS: the season whose standings were reversed
-}
-
-export interface SeasonRef {
-  id: string;
-  name: string;
-  status: SeasonStatus;
 }
 
 /** Something waiting on the viewer (YGO-31): from /me/needs-you (every league) or a season's /needs-you. */
@@ -1390,6 +1382,7 @@ export interface PlayerProfile {
     headToHead: WinRecord | null;
   }[];
   /** Your record against them; null on your own profile. */
+  leagueCount?: number; // every league (shared ones on someone else's profile); `leagues` holds the 3 most recent (YGO-144)
   headToHead: { gauntletGamesWon: number; gauntletGamesLost: number; leagues: WinRecord } | null;
 }
 

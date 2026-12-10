@@ -158,7 +158,7 @@ public class RosterService {
                 .param("s", s).param("c", cardId).param("rev", pool.banListRevision(season), java.sql.Types.BIGINT)
                 .query((rs, n) -> PoolService.cardRow(rs))
                 .optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "That card isn't in this season's pool"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "That card isn't in this league's pool"));
 
         List<Owner> owners = jdbc.sql("""
                         select m.id, m.display_name, h.quantity, e.at, e.week

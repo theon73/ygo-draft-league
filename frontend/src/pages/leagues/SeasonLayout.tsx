@@ -8,6 +8,7 @@ import { seasonStatusLabel } from "./seasonStatus";
 import CountBadge from "../../components/CountBadge";
 import { openEventStream } from "../../hooks/eventStream";
 import MessagesPanel from "./MessagesPage";
+import Select from "../../components/Select";
 
 // Everything under /leagues/:leagueId/seasons/:seasonId. Same pattern as LeagueLayout: load the
 // season once, show its tabs, and give it (and reload) to every page below via useSeason().
@@ -142,16 +143,11 @@ export default function SeasonLayout() {
         {league.seasons.length > 1 && (
           <label className="season-switch">
             Season
-            <select
-              value={s.id}
-              onChange={(e) => navigate(`/leagues/${league.id}/seasons/${e.target.value}`)}
-            >
-              {league.seasons.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}{x.id === league.currentSeasonId ? " (current)" : ""}{x.unread ? ` · ${x.unread} unread` : ""}
-                </option>
-              ))}
-            </select>
+            <Select className="sm" value={s.id} onChange={(v) => navigate(`/leagues/${league.id}/seasons/${v}`)}
+                    options={league.seasons.map((x) => ({
+                      value: x.id, label: x.name,
+                      hint: [x.id === league.currentSeasonId ? "current" : "", x.unread ? `${x.unread} unread` : ""].filter(Boolean).join(" · ") || undefined,
+                    }))} />
           </label>
         )}
       </div>

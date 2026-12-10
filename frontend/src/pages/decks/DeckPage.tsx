@@ -449,7 +449,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         }} />
         <p className="editor-counts muted">
           Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
-          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: a ban list and release cutoff, or a league season"
+          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: a ban list and release cutoff, or a league"
                   onClick={() => actions.setDialog(
                     <FormatDialog format={meta.format} lists={lists} onClose={actions.close}
                                   onSave={async (choice: FormatChoice) => {
@@ -466,17 +466,23 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           )}
         </p>
         <div className="editor-header-actions">
-          <button type="button" className="sm" onClick={() => void saved(() => actions.download(ref, variantId))}>Download .ydk</button>
-          <button type="button" className="sm" onClick={() => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null))}>View as text</button>
-          <button type="button" className="sm" title="Practice against the bot with this deck (or the variant on screen)"
-                  onClick={() => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`))}>Duel a bot</button>
-          <button type="button" className="sm" title="Try your opening hands against an opponent that does nothing: a random hand, going first; choose cards on the duel page"
-                  onClick={() => void saved(async () => {   // saved first: the duel reads the saved deck
-                    try {
-                      const { id } = await duelApi.startHandTest(variantId ?? baseVariantId);
-                      navigate(`/duels/${id}`);
-                    } catch (e) { toast((e as Error).message, "bad"); }
-                  })}>Test hands</button>
+          {/* Related actions share a drop-down (YGO-144): fewer buttons in the header. Each saves first, so they use the saved deck. */}
+          <Menu text="Play" label="Play this deck (or the variant on screen)" items={[
+            { label: "Duel a bot", hint: "A practice duel against the bot",
+              onClick: () => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`)) },
+            { label: "Test hands", hint: "Random opening hands against an opponent that does nothing",
+              onClick: () => void saved(async () => {
+                try {
+                  const { id } = await duelApi.startHandTest(variantId ?? baseVariantId);
+                  navigate(`/duels/${id}`);
+                } catch (e) { toast((e as Error).message, "bad"); }
+              }) },
+          ]} />
+          <Menu text="Export" label="Export this deck (or the variant on screen)" items={[
+            { label: "Download .ydk", hint: "For YGOPro, EDOPro and Dueling Nexus", onClick: () => void saved(() => actions.download(ref, variantId)) },
+            { label: "View as text", hint: "A list to copy or share",
+              onClick: () => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null)) },
+          ]} />
           <Menu label="More deck actions" items={[
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },

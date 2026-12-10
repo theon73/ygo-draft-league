@@ -240,8 +240,8 @@ export default function CardReviewPage() {
   });
 
   if (!session) return <Loading />;
-  if (!user?.admin) return <section><h1>Card review</h1><p>Only site admins can review cards.</p></section>;
-  if (ratings.status === 404) return <section><h1>Card review</h1><p>There's no rating set called {set}.</p></section>;
+  if (!user?.admin) return <section><h1>Card Review</h1><p>Only site admins can review cards.</p></section>;
+  if (ratings.status === 404) return <section><h1>Card Review</h1><p>There's no rating set called {set}.</p></section>;
   const error = ratings.error ?? workshop.error ?? order.error;
   if (error) return <p className="bad">Couldn't load the review ({error})</p>;
   if (!cards || !data || !order.data || !exclusive) return <Loading />;
@@ -264,7 +264,7 @@ export default function CardReviewPage() {
     <section className="ratings review">
       <p className="crumbs"><Link to="/gauntlets">Gauntlet</Link> / <Link to="/gauntlets/ratings">Card ratings</Link></p>
       <div className="section-head page-head">
-        <h1>{passMode ? "Review Claude's pass" : "Card review"} <span className="muted">{set}</span></h1>
+        <h1>{passMode ? "Review Claude's Pass" : "Card Review"} <span className="muted">{set}</span></h1>
         <button className={passMode ? "" : "ghost"} onClick={() => setMode(!passMode)}>
           {passMode ? "Back to all cards" : "Review Claude's pass"}
         </button>

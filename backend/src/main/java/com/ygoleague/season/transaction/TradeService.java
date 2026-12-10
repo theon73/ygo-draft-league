@@ -381,7 +381,7 @@ public class TradeService {
         if (to.userId() == null) return;
         String league = publicIds.encode(PublicIdType.LEAGUE, season.getLeague().getId());
         String seasonId = publicIds.encode(PublicIdType.SEASON, season.getId());
-        Note n = Note.of(kind, actor.userId(), title, season.getLeague().getName() + ", " + season.getName() + ". " + detail,
+        Note n = Note.of(kind, actor.userId(), title, season.title() + ". " + detail,
                 "/leagues/" + league + "/seasons/" + seasonId + "/messages?with=" + players.publicMemberId(with));
         bell.send(to.userId(), groupKey == null ? n : n.grouped(groupKey));
     }
@@ -650,9 +650,9 @@ public class TradeService {
         if (as == null || as.isBlank()) {
             return actors.stream().filter(p -> p.memberId() == ref.me().getId()).findFirst()
                     .or(() -> actors.stream().findFirst())
-                    .orElseThrow(() -> forbidden("You aren't playing this season"));
+                    .orElseThrow(() -> forbidden("You aren't playing in this league"));
         }
-        Player p = players.byPublicMemberId(season, as).orElseThrow(() -> bad("That member isn't playing this season"));
+        Player p = players.byPublicMemberId(season, as).orElseThrow(() -> bad("That member isn't playing in this league"));
         if (actors.stream().noneMatch(a -> a.id() == p.id())) {
             throw forbidden("You can only trade as yourself" + (ref.commissioner() ? " or a placeholder player" : ""));
         }
@@ -661,7 +661,7 @@ public class TradeService {
 
     private Player other(Season season, Player me, String memberId) {
         if (memberId == null || memberId.isBlank()) throw bad("Choose the other player");
-        Player other = players.byPublicMemberId(season, memberId).orElseThrow(() -> bad("That member isn't playing this season"));
+        Player other = players.byPublicMemberId(season, memberId).orElseThrow(() -> bad("That member isn't playing in this league"));
         if (other.id() == me.id()) throw bad("You can't trade with yourself");
         return other;
     }

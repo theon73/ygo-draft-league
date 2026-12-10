@@ -159,8 +159,8 @@ public class FreeAgencyService {
     /** Whose claim it is: the caller by default; another player only for a commissioner. */
     private Player target(Season season, SeasonAccess.SeasonRef ref, String memberId) {
         Player player = memberId == null || memberId.isBlank()
-                ? players.byMember(season, ref.me().getId()).orElseThrow(() -> bad("You aren't playing this season"))
-                : players.byPublicMemberId(season, memberId).orElseThrow(() -> bad("That member isn't playing this season"));
+                ? players.byMember(season, ref.me().getId()).orElseThrow(() -> bad("You aren't playing in this league"))
+                : players.byPublicMemberId(season, memberId).orElseThrow(() -> bad("That member isn't playing in this league"));
         if (player.memberId() != ref.me().getId() && !ref.commissioner()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a commissioner can make a claim for another player");
         }

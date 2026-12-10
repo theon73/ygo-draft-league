@@ -3,6 +3,7 @@ import type { PoolFacets } from "../../api/client";
 import ChipGroup from "../../components/ChipGroup";
 import MultiSelect from "../../components/MultiSelect";
 import { activeFilterCount, type MultiParam, type RangeParam } from "./poolQuery";
+import Select from "../../components/Select";
 
 // Search, sort and the browse filters. Within a filter, choices mean "any of these"; different
 // filters must all match. So "Fusion, Synchro" + "Effect" = effect Fusions and effect Synchros.
@@ -14,7 +15,13 @@ const SUMMONS = opts([["RITUAL", "Ritual"], ["FUSION", "Fusion"], ["SYNCHRO", "S
 const TEXTS = opts([["NORMAL", "Normal (no effect)"], ["EFFECT", "Effect"]]);
 const ABILITIES = opts([["TUNER", "Tuner"], ["FLIP", "Flip"], ["UNION", "Union"], ["GEMINI", "Gemini"], ["SPIRIT", "Spirit"], ["TOON", "Toon"], ["PENDULUM", "Pendulum"]]);
 const BAN = opts([["FORBIDDEN", "Forbidden"], ["LIMITED", "Limited"], ["SEMI_LIMITED", "Semi-Limited"], ["UNLIMITED", "Not on the list"]]);
-const SORTS = opts([["", "Name"], ["RELEASE", "Newest first"], ["ATK", "ATK, high to low"], ["DEF", "DEF, high to low"], ["LEVEL", "Level/Rank/Link, high to low"]]);
+const SORTS = opts([["", "Name"], ["RELEASE", "Release date"], ["ATK", "ATK"], ["DEF", "DEF"], ["LEVEL", "Level/Rank/Link"]]);
+// The direction (YGO-144): ?dir=ASC|DESC, or missing for the sort's default (names A to Z, the rest newest or highest
+// first; the backend applies the same default). What each direction means for each sort, for the toggle's label.
+const ORDER_WORDS: Record<string, [asc: string, desc: string]> = {
+  "": ["A to Z", "Z to A"], RELEASE: ["Oldest first", "Newest first"], ATK: ["Low to high", "High to low"],
+  DEF: ["Low to high", "High to low"], LEVEL: ["Low to high", "High to low"],
+};
 const RANGES: { name: RangeParam; label: string }[] = [
   { name: "level", label: "Level" }, { name: "rank", label: "Rank" }, { name: "link", label: "Link rating" },
   { name: "atk", label: "ATK" }, { name: "def", label: "DEF" }, { name: "scale", label: "Pendulum scale" },
@@ -51,6 +58,10 @@ export default function PoolFilters({ params, setOne, setSome, setList, clear, f
   const active = activeFilterCount(params);
   const list = (name: MultiParam) => params.getAll(name);
 
+  const sort = params.get("sort") ?? "";
+  const words = ORDER_WORDS[sort] ?? ORDER_WORDS[""];
+  const desc = params.get("dir") ? params.get("dir") === "DESC" : sort !== "";
+
   return (
     <div className="pool-filters">
       <form onSubmit={(e) => { e.preventDefault(); setSome({ q: q.trim(), cardText: cardText.trim() }); }}>
@@ -58,9 +69,15 @@ export default function PoolFilters({ params, setOne, setSome, setList, clear, f
         <input value={cardText} onChange={(e) => setCardText(e.target.value)} placeholder="Card text contains (e.g. banish)"
                aria-label="Card text contains" maxLength={100} />
         {!live && <button type="submit">Search</button>}
-        <select value={params.get("sort") ?? ""} onChange={(e) => setOne("sort", e.target.value)} aria-label="Sort by">
-          {SORTS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
-        </select>
+        <span className="sort-control">
+          {/* A new sort starts in its own default direction. */}
+          <Select value={sort} onChange={(v) => setSome({ sort: v, dir: "" })} ariaLabel="Sort by"
+                  options={SORTS.map((o) => ({ value: o.value, label: `Sort: ${o.label}` }))} />
+          <button type="button" className="sort-dir" onClick={() => setOne("dir", desc ? "ASC" : "DESC")}
+                  aria-label={`${words[desc ? 1 : 0]}; switch to ${words[desc ? 0 : 1].toLowerCase()}`} title={words[desc ? 1 : 0]}>
+            <span aria-hidden="true">{desc ? "↓" : "↑"}</span>
+          </button>
+        </span>
       </form>
       <ChipGroup label="Show" options={KINDS} selected={kinds} onChange={(v) => setList("kind", v)} />
       {showAvailable && (

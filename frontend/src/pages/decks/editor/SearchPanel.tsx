@@ -49,7 +49,7 @@ const HOLDERS: Record<"player" | "watcher", { value: Holder; label: string; titl
     { value: "FREE", label: "Free agents", title: "Cards nobody holds: claim them to play them in league matches" },
   ],
   watcher: [
-    { value: "ALL", label: "Whole pool", title: "Every card in the season's pool" },
+    { value: "ALL", label: "Whole pool", title: "Every card in the league's pool" },
     { value: "FREE", label: "Free agents", title: "Cards nobody holds" },
   ],
 };
@@ -137,7 +137,7 @@ function PoolSearch({ season, list, maxOf, statuses, onAdd, onFocus, onDragCard,
                </span>
                {season.player && holder !== "MINE" && (
                  <p className="muted small holder-note">
-                   {holder === "MINE_OR_FREE" ? "Your cards first, then free agents (FA). " : ""}
+                   {holder === "MINE_OR_FREE" ? "Your cards first, then free agents. " : ""}
                    Free agents are flagged in the deck until you claim them.
                  </p>
                )}
@@ -147,7 +147,7 @@ function PoolSearch({ season, list, maxOf, statuses, onAdd, onFocus, onDragCard,
            onPage={(p) => setParam("page", String(p))}>
       {c?.items.map((item) => {
         const h = season.check ? holding(season.check, item.cardId) : null;
-        const tag = item.softBanned ? <span className="badge ban-forbidden" title="Soft-banned in this season">Soft-banned</span>
+        const tag = item.softBanned ? <span className="badge ban-forbidden" title="Soft-banned in this league">Soft-banned</span>
           : h === "mine" ? <span className="badge holder-mine" title="On your roster">Yours</span>
           : h === "free" && season.player && holder === "FREE" ? null
           : h === "free" && season.player ? <span className="badge holder-free" title="Nobody holds it: claim it to play it in league matches">FA</span>

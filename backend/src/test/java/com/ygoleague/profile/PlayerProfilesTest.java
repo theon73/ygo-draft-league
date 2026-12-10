@@ -112,6 +112,20 @@ class PlayerProfilesTest {
     }
 
     @Test
+    void onlyTheThreeMostRecentLeaguesShowWithTheCount() {
+        // YGO-144: by the newest season, else when the league was made; the Leagues page has the rest.
+        for (int i = 1; i <= 5; i++) {
+            long l = league("L" + i, alice);
+            jdbc.update("update league set created_at = now() - make_interval(days => ?) where id = ?", 10 - i, l);
+        }
+        long old = jdbc.queryForObject("select id from league where name = 'L1'", Long.class);
+        jdbc.update("insert into season (league_id, name, created_at) values (?, 'Fresh', now())", old);   // a new season lifts L1
+        PlayerProfiles.ProfileView mine = profiles.view(id(alice), alice);
+        assertEquals(List.of("L1", "L5", "L4"), mine.leagues().stream().map(PlayerProfiles.LeagueCard::league).toList());
+        assertEquals(5, mine.leagueCount());
+    }
+
+    @Test
     void outcomesFromOneSeat() {
         var win = new com.ygoleague.competition.Standings.Result<>(1L, 2L, 2, 1, null);
         assertEquals("W", PlayerProfiles.outcome(win, 1L));

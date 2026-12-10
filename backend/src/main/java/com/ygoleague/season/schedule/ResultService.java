@@ -271,7 +271,7 @@ public class ResultService {
         String league = publicIds.encode(PublicIdType.LEAGUE, season.getLeague().getId());
         String seasonId = publicIds.encode(PublicIdType.SEASON, season.getId());
         inbox.send(userId, Note.of(kind, actor == null ? null : actor.userId(), title,
-                season.getLeague().getName() + ", " + season.getName() + ". " + detail, "/leagues/" + league + "/seasons/" + seasonId + "/schedule"));
+                season.title() + ". " + detail, "/leagues/" + league + "/seasons/" + seasonId + "/schedule"));
     }
 
     /** "You 2–1 Bob", from the reader's side. */
@@ -392,7 +392,7 @@ public class ResultService {
     }
 
     private void open(Season season) {
-        if (season.getStatus() != SeasonStatus.ACTIVE) throw conflict("Results are reported while the season is in progress");
+        if (season.getStatus() != SeasonStatus.ACTIVE) throw conflict("Results are reported once the draft is done, until the league is over");
     }
 
     private void lock(Season season) {

@@ -57,7 +57,7 @@ public class SeasonAccess {
         leagues.lockById(me.getLeague().getId());
         Season season = seasonOf(me.getLeague(), publicSeasonId);
         if (!commissions(season, me)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only this season's commissioners can do this");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only this league's commissioners can do this");
         }
         return new SeasonRef(me, season, true);
     }
@@ -76,6 +76,6 @@ public class SeasonAccess {
         return publicIds.decode(PublicIdType.SEASON, publicSeasonId)
                 .flatMap(seasons::findById)
                 .filter(s -> s.getLeague().getId().equals(league.getId()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such season"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such league"));
     }
 }

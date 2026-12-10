@@ -8,6 +8,8 @@ import { useSeason } from "./SeasonLayout";
 import { useConfirm, Loading } from "../../components/Feedback";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { hasPlayoffsSection, PlayoffsSection } from "./PlayoffsPage";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 // The Schedule tab (YGO-25): this week's matchups first, then every week. Drawn automatically when
 // the draft completes; commissioners can draw again until week 1 begins. Results (YGO-26) are
@@ -331,9 +333,9 @@ export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, br
       {forfeit === "" && (
         <>
           <div className="score-entry">
-            <label>{m.a.name} <select value={a} onChange={(e) => setA(Number(e.target.value))}>{options.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <label>{m.a.name} <Select className="compact" value={String(a)} onChange={(v) => setA(Number(v))} ariaLabel={`Games ${m.a.name} won`} options={numberOptions(options)} /></label>
             <span className="muted">–</span>
-            <label><select value={b} onChange={(e) => setB(Number(e.target.value))}>{options.map((n) => <option key={n} value={n}>{n}</option>)}</select> {m.b!.name}</label>
+            <label><Select className="compact" value={String(b)} onChange={(v) => setB(Number(v))} ariaLabel={`Games ${m.b!.name} won`} options={numberOptions(options)} /> {m.b!.name}</label>
           </div>
           <p className={valid || (a === 0 && b === 0) ? "muted" : "bad"}>
             {valid ? `That's ${outcome}.` : a === 0 && b === 0 ? "Pick the games each player won."

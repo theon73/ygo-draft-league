@@ -147,6 +147,19 @@ class PoolBrowseApiTest {
     }
 
     @Test
+    void eachSortCanRunEitherWay() throws Exception {
+        // YGO-144: dir flips any sort; without it (older links) a sort keeps its own default direction.
+        List<String> byAtk = page("deck=MAIN&sort=ATK");
+        Assertions.assertEquals(byAtk, page("deck=MAIN&sort=ATK&dir=DESC"));
+        // Lowest ATK first; the two 2500s tie and stay in name order either way.
+        Assertions.assertEquals(List.of("Sangan", "Junk Synchron", "Y-Dragon Head", "Breaker the Magical Warrior", "Dark Magician", "Odd-Eyes Pendulum Dragon"),
+                page("deck=MAIN&sort=ATK&dir=ASC"));
+        List<String> byName = page("deck=MAIN");
+        Assertions.assertEquals(byName.reversed(), page("deck=MAIN&dir=DESC"));
+        Assertions.assertNotEquals("Decode Talker", page("kind=MONSTER&sort=RELEASE&dir=ASC").getFirst());
+    }
+
+    @Test
     void banStatusesAndPaging() throws Exception {
         long list = jdbc.queryForObject("insert into ban_list (official_key, name, effective_date) values ('tcg/x', 'List', '2008-03-01') returning id", Long.class);
         long rev = jdbc.queryForObject("insert into ban_list_revision (ban_list_id, revision, content_hash) values (?, 1, 'x') returning id", Long.class, list);

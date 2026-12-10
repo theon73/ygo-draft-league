@@ -264,11 +264,17 @@ export function CoverPicker({ deckName, entries, current, onSave, onClose }: {
 }
 
 /** A ⋯ button with a menu of actions; closes on a choice, a click elsewhere or Escape. */
-export function Menu({ label, items, className = "" }: {
-  label: string; className?: string;
-  items: ({ label: string; onClick: () => void; danger?: boolean } | "divider")[];
+/**
+ * A drop-down of actions. By default the button is a quiet "⋯" (`label` is its accessible name); with `text` it's a
+ * labelled button with a caret ("Export ▾"), for grouping related actions in a toolbar (YGO-144). An item's `hint`
+ * shows under its label.
+ */
+export function Menu({ label, text, items, className = "" }: {
+  label: string; text?: string; className?: string;
+  items: ({ label: string; onClick: () => void; danger?: boolean; hint?: string } | "divider")[];
 }) {
   const [open, setOpen] = useState(false);
+  const [start, setStart] = useState(false); // opens rightwards from the button's left edge when there's no room on its left
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -280,14 +286,23 @@ export function Menu({ label, items, className = "" }: {
   }, [open]);
   return (
     <div className={`menu ${className}`} ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className="menu-button" aria-label={label} aria-haspopup="menu" aria-expanded={open}
-              onClick={(e) => { e.preventDefault(); setOpen((o) => !o); }}>⋯</button>
+      <button type="button" className={text ? "sm menu-text-button" : "menu-button"} aria-label={text ? undefined : label}
+              title={text ? label : undefined} aria-haspopup="menu" aria-expanded={open}
+              onClick={(e) => {
+                e.preventDefault();
+                setStart(e.currentTarget.getBoundingClientRect().right < 260);
+                setOpen((o) => !o);
+              }}>
+        {text ? <>{text} <span className="menu-caret" aria-hidden="true" /></> : "⋯"}
+      </button>
       {open && (
-        <ul className="menu-list" role="menu">
+        <ul className={`menu-list${start ? " start" : ""}`} role="menu">
           {items.map((it, i) => it === "divider" ? <li key={i} className="menu-divider" role="separator" /> : (
             <li key={i}>
               <button type="button" role="menuitem" className={it.danger ? "danger-text" : ""}
-                      onClick={(e) => { e.preventDefault(); setOpen(false); it.onClick(); }}>{it.label}</button>
+                      onClick={(e) => { e.preventDefault(); setOpen(false); it.onClick(); }}>
+                {it.label}{it.hint && <span className="menu-hint">{it.hint}</span>}
+              </button>
             </li>
           ))}
         </ul>

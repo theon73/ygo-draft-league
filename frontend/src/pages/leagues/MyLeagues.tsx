@@ -21,7 +21,7 @@ export default function MyLeagues() {
   return (
     <section>
       <div className="section-head page-head">
-        <h1>My leagues</h1>
+        <h1>My Leagues</h1>
         <Link className="button primary" to="/leagues/new">Create a league</Link>
       </div>
       {leagues.error && <p className="bad">Couldn't load your leagues ({leagues.error})</p>}

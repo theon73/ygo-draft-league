@@ -55,9 +55,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li><b>Mid-season</b> (YGO-37): 10 players, the draft done, three weeks of results, a report
  *       waiting for confirmation, trades, offers, messages and a free-agent claim.</li>
  *   <li><b>Playoffs</b>: 6 players, the round robin done, the semifinals half played.</li>
- *   <li><b>Season complete</b> (YGO-39): 6 players, Season 1 over with a champion, ready for
- *       "Start the next season".</li>
- *   <li><b>Second season</b>: Season 1 complete, Season 2 (seated by reverse standings) in week 2.</li>
+ *   <li><b>Season complete</b> (YGO-39): 6 players, Season 1 over with a champion.</li>
+ *   <li><b>Second season</b>: an old two-season league, Season 1 complete, Season 2 in week 2.</li>
  * </ul>
  *
  * <p>Everything goes through the real services, as alice (the owner and commissioner) or, for their
@@ -142,7 +141,7 @@ class DevDemoLeagues implements ApplicationRunner {
                 new Scenario(DRAFTING, "draft in progress, alice on the clock", this::seedDrafting),
                 new Scenario(MID_SEASON, "10 players, week 4 current", this::seedMidSeason),
                 new Scenario(PLAYOFFS, "semifinals half played", this::seedPlayoffs),
-                new Scenario(COMPLETE, "Season 1 complete, ready for the next season", this::seedComplete),
+                new Scenario(COMPLETE, "Season 1 complete, with a champion", this::seedComplete),
                 new Scenario(SECOND_SEASON, "Season 1 complete, Season 2 in week 2", this::seedSecondSeason));
     }
 
@@ -181,7 +180,7 @@ class DevDemoLeagues implements ApplicationRunner {
     /** Calendar, players and pool done; the draft and season settings left for the wizard. */
     private void seedSetup() {
         Demo demo = league(SETUP, List.of("Erin", "Frank", "Grace", "Heidi"));
-        String seasonId = seasonService.create(demo.leagueId(), new SeasonService.CreateRequest("Season 1", null, null, null, null, null, true),
+        String seasonId = seasonService.create(demo.leagueId(), new SeasonService.CreateRequest("Season 1", true),
                 demo.alice()).id();
         Run run = seated(demo, seasonId, demo.members());
         saveRules(run, monday(2), null, 4, 0);
@@ -262,21 +261,21 @@ class DevDemoLeagues implements ApplicationRunner {
                         new ResultService.EnterRequest(2, 1, null, null, null), demo.alice()));
     }
 
-    /** YGO-39's league: Season 1 over, for trying "Start the next season" and the reverse-standings order. */
+    /** YGO-39's league: Season 1 over, with a champion. */
     private void seedComplete() {
         Demo demo = league(COMPLETE, List.of("Erin", "Frank"));
         completeSeason(demo, "Season 1", 39, monday(-demo.members().size()));
     }
 
-    /** Season 1 finished a few weeks ago; Season 2 was seated by reverse standings, drafted, and is in week 2. */
+    /**
+     * An old two-season league (before YGO-140 made every league one season): Season 1 finished a few
+     * weeks ago; Season 2 is drafted and in week 2. For the header's season switcher.
+     */
     private void seedSecondSeason() {
         Demo demo = league(SECOND_SEASON, List.of("Erin", "Frank"));
-        Run first = completeSeason(demo, "Season 1", 47, monday(-10));
-        String seasonId = seasonService.create(demo.leagueId(),
-                new SeasonService.CreateRequest("Season 2", first.seasonId(), true, false, false, false, null), demo.alice()).id();
-        seasonService.reverseStandingsSeats(demo.leagueId(), seasonId, demo.alice());
-        Run run = run(demo, seasonId, 48);
-        seasonService.setTeamName(demo.leagueId(), seasonId, demo.members().get(1), "Bob's Burners II", demo.alice());
+        completeSeason(demo, "Season 1", 47, monday(-10));
+        Run run = season(demo, "Season 2", 48);
+        seasonService.setTeamName(demo.leagueId(), run.seasonId(), demo.members().get(1), "Bob's Burners II", demo.alice());
         saveRules(run, monday(-1), null, 4, 0);
         draftAll(run, 5);
         playWeeks(run, 1);

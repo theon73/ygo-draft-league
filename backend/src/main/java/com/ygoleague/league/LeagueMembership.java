@@ -150,8 +150,8 @@ public class LeagueMembership {
         LeagueMember target = memberOf(league, memberId);
         if (target.getRole() == LeagueRole.OWNER) throw conflict("The league owner can't be removed");
         if (seasonPlayers.existsByMemberId(target.getId())) {
-            throw conflict(target.getDisplayName() + " is part of a season. Remove them from its participants first; "
-                    + "once a season has started, they stay in the league's history.");
+            throw conflict(target.getDisplayName() + " is one of the league's players. Take them off the players first; "
+                    + "once the draft has started, they stay in the league's history.");
         }
         // Commissioning a season isn't history the way playing is; it just ends.
         jdbc.sql("delete from season_commissioner where league_member_id = :m").param("m", target.getId()).update();

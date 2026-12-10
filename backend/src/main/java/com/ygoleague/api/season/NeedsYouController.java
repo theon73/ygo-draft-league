@@ -47,7 +47,7 @@ public class NeedsYouController {
             boolean g = p.kind().equals("GAUNTLET");
             out.add(new Item(g ? "GAUNTLET_INVITE" : "LEAGUE_INVITE", null, p.name(), null, null,
                     p.from() + " invited you to " + (g ? "the Gauntlet " : "the league ") + p.name(),
-                    g ? "Join and draft at your own pace." : "Join to play in its seasons.", null, null, p.id(), false, null));
+                    g ? "Join and draft at your own pace." : "Join to draft a team and play.", null, null, p.id(), false, null));
         }
         out.sort(NeedsYouService.ORDER);
         return out;

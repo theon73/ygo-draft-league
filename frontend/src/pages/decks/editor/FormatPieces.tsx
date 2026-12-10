@@ -3,6 +3,7 @@ import { deckApi, type BanListChoice, type DeckFormat, type LegalIn, type Season
 import { Loading } from "../../../components/Feedback";
 import { fmtDay } from "../../explore/Explore";
 import { Modal } from "../DeckDialogs";
+import Select, { type SelectOption } from "../../../components/Select";
 
 // The deck's format and checks (YGO-130): pick the format (a ban list and a release cutoff, or a league season, YGO-133),
 // check against any list you can see, and see every official list the deck is legal in.
@@ -14,26 +15,19 @@ export type Against = "format" | "none" | number;
 export const listLabel = (l: Pick<BanListChoice, "name" | "league">) => (l.league ? `${l.name} (${l.league})` : l.name);
 
 /** A drop-down of lists: official ones newest first, then each league's own. */
-function ListOptions({ lists }: { lists: BanListChoice[] }) {
-  const official = lists.filter((l) => l.official);
+/** The lists as drop-down options: each league's own lists under its name, then the official ones. */
+function listOptions(lists: BanListChoice[]): SelectOption[] {
   const leagues = [...new Set(lists.filter((l) => !l.official).map((l) => l.league ?? ""))];
-  return (
-    <>
-      {leagues.map((g) => (
-        <optgroup key={g} label={`${g}'s lists`}>
-          {lists.filter((l) => !l.official && (l.league ?? "") === g).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </optgroup>
-      ))}
-      <optgroup label="Official TCG lists">
-        {official.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-      </optgroup>
-    </>
-  );
+  return [
+    ...leagues.flatMap((g) => lists.filter((l) => !l.official && (l.league ?? "") === g)
+      .map((l) => ({ value: String(l.id), label: l.name, group: `${g}'s lists` }))),
+    ...lists.filter((l) => l.official).map((l) => ({ value: String(l.id), label: l.name, group: "Official TCG lists" })),
+  ];
 }
 
 export function formatSummary(f: DeckFormat | null): string {
   if (!f) return "No format";
-  if (f.unavailable) return "A league list or season you can't see any more";
+  if (f.unavailable) return "A league or league list you can't see any more";
   if (f.season) return f.season.name === f.season.league ? f.season.league : `${f.season.league} · ${f.season.name}`;
   const list = f.banList ? listLabel({ name: f.banList, league: f.league }) : "No ban list";
   return f.cutoff ? `${list} · cards to ${fmtDay(f.cutoff)}` : list;
@@ -47,8 +41,12 @@ export type FormatChoice =
 
 const STATUS_NOTE: Record<SeasonStatus, string> = { SETUP: "being set up", DRAFTING: "drafting", ACTIVE: "being played", COMPLETE: "finished" };
 
-/** "Spring 2027 (being played · you play)" for the season drop-down. */
-const seasonLabel = (s: SeasonChoice) => `${s.name} (${STATUS_NOTE[s.status]}${s.player ? " · you play" : ""}${s.current ? " · current" : ""})`;
+/** A league in the drop-down: its name (plus the season's on old multi-season leagues), and how it stands. */
+const seasonOption = (s: SeasonChoice): SelectOption => ({
+  value: `${s.leagueId}/${s.seasonId}`,
+  label: s.name === s.league ? s.league : `${s.league} · ${s.name}`,
+  hint: [STATUS_NOTE[s.status], s.player ? "you play" : "", s.current ? "" : "old season"].filter(Boolean).join(" · "),
+});
 
 /**
  * Choose the deck's format: a list (optional) and a cutoff (optional; empty means the list's own date), or one of your
@@ -84,7 +82,7 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
   };
   const submit = () => {
     if (kind === "season") {
-      if (!chosenSeason) { setError("Choose a season"); return; }
+      if (!chosenSeason) { setError("Choose a league"); return; }
       void save({ kind: "season", leagueId: chosenSeason.leagueId, seasonId: chosenSeason.seasonId });
     } else {
       void save({ kind: "list", banListId: listId ? Number(listId) : null, tcgCutoff: cutoff || null });
@@ -96,31 +94,23 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
         <p className="muted small">What the deck is built for. The checks use it, and the card search follows it.</p>
         <span className="layout-toggle format-kind" role="group" aria-label="Kind of format">
           <button type="button" className={kind === "list" ? "on" : ""} aria-pressed={kind === "list"} onClick={() => setKind("list")}>Ban list</button>
-          <button type="button" className={kind === "season" ? "on" : ""} aria-pressed={kind === "season"} onClick={() => setKind("season")}>League season</button>
+          <button type="button" className={kind === "season" ? "on" : ""} aria-pressed={kind === "season"} onClick={() => setKind("season")}>League</button>
         </span>
         {kind === "season" ? (
           !seasons ? <Loading /> : seasons.length === 0 ? (
-            <p className="muted small">You aren't in a league with a season yet.</p>
+            <p className="muted small">You aren't in a league yet.</p>
           ) : (
             <>
               <label className="field">
-                <span>Season</span>
-                <select value={seasonKey} onChange={(e) => setSeasonKey(e.target.value)} autoFocus>
-                  {leagues.map(([id, name]) => (
-                    <optgroup key={id} label={name}>
-                      {seasons.filter((s) => s.leagueId === id).map((s) => (
-                        <option key={s.seasonId} value={`${s.leagueId}/${s.seasonId}`}>{seasonLabel(s)}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                <span>League</span>
+                <Select value={seasonKey} onChange={setSeasonKey} autoFocus
+                        options={leagues.flatMap(([id]) => seasons.filter((s) => s.leagueId === id).map(seasonOption))} />
               </label>
               <p className="muted small">
-                The search shows the season's pool (its exceptions in, removed cards out): your roster and the free agents.
+                The search shows the league's pool (its exceptions in, removed cards out): your roster and the free agents.
                 The checks use its ban list, soft bans and league limits{chosenSeason?.player === false ? "" : ", and flag cards that aren't on your roster"}.
-                The deck stays with this season when the league starts a new one.
               </p>
-              {chosenSeason && !chosenSeason.player && <p className="muted small">You don't play in this season, so there's no roster to check against.</p>}
+              {chosenSeason && !chosenSeason.player && <p className="muted small">You don't play in this league, so there's no roster to check against.</p>}
             </>
           )
         ) : (
@@ -128,10 +118,8 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
             {!lists ? <Loading /> : (
               <label className="field">
                 <span>Ban list</span>
-                <select value={listId} onChange={(e) => setListId(e.target.value)} autoFocus>
-                  <option value="">None (up to 3 of any card)</option>
-                  <ListOptions lists={lists} />
-                </select>
+                <Select value={listId} onChange={setListId} autoFocus
+                        options={[{ value: "", label: "None (up to 3 of any card)" }, ...listOptions(lists)]} />
               </label>
             )}
             <label className="field">
@@ -162,14 +150,12 @@ export function AgainstPicker({ value, format, lists, onChange }: {
   return (
     <label className="against">
       <span className="muted small">Check against</span>
-      <select value={String(value)} onChange={(e) => {
-        const v = e.target.value;
-        onChange(v === "format" || v === "none" ? v : Number(v));
-      }}>
-        {format && !format.unavailable && <option value="format">The deck's format ({formatSummary(format)})</option>}
-        <option value="none">No ban list</option>
-        {lists && <ListOptions lists={lists} />}
-      </select>
+      <Select value={String(value)} ariaLabel="Check against" onChange={(v) => onChange(v === "format" || v === "none" ? v : Number(v))}
+              options={[
+                ...(format && !format.unavailable ? [{ value: "format", label: "The deck's format", hint: formatSummary(format) }] : []),
+                { value: "none", label: "No ban list" },
+                ...(lists ? listOptions(lists) : []),
+              ]} />
     </label>
   );
 }

@@ -70,7 +70,7 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
   const h = season ? holding(season, card.cardId) : null;
   const why = season?.limits.get(card.cardId)?.why;
   const standing = !season || !h ? null
-    : h === "outside" ? <span className="bad">Not in the {season.name} pool</span>
+    : h === "outside" ? <span className="bad">Not in the league's pool</span>
     : h === "mine" ? <span className="good">On your roster</span>
     : h === "other" ? <span className="bad">On {season.others.get(card.cardId)}'s roster</span>
     : season.mine ? <span className="holder-free-text">A free agent: claim it to play it in league matches</span>

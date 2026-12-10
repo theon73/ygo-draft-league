@@ -55,7 +55,7 @@ public class TransactionAnnouncer {
     public void announce(Season season, NotificationEvent event, String heading, String line) {
         Optional<LeagueNotifications.Target> target = settings.target(season.getLeague().getId(), event);
         if (target.isEmpty()) return;
-        String content = "**" + DiscordText.escape(season.getName()) + " " + heading + "**\n" + line;
+        String content = "**" + DiscordText.escape(season.title()) + " " + heading + "**\n" + line;
         Runnable post = () -> {
             try {
                 DiscordWebhook.Delivery d = discord.post(target.get().webhookUrl(), target.get().leagueName(), content, List.of());

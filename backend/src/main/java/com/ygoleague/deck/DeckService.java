@@ -491,7 +491,7 @@ public class DeckService {
     public void setFormat(String deckId, Long banListId, LocalDate tcgCutoff, String leagueId, String seasonId, CurrentUser user) {
         DeckRow d = require(deckId, user, false);
         Long season = seasonOf(leagueId, seasonId, user);
-        if (season != null && (banListId != null || tcgCutoff != null)) throw bad("A deck is built for a season or for a ban list, not both");
+        if (season != null && (banListId != null || tcgCutoff != null)) throw bad("A deck is built for a league or for a ban list, not both");
         if (banListId != null && !listVisible(banListId, user)) throw notFound();
         jdbc.sql("""
                         update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s, updated_at = now()
@@ -504,7 +504,7 @@ public class DeckService {
         boolean noLeague = leagueId == null || leagueId.isBlank();
         boolean noSeason = seasonId == null || seasonId.isBlank();
         if (noLeague && noSeason) return null;
-        if (noLeague || noSeason) throw bad("Choose a league and one of its seasons");
+        if (noLeague || noSeason) throw bad("Choose a league");
         return seasons.require(leagueId, seasonId, user);
     }
 

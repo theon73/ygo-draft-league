@@ -149,7 +149,7 @@ public class DraftQueue {
         return players.findBySeasonIdOrderBySeat(ref.season().getId()).stream()
                 .filter(p -> p.getSeat() != null && p.getMember().getId().equals(ref.me().getId()))
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only players in this season have a draft plan"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the league's players have a draft plan"));
     }
 
     private static void editable(Season season) {

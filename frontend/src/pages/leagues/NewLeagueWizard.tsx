@@ -5,6 +5,8 @@ import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useToast } from "../../components/Feedback";
 import { useApi } from "../../hooks/useApi";
 import { createLeagueSeason } from "./LeagueHome";
+import Select from "../../components/Select";
+import { zoneOptions } from "../../components/selectOptions";
 
 // Creating a league (YGO-32), as one flow that ends in its setup, so a new commissioner never lands in an empty league:
 //   1. The league: name, time zone and when its week starts. Its season (YGO-140: a league is one season, out of
@@ -14,7 +16,6 @@ import { createLeagueSeason } from "./LeagueHome";
 // The league exists after step 1, so the step and league live in the URL (?league=…&step=2) and a
 // reload or a return visit picks up where it was.
 
-const ZONES: string[] = Intl.supportedValuesOf("timeZone");
 const WEEKDAYS: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"];
 const dayLabel = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
 const STEPS = ["The league", "Its people", "Rules and draft"];
@@ -31,7 +32,7 @@ export default function NewLeagueWizard() {
   const to = (id: string, n: number) => setParams({ league: id, step: String(n) });
   return (
     <section className="wizard league-wizard">
-      <h1>Create a league</h1>
+      <h1>Create a League</h1>
       <ol className="wizard-steps" aria-label="Steps">
         {STEPS.map((title, i) => (
           <li key={title} className={i + 1 === step ? "current" : i + 1 < step ? "done" : undefined}>
@@ -80,15 +81,11 @@ function LeagueStep({ onCreated }: { onCreated: (id: string) => void }) {
       </label>
       <div className="form-grid">
         <label>Time zone
-          <select value={zone} onChange={(e) => setZone(e.target.value)}>
-            {(ZONES.includes(zone) ? ZONES : [zone, ...ZONES]).map((z) => <option key={z} value={z}>{z.replaceAll("_", " ")}</option>)}
-          </select>
+          <Select value={zone} onChange={setZone} options={zoneOptions(zone)} />
         </label>
         <label>Weeks start on
           <span className="inline-pair">
-            <select value={day} onChange={(e) => setDay(e.target.value as Weekday)}>
-              {WEEKDAYS.map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}
-            </select>
+            <Select value={day} onChange={(v) => setDay(v as Weekday)} options={WEEKDAYS.map((d) => ({ value: d, label: dayLabel(d) }))} />
             <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
           </span>
         </label>

@@ -4,6 +4,7 @@ import { useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import PlayerLink from "../../components/PlayerLink";
+import Select from "../../components/Select";
 
 // Gauntlet results (YGO-76). Any two players whose decks are done record the games they play, a sitting at a time (YGO-78:
 // any number of games, no best-of); one reports, the other confirms with one press (from the callout at the top of the
@@ -273,10 +274,8 @@ function RecordForm({ maxGames, opponents, busy, onRecord }: {
       <strong className="small">Record games</strong>
       <label>
         <span className="muted small">Against</span>
-        <select value={opponent} onChange={(e) => setOpponent(e.target.value)}>
-          {opponents.length !== 1 && <option value="">Choose…</option>}
-          {opponents.map((o) => <option key={o.playerId} value={o.playerId}>{o.name}</option>)}
-        </select>
+        <Select value={opponent} onChange={setOpponent} placeholder="Choose…"
+                options={opponents.map((o) => ({ value: String(o.playerId), label: o.name }))} />
       </label>
       <label>
         <span className="muted small">You won</span>

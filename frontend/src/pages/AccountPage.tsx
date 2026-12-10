@@ -75,5 +75,5 @@ export default function AccountPage() {
   const { session } = useSession();
   if (!session) return <Loading />;
   const id = session.user?.userId;
-  return id ? <Navigate to={`/players/${id}`} replace /> : <section><h1>Your account</h1><p>Sign in to see your account.</p></section>;
+  return id ? <Navigate to={`/players/${id}`} replace /> : <section><h1>Your Account</h1><p>Sign in to see your account.</p></section>;
 }

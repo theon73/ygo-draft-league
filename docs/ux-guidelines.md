@@ -1,0 +1,95 @@
+# UX guidelines
+
+How the app looks, reads and behaves, so every product (leagues and drafts, the Gauntlet, duels, the deck editor,
+the card explorer) feels like one app. New UI follows this. When a page breaks a rule, fix the page while you're there
+or note it on the board. Written in YGO-144; change it when a decision changes, in the same ticket.
+
+## 1. Words
+
+- **There are only leagues.** Since YGO-140 a league is one season, so the UI says *league*: "this league's pool",
+  "Complete the league", "You aren't playing in this league". The only exception is the season switcher that old
+  multi-season leagues show in their header. The same goes for backend error messages, notifications and Discord
+  posts, which name a season with `Season.title()` (the league's name, plus " · Season 2" on old leagues; the frontend
+  does the same in `formatSummary`). Sports terms like *regular season* stay.
+- **People:** *players* (not participants), *commissioners*, *members* (of a league, on the Players tab), *owner*.
+  "You" for the viewer: "(you)" after your own name in a list.
+- **Title Case for the names of the site's sections and pages:** nav links, the Play and account menus' page entries,
+  and page titles (`h1`): "Bot Duel", "Card Database", "My Leagues", "Gauntlet Stats". Small words stay lower case
+  ("Create a League").
+- **Sentence case for everything else:** headings inside a page, buttons, tabs, actions in menus ("Draft order",
+  "Draw again", "Sign out").
+- **Buttons say what happens**, as a verb phrase: "Complete the league", "Start the draft", "Draw at random". Not "OK"
+  or "Submit". A confirm dialog's button repeats the action ("Concede"), not "Yes".
+- **Errors say what's wrong and, if it isn't obvious, what to do:** "Add at least two players before drawing seats".
+  Use a short sentence with no "Error:" prefix and no exclamation mark. Backend messages show to users as they are, so
+  they follow these rules too.
+- **Celebrate sparingly.** 🏆 and 🏁 in Discord posts and the champion banner; nowhere else.
+- **Numbers and dates:** `toLocaleString()` for counts over 999 and for times. Dates read like "Mon, Dec 8, 2026".
+  Times show in the league's time zone when one applies, and say so when they don't.
+
+## 2. Controls
+
+| Need | Use | Not |
+| --- | --- | --- |
+| Choose one of a list | `components/Select` (options from `components/selectOptions`: `numberOptions`, `zoneOptions`) | a native `<select>` |
+| An action menu ("Add a bundle…") | `Select` with `placeholder` and `value=""` | a native `<select>` that resets |
+| Choose several | `ChipGroup` (few options, all visible) or `MultiSelect` (many) | a row of checkboxes |
+| Several related actions in a toolbar ("Play": Duel a bot, Test hands) | one `Menu` with `text` (a labelled drop-down; items can carry a `hint`) | a row of separate buttons |
+| Rare or secondary actions (Duplicate, Delete) | the `Menu` "⋯" | more buttons |
+| On/off | a checkbox in a `label.check` | a two-option select |
+| A few exclusive views or modes | a `layout-toggle` button group with `aria-pressed` | radio buttons, unless it's a form answer |
+| Explain a setting | `InfoTip` beside its label | a paragraph under every field |
+| Confirm something destructive or permanent | `useConfirm()` (`danger: true` when it deletes or loses something) | `window.confirm` |
+| Report success you can't see on the page | `useToast()` | an inline "Saved!" that never goes away |
+| Report a failure | `<p className="bad">` next to the control that failed (or a `bad` toast for background actions) | `alert()` |
+
+`Select` sizes: the default is at least 12rem wide. Use `className="compact"` for numbers and single words, and
+`"sm"` inside tables, toolbars and running text. Group long lists with an option's `group` (like `<optgroup>`), show
+trees with `indent`, and put secondary detail in `hint` instead of brackets in the label: `{ label: "Snake", hint:
+"direction flips each round" }`.
+
+**Buttons:** `primary` for the one main action in a view (at most one per section), plain for other actions, `ghost`
+for Cancel and quiet actions, `link` for actions that sit in text, and `sm` in dense places. A destructive action is
+a plain button whose confirm dialog is `danger`.
+
+## 3. Layout
+
+- **Page:** `p.crumbs` (where you came from), then `div.section-head.page-head` with the `h1` and any page-level
+  control on the right.
+- **Sections:** `section-head` with a heading and a `muted small` status on the right; content in a `panel` when it
+  needs a frame.
+- **Forms:** label/field pairs in `form-grid` (two columns on desktop, one on phones), or `label.field` stacked in
+  dialogs. Save buttons go at the end; in dialogs, `dialog-actions` reads right to left: primary Save last, ghost
+  Cancel before it, and any secondary actions before that.
+- **Empty and loading states:** `EmptyState` (title, one or two sentences, the action that fills it) and `Loading`.
+  An empty list never shows as blank space.
+- **Notes:** `muted small` for supporting text under a control. Keep it to one or two lines; longer explanations go in
+  an `InfoTip`.
+- **Phones (390px) are a first-class layout.** Everything wraps, nothing scrolls sideways except wide tables (inside
+  their own scroller), and tap targets stay at least 2rem tall.
+
+- **Top bar:** the logo (home), then **Play ▾ · Leagues · Decks · Card Database**, then the bell and your avatar.
+  A new game mode goes under *Play* (`PLAY` in `App.tsx`, with a one-line hint), not into its own top-level link; if
+  Play grows long, split it into groups or promote a mode then. Things about *you* (profile, friends, avatar,
+  sign out) go in the avatar menu (`AccountMenu`). Both use `components/HeaderMenu`.
+
+## 4. Colour and type
+
+- Only the tokens in `styles.css` `:root` (`--bg`, `--surface*`, `--text*`, `--accent*`, `--border*`); no new hex
+  values in components. The gold `--accent` marks the one thing that matters most in a view (the primary button,
+  your turn, the current item); don't use it for decoration.
+- `--text-3` is for icons, placeholders and disabled text only, never for something people must read.
+- Tier colours (`tier-1`…`tier-6`) mean Gauntlet tiers only.
+
+## 5. Accessibility
+
+- Every control has a name: a visible `<label>`, or `aria-label` / `ariaLabel` when the context makes it obvious to
+  sighted people ("Sort", "Per page").
+- Everything works from the keyboard. `Select`, `useConfirm` and the dialogs handle focus; custom widgets copy them.
+- Don't rely on colour alone: a status gets a word or an icon as well.
+
+## 6. Before handing over a UI change
+
+1. Look at it at 1280px and 390px wide (the browser's device mode, or headless Chrome screenshots).
+2. Check it on an old league (the dev seed's "Second season" has two seasons) as well as a new one.
+3. Read every new string against §1.

@@ -274,7 +274,7 @@ class SeasonApiTest {
         participants(season("S1"), yugi, yugiId, kaibaId);
         send(delete(l("/members/" + kaibaId)), yugi, null)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Kaiba is part of a season")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.startsWith("Kaiba is one of the league's players")));
     }
 
     // ---- helpers ----

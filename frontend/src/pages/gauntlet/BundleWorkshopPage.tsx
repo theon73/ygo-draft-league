@@ -14,6 +14,8 @@ import StatTile, { ProgressBar } from "../../components/StatTile";
 import { useApi } from "../../hooks/useApi";
 import { TierButtons } from "./RatingsPage";
 import { TIER_SHORT, TierLegend, tierClass } from "./tiers";
+import Select from "../../components/Select";
+import { numberOptions } from "../../components/selectOptions";
 
 // The bundle workshop (YGO-51, site admins): go through the cards flagged for a package on the card
 // rating page and make bundles with them. A card's page lists every bundle it's in, each editable in
@@ -104,8 +106,8 @@ export default function BundleWorkshopPage() {
   }, [data, found, onlyFlagged, kinds, onlyTodo, hideUndraftable, q, holders]);
 
   if (!session) return <Loading />;
-  if (!user?.admin) return <section><h1>Bundle workshop</h1><p>Only site admins can edit bundles.</p></section>;
-  if (view.status === 404) return <section><h1>Bundle workshop</h1><p>There's no bundle set called {set}.</p></section>;
+  if (!user?.admin) return <section><h1>Bundle Workshop</h1><p>Only site admins can edit bundles.</p></section>;
+  if (view.status === 404) return <section><h1>Bundle Workshop</h1><p>There's no bundle set called {set}.</p></section>;
   if (view.error) return <p className="bad">Couldn't load the workshop ({view.error})</p>;
   if (!data) return <Loading />;
 
@@ -818,11 +820,12 @@ function UnlockSection({ set, card, rule, suggestion, onlyInBundles, known, bund
         <div className="panel workshop-bundle unlock-editor">
           <div className="workshop-bundle-head">
             <span className="muted small">Starts as <strong>{start}</strong>; once unlocked:</span>
-            <select value={draft.tier ?? ""} aria-label="Tier once unlocked"
-                    onChange={(e) => setDraft({ ...draft, tier: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">{offeredAtTier ? "choose a tier" : `own tier (${card.tier ?? "unrated"})`}</option>
-              {[1, 2, 3, 4, 5, 6].map((t) => <option key={t} value={t}>Tier {t} {TIER_SHORT[t]}</option>)}
-            </select>
+            <Select value={draft.tier == null ? "" : String(draft.tier)} ariaLabel="Tier once unlocked"
+                    onChange={(v) => setDraft({ ...draft, tier: v ? Number(v) : null })}
+                    options={[
+                      { value: "", label: offeredAtTier ? "choose a tier" : `own tier (${card.tier ?? "unrated"})` },
+                      ...numberOptions([1, 2, 3, 4, 5, 6], (t) => `Tier ${t} ${TIER_SHORT[t]}`),
+                    ]} />
             <label className="check small" title="Once the rule is met, the card comes in the next offer of its kind (whatever its tier), until it's been offered once">
               <input type="checkbox" checked={!!draft.guaranteed} onChange={(e) => setDraft({ ...draft, guaranteed: e.target.checked })} /> Guaranteed
             </label>
@@ -892,10 +895,8 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
             <button className="ghost sm" aria-label={`Remove ${b}`} onClick={() => onChange({ ...c, bundles: without(c.bundles, b) })}>×</button>
           </span>
         ))}
-        <select value="" aria-label="Add a bundle" onChange={(e) => e.target.value && onChange({ ...c, bundles: [...c.bundles, e.target.value] })}>
-          <option value="">Add a bundle…</option>
-          {bundleNames.filter((b) => !c.bundles.includes(b)).map((b) => <option key={b} value={b}>{b}</option>)}
-        </select>
+        <Select value="" ariaLabel="Add a bundle" placeholder="Add a bundle…" onChange={(v) => onChange({ ...c, bundles: [...c.bundles, v] })}
+                options={bundleNames.filter((b) => !c.bundles.includes(b)).map((b) => ({ value: b, label: b }))} />
       </div>
       <div className="unlock-row">
         <span className="muted small">Archetype</span>
@@ -915,13 +916,14 @@ function ConditionEditor({ set, value, onChange, known, learn, bundleNames, self
         <span className="small">at least</span>
         <input type="number" min={1} max={10} className="unlock-count" value={c.monstersAtLeast ?? 1} aria-label="How many monsters of the kind"
                onChange={(e) => onChange({ ...c, monstersAtLeast: Number(e.target.value) || null })} />
-        <select value={c.monsters ?? ""} aria-label="Kind of monster"
-                onChange={(e) => onChange({ ...c, monsters: e.target.value || null, monstersAtLeast: e.target.value ? c.monstersAtLeast ?? 1 : null })}>
-          <option value="">none</option>
-          <optgroup label="Kind (either deck)">{MONSTER_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}</optgroup>
-          <option value="LV">LV (a level in the name)</option>
-          <optgroup label="Type (Main Deck)">{MONSTER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}</optgroup>
-        </select>
+        <Select value={c.monsters ?? ""} ariaLabel="Kind of monster"
+                onChange={(v) => onChange({ ...c, monsters: v || null, monstersAtLeast: v ? c.monstersAtLeast ?? 1 : null })}
+                options={[
+                  { value: "", label: "none" },
+                  ...MONSTER_KINDS.map((k) => ({ value: k, label: k, group: "Kind (either deck)" })),
+                  { value: "LV", label: "LV", hint: "a level in the name" },
+                  ...MONSTER_TYPES.map((t) => ({ value: t, label: t, group: "Type (Main Deck)" })),
+                ]} />
         <span className="small">monsters</span>
       </div>
     </>

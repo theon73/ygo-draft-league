@@ -160,7 +160,7 @@ public class SeasonRulesService {
         if (season.getStatus() != SeasonStatus.SETUP) {
             if (!sameCalendar(proposed.calendar(), current.calendar(), competition) || !proposed.competition().sameFormat(current.competition())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "The calendar and competition format can't change once the season has started");
+                        "The calendar and competition format can't change once the draft has started");
             }
             // Fixed from the start: keep it exactly as locked then (its week start, and a round-robin's weeks written out).
             proposed = proposed.withCalendar(current.calendar());
@@ -402,7 +402,7 @@ public class SeasonRulesService {
         if (weeks != null && competition.derivesWeeks()) {
             throw bad("A round-robin's weeks follow from how many times each pair meets; don't set a week count");
         }
-        if (weeks != null && (weeks < 1 || weeks > MAX_WEEKS)) throw bad("A season has 1 to " + MAX_WEEKS + " weeks");
+        if (weeks != null && (weeks < 1 || weeks > MAX_WEEKS)) throw bad("A league runs 1 to " + MAX_WEEKS + " weeks");
         LocalDate start = update.startDate();
         if (start != null && (start.getYear() < 2000 || start.getYear() > 2100)) throw bad("That start date doesn't look right");
         return weeks == null

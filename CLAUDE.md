@@ -38,4 +38,5 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
   - **APIs:** new request fields are optional, and new statuses or enum values don't break existing data.
 - Sprint board (YGO-142): `/dev/board` under the dev profile. Git fills Done (merged into `main`) and Awaiting merge (pushed `ygo-<n>-` branches); `docs/board.yaml` holds ideas, next and in progress, plus notes. Keep that file current as part of each ticket: add ideas Theo raises, move the ticket being built to `doing`, and remove entries once git covers them.
 - Commit messages start with a ticket prefix in place of Jira: `YGO-<n>: <summary>`. One number per piece of work (shared by its commits); the next number is one more than the highest `YGO-` in `git log`. YGO-1 was the product vision / planning docs.
+- UI follows `docs/ux-guidelines.md` (YGO-144): wording (there are only leagues, no seasons), controls (`components/Select`, never a native `<select>`), layout and colour.
 - Theo is strongest in Java/Spring; explain non-obvious frontend choices briefly.

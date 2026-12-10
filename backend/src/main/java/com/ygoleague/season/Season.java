@@ -41,10 +41,6 @@ public class Season {
     @Column(name = "setup_step")
     private Integer setupStep;
 
-    /** The season this one was copied from (YGO-39), or null. */
-    @Column(name = "copied_from_season_id")
-    private Long copiedFromSeasonId;
-
     protected Season() {}
 
     public Season(League league, String name) {
@@ -55,12 +51,20 @@ public class Season {
     public Long getId() { return id; }
     public League getLeague() { return league; }
     public String getName() { return name; }
+
+    /**
+     * How people see this season named (YGO-144): just its league's name, since every league since
+     * YGO-140 is one season named after it; old multi-season leagues add the season's own name
+     * ("Dev League · Season 2"), as the frontend does.
+     */
+    public String title() {
+        String leagueName = league.getName();
+        return name.equalsIgnoreCase(leagueName) ? leagueName : leagueName + " · " + name;
+    }
     public SeasonStatus getStatus() { return status; }
     public Integer getSetupStep() { return setupStep; }
     public void setSetupStep(Integer setupStep) { this.setupStep = setupStep; }
     public Instant getCreatedAt() { return createdAt; }
-    public Long getCopiedFromSeasonId() { return copiedFromSeasonId; }
-    public void setCopiedFromSeasonId(Long copiedFromSeasonId) { this.copiedFromSeasonId = copiedFromSeasonId; }
 
     public void setName(String name) { this.name = name; }
     public void setStatus(SeasonStatus status) { this.status = status; }

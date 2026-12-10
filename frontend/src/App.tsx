@@ -48,15 +48,17 @@ import DecksPage from "./pages/decks/DecksPage";
 import DeckPage from "./pages/decks/DeckPage";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
+import HeaderMenu from "./components/HeaderMenu";
 
+// The main nav (YGO-144): "Play" (the game modes besides leagues, in a drop-down) first, then Leagues, then your tools. Home is the
+// logo; Friends, your account and Sign out are in the avatar menu (AccountMenu).
+const PLAY = [
+  { to: "/gauntlets", label: "Gauntlet", hint: "Draft a deck one pick of three at a time, then play it out" },
+  { to: "/duels", label: "Bot Duel", hint: "Practice against the bot with one of your decks", signedIn: true },   // YGO-124
+];
 const NAV = [
-  { to: "/", label: "Home" },
-  { to: "/leagues", label: "Leagues" },
-  { to: "/gauntlets", label: "Gauntlet" },
-  { to: "/duels", label: "Duels", signedIn: true },   // YGO-124: open to everyone; duels start from a Gauntlet deck
   { to: "/decks", label: "Decks", signedIn: true },   // YGO-128
-  { to: "/cards", label: "Cards" },
-  { to: "/friends", label: "Friends", signedIn: true },   // YGO-81
+  { to: "/cards", label: "Card Database" },
 ];
 
 export default function App() {
@@ -70,10 +72,13 @@ export default function App() {
         <div className="wrap">
           <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true" />YGO Draft Duel</Link>
           <nav className="topnav" aria-label="Main">
+            <HeaderMenu label="Play" trigger={<>Play <span className="menu-caret" aria-hidden="true" /></>}
+                        active={PLAY.some((p) => pathname.startsWith(p.to))}
+                        items={PLAY.filter((p) => !p.signedIn || session?.user)
+                          .map((p) => ({ kind: "link" as const, to: p.to, label: p.label, hint: p.hint, active: pathname.startsWith(p.to) }))} />
+            <NavLink to="/leagues">Leagues</NavLink>
             {NAV.filter((n) => !n.signedIn || session?.user).map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-                {n.label}
-              </NavLink>
+              <NavLink key={n.to} to={n.to}>{n.label}</NavLink>
             ))}
           </nav>
           {session?.user && <Bell identity={session.user.identity} />}

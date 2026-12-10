@@ -74,7 +74,7 @@ public class CatalogController {
         var list = jdbc.sql("""
                         select c.id, c.name, c.card_type, c.archetype, c.tcg_date, c.passcodes[1] as passcode, b.status,
                                c.race, c.attribute, c.level, c.rank, c.link_rating, c.atk, c.def""" + from
-                        + " order by " + CardFilter.order(query.sort()) + " limit :limit offset :offset")
+                        + " order by " + CardFilter.order(query.sort(), query.dir()) + " limit :limit offset :offset")
                 .param("rev", rev, java.sql.Types.BIGINT);
         for (var e : where.params().entrySet()) {
             count = count.param(e.getKey(), e.getValue());

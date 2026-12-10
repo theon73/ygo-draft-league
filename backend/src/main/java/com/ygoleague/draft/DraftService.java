@@ -356,7 +356,7 @@ public class DraftService {
         if (req == null || req.away() == null) throw bad("Say whether you're away");
         SeasonPlayer me = players.findBySeasonIdOrderBySeat(season.getId()).stream()
                 .filter(p -> p.getSeat() != null && p.getMember().getId().equals(ref.me().getId())).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only players in this season can be away"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the league's players can be away"));
         switch (season.getStatus()) {
             case SETUP -> setAwayFlag(me.getId(), req.away());
             case DRAFTING -> {
@@ -713,7 +713,7 @@ public class DraftService {
                 .param("s", season.getId()).param("r", json.writeValueAsString(Map.of("board", board))).update();
         season.setStatus(SeasonStatus.ACTIVE);
         schedule.generateAutomatically(season);   // YGO-25: the regular season is drawn as the draft ends
-        announcer.note(season, "🏆 The draft is complete. Good luck this season!");
+        announcer.note(season, "🏆 The draft is complete. Good luck, everyone!");
     }
 
     // ---- The draft as loaded ------------------------------------------------------------------

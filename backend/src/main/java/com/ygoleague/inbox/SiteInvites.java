@@ -166,7 +166,7 @@ public class SiteInvites {
             if (invite == null) continue;   // already invited and waiting
             inbox.send(invitee, Note.of(t.isGauntlet() ? Kind.GAUNTLET_INVITE : Kind.LEAGUE_INVITE, user.userId(),
                     user.displayName() + " invited you to " + what,
-                    t.isGauntlet() ? "A deck draft: join and draft at your own pace." : "Join to play in its seasons.", t.link()).invite(invite));
+                    t.isGauntlet() ? "A deck draft: join and draft at your own pace." : "Join to draft a team and play.", t.link()).invite(invite));
             sent++;
         }
         return new Sent(sent);

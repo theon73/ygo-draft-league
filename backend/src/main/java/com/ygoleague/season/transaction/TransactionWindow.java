@@ -15,7 +15,7 @@ final class TransactionWindow {
     static String closedReason(JdbcClient jdbc, Season season, String what) {
         return switch (season.getStatus()) {
             case SETUP, DRAFTING -> what + " opens when the draft is complete";
-            case COMPLETE -> "The season is over";
+            case COMPLETE -> "This league is over";
             case ACTIVE -> jdbc.sql("select exists (select 1 from stage where season_id = :s and kind = 'PLAYOFFS')")
                     .param("s", season.getId()).query(Boolean.class).single()
                     ? "Trades and free agency are closed for the playoffs" : null;
