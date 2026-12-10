@@ -7,6 +7,7 @@ import {
   RACES, bitNames, counterLabel, duelApi, isFaceDown, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
+import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
 import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
@@ -65,6 +66,7 @@ function useHandTest(duelId: string, replay: boolean) {
 }
 
 function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
+  useOwnTokenCards();   // which tokens are printed cards (YGO-146): shown as they are, the rest drawn as token cards
   const confirm = useConfirm();
   const hand = useHandTest(duelId, replay);
   const [speed, setSpeed] = useSpeed();
@@ -838,7 +840,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   const relations = live ? cardRelations(board, live) : [];
   return (
     <section className="duel-preview">
-      <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />
+      {drawnAsToken(live) ? <TokenFace card={live!} detailed /> : <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />}
       <div>
         <h3>{shown?.name ?? card.name}</h3>
         {set && <p className="duel-preview-set">Set: face-down, only you can see it</p>}

@@ -3037,3 +3037,31 @@ details.banlist-table[open] > summary { margin-bottom: 0.5rem; }
 .sort-control { display: inline-flex; align-items: stretch; }
 .sort-control .select-button { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; padding: 0 0.6rem; min-width: 2.2rem; font-size: 1rem; line-height: 1; }
+
+/* Tokens as cards (YGO-146): a grey token frame, the artwork in its window (the token's own, or the card that makes
+   it). Everything is sized in container units (cqw: % of the card's width), so it reads the same from a board
+   thumbnail to the preview. */
+.token-card { container-type: inline-size; position: relative; display: block; width: 100%; aspect-ratio: 59 / 86; }
+.token-frame { position: absolute; inset: 0; display: flex; flex-direction: column; box-sizing: border-box;
+  padding: 4.5cqw 5cqw 5cqw; border-radius: 4cqw; overflow: hidden;
+  background: linear-gradient(155deg, #d4d4d8 0%, #a7a7ad 45%, #86868d 100%); border: 1px solid #4d4d54;
+  box-shadow: inset 0 0 0 1.5cqw rgba(255, 255, 255, 0.18), inset 0 0 0 2.2cqw rgba(0, 0, 0, 0.12); color: #18181c; font-family: Georgia, "Times New Roman", serif; }
+.token-name { display: flex; align-items: center; gap: 2cqw; padding: 1.4cqw 3cqw; border: 0.6cqw solid rgba(0, 0, 0, 0.45);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.25)); font-size: 8.5cqw; font-weight: 700; line-height: 1.15; }
+.token-name-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.token-attribute { flex: none; font: 700 5cqw/1 system-ui, sans-serif; letter-spacing: 0.02em; padding: 1cqw 1.6cqw; border-radius: 999px; background: #3b3b42; color: #f3f3f5; }
+.token-level { align-self: flex-end; margin: 1cqw 1cqw 0; font-size: 6.5cqw; line-height: 1; letter-spacing: -0.04em; color: #d9822b; text-shadow: 0 0 0.6cqw rgba(0, 0, 0, 0.6); }
+.token-art { display: block; margin: 3cqw 3.5cqw 0; aspect-ratio: 1; border: 0.7cqw solid #3a3a40; background: #2a2a30; overflow: hidden; }
+.token-art .card-image, .token-art img { display: block; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; object-fit: cover; }
+.token-text { flex: 1; display: flex; flex-direction: column; justify-content: space-between; margin-top: 3cqw; padding: 2cqw 3cqw;
+  border: 0.6cqw solid rgba(0, 0, 0, 0.35); background: rgba(255, 255, 255, 0.5); font-size: 5.5cqw; line-height: 1.2; }
+.token-type { font-weight: 700; }
+.token-stats { align-self: flex-end; font-weight: 700; border-top: 0.5cqw solid rgba(0, 0, 0, 0.5); padding-top: 1cqw; }
+/* Where it sits: the board's thumbnails, the preview, a flying copy. */
+.duel-card .token-card { width: var(--card-w); }
+.duel-preview > .token-card { width: 100%; max-width: 200px; align-self: center; }
+@media (max-width: 900px) { .duel-preview > .token-card { width: 110px; } }
+.duel-ghost > .token-card { display: block; height: auto; }
+/* The preview's name shares its bar with the Attribute: a little smaller, so "Skyblaster Token" fits. */
+.token-card.detailed .token-name { font-size: 7cqw; }
+.token-card.detailed .token-attribute { font-size: 4.4cqw; }

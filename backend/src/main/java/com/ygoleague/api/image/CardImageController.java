@@ -5,6 +5,7 @@ import com.ygoleague.image.ImageKey;
 import com.ygoleague.image.ImageUnavailableException;
 import com.ygoleague.image.ImageVariant;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,6 +36,12 @@ public class CardImageController {
 
     public CardImageController(CardImageService images) {
         this.images = images;
+    }
+
+    /** The tokens with a printed card of their own (YGO-146); the rest are drawn as token cards. Changes with a catalog sync. */
+    @GetMapping("/tokens")
+    public ResponseEntity<List<Long>> tokensWithOwnCard() {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic()).body(images.tokensWithOwnCard());
     }
 
     @GetMapping("/{variant}/{file}")

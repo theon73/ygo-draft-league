@@ -1,4 +1,5 @@
-import { type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, REASON, isDefense, isFaceDown } from "../../api/duel";
+import { type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, REASON, isDefense, isFaceDown } from "../../api/duel";
+import { isToken } from "./TokenCard";
 import { placeKey } from "./Field";
 
 /**
@@ -40,7 +41,8 @@ function onField(c: CardRef): boolean {
 }
 
 /** How a flying card looks: its face (code 0 is a back), and turned sideways in Defense Position. */
-export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean }
+/** How a flying card looks. `token`: drawn as a token card (YGO-146). */
+export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean; token?: boolean }
 
 /** One thing to animate. Times are milliseconds from the state's arrival, already scaled by the speed. */
 export type Cue =
@@ -98,6 +100,13 @@ export const BANNER_MS = 1600;
 /** Your own actions play a little faster: you know what you did. */
 const MINE = 0.75;
 
+/** The monster in a Monster Zone a card ref points at, on a state's board (null elsewhere, or if the zone is empty). */
+function monsterAt(state: DuelState, ref: CardRef): BoardCard | null {
+  if ((ref.location & 0x7f) !== LOCATION.MZONE) return null;
+  const side = ref.controller === state.board.seat ? state.board.me : state.board.opponent;
+  return side.monsters.find((c) => c?.sequence === ref.sequence) ?? null;
+}
+
 /**
  * The events in `next` that weren't in `prev`. The list grows until you answer, then starts over: the new ones are
  * what's past the part already seen, or all of it if it started over.
@@ -150,6 +159,8 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
           faceDown: !e.to.code || ((fieldTo || fieldFrom) && isFaceDown(shown.position))
             || ((e.to.location & 0x7f) === LOCATION.REMOVED && isFaceDown(e.to.position)),
           defense: (shown.location & 0x7f) === LOCATION.MZONE && isDefense(shown.position),
+          // Events don't say a card is a token; the board does, where it lands (or where it was, as it vanishes).
+          token: isToken(fieldTo ? monsterAt(next, e.to) : fieldFrom ? monsterAt(prev, e.from) : null),
         };
         const battle = (e.reason & REASON.DESTROY) !== 0 && (e.reason & REASON.BATTLE) !== 0;
         const shake = battle && fieldFrom ? MS.shake * k : 0;

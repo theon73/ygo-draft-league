@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import CardImage from "../../components/CardImage";
+import { TokenFace, drawnAsToken } from "./TokenCard";
 import { type Board, type BoardCard, type CardRef, LOCATION, type Side, counterLabel, isDefense, isFaceDown } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 
@@ -185,9 +186,10 @@ function CardSlot(props: Props & { card: BoardCard }) {
   );
 }
 
-/** A card's picture: its artwork, or the back for a card you can't see. */
-export function CardFace({ card }: { card: CardRef & { known?: boolean } }) {
+/** A card's picture: its artwork, the back for a card you can't see, or a token drawn as a token card (YGO-146). */
+export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: number } }) {
   if (!card.code || card.known === false) return <span className="duel-card-back" aria-label="Face-down card" />;
+  if (drawnAsToken(card)) return <span className="duel-card-face"><TokenFace card={card} /></span>;
   return (
     <span className="duel-card-face">
       <CardImage passcode={card.code} size="small" alt={card.name ?? "Card"} />
