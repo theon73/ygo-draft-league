@@ -332,6 +332,24 @@ public final class LiveDuel implements AutoCloseable {
         return duel.board(duel.seatOf(player));
     }
 
+    /**
+     * Whether {@code player} sees what their opponent knows as it happens (YGO-151): a human facing a bot, in a duel
+     * started with {@link DuelSpec#reveal()}. Never between two people.
+     */
+    public boolean revealed(int player) {
+        return spec.reveal() && spec.players().get(player).controller() == DuelSpec.Controller.HUMAN
+                && spec.players().get(1 - player).controller() == DuelSpec.Controller.BOT;
+    }
+
+    /**
+     * What {@code player} is shown: {@link #board}, or with the opponent's hand, face-down cards and Extra Deck too
+     * ({@link EngineDuel#revealedBoard}) when {@link #revealed} or in a replay (Theo: replays show everything).
+     */
+    public Board view(int player, boolean replay) {
+        int seat = duel.seatOf(player);
+        return replay || revealed(player) ? duel.revealedBoard(seat) : duel.board(seat);
+    }
+
     public int seatOf(int player) {
         return duel.seatOf(player);
     }

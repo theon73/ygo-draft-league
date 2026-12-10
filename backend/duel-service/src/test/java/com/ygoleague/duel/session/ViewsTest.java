@@ -43,6 +43,27 @@ class ViewsTest {
         assertThat(chains.at("/2/card/name").isMissingNode()).isTrue();          // hidden stays nameless
     }
 
+    /** YGO-151: a prompt names the opponent's hand card only when the board shows their hand (revealed), never a deck card. */
+    @Test
+    void theOpponentsHandIsVisibleOnlyOnARevealedBoard() {
+        com.ygoleague.duel.engine.Board.Card inHand = new com.ygoleague.duel.engine.Board.Card(12580477, 1, 0x02, 0, 0x1, true, 2, 0, 0, 0, 0, 0);
+        var hidden = board(java.util.List.of());
+        var revealed = board(java.util.List.of(inHand));
+        var handRef = new com.ygoleague.duel.engine.Message.CardRef(12580477, 1, 0x02, 0, 0x1);
+        var deckRef = new com.ygoleague.duel.engine.Message.CardRef(12580477, 1, 0x01, 0, 0x1);
+        assertThat(Views.visible(handRef, hidden)).isFalse();
+        assertThat(Views.visible(handRef, revealed)).isTrue();
+        assertThat(Views.visible(deckRef, revealed)).isFalse();
+    }
+
+    private static com.ygoleague.duel.engine.Board board(java.util.List<com.ygoleague.duel.engine.Board.Card> theirHand) {
+        var empty = new com.ygoleague.duel.engine.Board.Side(java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
+                java.util.List.of(), java.util.List.of(), 30, 0);
+        var them = new com.ygoleague.duel.engine.Board.Side(java.util.List.of(), java.util.List.of(), theirHand, 1,
+                java.util.List.of(), java.util.List.of(), 30, 0);
+        return new com.ygoleague.duel.engine.Board(0, 0, 0x4, 1, new int[]{8000, 8000}, empty, them, java.util.List.of(), java.util.List.of());
+    }
+
     @Test
     void optionsGetTheirTexts() {
         JsonNode node = JSON.readTree("{\"kind\": \"SelectOption\", \"player\": 0, \"options\": [%d, 7]}".formatted(12580477L << 20));

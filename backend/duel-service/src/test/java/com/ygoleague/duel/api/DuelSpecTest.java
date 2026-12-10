@@ -33,6 +33,16 @@ class DuelSpecTest {
         assertThat(p0.startingLp(spec.rules())).isEqualTo(8000);
     }
 
+    /** YGO-151: specs from before the reveal read as not revealed. */
+    @Test
+    void theRevealIsOffUnlessAsked() {
+        assertThat(json.readValue("{\"seed\": 1, \"players\": [{}, {}]}", DuelSpec.class).reveal()).isFalse();
+        assertThat(json.readValue("{\"seed\": 1, \"players\": [{}, {}], \"reveal\": true}", DuelSpec.class).reveal()).isTrue();
+        assertThat(json.readTree(json.writeValueAsString(new DuelSpec(1L, null, java.util.List.of(
+                new DuelSpec.Player(null, null, null, null, null, null, null, null),
+                new DuelSpec.Player(null, null, null, null, null, null, null, null)), null))).get("reveal").booleanValue()).isFalse();
+    }
+
     @Test
     void theTurnClockIsOptionalAndBounded() {
         // Rules saved before the clock (YGO-148) read without one.

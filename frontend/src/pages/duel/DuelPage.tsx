@@ -327,6 +327,9 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
         {hand.handTest && !replay && <span className="duel-badge">Hand test</span>}
+        {state.revealed && !replay && (
+          <span className="duel-badge" title="You see the bot's hand, Set cards and Extra Deck, never its deck (site admins)">Revealed</span>
+        )}
         {hand.handTest && !replay && (
           <span className="duel-new-hand">
             <button type="button" className="link sm" onClick={() => setTab("hand")}>Choose hand</button>
@@ -884,9 +887,9 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
       {drawnAsToken(live) ? <TokenFace card={live!} detailed /> : <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />}
       <div>
         <h3>{shown?.name ?? card.name}</h3>
-        {set && <p className="duel-preview-set">Set: face-down, only you can see it</p>}
+        {set && <p className="duel-preview-set">Set: face-down, {card.controller === board.seat ? "only you can see it" : "shown to you as revealed"}</p>}
         {!onField && card.location === LOCATION.REMOVED && isFaceDown(card.position) && (
-          <p className="duel-preview-set">Banished face-down: only you can see it</p>
+          <p className="duel-preview-set">Banished face-down: {card.controller === board.seat ? "only you can see it" : "shown to you as revealed"}</p>
         )}
         {shown && (
           <>

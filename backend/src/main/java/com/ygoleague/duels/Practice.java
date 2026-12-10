@@ -60,13 +60,14 @@ public class Practice {
     /**
      * What the lobby sends; everything but {@code deck} is optional. {@code opponent} absent: a random deck of the
      * category {@code random} (absent: the default for your deck), and for bot decks of the folder {@code botFolder}
-     * (absent: any bot deck).
+     * (absent: any bot deck). {@code reveal}: show the bot's hand and face-down cards (YGO-151, site admins only).
      */
     public record Settings(String deck, String opponent, Source random, Long banList, Integer startingLp, Integer botLp,
-                           Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder) {
+                           Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder, Boolean reveal) {
 
         public Settings {
             firstPlayer = firstPlayer == null ? FirstPlayer.COIN : firstPlayer;
+            reveal = Boolean.TRUE.equals(reveal);
         }
     }
 
@@ -202,6 +203,15 @@ public class Practice {
      * or a card the engine can't play.
      */
     public UUID start(long userId, Settings s) {
+        return start(userId, s, false);
+    }
+
+    /**
+     * {@link #start(long, Settings)} for a user who may be a site admin: only they may duel with the bot's cards shown
+     * (YGO-151, to check its plays); 403 for anyone else asking.
+     */
+    public UUID start(long userId, Settings s, boolean admin) {
+        if (s.reveal() && !admin) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only site admins can see the bot's cards");
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         Loaded mine = load(userId, s.deck()).orElseThrow(Practice::noDeck);
         range("Life Points", s.startingLp(), 1, MAX_LP);
@@ -242,7 +252,8 @@ public class Practice {
         };
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
-                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null)), first);
+                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null)), first,
+                s.reveal());
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
     }
 

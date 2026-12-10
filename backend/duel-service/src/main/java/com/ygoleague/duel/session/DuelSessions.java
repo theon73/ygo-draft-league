@@ -420,7 +420,8 @@ public class DuelSessions {
     }
 
     /**
-     * One turn of a finished duel as {@code player} saw it (YGO-125), rebuilt from its log: {@code {"turns": the duel's
+     * One turn of a finished duel from {@code player}'s side (YGO-125), rebuilt from its log, showing the opponent's hand,
+     * face-down cards and Extra Deck too (YGO-151, Theo: replays show everything but the decks' order): {@code {"turns": the duel's
      * turns, "turn", "steps": [state...]}}, each step a state like the live ones (a view after each answer that changed
      * something the player can see, by the live steps' rule), never with a prompt. The last turn ends on the finished
      * state with its result. Each call replays from the start up to that turn, so nothing is kept in memory.
@@ -446,7 +447,7 @@ public class DuelSessions {
             int t = d.board(player).turn();
             if (t > wanted) throw new Past();
             if (t < wanted) return;
-            tools.jackson.databind.node.ObjectNode s = Views.state(json, texts, id, d, player, Status.ACTIVE.name(), null);
+            tools.jackson.databind.node.ObjectNode s = Views.state(json, texts, id, d, player, Status.ACTIVE.name(), null, true);
             s.putNull("prompt");
             s.putNull("waitingFor");
             String sig = Steps.signature(s);
@@ -458,7 +459,7 @@ public class DuelSessions {
         try {
             duel = LiveDuel.replay(row.spec(), store.answers(id), engine.get(), take);
             if (wanted == turns) {   // the end: the finished state, with its result (a concession included)
-                tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result());
+                tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result(), true);
                 end.putNull("waitingFor");
                 if (!steps.isEmpty() && Steps.signature(steps.getLast()).equals(Steps.signature(end))) steps.removeLast();
                 steps.add(end);

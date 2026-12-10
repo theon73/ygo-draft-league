@@ -28,6 +28,9 @@ public final class EngineDuel implements AutoCloseable {
     /** By seat: the messages since that seat last answered, for {@link Board#recent()}. */
     @SuppressWarnings("unchecked")
     private final List<Message>[] recent = new List[]{new ArrayList<>(), new ArrayList<>()};
+    /** The same, with every code as the core sent it, for {@link #revealedBoard} (YGO-151). */
+    @SuppressWarnings("unchecked")
+    private final List<Message>[] recentRevealed = new List[]{new ArrayList<>(), new ArrayList<>()};
     /**
      * Turn counts on cards on the field (Wave-Motion Cannon; YGO-123), by place: the core announces them only in
      * messages, so the host keeps them (a replay announces them again). A card leaving its place loses its count.
@@ -57,6 +60,8 @@ public final class EngineDuel implements AutoCloseable {
                 if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other || m instanceof Message.SelectHint)) {
                     recent[0].add(Sight.of(m, 0));   // each seat's own copy: no codes it can't see
                     recent[1].add(Sight.of(m, 1));
+                    recentRevealed[0].add(m);   // what both seats see between them: the core never names a card in a deck
+                    recentRevealed[1].add(m);
                 }
                 switch (m) {
                     case Win w -> result = w;
@@ -109,7 +114,10 @@ public final class EngineDuel implements AutoCloseable {
         if (closed) throw new IllegalStateException("the duel is closed");
         if (prompt == null) throw new IllegalStateException("no prompt is waiting for an answer");
         duel.respond(answer);
-        if (!keepRecent) recent[prompt.player()].clear();
+        if (!keepRecent) {
+            recent[prompt.player()].clear();
+            recentRevealed[prompt.player()].clear();
+        }
         prompt = null;
         return advance();
     }
@@ -169,6 +177,17 @@ public final class EngineDuel implements AutoCloseable {
             chain.add(new Board.Link(l.code(), l.controller(), l.description(), linkTargets.getOrDefault(i + 1, List.of())));
         }
         return new Board(seat, turnPlayer, phase, turn, field.lp(), side(seat, seat), side(1 - seat, seat), chain, recent[seat]);
+    }
+
+    /**
+     * The duel as {@code seat} would see it knowing what its opponent knows too (YGO-151, Theo's call): the opponent's
+     * hand, face-down cards and Extra Deck, as the opponent sees them. Never either deck's order, which nobody knows.
+     * For an admin checking a bot's plays, and for replays; a bot never gets this.
+     */
+    public Board revealedBoard(int seat) {
+        Board hidden = board(seat);
+        return new Board(seat, hidden.turnPlayer(), hidden.phase(), hidden.turn(), hidden.lp(), hidden.me(),
+                side(1 - seat, 1 - seat), hidden.chain(), recentRevealed[seat]);
     }
 
     private Board.Side side(int player, int viewer) {

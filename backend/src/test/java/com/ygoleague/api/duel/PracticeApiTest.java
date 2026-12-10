@@ -492,6 +492,21 @@ class PracticeApiTest {
         send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=nope"), kaiba, null).andExpect(status().isNotFound());
     }
 
+    /** YGO-151: only site admins may duel with the bot's cards shown; the spec carries it to the duel service. */
+    @Test
+    void onlyAdminsSeeTheBotsCards() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        String mine = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon");
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"reveal\": true}").andExpect(status().isForbidden());
+        verify(service, never()).start(any());
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        admin(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"reveal\": true}").andExpect(status().isCreated());
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        verify(service, org.mockito.Mockito.times(2)).start(spec.capture());
+        assertThat(spec.getAllValues()).extracting(DuelSpec::reveal).containsExactly(false, true);
+    }
+
     String folder(String name, Long banList) throws Exception {
         String body = admin(post("/api/admin/bot-decks/folders"), yugi,
                 "{\"name\": \"" + name + "\", \"banListId\": " + banList + "}").andExpect(status().isCreated())

@@ -60,7 +60,12 @@ export default function Field(props: Props) {
 
   return (
     <div className="duel-field">
-      <HandBacks count={board.opponent.handCount} seat={them} />
+      {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. */}
+      {board.opponent.hand.length > 0 ? (
+        <div className="duel-hand duel-hand-theirs revealed" aria-label={`Opponent's hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
+          {board.opponent.hand.map((c) => <CardSlot key={c.sequence} card={c} {...props} />)}
+        </div>
+      ) : <HandBacks count={board.opponent.handCount} seat={them} />}
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {showExtraZones && (
         <div className="duel-row duel-extra-zones">
@@ -93,8 +98,9 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   const order = [0, 1, 2, 3, 4];
   const monsters = (
     <div className="duel-row">
-      {/* Your Extra Deck (YGO-123): only you see its cards. The opponent's count is in their life bar. */}
-      {mine ? (
+      {/* Your Extra Deck (YGO-123): only you see its cards. The opponent's count is in their life bar, its cards only when
+          revealed (YGO-151). */}
+      {mine || (side.extra ?? []).length > 0 ? (
         <PileButton label="Extra Deck" anchor={`pile:${seat}:extra`} cards={side.extra ?? []} back mark={props.marks.get(`pile:${seat}:extra`)}
           onClick={(e) => props.onPile(seat, "extra", e)} onHover={() => {}} />
       ) : <span className="duel-zone-spacer" />}

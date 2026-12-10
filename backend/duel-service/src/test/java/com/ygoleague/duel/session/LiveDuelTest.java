@@ -169,6 +169,25 @@ class LiveDuelTest {
     }
 
     /** Player 0 a human, player 1 the generic bot, on two Gauntlet decks. */
+    /** YGO-151: a duel started with the reveal shows the human the bot's hand; others don't, but every replay does. */
+    @Test
+    void onlyARevealedDuelShowsTheBotsCardsLiveAndEveryReplayDoes() {
+        DuelSpec plain = humanVsBot(0);
+        DuelSpec revealed = new DuelSpec(plain.seed(), plain.rules(), plain.players(), plain.firstPlayer(), true);
+        try (LiveDuel a = LiveDuel.start(plain, TestEngine.get()); LiveDuel b = LiveDuel.start(revealed, TestEngine.get())) {
+            assertThat(a.revealed(0)).isFalse();
+            assertThat(a.view(0, false).opponent().hand()).isEmpty();
+            assertThat(a.view(0, true).opponent().hand()).hasSize(a.board(1).me().hand().size()).isNotEmpty();
+            assertThat(b.revealed(0)).isTrue();
+            assertThat(b.revealed(1)).as("never the bot's side").isFalse();
+            assertThat(b.view(0, false).opponent()).isEqualTo(b.board(1).me());
+            assertThat(b.board(1).opponent().hand()).as("the bot still plays from its own view").isEmpty();
+            JsonMapper j = JSON;
+            assertThat(Views.state(j, ViewsTest.TEXTS, java.util.UUID.randomUUID(), b, 0, "ACTIVE", null).get("revealed").booleanValue()).isTrue();
+            assertThat(Views.state(j, ViewsTest.TEXTS, java.util.UUID.randomUUID(), a, 0, "ACTIVE", null).get("revealed").booleanValue()).isFalse();
+        }
+    }
+
     static DuelSpec humanVsBot(int firstPlayer) {
         try {
             Path decks = Path.of("src/spike/decks");

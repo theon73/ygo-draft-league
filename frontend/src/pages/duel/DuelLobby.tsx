@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError, type ExploreSummary } from "../../api/client";
 import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings, duelApi } from "../../api/duel";
 import { useApi } from "../../hooks/useApi";
+import { useSession } from "../../auth/session";
 import DeckPicker from "./DeckPicker";
 import Select from "../../components/Select";
 
@@ -63,6 +64,9 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
   const [draw, setDraw] = useState("1");
   const [first, setFirst] = useState<NonNullable<PracticeSettings["firstPlayer"]>>("COIN");
   const [check, setCheck] = useState<PracticeCheck | null>(null);
+  // Site admins (YGO-151): see the bot's hand and Set cards, to check its plays.
+  const admin = !!useSession().session?.user?.admin;
+  const [reveal, setReveal] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<{ message: string; tooMany: boolean } | null>(null);
 
@@ -164,7 +168,7 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
       const { id } = await duelApi.startPractice({
         deck, opponent, random: opponent ? null : random, botFolder: !opponent && random === "BOT" ? botFolder : null, banList,
         startingLp: numbers.lp!, botLp: numbers.botLp!, startingHand: numbers.hand!, drawPerTurn: numbers.draw!,
-        firstPlayer: first,
+        firstPlayer: first, reveal: admin && reveal,
       });
       navigate(`/duels/${id}`);
     } catch (e) {
@@ -264,6 +268,12 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
         <NumberField label="Starting hand" value={hand} onChange={setHand} invalid={invalid.hand} min={0} max={MAX_HAND} />
         <NumberField label="Cards drawn per turn" value={draw} onChange={setDraw} invalid={invalid.draw} min={0} max={MAX_DRAW} />
       </div>
+      {admin && (
+        <label className="check lobby-reveal small" title="Site admins only: to check the bot's plays. Its deck stays hidden.">
+          <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} />
+          Show the bot's cards <span className="muted">(admin: its hand, Set cards and Extra Deck, never its deck)</span>
+        </label>
+      )}
 
       <div className="lobby-start">
         <button type="button" className="primary" disabled={!canStart} onClick={() => void start()}>
