@@ -26,8 +26,14 @@ export interface DuelSummary {
   match: string | null; // a game of a match against a person: the match's lobby code
 }
 
-/** Where a deck comes from: a Gauntlet draft, or the deck editor (YGO-132; `id` is then a variant's, the base's included). */
-export type DeckSource = "GAUNTLET" | "EDITOR";
+/**
+ * Where a deck comes from: a Gauntlet draft, the deck editor (YGO-132; `id` is then a variant's, the base's included), or
+ * the site's bot decks (YGO-150; `folders` is then its folder's name, `banListId` the folder's list).
+ */
+export type DeckSource = "GAUNTLET" | "EDITOR" | "BOT";
+
+/** A folder of bot decks (YGO-150): its ban list is the lobby's default for its decks. */
+export interface BotFolder { id: string; name: string; banListId: number | null; banList: string | null; decks: number }
 
 /** A deck (YGO-127): one of yours, or one the bot can play. */
 export interface PracticeDeck {
@@ -51,6 +57,7 @@ export interface PracticeSettings {
   deck: string;
   opponent?: string | null;
   random?: DeckSource | null;    // no opponent: the category to draw from (absent: the default for your deck)
+  botFolder?: string | null;     // random bot decks: from this folder (absent: all of them)
   banList?: number | null;
   startingLp?: number;
   botLp?: number;
@@ -86,10 +93,12 @@ export const duelApi = {
   get: (id: string) => apiGet<DuelSummary>(`/duels/${id}`),
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
   practiceOpponents: (deck: string) => apiGet<PracticeDeck[]>(`/duels/practice/opponents?deck=${encodeURIComponent(deck)}`),
-  checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null) => {
+  botFolders: () => apiGet<BotFolder[]>("/duels/practice/bot-folders"),
+  checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null, botFolder: string | null = null) => {
     const q = new URLSearchParams({ deck });
     if (opponent) q.set("opponent", opponent);
     if (random) q.set("random", random);
+    if (random === "BOT" && botFolder) q.set("botFolder", botFolder);
     if (banList != null) q.set("banList", String(banList));
     return apiGet<PracticeCheck>(`/duels/practice/check?${q}`);
   },

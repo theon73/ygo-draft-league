@@ -2139,6 +2139,9 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .lobby-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.5rem 1.5rem; }
 .lobby-side .select { width: 100%; }
 .lobby-deck-line { margin: 0.35rem 0 0; }
+.lobby-source { margin: 0 0 0.75rem; }
+.lobby-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); margin: 0 0 0.6rem; }
+.deck-picker-random { border-bottom: 1px solid var(--border); }
 .lobby-deck-line .badge { margin-left: 0; }
 .lobby-violations p { margin: 0.5rem 0 0.2rem; color: var(--bad); }
 .lobby-violations ul { margin: 0; padding-left: 1.1rem; }
@@ -3131,3 +3134,18 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 .gauntlet-duel-list .player-avatar { margin: 0; }
 .gauntlet-duel-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .report-elsewhere-toggle { display: flex; align-items: center; gap: 0.3rem; margin: 0 0 0.75rem; }
+
+/* Bot decks (YGO-150) */
+.bot-deck-folder .section-head h2 .small { font-weight: normal; margin-left: 0.4rem; }
+.bot-deck-folder-actions { display: flex; align-items: center; gap: 0.5rem; }
+.bot-deck-table { width: 100%; border-collapse: collapse; }
+.bot-deck-table th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); font-weight: 600; }
+.bot-deck-table td, .bot-deck-table th { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.bot-deck-table td:nth-child(2), .bot-deck-table td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .bot-deck-table th:nth-child(3), .bot-deck-table td:nth-child(3) { display: none; } }
+.bot-deck-table td p { margin: 0.2rem 0 0; }
+.bot-deck-table td:last-child { width: 2.5rem; text-align: right; }
+.bot-deck-published { margin: 0 0 0.75rem; }
+.bot-deck-published p { margin: 0 0 0.25rem; }
+.bot-deck-published ul { margin: 0; padding-left: 1.2rem; }
+.dialog-actions .dialog-aside { margin-right: auto; align-self: center; }

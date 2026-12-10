@@ -21,7 +21,9 @@ public enum PublicIdType {
     SITE_INVITE(12),
     DECK(13),
     DECK_FOLDER(14),
-    DECK_VARIANT(15);
+    DECK_VARIANT(15),
+    BOT_DECK(16),
+    BOT_DECK_FOLDER(17);
 
     private final long tag;
 

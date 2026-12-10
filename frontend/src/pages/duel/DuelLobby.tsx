@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, type ExploreSummary } from "../../api/client";
-import { type BanViolation, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings, duelApi } from "../../api/duel";
+import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings, duelApi } from "../../api/duel";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
 import Select from "../../components/Select";
@@ -12,10 +12,12 @@ const MAX_LP = 100_000;
 const MAX_HAND = 20;
 const MAX_DRAW = 5;
 
-const SOURCE_LABEL: Record<DeckSource, string> = { GAUNTLET: "Gauntlet", EDITOR: "Your deck" };
+const SOURCE_LABEL: Record<DeckSource, string> = { GAUNTLET: "Gauntlet", EDITOR: "Your deck", BOT: "Bot deck" };
+const SOURCES: DeckSource[] = ["BOT", "GAUNTLET", "EDITOR"];
+const SOURCE_TAB: Record<DeckSource, string> = { BOT: "Bot decks", GAUNTLET: "Gauntlet decks", EDITOR: "Your decks" };
 
-/** The random category a deck defaults to. Theo: editor decks will default to the site's own bot decks once they exist. */
-const defaultRandom = (_d: PracticeDeck): DeckSource => "GAUNTLET";
+/** The random category a deck defaults to. Theo: editor decks default to the site's bot decks once there are any (YGO-150). */
+const defaultRandom = (d: PracticeDeck, botDecks: boolean): DeckSource => d.source === "EDITOR" && botDecks ? "BOT" : "GAUNTLET";
 
 const STATUS_LABEL: Record<BanViolation["status"], string> = {
   FORBIDDEN: "Forbidden", LIMITED: "Limited", SEMI_LIMITED: "Semi-Limited",
@@ -36,6 +38,10 @@ function poolName(name: string): string {
  * YGO-132: your editor decks and their variants are decks too, chosen with the DeckPicker (search and folders); the
  * check also reports cards the engine can't play (the duel can't start) and cards outside its tested pools (a note).
  *
+ * YGO-150: the bot can play the site's bot decks, filed in folders by format: one you choose, or a random one from a
+ * folder or from them all. A folder's ban list becomes the lobby's when you pick its deck or the folder (Theo: you can
+ * still change it afterwards).
+ *
  * The number fields keep their text as typed (a string), so clearing one to retype doesn't snap it back to 0; it's only
  * parsed when checking and sending.
  */
@@ -48,6 +54,8 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
   const [opponents, setOpponents] = useState<PracticeDeck[] | null>(null);
   const [opponent, setOpponent] = useState<string | null>(null); // null: a random deck of the `random` category
   const [random, setRandom] = useState<DeckSource>("GAUNTLET");
+  const [botFolders, setBotFolders] = useState<BotFolder[]>([]);
+  const [botFolder, setBotFolder] = useState<string | null>(null); // random bot decks: from this folder (null: all)
   const [banList, setBanList] = useState<number | null>(null);
   const [lp, setLp] = useState(String(DEFAULT_LP));
   const [botLp, setBotLp] = useState(String(DEFAULT_LP));
@@ -58,23 +66,47 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<{ message: string; tooMany: boolean } | null>(null);
 
+  // The bot deck folders first, since whether there are any bot decks decides an editor deck's default category.
   useEffect(() => {
-    duelApi.practiceDecks().then((list) => {
-      setDecks(list);
-      const chosen = list.find((d) => d.id === initialDeck) ?? list.find((d) => d.cards > 0) ?? list[0];
-      if (chosen) chooseDeck(chosen);
+    duelApi.botFolders().catch(() => [] as BotFolder[]).then((folders) => {
+      setBotFolders(folders);
+      return duelApi.practiceDecks().then((list) => {
+        setDecks(list);
+        const chosen = list.find((d) => d.id === initialDeck) ?? list.find((d) => d.cards > 0) ?? list[0];
+        if (chosen) chooseDeck(chosen, folders);
+      });
     }).catch(() => setDecks([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialDeck]);
 
   // A new deck of yours: the decks the bot can play against it, its own ban list as the default, and its random category.
-  function chooseDeck(d: PracticeDeck) {
+  function chooseDeck(d: PracticeDeck, folders = botFolders) {
     setDeck(d.id);
     setOpponent(null);
     setOpponents(null);
-    setRandom(defaultRandom(d));
+    setRandom(defaultRandom(d, folders.some((f) => f.decks > 0)));
+    setBotFolder(null);
     setBanList(d.banListId);
     duelApi.practiceOpponents(d.id).then(setOpponents).catch(() => setOpponents([]));
+  }
+
+  // A bot deck, or a folder of them, brings its folder's ban list (YGO-150); other decks leave the list as it is.
+  function chooseOpponent(id: string) {
+    setOpponent(id);
+    const o = opponents?.find((x) => x.id === id);
+    if (o?.source === "BOT" && o.banListId != null) setBanList(o.banListId);
+  }
+  function chooseSource(src: DeckSource) {
+    if (src === "BOT") { chooseBotFolder(botFolder); return; }
+    setOpponent(null);
+    setRandom(src);
+  }
+  function chooseBotFolder(id: string | null) {
+    setOpponent(null);
+    setRandom("BOT");
+    setBotFolder(id);
+    const f = botFolders.find((x) => x.id === id);
+    if (f?.banListId != null) setBanList(f.banListId);
   }
 
   // The check (the ban list, and the cards the engine can play: YGO-132), again whenever a deck, the category or the list changes.
@@ -82,11 +114,11 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
     setCheck(null);
     if (!deck) return;
     let cancelled = false;
-    duelApi.checkPractice(deck, opponent, opponent ? null : random, banList)
+    duelApi.checkPractice(deck, opponent, opponent ? null : random, banList, botFolder)
       .then((c) => { if (!cancelled) setCheck(c); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [deck, opponent, random, banList]);
+  }, [deck, opponent, random, banList, botFolder]);
 
   if (decks === null) return <section className="panel duel-lobby"><h2>New duel</h2><p className="muted">Loading…</p></section>;
   if (decks.length === 0) {
@@ -101,6 +133,17 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
   }
 
   const mine = decks.find((d) => d.id === deck);
+  // The bot's list shows one source at a time (and one folder's bot decks, when a folder is chosen).
+  const folderName = botFolders.find((f) => f.id === botFolder)?.name;
+  const inSource = (o: PracticeDeck) => o.source === random && (random !== "BOT" || !folderName || o.folders[0] === folderName);
+  const shownOpponents = (opponents ?? []).filter(inSource);
+  const randomPool = shownOpponents.filter((o) => o.id !== deck && o.cards > 0).length;
+  const randomLabel = random === "BOT" ? `Random bot deck${folderName ? ` from ${folderName}` : ""}`
+    : random === "GAUNTLET" ? `Random Gauntlet deck${mine?.source === "GAUNTLET" ? " from the same card pool" : ""}`
+    : "Random deck of yours";
+  const sourceAvailable = (src: DeckSource) => src === "GAUNTLET" || (src === "BOT"
+    ? botFolders.some((f) => f.decks > 0)
+    : !!opponents?.some((o) => o.source === "EDITOR" && o.id !== deck && o.cards > 0));
   const numbers = { lp: whole(lp), botLp: whole(botLp), hand: whole(hand), draw: whole(draw) };
   const invalid = {
     lp: !inRange(numbers.lp, 1, MAX_LP),
@@ -119,7 +162,7 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
     setError(null);
     try {
       const { id } = await duelApi.startPractice({
-        deck, opponent, random: opponent ? null : random, banList,
+        deck, opponent, random: opponent ? null : random, botFolder: !opponent && random === "BOT" ? botFolder : null, banList,
         startingLp: numbers.lp!, botLp: numbers.botLp!, startingHand: numbers.hand!, drawPerTurn: numbers.draw!,
         firstPlayer: first,
       });
@@ -163,36 +206,39 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
 
         <div className="lobby-side">
           <h3>The bot's deck</h3>
-          <label className="check">
-            <input type="radio" name="opponent" checked={opponent === null && random === "GAUNTLET"} onChange={() => { setOpponent(null); setRandom("GAUNTLET"); }} />
-            A random Gauntlet deck{mine?.source === "GAUNTLET" ? " from the same card pool" : ""}
-          </label>
-          <label className="check">
-            <input type="radio" name="opponent" checked={opponent === null && random === "EDITOR"}
-              disabled={!opponents?.some((o) => o.source === "EDITOR" && o.id !== deck && o.cards > 0)}
-              onChange={() => { setOpponent(null); setRandom("EDITOR"); }} />
-            A random deck of yours
-          </label>
-          <label className="check muted" title="Decks made for the bot, with their own way of playing: coming later">
-            <input type="radio" name="opponent" disabled checked={false} onChange={() => {}} />
-            A random bot deck <span className="small">(coming later)</span>
-          </label>
-          <label className="check">
-            <input type="radio" name="opponent" checked={opponent !== null} disabled={!opponents?.length}
-              onChange={() => opponents?.length && setOpponent(opponents.find((o) => o.id !== deck && o.cards > 0)?.id ?? opponents[0].id)} />
-            Choose a deck
-          </label>
-          {opponent !== null && opponents && (
-            <>
-              <DeckPicker label="The bot's deck" decks={opponents} value={opponent} onChange={setOpponent} byOwner />
-              {(() => { const o = opponents.find((x) => x.id === opponent); return o && <DeckLine deck={o} />; })()}
-            </>
+          {/* YGO-150 (Theo): where the deck comes from first, then one list of only those decks, "Random" at its top. */}
+          <span className="layout-toggle lobby-source" role="group" aria-label="Where the bot's deck comes from">
+            {SOURCES.map((src) => (
+              <button key={src} type="button" className={random === src ? "on" : ""} aria-pressed={random === src}
+                      disabled={!sourceAvailable(src)} onClick={() => chooseSource(src)}>
+                {SOURCE_TAB[src]}
+              </button>
+            ))}
+          </span>
+          {random === "BOT" && (
+            <label className="lobby-field">
+              Folder
+              <Select ariaLabel="Bot deck folder" value={botFolder ?? ""} onChange={(v) => chooseBotFolder(v === "" ? null : v)}
+                options={[
+                  { value: "", label: "Every folder", hint: `${botFolders.reduce((n, f) => n + f.decks, 0)} decks` },
+                  ...botFolders.filter((f) => f.decks > 0).map((f) => ({
+                    value: f.id, label: f.name, hint: `${f.decks} deck${f.decks === 1 ? "" : "s"}${f.banList ? ` · ${f.banList}` : ""}`,
+                  })),
+                ]} />
+            </label>
           )}
-          {opponent === null && (
-            <p className="muted small">
-              {opponents === null ? "…" : randomNote(opponents.filter((o) => o.id !== deck && o.source === random).length, random, check)}
-            </p>
+          {opponents && (
+            <label className="lobby-field">
+              Deck
+              <DeckPicker key={`${random}:${botFolder ?? ""}`} label="The bot's deck" decks={shownOpponents} value={opponent}
+                          onChange={chooseOpponent} byOwner
+                          random={{ label: randomLabel, hint: opponent === null ? randomNote(randomPool, random, check) : undefined,
+                                    chosen: opponent === null, onPick: () => setOpponent(null) }} />
+            </label>
           )}
+          {opponent === null && opponents === null && <p className="muted small">…</p>}
+          {opponent !== null && opponents && (() => { const o = opponents.find((x) => x.id === opponent); return o && <DeckLine deck={o} />; })()}
+          {opponent === null && opponents && <p className="muted small">{randomNote(randomPool, random, check)}</p>}
           {check?.opponent && <Violations list={check.opponent} whose="The bot's deck" />}
           {check?.opponentCards && <EngineNotes notes={check.opponentCards} pools={check.testedPools} whose="The bot's deck" />}
         </div>
@@ -246,7 +292,9 @@ export function DeckLine({ deck }: { deck: PracticeDeck }) {
     <p className="muted small lobby-deck-line">
       <span className="badge neutral">{SOURCE_LABEL[deck.source]}</span> {deck.cards} cards
       {!deck.mine && <> · {deck.owner}'s</>}
-      {deck.source === "GAUNTLET" ? <> · card pool to {deck.tcgCutoff}</> : deck.tcgCutoff ? <> · format to {deck.tcgCutoff}</> : null}
+      {deck.source === "GAUNTLET" ? <> · card pool to {deck.tcgCutoff}</>
+        : deck.source === "BOT" ? <> · {deck.folders[0]}</>
+        : deck.tcgCutoff ? <> · format to {deck.tcgCutoff}</> : null}
     </p>
   );
 }
@@ -297,15 +345,16 @@ export function Violations({ list, whose }: { list: BanViolation[]; whose: strin
   );
 }
 
+/** What a random draw picks from: the decks that keep to the ban list (the check's count), or failing any, a copy of yours. */
 function randomNote(others: number, random: DeckSource, check: PracticeCheck | null): string {
-  const what = random === "GAUNTLET" ? "Gauntlet deck" : "deck of yours";
+  const what = random === "GAUNTLET" ? "Gauntlet deck" : random === "BOT" ? "bot deck" : "deck of yours";
   if (check && check.opponent === null) {
     return check.randomDecks === 0
       ? `No other ${what} keeps to the ban list and plays in the engine: the bot plays a copy of yours.`
-      : `One of ${check.randomDecks} ${what}${check.randomDecks === 1 ? "" : "s"} that keep to the ban list.`;
+      : `Drawn from ${check.randomDecks} ${what}${check.randomDecks === 1 ? " that keeps" : "s that keep"} to the ban list.`;
   }
   return others === 0 ? `No other ${what} yet: the bot plays a copy of yours.`
-    : `One of ${others} ${what}${others === 1 ? "" : "s"}.`;
+    : `Drawn from ${others} ${what}${others === 1 ? "" : "s"}.`;
 }
 
 export function NumberField({ label, value, onChange, invalid, min, max, step = 1 }: {
