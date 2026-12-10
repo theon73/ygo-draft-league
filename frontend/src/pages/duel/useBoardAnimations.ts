@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import type { DuelState } from "../../api/duel";
 import { cardImageUrl } from "../../components/CardImage";
+import { hasOwnCard, tokenElement } from "./TokenCard";
 import { type Anchor, type Cue, type Look, plan } from "./animations";
 import type { Sfx, SoundName } from "./sound";
 
@@ -422,6 +423,8 @@ class Running {
       const back = document.createElement("span");
       back.className = "duel-card-back";
       g.append(back);
+    } else if (this.images && look.token && !hasOwnCard(look.code)) {
+      g.append(tokenElement(look.code, look.name));
     } else if (this.images) {
       const img = document.createElement("img");
       img.src = cardImageUrl(look.code, "small");

@@ -144,6 +144,30 @@ class CardImageApiTest {
     }
 
     @Test
+    void aTokenWithoutAPictureShowsTheCardThatMakesIt() throws Exception {
+        // YGO-146: Skyblaster Token isn't in the catalog; Phantom Skyblaster, which makes it, is (token-stand-ins.tsv).
+        card("Phantom Skyblaster", 12958919L, null, "2005-05-26");
+        mvc.perform(get("/api/card-images/small/12958920.jpg")).andExpect(status().isOk()).andExpect(content().bytes(JPEG));
+        assertEquals(0, upstream.calls(ImageVariant.SMALL, 12958920L), "only catalog passcodes go upstream");
+        assertEquals(1, upstream.calls(ImageVariant.SMALL, 12958919L));
+        assertTrue(Files.isRegularFile(imageDir.resolve("small/12958920.jpg")), "stored under the token, for the bucket");
+
+        // A catalog token YGOPRODeck has no picture of falls back the same way: Sheep Token, made by Scapegoat.
+        card("Sheep Token", 73915052L, null, "2002-03-08");
+        card("Scapegoat", 73915051L, null, "2002-03-08");
+        upstream.behaviour.put(73915052L, "404");
+        mvc.perform(get("/api/card-images/small/73915052.jpg")).andExpect(status().isOk());
+        assertEquals(1, upstream.calls(ImageVariant.SMALL, 73915051L));
+
+        // The duel screen asks which tokens have a printed card of their own: the catalog's (Sheep Token), not the rest.
+        mvc.perform(get("/api/card-images/tokens")).andExpect(status().isOk())
+                .andExpect(content().json("[73915052]"));
+
+        // A token with nothing in the catalog to stand in is still a 404.
+        mvc.perform(get("/api/card-images/small/69811711.jpg")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void malformedPathsAre404() throws Exception {
         mvc.perform(get("/api/card-images/huge/46986414.jpg")).andExpect(status().isNotFound());
         mvc.perform(get("/api/card-images/small/46986414.png")).andExpect(status().isNotFound());

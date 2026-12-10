@@ -11,14 +11,30 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-144
-    title: Cleanup and UX consistency
-    status: doing
+  - id: YGO-146
+    title: Token pictures
+    status: review
     notes: >
-      Follows YGO-140 (league is the season). Delete the multi-season backend that no UI reaches any more: copying a
-      season's setup, reverse-standings seat order, "next season". Reword "season" to "league" in backend errors and
-      Discord messages. Replace the ~60 native selects (29 files) with components/Select.tsx. Write down UX
-      guidelines (layout, wording, controls) for later tickets to follow. Old leagues and seasons must keep working.
+      Printed tokens show their own card; the rest a grey token card with the art of the card that makes it (Skyblaster
+      Token → Phantom Skyblaster), from tools/token_art.py. The draw animation moved to its own entry below.
+
+  - id: bot-decks
+    title: Preset bot decks, published from the deck editor
+    status: idea
+    notes: >
+      Site admins build a deck in the editor and publish it as a bot deck (frozen copy, name, blurb, difficulty,
+      format); checked against its format and the engine. Admin list; the lobby's "random bot deck" and "choose".
+      Open (Theo): admins only? tied to one format? show the list after the duel?
+
+  - id: bot-personality
+    title: Bot personality knobs per bot deck
+    status: idea
+    notes: Aggression, LP risk, removal patience, recklessness; stored per bot deck, applied by the existing rules.
+
+  - id: bot-game-plans
+    title: Deck-specific bot game plans
+    status: idea
+    notes: A Layer per deck that needs one (above the card rules), picked by a plan id; checked with bot-vs-bot duels.
 
   - id: draw-animation
     title: Drawn cards still show in hand before they land (live)

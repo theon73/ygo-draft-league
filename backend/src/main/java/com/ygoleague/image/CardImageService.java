@@ -36,6 +36,8 @@ import org.springframework.stereotype.Service;
  *       from a queue and wait while anyone is waiting on an image, so page views always go first.
  *   <li>A caller waits at most {@link #MAX_WAIT}; after that it gets "unavailable, retry" while the
  *       fetch carries on and lands in the cache.
+ *   <li><b>Tokens</b> (YGO-146): a token the catalog has no image of shows the picture of a card standing in for it
+ *       (usually the card that creates it; {@link TokenStandIns}), stored under the token's own passcode.
  *   <li><b>Text-only mode</b> ({@code app.images.enabled=false}, YGO-88): no image is served or fetched, and the
  *       frontend shows cards by name. The switch for a takedown request: flip it, then empty the R2 bucket.
  * </ul>
@@ -56,6 +58,7 @@ public class CardImageService {
     private final ConcurrentHashMap<ImageKey, CompletableFuture<Optional<byte[]>>> inFlight = new ConcurrentHashMap<>();
     private final ExecutorService fetchers = Executors.newFixedThreadPool(4, Thread.ofPlatform().name("image-fetch-", 0).daemon().factory());
     private final AtomicInteger foreground = new AtomicInteger();   // fetches someone is waiting for
+    private final TokenStandIns tokens = TokenStandIns.bundled();
     private final Set<ImageKey> backlog = new LinkedHashSet<>();     // background fetches, oldest first; guarded by itself
     private boolean draining;                                         // guarded by backlog
     private final ExecutorService prefetcher = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("image-prefetch").daemon().factory());
@@ -78,7 +81,35 @@ public class CardImageService {
         if (!enabled) return Optional.empty();
         Optional<byte[]> cached = store.get(key);
         if (cached.isPresent()) return cached;
-        if (!inCatalog(key.passcode())) return Optional.empty();
+        List<Long> standIns = tokens.of(key.passcode());
+        if (standIns.isEmpty()) return inCatalog(key.passcode()) ? fetchWaiting(key) : Optional.empty();
+        // A token: its own picture if the catalog (and YGOPRODeck) has one, else the first stand-in that has one,
+        // stored under the token's passcode so the bucket serves it from then on.
+        for (long code : standIns) {
+            if (!inCatalog(code)) continue;
+            ImageKey candidate = new ImageKey(key.variant(), code);
+            Optional<byte[]> found = code == key.passcode() ? fetchWaiting(key) : store.get(candidate).or(() -> fetchWaiting(candidate));
+            if (found.isPresent()) {
+                if (code != key.passcode()) store.put(key, found.get());
+                return found;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The tokens printed as cards of their own (YGO-146): those in the catalog, so they have a real card picture. The
+     * duel screen shows these as they are, and draws the others as a token card with a stand-in's artwork.
+     */
+    public List<Long> tokensWithOwnCard() {
+        Long[] all = tokens.tokens().toArray(Long[]::new);
+        if (all.length == 0) return List.of();
+        return jdbc.sql("select distinct p from card, unnest(passcodes) p where p = any(:codes) order by p")
+                .param("codes", all).query(Long.class).list();
+    }
+
+    /** Fetches a catalog image, waiting at most {@link #MAX_WAIT}. */
+    private Optional<byte[]> fetchWaiting(ImageKey key) {
         // Counted until the fetch ends (even past MAX_WAIT): the background queue waits for it.
         foreground.incrementAndGet();
         CompletableFuture<Optional<byte[]>> fetch = fetchOnce(key);
