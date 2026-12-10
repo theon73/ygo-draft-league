@@ -58,6 +58,7 @@ public final class GenericBot implements Bot {
     private final CardTags tags;
     private final Memory memory = new Memory();
     private final CardRules rules;
+    private final CoverageRules coverage;
     /** The card a rule chose for the activation just made: the selection prompt that follows picks it. */
     private CardRef intent;
 
@@ -79,6 +80,7 @@ public final class GenericBot implements Bot {
         this.cards = cards;
         this.tags = tags;
         this.rules = new CardRules(new Values(tags, memory), cards, rng);
+        this.coverage = new CoverageRules(rules, cards);
     }
 
     @Override
@@ -144,6 +146,11 @@ public final class GenericBot implements Bot {
                 if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
                 if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
+                Integer covered = covered(a, i, board, false, "activate:");
+                if (covered != null) {
+                    if (covered >= 0) return Answers.command(ACTIVATE, covered);
+                    continue;
+                }
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
                 if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) continue;   // rule 25
@@ -225,6 +232,15 @@ public final class GenericBot implements Bot {
      * under its description, the Level's way first); otherwise the first.
      */
     private int option(SelectOption m) {
+        if (coverage.mausoleumTributes > 0) {
+            // Mausoleum of the Emperor: pay for 1 or 2 Tributes, its options 1 and 2 (YGO-145).
+            int n = coverage.mausoleumTributes;
+            coverage.mausoleumTributes = 0;
+            for (int i = 0; i < m.options().size(); i++) {
+                long o = m.options().get(i);
+                if (o >> 20 == CoverageRules.MAUSOLEUM && (o & 0xfffff) == n) return i;
+            }
+        }
         int code = summonCode;
         summonCode = 0;
         if (code == 0) return 0;
@@ -233,6 +249,21 @@ public final class GenericBot implements Bot {
             if (ownWay == summonOwnWay) return i;
         }
         return 0;
+    }
+
+    /**
+     * A card the coverage rules judge (YGO-145) instead of the fallback: {@code index} when it's worth using now (its
+     * pick remembered for the prompts that follow), -1 when it isn't, null when the card isn't covered or is one Theo
+     * decided is fine whenever offered (the fallback goes on).
+     */
+    private Integer covered(Activatable a, int index, Board board, boolean response, String key) {
+        CoverageRules.Cover cover = coverage.cover(a.card().code());
+        if (cover == null || cover == CoverageRules.Cover.WHENEVER) return null;
+        CardRules.Verdict v = coverage.verdict(a, board, response);
+        if (!v.use() || !use(key + a.card().code() + ":" + a.description())) return -1;
+        intent = v.target();
+        coverage.commit(a, board);
+        return index;
     }
 
     /** A face-down flip monster worth Flip Summoning now (rule 18), its effect's target remembered; or null. */
@@ -541,6 +572,11 @@ public final class GenericBot implements Bot {
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
             if (rules.isDodge(a, board) && !rules.threatened(board.find(a.card()), board)) continue;   // Winged Rhynos
             if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
+            Integer covered = covered(a, i, board, true, "chain:");
+            if (covered != null) {
+                if (covered >= 0) return Answers.index(covered);
+                continue;
+            }
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
             if (rules.isStandingTrap(a.card().code())) {
                 // Fairy Box, Mirror Wall: on the opponent's turn when they work, never at its end (YGO-123).
@@ -825,6 +861,12 @@ public final class GenericBot implements Bot {
      */
     private byte[] announceNumber(AnnounceNumber m, Board board) {
         List<Long> options = m.options();
+        if (coverage.wallPay > 0) {
+            // Wall of Revealing Light: the LP its rule chose (YGO-145).
+            int pay = coverage.wallPay;
+            coverage.wallPay = 0;
+            for (int i = 0; i < options.size(); i++) if (options.get(i) == pay) return Answers.index(i);
+        }
         Integer mill = millAnswer(options, board);
         if (mill != null) return Answers.index(mill);
         boolean levels = !options.isEmpty() && options.stream().allMatch(v -> v >= 1 && v <= 12);

@@ -451,11 +451,13 @@ final class CardRules {
      * on the bot's monster (+ATK) or the opponent's (-ATK). {@code attacker} and {@code target} are the battle's cards.
      */
     Verdict trick(CardTags.Effect e, Card attacker, Card target, Board board) {
-        if (e.atk() == null || attacker == null || target == null) return Verdict.no("not in a battle");
+        boolean halves = e.atk() == null && "half".equals(e.statVaries());   // Shrink (YGO-145)
+        if (e.atk() == null && !halves || attacker == null || target == null) return Verdict.no("not in a battle");
         if (!attacker.faceUp() || !target.faceUp()) return Verdict.no("a face-down monster");
         boolean mineAttacks = attacker.controller() == board.seat();
         Card mine = mineAttacks ? attacker : target, theirs = mineAttacks ? target : attacker;
-        int delta = e.atk();
+        // Halving goes on the opponent's monster (its current ATK stands in for the original it halves).
+        int delta = halves ? -(theirs.attack() / 2) : e.atk();
         // +ATK goes on the bot's monster, -ATK on the opponent's (the stat that fights is ATK in Attack Position).
         int[] before = battle(attacker, target, 0, 0);
         int[] after = mineAttacks
@@ -593,9 +595,25 @@ final class CardRules {
      * Magician of Faith). A monster whose flip only raises its stats (Slate Warrior) is an ordinary beater.
      */
     boolean isFlipMonster(int code) {
-        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip")
+        return values.tags().effects(code).stream().anyMatch(e -> isFlip(e, code)
                 && (family(e, "effect") == Family.REMOVAL || family(e, "effect") == Family.DRAW_SEARCH
-                || family(e, "effect") == Family.STEAL || e.does("todeck") || e.does("tograve")));
+                || family(e, "effect") == Family.STEAL || e.does("todeck") || e.does("tograve")
+                || family(e, "effect") == Family.BURN && turnsFaceDown(code)));   // Stealth Bird
+    }
+
+    /**
+     * A flip effect: a FLIP monster's, or the Flip Summon trigger of a monster that turns itself face-down (Golem
+     * Sentry, Guardian Sphinx, Stealth Bird: YGO-145, the coverage review's group 6). Other monsters' Flip Summon
+     * triggers (Senju's, which also fires on its Normal Summon) don't make them flip monsters.
+     */
+    private boolean isFlip(CardTags.Effect e, int code) {
+        return e.when().equals("flip") || e.when().equals("trigger:flipsummon") && turnsFaceDown(code);
+    }
+
+    /** A monster that can turn itself face-down (its ignition changes its own position): YGO-145's group 6. */
+    boolean turnsFaceDown(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("ignition") && e.does("position")
+                && "self".equals(e.scope()));
     }
 
     // ---- rule 9: revival
@@ -805,21 +823,40 @@ final class CardRules {
      */
     boolean payUpkeep(int code, Board board) {
         int lp = 0;
-        boolean stopsAttacks = false;
+        CardTags.Effect lock = null;
         for (CardTags.Effect e : values.tags().effects(code)) {
             if (e.does("upkeep")) lp = Math.max(lp, e.lpCost());
-            if (e.does("cannot-attack") && "continuous".equals(e.when())) stopsAttacks = true;
+            if (e.does("cannot-attack") && "continuous".equals(e.when())) lock = e;
         }
         if (lp <= 0) return true;
         if (board.myLp() - lp <= 0) return false;
-        int worth = Values.CARD;
-        if (stopsAttacks) {
-            List<Card> theirs = board.opponent().fieldMonsters().toList(), mine = board.me().fieldMonsters().toList();
-            worth = values.attacksCost(theirs, mine, board.myLp())
-                    - values.battleGain(mine.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).toList(),
-                    theirs, board, this::punishesAttack);
-        }
+        int worth = lock == null ? Values.CARD : lockWorth(lock, board);
         return worth >= lp && lpSafe(lp, List.of(), 0, board);
+    }
+
+    /**
+     * What a lock on attacks is worth to the bot (rule 13, and the coverage review's locks, YGO-145): the attacks it
+     * stops the opponent making against the bot, minus the attacks it stops the bot making this turn. The monsters it
+     * stops are those passing its filter (Gravity Bind: Level 4 or higher; Messenger of Peace: 1500 ATK or more), the
+     * opponent's only for a one-sided lock (side "opp"); {@code stopped} picks them instead when given (Wall of
+     * Revealing Light, by the LP paid).
+     */
+    int lockWorth(CardTags.Effect lock, Board board) {
+        return lockWorth(lock, null, board);
+    }
+
+    int lockWorth(CardTags.Effect lock, java.util.function.Predicate<Card> stopped, Board board) {
+        java.util.function.Predicate<Card> stops = stopped != null ? stopped : c -> values.passes(lock, c);
+        List<Card> theirs = board.opponent().fieldMonsters().toList(), mine = board.me().fieldMonsters().toList();
+        List<Card> theirsFree = theirs.stream().filter(c -> !stops.test(c)).toList();
+        int stopsTheirs = values.attacksCost(theirs, mine, board.myLp()) - values.attacksCost(theirsFree, mine, board.myLp());
+        if ("opp".equals(lock.side())) return stopsTheirs;
+        List<Card> attackers = mine.stream().filter(c -> c.faceUp() && c.inAttack()).toList();
+        List<Integer> all = attackers.stream().map(Card::attack).toList();
+        List<Integer> free = attackers.stream().filter(c -> !stops.test(c)).map(Card::attack).toList();
+        int stopsMine = values.battleGain(all, theirs, board, this::punishesAttack)
+                - values.battleGain(free, theirs, board, this::punishesAttack);
+        return stopsTheirs - stopsMine;
     }
 
     /** Whether a monster with an attack cost (Dark Elf) should attack for {@code gain} (rule 13). */
@@ -1016,10 +1053,11 @@ final class CardRules {
      */
     Verdict flipVerdict(Card c, Board board) {
         for (CardTags.Effect e : values.tags().effects(c.code())) {
-            if (!e.when().equals("flip")) continue;
+            if (!isFlip(e, c.code())) continue;
             Family f = family(e, "effect");
             if (f == Family.REMOVAL) return removal(e, c, false, null, board);
             if (f == Family.DRAW_SEARCH) return new Verdict(Values.CARD, null, "draws");
+            if (f == Family.BURN) return new Verdict(damage(e, "opp", c, null, null, board), null, "burns");   // Stealth Bird
             return Verdict.no("a flip the rules don't value");
         }
         return Verdict.no("not a flip monster");

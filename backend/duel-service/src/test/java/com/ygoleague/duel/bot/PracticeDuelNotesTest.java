@@ -39,9 +39,10 @@ class PracticeDuelNotesTest {
     void aSecondSkillDrainWaitsWhileTheFirstIsUp() {
         Card set = card(SKILL_DRAIN, ME, LOCATION_SZONE, 1, POS_FACEDOWN, 0, 0, TYPE_TRAP);
         Card up = card(SKILL_DRAIN, ME, LOCATION_SZONE, 0, POS_FACEUP, 0, 0, TYPE_TRAP);
-        Card summoned = monster(THEM, 0, 1900, 1000, POS_FACEUP_ATTACK);
+        // An Effect Monster: Skill Drain is a lock played only when it negates more of theirs (YGO-145).
+        Card summoned = card(VANILLA, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 1900, 1000, TYPE_MONSTER | 0x20);
         List<Message> summon = List.of(new Summoning(Message.MSG_SUMMONING, summoned.ref()));
-        // Alone, the Set Skill Drain answers the opponent's summon as before.
+        // Alone, the Set Skill Drain answers the opponent's summon.
         Board alone = with(THEM, MAIN1, List.of(set), List.of(summoned), List.of(), summon, 8000, 8000, List.of(), List.of(), List.of(), 4);
         assertThat(new GenericBot(1, CARDS).answer(chain(set), alone)).isEqualTo(Answers.index(0));
         // With one face-up, it stays Set.

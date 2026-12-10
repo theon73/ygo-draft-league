@@ -59,11 +59,13 @@ public final class RuleCoverage {
     private final CardTags tags;
     private final Cards cards;
     private final CardRules rules;
+    private final CoverageRules coverage;
 
     RuleCoverage(CardTags tags, Cards cards) {
         this.tags = tags;
         this.cards = cards;
         this.rules = new CardRules(new Values(tags), cards);
+        this.coverage = new CoverageRules(rules, cards);
     }
 
     /** How the bot routes each of a card's activations, the way {@link GenericBot#answer} does. */
@@ -110,7 +112,10 @@ public final class RuleCoverage {
         if (rules.isDodge(a, board)) return new Route(context, "dodge when threatened (YGO-121)", does);
         if (rules.millBoost(code) > 0) return new Route(context, "Card Trooper's mill (rule 25)", does);
         CardRules.Family family = rules.family(a, board);
-        if (family == CardRules.Family.OTHER) return new Route(context, null, does);
+        if (family == CardRules.Family.OTHER) {
+            CoverageRules.Cover cover = coverage.cover(code);   // YGO-145
+            return new Route(context, cover == null ? null : cover.label, does);
+        }
         return new Route(context, family.name().toLowerCase().replace('_', '/'), does);
     }
 
