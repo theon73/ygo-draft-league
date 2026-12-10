@@ -2,3 +2,22 @@
 # Acid Trap Hole flips a face-down monster and destroys it only with 2000 or less DEF (else it's turned face-down again):
 # the bot aims it at a monster it doesn't know to be sturdier (rule 3, its memory of cards it has seen).
 {"code":41356845,"name":"Acid Trap Hole","kind":"trap","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["facedown","def<=2000"]}]}
+# YGO-145, the coverage review's tier 4-6 cards (docs/bot-card-rules.md, "Coverage review"). Untagged before: Time Seal,
+# Exchange of the Spirit, Level Limit - Area B, Cold Wave, Shrink, Adhesion Trap Hole, Advanced Ritual Art, Overload
+# Fusion, Mausoleum of the Emperor, Ultimate Offering. Locks get the filter of the monsters they stop (Gravity Bind and
+# Level Limit: Level 4 or higher; Messenger of Peace: 1500 ATK or more; Wall of Revealing Light: the opponent's, up to
+# the LP paid), and Skill Drain its 1000 LP. Shrink halves a monster's ATK (statVaries "half"): a battle trick (rule 7).
+{"code":35316708,"name":"Time Seal","kind":"trap","effects":[{"when":"activate","actions":["skip-draw"],"side":"opp"}]}
+{"code":17484499,"name":"Exchange of the Spirit","kind":"trap","effects":[{"when":"activate","actions":["swap-grave-deck"],"side":"both","cost":["lp:1000"],"conditional":true}]}
+{"code":3136426,"name":"Level Limit - Area B","kind":"spell","effects":[{"when":"continuous","actions":["position","cannot-attack"],"side":"both","zone":"monster","filter":["faceup","level>=4"]}]}
+{"code":60682203,"name":"Cold Wave","kind":"spell","effects":[{"when":"activate","actions":["no-spelltrap"],"side":"both","conditional":true}]}
+{"code":85742772,"name":"Gravity Bind","kind":"trap","effects":[{"when":"continuous","actions":["cannot-attack"],"side":"both","zone":"monster","filter":["level>=4"]}]}
+{"code":44656491,"name":"Messenger of Peace","kind":"spell","effects":[{"when":"continuous","actions":["cannot-attack"],"side":"both","zone":"monster","filter":["atk>=1500"]},{"when":"continuous","actions":["destroy","upkeep"],"cost":["lp:100"],"oncePerTurn":true,"conditional":true}]}
+{"code":82732705,"name":"Skill Drain","kind":"trap","effects":[{"when":"activate","actions":["negate-effects"],"side":"both","cost":["lp:1000"]},{"when":"continuous","actions":["negate-effects"],"side":"both","zone":"monster","filter":["faceup"]}]}
+{"code":17078030,"name":"Wall of Revealing Light","kind":"trap","effects":[{"when":"continuous","actions":["cannot-attack"],"side":"opp","zone":"monster","filter":["atk<=paid"]}]}
+{"code":55713623,"name":"Shrink","kind":"spell","effects":[{"when":"activate","actions":["stat"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["faceup"],"statVaries":"half","untilEndOfTurn":true}]}
+{"code":62325062,"name":"Adhesion Trap Hole","kind":"trap","effects":[{"when":"activate:summon","actions":["stat"],"side":"event","zone":"monster","scope":"event","statVaries":"half"},{"when":"activate:flipsummon","actions":["stat"],"side":"event","zone":"monster","scope":"event","statVaries":"half"},{"when":"activate:spsummon","actions":["stat"],"side":"event","zone":"monster","scope":"event","statVaries":"half"}]}
+{"code":46052429,"name":"Advanced Ritual Art","kind":"spell","effects":[{"when":"activate","actions":["specialsummon","tograve"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["ritual"]}]}
+{"code":3659803,"name":"Overload Fusion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon","banish"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["attribute:DARK","race:MACHINE"]}]}
+{"code":80921533,"name":"Mausoleum of the Emperor","kind":"spell","effects":[{"when":"ignition","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"cost":["lp:1000"]}]}
+{"code":80604091,"name":"Ultimate Offering","kind":"trap","effects":[{"when":"quick","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"cost":["lp:500"]}]}

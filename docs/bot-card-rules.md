@@ -844,3 +844,40 @@ tiers 4-6. Theo's decisions on those 43 (2026-12-09), all as recommended:
    attacking, so the flip is ready next turn.
 
 Untagged cards (161 in the pool, 6 of them at tiers 4-6) get tagged before any rule can judge them.
+
+## Build notes (YGO-145)
+
+The coverage review's six groups are built in `CoverageRules`: a table of passcodes (Theo decided them card by card),
+asked by `GenericBot` for every activation of a covered card that no family rule judges. Group 1 keeps the generic
+play on purpose; the coverage report names each card's rule, and tiers 4-6 have no fallback cards left. Technical calls
+made while building, to revisit if play looks wrong:
+
+- **Burden of the Mighty** was the 43rd card, missing from the six groups: put in group 1 (one-sided, no cost).
+- **Tags** (`pools/tag-overrides.jsonl`): the 10 untagged cards tagged; the locks carry the monsters they stop as a
+  filter (Gravity Bind and Level Limit: Level 4 or higher; Messenger of Peace: 1500 ATK or more), Skill Drain its 1000
+  LP. Shrink halves (`statVaries: half`), so the battle-trick rule takes it. Messenger's upkeep (rule 13) now counts only
+  the monsters it stops, the same test as the locks.
+- **Locks:** attack locks by the attacks they stop each side (rule 13's test, the card itself not weighed). Skill Drain
+  and Royal Decree by counts: face-up Effect Monsters; their Set cards and face-up Traps against the bot's Traps. Cold
+  Wave: their Set cards against the bot's Set cards plus its Spells and Traps in hand. Wall of Revealing Light pays the
+  least that stops the most of their attackers, out of lethal range of those still free.
+- **Blockers and Scapegoat** only on a direct attack: an attack on a monster would just be redirected. Spellbinding
+  Circle and Shadow Spell on any attack that costs the bot, waiting for a bigger attacker like the other single-target
+  attack traps (rule 14).
+- **Adhesion Trap Hole:** on a summon that passes rule 15's threat test and no longer does at half ATK.
+- **Summon spells:** LP are a gate (out of lethal range), never weighed against the monster. "Holds the field" counts
+  in either Main Phase, since the bot ends its turn from Main Phase 1 when it has nothing to attack with. Magical
+  Scientist's monster goes back at the End Phase, so only its battles count; Instant Fusion's can't attack, so only
+  holding counts. Monster Gate and Last Will bring an unseen deck monster, taken as 1500 ATK. Chimeratech Overdragon
+  (Overload Fusion) is 800 per Machine, less the bot's other cards it sends to the Graveyard. Mausoleum of the Emperor
+  is the turn's Normal Summon; Ultimate Offering is used only after it.
+- **Hand Destruction:** the opponent's hand is hidden, so it's taken as average: used when the bot's two least valuable
+  cards (a monster its better stat, anything else 1000) are worth less than two cards.
+- **Deck and hand cards** never empty the deck for next turn's draw (rule 8's hard rule; Painful Choice takes 5).
+- **Group 6 is read from the tags:** any monster that turns itself face-down and has a flip effect, so Des Lacooda,
+  Medusa Worm, Guardian Statue, the Swarms, Fushioh Richie and Royal Keeper get the same Main Phase 2 timing. Those with
+  a Flip Summon trigger are flip monsters (rule 18): Set rather than summoned, flipped when the effect is worth it.
+  Monsters that turn face-down without a flip effect (Mid Shield Gardna) stay on the fallback.
+
+Smoke test: 60 bot-vs-bot duels between two decks built from these cards finished with no refused answers; the deck
+of locks and summon spells won 42% against 22% with the previous bot.

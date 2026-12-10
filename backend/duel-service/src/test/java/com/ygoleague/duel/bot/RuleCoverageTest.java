@@ -34,9 +34,10 @@ class RuleCoverageTest {
     }
 
     @Test
-    void skillDrainIsFallbackButASecondCopyWaits() {
+    void skillDrainIsALockAndASecondCopyWaits() {
         RuleCoverage.Coverage c = coverage.cover(SKILL_DRAIN, "Skill Drain");
-        assertThat(c.fallback()).isTrue();
+        assertThat(c.fallback()).isFalse();   // the coverage review's locks (YGO-145)
+        assertThat(c.routes()).allMatch(r -> CoverageRules.Cover.LOCK.label.equals(r.rule()));
         assertThat(c.flags()).contains("Continuous (a second copy waits, unless it has a target)");
     }
 

@@ -7,9 +7,9 @@ first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 2715
 - With an effect the bot activates: 1335
-- Judged by a rule everywhere: 712
-- **Left to the fallback somewhere: 623** (by Gauntlet tier: tier 6 5, tier 5 15, tier 4 23, tier 3 92, tier 2 220, tier 1 268)
-- Of those, with no tags at all (the bot can't judge them until they're tagged): 161
+- Judged by a rule everywhere: 762
+- **Left to the fallback somewhere: 573** (by Gauntlet tier: tier 3 89, tier 2 216, tier 1 268)
+- Of those, with no tags at all (the bot can't judge them until they're tagged): 151
 
 The fallback, by where the card is offered:
 
@@ -18,53 +18,10 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, attack/trap 50, battle boost (YGO-141) 2, burn 86, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, negate 118, never used (rule 25) 1, position 16, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, trick 56.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, at their End Phase 2, attack/trap 50, battle boost (YGO-141) 2, blocker on a direct attack 4, burn 86, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, face-down in Main Phase 2 11, fine whenever offered 9, lock: when it costs the opponent more 12, negate 118, never used (rule 25) 1, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, position 16, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 14, trick 58, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
-| 6 | Exchange of the Spirit (17484499) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 6 | Metamorphosis (46411259) | spell | Main Phase | specialsummon | doubtful tags |
-| 6 | Mirage of Nightmare (41482598) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 6 | Painful Choice (74191942) | spell | Main Phase | search, tograve | doubtful tags |
-| 6 | Time Seal (35316708) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 5 | Advanced Ritual Art (46052429) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 5 | Cyber-Stein (69015963) | effect | Main Phase | specialsummon | pays 5000 LP; doubtful tags |
-| 5 | Dimension Fusion (23557835) | spell | Main Phase | specialsummon | pays 2000 LP |
-| 5 | Future Fusion (77565204) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 5 | Gold Sarcophagus (75500286) | spell | Main Phase | banish |  |
-| 5 | Gravity Bind (85742772) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 5 | Last Will (85602018) | spell | Main Phase | specialsummon |  |
-| 5 | Level Limit - Area B (3136426) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 5 | Magical Scientist (34206604) | effect | Main Phase | specialsummon | pays 1000 LP; doubtful tags |
-| 5 | Ojama Trio (29843091) | trap | Main Phase, Response | specialsummon |  |
-| 5 | Overload Fusion (3659803) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 5 | Royal Decree (51452091) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 5 | Scapegoat (73915051) | spell | Main Phase, Response | specialsummon | doubtful tags |
-| 5 | Ultimate Offering (80604091) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 5 | Wall of Revealing Light (17078030) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 4 | Adhesion Trap Hole (62325062) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 4 | Burden of the Mighty (44947065) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 4 | Card of Safe Return (57953380) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 4 | Cold Wave (60682203) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 4 | Dark Grepher (14536035) | effect | Main Phase | tograve | discards |
-| 4 | Different Dimension Capsule (11961740) | spell | Main Phase | banish | doubtful tags |
-| 4 | Foolish Burial (81439173) | spell | Main Phase | tograve |  |
-| 4 | Golem Sentry (52323207) | effect | Main Phase | position |  |
-| 4 | Guardian Sphinx (40659562) | effect | Main Phase | position |  |
-| 4 | Hand Destruction (74519184) | spell | Main Phase, Response | tograve, draw |  |
-| 4 | Instant Fusion (1845204) | spell | Main Phase | destroy, specialsummon | pays 1000 LP; doubtful tags |
-| 4 | Mausoleum of the Emperor (80921533) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 4 | Messenger of Peace (44656491) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 4 | Metal Reflect Slime (26905245) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| 4 | Monster Gate (43040603) | spell | Main Phase | specialsummon | Tributes; doubtful tags |
-| 4 | Nightmare's Steelcage (58775978) | spell | Main Phase | places itself (no tagged activation) |  |
-| 4 | Shadow Spell (29267084) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| 4 | Shrink (55713623) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 4 | Skill Drain (82732705) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 4 | Spellbinding Circle (18807108) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 4 | Stealth Bird (3510565) | effect | Main Phase | position |  |
-| 4 | Wave-Motion Cannon (38992735) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 4 | Zoma the Spirit (79852326) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | 3 | A Feather of the Phoenix (49140998) | spell | Main Phase | todeck | discards |
 | 3 | A Hero Emerges (21597117) | trap | Main Phase, Response | tograve, specialsummon |  |
 | 3 | A Legendary Ocean (295517) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -127,7 +84,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 3 | Magical Hats (81210420) | trap | Main Phase, Response | position, specialsummon |  |
 | 3 | Magical Mallet (85852291) | spell | Main Phase | todeck, draw | doubtful tags |
 | 3 | Mask of Restrict (29549364) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Medusa Worm (2694423) | effect | Main Phase | position |  |
 | 3 | Meteorain (64274292) | trap | Main Phase, Response | pierce |  |
 | 3 | Necrovalley (47355498) | spell | Main Phase | places itself (no tagged activation) |  |
 | 3 | Nightmare Wheel (54704216) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
@@ -148,8 +104,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 3 | Stray Lambs (60764581) | spell | Main Phase | specialsummon | doubtful tags |
 | 3 | Stronghold the Moving Fortress (13955608) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | 3 | Stumbling (34646691) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Swarm of Locusts (41872150) | effect | Main Phase | position |  |
-| 3 | Swarm of Scarabs (15383415) | effect | Main Phase | position |  |
 | 3 | Swords of Concealing Light (12923641) | spell | Main Phase | position | Continuous (a second copy waits, unless it has a target) |
 | 3 | The Dark Door (30606547) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | 3 | The Wicked Eraser (57793869) | effect | Main Phase | destroy |  |
@@ -210,7 +164,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 2 | Dark Deal (65824822) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Dark Nephthys (38107923) | effect | Main Phase | tograve |  |
 | 2 | Delta Attacker (39719977) | spell | Main Phase | direct-attack |  |
-| 2 | Des Lacooda (2326738) | effect | Main Phase | position |  |
 | 2 | Desert Sunlight (93747864) | trap | Main Phase, Response | position | doubtful tags |
 | 2 | Dice Re-Roll (83241722) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Different Dimension Gate (56460688) | spell | Main Phase | banish | Continuous (a second copy waits, unless it has a target) |
@@ -235,7 +188,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 2 | Forest (87430998) | spell | Main Phase | places itself (no tagged activation) |  |
 | 2 | Frozen Soul (57069605) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Fruits of Kozaky's Studies (49998907) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 2 | Fushioh Richie (39711336) | effect | Main Phase, Response | position |  |
 | 2 | Gaia Power (56594520) | spell | Main Phase | places itself (no tagged activation) |  |
 | 2 | Gaia Soul the Combustible Collective (51355346) | effect | Main Phase | stat | Tributes |
 | 2 | Gem Flash Energy (57753602) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
@@ -247,7 +199,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 2 | Great Spirit (92736188) | effect | Main Phase | position |  |
 | 2 | Ground Collapse (90502999) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Guard Penalty (48653261) | spell | Main Phase, Response | places itself (no tagged activation) |  |
-| 2 | Guardian Statue (75209824) | effect | Main Phase | position |  |
 | 2 | Hidden Soldiers (2047519) | trap | Main Phase, Response | specialsummon |  |
 | 2 | Hidden Spellbook (21840375) | trap | Main Phase, Response | todeck |  |
 | 2 | Impenetrable Formation (96631852) | spell | Main Phase | stat | Continuous (copies stack) |
@@ -312,7 +263,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 2 | Ritual Foregone (65450690) | spell | Main Phase | specialsummon | pays 1000 LP; doubtful tags |
 | 2 | Rivalry of Warlords (90846359) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | 2 | Robbin' Zombie (83258273) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 2 | Royal Keeper (16509093) | effect | Main Phase | position |  |
 | 2 | Royal Writ of Taxation (86742443) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | 2 | Samsara (44182827) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Seal of the Ancients (97809599) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
