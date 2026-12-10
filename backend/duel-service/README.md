@@ -131,8 +131,13 @@ go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and surv
 (docs/bot-card-rules.md) are `CardRules`, judged by `Values`; `Memory` is what the bot remembers of the duel (cards it
 saw before they were turned face-down, Wave-Motion Cannon's charge, which monsters attacked this turn).
 
-Smarter play comes as `Layer`s over level 1 (`LayeredBot`): per-card rules, an NPC's deck plan. Each answers the prompts
-it knows and leaves the rest to the next.
+Smarter play comes as `Layer`s over level 1 (`LayeredBot`). Each answers the prompts it knows and leaves the rest to the
+next; it may also ask the bot below a narrower question (`Narrow`: the same prompt without the options it forbids).
+
+**Game plans** (YGO-152) are such layers for one deck archetype, in `bot/plans/` (registered in `Plans`, listed to the
+league app at `GET /internal/plans`). A bot deck picks one on the league app's Bot Decks page; the duel spec's bot player
+names it as `plan` (an id the service doesn't know plays without a plan, so old duels replay). Each plan's spec is a doc
+under `docs/deck-plans/` (the first: `demise-koa`, Theo's Demise, King of Armageddon notes).
 
 **The headless runner** plays two decks against each other many times; from `backend/`:
 
@@ -140,7 +145,8 @@ it knows and leaves the rest to the next.
 ./gradlew :duel-service:duelSim --args="src/spike/decks/gauntlet-player-19.ydk src/spike/decks/gauntlet-player-20.ydk duels=400"
 ```
 
-Options: `duels=200`, `botA=generic`, `botB=generic`, `seed=1`, `threads=<cores>`, `ruleset=MR5`. Duel `i` has seed
+Options: `duels=200`, `botA=generic`, `botB=generic`, `planA=<id>`, `planB=<id>` (a game plan over the bot), `seed=1`,
+`threads=<cores>`, `ruleset=MR5`. Duel `i` has seed
 `seed + i` and the decks alternate going first, so a run is reproducible and the same with any number of threads. It
 prints A's win rate with a 95% interval, wins going first and second, turns, how duels ended, and refused answers (a bot
 bug; a refused answer is replaced by a random legal one so the duel goes on). About 20 ms a duel on one core.

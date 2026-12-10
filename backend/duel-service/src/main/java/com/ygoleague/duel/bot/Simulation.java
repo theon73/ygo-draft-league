@@ -26,8 +26,17 @@ import java.util.concurrent.Future;
  */
 public final class Simulation {
 
-    /** One side of the run: a deck, a name for the report, and the bot that plays it. */
-    public record Side(String name, Deck deck, String bot) {}
+    /** One side of the run: a deck, a name for the report, the bot that plays it and its game plan (YGO-152; null: none). */
+    public record Side(String name, Deck deck, String bot, String plan) {
+
+        public Side(String name, Deck deck, String bot) {
+            this(name, deck, bot, null);
+        }
+
+        String label() {
+            return plan == null ? bot : bot + "+" + plan;
+        }
+    }
 
     public record Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules) {}
 
@@ -64,7 +73,7 @@ public final class Simulation {
             StringBuilder s = new StringBuilder();
             Side a = config.a(), b = config.b();
             s.append(String.format(Locale.ROOT, "A: %s (%s) vs B: %s (%s), %d duels, seeds %d..%d, %.1f s%n",
-                    a.name(), a.bot(), b.name(), b.bot(), n, config.seed(), config.seed() + n - 1, millis / 1000.0));
+                    a.name(), a.label(), b.name(), b.label(), n, config.seed(), config.seed() + n - 1, millis / 1000.0));
             double[] w = winRateA();
             s.append(String.format(Locale.ROOT, "  A wins %d (%s, 95%% CI %s-%s), B wins %d, draws %d, unfinished %d%n",
                     winsA(), pct(w[0]), pct(w[1]), pct(w[2]), winsB(), draws(), unfinished()));
@@ -111,8 +120,8 @@ public final class Simulation {
 
     /** Duel {@code i}: seed {@code seed + i}; A goes first in even duels, B in odd ones. */
     static DuelSpec spec(Config c, int i) {
-        Player a = new Player(DuelSpec.Controller.BOT, c.a().bot(), c.a().deck(), null, null, null, null, null);
-        Player b = new Player(DuelSpec.Controller.BOT, c.b().bot(), c.b().deck(), null, null, null, null, null);
+        Player a = new Player(DuelSpec.Controller.BOT, c.a().bot(), c.a().deck(), null, null, null, null, null, c.a().plan());
+        Player b = new Player(DuelSpec.Controller.BOT, c.b().bot(), c.b().deck(), null, null, null, null, null, c.b().plan());
         return new DuelSpec(c.seed() + i, c.rules(), List.of(a, b), i % 2);
     }
 
@@ -144,13 +153,13 @@ public final class Simulation {
     }
 
     /**
-     * {@code <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [seed=1] [threads=<cores>]
-     * [ruleset=MR5]}. Needs system properties {@code duel.engine.library} and {@code duel.engine.vendor} (the Gradle
+     * {@code <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=<id>] [planB=<id>] [seed=1]
+     * [threads=<cores>] [ruleset=MR5]}. Needs system properties {@code duel.engine.library} and {@code duel.engine.vendor} (the Gradle
      * task sets them).
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
-            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [seed=1] [threads=N] [ruleset=MR5]");
+            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [seed=1] [threads=N] [ruleset=MR5]");
             System.exit(2);
         }
         Map<String, String> opts = new TreeMap<>();
@@ -164,8 +173,8 @@ public final class Simulation {
                 vendor.resolve("BabelCDB"), vendor.resolve("CardScripts"));
         Path deckA = Path.of(args[0]), deckB = Path.of(args[1]);
         Config c = new Config(
-                new Side(name(deckA), Ydk.read(deckA), opts.getOrDefault("botA", Bots.GENERIC)),
-                new Side(name(deckB), Ydk.read(deckB), opts.getOrDefault("botB", Bots.GENERIC)),
+                new Side(name(deckA), Ydk.read(deckA), opts.getOrDefault("botA", Bots.GENERIC), opts.get("planA")),
+                new Side(name(deckB), Ydk.read(deckB), opts.getOrDefault("botB", Bots.GENERIC), opts.get("planB")),
                 Integer.parseInt(opts.getOrDefault("duels", "200")),
                 Long.parseLong(opts.getOrDefault("seed", "1")),
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),

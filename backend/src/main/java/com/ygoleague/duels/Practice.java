@@ -250,9 +250,11 @@ public class Practice {
             case ME -> 0;
             case BOT -> 1;
         };
+        // A bot deck's game plan (YGO-152) goes with it; other decks play the generic bot alone.
+        String plan = theirs.source() == Source.BOT ? bots.plan(theirs.id()) : null;
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
-                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null)), first,
+                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null, plan)), first,
                 s.reveal());
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
     }

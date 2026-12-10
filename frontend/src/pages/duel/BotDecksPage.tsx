@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { type BotDeck, type BotDeckOverview, botDeckApi } from "../../api/botDecks";
+import { type BotDeck, type BotDeckOverview, type BotPlan, botDeckApi } from "../../api/botDecks";
 import type { BotFolder } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { Loading, useConfirm, useToast } from "../../components/Feedback";
@@ -63,7 +63,7 @@ export default function BotDecksPage() {
       {!data && !error && <Loading />}
       {data && data.folders.length === 0 && <p className="muted">No folders yet.</p>}
       {data?.folders.map((f) => (
-        <FolderSection key={f.id} folder={f} folders={data.folders} decks={data.decks.filter((d) => d.folderId === f.id)}
+        <FolderSection key={f.id} folder={f} folders={data.folders} plans={data.plans ?? []} decks={data.decks.filter((d) => d.folderId === f.id)}
                        notes={data.notes} banLists={banLists} setDialog={setDialog} close={close} act={act} confirm={confirm} reload={reload} />
       ))}
       {dialog}
@@ -71,8 +71,8 @@ export default function BotDecksPage() {
   );
 }
 
-function FolderSection({ folder: f, folders, decks, notes, banLists, setDialog, close, act, confirm, reload }: {
-  folder: BotFolder; folders: BotFolder[]; decks: BotDeck[]; notes: BotDeckOverview["notes"];
+function FolderSection({ folder: f, folders, plans, decks, notes, banLists, setDialog, close, act, confirm, reload }: {
+  folder: BotFolder; folders: BotFolder[]; plans: BotPlan[]; decks: BotDeck[]; notes: BotDeckOverview["notes"];
   banLists: { value: string; label: string }[];
   setDialog: (d: React.ReactNode) => void; close: () => void;
   act: (action: () => Promise<unknown>, done?: string) => Promise<void>;
@@ -103,7 +103,7 @@ function FolderSection({ folder: f, folders, decks, notes, banLists, setDialog, 
       </div>
       {decks.length === 0 ? <p className="muted small">No decks in this folder.</p> : (
         <table className="bot-deck-table">
-          <thead><tr><th>Deck</th><th>Cards</th><th>Published</th><th aria-label="Actions" /></tr></thead>
+          <thead><tr><th>Deck</th><th>Game plan</th><th>Cards</th><th>Published</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {decks.map((d) => {
               const n = notes[d.id];
@@ -119,6 +119,16 @@ function FolderSection({ folder: f, folders, decks, notes, banLists, setDialog, 
                     {n?.unplayable && n.unplayable.length > 0 && (
                       <p className="small danger-text">The duel engine can't play: {n.unplayable.join(", ")}</p>
                     )}
+                  </td>
+                  <td>
+                    {/* YGO-152: deck-specific play from the duel service, over the card rules. A plan it no longer has stays listed. */}
+                    <Select ariaLabel={`${d.name}'s game plan`} className="sm" value={d.plan ?? ""}
+                            onChange={(v) => void act(() => botDeckApi.setPlan(d.id, v === "" ? null : v), v === "" ? `${d.name}: no game plan` : `${d.name}: ${plans.find((p) => p.id === v)?.name ?? v}`)}
+                            options={[
+                              { value: "", label: "None", hint: "the card rules alone" },
+                              ...plans.map((p) => ({ value: p.id, label: p.name, hint: p.description })),
+                              ...(d.plan && !plans.some((p) => p.id === d.plan) ? [{ value: d.plan, label: d.plan, hint: "not in the duel service" }] : []),
+                            ]} />
                   </td>
                   <td>{d.main}{d.extra > 0 && <span className="muted"> + {d.extra}</span>}</td>
                   <td className="muted small">

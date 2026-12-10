@@ -3142,8 +3142,9 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 .bot-deck-table { width: 100%; border-collapse: collapse; }
 .bot-deck-table th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); font-weight: 600; }
 .bot-deck-table td, .bot-deck-table th { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
-.bot-deck-table td:nth-child(2), .bot-deck-table td:nth-child(3) { white-space: nowrap; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .bot-deck-table th:nth-child(3), .bot-deck-table td:nth-child(3) { display: none; } }
+.bot-deck-table td:nth-child(3), .bot-deck-table td:nth-child(4) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bot-deck-table td:nth-child(2) { min-width: 11rem; }
+@media (max-width: 600px) { .bot-deck-table th:nth-child(4), .bot-deck-table td:nth-child(4) { display: none; } }
 .bot-deck-table td p { margin: 0.2rem 0 0; }
 .bot-deck-table td:last-child { width: 2.5rem; text-align: right; }
 .bot-deck-published { margin: 0 0 0.75rem; }
