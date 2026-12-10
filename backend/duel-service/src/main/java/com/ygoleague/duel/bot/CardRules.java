@@ -471,14 +471,50 @@ final class CardRules {
         return new Verdict(swing - Values.CARD, delta > 0 ? mine.ref() : theirs.ref(), "flips the battle");
     }
 
+    /**
+     * An equip Trap ({@link #isEquipTrap}: Metalmorph, Brutal Potion...) as a battle trick (YGO-147), in a battle now on
+     * either player's turn: used when its boost on the bot's monster in the battle flips the result, judged as rule 7
+     * judges a trick. Its DEF boost counts for a defending monster (Metalmorph). The equip staying afterwards isn't
+     * weighed, and neither is Metalmorph's extra ATK when it attacks (half the target's, too varied to count on).
+     */
+    Verdict equipTrick(int code, Card attacker, Card target, Board board) {
+        if (attacker == null || target == null) return Verdict.no("not in a battle");
+        if (!attacker.faceUp() || !target.faceUp()) return Verdict.no("a face-down monster");
+        boolean mineAttacks = attacker.controller() == board.seat();
+        Card mine = mineAttacks ? attacker : target, theirs = mineAttacks ? target : attacker;
+        List<CardTags.Effect> effects = values.tags().effects(code);
+        boolean fits = effects.stream().filter(e -> e.when().startsWith("activate") && e.does("equip"))
+                .allMatch(e -> values.passes(e, mine));   // D - Chain: a Destiny HERO only
+        if (!fits) return Verdict.no("can't equip that monster");
+        int atk = 0, def = 0;
+        for (CardTags.Effect e : effects) {
+            if (!"equip".equals(e.when())) continue;
+            if (e.atk() != null) atk += e.atk();
+            if (e.def() != null) def += e.def();
+        }
+        if (atk <= 0 && def <= 0) return Verdict.no("no boost");
+        int[] before = battle(attacker, target, 0, 0);
+        int[] after = mineAttacks ? battle(attacker, target, atk, 0, 0) : battle(attacker, target, 0, atk, def);
+        int mineIdx = mineAttacks ? 0 : 1, theirsIdx = 1 - mineIdx;
+        int swing = (before[mineIdx] - after[mineIdx]) * values.value(mine)
+                + (after[theirsIdx] - before[theirsIdx]) * values.worth(theirs, board);
+        if (swing <= 0) return Verdict.no("doesn't flip the battle");
+        return new Verdict(swing - Values.CARD, mine.ref(), "flips the battle and stays equipped");
+    }
+
     /** Which of two battling monsters is destroyed (1) or not (0), {attacker, target}, after ATK changes. */
     private static int[] battle(Card attacker, Card target, int attackerBoost, int targetBoost) {
+        return battle(attacker, target, attackerBoost, targetBoost, 0);
+    }
+
+    /** As {@link #battle(Card, Card, int, int)}, with a DEF change on the target too. */
+    private static int[] battle(Card attacker, Card target, int attackerBoost, int targetBoost, int targetDefBoost) {
         int a = attacker.attack() + attackerBoost;
         if (target.inAttack()) {
             int t = target.attack() + targetBoost;
             return new int[]{a <= t ? 1 : 0, a >= t ? 1 : 0};
         }
-        int d = target.defense();
+        int d = target.defense() + targetDefBoost;
         return new int[]{0, a > d ? 1 : 0};
     }
 

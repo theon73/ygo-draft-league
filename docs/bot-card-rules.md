@@ -881,3 +881,12 @@ made while building, to revisit if play looks wrong:
 
 Smoke test: 60 bot-vs-bot duels between two decks built from these cards finished with no refused answers; the deck
 of locks and summon spells won 42% against 22% with the previous bot.
+
+## Build notes (YGO-147)
+
+- **Equip Traps as battle tricks:** Metalmorph, Brutal Potion, Blast with Chain and D - Chain were only played in the
+  bot's own Main Phase (YGO-141's equip rules). Now, during a battle on either player's turn, they're judged as rule 7
+  judges a trick (`CardRules.equipTrick`): used when the boost on the bot's monster in the battle flips the result,
+  worth what the flip saves or wins less the card. Metalmorph's +300 DEF counts for a defending monster. Not weighed:
+  the equip staying on afterwards, and Metalmorph's extra ATK when its monster attacks (half the target's ATK).
+- Still in the Main Phase as before: an equip Trap that wins a battle this turn goes on in Main Phase 1.

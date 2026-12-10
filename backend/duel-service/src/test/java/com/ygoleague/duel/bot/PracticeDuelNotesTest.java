@@ -206,4 +206,60 @@ class PracticeDuelNotesTest {
         Board none = with(ME, MAIN1, List.of(trap), List.of(theirs), List.of(), List.of(), 8000, 8000, List.of(), List.of(), List.of(), 3);
         assertThat(new GenericBot(1, CARDS).answer(idle(List.of(trap)), none)).isNotEqualTo(Answers.command(ACTIVATE, 0));
     }
+
+    // ---- equip Traps as battle tricks (YGO-147)
+
+    @Test
+    void metalmorphSavesTheBotsMonsterFromAnAttack() {
+        Card trap = card(METALMORPH, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card mine = monster(ME, 0, 1600, 1000, POS_FACEUP_ATTACK);
+        Card attacker = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        // 1600 + 300 beats the 1800 attacker: on the opponent's turn, on the bot's monster.
+        Board board = with(THEM, BATTLE_STEP, List.of(trap, mine), List.of(attacker), List.of(),
+                List.of(new Attack(attacker.ref(), mine.ref())), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        GenericBot bot = new GenericBot(1, CARDS);
+        assertThat(bot.answer(chain(trap), board)).isEqualTo(Answers.index(0));
+        assertThat(bot.answer(new SelectCard(ME, false, 1, 1, List.of(attacker.ref(), mine.ref())), board))
+                .isEqualTo(Answers.cards(List.of(1)));
+        // Against a 2200 attacker, +300 isn't enough: it stays Set.
+        Card big = monster(THEM, 0, 2200, 1000, POS_FACEUP_ATTACK);
+        Board tooBig = with(THEM, BATTLE_STEP, List.of(trap, mine), List.of(big), List.of(),
+                List.of(new Attack(big.ref(), mine.ref())), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(new GenericBot(1, CARDS).answer(chain(trap), tooBig)).isEqualTo(Answers.none());
+    }
+
+    @Test
+    void metalmorphsDefBoostHoldsADefender() {
+        Card trap = card(METALMORPH, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card wall = monster(ME, 0, 500, 1800, POS_FACEUP_DEFENSE);
+        Card attacker = monster(THEM, 0, 1900, 1000, POS_FACEUP_ATTACK);
+        Board board = with(THEM, BATTLE_STEP, List.of(trap, wall), List.of(attacker), List.of(),
+                List.of(new Attack(attacker.ref(), wall.ref())), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(new GenericBot(1, CARDS).answer(chain(trap), board)).isEqualTo(Answers.index(0));
+    }
+
+    @Test
+    void metalmorphWinsTheBotsOwnAttack() {
+        Card trap = card(METALMORPH, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card mine = monster(ME, 0, 1600, 1000, POS_FACEUP_ATTACK);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board losing = with(ME, BATTLE_STEP, List.of(trap, mine), List.of(theirs), List.of(),
+                List.of(new Attack(mine.ref(), theirs.ref())), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(new GenericBot(1, CARDS).answer(chain(trap), losing)).isEqualTo(Answers.index(0));
+        // Already winning: it's kept.
+        Card weak = monster(THEM, 0, 1200, 1000, POS_FACEUP_ATTACK);
+        Board winning = with(ME, BATTLE_STEP, List.of(trap, mine), List.of(weak), List.of(),
+                List.of(new Attack(mine.ref(), weak.ref())), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(new GenericBot(1, CARDS).answer(chain(trap), winning)).isEqualTo(Answers.none());
+    }
+
+    @Test
+    void metalmorphStaysSetOnADirectAttack() {
+        Card trap = card(METALMORPH, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card mine = monster(ME, 0, 1600, 1000, POS_FACEUP_ATTACK);
+        Card attacker = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board direct = with(THEM, BATTLE_STEP, List.of(trap, mine), List.of(attacker), List.of(),
+                List.of(new Attack(attacker.ref(), null)), 8000, 8000, List.of(), List.of(), List.of(), 4);
+        assertThat(new GenericBot(1, CARDS).answer(chain(trap), direct)).isEqualTo(Answers.none());
+    }
 }
