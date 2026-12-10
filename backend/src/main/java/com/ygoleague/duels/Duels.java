@@ -25,12 +25,15 @@ public class Duels {
     public static final String TEST = "TEST", PRACTICE = "PRACTICE";
     /** A hand test (YGO-137): your deck against an opponent that does nothing. One at a time; settings in {@code hand_test}. */
     public static final String HAND_TEST = "HAND_TEST";
+    /** A game of a match against a person (YGO-148): both players have a row, {@code match_id} names the match. */
+    public static final String PERSON = "PERSON";
 
     /** Where the browser connects (same origin: the site's Worker forwards it, Vite does locally) and with what. */
     public record Connection(String socketPath, String token, Instant expiresAt) {}
 
+    /** {@code match}: the lobby code of the match against a person this duel is a game of (YGO-148), else null. */
     public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
-                       Instant createdAt) {}
+                       Instant createdAt, String match) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -77,6 +80,30 @@ public class Duels {
         db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent) values (?, 0, ?, ?, ?)")
                 .params(id, userId, purpose, opponent).update();
         return id;
+    }
+
+    /**
+     * A game of a match against a person (YGO-148): the spec's player 0 is {@code hostId}, player 1 {@code guestId}; each
+     * gets a row naming the other as their opponent. Not capped like practice duels: a match's games must start.
+     */
+    UUID startMatchGame(DuelSpec spec, long matchId, long hostId, String hostName, long guestId, String guestName) {
+        UUID id = service.start(spec);
+        db.sql("""
+                        insert into player_duel (duel_id, player, user_id, purpose, opponent, match_id)
+                        values (?, 0, ?, ?, ?, ?), (?, 1, ?, ?, ?, ?)""")
+                .params(id, hostId, PERSON, guestName, matchId, id, guestId, PERSON, hostName, matchId).update();
+        return id;
+    }
+
+    /** A duel's status and result as the duel service reports them now (remembered here), whoever asks; null if unknown. */
+    View refresh(UUID duel) {
+        View v = db.sql(SELECT + " where duel_id = ? order by player limit 1").param(duel).query(this::row).optional().orElse(null);
+        if (v == null || !"ACTIVE".equals(v.status())) return v;
+        DuelServiceClient.Summary s = service.get(duel);
+        if (s == null || s.status().equals(v.status())) return v;
+        db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
+                .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match());
     }
 
     /**
@@ -160,11 +187,12 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match());
     }
 
-    private static final String SELECT =
-            "select duel_id, player, purpose, opponent, status, result::text, created_at from player_duel";
+    private static final String SELECT = """
+            select duel_id, player, purpose, opponent, status, result::text, created_at,
+                   (select m.code from duel_match m where m.id = player_duel.match_id) from player_duel""";
 
     private View seat(UUID duel, long userId) {
         return db.sql(SELECT + " where duel_id = ? and user_id = ?").params(duel, userId).query(this::row)
@@ -173,6 +201,7 @@ public class Duels {
 
     private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
-                rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant());
+                rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant(),
+                rs.getString(8));
     }
 }

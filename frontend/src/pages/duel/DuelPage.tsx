@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useConfirm, useToast } from "../../components/Feedback";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
-  ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, type Prompt,
+  ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt,
   RACES, bitNames, counterLabel, duelApi, isFaceDown, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
@@ -43,14 +43,14 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
 function useHandTest(duelId: string, replay: boolean) {
   const navigate = useNavigate();
   const toast = useToast();
-  const [handTest, setHandTest] = useState(false);
+  const [summary, setSummary] = useState<DuelSummary | null>(null);
+  const handTest = !replay && summary?.purpose === "HAND_TEST";
   const [dealing, setDealing] = useState(false);
   useEffect(() => {
-    if (replay) return;
     let live = true;
-    duelApi.get(duelId).then((d) => live && setHandTest(d.purpose === "HAND_TEST"), () => {});
+    duelApi.get(duelId).then((d) => live && setSummary(d), () => {});
     return () => { live = false; };
-  }, [duelId, replay]);
+  }, [duelId]);
   /** Deals again: the same settings, or with the chosen hand or turn order changed (the Hand test tab). */
   const newHand = async (deal: { hand?: number[]; second?: boolean } = {}) => {
     setDealing(true);
@@ -62,7 +62,8 @@ function useHandTest(duelId: string, replay: boolean) {
       toast(e instanceof Error ? e.message : "Couldn't deal a new hand", "bad");
     }
   };
-  return { handTest, dealing, newHand };
+  /** The duel's summary: its purpose, opponent's name, and match (a game against a person, YGO-148). */
+  return { handTest, dealing, newHand, summary };
 }
 
 function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
@@ -82,8 +83,13 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   // least the new turn's banner, so nothing happens under it.
   const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
     (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
+  // Against a person (YGO-148): how you're asked "respond?" (Automatic, Manual or Bluff), and their name.
+  const [respond, setRespond] = useRespondSetting();
+  const person = hand.summary?.purpose === "PERSON";
+  const respondMode: RespondMode = person && !replay ? respond : "auto";
+  const opponentName = person ? hand.summary?.opponent ?? "Opponent" : "Opponent";
   // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other.
-  const live = useDuelSocket(duelId, speed, holdFor, !replay);
+  const live = useDuelSocket(duelId, speed, holdFor, !replay, respondMode !== "auto");
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
@@ -138,11 +144,22 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   // Nothing to chain, or nothing whose timing fits now (the core's specialCount): answer "no" at once, as EDOPro does,
   // instead of asking about every moment of the duel. The duel service passes these too; this covers any that reach us.
   // And within an attack you said "not this attack" to, until something is chained.
+  // Against a person (YGO-148): Manual asks them all; Bluff passes them after a random pause, so a pause tells your
+  // opponent nothing.
+  const passable = prompt?.kind === "SelectChain" && !prompt.forced && (prompt.chains.length === 0 || prompt.specialCount === 0);
   useEffect(() => {
-    if (prompt?.kind === "SelectChain" && !prompt.forced && (prompt.chains.length === 0 || prompt.specialCount === 0 || quiet)) {
+    if (prompt?.kind !== "SelectChain" || prompt.forced) return;
+    if (quiet) {
       send({ pass: true });
+      return;
     }
-  }, [prompt, send, quiet]);
+    if (!passable || respondMode === "manual") return;
+    if (respondMode === "bluff") {
+      const t = setTimeout(() => send({ pass: true }), BLUFF_MIN_MS + Math.random() * BLUFF_SPREAD_MS);
+      return () => clearTimeout(t);
+    }
+    send({ pass: true });
+  }, [prompt, send, quiet, passable, respondMode]);
 
   const answer = useCallback((a: Answer) => {
     setMenu(null);
@@ -240,12 +257,15 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   let dialog: ReactNode = null;
   if (finished) {
     // After the last moves and Victory / Defeat have played (YGO-116).
-    if (!animating) dialog = <ResultDialog state={state} onNewHand={hand.handTest ? () => void hand.newHand() : undefined} />;
-  } else if (prompt?.kind === "SelectChain" && !chainPicking && prompt.chains.length > 0 && prompt.specialCount > 0 && !quiet) {
+    if (!animating) dialog = <ResultDialog state={state} match={hand.summary?.match ?? null}
+      onNewHand={hand.handTest ? () => void hand.newHand() : undefined} />;
+  } else if (prompt?.kind === "SelectChain" && !chainPicking && !quiet
+      && (!passable || respondMode === "manual")) {
     // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
+    // Manual (YGO-148) asks even with nothing to chain.
     const cards = chainCards(actions);
     dialog = (
-      <Dialog title={`${cards.length} card${cards.length === 1 ? " can" : "s can"} be chained`}>
+      <Dialog title={cards.length === 0 ? "Respond?" : `${cards.length} card${cards.length === 1 ? " can" : "s can"} be chained`}>
         <ChainContext board={board} last={log[0]?.text} />
         <div className="duel-picker duel-chain-cards">
           {cards.map(({ card, list }) => (
@@ -257,7 +277,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
             </button>
           ))}
         </div>
-        <p className="muted">Click a card to chain it.</p>
+        <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : "Click a card to chain it."}</p>
         <div className="duel-buttons">
           <button type="button" className="ghost" title={battle ? "Not asked again this attack unless the battle changes or something is chained" : undefined}
             onClick={() => { if (battle) setQuietBattle(battle); answer({ pass: true }); }}>
@@ -297,8 +317,12 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   return (
     <div className="duel-page">
       <div className="duel-topline">
-        <Link to="/duels">← Duels</Link>
-        <span className="duel-turn">Turn {board.turn} · {myTurn ? "your turn" : "opponent's turn"}</span>
+        <BackLink match={hand.summary?.match ?? null} person={person} />
+        <span className="duel-turn">Turn {board.turn} · {myTurn ? "your turn" : person ? `${opponentName}'s turn` : "opponent's turn"}</span>
+        {!replay && !finished && <PersonBar state={state} name={opponentName} onClaim={async () => {
+          if (await confirm({ title: "Claim the win?", message: `${opponentName} left the duel. It counts as a win for you.`,
+            confirmLabel: "Claim the win" })) live.claim();
+        }} />}
         {replay && <ReplayBar controls={replayed.controls} />}
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
@@ -324,7 +348,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
 
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
-          <LifeBar label="Opponent" seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
+          <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             deck={board.opponent.deckCount} extra={board.opponent.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links}
@@ -361,6 +385,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
           {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
+            respond={person && !replay ? { mode: respond, set: setRespond } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
       </div>
@@ -667,8 +692,9 @@ function TossStrip({ toss, mine }: { toss: Toss; mine: boolean }) {
 /** "Victory" / "Defeat" across the board when the duel ends, before the result dialog (YGO-116). */
 function EndOverlay({ state }: { state: DuelState }) {
   const r = state.result;
-  const text = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === 0 ? "Victory" : "Defeat";
-  const kind = !r || r.winner === null ? "draw" : r.winner === 0 ? "win" : "lose";
+  const you = state.player ?? 0;
+  const text = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === you ? "Victory" : "Defeat";
+  const kind = !r || r.winner === null ? "draw" : r.winner === you ? "win" : "lose";
   return (
     <div className={`duel-end ${kind}`} aria-live="polite">
       <span>{text}</span>
@@ -725,28 +751,43 @@ function useCountTo(target: number, ms: number): number {
   return value;
 }
 
-function ResultDialog({ state, onNewHand }: { state: DuelState; onNewHand?: () => void }) {
+/**
+ * Back to where the duel came from: a game of a match against a person goes back to its match page (YGO-148), any other
+ * duel against a person to Player Duel, the rest to the bot's Duels page.
+ */
+function BackLink({ match, person }: { match: string | null; person: boolean }) {
+  if (match) return <Link to={`/duels/match/${match}`}>← The match</Link>;
+  if (person) return <Link to="/duels/players">← Player Duel</Link>;
+  return <Link to="/duels">← Duels</Link>;
+}
+
+function ResultDialog({ state, match, onNewHand }: { state: DuelState; match: string | null; onNewHand?: () => void }) {
   const r = state.result;
   if (state.status === "VOID") {
     return (
       <Dialog title="This duel can't go on" hideable={false}>
         <p>The duel engine changed since it started, so it can't be resumed.</p>
-        <Link to="/duels" className="button">Back to duels</Link>
+        {match ? <Link to={`/duels/match/${match}`} className="button primary">Back to the match</Link>
+          : <Link to="/duels" className="button">Back to duels</Link>}
       </Dialog>
     );
   }
-  const you = 0; // you are always player 0 of your duels
-  const heading = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === you ? "You win!" : "You lose";
+  const you = state.player ?? 0; // player 0 of bot duels; a person's opponent may be player 0 (YGO-148)
+  const won = r?.winner === you;
+  const heading = !r ? "Duel over" : r.winner === null ? "Draw" : won ? "You win!" : "You lose";
   const how: Record<string, string> = {
     LP: "Life Points ran out", DECK_OUT: "couldn't draw", CARD_EFFECT: "a card's own win condition", DRAW: "a draw",
-    CONCEDED: r?.winner === you ? "your opponent conceded" : "you conceded",
+    CONCEDED: won ? "your opponent conceded" : "you conceded",
+    TIMEOUT: won ? "your opponent ran out of time" : "you ran out of time",
+    ABANDONED: won ? "your opponent left the duel" : "you left the duel",
   };
   return (
     <Dialog title={heading}>
-      {r && <p className="muted">{how[r.reason]} · {r.turns} turns</p>}
+      {r && <p className="muted">{how[r.reason]} · {r.turns} turn{r.turns === 1 ? "" : "s"}</p>}
       <div className="duel-buttons">
         {onNewHand && <button type="button" className="primary" onClick={onNewHand}>New hand</button>}
-        <Link to="/duels" className="button">Back to duels</Link>
+        {match ? <Link to={`/duels/match/${match}`} className="button primary">Back to the match</Link>
+          : <Link to="/duels" className="button">Back to duels</Link>}
       </div>
     </Dialog>
   );
@@ -971,12 +1012,27 @@ const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["sett
 /** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
 const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
-function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
+  /** Against a person (YGO-148): how you're asked "respond?". */
+  respond?: { mode: RespondMode; set: (m: RespondMode) => void };
 }) {
   return (
     <section className="duel-settings">
+      {respond && (
+        <>
+          <label className="duel-settings-respond">
+            <span className="duel-settings-label">Respond</span>
+            <Select value={respond.mode} onChange={(v) => respond.set(v as RespondMode)} ariaLabel="How you're asked to respond"
+              options={RESPOND_OPTIONS} />
+          </label>
+          <p className="muted">
+            Automatic only asks when you have a card that can respond, so a pause tells your opponent you had one. Bluff
+            passes after a random pause instead. Manual asks every time. Remembered in this browser.
+          </p>
+        </>
+      )}
       <label>
         <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
         <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
@@ -1008,6 +1064,78 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
         Sounds and the shake (2000 damage or more) play with the animations. All remembered in this browser.
       </p>
     </section>
+  );
+}
+
+// ---- against a person (YGO-148)
+
+/** How you're asked "respond?" against a person: Automatic (only when you can), Manual (always), Bluff (passes after a pause). */
+type RespondMode = "auto" | "manual" | "bluff";
+const RESPOND_OPTIONS: { value: RespondMode; label: string; hint: string }[] = [
+  { value: "auto", label: "Automatic", hint: "asked only when a card can respond" },
+  { value: "bluff", label: "Bluff", hint: "passes after a random pause" },
+  { value: "manual", label: "Manual", hint: "asked every time" },
+];
+/** Bluff's pause before passing: from BLUFF_MIN_MS to BLUFF_MIN_MS + BLUFF_SPREAD_MS. */
+const BLUFF_MIN_MS = 600, BLUFF_SPREAD_MS = 1800;
+
+const readRespond = (s: string | null): RespondMode => (s === "manual" || s === "bluff" ? s : "auto");
+const writeRespond = (m: RespondMode) => m;
+function useRespondSetting() {
+  return useStored<RespondMode>("duel.respond", readRespond, writeRespond);
+}
+
+/** The current time, every `ms`, for countdowns. */
+function useNow(ms: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/** m:ss */
+function clockText(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Against a person (YGO-148): the turn clock, each side's time left this turn, the running one counting down; and
+ * when they've left, how long ago, with "Claim the win" once they've been away long enough.
+ */
+function PersonBar({ state, name, onClaim }: { state: DuelState; name: string; onClaim: () => void }) {
+  const now = useNow(500);
+  // The state's times are as of when it arrived.
+  const [received, setReceived] = useState(() => Date.now());
+  useEffect(() => setReceived(Date.now()), [state]);
+  if (!state.opponentHuman) return null;
+  const since = now - received;
+  const c = state.clock;
+  const mine = c ? c.me - (c.running === "you" ? since : 0) : 0;
+  const theirs = c ? c.opponent - (c.running === "opponent" ? since : 0) : 0;
+  const away = state.opponentAway == null ? null : state.opponentAway + since;
+  const claimable = away !== null && away >= (state.claimAfter ?? 300) * 1000;
+  return (
+    <>
+      {c && (
+        <span className="duel-clock" title={`The turn clock: ${clockText(c.limit * 1000)} each per turn; running out loses the duel`}>
+          <span className={`duel-clock-side ${c.running === "you" ? "running" : ""} ${c.running === "you" && mine < 30_000 ? "low" : ""}`}>
+            You {clockText(mine)}
+          </span>
+          <span className={`duel-clock-side ${c.running === "opponent" ? "running" : ""}`}>{name} {clockText(theirs)}</span>
+        </span>
+      )}
+      {away !== null && (
+        <span className="duel-away">
+          {name} left {clockText(away)} ago
+          {claimable
+            ? <button type="button" className="sm" onClick={onClaim}>Claim the win</button>
+            : <span className="muted"> · you can claim the win after {Math.round((state.claimAfter ?? 300) / 60)} minutes</span>}
+        </span>
+      )}
+    </>
   );
 }
 

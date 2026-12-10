@@ -72,7 +72,7 @@ The sheet works, but it depends on people following the rules and on manual upke
 4. **Exports are the escape hatch.** Always support exporting to CSV/Sheets.
 5. **Multi-league from day one.** Every season-scoped row hangs off a `League`, and every permission check is "what is this user's role *in this league*". Don't hardcode 10 players, 25 rounds or March 2008 (see §0).
 
-**Non-goals (for now):** player-vs-player duels and storing league decks in-app (Dueling Nexus handles both; single-player duels against bots are planned, since 2026-12-05, in [docs/duel-sim-plan.md](docs/duel-sim-plan.md), tickets from YGO-104), real-money anything, native mobile apps, scaling for a large public user base (build for flexibility, not traffic).
+**Non-goals (for now):** storing league decks in-app (Dueling Nexus handles it; duels against bots since YGO-104, [docs/duel-sim-plan.md](docs/duel-sim-plan.md), and between two people since YGO-148, [docs/multiplayer-spike.md](docs/multiplayer-spike.md), not tied to leagues or Gauntlets yet), real-money anything, native mobile apps, scaling for a large public user base (build for flexibility, not traffic).
 
 ---
 

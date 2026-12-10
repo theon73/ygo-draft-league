@@ -7,8 +7,9 @@ import { apiDelete, apiGet, apiPost } from "./client";
 // ---- the league app's endpoints
 
 export interface DuelResult {
-  winner: number | null; // the spec's player (you are 0); null for a draw
-  reason: "LP" | "DECK_OUT" | "CARD_EFFECT" | "DRAW" | "CONCEDED";
+  winner: number | null; // the spec's player (`player` in your state and summary); null for a draw
+  /** TIMEOUT: the loser's turn clock ran out; ABANDONED: the loser left a duel against a person (both YGO-148). */
+  reason: "LP" | "DECK_OUT" | "CARD_EFFECT" | "DRAW" | "CONCEDED" | "TIMEOUT" | "ABANDONED";
   coreReason: number | null;
   turns: number;
   lp: number[];
@@ -17,11 +18,12 @@ export interface DuelResult {
 export interface DuelSummary {
   id: string;
   player: number;
-  purpose: string; // PRACTICE, HAND_TEST (YGO-137), TEST
+  purpose: string; // PRACTICE, HAND_TEST (YGO-137), TEST, PERSON (a game against a person, YGO-148)
   opponent: string | null;
   status: "ACTIVE" | "FINISHED" | "VOID";
   result: DuelResult | null;
   createdAt: string;
+  match: string | null; // a game of a match against a person: the match's lobby code
 }
 
 /** Where a deck comes from: a Gauntlet draft, or the deck editor (YGO-132; `id` is then a variant's, the base's included). */
@@ -105,6 +107,72 @@ export const duelApi = {
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
   replay: (id: string, turn: number) => apiGet<{ turns: number; turn: number; steps: DuelState[] }>(`/duels/${id}/replay?turn=${turn}`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
+};
+
+// ---- matches against a person (YGO-148)
+
+export type FirstTurnMethod = "RPS" | "COIN" | "CHOICE";
+export type Hand = "ROCK" | "PAPER" | "SCISSORS";
+
+/** A match's rules, set by the host; all optional. */
+export interface MatchSettings {
+  banList?: number | null;
+  startingLp?: number | null;
+  startingHand?: number | null;
+  drawPerTurn?: number | null;
+  bestOf?: number;              // 1 or 3
+  turnSeconds?: number | null;  // the turn clock; null: none
+  firstTurn?: "RPS" | "COIN";
+}
+
+export interface MatchPerson { userId: string; name: string; avatarPasscode: number | null }
+
+/** Who goes first: being decided, or how the current or last game's first player was. Players: 0 the host, 1 the guest. */
+export interface MatchDecision {
+  method: FirstTurnMethod;
+  yours: Hand | null;            // your hand this round of rock-paper-scissors
+  opponentPlayed: boolean;
+  host: Hand | null;             // both hands, once the round is decided
+  guest: Hand | null;
+  ties: { host: Hand; guest: Hand }[];
+  heads: boolean | null;         // a coin toss: how it landed, once the host called (null until then)
+  call: boolean | null;          // the host's call: true heads (null for a coin tossed before calls: heads)
+  chooser: number | null;        // who chooses first or second: the winner of the hands or the toss, or the last game's loser
+  first: number | null;          // who goes first, once decided
+}
+
+export interface MatchView {
+  code: string;
+  status: "OPEN" | "DECIDING" | "PLAYING" | "FINISHED" | "CANCELLED";
+  host: MatchPerson;
+  guest: MatchPerson | null;
+  you: number | null;            // 0 the host, 1 the guest, null someone with the link
+  settings: Required<Pick<MatchSettings, "bestOf" | "firstTurn">> & MatchSettings;
+  banListName: string | null;
+  yourDeck: string | null;
+  hostWins: number;
+  guestWins: number;
+  decision: MatchDecision | null;
+  duelId: string | null;         // the game being played
+  games: { duelId: string; status: string; winner: number | null; reason: DuelResult["reason"] | null }[];
+  winner: number | null;
+  forfeitedBy: number | null;
+  createdAt: string;
+}
+
+export const matchApi = {
+  mine: () => apiGet<MatchView[]>("/duels/matches"),
+  get: (code: string) => apiGet<MatchView>(`/duels/matches/${encodeURIComponent(code)}`),
+  create: (deck: string, settings: MatchSettings) => apiPost<MatchView>("/duels/matches", { deck, settings }),
+  people: () => apiGet<MatchPerson[]>("/duels/matches/people"),
+  join: (code: string, deck: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/join`, { deck }),
+  play: (code: string, hand: Hand) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/play`, { hand }),
+  call: (code: string, heads: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/call`, { heads }),
+  choose: (code: string, goFirst: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/choose`, { goFirst }),
+  start: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/start`),
+  invite: (code: string, userId: string) => apiPost<void>(`/duels/matches/${encodeURIComponent(code)}/invite`, { userId }),
+  cancel: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/cancel`),
+  forfeit: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/forfeit`),
 };
 
 /** A hand test as its duel page shows it (YGO-137). */
@@ -247,12 +315,25 @@ export interface DuelState {
   type: "state";
   duel: string;
   seat: number;
+  /** Your player in the duel (whose result is whose); absent from duel services before YGO-148, when it was always 0. */
+  player?: number;
   seq: number;
   status: "ACTIVE" | "FINISHED" | "VOID";
   board: Board;
   prompt: Prompt | null;
   waitingFor: "you" | "opponent" | null;
   result: DuelResult | null;
+  // Live duels only (YGO-148), absent in replays:
+  /** Your opponent is a person, not a bot. */
+  opponentHuman?: boolean;
+  /** The turn clock: its limit (seconds), each side's time left this turn (ms, when sent), and whose is running. */
+  clock?: { limit: number; me: number; opponent: number; running: "you" | "opponent" | null };
+  /** How long a person opponent has been away (ms, when sent); null while they're connected. */
+  opponentAway?: number | null;
+  /** How long they must be away before you can claim the win (seconds). */
+  claimAfter?: number;
+  /** The prompt is a "respond?" that Automatic would pass: your Bluff setting passes it after a pause. */
+  passable?: boolean;
 }
 
 /** The opponent's moves, your view after each, to play back before the state that follows (YGO-112). */

@@ -50,6 +50,11 @@ public class DuelSessions {
         void send(JsonNode message);
 
         void close(String reason);
+
+        /** Whether this player wants every "respond?" asked (YGO-148: their Manual or Bluff setting), as they connected. */
+        default boolean askEvery() {
+            return false;
+        }
     }
 
     /** The duel isn't there (or the player isn't in it). */
@@ -68,6 +73,10 @@ public class DuelSessions {
         boolean closed;
         Instant lastActive;
         final Set<Connection> connections = ConcurrentHashMap.newKeySet();
+        /** The turn clock, if the duel has one (YGO-148). */
+        final TurnClock turnClock;
+        /** By player: since when a human has had no socket open (null while connected, and for a bot). */
+        final Instant[] awaySince = new Instant[2];
 
         Live(UUID id, LiveDuel duel, Status status, DuelResult result, Instant now) {
             this.id = id;
@@ -75,6 +84,13 @@ public class DuelSessions {
             this.status = status;
             this.result = result;
             this.lastActive = now;
+            Integer seconds = duel == null ? null : duel.spec().rules().turnSeconds();
+            this.turnClock = seconds == null ? null : new TurnClock(Duration.ofSeconds(seconds));
+            for (int p = 0; p < 2; p++) if (duel != null && !duel.isBot(p)) awaySince[p] = now;
+        }
+
+        boolean connected(int player) {
+            return connections.stream().anyMatch(c -> c.player() == player);
         }
     }
 
@@ -84,14 +100,17 @@ public class DuelSessions {
     private final JsonMapper json;
     private final Clock clock;
     private final Duration idle;
+    private final Duration claimAfter;
 
     public DuelSessions(DuelStore store, EngineHolder engine, JsonMapper json, Clock clock,
-                        @Value("${app.sessions.idle}") Duration idle) {
+                        @Value("${app.sessions.idle}") Duration idle,
+                        @Value("${app.sessions.claim-after:5m}") Duration claimAfter) {
         this.store = store;
         this.engine = engine;
         this.json = json;
         this.clock = clock;
         this.idle = idle;
+        this.claimAfter = claimAfter;
     }
 
     // ---- the league app's calls (internal API)
@@ -164,32 +183,94 @@ public class DuelSessions {
                 c.close("void");
                 return;
             }
+            boolean wasAway = l.awaySince[c.player()] != null;
+            l.awaySince[c.player()] = null;
+            if (l.duel != null) l.duel.askEvery(c.player(), c.askEvery());
+            tick(l);
             c.send(state(l, c.player()));
             // Not your move (a bot goes first, or the log stopped before a bot's or a passed prompt): play on now,
             // with someone watching. runBots stops at once if it's another human's move.
             if (l.status == Status.ACTIVE && l.duel.waitingFor().isPresent() && l.duel.promptFor(c.player()).isEmpty()) {
-                try {
-                    Steps steps = new Steps(l);
-                    List<LiveDuel.Logged> logged = l.duel.runBots(steps);
-                    if (!save(l, logged)) return;
-                    finishIfOver(l);
-                    steps.send();
-                    broadcast(l);
-                } catch (RuntimeException | LinkageError e) {
-                    // Not closed: the reconnect would only meet the same failure. A reload tries again.
-                    failed(l, "the bots' moves", e, false);
-                }
+                if (playOn(l, false)) return;
             }
+            if (l.status == Status.ACTIVE && l.duel.passable(c.player()) && !c.askEvery() && playOn(l, false)) return;
+            if (wasAway) tellOthers(l, c.player());   // their opponent sees they're back (YGO-148)
         });
+    }
+
+    /**
+     * Lets the bots (and passes not worth asking) run from where the duel stands, then tells everyone; true if anything
+     * was played. On failure the duel drops back to its log, closing the sockets when {@code reconnect}.
+     */
+    private boolean playOn(Live l, boolean reconnect) {
+        try {
+            Steps steps = new Steps(l);
+            List<LiveDuel.Logged> logged = l.duel.runBots(steps);
+            if (logged.isEmpty()) return false;
+            if (!save(l, logged)) return true;
+            finishIfOver(l);
+            steps.send();
+            broadcast(l);
+            return true;
+        } catch (RuntimeException | LinkageError e) {
+            // Not closed when connecting: the reconnect would only meet the same failure. A reload tries again.
+            failed(l, "the bots' moves", e, reconnect);
+            return true;
+        }
     }
 
     public void disconnect(UUID id, Connection c) {
         Live l = live.get(id);
         if (l == null) return;
         synchronized (l) {
-            l.connections.remove(c);
+            if (!l.connections.remove(c)) return;   // told already
             l.lastActive = clock.instant();
+            if (l.duel != null && !l.duel.isBot(c.player()) && !l.connected(c.player())) {
+                l.awaySince[c.player()] = clock.instant();
+                if (!l.closed) tellOthers(l, c.player());   // their opponent sees they've gone (YGO-148)
+            }
         }
+    }
+
+    /** Sends the current state to everyone but {@code player}: something about them changed (here or away). */
+    private void tellOthers(Live l, int player) {
+        for (Connection o : l.connections) if (o.player() != player) o.send(state(l, o.player()));
+    }
+
+    /**
+     * A player's "respond?" setting changed (YGO-148): {@code every} for Manual or Bluff, else Automatic. Back to
+     * Automatic, a waiting "respond?" it would have passed is passed now.
+     */
+    public void respondMode(UUID id, Connection c, boolean every) {
+        withLive(id, l -> {
+            if (l.duel == null) return;
+            l.duel.askEvery(c.player(), every);
+            if (l.status == Status.ACTIVE && !every && l.duel.passable(c.player())) playOn(l, true);
+        });
+    }
+
+    /**
+     * Claims the win over an opponent who left (YGO-148): a human with no socket open for {@code app.sessions.claim-after}.
+     */
+    public void claim(UUID id, Connection c) {
+        withLive(id, l -> {
+            if (l.status != Status.ACTIVE) {
+                c.send(Views.error(json, "the duel is over"));
+                return;
+            }
+            int other = 1 - c.player();
+            Instant away = l.awaySince[other];
+            if (l.duel.isBot(other) || away == null) {
+                c.send(Views.error(json, "your opponent is still here"));
+                return;
+            }
+            if (Duration.between(away, clock.instant()).compareTo(claimAfter) < 0) {
+                c.send(Views.error(json, "you can claim the win once your opponent has been away for "
+                        + claimAfter.toMinutes() + " minutes"));
+                return;
+            }
+            end(l, l.duel.lose(other, DuelResult.Reason.ABANDONED));
+        });
     }
 
     /** A player's answer to their prompt; {@code seq} must be the state's, so a stale or repeated answer is refused. */
@@ -266,12 +347,40 @@ public class DuelSessions {
                 c.send(Views.error(json, "the duel is over"));
                 return;
             }
-            DuelResult result = l.duel.concede(c.player());
-            store.finish(id, result);
-            l.status = Status.FINISHED;
-            l.result = result;
-            broadcast(l);
+            end(l, l.duel.concede(c.player()));
         });
+    }
+
+    /** A duel ended without the core: saved, then everyone told. */
+    private void end(Live l, DuelResult result) {
+        store.finish(l.id, result);
+        l.status = Status.FINISHED;
+        l.result = result;
+        broadcast(l);
+    }
+
+    // ---- the turn clock (YGO-148)
+
+    /** Ends the duels whose waiting player has run out of time: they lose. */
+    @Scheduled(fixedDelayString = "${app.sessions.clock-check:1s}")
+    public void checkClocks() {
+        for (Live l : live.values()) {
+            if (l.turnClock == null) continue;
+            synchronized (l) {
+                if (l.closed || l.status != Status.ACTIVE) continue;
+                tick(l);
+                Integer out = l.turnClock.expired(clock.instant());
+                if (out != null) end(l, l.duel.lose(out, DuelResult.Reason.TIMEOUT));
+            }
+        }
+    }
+
+    /** Brings the turn clock up to now: the time so far to whoever was deciding, then it runs for whoever is now. */
+    private void tick(Live l) {
+        if (l.turnClock == null || l.duel == null) return;
+        Integer waiting = l.status == Status.ACTIVE
+                ? l.duel.waitingFor().filter(p -> !l.duel.isBot(p)).orElse(null) : null;
+        l.turnClock.update(l.duel.turn(), waiting, clock.instant());
     }
 
     // ---- memory
@@ -457,11 +566,42 @@ public class DuelSessions {
     }
 
     private void broadcast(Live l) {
+        tick(l);
         for (Connection c : l.connections) c.send(state(l, c.player()));
     }
 
+    /**
+     * A player's state ({@link Views#state}), plus what a duel against a person needs (YGO-148): whether the opponent is
+     * a person ({@code opponentHuman}); the turn clock ({@code clock}: the limit in seconds, the time left this turn in
+     * ms for {@code me} and {@code opponent}, whose is {@code running}: you, opponent or null); how long a human opponent
+     * has been away ({@code opponentAway}, ms, null while connected) and when the win may be claimed ({@code
+     * claimAfter}, seconds); and {@code passable}, the waiting prompt is a "respond?" Automatic would pass (a Bluff
+     * screen passes it after a pause).
+     */
     private JsonNode state(Live l, int player) {
-        return Views.state(json, Views.Texts.of(engine.get()), l.id, l.duel, player, l.status.name(), l.result);
+        tools.jackson.databind.node.ObjectNode s = Views.state(json, Views.Texts.of(engine.get()), l.id, l.duel, player, l.status.name(), l.result);
+        int other = 1 - player;
+        boolean human = !l.duel.isBot(other);
+        boolean active = l.status == Status.ACTIVE;
+        s.put("opponentHuman", human);
+        Instant now = clock.instant();
+        if (l.turnClock != null) {
+            tools.jackson.databind.node.ObjectNode c = s.putObject("clock");
+            c.put("limit", l.turnClock.limitMs() / 1000);
+            c.put("me", l.turnClock.remainingMs(player, now));
+            c.put("opponent", l.turnClock.remainingMs(other, now));
+            Integer running = active ? l.turnClock.running() : null;
+            if (running == null) c.putNull("running");
+            else c.put("running", running == player ? "you" : "opponent");
+        }
+        if (human) {
+            Instant away = l.awaySince[other];
+            if (away == null || !active) s.putNull("opponentAway");
+            else s.put("opponentAway", Duration.between(away, now).toMillis());
+            s.put("claimAfter", claimAfter.toSeconds());
+        }
+        s.put("passable", active && l.duel.passable(player));
+        return s;
     }
 
     /**

@@ -44,6 +44,8 @@ import PrivacyPage from "./pages/PrivacyPage";
 import SiteFooter from "./components/SiteFooter";
 import DuelsPage from "./pages/duel/DuelsPage";
 import DuelPage from "./pages/duel/DuelPage";
+import PlayerDuelPage from "./pages/duel/PlayerDuelPage";
+import MatchPage from "./pages/duel/MatchPage";
 import DecksPage from "./pages/decks/DecksPage";
 import DeckPage from "./pages/decks/DeckPage";
 import { useSession } from "./auth/session";
@@ -55,6 +57,7 @@ import HeaderMenu from "./components/HeaderMenu";
 const PLAY = [
   { to: "/gauntlets", label: "Gauntlet", hint: "Draft a deck one pick of three at a time, then play it out" },
   { to: "/duels", label: "Bot Duel", hint: "Practice against the bot with one of your decks", signedIn: true },   // YGO-124
+  { to: "/duels/players", label: "Player Duel", hint: "Challenge a friend, or anyone you send a link to", signedIn: true },   // YGO-148
 ];
 const NAV = [
   { to: "/decks", label: "Decks", signedIn: true },   // YGO-128
@@ -145,6 +148,8 @@ export default function App() {
           <Route path="/gauntlets/:id" element={<GauntletPage />} />
           <Route path="/gauntlet-invite/:code" element={<GauntletInvitePage />} />
           <Route path="/duels" element={<DuelsPage />} />
+          <Route path="/duels/players" element={<PlayerDuelPage />} />
+          <Route path="/duels/match/:code" element={<MatchPage />} />
           <Route path="/decks" element={<DecksPage />} />
           <Route path="/decks/:deckId" element={<DeckPage />} />
           <Route path="/duels/:duelId" element={<DuelPage />} />

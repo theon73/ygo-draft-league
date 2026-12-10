@@ -1,6 +1,6 @@
 # Single-player duel sim: plan
 
-The plan for playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Scheduled since 2026-12-05: see [Tickets](#tickets). PLANNING.md's non-goals link here (PvP stays on Dueling Nexus).
+The plan for playing duels **inside the app against bots**, as a **foundation for single-player PvE game modes**. Scheduled since 2026-12-05: see [Tickets](#tickets). PLANNING.md's non-goals link here. Since YGO-148 two people can also duel each other in the app ([multiplayer-spike.md](multiplayer-spike.md)).
 
 Status (2026-12-06): engine spike done (YGO-105): the EDOPro core runs from Java 25 through FFM, see [Engine spike results](#engine-spike-results-ygo-105). Tickets cut through the first practice duel. Approach agreed with Theo: design the **shared capabilities** first, then decide which modes to build on them. Mode details (what a loss costs, pacing, rewards per node) wait until we pick a mode.
 
@@ -32,7 +32,7 @@ Decided with Theo, 2026-12-05.
 
 | Topic | Decision |
 |---|---|
-| Players | Single-player only: one human against bots. PvP stays on Dueling Nexus. |
+| Players | One human against bots; since YGO-148 also two humans (Player Duel: a lobby by link, see [multiplayer-spike.md](multiplayer-spike.md)). |
 | Approach | Foundation first: shared capabilities any PvE mode can use. Modes are chosen and designed afterwards. |
 | Trust | Rewards are likely, so results must be trustworthy: the server runs the duel (see [Where the engine runs](#where-the-engine-runs)). |
 | Saving and resuming | Runs persist on the server and can be paused and resumed, both between duels and mid-duel. |
@@ -330,7 +330,7 @@ Theo's call. A second Railway service is needed from YGO-111 (split from YGO-110
 | YGO-128 to 135 | 4 | The deck editor: library with folders, editor, checks, variants, duels, season pool, stats, artworks. Planned with Theo 2026-12-07 in [deck-editor-plan.md](deck-editor-plan.md) §Tickets | Custom decks | Planned |
 | After the editor | 4 | Sample bot decks to pick from (or a random one), each with a power rating and a time period (a TCG cutoff such as March 2008), for calibrating matchups as the pools grow; built as site-owned editor decks | Matchups to choose | |
 | Later | 4+ | Theo, 2026-12-07: solo Gauntlets: a bot drafts from the same pool (draft rules written with Theo, like the card rules), so a player can play a Gauntlet alone and face it; never counts towards Elo or card win rates. Also: more system strings as they come up; keeping the duel log across reloads (not needed yet) | | |
-| Later (spike) | 4+ | Theo, 2026-12-07: **multiplayer duels**, once the bot-scoped duel sim is strong and polished, before new game modes build on it. Spike how complex and resource-hungry two humans in one live duel would be (both seats on sockets, turn timers, disconnects, hosting cost). Why: Gauntlet matches played in-house, the result recorded by the app, so nobody reports scores; a recorded match can be voided if both players agree (a technical problem decided it). Alongside: a deck editor (Gauntlet decks stay fixed after the draft; the editor is for new modes and standard dueling on the site). Short term the focus stays on honing the bot duel sim. With multiplayer (Theo, 2026-12-07): rock-paper-scissors to decide who goes first in the lobby (each player picks, or a Random button picks for you), beside the coin toss; and the coin toss shown to both players as an animation, not just its result. | A cost/complexity report and a go/no-go | |
+| Later (spike) | 4+ | Theo, 2026-12-07: **multiplayer duels**, once the bot-scoped duel sim is strong and polished, before new game modes build on it. Spike how complex and resource-hungry two humans in one live duel would be (both seats on sockets, turn timers, disconnects, hosting cost). Why: Gauntlet matches played in-house, the result recorded by the app, so nobody reports scores; a recorded match can be voided if both players agree (a technical problem decided it). Alongside: a deck editor (Gauntlet decks stay fixed after the draft; the editor is for new modes and standard dueling on the site). Short term the focus stays on honing the bot duel sim. With multiplayer (Theo, 2026-12-07): rock-paper-scissors to decide who goes first in the lobby (each player picks, or a Random button picks for you), beside the coin toss; and the coin toss shown to both players as an animation, not just its result. | A cost/complexity report and a go/no-go | YGO-148 (2026-12-09): **go**, see [multiplayer-spike.md](multiplayer-spike.md) |
 
 ## Engine spike results (YGO-105)
 

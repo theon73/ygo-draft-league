@@ -16,7 +16,11 @@ import java.util.Objects;
  */
 public record DuelResult(Integer winner, Reason reason, Integer coreReason, Integer turns, List<Integer> lp) {
 
-    public enum Reason { LP, DECK_OUT, CARD_EFFECT, DRAW, CONCEDED }
+    /**
+     * {@code TIMEOUT}: the loser's turn clock ran out; {@code ABANDONED}: the loser left a duel against a person and
+     * the winner claimed it (both YGO-148).
+     */
+    public enum Reason { LP, DECK_OUT, CARD_EFFECT, DRAW, CONCEDED, TIMEOUT, ABANDONED }
 
     public DuelResult {
         Objects.requireNonNull(reason, "reason");

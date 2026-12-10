@@ -208,6 +208,33 @@ public class Practice {
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
     }
 
+    // ---- duels against a person (YGO-148)
+
+    /**
+     * A user's deck for a duel against a person, checked as the practice lobby checks yours: Main Deck cards, the ban
+     * list {@code banListId} (null: none), cards the engine can play. {@code whose} begins the errors ("Your", "Alex's").
+     *
+     * @throws ResponseStatusException 404 for a deck that isn't the user's, 400 for one that can't be played
+     */
+    public DuelSpec.Deck personDeck(long userId, String deckId, Long banListId, String whose) {
+        Loaded d = load(userId, deckId).orElseThrow(Practice::noDeck);
+        if (d.main().isEmpty()) throw bad(whose + " deck has no Main Deck cards");
+        List<Violation> broken = violations(d, banList(banListId));
+        if (!broken.isEmpty()) throw bad(whose + " deck breaks the ban list: " + describe(broken));
+        Map<Integer, DuelServiceClient.CardSupport> support = support(List.of(d)).orElse(null);
+        if (support != null) {
+            List<String> cant = notes(d, support).unplayable();
+            if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in " + ("Your".equals(whose) ? "your" : whose)
+                    + " deck yet: " + String.join(", ", cant));
+        }
+        return duelDeck(d, support);
+    }
+
+    /** A deck of the user's by name, as the lobby shows it; null if it's gone. */
+    public String deckLabel(long userId, String deckId) {
+        return load(userId, deckId).map(Loaded::label).orElse(null);
+    }
+
     // ---- hand tests (YGO-137)
 
     /**

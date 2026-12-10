@@ -1,0 +1,97 @@
+package com.ygoleague.api.duel;
+
+import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.duels.Matches;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * Duels against a person (YGO-148): matches set up in a lobby whose link anyone signed in can open. See {@link Matches}.
+ */
+@RestController
+@RequestMapping("/api/duels/matches")
+public class MatchController {
+
+    private final Matches matches;
+
+    public MatchController(Matches matches) {
+        this.matches = matches;
+    }
+
+    /** Your matches, newest first. */
+    @GetMapping
+    public List<Matches.View> mine(@AuthenticationPrincipal CurrentUser user) {
+        return matches.mine(user);
+    }
+
+    /** A new lobby with your deck and the match's rules. */
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Matches.View create(@RequestBody Matches.CreateRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.create(body, user);
+    }
+
+    /** Who you can invite: friends, then people you share a Gauntlet or league with. */
+    @GetMapping("/people")
+    public List<Matches.Person> people(@AuthenticationPrincipal CurrentUser user) {
+        return matches.people(user);
+    }
+
+    @GetMapping("/{code}")
+    public Matches.View get(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.view(code, user);
+    }
+
+    @PostMapping("/{code}/join")
+    public Matches.View join(@PathVariable String code, @RequestBody Matches.JoinRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.join(code, body, user);
+    }
+
+    /** A hand of rock-paper-scissors. */
+    @PostMapping("/{code}/play")
+    public Matches.View play(@PathVariable String code, @RequestBody Matches.PlayRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.play(code, body, user);
+    }
+
+    /** The host calls the coin: heads or tails. */
+    @PostMapping("/{code}/call")
+    public Matches.View call(@PathVariable String code, @RequestBody Matches.CallRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.call(code, body, user);
+    }
+
+    /** The winner of rock-paper-scissors or the toss, or the last game's loser: go first or second. */
+    @PostMapping("/{code}/choose")
+    public Matches.View choose(@PathVariable String code, @RequestBody Matches.ChooseRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.choose(code, body, user);
+    }
+
+    @PostMapping("/{code}/start")
+    public Matches.View start(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.start(code, user);
+    }
+
+    @PostMapping("/{code}/invite")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void invite(@PathVariable String code, @RequestBody Matches.InviteRequest body, @AuthenticationPrincipal CurrentUser user) {
+        matches.invite(code, body, user);
+    }
+
+    @PostMapping("/{code}/cancel")
+    public Matches.View cancel(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.cancel(code, user);
+    }
+
+    @PostMapping("/{code}/forfeit")
+    public Matches.View forfeit(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.forfeit(code, user);
+    }
+}

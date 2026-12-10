@@ -1,0 +1,557 @@
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ApiError } from "../../api/client";
+import { type Hand, type MatchDecision, type MatchPerson, type MatchView, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
+import { useSession } from "../../auth/session";
+import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
+import PlayerAvatar from "../../components/PlayerAvatar";
+import DeckPicker from "./DeckPicker";
+import { DeckLine } from "./DuelLobby";
+import RpsIcon from "./RpsIcon";
+
+/** How often an unfinished match is looked at again, for the other player's moves. */
+const POLL_MS = 2000;
+/** How long who-goes-first shows (the hands, the coin) before the duel opens. */
+const REVEAL_MS = 2800;
+
+const HANDS: { hand: Hand; label: string }[] = [
+  { hand: "ROCK", label: "Rock" },
+  { hand: "PAPER", label: "Paper" },
+  { hand: "SCISSORS", label: "Scissors" },
+];
+const handOf = (h: Hand) => HANDS.find((x) => x.hand === h)!;
+
+const REASON: Record<string, string> = {
+  LP: "Life Points", DECK_OUT: "deck out", CARD_EFFECT: "card effect", DRAW: "draw", CONCEDED: "conceded",
+  TIMEOUT: "out of time", ABANDONED: "left the duel",
+};
+/** How a game was lost, naming the loser where the reason is theirs: "Alice ran out of time". */
+function lostBy(reason: string, loser: string): string {
+  if (reason === "TIMEOUT") return `${loser} ran out of time`;
+  if (reason === "CONCEDED") return `${loser} conceded`;
+  if (reason === "ABANDONED") return `${loser} left the duel`;
+  return REASON[reason] ?? reason;
+}
+
+/** A match's state in a few words, for lists. */
+export function matchStatusLine(m: MatchView): string {
+  const bestOf = m.settings.bestOf === 1 ? "best of 1" : `best of ${m.settings.bestOf}`;
+  switch (m.status) {
+    case "OPEN": return `waiting for an opponent · ${bestOf}`;
+    case "DECIDING": return `deciding who goes first · ${bestOf}`;
+    case "PLAYING": return `game ${m.games.length} in progress · ${bestOf}`;
+    case "FINISHED": return m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
+    default: return "closed";
+  }
+}
+
+/**
+ * A match against a person (YGO-148), at its lobby link: the host waits here (copy the link, invite people), anyone
+ * with the link can join with a deck, then both decide who goes first (rock-paper-scissors, a coin toss, or in later
+ * games the last game's loser chooses) and go to the duel. It's looked at again every few seconds, so the other
+ * player's moves show without a reload.
+ */
+export default function MatchPage() {
+  const { code = "" } = useParams();
+  const { session } = useSession();
+  const navigate = useNavigate();
+  const [match, setMatch] = useState<MatchView | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    matchApi.get(code).then((m) => { setMatch(m); setMissing(false); }).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) setMissing(true);
+    });
+  }, [code]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    load();
+  }, [session?.user, load]);
+
+  const live = match !== null && (match.status === "OPEN" || match.status === "DECIDING" || match.status === "PLAYING");
+  useEffect(() => {
+    if (!live) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+    return () => clearInterval(t);
+  }, [live, load]);
+
+  /** Runs an action that returns the match, showing its error next to the controls. */
+  const act = useCallback(async (what: () => Promise<MatchView>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setMatch(await what());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  if (session && !session.user) {
+    return (
+      <div className="page">
+        <h1>Player Duel</h1>
+        <p>Sign in to join this duel.</p>
+      </div>
+    );
+  }
+  if (missing) {
+    return (
+      <div className="page">
+        <p className="crumbs"><Link to="/duels/players">Player Duel</Link></p>
+        <EmptyState title="No such match">The link may be wrong, or someone else has joined this lobby already.</EmptyState>
+      </div>
+    );
+  }
+  if (!match) return <div className="page"><Loading what="the match" /></div>;
+
+  const m = match;
+  const you = m.you;
+  const other = you === 0 ? m.guest : you === 1 ? m.host : null;
+  const title = m.status === "OPEN" ? (you === 0 ? "Your lobby" : `${m.host.name} challenges you`)
+    : `${m.host.name} vs ${m.guest?.name}`;
+
+  return (
+    <div className="page match-page">
+      <p className="crumbs"><Link to="/duels/players">Player Duel</Link></p>
+      <div className="section-head page-head">
+        <h1>{title}</h1>
+        <span className="muted small">{matchStatusLine(m)}</span>
+      </div>
+
+      {m.guest && <Scoreboard m={m} />}
+      <p className="muted small">{rulesLine(m)}{m.yourDeck && <> · Your deck: {m.yourDeck}</>}</p>
+
+      {m.status === "OPEN" && you === 0 && <Waiting m={m} busy={busy} act={act} />}
+      {m.status === "OPEN" && you === null && <JoinForm m={m} busy={busy} act={act} />}
+      {m.status === "DECIDING" && you !== null && other && (
+        <Deciding m={m} you={you} other={other} busy={busy} act={act} />
+      )}
+      {m.status === "PLAYING" && m.duelId && you !== null && (
+        <Playing key={m.duelId} m={m} onGo={() => navigate(`/duels/${m.duelId}`)} />
+      )}
+      {m.status === "FINISHED" && <Finished m={m} />}
+      {m.status === "CANCELLED" && <p className="panel">This lobby was closed.</p>}
+      {error && <p className="bad" role="alert">{error}</p>}
+
+      {m.games.length > 0 && <Games m={m} />}
+    </div>
+  );
+}
+
+function name(p: MatchPerson, mine: boolean) {
+  return mine ? `${p.name} (you)` : p.name;
+}
+
+function Scoreboard({ m }: { m: MatchView }) {
+  return (
+    <div className="match-score panel" aria-label="Score">
+      <span className="match-score-side">
+        <PlayerAvatar name={m.host.name} passcode={m.host.avatarPasscode} />
+        <span>{name(m.host, m.you === 0)}</span>
+      </span>
+      <strong className="match-score-games">{m.hostWins} – {m.guestWins}</strong>
+      <span className="match-score-side">
+        <span>{name(m.guest!, m.you === 1)}</span>
+        <PlayerAvatar name={m.guest!.name} passcode={m.guest!.avatarPasscode} />
+      </span>
+    </div>
+  );
+}
+
+function rulesLine(m: MatchView): string {
+  const s = m.settings;
+  const parts = [s.bestOf === 1 ? "Best of 1" : `Best of ${s.bestOf}`];
+  parts.push(m.banListName ?? "no ban list");
+  if (s.turnSeconds) parts.push(`${s.turnSeconds % 60 === 0 ? `${s.turnSeconds / 60} min` : `${s.turnSeconds} s`} per turn`);
+  else parts.push("no turn clock");
+  if (s.startingLp && s.startingLp !== 8000) parts.push(`${s.startingLp.toLocaleString()} LP`);
+  if (s.startingHand != null && s.startingHand !== 5) parts.push(`${s.startingHand} cards to start`);
+  if (s.drawPerTurn != null && s.drawPerTurn !== 1) parts.push(`${s.drawPerTurn} drawn per turn`);
+  parts.push(s.firstTurn === "COIN" ? "coin toss" : "rock-paper-scissors");
+  return parts.join(" · ");
+}
+
+type Act = (what: () => Promise<MatchView>) => Promise<void>;
+
+/** The host's open lobby: the link to share, people to invite, and closing it. */
+function Waiting({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [people, setPeople] = useState<MatchPerson[] | null>(null);
+  const [invited, setInvited] = useState<Set<string>>(new Set());
+  const link = `${location.origin}/duels/match/${m.code}`;
+  useEffect(() => {
+    matchApi.people().then(setPeople).catch(() => setPeople([]));
+  }, []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast("Link copied", "good");
+    } catch {
+      toast("Couldn't copy: select the link and copy it", "bad");
+    }
+  }
+
+  async function invite(p: MatchPerson) {
+    try {
+      await matchApi.invite(m.code, p.userId);
+      setInvited((s) => new Set(s).add(p.userId));
+      toast(`Invited ${p.name}`, "good");
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  }
+
+  return (
+    <section className="panel match-panel">
+      <h2>Waiting for an opponent</h2>
+      <p>Send this link to the person you want to duel. The first to join with a deck plays you.</p>
+      <div className="match-link">
+        <input readOnly value={link} aria-label="Lobby link" onFocus={(e) => e.target.select()} />
+        <button type="button" className="primary" onClick={() => void copy()}>Copy the link</button>
+      </div>
+      <h3>Invite</h3>
+      {people === null ? <Loading what="your friends" />
+        : people.length === 0 ? <p className="muted small">Your friends and the people you share a Gauntlet or league with show here.</p>
+        : (
+          <ul className="match-people">
+            {people.map((p) => (
+              <li key={p.userId}>
+                <PlayerAvatar name={p.name} passcode={p.avatarPasscode} />
+                <span className="match-person-name">{p.name}</span>
+                <button type="button" className="sm" disabled={invited.has(p.userId)} onClick={() => void invite(p)}>
+                  {invited.has(p.userId) ? "Invited" : "Invite"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      <div className="match-actions">
+        <button type="button" className="ghost" disabled={busy} onClick={async () => {
+          if (await confirm({ title: "Close this lobby?", message: "Its link stops working.", confirmLabel: "Close the lobby", danger: true }))
+            void act(() => matchApi.cancel(m.code));
+        }}>Close the lobby</button>
+      </div>
+    </section>
+  );
+}
+
+/** Someone with the link: choose a deck and join. */
+function JoinForm({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
+  const [deck, setDeck] = useState("");
+  useEffect(() => {
+    duelApi.practiceDecks().then((list) => {
+      setDecks(list);
+      const first = list.find((d) => d.cards > 0);
+      if (first) setDeck(first.id);
+    }).catch(() => setDecks([]));
+  }, []);
+  const mine = decks?.find((d) => d.id === deck);
+  return (
+    <section className="panel match-panel">
+      <h2>Join the match</h2>
+      <p>{m.host.name} wants to duel. Choose one of your decks: it's checked against the match's rules when you join.</p>
+      {decks === null ? <Loading what="your decks" />
+        : decks.length === 0 ? (
+          <p className="muted">You need a deck to duel: build one in <Link to="/decks">Decks</Link>, or draft one in a <Link to="/gauntlets">Gauntlet</Link>.</p>
+        ) : (
+          <>
+            <DeckPicker label="Your deck" decks={decks} value={deck || null} onChange={setDeck} />
+            {mine && <DeckLine deck={mine} />}
+            <div className="match-actions">
+              <button type="button" className="primary" disabled={busy || !mine || mine.cards === 0}
+                onClick={() => void act(() => matchApi.join(m.code, deck))}>
+                {busy ? "Joining…" : "Join the match"}
+              </button>
+            </div>
+          </>
+        )}
+    </section>
+  );
+}
+
+/**
+ * Deciding who goes first in the next game: rock-paper-scissors or the host's call of a coin, whose winner chooses to go
+ * first or second; or in later games the last game's loser chooses.
+ */
+function Deciding({ m, you, other, busy, act }: { m: MatchView; you: number; other: MatchPerson; busy: boolean; act: Act }) {
+  const confirm = useConfirm();
+  const d = m.decision!;
+  const game = m.games.length + 1;
+  const players = [m.host, m.guest!];
+  // The hands or the coin show once, then the choice: choosing while the coin still spins would spoil it.
+  const revealing = useReveal(revealKey(m.code, game), d.chooser !== null && d.method !== "CHOICE");
+  const forfeit = (
+    <button type="button" className="ghost" disabled={busy} onClick={async () => {
+      if (await confirm({ title: "Forfeit the match?", message: `${other.name} wins it.`, confirmLabel: "Forfeit the match", danger: true }))
+        void act(() => matchApi.forfeit(m.code));
+    }}>Forfeit the match</button>
+  );
+  /** Go first or second, under the reveal (centred, which already said who won) or with {@code why}. */
+  const choose = (why?: string) => (
+    <div className={why ? "match-choose" : "match-choose center"}>
+      {d.chooser === you ? (
+        <>
+          <p>{why ? `${why}: go first or second?` : "Go first or second?"}</p>
+          <div className="match-actions">
+            <button type="button" className="primary" disabled={busy} onClick={() => void act(() => matchApi.choose(m.code, true))}>Go first</button>
+            <button type="button" disabled={busy} onClick={() => void act(() => matchApi.choose(m.code, false))}>Go second</button>
+          </div>
+        </>
+      ) : <p className="muted">Waiting for {other.name} to choose who goes first.</p>}
+    </div>
+  );
+
+  let body;
+  if (d.first !== null) {
+    // Decided but not started: a coin tossed before the winner chose (this page's first version).
+    body = (
+      <>
+        <h2>Game {game}</h2>
+        <p><strong>{players[d.first].name}</strong> goes first.</p>
+        <div className="match-actions">
+          <button type="button" className="primary" disabled={busy} onClick={() => void act(() => matchApi.start(m.code))}>Start the game</button>
+        </div>
+      </>
+    );
+  } else if (d.method === "RPS" && d.chooser === null) {
+    body = (
+      <>
+        <h2>Game {game}: rock-paper-scissors</h2>
+        <p>The winner chooses who goes first.</p>
+        {d.ties.map((t, i) => (
+          <p key={i} className="muted small">Round {i + 1}: you both played {handOf(t.host).label.toLowerCase()}. Again.</p>
+        ))}
+        {d.yours === null ? (
+          <div className="rps-buttons">
+            {HANDS.map((h) => (
+              <button key={h.hand} type="button" className="rps-button" disabled={busy}
+                onClick={() => void act(() => matchApi.play(m.code, h.hand))}>
+                <RpsIcon hand={h.hand} />{h.label}
+              </button>
+            ))}
+            <button type="button" className="ghost" disabled={busy}
+              onClick={() => void act(() => matchApi.play(m.code, HANDS[Math.floor(Math.random() * 3)].hand))}>
+              Random
+            </button>
+          </div>
+        ) : (
+          <p className="rps-played">
+            <RpsIcon hand={d.yours} className="rps-icon sm" />
+            <span>You played <strong>{handOf(d.yours).label.toLowerCase()}</strong>.{" "}
+              {d.opponentPlayed ? `${other.name} has played too.` : `Waiting for ${other.name}…`}</span>
+          </p>
+        )}
+        {d.yours === null && <p className="muted small">{d.opponentPlayed ? `${other.name} has played.` : `${other.name} hasn't played yet.`}</p>}
+      </>
+    );
+  } else if (d.method === "RPS") {
+    const winner = players[d.chooser!];
+    body = (
+      <>
+        <h2>Game {game}: rock-paper-scissors</h2>
+        <Hands m={m} d={d} />
+        <p className="match-reveal-result"><strong>{d.chooser === you ? "You" : winner.name}</strong> won.</p>
+        {!revealing && choose()}
+      </>
+    );
+  } else if (d.method === "COIN" && d.heads === null) {
+    body = you === 0 ? (
+      <>
+        <h2>Game {game}: coin toss</h2>
+        <p>Call it: if the coin lands your way, you choose who goes first.</p>
+        <div className="match-actions">
+          <button type="button" className="coin-call" disabled={busy} onClick={() => void act(() => matchApi.call(m.code, true))}>
+            <span className="duel-toss-item heads" aria-hidden="true">H</span>Heads
+          </button>
+          <button type="button" className="coin-call" disabled={busy} onClick={() => void act(() => matchApi.call(m.code, false))}>
+            <span className="duel-toss-item tails" aria-hidden="true">T</span>Tails
+          </button>
+        </div>
+      </>
+    ) : (
+      <>
+        <h2>Game {game}: coin toss</h2>
+        <p>Waiting for {other.name} to call the coin. If it lands their way, they choose who goes first; if not, you do.</p>
+      </>
+    );
+  } else if (d.method === "COIN") {
+    body = (
+      <>
+        <h2>Game {game}: coin toss</h2>
+        <Coin m={m} d={d} you={you} />
+        {!revealing && choose()}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <h2>Game {game}: {d.chooser === you ? "you choose" : `${other.name} chooses`}</h2>
+        {d.chooser === you ? choose("You lost the last game, so you choose")
+          : <p>Waiting for {other.name} to choose who goes first (they lost the last game).</p>}
+      </>
+    );
+  }
+  return (
+    <section className="panel match-panel">
+      {body}
+      <div className="match-actions match-forfeit">{forfeit}</div>
+    </section>
+  );
+}
+
+/** Where a page remembers it has shown who won a game's hands or toss, so the animation plays once per browser tab. */
+function revealKey(code: string, game: number) {
+  return `match-reveal-${code}-${game}`;
+}
+
+function seen(key: string): boolean {
+  try { return sessionStorage.getItem(key) !== null; } catch { return true; }
+}
+
+/**
+ * True while a reveal (the hands, the coin) plays for the first time: {@code REVEAL_MS} from when {@code on} first
+ * holds, then false for good (also on a reload).
+ */
+function useReveal(key: string, on: boolean): boolean {
+  const [revealing, setRevealing] = useState(() => on && !seen(key));
+  useEffect(() => {
+    if (!on || seen(key)) { setRevealing(false); return; }
+    setRevealing(true);
+    const t = setTimeout(() => {
+      try { sessionStorage.setItem(key, "1"); } catch { /* fine */ }
+      setRevealing(false);
+    }, REVEAL_MS);
+    return () => clearTimeout(t);
+  }, [key, on]);
+  return revealing;
+}
+
+/**
+ * A game is on. The first time this page sees it, the duel opens by itself: straight after showing who won the hands or
+ * the toss, if this page didn't show it yet (the winner chose between two looks of the other player's page). After that,
+ * a button to it.
+ */
+function Playing({ m, onGo }: { m: MatchView; onGo: () => void }) {
+  const openKey = `match-open-${m.duelId}`;
+  const game = m.games.length;
+  const d = m.decision;
+  const [opening] = useState(() => !seen(openKey));
+  const [showReveal] = useState(() => opening && d !== null && d.method !== "CHOICE" && d.chooser !== null
+    && !seen(revealKey(m.code, game)));
+  const go = useRef(onGo);
+  go.current = onGo;
+  useEffect(() => {
+    if (!opening) return;
+    // Marked as opened only when the duel opens, so a page drawn afresh mid-reveal shows it again rather than stopping.
+    const t = setTimeout(() => {
+      try {
+        sessionStorage.setItem(openKey, "1");
+        sessionStorage.setItem(revealKey(m.code, game), "1");
+      } catch { /* fine */ }
+      go.current();
+    }, showReveal ? REVEAL_MS + 1200 : 1200);
+    return () => clearTimeout(t);
+  }, [opening, showReveal, openKey, m.code, game]);
+  const players = [m.host, m.guest!];
+  const first = d?.first != null ? players[d.first] : null;
+  const firstLine = first && (
+    <p className={showReveal ? "match-reveal-result" : undefined}>
+      <strong>{first.name}</strong> goes first{d && d.chooser !== null && d.method !== "CHOICE" && d.chooser !== d.first
+        ? ` (${players[d.chooser].name} chose to go second)` : ""}.
+    </p>
+  );
+  return (
+    <section className="panel match-panel">
+      <h2>Game {game}</h2>
+      {showReveal && d?.method === "RPS" && <Hands m={m} d={d} />}
+      {showReveal && d?.method === "COIN" && <Coin m={m} d={d} you={m.you} />}
+      {firstLine}
+      {opening ? <p className="muted">Opening the duel…</p> : (
+        <div className="match-actions">
+          <button type="button" className="primary" onClick={onGo}>Go to the duel</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Both hands of the round someone won, coming down together. */
+function Hands({ m, d }: { m: MatchView; d: MatchDecision }) {
+  return (
+    <div className="rps-reveal" style={{ "--reveal-ms": `${REVEAL_MS}ms` } as CSSProperties}>
+      <span className={`rps-reveal-side${d.chooser === 0 ? " won" : ""}`}>
+        <RpsIcon hand={d.host!} />{m.host.name}
+      </span>
+      <span className="muted">vs</span>
+      <span className={`rps-reveal-side${d.chooser === 1 ? " won" : ""}`}>
+        <RpsIcon hand={d.guest!} />{m.guest!.name}
+      </span>
+    </div>
+  );
+}
+
+/** The coin, spinning before it shows its side (the duel's own coin, YGO-116), and who won the toss. */
+function Coin({ m, d, you }: { m: MatchView; d: MatchDecision; you: number | null }) {
+  const heads = d.heads!;
+  const call = d.call ?? true;   // tossed before the host called: heads
+  const hostWon = call === heads;
+  const winner = hostWon ? (you === 0 ? "you" : m.host.name) : (you === 1 ? "you" : m.guest!.name);
+  return (
+    <div className="match-coin" style={{ "--toss-ms": `${REVEAL_MS}ms` } as CSSProperties}>
+      <span className="muted small">{you === 0 ? "You" : m.host.name} called {call ? "heads" : "tails"}</span>
+      <span className={`duel-toss-item ${heads ? "heads" : "tails"}`}>{heads ? "Heads" : "Tails"}</span>
+      <span className="match-coin-result">{heads ? "Heads" : "Tails"}: {winner} won the toss</span>
+    </div>
+  );
+}
+
+function Finished({ m }: { m: MatchView }) {
+  const players = [m.host, m.guest!];
+  const winner = m.winner === null ? null : players[m.winner];
+  const heading = m.winner === m.you ? "You won the match" : winner ? `${winner.name} won the match` : "Match over";
+  return (
+    <section className="panel match-panel">
+      <h2>{heading}</h2>
+      {m.forfeitedBy !== null && <p className="muted">{m.forfeitedBy === m.you ? "You" : players[m.forfeitedBy].name} forfeited.</p>}
+      <div className="match-actions">
+        <Link to="/duels/players" className="button">New match</Link>
+      </div>
+    </section>
+  );
+}
+
+function Games({ m }: { m: MatchView }) {
+  const players = [m.host, m.guest!];
+  return (
+    <section>
+      <h2>Games</h2>
+      <ul className="duel-list">
+        {m.games.map((g, i) => {
+          const over = g.status === "FINISHED";
+          const line = g.status === "VOID" ? "couldn't go on: replayed"
+            : !over ? "in progress"
+            : g.winner === null ? `draw${g.reason && g.reason !== "DRAW" ? ` (${REASON[g.reason]})` : ""}`
+            : `${g.winner === m.you ? "you" : players[g.winner].name} won${g.reason
+              ? ` (${lostBy(g.reason, 1 - g.winner === m.you ? "you" : players[1 - g.winner].name)})` : ""}`;
+          return (
+            <li key={g.duelId} className="duel-list-item">
+              <div><strong>Game {i + 1}</strong><span className="muted"> · {line}</span></div>
+              <div className="duel-row-actions">
+                {!over && g.status === "ACTIVE" && <Link to={`/duels/${g.duelId}`} className="button sm primary">Go to the duel</Link>}
+                {over && <Link to={`/duels/${g.duelId}/replay`} className="button sm">Watch replay</Link>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

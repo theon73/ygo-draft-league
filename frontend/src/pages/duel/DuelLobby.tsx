@@ -241,7 +241,7 @@ export default function DuelLobby({ initialDeck }: { initialDeck: string | null 
   );
 }
 
-function DeckLine({ deck }: { deck: PracticeDeck }) {
+export function DeckLine({ deck }: { deck: PracticeDeck }) {
   return (
     <p className="muted small lobby-deck-line">
       <span className="badge neutral">{SOURCE_LABEL[deck.source]}</span> {deck.cards} cards
@@ -256,7 +256,7 @@ function DeckLine({ deck }: { deck: PracticeDeck }) {
  * it's tested against are allowed, with a note. The pools come from the duel service, so the note follows when one is
  * added.
  */
-function EngineNotes({ notes, pools, whose }: { notes: CardNotes; pools: string[]; whose: string }) {
+export function EngineNotes({ notes, pools, whose }: { notes: CardNotes; pools: string[]; whose: string }) {
   if (notes.unplayable.length === 0 && notes.untested.length === 0) return null;
   const tested = pools.length ? pools.map(poolName).join(", ") : "none yet";
   return (
@@ -278,7 +278,7 @@ function EngineNotes({ notes, pools, whose }: { notes: CardNotes; pools: string[
   );
 }
 
-function Violations({ list, whose }: { list: BanViolation[]; whose: string }) {
+export function Violations({ list, whose }: { list: BanViolation[]; whose: string }) {
   if (list.length === 0) return null;
   return (
     <div className="lobby-violations" role="alert">
@@ -308,7 +308,7 @@ function randomNote(others: number, random: DeckSource, check: PracticeCheck | n
     : `One of ${others} ${what}${others === 1 ? "" : "s"}.`;
 }
 
-function NumberField({ label, value, onChange, invalid, min, max, step = 1 }: {
+export function NumberField({ label, value, onChange, invalid, min, max, step = 1 }: {
   label: string; value: string; onChange: (v: string) => void; invalid: boolean; min: number; max: number; step?: number;
 }) {
   return (
@@ -321,11 +321,11 @@ function NumberField({ label, value, onChange, invalid, min, max, step = 1 }: {
   );
 }
 
-function whole(text: string): number | null {
+export function whole(text: string): number | null {
   const n = Number(text);
   return text.trim() !== "" && Number.isInteger(n) ? n : null;
 }
 
-function inRange(n: number | null, min: number, max: number): boolean {
+export function inRange(n: number | null, min: number, max: number): boolean {
   return n !== null && n >= min && n <= max;
 }

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "app.sessions.idle=0s",
         "app.sessions.sweep=1h",
         "app.sessions.allowed-origins=*"})
-@Import(PostgresTestConfig.class)
+@Import({PostgresTestConfig.class, DuelSocketTest.TestClock.class})
 class DuelSocketTest {
 
     static final JsonMapper JSON = JsonMapper.builder().build();
@@ -49,6 +49,42 @@ class DuelSocketTest {
 
     @Autowired
     DuelSessions sessions;
+
+    @Autowired
+    MutableClock time;
+
+    /** The service's clock, moved on by the tests (the turn clock, an opponent away). */
+    static final class MutableClock extends java.time.Clock {
+        volatile java.time.Duration offset = java.time.Duration.ZERO;
+
+        void advance(java.time.Duration d) {
+            offset = offset.plus(d);
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public java.time.Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public java.time.Instant instant() {
+            return java.time.Instant.now().plus(offset);
+        }
+    }
+
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class TestClock {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        MutableClock testClock() {
+            return new MutableClock();
+        }
+    }
 
     final HttpClient http = HttpClient.newHttpClient();
 
@@ -202,6 +238,180 @@ class DuelSocketTest {
         assertThat(forged.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(1008);   // policy violation
     }
 
+    // ---- two humans (YGO-148 spike)
+
+    @Test
+    void twoHumansPlayEachOtherOverTheirOwnSockets() throws Exception {
+        DuelSpec spec = humanVsHuman();
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(spec), 201).get("id").asString();
+        Client[] clients = {connect(id, 0), connect(id, 1)};
+        JsonNode[] states = {clients[0].next("state"), clients[1].next("state")};
+        assertThat(states[0].get("seat").intValue()).isZero();
+        assertThat(states[1].get("seat").intValue()).isOne();
+        assertThat(states[0].get("waitingFor").asString()).isEqualTo("you");
+        assertThat(states[1].get("waitingFor").asString()).isEqualTo("opponent");
+        // Each sees their own hand and only the other's count.
+        assertThat(states[1].at("/board/me/hand/0/name").asString()).isNotBlank();
+        assertThat(states[1].at("/board/opponent/hand").size()).isZero();
+
+        int answers = 0, opponentSteps = 0;
+        boolean reconnected = false;
+        long started = System.nanoTime();
+        while (!finished(states[0]) || !finished(states[1])) {
+            int mover = "you".equals(states[0].path("waitingFor").asString("")) ? 0
+                    : "you".equals(states[1].path("waitingFor").asString("")) ? 1 : -1;
+            assertThat(mover).as("someone must be asked: %s / %s", states[0], states[1]).isNotNegative();
+            int other = 1 - mover;
+            int seq = states[mover].get("seq").intValue();
+            clients[mover].send(answerMessage(seq, answerTo(states[mover].get("prompt"))));
+            answers++;
+            // Both hear about it: the mover a state, the other their view's steps then a state.
+            states[mover] = stateAfter(clients[mover], seq, new int[1]);
+            int[] steps = {0};
+            states[other] = stateAfter(clients[other], seq, steps);
+            opponentSteps += steps[0];
+            assertThat(states[0].get("seq")).isEqualTo(states[1].get("seq"));
+
+            if (!reconnected && answers == 20) {
+                // One player drops; the other's turn goes on, and the first comes back to the same duel.
+                reconnected = true;
+                clients[1].close();
+                clients[1] = connect(id, 1);
+                JsonNode back = clients[1].next("state");
+                assertThat(back.get("seq")).isEqualTo(states[1].get("seq"));
+                assertThat(back.get("board")).isEqualTo(states[1].get("board"));
+                states[1] = back;
+            }
+            assertThat(answers).isLessThan(2000);
+        }
+        long ms = (System.nanoTime() - started) / 1_000_000;
+        System.out.printf("YGO-148: %d answers over two sockets in %d ms (%.1f ms each), %d opponent steps%n",
+                answers, ms, (double) ms / answers, opponentSteps);
+        assertThat(opponentSteps).isPositive();
+        JsonNode summary = internal("GET", "/internal/duels/" + id, null, 200);
+        assertThat(summary.get("status").asString()).isEqualTo("FINISHED");
+        // The log holds the players' answers and the "respond?" prompts passed for them.
+        assertThat(summary.get("answers").intValue()).isEqualTo(states[0].get("seq").intValue()).isGreaterThan(answers);
+        assertThat(states[0].get("result")).isEqualTo(states[1].get("result"));
+        for (Client c : clients) c.close();
+    }
+
+    @Test
+    void eitherHumanMayConcede() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman()), 201).get("id").asString();
+        Client first = connect(id, 0), second = connect(id, 1);
+        first.next("state");
+        second.next("state");
+        second.send("{\"type\": \"concede\"}");   // not their turn: still allowed
+        assertThat(finishedState(second).at("/result/reason").asString()).isEqualTo("CONCEDED");
+        JsonNode seen = finishedState(first);
+        assertThat(seen.get("status").asString()).isEqualTo("FINISHED");
+        assertThat(seen.at("/result/winner").intValue()).isZero();
+        first.close();
+        second.close();
+    }
+
+    @Test
+    void runningOutOfTimeLosesTheDuel() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman(60)), 201).get("id").asString();
+        Client first = connect(id, 0), second = connect(id, 1);
+        JsonNode state = first.next("state");
+        second.next("state");
+        assertThat(state.at("/clock/limit").intValue()).isEqualTo(60);
+        assertThat(state.at("/clock/running").asString()).isEqualTo("you");
+        assertThat(state.get("opponentHuman").booleanValue()).isTrue();
+
+        time.advance(java.time.Duration.ofSeconds(61));
+        sessions.checkClocks();
+        JsonNode lost = finishedState(first);
+        assertThat(lost.at("/result/reason").asString()).isEqualTo("TIMEOUT");
+        assertThat(lost.at("/result/winner").intValue()).isOne();
+        assertThat(finishedState(second).at("/result/winner").intValue()).isOne();
+        assertThat(internal("GET", "/internal/duels/" + id, null, 200).at("/result/reason").asString()).isEqualTo("TIMEOUT");
+        first.close();
+        second.close();
+    }
+
+    @Test
+    void theWinCanBeClaimedOnceTheOpponentHasBeenAwayLongEnough() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman()), 201).get("id").asString();
+        Client first = connect(id, 0), second = connect(id, 1);
+        first.next("state");
+        second.next("state");
+        second.close();
+        JsonNode seen = first.next("state");
+        while (!seen.get("opponentAway").isNumber()) seen = first.next("state");   // told they've gone
+        assertThat(seen.get("claimAfter").intValue()).isEqualTo(300);
+
+        first.send("{\"type\": \"claim\"}");
+        assertThat(first.next("error").get("message").asString()).contains("5 minutes");
+        time.advance(java.time.Duration.ofMinutes(6));
+        first.send("{\"type\": \"claim\"}");
+        JsonNode won = finishedState(first);
+        assertThat(won.at("/result/reason").asString()).isEqualTo("ABANDONED");
+        assertThat(won.at("/result/winner").intValue()).isZero();
+        first.close();
+    }
+
+    @Test
+    void manualRespondingAsksEveryRespondAndAutomaticPassesItAgain() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman()), 201).get("id").asString();
+        Client first = connect(id, 0), second = connect(id, 1, "every");
+        JsonNode state = first.next("state");
+        second.next("state");
+        first.send(answerMessage(state.get("seq").intValue(), JSON.readTree("{\"action\": 7}")));   // end the turn
+        // The second player is asked to respond on the way, though they have nothing to respond with.
+        JsonNode asked = stateAfter(second, state.get("seq").intValue(), new int[1]);
+        assertThat(asked.get("waitingFor").asString()).isEqualTo("you");
+        assertThat(asked.at("/prompt/kind").asString()).isEqualTo("SelectChain");
+        assertThat(asked.get("passable").booleanValue()).isTrue();
+        // Back to Automatic: passed at once, on to their own turn.
+        second.send("{\"type\": \"respond\", \"every\": false}");
+        JsonNode own = stateAfter(second, asked.get("seq").intValue(), new int[1]);
+        assertThat(own.at("/prompt/kind").asString()).isEqualTo("SelectIdleCmd");
+        assertThat(own.at("/board/turn").intValue()).isEqualTo(2);
+        first.close();
+        second.close();
+    }
+
+    /** Both of {@link LiveDuelTest#humanVsBot}'s decks, both seats human. */
+    static DuelSpec humanVsHuman() {
+        return humanVsHuman(null);
+    }
+
+    /** {@link #humanVsHuman()} with a turn clock of {@code turnSeconds}. */
+    static DuelSpec humanVsHuman(Integer turnSeconds) {
+        DuelSpec vsBot = LiveDuelTest.humanVsBot(0);
+        DuelSpec.Player bot = vsBot.players().get(1);
+        DuelSpec.Player human = new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, bot.deck(), null, null, null, null, null);
+        DuelSpec.Rules rules = new DuelSpec.Rules(null, null, null, null, turnSeconds);
+        return new DuelSpec(vsBot.seed(), rules, java.util.List.of(vsBot.players().get(0), human), 0);
+    }
+
+    /**
+     * The first state after the answer at {@code seq}, counting the steps before it. Earlier states are skipped: a
+     * second player connecting resends the current state to both.
+     */
+    static JsonNode stateAfter(Client c, int seq, int[] steps) throws Exception {
+        while (true) {
+            JsonNode m = c.next(null);
+            switch (m.get("type").asString()) {
+                case "steps" -> steps[0] += m.get("steps").size();
+                case "state" -> {
+                    if (m.get("seq").intValue() > seq || finished(m)) return m;
+                }
+                default -> throw new AssertionError("unexpected " + m);
+            }
+        }
+    }
+
+    static JsonNode finishedState(Client c) throws Exception {
+        while (true) {
+            JsonNode m = c.next("state");
+            if (finished(m)) return m;
+        }
+    }
+
     // ---- a scripted human: ends every turn, passes every chain, takes the first legal choice otherwise
 
     JsonNode play(Client client, JsonNode state) throws Exception {
@@ -307,9 +517,15 @@ class DuelSocketTest {
     }
 
     Client connect(String id, int player) throws Exception {
+        return connect(id, player, null);
+    }
+
+    /** {@code respond}: the socket's {@code respond} setting ("every"), or null. */
+    Client connect(String id, int player, String respond) throws Exception {
         String token = internal("POST", "/internal/duels/" + id + "/tokens", "{\"player\": " + player + "}", 200).get("token").asString();
         Client c = new Client();
-        c.ws = http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket?token=" + token), c).join();
+        String query = "?token=" + token + (respond == null ? "" : "&respond=" + respond);
+        c.ws = http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket" + query), c).join();
         return c;
     }
 
