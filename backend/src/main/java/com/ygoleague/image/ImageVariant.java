@@ -16,7 +16,12 @@ public enum ImageVariant {
      * The artwork alone, cropped from the card: roster avatars (YGO-30). The source's crops are
      * ~620px and ~170 KB, far more than a round avatar needs, so they're stored at 200px (~12 KB).
      */
-    ART("art", "cards_cropped", 200);
+    ART("art", "cards_cropped", 200),
+    /**
+     * The same crop at 480px (~45 KB) for deck covers (YGO-161): a deck tile is up to ~250 CSS px wide, so the
+     * 200px avatar crop looked soft on high-density screens.
+     */
+    COVER("cover", "cards_cropped", 480);
 
     private final String path;
     private final String upstream;

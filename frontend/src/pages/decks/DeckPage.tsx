@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type DragEvent, type ReactNode, type RefObject } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, type BanStatus } from "../../api/client";
 import { deckApi, folderPath, type BanListChoice, type DeckCard, type DeckEntry, type DeckFolder, type DeckView } from "../../api/decks";
@@ -37,6 +37,41 @@ type Selected = { section: Section; key: string };
 
 const NARROW = "(max-width: 1180px)";   // below this the card panel is a sheet
 const PHONE = "(max-width: 760px)";     // below this, tabs
+
+/**
+ * The side panels' place (YGO-161). They stick just below the site's top bar (which is sticky itself) and reach the
+ * bottom of the window: from where the editor starts on screen, or the sticky line once it has scrolled up. So a panel
+ * always fills the visible space and its bottom (the search's pager) is on screen. CSS can't express "the rest of the
+ * viewport below this element", so it's measured on scroll and resize and handed to the stylesheet as --editor-top
+ * (the sticky line), --editor-avail (a panel's height now) and --editor-full (its height once stuck).
+ */
+function useAvailableHeight(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const GAP = 12;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const bar = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+      const stick = Math.max(bar, 0) + GAP;
+      const top = Math.max(el.getBoundingClientRect().top, stick);
+      el.style.setProperty("--editor-top", `${stick}px`);
+      el.style.setProperty("--editor-avail", `${Math.max(window.innerHeight - top - GAP, 240)}px`);
+      el.style.setProperty("--editor-full", `${Math.max(window.innerHeight - stick - GAP, 240)}px`);
+    };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    const seen = new ResizeObserver(soon);   // things above the editor (a notice, the header wrapping) move it
+    seen.observe(document.body);
+    return () => {
+      window.removeEventListener("scroll", soon); window.removeEventListener("resize", soon);
+      seen.disconnect(); cancelAnimationFrame(frame);
+    };
+  }, [ref]);
+}
 
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);
@@ -157,6 +192,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     return next;
   });
   const phone = useMedia(PHONE);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useAvailableHeight(bodyRef);
   const limits = DEFAULT_LIMITS;
 
   // What the checks run against (YGO-130): the deck's format by default, or any list you can see, or none.
@@ -444,7 +481,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
       <header className="editor-header">
         <button type="button" className="editor-cover" onClick={() => void saved(() => actions.cover(ref))} title="Change the cover">
-          {coverPasscode !== null ? <CardImage passcode={coverPasscode} size="art" alt="" /> : <span className="deck-cover-empty">Cover</span>}
+          {coverPasscode !== null ? <CardImage passcode={coverPasscode} size="cover" alt="" /> : <span className="deck-cover-empty">Cover</span>}
         </button>
         <DeckName name={meta.name} onRename={async (name) => {
           await deckApi.rename(meta.id, name);
@@ -523,7 +560,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         </nav>
       )}
 
-      <div className={`editor-body${narrow ? " narrow" : ""}${searchFolded ? " search-folded" : ""}${cardFolded ? " card-folded" : ""}`}>
+      <div ref={bodyRef} className={`editor-body${narrow ? " narrow" : ""}${searchFolded ? " search-folded" : ""}${cardFolded ? " card-folded" : ""}`}>
         {searchFolded ? <Rail label="Card search" side="left" onOpen={() => fold("search", false)} />
           : (!phone || tab === "add") && searchColumn}
         {(!phone || tab === "deck") && deckColumn}

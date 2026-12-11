@@ -217,7 +217,7 @@ export function CoverPicker({ deckName, entries, current, onSave, onClose }: {
   return (
     <Modal title={`Cover for ${deckName}`} className="cover-picker" onClose={onClose}>
       <div className="cover-preview">
-        {passcode ? <CardImage passcode={passcode} size="art" alt="" className="cover-art" /> : <div className="cover-art cover-empty" />}
+        {passcode ? <CardImage passcode={passcode} size="cover" alt="" className="cover-art" /> : <div className="cover-art cover-empty" />}
         <div>
           <strong>{card?.name ?? (current ? "Current cover" : "The first card")}</strong>
           <p className="muted small">Shown on the deck's tile. Pick one of the deck's cards, or search for any card.</p>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { BanStatus, CatalogCard, CatalogPage, PoolCard, PoolCardPage, PoolFacets } from "../../../api/client";
 import type { DeckCard } from "../../../api/decks";
 import CardImage from "../../../components/CardImage";
@@ -92,7 +92,7 @@ function CatalogSearch({ list, formatCutoff, statuses, maxOf, officialList, onAd
   return (
     <Shell dropping={dropping} onDropOut={onDropOut} onCollapse={onCollapse}
            filters={<PoolFilters live params={params} setOne={setParam} setSome={setParams} setList={setList} clear={clearFilters}
-                                 facets={facets.data} hasBanList={officialList !== null} />}
+                                 facets={facets.data} hasBanList={officialList !== null} drawer={{ total: c?.total ?? null }} />}
            scope={formatCutoff && (
              <label className="check small format-only">
                <input type="checkbox" checked={inFormat} onChange={(e) => setInFormat(e.target.checked)} />{" "}
@@ -126,7 +126,7 @@ function PoolSearch({ season, list, maxOf, statuses, onAdd, onFocus, onDragCard,
   return (
     <Shell dropping={dropping} onDropOut={onDropOut} onCollapse={onCollapse}
            filters={<PoolFilters live params={params} setOne={setParam} setSome={setParams} setList={setList} clear={clearFilters}
-                                 facets={facets.data} hasBanList={season.banList} />}
+                                 facets={facets.data} hasBanList={season.banList} drawer={{ total: c?.total ?? null }} />}
            scope={(
              <>
                <span className="layout-toggle holder-toggle" role="group" aria-label="Whose cards">
@@ -169,6 +169,9 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
   error: string | null | undefined; total: number | null; pageSize: number; page: number; lastPage: number; onPage: (p: number) => void;
   children: ReactNode;
 }) {
+  // The results scroll on their own between the filters and the pager (YGO-161); a new page starts at its top.
+  const results = useRef<HTMLDivElement>(null);
+  useEffect(() => { results.current?.scrollTo({ top: 0 }); }, [page, total]);
   return (
     <section className={`editor-search${dropping ? " drop-out" : ""}`} aria-label="Add cards"
              onDragOver={(e) => { if (dropping) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
@@ -190,7 +193,9 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
             <span className="hint-mouse"> · click to add, shift-click for the Side Deck, or drag</span>
             <span className="hint-touch"> · tap to add, or Side for the Side Deck</span>
           </p>
-          <ul className="editor-results">{children}</ul>
+          <div className="editor-results-scroll" ref={results}>
+            <ul className="editor-results">{children}</ul>
+          </div>
           {total > pageSize && (
             <p className="pager">
               <button disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>

@@ -2717,7 +2717,7 @@ input.editor-name-input { font-size: 1.4rem; font-weight: 700; width: min(30rem,
 .editor-body.card-folded { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr) 2.4rem; }
 .editor-body.search-folded.card-folded { grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; }
 .editor-body.narrow.search-folded { grid-template-columns: 2.4rem minmax(0, 1fr); }
-button.editor-rail { position: sticky; top: 0.75rem; height: min(24rem, calc(100vh - 1.5rem)); padding: 0.6rem 0; display: flex; flex-direction: column;
+button.editor-rail { position: sticky; top: var(--editor-top, 4.5rem); height: min(24rem, var(--editor-avail, calc(100vh - 5.5rem))); padding: 0.6rem 0; display: flex; flex-direction: column;
   align-items: center; gap: 0.6rem; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); color: var(--text-2); }
 button.editor-rail:hover:not(:disabled) { border-color: var(--accent-line); color: var(--accent); background: var(--surface-2); }
 .editor-rail-label { writing-mode: vertical-rl; font-size: 0.82rem; letter-spacing: 0.04em; }
@@ -2725,8 +2725,39 @@ button.editor-rail.left .editor-rail-label { transform: rotate(180deg); }
 .editor-search .panel-head, .editor-card-panel .panel-head { display: flex; align-items: center; justify-content: space-between; margin: -0.2rem 0 0.5rem; }
 .panel-head h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin: 0; }
 .panel-head button.sm { padding: 0.1rem 0.5rem; font-size: 0.95rem; }
-.editor-search, .editor-card-panel { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; overscroll-behavior: contain;
+/* Side panels fill the window's visible height below the editor and stick under the top bar while the deck scrolls
+   (YGO-161; the variables are measured in DeckPage). The editor is at least one stuck panel tall, so even a short deck
+   leaves them room to stay put. The search is a column: filters on top, the pager at the bottom, and only the results
+   between them scroll. If the filters alone are taller than the window, the whole panel scrolls instead. */
+.editor-body { min-height: var(--editor-full, 0); }
+.editor-search, .editor-card-panel { position: sticky; top: var(--editor-top, 4.5rem); height: var(--editor-avail, calc(100vh - 5.5rem)); overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem; }
+.editor-search { display: flex; flex-direction: column; }
+.editor-search > * { flex: none; }
+.editor-search > .editor-results-scroll { flex: 1 1 0; min-height: 10rem; overflow-y: auto; overscroll-behavior: contain; margin: 0 -0.35rem; padding: 0 0.35rem; }
+/* Pinned to the panel's bottom edge, so it stays on screen even when a short window makes the whole panel scroll. */
+.editor-search .pager { position: sticky; bottom: -0.75rem; margin: 0.5rem 0 -0.75rem; padding: 0.5rem 0 0.75rem; border-top: 1px solid var(--border-soft);
+  background: var(--surface); }
+/* "More filters" in the editor (YGO-161): a button with the filters that are on as removable chips, and a drawer over the
+   whole panel. The panel is the drawer's positioned ancestor; it stops scrolling while the drawer is open. */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.15rem 0 0.6rem; }
+button.filter-open { display: inline-flex; align-items: center; gap: 0.35rem; }
+.filter-count { min-width: 1.15rem; padding: 0 0.3rem; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.72rem;
+  font-weight: 700; line-height: 1.15rem; text-align: center; font-variant-numeric: tabular-nums; }
+button.filter-chip { border: 1px solid var(--accent-line); background: var(--accent-wash); color: var(--accent); border-radius: 999px;
+  padding: 0.12rem 0.55rem; font-size: 0.78rem; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.filter-chip span { margin-left: 0.15rem; opacity: 0.7; }
+button.filter-chip:hover:not(:disabled) { background: var(--accent-line); color: var(--text); }
+.editor-search:has(.filter-drawer) { overflow: hidden; }
+.filter-drawer { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--surface); border-radius: inherit; }
+.filter-drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 0.75rem 0.4rem; border-bottom: 1px solid var(--border-soft); }
+.filter-drawer-head h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin: 0; }
+.filter-drawer-body { flex: 1 1 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0.75rem; }
+.filter-drawer-body .filter-sections section:first-child { border-top: none; }
+.filter-drawer .range { font-size: 0.8rem; color: var(--text-2); }
+.filter-drawer .range input.narrow-num { width: 4.2rem; min-width: 0; padding: 0.25rem 0.4rem; font-size: 0.82rem; }
+.filter-drawer-foot { display: flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.75rem; border-top: 1px solid var(--border-soft); }
+.filter-drawer-foot > span { margin-right: auto; font-variant-numeric: tabular-nums; }
 .editor-search .pool-filters form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 .editor-search .pool-filters form > * { width: 100%; max-width: none; }
 .editor-search.drop-out { outline: 2px dashed var(--bad-line); outline-offset: -2px; }
@@ -2993,7 +3024,7 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
 .editor-shortcuts dt { color: var(--text); font-weight: 600; }
 .editor-shortcuts dd { margin: 0; color: var(--text-2); }
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 60; }
-.editor-card-panel.sheet { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 61; max-height: 72vh; border-radius: var(--radius) var(--radius) 0 0;
+.editor-card-panel.sheet { position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 61; height: auto; max-height: 72vh; border-radius: var(--radius) var(--radius) 0 0;
   display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.85rem; align-items: start; padding: 1rem; box-shadow: var(--shadow); }
 .editor-card-panel.sheet .card-image-full { width: 100%; }
 .editor-card-panel.sheet .popover-name { margin-top: 0; padding-right: 2rem; }
@@ -3005,7 +3036,12 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
 }
 @media (max-width: 760px) {
   .editor-body.narrow { grid-template-columns: minmax(0, 1fr); }
-  .editor-search { position: static; max-height: none; overflow: visible; }
+  .editor-body { min-height: 0; }
+  .editor-search { position: static; height: auto; max-height: none; overflow: visible; }
+  .editor-search > .editor-results-scroll { flex: none; min-height: 0; overflow: visible; }
+  .editor-search .pager { position: static; margin: 0.5rem 0 0; padding-bottom: 0; }
+  .filter-drawer { position: fixed; inset: auto 0 0 0; z-index: 61; max-height: 85vh; height: 85vh; border-radius: var(--radius) var(--radius) 0 0;
+    border-top: 1px solid var(--border); box-shadow: var(--shadow); }
   button.editor-cover { width: 3.75rem; }
   .editor-name, input.editor-name-input { font-size: 1.25rem; }
   .editor-tabs { margin: 0 0 0.75rem; }
