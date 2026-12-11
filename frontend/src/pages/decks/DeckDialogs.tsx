@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { apiGet, type CardPage } from "../../api/client";
 import { deckApi, flatten, folderTree, type DeckEntry, type DeckFolder } from "../../api/decks";
 import CardImage from "../../components/CardImage";
@@ -274,37 +275,55 @@ export function Menu({ label, text, items, className = "" }: {
   items: ({ label: string; onClick: () => void; danger?: boolean; hint?: string } | "divider")[];
 }) {
   const [open, setOpen] = useState(false);
-  // Where the list sits: fixed to the viewport under the button, so a scrolling container (the folder sidebar) can't clip
-  // it. Opens rightwards from the button's left edge when there's no room on its left. Scrolling closes it.
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 });
+  // The list is portalled to <body> and fixed to the viewport under the button. Inside the page it broke: a deck tile
+  // lifts on hover with a CSS transform, and a transformed ancestor becomes the box `position: fixed` is measured from,
+  // which threw the list off screen (YGO-160); a scrolling container (the folder sidebar) could also clip it.
+  // It opens leftwards from the button's right edge, rightwards when there's no room on the left, and upwards when
+  // there's no room below. Scrolling the page closes it.
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const inside = (t: EventTarget | null) => !!t && (ref.current?.contains(t as Node) || listRef.current?.contains(t as Node));
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: Event) => { if (!inside(e.target)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    const scrolled = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", esc);
-    window.addEventListener("scroll", scrolled, true);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc);
-      window.removeEventListener("scroll", scrolled, true);
+      window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close);
     };
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- inside() only reads refs
+  // Place the list once it's rendered and its size is known (before paint, so it never flashes in the wrong spot).
+  useLayoutEffect(() => {
+    if (!open || !anchor || !listRef.current) { setPos(null); return; }
+    const { width, height } = listRef.current.getBoundingClientRect();
+    const gap = 4, margin = 8, vw = window.innerWidth, vh = window.innerHeight;
+    let left = anchor.right - width;
+    if (left < margin) left = Math.min(anchor.left, vw - width - margin);
+    left = Math.max(margin, left);
+    let top = anchor.bottom + gap;
+    if (top + height > vh - margin && anchor.top - gap - height >= margin) top = anchor.top - gap - height;
+    setPos({ top: Math.max(margin, top), left });
+  }, [open, anchor]);
   return (
     <div className={`menu ${className}`} ref={ref} onClick={(e) => e.stopPropagation()}>
       <button type="button" className={text ? "sm menu-text-button" : "menu-button"} aria-label={text ? undefined : label}
               title={text ? label : undefined} aria-haspopup="menu" aria-expanded={open}
               onClick={(e) => {
                 e.preventDefault();
-                const r = e.currentTarget.getBoundingClientRect();
-                setPos(r.right < 260 ? { top: r.bottom + 4, left: r.left } : { top: r.bottom + 4, right: window.innerWidth - r.right });
+                setAnchor(e.currentTarget.getBoundingClientRect());
                 setOpen((o) => !o);
               }}>
         {text ? <>{text} <span className="menu-caret" aria-hidden="true" /></> : "⋯"}
       </button>
-      {open && (
-        <ul className="menu-list" role="menu" style={{ position: "fixed", top: pos.top, left: pos.left ?? "auto", right: pos.right ?? "auto" }}>
+      {open && createPortal(
+        <ul className="menu-list" role="menu" ref={listRef} onClick={(e) => e.stopPropagation()}
+            style={{ position: "fixed", top: pos?.top ?? 0, left: pos?.left ?? 0, right: "auto", visibility: pos ? "visible" : "hidden" }}>
           {items.map((it, i) => it === "divider" ? <li key={i} className="menu-divider" role="separator" /> : (
             <li key={i}>
               <button type="button" role="menuitem" className={it.danger ? "danger-text" : ""}
@@ -313,8 +332,7 @@ export function Menu({ label, text, items, className = "" }: {
               </button>
             </li>
           ))}
-        </ul>
-      )}
+        </ul>, document.body)}
     </div>
   );
 }

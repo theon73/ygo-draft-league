@@ -11,16 +11,14 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-159
-    title: Bot Duel lobby - Decks and Gauntlet tabs, last-used deck, random bot deck
+  - id: YGO-160
+    title: Deck "⋯" menus open off screen on the Decks page
     status: doing
     notes: >
-      Theo: the lobby is mainly your decks against the bot decks. Decks tab: your editor decks, the bot's deck a random
-      bot deck by default. Gauntlet tab: your Gauntlet decks against Gauntlet decks (opens itself for a Gauntlet deck's
-      link). Each tab preselects the deck you last duelled with (bot or person: player_duel.deck, V70); Player Duel too.
-      Life Points and cards folded away. One bot deck picker: random rows for the ban list's folders (default), any
-      format, and each folder; folders show their ban list; a note (with Undo) when the bot's deck changes the ban list.
-    links: [frontend/src/pages/duel/DuelLobby.tsx]
+      A deck tile lifts on hover with a CSS transform, which made it the box the menu's position: fixed is measured
+      from, so the list landed off screen. The menu list now renders in a portal on <body>, kept inside the viewport
+      (opens upwards near the bottom, rightwards near the left edge).
+    links: [frontend/src/pages/decks/DeckDialogs.tsx]
 
   - id: stats-from-effects
     title: Reexamine effect monsters with 0 or ? ATK/DEF
