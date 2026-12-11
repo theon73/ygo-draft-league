@@ -21,6 +21,7 @@ import { useDuelSocket } from "./useDuelSocket";
 import HandTestPanel from "./HandTestPanel";
 import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
 import Select from "../../components/Select";
+import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 
 /**
@@ -100,6 +101,26 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const [pile, setPile] = useState<{ seat: number; pile: Pile } | null>(null);
+  const togglePile = (seat: number, p: Pile) =>
+    setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }));
+  const navigate = useNavigate();
+  const toast = useToast();
+  /**
+   * A replay's "Save to my decks" (YGO-154): the deck as that player brought it (not what's left of it), as a new deck of
+   * yours, through the .ydk import.
+   */
+  const saveDeck = async (whose: "me" | "opponent") => {
+    const d = replayed.decks?.[whose];
+    if (!d) return;
+    const ydk = ["#main", ...d.main, "#extra", ...d.extra, "!side"].join("\n");
+    const name = whose === "me" ? "My deck (from a replay)" : `${hand.summary?.opponent ?? "Opponent"}'s deck (from a replay)`;
+    try {
+      const created = await deckApi.importDeck(name, null, ydk);
+      toast(`Saved to your decks as “${name}”.`, "good", { label: "Open", onClick: () => navigate(`/decks/${created.id}`) });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't save the deck", "bad");
+    }
+  };
   const [pickedZones, setPickedZones] = useState<string[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   /** A "respond?" prompt is first a question; after "Yes" the cards that can respond flash on the board. */
@@ -305,7 +326,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   }
 
   const middle = (
-    <MiddleBar board={board} prompt={prompt} answer={answer} playing={playing} finished={finished}
+    <MiddleBar prompt={prompt} playing={playing} finished={finished}
       error={error} clearError={clearError}>
       <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
@@ -352,17 +373,18 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
           <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
-            deck={board.opponent.deckCount} extra={board.opponent.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+            pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
-            onPile={(seat, p) => setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }))} />
+            onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />
           <LifeBar label="You" seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
-            deck={board.me.deckCount} extra={board.me.extraCount} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+            pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <div className="duel-fx" ref={fxRef} aria-hidden="true" />
           {pile && (
             <PileDialog board={board} {...pile} actions={actions} actionMark={actionMark} onClose={() => setPile(null)}
-              onHover={setHovered} openActions={openActions} />
+              onHover={setHovered} openActions={openActions} names={replayed.names}
+              onSave={replay && replayed.decks ? () => void saveDeck(pile.seat === board.seat ? "me" : "opponent") : undefined} />
           )}
           {dialog && !pile && <div className="duel-dialog-layer">{dialog}</div>}
           {banner && (
@@ -467,8 +489,10 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
     if (!cur) { el.style.opacity = "0"; return; }
     if (!placed.current) el.style.transition = "none"; // the first place: no slide in from the left
     el.style.opacity = "1";
+    // A column of phases (YGO-154) or a row: the light follows either way.
     el.style.width = `${cur.offsetWidth}px`;
-    el.style.transform = `translateX(${cur.offsetLeft}px)`;
+    el.style.height = `${cur.offsetHeight}px`;
+    el.style.transform = `translate(${cur.offsetLeft}px, ${cur.offsetTop}px)`;
     if (!placed.current) { void el.offsetWidth; el.style.transition = ""; placed.current = true; }
   });
   return (
@@ -492,8 +516,8 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
   );
 }
 
-function MiddleBar({ board, prompt, answer, playing, finished, error, clearError, children }: {
-  board: Board; prompt: Prompt | null; answer: (a: Answer) => void; playing: boolean; finished: boolean;
+function MiddleBar({ prompt, playing, finished, error, clearError, children }: {
+  prompt: Prompt | null; playing: boolean; finished: boolean;
   error: string | null; clearError: () => void; children: ReactNode;
 }) {
   return (
@@ -504,7 +528,6 @@ function MiddleBar({ board, prompt, answer, playing, finished, error, clearError
           <p className="bad duel-error" role="alert">{error} <button type="button" className="link" onClick={clearError}>OK</button></p>
         )}
       </div>
-      <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />
     </div>
   );
 }
@@ -705,8 +728,9 @@ function EndOverlay({ state }: { state: DuelState }) {
   );
 }
 
-function LifeBar({ label, seat, lp, active, deck, extra, pops, countMs }: {
-  label: string; seat: number; lp: number; active: boolean; deck: number; extra: number;
+// YGO-154: the Deck and Extra Deck counts moved from here to their piles on the field.
+function LifeBar({ label, seat, lp, active, pops, countMs }: {
+  label: string; seat: number; lp: number; active: boolean;
   pops: { id: number; seat: number; change: number }[];
   /** How long the LP take to count to a new value; 0 jumps (a skip, or animations off). */
   countMs: number;
@@ -715,9 +739,6 @@ function LifeBar({ label, seat, lp, active, deck, extra, pops, countMs }: {
   return (
     <div className={`duel-lifebar ${active ? "active" : ""}`}>
       <span>{label}</span>
-      <small className="duel-counts">
-        <span data-anchor={anchors.deck(seat)}>Deck {deck}</span> · <span data-anchor={anchors.extra(seat)}>Extra Deck {extra}</span>
-      </small>
       <strong data-anchor={anchors.lp(seat)} className="duel-lp">
         {shown} LP
         {pops.filter((p) => p.seat === seat).map((p) => (
@@ -797,13 +818,18 @@ function ResultDialog({ state, match, onNewHand }: { state: DuelState; match: st
 }
 
 /** A Graveyard or banished pile, over the board: hover a card to read it; one with a gold outline has actions. */
-function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, openActions }: {
+function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, openActions, names = {}, onSave }: {
   board: Board; seat: number; pile: Pile; actions: Action[]; actionMark: Mark; onClose: () => void;
   onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+  /** A replay's card names by passcode, for its decks' cards (YGO-154). */
+  names?: Record<string, string>;
+  /** A replay's deck (YGO-154): saves the deck as brought to the duel. */
+  onSave?: () => void;
 }) {
   const side = seat === board.seat ? board.me : board.opponent;
-  const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : side.extra ?? [];
-  const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : "Extra Deck";
+  const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : pile === "deck"
+    ? deckCards(side.deck ?? [], seat, names) : side.extra ?? [];
+  const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : pile === "deck" ? "Deck" : "Extra Deck";
   const title = `${seat === board.seat ? "Your" : "Opponent's"} ${what} (${cards.length})`;
   const ownActions = (c: CardRef) =>
     actions.filter((a) => spotOf(a.card, board).kind === "pile" && cardKey(a.card) === cardKey(c));
@@ -820,6 +846,7 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
           <h2>{title}</h2>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </header>
+        {pile === "deck" && cards.length > 0 && <p className="muted small">In order: the first card is drawn next.</p>}
         {cards.length === 0 ? <p className="muted">Empty.</p> : (
           <div className="duel-picker">
             {[...cards].reverse().map((c) => {
@@ -828,8 +855,8 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
                 <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
                   {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. */}
-                  {isFaceDown(c.position) ? <span className="duel-card-back" /> : <CardFace card={c} />}
-                  <small>{c.known ? `${c.name}${isFaceDown(c.position) ? " (face-down)" : ""}` : "Face-down card"}</small>
+                  {isFaceDown(c.position) && pile !== "deck" ? <span className="duel-card-back" /> : <CardFace card={c} />}
+                  <small>{c.known ? `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}` : "Face-down card"}</small>
                 </button>
               );
             })}
@@ -840,9 +867,23 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
             {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a gold outline have something you can do now: click one."}
           </p>
         )}
+        {onSave && pile === "deck" && (
+          <footer className="duel-dialog-actions">
+            <span className="muted small">The whole deck as brought to the duel, Extra Deck included.</span>
+            <button type="button" className="sm" onClick={onSave}>Save to my decks</button>
+          </footer>
+        )}
       </section>
     </div>
   );
+}
+
+/** A replay's deck order (YGO-154), passcodes bottom first, as pile cards (the dialog lists a pile top first). */
+function deckCards(codes: number[], seat: number, names: Record<string, string>): BoardCard[] {
+  return codes.map((code, sequence) => ({
+    code, name: names[code] ?? "Card", controller: seat, location: LOCATION.DECK, sequence, position: 0x8, known: true,
+    type: 0, level: 0, attribute: 0, race: 0, attack: 0, defense: 0, monster: false, spell: false, trap: false,
+  }));
 }
 
 /**

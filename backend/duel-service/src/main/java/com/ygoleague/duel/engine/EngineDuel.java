@@ -190,6 +190,18 @@ public final class EngineDuel implements AutoCloseable {
                 side(1 - seat, 1 - seat), hidden.chain(), recentRevealed[seat]);
     }
 
+    /**
+     * A seat's Main Deck in order, as engine codes, bottom first: the last one is drawn next (YGO-154). Nobody sees this
+     * during a duel; a finished duel's replay shows it, for "could I have won" analysis. Reads the duel, never changes it.
+     */
+    public List<Integer> deckOrder(int seat) {
+        List<Integer> out = new ArrayList<>();
+        for (Duel.Queried q : duel.query(seat, Ocg.LOCATION_DECK)) {
+            if (q != null) out.add(q.code());
+        }
+        return out;
+    }
+
     private Board.Side side(int player, int viewer) {
         boolean mine = player == viewer;
         List<Board.Card> monsters = cards(player, Ocg.LOCATION_MZONE, mine);

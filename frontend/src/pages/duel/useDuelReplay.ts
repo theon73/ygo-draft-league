@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type DuelState, duelApi } from "../../api/duel";
+import { type BroughtDeck, type DuelState, duelApi } from "../../api/duel";
 
 /** How long each step stays on screen while playing, at 100% speed (as the live playback). */
 const STEP_MS = 550;
@@ -49,6 +49,9 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
   /** Counts jumps (another turn, a step back): the page's log starts over at each. */
   const [jumps, setJumps] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** Both decks as brought, and their cards' names (YGO-154): the same in every turn. */
+  const [decks, setDecks] = useState<{ me: BroughtDeck; opponent: BroughtDeck } | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
   /** Where a turn's steps should start once loaded: its first step, or its last (stepping back into it). */
   const startAt = useRef<"first" | "last">("first");
 
@@ -61,6 +64,8 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
         if (!live) return;
         setTurns(r.turns);
         setSteps(r.steps);
+        if (r.decks) setDecks(r.decks);
+        if (r.names) setNames((n) => ({ ...n, ...r.names }));
         setLoadedTurn(r.turn);
         setIndex(startAt.current === "last" ? Math.max(0, r.steps.length - 1) : 0);
         startAt.current = "first";
@@ -169,5 +174,7 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
     searchDeclarable: noop,
     clearError: () => setError(null),
     controls,
+    decks,
+    names,
   };
 }

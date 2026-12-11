@@ -3,6 +3,7 @@ import CardImage from "../../components/CardImage";
 import { TokenFace, drawnAsToken } from "./TokenCard";
 import { type Board, type BoardCard, type CardRef, LOCATION, type Side, counterLabel, isDefense, isFaceDown } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
+import { anchors } from "./animations";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
 export function placeKey(controller: number, location: number, sequence: number): string {
@@ -13,7 +14,8 @@ export function cardKey(c: CardRef): string {
   return placeKey(c.controller, c.location & 0x7f, c.sequence);
 }
 
-export type Pile = "graveyard" | "banished" | "extra";
+/** "deck": a replay's Main Deck in order (YGO-154), opened from the life bar's deck count. */
+export type Pile = "graveyard" | "banished" | "extra" | "deck";
 
 /**
  * How a card or pile is lit up now: it has actions (gold outline), it can be chained (flashing), it can be picked
@@ -35,8 +37,10 @@ interface Props {
   onHover: (card: CardRef) => void;
   onZone: (key: string) => void;
   onPile: (seat: number, pile: Pile, e: MouseEvent) => void;
-  /** Between the two sides: what's asked and the phases (YGO-114). */
+  /** What's asked and whose turn (YGO-114): above the opponent's side (YGO-154, Theo), so the middle stays symmetric. */
   middle: ReactNode;
+  /** The turn's phases: a column in the field's empty left edge, its bottom level with your Spell & Trap row's (YGO-154). */
+  phases?: ReactNode;
   /** Chain links on the field, by the activating card's place key (YGO-115). */
   links?: Map<string, LinkBadge>;
   /** Cards tied to the one under the pointer (YGO-123): its equip or equipped monster, its continuing targets. */
@@ -47,19 +51,18 @@ interface Props {
 
 /**
  * The field as you see it: the opponent's side at the top, turned towards you (their leftmost zone is on your right),
- * yours at the bottom, and your hand under it. Each side: five Monster Zones, five Spell & Trap Zones, the Field Zone
- * on the left, the Graveyard and banished cards on the right. The Extra Monster Zones (Master Rule 5) show between the
- * sides only when one is in use or can be picked; the bar in the middle says what's asked.
+ * yours at the bottom, and your hand under it. Laid out like the modern mat (YGO-154, Theo): the Monster row has the
+ * Field Zone on the left, then the Graveyard and the banished cards on the right; the Spell & Trap row has the Extra
+ * Deck on the left and the Deck on the right. The two Extra Monster Zones sit between
+ * the sides, over the 2nd and 4th Monster Zones; the bar at the top says what's asked.
  */
 export default function Field(props: Props) {
   const { board } = props;
   const me = board.seat, them = 1 - board.seat;
-  const showExtraZones =
-    [5, 6].some((i) => board.me.monsters[i] || board.opponent.monsters[i]) ||
-    [5, 6].some((i) => props.pickableZones.has(placeKey(me, LOCATION.MZONE, i)) || props.pickableZones.has(placeKey(them, LOCATION.MZONE, i)));
 
   return (
     <div className="duel-field">
+      {props.middle}
       {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. */}
       {board.opponent.hand.length > 0 ? (
         <div className="duel-hand duel-hand-theirs revealed" aria-label={`Opponent's hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
@@ -67,19 +70,28 @@ export default function Field(props: Props) {
         </div>
       ) : <HandBacks count={board.opponent.handCount} seat={them} />}
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
-      {showExtraZones && (
-        <div className="duel-row duel-extra-zones">
-          {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. */}
-          {[5, 6].map((i) => {
-            const mine = board.me.monsters[i];
-            const theirs = board.opponent.monsters[11 - i];
-            const seat = mine ? me : theirs ? them : me;
-            const seq = mine || !theirs ? i : 11 - i;
-            return <Zone key={i} card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra" {...props} />;
-          })}
-        </div>
-      )}
-      {props.middle}
+      <div className="duel-row duel-extra-zones">
+        {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
+            keep them over your 2nd and 4th Monster Zones (an empty column and the Field Zone's come first). */}
+        <span className="duel-zone-spacer" />
+        <span className="duel-zone-spacer" />
+        <span className="duel-zone-spacer" />
+        {[5, 6].map((i) => {
+          const mine = board.me.monsters[i];
+          const theirs = board.opponent.monsters[11 - i];
+          const seat = mine ? me : theirs ? them : me;
+          const seq = mine || !theirs ? i : 11 - i;
+          return (
+            <span key={i} className="duel-extra-zone">
+              {i === 6 && <span className="duel-zone-spacer" />}
+              <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
+            </span>
+          );
+        })}
+        <span className="duel-zone-spacer" />
+        <span className="duel-zone-spacer" />
+        <span className="duel-zone-spacer" />
+      </div>
       <SideRows side={board.me} seat={me} mine {...props} />
       <div className="duel-hand" aria-label="Your hand" data-anchor={`hand:${me}`}>
         {board.me.hand.map((c) => (
@@ -91,34 +103,51 @@ export default function Field(props: Props) {
   );
 }
 
+function Banished(props: Props & { side: Side; seat: number }) {
+  const { side, seat } = props;
+  return (
+    <PileButton label="Banished" anchor={`pile:${seat}:banished`} cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
+      onClick={(e) => props.onPile(seat, "banished", e)} onHover={props.onHover} />
+  );
+}
+
 function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   const { side, seat, mine } = props;
+  // Banished is a column beyond the Graveyard (YGO-154, Theo); an empty column on the other edge matches it, so the two
+  // sides' zones still line up once the opponent's rows are mirrored (9 columns).
   // Zones run 0..4 left to right from their owner's seat. The opponent sits across the table, so their rows are
   // mirrored in CSS (.duel-side-theirs .duel-row): their zone 0, Field Zone and Graveyard all land on the other side.
   const order = [0, 1, 2, 3, 4];
+  const extraCards = side.extra ?? [];
+  // Your Extra Deck (YGO-123), and the opponent's when revealed (YGO-151), open to their cards; otherwise just a count.
+  const extraOpens = mine || extraCards.length > 0;
   const monsters = (
     <div className="duel-row">
-      {/* Your Extra Deck (YGO-123): only you see its cards. The opponent's count is in their life bar, its cards only when
-          revealed (YGO-151). */}
-      {mine || (side.extra ?? []).length > 0 ? (
-        <PileButton label="Extra Deck" anchor={`pile:${seat}:extra`} cards={side.extra ?? []} back mark={props.marks.get(`pile:${seat}:extra`)}
-          onClick={(e) => props.onPile(seat, "extra", e)} onHover={() => {}} />
-      ) : <span className="duel-zone-spacer" />}
+      <span className="duel-zone-spacer" />
+      <Zone card={side.spells[5]} zone={placeKey(seat, LOCATION.SZONE, 5)} label="Field" caption={"Field\nZone"} {...props} />
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
       ))}
       <PileButton label="Graveyard" anchor={`pile:${seat}:graveyard`} cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
         onClick={(e) => props.onPile(seat, "graveyard", e)} onHover={props.onHover} />
+      <Banished {...props} />
     </div>
   );
   const spells = (
     <div className="duel-row">
-      <Zone card={side.spells[5]} zone={placeKey(seat, LOCATION.SZONE, 5)} label="Field" {...props} />
+      {/* Your side's empty corner holds the phases, growing upwards from this row's bottom (YGO-154). */}
+      <span className="duel-zone-spacer duel-phase-cell">{mine && props.phases}</span>
+      <PileButton label="Extra" anchor={anchors.extra(seat)} cards={extraCards} count={side.extraCount} back
+        mark={props.marks.get(`pile:${seat}:extra`)} title={extraOpens ? undefined : "Extra Deck"}
+        onClick={extraOpens ? (e) => props.onPile(seat, "extra", e) : undefined} onHover={() => {}} />
       {order.map((i) => (
         <Zone key={i} card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Spell/Trap" {...props} />
       ))}
-      <PileButton label="Banished" anchor={`pile:${seat}:banished`} cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
-        onClick={(e) => props.onPile(seat, "banished", e)} onHover={props.onHover} />
+      {/* The Deck (YGO-154): a count, and in a replay its cards in order. */}
+      <PileButton label="Deck" anchor={anchors.deck(seat)} cards={[]} count={side.deckCount} back
+        title={side.deck ? "Deck: see it in order" : "Deck"}
+        onClick={side.deck ? (e) => props.onPile(seat, "deck", e) : undefined} onHover={() => {}} />
+      <span className="duel-zone-spacer" />
     </div>
   );
   return (
@@ -128,7 +157,9 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   );
 }
 
-function Zone(props: Props & { card: BoardCard | null | undefined; zone: string; label: string }) {
+function Zone(props: Props & { card: BoardCard | null | undefined; zone: string; label: string;
+  /** Shown faintly in the zone while it's empty (YGO-154: the Field and Extra Monster Zones); "\n" breaks a line. */
+  caption?: string }) {
   const { card, zone } = props;
   if (card) return <CardSlot {...props} card={card} />;
   const pickable = props.pickableZones.has(zone);
@@ -141,7 +172,9 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
       disabled={!pickable}
       onClick={() => props.onZone(zone)}
       aria-label={pickable ? `Pick this ${props.label} Zone` : `Empty ${props.label} Zone`}
-    />
+    >
+      {props.caption && <span className="duel-zone-caption" aria-hidden="true">{props.caption}</span>}
+    </button>
   );
 }
 
@@ -214,18 +247,27 @@ function HandBacks({ count, seat }: { count: number; seat: number }) {
   );
 }
 
-function PileButton({ label, anchor, cards, mark, onClick, onHover, back }: {
-  label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
-  /** A face-down pile (your Extra Deck): its top shows as a card back, as does a card banished face-down (YGO-141). */
+function PileButton({ label, anchor, cards, count = cards.length, mark, onClick, onHover, back, title }: {
+  label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick?: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
+  /** How many cards it holds, when its cards aren't all sent (a Deck, the opponent's Extra Deck). */
+  count?: number;
+  /**
+   * A face-down pile (a Deck, an Extra Deck): a stack of card backs, deeper the more it holds (YGO-154). A card
+   * banished face-down shows as a back too (YGO-141).
+   */
   back?: boolean;
+  title?: string;
 }) {
   const top = cards[cards.length - 1];
+  const depth = count >= 20 ? 3 : count >= 6 ? 2 : count >= 2 ? 1 : 0;
   return (
-    <button type="button" className={`duel-pile ${mark ?? ""}`} onClick={onClick} title={`${label}: ${cards.length}`} data-anchor={anchor}
-      onMouseEnter={() => top && onHover(top)}>
-      {top ? (back || isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" /> : <CardFace card={top} />)
-        : <span className="duel-zone-empty-pile" />}
-      <span className="duel-pile-label">{label} {cards.length}</span>
+    <button type="button" className={`duel-pile ${mark ?? ""} ${onClick ? "" : "still"}`} onClick={onClick} title={`${title ?? label}: ${count}`}
+      data-anchor={anchor} onMouseEnter={() => top && onHover(top)} aria-disabled={!onClick || undefined}>
+      {count === 0 ? <span className="duel-zone-empty-pile" />
+        : back ? <span className={`duel-card-back duel-pile-back duel-pile-stack depth-${depth}`} />
+        : top && isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" />
+        : top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
+      <span className="duel-pile-label">{label} {count}</span>
     </button>
   );
 }

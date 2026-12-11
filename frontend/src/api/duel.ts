@@ -115,7 +115,7 @@ export const duelApi = {
   /** A hand test's settings and its deck's Main Deck cards, for the duel page's hand slots. */
   handTest: (id: string) => apiGet<HandTestView>(`/duels/${id}/hand-test`),
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
-  replay: (id: string, turn: number) => apiGet<{ turns: number; turn: number; steps: DuelState[] }>(`/duels/${id}/replay?turn=${turn}`),
+  replay: (id: string, turn: number) => apiGet<Replay>(`/duels/${id}/replay?turn=${turn}`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
 };
 
@@ -261,6 +261,21 @@ export interface Side {
   deckCount: number;
   extraCount: number;
   extra?: BoardCard[]; // your own Extra Deck (YGO-123); empty for the opponent
+  /** Replays only (YGO-154): the Main Deck in order, catalog passcodes, bottom first (the last is drawn next). */
+  deck?: number[];
+}
+
+/** A deck as a player brought it to the duel: catalog passcodes. */
+export interface BroughtDeck { main: number[]; extra: number[] }
+
+/** One turn of a finished duel's replay (YGO-125). */
+export interface Replay {
+  turns: number;
+  turn: number;
+  steps: DuelState[];
+  /** YGO-154; absent from duel services before it: both decks as brought, and the names of their cards by passcode. */
+  decks?: { me: BroughtDeck; opponent: BroughtDeck };
+  names?: Record<string, string>;
 }
 
 export type DuelEvent =
