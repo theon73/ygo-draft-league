@@ -1140,8 +1140,18 @@ final class CardRules {
         borrowed.ifPresent(mine::add);
         if (mine.size() < tributes) return Integer.MIN_VALUE;
         mine.sort(Comparator.comparingInt(this::tributeValue));
-        List<Card> tributed = mine.subList(0, tributes);
-        List<Card> left = mine.subList(tributes, mine.size()).stream().filter(c -> c.controller() == board.seat()).toList();
+        return summonLine(code, attack, mine, mine.subList(0, tributes), effect, board);
+    }
+
+    /** {@link #summonLine(int, int, int, boolean, Board)} with the Tribute chosen: Great Maju Garzett's (YGO-157). */
+    int summonLineWith(int code, int attack, Card tribute, Board board) {
+        List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
+        return summonLine(code, attack, mine, List.of(tribute), false, board);
+    }
+
+    private int summonLine(int code, int attack, List<Card> mine, List<Card> tributed, boolean effect, Board board) {
+        int tributes = tributed.size();
+        List<Card> left = mine.stream().filter(c -> c.controller() == board.seat() && tributed.stream().noneMatch(t -> same(t, c))).toList();
         SummonEffect fx = effect ? summonEffect(code, attack, left, board) : SummonEffect.NONE;
         List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))
                 && tributed.stream().noneMatch(r -> same(r, c))).toList();
@@ -1156,6 +1166,38 @@ final class CardRules {
         }
         int battle = values.battleGain(attackers, theirs, board, this::punishesAttack);
         return battle + left.stream().mapToInt(values::value).sum() + Math.max(Values.CARD, attack) + fx.value();
+    }
+
+    // ---- Great Maju Garzett (YGO-157)
+
+    static final int GARZETT = 47942531;
+    /** Theo (2026-12-10): any Tribute with this much ATK or more makes Garzett worth it (2800+). */
+    static final int GARZETT_MIN_TRIBUTE = 1400;
+
+    /**
+     * Great Maju Garzett's possible Tributes, best first: his ATK becomes double the Tribute's <em>original</em> ATK (a
+     * 0-ATK token makes him 0), so only the bot's monsters with {@link #GARZETT_MIN_TRIBUTE} or more original ATK. A
+     * monster with a repeatable removal effect (Snipe Hunter) only when nothing else qualifies and Garzett then beats
+     * the opponent's strongest face-up monster (or they have none): "not in most cases" (Theo).
+     */
+    List<Card> garzettTributes(Board board) {
+        List<Card> fit = board.me().fieldMonsters()
+                .filter(c -> c.faceUp() && originalAttack(c) >= GARZETT_MIN_TRIBUTE)
+                .sorted(Comparator.comparingInt(this::originalAttack).reversed()).toList();
+        List<Card> plain = fit.stream().filter(c -> !repeatableRemoval(c.code())).toList();
+        if (!plain.isEmpty()) return plain;
+        int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        return fit.stream().filter(c -> 2 * originalAttack(c) > theirBest).toList();
+    }
+
+    /** A monster's printed ATK (Garzett doubles the original, not the current). */
+    int originalAttack(Card c) {
+        return cards.card(c.code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::attack).orElse(c.attack());
+    }
+
+    /** A monster whose own effect removes cards again and again (Snipe Hunter): too useful to Tribute. */
+    boolean repeatableRemoval(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> "ignition".equals(e.when()) && e.removes() && !e.oncePerTurn());
     }
 
     /** The turn's worth without a summon, to compare Tribute Summons against (rule 19). */

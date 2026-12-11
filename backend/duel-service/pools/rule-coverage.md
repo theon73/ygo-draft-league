@@ -7,8 +7,8 @@ first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 2715
 - With an effect the bot activates: 1335
-- Judged by a rule everywhere: 762
-- **Left to the fallback somewhere: 573** (by Gauntlet tier: tier 3 89, tier 2 216, tier 1 268)
+- Judged by a rule everywhere: 763
+- **Left to the fallback somewhere: 572** (by Gauntlet tier: tier 3 88, tier 2 216, tier 1 268)
 - Of those, with no tags at all (the bot can't judge them until they're tagged): 151
 
 The fallback, by where the card is offered:
@@ -18,7 +18,7 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, at their End Phase 2, attack/trap 50, battle boost (YGO-141) 2, blocker on a direct attack 4, burn 86, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, face-down in Main Phase 2 11, fine whenever offered 9, lock: when it costs the opponent more 12, negate 118, never used (rule 25) 1, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, position 16, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 14, trick 58, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, at their End Phase 2, attack/trap 50, battle boost (YGO-141) 2, blocker on a direct attack 4, burn 86, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, face-down in Main Phase 2 11, fine whenever offered 9, lock: when it costs the opponent more 12, negate 118, never used (rule 25) 1, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 14, trick 58, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
@@ -72,7 +72,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | 3 | Fiend's Hand Mirror (58607704) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 3 | Fiend's Sanctuary (24874630) | spell | Main Phase | specialsummon |  |
 | 3 | Final Attack Orders (52503575) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Fires of Doomsday (46173679) | spell | Main Phase, Response | specialsummon | doubtful tags |
 | 3 | Frontline Base (46181000) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | 3 | Fusion Gate (33550694) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 3 | Gear Golem the Moving Fortress (30190809) | effect | Main Phase | direct-attack | pays 800 LP |

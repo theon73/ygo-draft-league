@@ -40,6 +40,15 @@ items:
       src/spike/decks/skill-drain.ydk; the plan's code (SkillDrainPlan) is still to build.
     links: [docs/deck-plans/skill-drain.md]
 
+  - id: YGO-157
+    title: Garzett and Fires of Doomsday card rules; Fiends deck plan
+    status: doing
+    notes: >
+      Built: Great Maju Garzett weighed per 1400+ Tribute (double its original ATK; Snipe Hunter only as a last resort)
+      and Fires of Doomsday only on the opponent's turn (block an attack, or Tokens at their End Phase). Theo's Fiends
+      plan in docs/deck-plans/fiends.md relies on them; list in src/spike/decks/fiends.ydk.
+    links: [docs/deck-plans/fiends.md]
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea

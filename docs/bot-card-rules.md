@@ -572,6 +572,14 @@ Tributes for Tribute Summons and for costs (Cannon Soldier, Horn of Heaven, Elem
 Tests: two 1700s Tributed for a 2000 that beats the opponent's 1800; a 2400 summoned in Main Phase 1 and attacking;
 Scapegoat sheep never offered (they can't be Tributed) and tokens Tributed first where they can be.
 
+**Great Maju Garzett (YGO-157, Theo 2026-12-10, from the Fiends deck plan):** his ATK is double his Tribute's
+*original* ATK, so "least valuable first" is wrong for him (a 0-ATK token makes him 0). The bot weighs a summon line
+per possible Tribute: any of its monsters with 1400 or more original ATK (Garzett 2800+), and picks that monster at the
+Tribute prompt. Not a monster with a repeatable removal effect (Snipe Hunter) "in most cases": only when nothing else
+has 1400 and Garzett then beats the opponent's strongest face-up monster. Before this, the card rules valued him at his
+printed 0 ATK and never summoned him. A plan can still keep him for its own line (Demise: lethal only). Tests:
+`SummonRulesTest.garzett*`.
+
 ## 20. Turn order
 
 **Decision (2026-12-07, Theo):**
@@ -843,6 +851,10 @@ tiers 4-6. Theo's decisions on those 43 (2026-12-09), all as recommended:
    - Zoma the Spirit and Metal Reflect Slime: as blockers on an attack.
    - Scapegoat: on an attack it stops, or at the opponent's End Phase.
    - Ojama Trio: at the opponent's End Phase.
+   - Fires of Doomsday (YGO-157, Theo 2026-12-10): never on the bot's own turn (it would stop the turn's Normal
+     Summon). On the opponent's turn: to block an attack that costs the bot 1500 or more (an attack Trap the rules pick
+     goes first), or at their End Phase when the Tokens are wanted (an empty field, or a DARK Level 5+ in hand, not
+     Garzett, that the field can't Tribute for yet). Never while Vanity's Fiend is face-up.
    - Shrink and Adhesion Trap Hole: retagged, so the battle-trick and on-summon rules cover them.
 4. **Special-summon spells, judged by the summon rule (rule 19):** the best monster the card brings, used only when it
    wins a battle or holds the field. LP are paid only while the bot stays out of lethal range (rule 13's limit, as for
