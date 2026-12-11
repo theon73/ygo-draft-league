@@ -49,6 +49,16 @@ items:
       plan in docs/deck-plans/fiends.md relies on them; list in src/spike/decks/fiends.ydk.
     links: [docs/deck-plans/fiends.md]
 
+  - id: stats-from-effects
+    title: Reexamine effect monsters with 0 or ? ATK/DEF
+    status: idea
+    notes: >
+      Theo, 2026-12-10, after the Garzetts (YGO-157): the summon rules value a monster by its printed ATK, so one whose
+      stats come from its effect is misjudged. 62 effect monsters in the March 2008 pool print 0 or ? ATK or DEF; the
+      ? ones: Destiny HERO - Dreadmaster, Doomsday Horror, Gradius' Option, Gren Maju Da Eiza, Helios Duo Megistus,
+      Helios - The Primordial Sun, King of the Skull Servants, Megarock Dragon, Parasitic Ticky, The Calculator, The
+      Wicked Avatar, The Wicked Eraser, Tyranno Infinity (Maju Garzett done). Go through them like the coverage review.
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea

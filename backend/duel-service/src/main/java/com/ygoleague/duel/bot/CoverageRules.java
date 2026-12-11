@@ -351,8 +351,8 @@ final class CoverageRules {
      * Fires of Doomsday (Theo, YGO-157): never on the bot's own turn, where it would stop the turn's Normal Summon. On the
      * opponent's turn, to block an attack that costs the bot {@link #FIRES_BLOCK} or more (the attack is replayed into
      * the Tokens; an attack Trap the rules choose is played before this), or at their End Phase when the Tokens are
-     * wanted: the bot's field is empty (blockers), or it holds a DARK Level 5 or higher (not Great Maju Garzett, who'd
-     * be 0 ATK off a Token) that its field can't Tribute for yet. Never while Vanity's Fiend is face-up.
+     * wanted: the bot's field is empty (blockers), or it holds a DARK Level 5 or higher (not a Garzett, who'd be 0 ATK
+     * off a Token) that its field can't Tribute for yet. Never while Vanity's Fiend is face-up.
      */
     private CardRules.Verdict fires(Board board) {
         if (board.myTurn()) return CardRules.Verdict.no("never on the bot's own turn (it stops the Normal Summon)");
@@ -369,7 +369,7 @@ final class CoverageRules {
         }
         if (!theirEnd(board)) return CardRules.Verdict.no("on an attack, or at their End Phase");
         if (mine == 0) return new CardRules.Verdict(1, null, "Tokens to block with next turn");
-        boolean wantsTributes = board.me().hand().stream().anyMatch(c -> c.isMonster() && c.code() != CardRules.GARZETT
+        boolean wantsTributes = board.me().hand().stream().anyMatch(c -> c.isMonster() && !CardRules.atkFromTributes(c.code())
                 && (c.attribute() & ATTRIBUTE_DARK) != 0 && c.level() >= 5 && mine < (c.level() >= 7 ? 2 : 1));
         return wantsTributes ? new CardRules.Verdict(1, null, "Tokens to Tribute next turn")
                 : CardRules.Verdict.no("no use for the Tokens next turn");

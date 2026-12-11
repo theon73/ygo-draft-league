@@ -141,6 +141,27 @@ class SummonRulesTest {
         assertThat(rules.garzettTributes(at(MAIN1, List.of(snipe), List.of(their3200), List.of(), List.of(), 30))).isEmpty();
     }
 
+    @Test
+    void majuGarzettTributesTheTwoHighestOriginalAtks() {
+        // Maju Garzett: the two Tributes' original ATK combined. The two cheapest (Token and 1000) would make him 1000.
+        int maju = CardRules.MAJU_GARZETT;
+        DATA.put(maju, new CardData(maju, "Maju Garzett", TYPE_MONSTER | 0x20, 7, 0x20, 0, 0, 0));
+        Card token = card(DOOMSDAY_TOKEN, ME, LOCATION_MZONE, 0, POS_FACEUP_DEFENSE, 0, 0, TYPE_MONSTER | 0x4000);
+        Card weak = card(ATK_1000, ME, LOCATION_MZONE, 1, POS_FACEUP_ATTACK, 1000, 1000, TYPE_MONSTER);
+        Card orc = card(ATK_2200, ME, LOCATION_MZONE, 2, POS_FACEUP_DEFENSE, 2200, 0, TYPE_MONSTER);
+        Card l6 = card(L6_2400, ME, LOCATION_MZONE, 3, POS_FACEUP_DEFENSE, 2400, 1000, TYPE_MONSTER);
+        Card theirs = monster(THEM, 0, 3000, 1000, POS_FACEUP_ATTACK);
+        Card hand = inHand(maju, 0, TYPE_MONSTER | 0x20);
+        Board board = at(MAIN1, List.of(token, weak, orc, l6), List.of(theirs), List.of(hand), List.of(), 30);
+        assertThat(bot.answer(summoning(hand), board)).isEqualTo(Answers.command(SUMMON, 0));
+        SelectTribute prompt = new SelectTribute(ME, false, 2, 2, List.of(new TributeCard(token.ref(), 1),
+                new TributeCard(weak.ref(), 1), new TributeCard(orc.ref(), 1), new TributeCard(l6.ref(), 1)));
+        assertThat(bot.answer(prompt, board)).isEqualTo(Answers.cards(List.of(2, 3)));   // 4600 off the 2200 and 2400
+        // Under 2800 combined (Token and 1000, or 1000 and a 1500), he stays in hand.
+        Board small = at(MAIN1, List.of(token, weak), List.of(), List.of(hand), List.of(), 30);
+        assertThat(bot.answer(summoning(hand), small)).isNotEqualTo(Answers.command(SUMMON, 0));
+    }
+
     // ---- Soul Exchange (YGO-126)
 
     @Test

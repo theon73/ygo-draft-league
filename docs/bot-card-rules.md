@@ -580,6 +580,11 @@ has 1400 and Garzett then beats the opponent's strongest face-up monster. Before
 printed 0 ATK and never summoned him. A plan can still keep him for its own line (Demise: lethal only). Tests:
 `SummonRulesTest.garzett*`.
 
+**Maju Garzett** (Theo, same day): the same rule for two Tributes, his ATK their original ATK combined: every pair
+weighed, at least 2800 combined (the same bar), Snipe Hunter the same last resort. Test:
+`majuGarzettTributesTheTwoHighestOriginalAtks`. Other monsters whose stats come from their effects (62 in the pool
+print 0 or ? ATK or DEF) are on the board to go through (`stats-from-effects`).
+
 ## 20. Turn order
 
 **Decision (2026-12-07, Theo):**
