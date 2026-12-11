@@ -9,6 +9,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -412,44 +413,89 @@ class PracticeApiTest {
 
     // ---- Bot decks (YGO-150)
 
+    /** YGO-153: bot decks are the shared [Bot Decks] library's decks in its top-level (format) folders, edited by any admin. */
     @Test
-    void onlyAdminsPublishBotDecksAsFrozenCopies() throws Exception {
-        String dragons = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");
-        send(get("/api/admin/bot-decks"), yugi, null).andExpect(status().isForbidden());
-        send(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"GOAT\"}").andExpect(status().isForbidden());
-
+    void botDecksAreTheSharedLibrarysFormatFolders() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
         long list = banList("TCG 2005-04-01", java.util.Map.of());
         String goat = folder("GOAT", list);
-        admin(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"goat\"}").andExpect(status().isBadRequest());
-        admin(post("/api/admin/bot-decks/folders"), yugi, "{\"name\": \"House\", \"banListId\": " + (list + 99) + "}")
+        send(get("/api/admin/bot-decks/plans"), yugi, null).andExpect(status().isForbidden());
+        admin(put("/api/deck-folders/" + libraryFolders.get("GOAT") + "/ban-list").header("X-Deck-Library", "bots"), yugi, "{\"banListId\": " + (list + 99) + "}")
                 .andExpect(status().isBadRequest());
 
-        // Someone else's editor deck can't be published.
-        admin(post("/api/admin/bot-decks"), kaiba, "{\"variantId\": \"" + dragons + "\", \"folderId\": \"" + goat + "\"}")
-                .andExpect(status().isNotFound());
-        String bot = publish(yugi, dragons, goat, "");
-        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.folders[0].decks").value(1))
-                .andExpect(jsonPath("$.decks[0].name").value("Dragons"))
-                .andExpect(jsonPath("$.decks[0].main").value(3))
-                .andExpect(jsonPath("$.decks[0].extra").value(1))
-                .andExpect(jsonPath("$.decks[0].publishedBy").value("Yugi"))
-                .andExpect(jsonPath("$.decks[0].sourceVariantId").value(dragons))
-                .andExpect(jsonPath("$.notes['" + bot + "'].banList.length()").value(0))
-                .andExpect(jsonPath("$.notes['" + bot + "'].unplayable.length()").value(0));
+        // Unfiled, a library deck isn't a bot deck; in a format folder it is, hidden until shown.
+        String body = admin(post("/api/decks/import").header("X-Deck-Library", "bots"), yugi,
+                "{\"name\": \"Chaos\", \"content\": \"3 Dark Magician\"}").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String deck = JsonPath.read(body, "$.id");
+        admin(get("/api/admin/bot-decks/decks/" + deck), yugi, null).andExpect(jsonPath("$.settings.folder").doesNotExist());
+        admin(put("/api/decks/folder").header("X-Deck-Library", "bots"), kaiba,
+                "{\"deckIds\": [\"" + deck + "\"], \"folderId\": \"" + libraryFolders.get("GOAT") + "\"}").andExpect(status().is2xxSuccessful());
+        admin(get("/api/admin/bot-decks/decks/" + deck), kaiba, null)
+                .andExpect(jsonPath("$.settings.folder").value("GOAT"))
+                .andExpect(jsonPath("$.settings.banList").value("TCG 2005-04-01"))
+                .andExpect(jsonPath("$.settings.hidden").value(true))
+                .andExpect(jsonPath("$.notes.banList.length()").value(0));
+        // It takes its folder's format: the ban list and its date as the cutoff.
+        assertThat(jdbc.queryForObject("select format_ban_list_id from deck where name = 'Chaos'", Long.class)).isEqualTo(list);
+        assertThat(jdbc.queryForObject("select format_tcg_cutoff::text from deck where name = 'Chaos'", String.class)).isEqualTo("2008-03-01");
 
-        // The copy is frozen: editing the editor deck changes nothing until it's updated from there.
-        jdbc.update("update deck_entry set copies = 2 where card_id = ?", dragon);
-        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].main").value(3));
-        admin(post("/api/admin/bot-decks/" + bot + "/refresh"), yugi, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.main").value(2));
+        // In the library, not in Yugi's own decks; another admin edits it, a non-admin can't (header or not).
+        admin(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.decks[*].name").value(org.hamcrest.Matchers.contains("Chaos")));
+        admin(get("/api/decks"), yugi, null).andExpect(jsonPath("$.decks.length()").value(0));
+        send(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.decks.length()").value(0));
+        send(get("/api/decks/" + deck), kaiba, null).andExpect(status().isNotFound());
+        admin(get("/api/decks/" + deck), kaiba, null).andExpect(status().isOk());
+        // An admin's own deck isn't a bot deck.
+        String own = JsonPath.read(admin(post("/api/decks/import"), yugi, "{\"name\": \"Mine\", \"content\": \"3 Dark Magician\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        admin(get("/api/admin/bot-decks/decks/" + own), yugi, null).andExpect(status().isNotFound());
 
-        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/folders/" + goat), yugi, null)
-                .andExpect(status().isBadRequest());
-        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/" + bot), yugi, null)
-                .andExpect(status().isNoContent());
-        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/bot-decks/folders/" + goat), yugi, null)
-                .andExpect(status().isNoContent());
+        // Hidden: out of random draws and non-admins' lobbies; admins still see it, marked.
+        String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+        send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null).andExpect(jsonPath("$[?(@.source == 'BOT')]").isEmpty());
+        admin(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos (hidden)")));
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=" + goat), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(0));
+        send(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), kaiba, "{\"hidden\": false}").andExpect(status().isForbidden());
+        admin(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), yugi, "{\"hidden\": false}").andExpect(status().isNoContent());
+        send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos")));
+
+        // Live: an edit in the library is what the bot plays.
+        jdbc.update("update deck_entry set copies = 2 where variant_id in (select id from deck_variant where deck_id = "
+                + "(select id from deck where user_id = (select id from app_user where system_key = 'bot-decks')))");
+        String bot = botDeckOf(deck);
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + bot + "\"}").andExpect(status().isCreated());
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(46986414, 46986414);
+    }
+
+    /** YGO-153: anyone's top-level folder can have a ban list, which its decks (subfolders included) take as their format. */
+    @Test
+    void aFoldersBanListIsItsDecksFormat() throws Exception {
+        long list = banList("TCG 2005-04-01", java.util.Map.of());
+        String top = JsonPath.read(send(post("/api/deck-folders"), kaiba, "{\"name\": \"GOAT\"}").andReturn().getResponse().getContentAsString(), "$.id");
+        String sub = JsonPath.read(send(post("/api/deck-folders"), kaiba, "{\"name\": \"Chaos\", \"parentId\": \"" + top + "\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        String deck = JsonPath.read(send(post("/api/decks/import"), kaiba, "{\"name\": \"Turbo\", \"folderId\": \"" + sub + "\", \"content\": \"3 Dark Magician\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+
+        send(put("/api/deck-folders/" + sub + "/ban-list"), kaiba, "{\"banListId\": " + list + "}").andExpect(status().isBadRequest());
+        send(put("/api/deck-folders/" + top + "/ban-list"), yugi, "{\"banListId\": " + list + "}").andExpect(status().isNotFound());
+        send(put("/api/deck-folders/" + top + "/ban-list"), kaiba, "{\"banListId\": " + list + "}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select format_ban_list_id from deck where name = 'Turbo'", Long.class)).isEqualTo(list);
+        assertThat(jdbc.queryForObject("select format_tcg_cutoff::text from deck where name = 'Turbo'", String.class)).isEqualTo("2008-03-01");
+
+        // The folder decides: a format picked on the deck goes back to the folder's.
+        send(put("/api/decks/" + deck + "/format"), kaiba, "{\"banListId\": null, \"tcgCutoff\": null}").andExpect(status().is2xxSuccessful());
+        assertThat(jdbc.queryForObject("select format_ban_list_id from deck where name = 'Turbo'", Long.class)).isEqualTo(list);
+        // Out of the folder, it keeps the format it had.
+        send(put("/api/decks/folder"), kaiba, "{\"deckIds\": [\"" + deck + "\"], \"folderId\": null}").andExpect(status().is2xxSuccessful());
+        send(put("/api/deck-folders/" + top + "/ban-list"), kaiba, "{\"banListId\": null}").andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select format_ban_list_id from deck where name = 'Turbo'", Long.class)).isEqualTo(list);
     }
 
     @Test
@@ -457,8 +503,8 @@ class PracticeApiTest {
         when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
         long list = banList("TCG 2005-04-01", java.util.Map.of());
         String goat = folder("GOAT", list), edison = folder("Edison", null);
-        String goatDeck = publish(yugi, editorDeck(yugi, "Magicians", "3 Dark Magician"), goat, "Chaos");
-        publish(yugi, editorDeck(yugi, "Elves", "2 Gemini Elf"), edison, "");
+        String goatDeck = botDeck("GOAT", "Chaos", "3 Dark Magician");
+        botDeck("Edison", "Elves", "2 Gemini Elf");
         // Kaiba isn't an admin; he duels against them all the same.
         String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
 
@@ -511,19 +557,16 @@ class PracticeApiTest {
     @Test
     void aBotDecksGamePlanGoesWithItIntoTheDuel() throws Exception {
         when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
-        when(service.plans()).thenReturn(List.of(new DuelServiceClient.Plan("demise-koa", "Demise, King of Armageddon", "...")));
+        when(service.plans()).thenReturn(List.of(new DuelServiceClient.Plan("demise-koa", "Demise, King of Armageddon", "...", "deck")));
         String goat = folder("GOAT", null);
-        String bot = publish(yugi, editorDeck(yugi, "Magicians", "3 Dark Magician"), goat, "Chaos");
+        String bot = botDeck("GOAT", "Chaos", "3 Dark Magician"), deck = deckOf(bot);
         String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
 
-        admin(get("/api/admin/bot-decks"), yugi, null)
-                .andExpect(jsonPath("$.plans[0].id").value("demise-koa"))
-                .andExpect(jsonPath("$.decks[0].plan").doesNotExist());
-        send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
-                "{\"plan\": \"demise-koa\"}").andExpect(status().isForbidden());
-        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
-                "{\"plan\": \"demise-koa\"}").andExpect(status().isNoContent());
-        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].plan").value("demise-koa"));
+        admin(get("/api/admin/bot-decks/plans"), yugi, null).andExpect(jsonPath("$.plans[0].id").value("demise-koa")).andExpect(jsonPath("$.plans[0].kind").value("deck"));
+        admin(get("/api/admin/bot-decks/decks/" + deck), yugi, null).andExpect(jsonPath("$.settings.plan").doesNotExist());
+        send(put("/api/admin/bot-decks/decks/" + deck + "/plan"), yugi, "{\"plan\": \"demise-koa\"}").andExpect(status().isForbidden());
+        admin(put("/api/admin/bot-decks/decks/" + deck + "/plan"), yugi, "{\"plan\": \"demise-koa\"}").andExpect(status().isNoContent());
+        admin(get("/api/admin/bot-decks/decks/" + deck), yugi, null).andExpect(jsonPath("$.settings.plan").value("demise-koa"));
 
         send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + bot + "\"}").andExpect(status().isCreated());
         send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"random\": \"BOT\"}").andExpect(status().isCreated());
@@ -533,23 +576,44 @@ class PracticeApiTest {
         assertThat(spec.getAllValues()).extracting(s -> s.players().get(1).plan()).containsExactly("demise-koa", "demise-koa", null);
         assertThat(spec.getAllValues()).extracting(s -> s.players().get(0).plan()).containsOnlyNulls();
 
-        admin(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/bot-decks/" + bot + "/plan"), yugi,
-                "{\"plan\": null}").andExpect(status().isNoContent());
-        admin(get("/api/admin/bot-decks"), yugi, null).andExpect(jsonPath("$.decks[0].plan").doesNotExist());
+        admin(put("/api/admin/bot-decks/decks/" + deck + "/plan"), yugi, "{\"plan\": null}").andExpect(status().isNoContent());
+        admin(get("/api/admin/bot-decks/decks/" + deck), yugi, null).andExpect(jsonPath("$.settings.plan").doesNotExist());
     }
 
+    @Autowired com.ygoleague.common.PublicIds publicIds;
+    /** The [Bot Decks] library's folders made by {@link #folder}, by name: their deck editor ids. */
+    final java.util.Map<String, String> libraryFolders = new java.util.HashMap<>();
+
+    /** A format folder in the [Bot Decks] library (YGO-153); returns its lobby id. */
     String folder(String name, Long banList) throws Exception {
-        String body = admin(post("/api/admin/bot-decks/folders"), yugi,
-                "{\"name\": \"" + name + "\", \"banListId\": " + banList + "}").andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.id");
+        String body = admin(post("/api/deck-folders").header("X-Deck-Library", "bots"), yugi, "{\"name\": \"" + name + "\"}")
+                .andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        libraryFolders.put(name, id);
+        if (banList != null) {
+            admin(put("/api/deck-folders/" + id + "/ban-list").header("X-Deck-Library", "bots"), yugi, "{\"banListId\": " + banList + "}")
+                    .andExpect(status().isNoContent());
+        }
+        return publicIds.encode(com.ygoleague.common.PublicIdType.BOT_DECK_FOLDER,
+                publicIds.decode(com.ygoleague.common.PublicIdType.DECK_FOLDER, id).orElseThrow());
     }
 
-    String publish(AppUser admin, String variant, String folder, String name) throws Exception {
-        String body = admin(post("/api/admin/bot-decks"), admin,
-                "{\"variantId\": \"" + variant + "\", \"folderId\": \"" + folder + "\", \"name\": \"" + name + "\"}")
-                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        return JsonPath.read(body, "$.id");
+    /** A shown bot deck: a library deck in format folder {@code folder}, from a pasted list; returns its lobby id. */
+    String botDeck(String folder, String name, String list) throws Exception {
+        String body = admin(post("/api/decks/import").header("X-Deck-Library", "bots"), yugi,
+                "{\"name\": \"" + name + "\", \"folderId\": \"" + libraryFolders.get(folder) + "\", \"content\": \"" + list + "\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String deck = JsonPath.read(body, "$.id");
+        admin(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), yugi, "{\"hidden\": false}").andExpect(status().isNoContent());
+        return botDeckOf(deck);
+    }
+
+    String botDeckOf(String deck) {
+        return publicIds.encode(com.ygoleague.common.PublicIdType.BOT_DECK, publicIds.decode(com.ygoleague.common.PublicIdType.DECK, deck).orElseThrow());
+    }
+
+    String deckOf(String botDeck) {
+        return publicIds.encode(com.ygoleague.common.PublicIdType.DECK, publicIds.decode(com.ygoleague.common.PublicIdType.BOT_DECK, botDeck).orElseThrow());
     }
 
     private ResultActions admin(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {

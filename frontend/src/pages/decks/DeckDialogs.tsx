@@ -274,15 +274,22 @@ export function Menu({ label, text, items, className = "" }: {
   items: ({ label: string; onClick: () => void; danger?: boolean; hint?: string } | "divider")[];
 }) {
   const [open, setOpen] = useState(false);
-  const [start, setStart] = useState(false); // opens rightwards from the button's left edge when there's no room on its left
+  // Where the list sits: fixed to the viewport under the button, so a scrolling container (the folder sidebar) can't clip
+  // it. Opens rightwards from the button's left edge when there's no room on its left. Scrolling closes it.
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 });
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const scrolled = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc); };
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", scrolled, true);
+    };
   }, [open]);
   return (
     <div className={`menu ${className}`} ref={ref} onClick={(e) => e.stopPropagation()}>
@@ -290,13 +297,14 @@ export function Menu({ label, text, items, className = "" }: {
               title={text ? label : undefined} aria-haspopup="menu" aria-expanded={open}
               onClick={(e) => {
                 e.preventDefault();
-                setStart(e.currentTarget.getBoundingClientRect().right < 260);
+                const r = e.currentTarget.getBoundingClientRect();
+                setPos(r.right < 260 ? { top: r.bottom + 4, left: r.left } : { top: r.bottom + 4, right: window.innerWidth - r.right });
                 setOpen((o) => !o);
               }}>
         {text ? <>{text} <span className="menu-caret" aria-hidden="true" /></> : "⋯"}
       </button>
       {open && (
-        <ul className={`menu-list${start ? " start" : ""}`} role="menu">
+        <ul className="menu-list" role="menu" style={{ position: "fixed", top: pos.top, left: pos.left ?? "auto", right: pos.right ?? "auto" }}>
           {items.map((it, i) => it === "divider" ? <li key={i} className="menu-divider" role="separator" /> : (
             <li key={i}>
               <button type="button" role="menuitem" className={it.danger ? "danger-text" : ""}

@@ -59,7 +59,8 @@ public class DuelServiceClient {
     }
 
     /** A bot game plan the duel service has (YGO-152): its id, name and what it knows. */
-    public record Plan(String id, String name, String description) {}
+    /** {@code kind} (YGO-153): "general" or "deck"; null from a duel service before it (treated as "deck"). */
+    public record Plan(String id, String name, String description, String kind) {}
 
     public List<Plan> plans() {
         return call(() -> http.get().uri("/internal/plans").retrieve().body(new org.springframework.core.ParameterizedTypeReference<List<Plan>>() {}));

@@ -85,6 +85,8 @@ public class DeckController {
 
     public record Parent(String parentId) {}
 
+    public record FolderBanList(Long banListId) {}
+
     private final DeckService decks;
     private final SeasonDecks seasons;
     private final DeckCombos combos;
@@ -286,6 +288,13 @@ public class DeckController {
     @PostMapping("/api/deck-folders")
     public Folder createFolder(@RequestBody NewFolder body, @AuthenticationPrincipal CurrentUser user) {
         return decks.createFolder(body.name(), body.parentId(), user);
+    }
+
+    /** A top-level folder's ban list (YGO-153): its decks' format, subfolders included; null: none. */
+    @PutMapping("/api/deck-folders/{id}/ban-list")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setFolderBanList(@PathVariable String id, @RequestBody FolderBanList body, @AuthenticationPrincipal CurrentUser user) {
+        decks.setFolderBanList(id, body.banListId(), user);
     }
 
     @PutMapping("/api/deck-folders/{id}/name")

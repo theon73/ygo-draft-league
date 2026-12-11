@@ -3151,3 +3151,14 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 .bot-deck-published p { margin: 0 0 0.25rem; }
 .bot-deck-published ul { margin: 0; padding-left: 1.2rem; }
 .dialog-actions .dialog-aside { margin-right: auto; align-self: center; }
+
+/* A [Bot Decks] deck's bot settings under the deck editor's header (YGO-153). */
+.bot-deck-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin: 0.25rem 0 1rem;
+  padding: 0.5rem 0.85rem; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: var(--surface-1, transparent);
+  font-size: 0.88rem; }
+.bot-deck-panel-title { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.bot-deck-panel label.check { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.bot-deck-panel-plan { display: inline-flex; align-items: center; gap: 0.5rem; }
+.bot-deck-panel-plan .select { min-width: 15rem; }
+.bot-deck-panel p { flex-basis: 100%; margin: 0; }
+.bot-deck-panel .select-button { padding: 0.25rem 0.6rem; font-size: 0.88rem; }

@@ -11,21 +11,16 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-150
-    title: Bot decks in format folders
+  - id: YGO-153
+    title: Bot decks are the shared [Bot Decks] library; deck plan template
     status: doing
     notes: >
-      Site admins publish frozen copies of editor decks (Play › Publish as a bot deck) into folders by format, each with
-      a default ban list (Theo). Lobby, source first (Theo): Bot decks / Gauntlet decks / Your decks, then one
-      list of only those, "Random" on top; bot decks also by folder, whose list becomes the lobby's (still changeable). Editor decks default to random bot decks. Admin page: /duels/bot-decks.
-
-  - id: YGO-151
-    title: Admin "see everything" in bot duels; replays show everything
-    status: doing
-    notes: >
-      Lobby checkbox for site admins: the bot's hand face up, its Set cards and Extra Deck readable on hover, never its
-      deck (Theo: the bot doesn't know it either). DuelSpec.reveal, set only by the league app for admins. Every
-      replay shows both sides' hands and Set cards (Theo), Player Duels included.
+      Site admins share a [Bot Decks] deck library (Decks page tab; a system user owns it). Every library deck in a
+      top-level folder is a bot deck, played as it is now; the folder is its format, with the lobby's default ban list
+      (folder menu › Ban list…). Game plan and Hidden on the deck's page; new decks start hidden. Replaces publishing
+      and the Bot Decks admin page (V69 carries folders over). Folder ban lists work for everyone's decks too: a
+      top-level folder's list is its decks' format, subfolders included. Also docs/deck-plans/TEMPLATE.md.
+    links: [docs/deck-plans/TEMPLATE.md]
 
   - id: replay-deck-tools
     title: Replay deck tools
@@ -38,15 +33,6 @@ items:
     title: Bot personality knobs per bot deck
     status: idea
     notes: Aggression, LP risk, removal patience, recklessness; stored per bot deck, applied by the existing rules.
-
-  - id: YGO-152
-    title: Deck game plans; first plan Demise, King of Armageddon
-    status: doing
-    notes: >
-      Plans are code in the duel service (a Layer over the card rules), picked per bot deck on the Bot Decks page. The
-      Demise plan is Theo's old-sim notes (docs/deck-plans/demise.md); his rules win over the general ones for this
-      deck. Sim: 68-71% to 84-93% against the spike's Gauntlet decks.
-    links: [docs/deck-plans/demise.md]
 
   - id: general-rule-candidates
     title: General card rules suggested by the Demise plan

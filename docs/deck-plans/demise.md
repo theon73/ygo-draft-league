@@ -6,7 +6,7 @@ rules here contradict the general ones (attack order, when to wipe), **his rules
 2026-12-10).
 
 - Code: `backend/duel-service/.../bot/plans/DemisePlan.java`; registered in `Plans.java`.
-- Picked per bot deck on the Bot Decks page ("Game plan"); it travels in the duel spec as the bot player's `plan`.
+- Picked per bot deck on its deck page in the [Bot Decks] library ("Game plan", YGO-153); it travels in the duel spec as the bot player's `plan`.
 - Tests: `DemisePlanTest` (hand rules, no engine) and `DemisePlanEngineTest` (a position per rule, in the engine).
 - Deck: `backend/duel-service/src/spike/decks/demise-koa.ydk` (Theo's league list, his "[Bot] Demise" bot deck).
 

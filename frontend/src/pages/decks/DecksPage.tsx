@@ -6,8 +6,10 @@ import CardImage from "../../components/CardImage";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
 import { ago, FolderGlyph, FolderPicker, Menu, NameDialog } from "./DeckDialogs";
 import ImportDialog from "./ImportDialog";
+import { FolderBanListDialog } from "../duel/BotDeckDialogs";
 import { useDeckActions } from "./useDeckActions";
 import Select from "../../components/Select";
+import { getDeckLibrary, setDeckLibrary, type LibraryChoice } from "../../api/client";
 
 // The deck library (YGO-128): your decks in folders. Folders nest (a tree on the left; a drop-down on phones). Decks
 // show as tiles with their cover art, or as a list. Select with the tick on a tile or shift-click, then move or delete
@@ -57,9 +59,23 @@ export default function DecksPage() {
     setParams(p.kind === "deleted" ? { view: "deleted" } : p.kind === "unfiled" ? { folder: "unfiled" } : p.kind === "folder" ? { folder: p.id } : {});
   };
 
+  // Site admins can switch to the shared [Bot Decks] library (YGO-153): the same page, the deck calls just carry a header.
+  const admin = session?.user?.admin ?? false;
+  const [library, setLibrary] = useState<LibraryChoice>(() => getDeckLibrary());
+  useEffect(() => {
+    if (session?.user && !admin && library === "bots") { setDeckLibrary("mine"); setLibrary("mine"); }
+  }, [session?.user, admin, library]);
+  const switchLibrary = (to: LibraryChoice) => {
+    if (to === library) return;
+    setDeckLibrary(to);
+    setLibrary(to);
+    setLib(null);
+    setParams({});
+  };
+
   const load = useCallback(() => {
     deckApi.library().then((l) => { setLib(l); setError(null); }).catch((e: Error) => setError(e.message));
-  }, []);
+  }, [library]); // eslint-disable-line react-hooks/exhaustive-deps -- reload when the library changes
   useEffect(() => { if (session?.user) load(); }, [load, session?.user]);
 
   const actions = useDeckActions({ folders: lib?.folders ?? [], changed: load, onOpenCopy: (id) => navigate(`/decks/${id}`) });
@@ -222,6 +238,9 @@ export default function DecksPage() {
     { label: "New folder inside", onClick: () => newFolder(f.id) },
     { label: "Rename", onClick: () => renameFolder(f) },
     { label: "Move to…", onClick: () => moveFolder(f) },
+    // YGO-153: a top-level folder's ban list is its decks' format (and, in [Bot Decks], the lobby's default).
+    ...(!f.parentId ? [{ label: "Ban list…", onClick: () => actions.setDialog(
+      <FolderBanListDialog folder={f} onClose={actions.close} onDone={load} />) }] : []),
     "divider" as const,
     { label: "Delete folder", onClick: () => void deleteFolder(f), danger: true },
   ];
@@ -270,6 +289,15 @@ export default function DecksPage() {
     <div className="page decks-page">
       <div className="page-head decks-head">
         <h1>Decks</h1>
+        {admin && (
+          <nav className="tabs small" aria-label="Library">
+            <button className={library === "mine" ? "active" : undefined} aria-pressed={library === "mine"}
+                    onClick={() => switchLibrary("mine")}>My decks</button>
+            <button className={library === "bots" ? "active" : undefined} aria-pressed={library === "bots"}
+                    onClick={() => switchLibrary("bots")}
+                    title="Shared by every site admin: the source of truth for bot decks">[Bot Decks]</button>
+          </nav>
+        )}
         <div className="head-actions">
           <button type="button" className="ghost" onClick={() => newFolder(currentFolderId)}>New folder</button>
           <button type="button" onClick={() => actions.setDialog(

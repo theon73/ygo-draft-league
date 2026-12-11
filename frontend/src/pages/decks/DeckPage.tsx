@@ -17,7 +17,7 @@ import SearchPanel from "./editor/SearchPanel";
 import StatsPanel from "./editor/StatsPanel";
 import { duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
-import { PublishBotDeckDialog } from "../duel/BotDeckDialogs";
+import { BotDeckPanel } from "../duel/BotDeckDialogs";
 import { useListStatuses } from "./editor/useListStatuses";
 import { useAutosave, type SaveStatus } from "./editor/useAutosave";
 import { applyToBase, dropChange, listFor, withList, type DeckState } from "./editor/variants";
@@ -480,12 +480,6 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   navigate(`/duels/${id}`);
                 } catch (e) { toast((e as Error).message, "bad"); }
               }) },
-            // Site admins (YGO-150): a frozen copy for the bot, filed in a format folder.
-            ...(admin ? [{ label: "Publish as a bot deck…", hint: "A copy everyone can have the bot play",
-              onClick: () => void saved(() => actions.setDialog(
-                <PublishBotDeckDialog variantId={variantId ?? baseVariantId} onClose={actions.close}
-                                      name={(variantName ? `${meta.name} › ${variantName}` : meta.name).slice(0, 60)}
-                                      onDone={(m) => toast(m, "good")} />)) }] : []),
           ]} />
           <Menu text="Export" label="Export this deck (or the variant on screen)" items={[
             { label: "Download .ydk", hint: "For YGOPro, EDOPro and Dueling Nexus", onClick: () => void saved(() => actions.download(ref, variantId)) },
@@ -506,6 +500,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           ]} />
         </div>
       </header>
+      {admin && <BotDeckPanel deckId={meta.id} />}
 
       {seasonFmt?.newerSeasonId && (
         <p className="newer-season small">

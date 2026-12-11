@@ -6,8 +6,22 @@ export class ApiError extends Error {
   }
 }
 
+// Which deck library the Decks page shows (YGO-153): your own, or (site admins) the shared [Bot Decks] library. The
+// backend reads it from a header on deck calls; a deck's own page needs none, since the backend knows whose deck it is.
+// Kept for the tab, so coming back to the Decks page shows the same library.
+export type LibraryChoice = "mine" | "bots";
+let deckLibrary: LibraryChoice = sessionStorage.getItem("deckLibrary") === "bots" ? "bots" : "mine";
+export const getDeckLibrary = () => deckLibrary;
+export function setDeckLibrary(library: LibraryChoice) {
+  deckLibrary = library;
+  sessionStorage.setItem("deckLibrary", library);
+}
+function libraryHeader(path: string): Record<string, string> {
+  return deckLibrary === "bots" && (path.startsWith("/decks") || path.startsWith("/deck-folders")) ? { "X-Deck-Library": "bots" } : {};
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`/api${path}`, { credentials: "include" });
+  const res = await fetch(`/api${path}`, { credentials: "include", headers: libraryHeader(path) });
   if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText}`);
   return res.json() as Promise<T>;
 }
@@ -45,6 +59,7 @@ async function apiSend<T>(method: string, path: string, body?: unknown, keepaliv
     credentials: "include",
     keepalive,
     headers: {
+      ...libraryHeader(path),
       ...(body !== undefined && { "Content-Type": "application/json" }),
       ...(token && { "X-XSRF-TOKEN": decodeURIComponent(token) }),
     },

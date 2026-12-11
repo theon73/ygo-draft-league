@@ -75,7 +75,8 @@ public class DeckService {
     public record DeckSummary(String id, String name, String folderId, Long coverPasscode, boolean coverChosen, int main,
                               int extra, int side, int variants, Instant createdAt, Instant updatedAt, Instant deletedAt) {}
 
-    public record Folder(String id, String parentId, String name) {}
+    /** {@code banListId}: a [Bot Decks] library format folder's default ban list (YGO-153); null elsewhere. */
+    public record Folder(String id, String parentId, String name, Long banListId) {}
 
     /** The library: folders, decks, and decks deleted in the last {@link #KEEP_DELETED} (newest first). */
     public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted) {}
@@ -165,9 +166,10 @@ public class DeckService {
     public Library library(CurrentUser user) {
         jdbc.sql("delete from deck where user_id = :u and deleted_at < :cutoff")
                 .param("u", user.userId()).param("cutoff", java.sql.Timestamp.from(Instant.now().minus(KEEP_DELETED))).update();
-        List<Folder> folders = jdbc.sql("select id, parent_id, name from deck_folder where user_id = :u order by lower(name), id")
+        List<Folder> folders = jdbc.sql("select id, parent_id, name, ban_list_id from deck_folder where user_id = :u order by lower(name), id")
                 .param("u", user.userId())
-                .query((rs, n) -> new Folder(folderId(rs.getLong(1)), folderId(rs.getObject(2, Long.class)), rs.getString(3)))
+                .query((rs, n) -> new Folder(folderId(rs.getLong(1)), folderId(rs.getObject(2, Long.class)), rs.getString(3),
+                        rs.getObject(4, Long.class)))
                 .list();
         List<DeckSummary> all = summaries(user.userId());
         return new Library(folders, all.stream().filter(d -> d.deletedAt() == null).toList(),
@@ -944,7 +946,7 @@ public class DeckService {
         if (count >= MAX_FOLDERS) throw bad("You have " + MAX_FOLDERS + " folders, the most there can be");
         long id = jdbc.sql("insert into deck_folder (user_id, parent_id, name) values (:u, :p, :n) returning id")
                 .param("u", user.userId()).param("p", parent).param("n", n).query(Long.class).single();
-        return new Folder(folderId(id), folderId(parent), n);
+        return new Folder(folderId(id), folderId(parent), n, null);
     }
 
     @Transactional
@@ -1161,6 +1163,46 @@ public class DeckService {
     }
 
     /** The caller's folder's id, null for none (the top level), or 404 for a folder that isn't theirs. */
+    /**
+     * Sets a top-level folder's ban list (YGO-153; null: none): the format of every deck in it and its subfolders, the
+     * list with its date as the card cutoff. Official lists only. 400 for a subfolder.
+     */
+    @Transactional
+    public void setFolderBanList(String folderId, Long banListId, CurrentUser user) {
+        Long id = folder(folderId, user);
+        if (id == null) throw notFound();
+        if (jdbc.sql("select parent_id is not null from deck_folder where id = :f").param("f", id).query(Boolean.class).single()) {
+            throw bad("Only a top-level folder has a ban list; its subfolders share it");
+        }
+        if (banListId != null && !jdbc.sql("select exists (select 1 from ban_list where id = :l and official_key is not null)")
+                .param("l", banListId).query(Boolean.class).single()) {
+            throw bad("Choose an official ban list");
+        }
+        jdbc.sql("update deck_folder set ban_list_id = :l where id = :f").param("l", banListId, java.sql.Types.BIGINT).param("f", id).update();
+        syncFolderFormats(user.userId());
+    }
+
+    /**
+     * Gives every deck of the user's under a top-level folder with a ban list that folder's format (the folder decides: a
+     * format picked on such a deck goes back to the folder's). Run around every deck request (api/deck/BotLibraryFilter);
+     * touches nothing when all agree.
+     */
+    @Transactional
+    public void syncFolderFormats(long userId) {
+        jdbc.sql("""
+                        with recursive up(id, top) as (
+                            select id, id from deck_folder where user_id = :u and parent_id is null
+                            union all
+                            select f.id, up.top from deck_folder f join up on f.parent_id = up.id
+                        )
+                        update deck d set format_ban_list_id = t.ban_list_id, format_tcg_cutoff = l.effective_date, format_season_id = null
+                        from up join deck_folder t on t.id = up.top join ban_list l on l.id = t.ban_list_id
+                        where d.folder_id = up.id and d.user_id = :u
+                          and (d.format_ban_list_id is distinct from t.ban_list_id or d.format_tcg_cutoff is distinct from l.effective_date
+                               or d.format_season_id is not null)""")
+                .param("u", userId).update();
+    }
+
     private Long folder(String folderId, CurrentUser user) {
         if (folderId == null || folderId.isBlank()) return null;
         long id = ids.decode(PublicIdType.DECK_FOLDER, folderId).orElseThrow(DeckService::notFound);
