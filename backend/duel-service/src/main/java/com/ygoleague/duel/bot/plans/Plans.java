@@ -15,8 +15,11 @@ import java.util.function.Function;
  */
 public final class Plans {
 
-    /** A plan as the Bot Decks page lists it. */
-    public record Info(String id, String name, String description) {}
+    /**
+     * A plan as the league app lists it. {@code kind}: {@code "general"} (a play style for any deck: aggressive,
+     * cautious, ...; none yet) or {@code "deck"} (one deck's own plan, like Demise's).
+     */
+    public record Info(String id, String name, String description, String kind) {}
 
     private record Entry(Info info, Function<Cards, Layer> create) {}
 
@@ -24,7 +27,7 @@ public final class Plans {
             new Entry(new Info(DemisePlan.ID, "Demise, King of Armageddon",
                     "Ritual Summons Demise with Advanced Ritual Art or End of the World, searches with Manju, Senju and "
                             + "Sonic Bird, and wipes the field when the opponent has backrow or several monsters "
-                            + "(docs/deck-plans/demise.md)"),
+                            + "(docs/deck-plans/demise.md)", "deck"),
                     DemisePlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()

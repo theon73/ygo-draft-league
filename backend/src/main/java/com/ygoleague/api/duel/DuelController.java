@@ -53,7 +53,7 @@ public class DuelController {
     @GetMapping("/practice/opponents")
     public java.util.List<Practice.Deck> practiceOpponents(@org.springframework.web.bind.annotation.RequestParam String deck,
                                                            @AuthenticationPrincipal CurrentUser user) {
-        return practice.opponents(user.userId(), deck);
+        return practice.opponents(user.userId(), deck, user.admin());
     }
 
     /** The bot decks' folders (YGO-150), for "a random bot deck from…"; each with its ban list, the lobby's default. */

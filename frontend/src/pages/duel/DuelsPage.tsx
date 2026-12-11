@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { setDeckLibrary } from "../../api/client";
 import { Link, useSearchParams } from "react-router-dom";
 import { type DuelSummary, duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
@@ -71,8 +72,8 @@ export default function DuelsPage() {
       {session?.user?.admin && (
         <div className="admin-tools small">
           <span className="pill">Admin</span>
-          <Link to="/duels/bot-decks">Bot decks</Link>
-          <span className="muted">folders by format; publish decks from the deck editor</span>
+          <Link to="/decks" onClick={() => setDeckLibrary("bots")}>Bot decks</Link>
+          <span className="muted">the [Bot Decks] library: its top-level folders are the formats</span>
         </div>
       )}
     </div>

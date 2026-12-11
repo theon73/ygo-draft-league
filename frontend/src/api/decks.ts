@@ -37,7 +37,7 @@ export interface DeckSummary {
   deletedAt: string | null;
 }
 
-export interface DeckFolder { id: string; parentId: string | null; name: string }
+export interface DeckFolder { id: string; parentId: string | null; name: string; banListId: number | null } // banListId: a top-level folder's ban list, its decks' format (YGO-153)
 
 export interface DeckLibrary { folders: DeckFolder[]; decks: DeckSummary[]; deleted: DeckSummary[] }
 
@@ -235,6 +235,8 @@ export const deckApi = {
   },
   ydkUrl: (id: string, variant: string | null = null) => `/api/decks/${id}/deck.ydk${variant ? `?variant=${variant}` : ""}`,
   createFolder: (name: string, parentId: string | null) => apiPost<DeckFolder>("/deck-folders", { name, parentId }),
+  /** A top-level folder's ban list (YGO-153): its decks' format, subfolders included; null: none. */
+  setFolderBanList: (id: string, banListId: number | null) => apiPut(`/deck-folders/${id}/ban-list`, { banListId }),
   renameFolder: (id: string, name: string) => apiPut(`/deck-folders/${id}/name`, { name }),
   moveFolder: (id: string, parentId: string | null) => apiPut(`/deck-folders/${id}/parent`, { parentId }),
   removeFolder: (id: string) => apiDelete(`/deck-folders/${id}`),

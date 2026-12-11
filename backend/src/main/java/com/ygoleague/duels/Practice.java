@@ -140,13 +140,17 @@ public class Practice {
     /**
      * The decks the bot can play against your deck {@code deckId}: finished Gauntlet decks whose picks are public (their
      * Gauntlet ended) or that are yours (of the same pool, for a Gauntlet deck of yours; any, for an editor deck), then
-     * your editor decks, then the site's bot decks. Includes the deck itself.
+     * your editor decks, then the site's bot decks (hidden ones only for admins, marked; YGO-153). Includes the deck itself.
      */
     public List<Deck> opponents(long userId, String deckId) {
+        return opponents(userId, deckId, false);
+    }
+
+    public List<Deck> opponents(long userId, String deckId, boolean admin) {
         Loaded mine = load(userId, deckId).orElseThrow(Practice::noDeck);
         List<Deck> out = new ArrayList<>(gauntletOpponents(userId, mine));
         out.addAll(editorDecks(userId));
-        out.addAll(botDecks());
+        out.addAll(botDecks(admin));
         return out;
     }
 
@@ -456,9 +460,10 @@ public class Practice {
                 .toList();
     }
 
-    private List<Deck> botDecks() {
+    private List<Deck> botDecks(boolean admin) {
         return bots.decks().stream()
-                .map(b -> new Deck(b.id(), b.name(), null, false, Source.BOT, null, null, null, List.of(b.folder()), null,
+                .filter(b -> admin || !b.hidden())
+                .map(b -> new Deck(b.id(), b.hidden() ? b.name() + " (hidden)" : b.name(), null, false, Source.BOT, null, null, null, List.of(b.folder()), null,
                         b.main(), b.banListId(), null))
                 .toList();
     }
