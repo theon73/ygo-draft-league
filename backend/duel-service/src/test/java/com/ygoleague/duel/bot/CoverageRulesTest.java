@@ -69,6 +69,29 @@ class CoverageRulesTest {
     }
 
     @Test
+    void skillDrainCountsTheBotsDrawbackMonstersForIt() {
+        DATA.put(CoverageRules.FUSILIER_DRAGON, new CardData(CoverageRules.FUSILIER_DRAGON, "Fusilier Dragon, the Dual-Mode Beast",
+                TYPE_MONSTER | TYPE_EFFECT, 7, 0, 0, 2800, 2000));
+        int goblin = 78658564, chainsaw = 77252217;   // Goblin Attack Force, Chainsaw Insect
+        Card set = card(SKILL_DRAIN, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card theirs = card(VANILLA, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 1800, 1000, TYPE_MONSTER | TYPE_EFFECT);
+        Card mine1 = card(goblin, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 2300, 0, TYPE_MONSTER | TYPE_EFFECT);
+        Card mine2 = card(chainsaw, ME, LOCATION_MZONE, 1, POS_FACEUP_ATTACK, 2400, 0, TYPE_MONSTER | TYPE_EFFECT);
+        // Before YGO-156 two of the bot's effect monsters against one of theirs said no; now their drawbacks count for it.
+        assertThat(verdict(set, board(THEM, MAIN1, List.of(set, mine1, mine2), List.of(theirs), List.of(), List.of()), true).use()).isTrue();
+        // With no monster of theirs, the bot's drawbacks alone are worth it, on its own turn too.
+        assertThat(verdict(set, board(ME, MAIN1, List.of(set, mine1), List.of(), List.of(), List.of()), false).use()).isTrue();
+        // An opponent's drawback monster counts for them: negating their Goblin helps them.
+        Card theirGoblin = card(goblin, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 2300, 0, TYPE_MONSTER | TYPE_EFFECT);
+        assertThat(verdict(set, board(THEM, MAIN1, List.of(set), List.of(theirGoblin), List.of(), List.of()), true).use()).isFalse();
+        // Fusilier Dragon: a drawback only while halved.
+        Card halved = card(CoverageRules.FUSILIER_DRAGON, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 1400, 1000, TYPE_MONSTER | TYPE_EFFECT);
+        Card full = card(CoverageRules.FUSILIER_DRAGON, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 2800, 2000, TYPE_MONSTER | TYPE_EFFECT);
+        assertThat(verdict(set, board(ME, MAIN1, List.of(set, halved), List.of(), List.of(), List.of()), false).use()).isTrue();
+        assertThat(verdict(set, board(ME, MAIN1, List.of(set, full), List.of(), List.of(), List.of()), false).use()).isFalse();
+    }
+
+    @Test
     void royalDecreeWhenTheyHaveMoreSetCardsThanTheBotHasTraps() {
         Card decree = card(ROYAL_DECREE, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
         Card myTrap = card(GRAVITY_BIND, ME, LOCATION_SZONE, 1, POS_FACEDOWN, 0, 0, TYPE_TRAP);

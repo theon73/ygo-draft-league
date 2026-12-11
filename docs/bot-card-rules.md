@@ -831,7 +831,11 @@ tiers 4-6. Theo's decisions on those 43 (2026-12-09), all as recommended:
 2. **Locks, played only when they cost the opponent more than the bot:** Skill Drain, Royal Decree, Gravity Bind,
    Level Limit - Area B, Messenger of Peace, Wall of Revealing Light, Nightmare's Steelcage, Cold Wave. This is the
    same test Messenger of Peace's upkeep uses (rule 13):
-   - Skill Drain: the opponent's face-up effect monsters against the bot's.
+   - Skill Drain: the opponent's face-up effect monsters against the bot's. **Refined (YGO-156, Theo 2026-12-10):**
+     a monster whose effects only cost its controller (a "drawback monster": Goblin Attack Force's switch to Defense,
+     Chainsaw Insect's draw for the opponent, a halved Fusilier Dragon...) counts for its side instead: negating the
+     bot's own drawback monsters is a gain. The list is `CoverageRules.DRAWBACK_MONSTERS`, picked by hand from the pool
+     (mixed cards like Spear Dragon stay ordinary).
    - Gravity Bind and Level Limit: the attacks they stop on each side.
    - Royal Decree: the opponent's Set cards against Traps the bot relies on.
 3. **Responses at the right moment:**
