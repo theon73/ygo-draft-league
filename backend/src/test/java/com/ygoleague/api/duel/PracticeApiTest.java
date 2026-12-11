@@ -222,6 +222,25 @@ class PracticeApiTest {
     }
 
     @Test
+    void theDecksYouDuelledWithLastComeFirst() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        String gauntlet = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        String dragons = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon");
+        send(get("/api/duels/practice/recent"), yugi, null).andExpect(jsonPath("$.length()").value(0));
+
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + dragons + "\"}").andExpect(status().isCreated());
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + gauntlet + "\"}").andExpect(status().isCreated());
+        jdbc.update("update player_duel set created_at = now() - interval '1 hour' where deck = ?", dragons);
+        send(get("/api/duels/practice/recent"), yugi, null).andExpect(jsonPath("$").value(org.hamcrest.Matchers.contains(gauntlet, dragons)));
+
+        // A hand test isn't a duel; a duel from before decks were recorded has none. Neither counts.
+        send(post("/api/duels/hand-test"), yugi, "{\"deck\": \"" + dragons + "\"}").andExpect(status().isCreated());
+        jdbc.update("insert into player_duel (duel_id, player, user_id, purpose) values (?, 0, ?, 'PRACTICE')", UUID.randomUUID(), yugi.getId());
+        send(get("/api/duels/practice/recent"), yugi, null).andExpect(jsonPath("$").value(org.hamcrest.Matchers.contains(gauntlet, dragons)));
+        send(get("/api/duels/practice/recent"), kaiba, null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void someoneElsesDeckIsNotYoursToPlay() throws Exception {
         String theirs = deck(kaiba, "Kaiba Corp", "2008-03-01", "ENDED", true, dragon, null);
         send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + theirs + "\"}").andExpect(status().isNotFound());
@@ -539,6 +558,36 @@ class PracticeApiTest {
     }
 
     /** YGO-151: only site admins may duel with the bot's cards shown; the spec carries it to the duel service. */
+    @Test
+    void aRandomBotDeckForTheBanListComesFromEveryFolderOfThatList() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        long goatList = banList("TCG 2005-04-01", java.util.Map.of()), edisonList = banList("TCG 2010-03-01", java.util.Map.of());
+        folder("GOAT", goatList);
+        folder("GOAT Control", goatList);
+        folder("Edison", edisonList);
+        botDeck("GOAT", "Chaos", "3 Dark Magician");
+        botDeck("GOAT Control", "Elves", "2 Gemini Elf");
+        botDeck("Edison", "Dragons", "3 Blue-Eyes White Dragon");
+        String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFormat=true&banList=" + goatList), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(2));
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFormat=true&banList=" + edisonList), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(1));
+        // No folder of that list (here: none at all): nothing to draw, so the bot mirrors you.
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFormat=true"), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(0));
+
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        for (int i = 1; i <= 6; i++) {
+            send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"random\": \"BOT\", \"botFormat\": true, \"banList\": " + goatList + "}")
+                    .andExpect(status().isCreated());
+            verify(service, org.mockito.Mockito.times(i)).start(spec.capture());
+            assertThat(spec.getValue().players().get(1).deck().main().getFirst()).as("a GOAT deck, never Edison's").isIn(46986414, 69140098);
+            jdbc.update("update player_duel set status = 'FINISHED'");   // room under the cap on unfinished duels
+        }
+    }
+
     @Test
     void onlyAdminsSeeTheBotsCards() throws Exception {
         when(service.start(any())).thenAnswer(i -> UUID.randomUUID());

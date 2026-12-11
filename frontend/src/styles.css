@@ -2140,9 +2140,18 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .lobby-side .select { width: 100%; }
 .lobby-deck-line { margin: 0.35rem 0 0; }
 .lobby-source { margin: 0 0 0.75rem; }
+/* YGO-159: the lobby's Decks / Gauntlet tabs, the page tabs' underline look on buttons. */
+.lobby-more { margin: 0.6rem 0 0.75rem; }
+.lobby-more summary { font-size: 0.9rem; }
+.lobby-more[open] summary { margin-bottom: 0.6rem; }
+nav.tabs.lobby-tabs { margin: 0.25rem 0 0.75rem; }
+nav.tabs.lobby-tabs > button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px;
+  padding: 0.6rem 0.85rem; color: var(--text-2); font-size: 0.9rem; font-weight: 500; }
+nav.tabs.lobby-tabs > button:hover:not(:disabled) { background: none; color: var(--text); }
+nav.tabs.lobby-tabs > button.active { color: var(--text); border-bottom-color: var(--accent); }
 .lobby-reveal { margin: 0.25rem 0 0.75rem; }
 .lobby-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); margin: 0 0 0.6rem; }
-.deck-picker-random { border-bottom: 1px solid var(--border); }
+.deck-picker-random.top:has(+ :not(.deck-picker-random.top)) { border-bottom: 1px solid var(--border); }   /* under the last top row */
 .lobby-deck-line .badge { margin-left: 0; }
 .lobby-violations p { margin: 0.5rem 0 0.2rem; color: var(--bad); }
 .lobby-violations ul { margin: 0; padding-left: 1.1rem; }

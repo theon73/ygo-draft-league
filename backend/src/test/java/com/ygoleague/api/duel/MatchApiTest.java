@@ -128,6 +128,9 @@ class MatchApiTest {
         verify(service).start(spec.capture());
         assertThat(spec.getValue().firstPlayer()).isZero();
         assertThat(spec.getValue().rules().turnSeconds()).isEqualTo(120);
+        // YGO-159: each player's deck goes with their game, and is the deck their duel lobby preselects next.
+        send(get("/api/duels/practice/recent"), yugi, null).andExpect(jsonPath("$[0]").value(yugiDeck));
+        send(get("/api/duels/practice/recent"), kaiba, null).andExpect(jsonPath("$[0]").value(kaibaDeck));
         assertThat(spec.getValue().players()).allMatch(p -> p.controller() == DuelSpec.Controller.HUMAN);
         assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(46986414, 46986414, 46986414);
         assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(89631139, 89631139, 89631139);

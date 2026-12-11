@@ -8,7 +8,7 @@ import InfoTip from "../../components/InfoTip";
 import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
-import { DeckLine, EngineNotes, NumberField, Violations, inRange, whole } from "./DuelLobby";
+import { DeckLine, EngineNotes, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
 import { matchStatusLine } from "./MatchPage";
 
 const DEFAULT_LP = 8000;
@@ -105,9 +105,10 @@ function NewMatch() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    duelApi.practiceDecks().then((list) => {
+    // YGO-159: the deck you last duelled with (against the bot or a person) is the default.
+    Promise.all([duelApi.practiceDecks(), duelApi.recentDecks().catch(() => [] as string[])]).then(([list, recent]) => {
       setDecks(list);
-      const chosen = list.find((d) => d.cards > 0) ?? list[0];
+      const chosen = lastUsed(list, recent);
       if (chosen) {
         setDeck(chosen.id);
         setBanList(chosen.banListId);

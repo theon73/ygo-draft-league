@@ -438,7 +438,7 @@ public class Matches {
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, hostDeck, null, null, null, null, null),
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, guestDeck, null, null, null, null, null)),
                 m.decision.first());
-        m.duelId = duels.startMatchGame(spec, m.id, m.hostId, hostName, m.guestId, guestName);
+        m.duelId = duels.startMatchGame(spec, m.id, m.hostId, hostName, m.hostDeck, m.guestId, guestName, m.guestDeck);
         m.status = "PLAYING";
         save(m);
     }

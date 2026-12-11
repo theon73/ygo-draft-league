@@ -53,7 +53,7 @@ public class Duels {
     public UUID startTest(long userId, DuelSpec spec) {
         if (spec.players().getFirst().controller() != DuelSpec.Controller.HUMAN)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Player 0 is you, so must be HUMAN");
-        return start(userId, spec, TEST, null);
+        return start(userId, spec, TEST, null, null);
     }
 
     /**
@@ -63,12 +63,13 @@ public class Duels {
     public static final int MAX_UNFINISHED = 3;
 
     /**
-     * Starts {@code spec} on the duel service with the user at player 0, and remembers it as theirs.
+     * Starts {@code spec} on the duel service with the user at player 0, and remembers it as theirs, played with their
+     * deck {@code deck} (a lobby deck id; null for none of theirs).
      *
      * @throws ResponseStatusException 409 when the user already has {@link #MAX_UNFINISHED} unfinished duels (not for
      *                                 test duels)
      */
-    UUID start(long userId, DuelSpec spec, String purpose, String opponent) {
+    UUID start(long userId, DuelSpec spec, String purpose, String opponent, String deck) {
         if (!TEST.equals(purpose)) {
             long unfinished = list(userId).stream()
                     .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
@@ -77,21 +78,23 @@ public class Duels {
                         + " unfinished duels. Finish or delete one in Duels to start another.");
         }
         UUID id = service.start(spec);
-        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent) values (?, 0, ?, ?, ?)")
-                .params(id, userId, purpose, opponent).update();
+        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck) values (?, 0, ?, ?, ?, ?)")
+                .params(id, userId, purpose, opponent, deck).update();
         return id;
     }
 
     /**
      * A game of a match against a person (YGO-148): the spec's player 0 is {@code hostId}, player 1 {@code guestId}; each
-     * gets a row naming the other as their opponent. Not capped like practice duels: a match's games must start.
+     * gets a row naming the other as their opponent, and their own deck. Not capped like practice duels: a match's games
+     * must start.
      */
-    UUID startMatchGame(DuelSpec spec, long matchId, long hostId, String hostName, long guestId, String guestName) {
+    UUID startMatchGame(DuelSpec spec, long matchId, long hostId, String hostName, String hostDeck,
+                        long guestId, String guestName, String guestDeck) {
         UUID id = service.start(spec);
         db.sql("""
-                        insert into player_duel (duel_id, player, user_id, purpose, opponent, match_id)
-                        values (?, 0, ?, ?, ?, ?), (?, 1, ?, ?, ?, ?)""")
-                .params(id, hostId, PERSON, guestName, matchId, id, guestId, PERSON, hostName, matchId).update();
+                        insert into player_duel (duel_id, player, user_id, purpose, opponent, match_id, deck)
+                        values (?, 0, ?, ?, ?, ?, ?), (?, 1, ?, ?, ?, ?, ?)""")
+                .params(id, hostId, PERSON, guestName, matchId, hostDeck, id, guestId, PERSON, hostName, matchId, guestDeck).update();
         return id;
     }
 
@@ -124,6 +127,17 @@ public class Duels {
                 return v;
             }
         }).toList();
+    }
+
+    /**
+     * The decks the user last duelled with (YGO-159), most recent first, each once: practice duels against the bot and
+     * games against a person (not hand tests). Lobby deck ids; a deck since deleted may still be among them.
+     */
+    public java.util.List<String> recentDecks(long userId) {
+        return db.sql("""
+                        select deck from player_duel where user_id = ? and deck is not null and purpose in (?, ?)
+                        group by deck order by max(created_at) desc limit 50""")
+                .params(userId, PRACTICE, PERSON).query(String.class).list();
     }
 
     /**

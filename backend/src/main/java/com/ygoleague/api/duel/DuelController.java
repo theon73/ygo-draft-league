@@ -49,6 +49,12 @@ public class DuelController {
         return practice.decks(user.userId());
     }
 
+    /** The decks you last duelled with, most recent first (YGO-159): the lobby preselects the latest it lists. */
+    @GetMapping("/practice/recent")
+    public java.util.List<String> recentDecks(@AuthenticationPrincipal CurrentUser user) {
+        return duels.recentDecks(user.userId());
+    }
+
     /** The decks the bot can play against your deck {@code deck} (YGO-127, YGO-132): Gauntlet decks, your editor decks, bot decks. */
     @GetMapping("/practice/opponents")
     public java.util.List<Practice.Deck> practiceOpponents(@org.springframework.web.bind.annotation.RequestParam String deck,
@@ -64,7 +70,8 @@ public class DuelController {
 
     /**
      * The lobby's ban list check (YGO-127): both decks' cards over the list's limits; no {@code opponent}: a random deck
-     * of {@code random}, bot decks from {@code botFolder} (absent: all of them).
+     * of {@code random}, bot decks from {@code botFolder} (absent: all of them), or with {@code botFormat} from the
+     * folders whose ban list is {@code banList} (YGO-159).
      */
     @GetMapping("/practice/check")
     public Practice.Check checkPractice(@org.springframework.web.bind.annotation.RequestParam String deck,
@@ -72,8 +79,9 @@ public class DuelController {
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Practice.Source random,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) String botFolder,
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Long banList,
+                                        @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean botFormat,
                                         @AuthenticationPrincipal CurrentUser user) {
-        return practice.check(user.userId(), deck, opponent, random, botFolder, banList);
+        return practice.check(user.userId(), deck, opponent, random, botFolder, banList, botFormat);
     }
 
     /**
