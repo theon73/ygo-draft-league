@@ -28,7 +28,22 @@ public final class Plans {
                     "Ritual Summons Demise with Advanced Ritual Art or End of the World, searches with Manju, Senju and "
                             + "Sonic Bird, and wipes the field when the opponent has backrow or several monsters "
                             + "(docs/deck-plans/demise.md)", "deck"),
-                    DemisePlan::new));
+                    DemisePlan::new),
+            new Entry(new Info(MaskedBeastPlan.ID, "Masked Beast",
+                    "Summons Masked Beast Des Gardius before The Masked Beast, Tributes spent monsters for it, uses Brain "
+                            + "Control for a Tribute or a big swing, and trades Newdoria, Mystic Tomato and Gardius into "
+                            + "bigger monsters (docs/deck-plans/masked-beast.md)", "deck"),
+                    MaskedBeastPlan::new),
+            new Entry(new Info(SkillDrainPlan.ID, "Skill Drain",
+                    "Beaters whose drawbacks Skill Drain negates: keeps Heavy Storm and Giant Trunade off its own Skill "
+                            + "Drain, summons Fusilier Dragon without Tributes under it, attacks with every beater that "
+                            + "wins something, plays Zero Gravity and Double Summon (docs/deck-plans/skill-drain.md)", "deck"),
+                    SkillDrainPlan::new),
+            new Entry(new Info(FiendsPlan.ID, "Fiends",
+                    "DARK Fiend beatdown: Snipe Hunter on what the bot can't beat, Great Maju Garzett off the biggest "
+                            + "1400+ monster, the Level 6s off Doomsday Tokens, Vanity's Fiend held while its own Special "
+                            + "Summons matter (docs/deck-plans/fiends.md)", "deck"),
+                    FiendsPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));

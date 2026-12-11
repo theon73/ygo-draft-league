@@ -11,43 +11,15 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-154
-    title: Replay deck tools
+  - id: YGO-158
+    title: Masked Beast, Skill Drain and Fiends game plans in code
     status: doing
     notes: >
-      Field laid out like the modern mat: Field Zone left of the Monster Zones, Extra Deck and Deck (stacks of card
-      backs, with counts) on the Spell & Trap row, Banished a column beyond the Graveyard (9 columns, zones sized to
-      the board), the Extra Monster Zone row always shown, and the phases a column in the left edge's empty space. In a replay, the Deck pile opens that player's deck in order at that step (top first: the next
-      draw), both players'. The dialog's "Save to my decks" imports the deck as brought (Main and Extra) as a new deck. The
-      replay re-runs the engine, so the order is exact at every step.
-
-  - id: masked-beast-plan
-    title: Masked Beast deck plan (second bot game plan)
-    status: next
-    notes: >
-      Rules agreed 2026-12-10 in docs/deck-plans/masked-beast.md; list exported to src/spike/decks/masked-beast.ydk.
-      Run the baseline, then build MaskedBeastPlan like DemisePlan. Mask of the Accursed / Ekibyo Drakmord already go
-      on the opponent's biggest monster the bot can't beat (rule 6); to do: play them in Main Phase 2 only, after
-      removal, Brain Control and battles (Theo).
-    links: [docs/deck-plans/masked-beast.md]
-
-  - id: YGO-156
-    title: Skill Drain counts drawback monsters; Skill Drain deck plan
-    status: doing
-    notes: >
-      Built: Skill Drain's card rule counts the bot's drawback monsters (Goblins, Chainsaw Insect, halved Fusilier...)
-      for it, every deck (vs Demise 27.5% -> 38.3%). Theo's plan rules in docs/deck-plans/skill-drain.md, list in
-      src/spike/decks/skill-drain.ydk; the plan's code (SkillDrainPlan) is still to build.
-    links: [docs/deck-plans/skill-drain.md]
-
-  - id: YGO-157
-    title: Garzett and Fires of Doomsday card rules; Fiends deck plan
-    status: doing
-    notes: >
-      Built: Great Maju Garzett weighed per 1400+ Tribute (double its original ATK; Snipe Hunter only as a last resort)
-      and Fires of Doomsday only on the opponent's turn (block an attack, or Tokens at their End Phase). Theo's Fiends
-      plan in docs/deck-plans/fiends.md relies on them; list in src/spike/decks/fiends.ydk.
-    links: [docs/deck-plans/fiends.md]
+      MaskedBeastPlan, SkillDrainPlan and FiendsPlan (plans/, on a shared PlanBase) from Theo's rules and Claude's calls
+      in docs/deck-plans/; engine and unit tests per rule. Mask of the Accursed and the other can't-attack equips wait
+      for Main Phase 2 (rule 6, every deck). Win rates before/after in each plan doc: Masked Beast +9 vs the Gauntlets,
+      Skill Drain +2 (+6 vs Demise), Fiends flat.
+    links: [docs/deck-plans/masked-beast.md, docs/deck-plans/skill-drain.md, docs/deck-plans/fiends.md]
 
   - id: stats-from-effects
     title: Reexamine effect monsters with 0 or ? ATK/DEF

@@ -27,10 +27,10 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/skill-
 
 | Opponent deck | Duels | Win rate | Notes |
 |---|---|---|---|
-| gauntlet-player-10 | 600 | | |
-| gauntlet-player-19 | 600 | | |
-| gauntlet-player-20 | 600 | | |
-| demise-koa (with its plan) | 600 | | |
+| gauntlet-player-10 | 600 | 90.2% | generic bot, before YGO-158 |
+| gauntlet-player-19 | 600 | 88.8% | generic bot, before YGO-158 |
+| gauntlet-player-20 | 600 | 96.0% | generic bot, before YGO-158 |
+| demise-koa (with its plan) | 600 | 38.3% | generic bot, before YGO-158 |
 
 ## Rules
 
@@ -95,6 +95,33 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/skill-
 From `pools/rule-coverage.md` and `card-tags.jsonl`: Double Summon has no tags; Fusilier Dragon has no tags (the
 no-Tribute summon is the engine's, so the bot doesn't know it's 1400 or 2800); Zombyra's "can't attack directly" isn't
 tagged (the engine still only offers legal attacks); Zero Gravity is "affects both sides".
+
+## Built (YGO-158)
+
+The plan is code: `backend/duel-service/src/main/java/com/ygoleague/duel/bot/plans/` (plan id `skill-drain`, picked per bot
+deck on the Bot Decks page). Win rates, 600 duels per opponent, same seeds; "after" is the bot with the plan:
+
+| Opponent | Before | After |
+|---|---|---|
+| gauntlet-player-10 | 90.2% | 92.5% |
+| gauntlet-player-19 | 88.8% | 90.8% |
+| gauntlet-player-20 | 96.0% | 96.8% |
+| demise-koa (with its plan) | 38.3% | 44.8% |
+
+How the calls were built:
+
+- **Call 1 (when to activate Skill Drain)** needed no plan code: the card rules' lock rule (YGO-156) already activates
+  it whenever the negation nets the bot something, at the start of Main Phase 1 or in answer on the opponent's turn,
+  and holds a second copy.
+- **Call 5 (Zero Gravity)** sums what a side's attacks win: direct damage, plus 1000 per monster destroyed and the
+  damage through Attack Position monsters, the strongest attacker first into the best target it beats. "Stuck" beaters
+  are the bot's monsters that attacked on its last turn and are now face-up in Defense Position (the bot's other
+  monsters can be turned back by hand, so they count as attackers either way). As a stopper it must save at least 500.
+- **Call 6:** the card rules may not turn a face-up Attack Position monster with under 1000 DEF to Defense Position,
+  and a beater with under 1000 DEF summoned face-up comes out in Attack Position. (The card rules may still Set one
+  against a bigger monster.)
+- **Gold Sarcophagus** with a Skill Drain already in hand or on the field also skips another Skill Drain.
+- **Double Summon:** only after the turn's Normal Summon, in Main Phase 1.
 
 ## Misplays seen
 

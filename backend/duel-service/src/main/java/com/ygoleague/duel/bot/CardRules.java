@@ -391,11 +391,16 @@ final class CardRules {
                 if (gain > best.gain()) best = new Verdict(gain, m.ref(), why);
             }
         }
+        // A can't-attack lock waits for Main Phase 2 while the bot has a monster to battle with (Theo, 2026-12-10, from
+        // the Masked Beast plan): removal, steals and battles come first, and it lands on what's still standing. With
+        // nothing to battle with, the bot ends its turn from Main Phase 1, so it's placed there.
+        boolean lockLater = main1 && board.me().fieldMonsters().anyMatch(m -> m.faceUp() && m.inAttack());
         if (!"own".equals(who)) {
             final int change = atk;
             for (Card t : board.opponent().fieldMonsters().filter(Card::faceUp).toList()) {
                 int gain = Integer.MIN_VALUE / 2;
                 String why = "";
+                if (cannotAttack && lockLater && atk == 0) continue;
                 if (cannotAttack && t.attack() > 0 && beatableInBattle(board).stream().noneMatch(b -> same(b, t))) {
                     gain = Math.min(t.attack(), board.myLp()) - Values.CARD;
                     why = "stops its attacks";

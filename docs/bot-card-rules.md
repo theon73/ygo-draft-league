@@ -280,6 +280,10 @@ more LP (halves ATK), and trade-off equips whose net is negative on the target (
 - **Timing:** Main Phase 1 to win a battle this turn; Main Phase 2 to stop the opponent's next attack.
   **Refined (2026-12-10, Theo, Masked Beast plan):** can't-attack equips (Mask of the Accursed, Ekibyo Drakmord...)
   only in Main Phase 2, after the turn's removal, Brain Control and battles, so they land on what's still standing.
+  Built (YGO-158) while the bot has a face-up Attack Position monster: with nothing to battle with, the bot ends its
+  turn from Main Phase 1, so the equip goes on there. Generic bot on the Masked Beast list, 600 duels each, before and
+  after: 56.7/55.0/54.2% vs Gauntlet players 10/19/20, 57.2/55.3/54.3% after; vs Demise 19.2% both (no measurable
+  change: the deck runs one Mask of the Accursed).
 
 Tests: Paralyzing Potion on the opponent's 2400 attacker when the bot can't beat it; Flint on the monster that then
 loses to the bot's attacker; Shooting Star Bow - Ceal valued on both sides.
