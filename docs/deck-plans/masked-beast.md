@@ -72,7 +72,12 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/masked
 **Removal and control**
 
 - Mask of the Accursed: only on the opponent's monsters, never one the bot means to destroy this turn. Biggest first.
-  This is a card rule for every deck (docs/bot-card-rules.md), not just this plan.
+  The card rules already do this (bot-card-rules.md rule 6, `CardRules.equip`, same as Ekibyo Drakmord): a
+  can't-attack equip only goes on a face-up opponent's monster the bot can't beat in battle, valued by its ATK, and
+  never on the bot's own. Not yet counted: removal the bot plays this turn, and the 500 a turn.
+- Mask of the Accursed goes on after removal and Brain Control (Theo, 2026-12-10). Built as: can't-attack equips wait
+  for Main Phase 2 (every deck; rule 6 already says so, the code doesn't check), so removal, steals and battles come
+  first and it lands on what's still standing.
 - Monster Reborn: the best monster in either Graveyard. A Gardius counts only if it was properly summoned, and it
   steals again only if The Mask of Remnants is back in the Deck.
 
@@ -102,13 +107,14 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/masked
    less.
 5. **Gardius attacking into a bigger monster**: only when the monster it would take has 1900+ ATK.
 6. **"A monster the bot means to destroy this turn"** (Mask of the Accursed): one a bot attacker beats in battle this
-   turn, or one targeted by removal the bot will play this turn.
+   turn (the card rule already skips those), or one targeted by removal the bot will play this turn (not yet).
 
 ## The bot doesn't know these cards yet
 
 From `pools/rule-coverage.md` and `card-tags.jsonl`: Curse of the Masked Beast has no tags at all; The Mask of
-Remnants's tags are doubtful (so it won't shuffle itself back); Mask of the Accursed is tagged `equip: any`. The plan
-(and the Mask of the Accursed card rule) has to cover them, as Demise's plan did for Garzett.
+Remnants's tags are doubtful (so it won't shuffle itself back). The plan has to cover them, as Demise's plan did for
+Garzett. (Mask of the Accursed is fine: its `equip: any` tag only means the card rule weighs both sides, and a
+can't-attack equip is never worth anything on the bot's own monster.)
 
 ## Misplays seen
 
