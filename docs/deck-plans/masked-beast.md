@@ -28,10 +28,10 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/masked
 
 | Opponent deck | Duels | Win rate | Notes |
 |---|---|---|---|
-| gauntlet-player-10 | 600 | | |
-| gauntlet-player-19 | 600 | | |
-| gauntlet-player-20 | 600 | | |
-| demise-koa (with its plan) | 600 | | |
+| gauntlet-player-10 | 600 | 56.7% | generic bot, before YGO-158 |
+| gauntlet-player-19 | 600 | 55.0% | generic bot, before YGO-158 |
+| gauntlet-player-20 | 600 | 54.2% | generic bot, before YGO-158 |
+| demise-koa (with its plan) | 600 | 19.2% | generic bot, before YGO-158 |
 
 ## Rules
 
@@ -115,6 +115,38 @@ From `pools/rule-coverage.md` and `card-tags.jsonl`: Curse of the Masked Beast h
 Remnants's tags are doubtful (so it won't shuffle itself back). The plan has to cover them, as Demise's plan did for
 Garzett. (Mask of the Accursed is fine: its `equip: any` tag only means the card rule weighs both sides, and a
 can't-attack equip is never worth anything on the bot's own monster.)
+
+## Built (YGO-158)
+
+The plan is code: `backend/duel-service/src/main/java/com/ygoleague/duel/bot/plans/` (plan id `masked-beast`, picked per bot
+deck on the Bot Decks page). Win rates, 600 duels per opponent, same seeds; "after" is the bot with the plan:
+
+| Opponent | Before | After |
+|---|---|---|
+| gauntlet-player-10 | 56.7% | 65.0% |
+| gauntlet-player-19 | 55.0% | 64.3% |
+| gauntlet-player-20 | 54.2% | 63.8% |
+| demise-koa (with its plan) | 19.2% | 23.8% |
+
+The plan covers Curse of the Masked Beast and The Mask of Remnants itself (it activates Remnants from the hand and picks
+Curse's Tributes), so neither waits for card tags. Mask of the Accursed's Main Phase 2 rule is a card rule for every
+deck (bot-card-rules.md rule 6); on its own it changed nothing measurable here.
+
+More calls made while building (Claude's):
+
+7. **The Normal Summon that makes Gardius:** with a mask alone on the field, the second monster in Theo's Tribute order
+   (Sangan, Manju, the other mask, the cheapest other monster, Newdoria and Mystic Tomato last); with monsters but no
+   mask, Melchid or Tiki.
+8. **Brain Control for Gardius** only when no Normal Summon is left to bring the second monster; their strongest
+   face-up monster. For Curse, when the levels are short and Advanced Ritual Art can't be played.
+9. **The trades** (Newdoria, Mystic Tomato, Gardius into bigger monsters) come after the card rules' attacks, never for
+   lethal damage to the bot, and the monster stays in Attack Position in Main Phase 1 so it can attack. Newdoria attacks
+   their strongest, Mystic Tomato the one that costs the least LP. A trade is only into an Attack Position monster.
+10. **Mystic Tomato** takes Tiki or Melchid only while Gardius is in hand and no mask is on the field; otherwise Newdoria.
+11. **Gold Sarcophagus on a bad hand:** with Gardius, a mask; with The Masked Beast, a Ritual Spell or Manju; with a
+    Ritual Spell, The Masked Beast; else Manju.
+12. **Allure of Darkness's order** beyond Theo's: Sangan after Newdoria, before the masks; a key card only when nothing
+    else is DARK.
 
 ## Misplays seen
 

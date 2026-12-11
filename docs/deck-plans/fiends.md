@@ -27,10 +27,10 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/fiends
 
 | Opponent deck | Duels | Win rate | Notes |
 |---|---|---|---|
-| gauntlet-player-10 | 600 | | |
-| gauntlet-player-19 | 600 | | |
-| gauntlet-player-20 | 600 | | |
-| demise-koa (with its plan) | 600 | | |
+| gauntlet-player-10 | 600 | 89.2% | generic bot, before YGO-158 |
+| gauntlet-player-19 | 600 | 84.0% | generic bot, before YGO-158 |
+| gauntlet-player-20 | 600 | 93.2% | generic bot, before YGO-158 |
+| demise-koa (with its plan) | 600 | 28.8% | generic bot, before YGO-158 |
 
 ## Rules
 
@@ -104,6 +104,36 @@ and after (400 duels per Gauntlet deck, 600 vs Demise with its plan, same seeds)
 
 Vanity's Fiend has no tags (summoned by its ATK; its lock isn't weighed, call 4). Snipe Hunter is in the targeted
 removal rule (rule 3) already. Garzett and Fires of Doomsday: the general rules above.
+
+## Built (YGO-158)
+
+The plan is code: `backend/duel-service/src/main/java/com/ygoleague/duel/bot/plans/` (plan id `fiends`, picked per bot
+deck on the Bot Decks page). Win rates, 600 duels per opponent, same seeds; "after" is the bot with the plan:
+
+| Opponent | Before | After |
+|---|---|---|
+| gauntlet-player-10 | 89.2% | 88.7% |
+| gauntlet-player-19 | 84.0% | 83.3% |
+| gauntlet-player-20 | 93.2% | 91.5% |
+| demise-koa (with its plan) | 28.8% | 29.7% |
+
+Flat: every change is inside the 95% interval (about ±3 points at 600 duels). The general Garzett and Fires rules
+(YGO-157) already carried most of this deck's plan; the rest (Snipe Hunter's targets and discards, the Level 6s'
+Tributes, Vanity's Fiend held back) doesn't move the win rate against these opponents.
+
+How the calls were built:
+
+- **Call 1:** only the Hate Buster part is plan code; the rest of Fires of Doomsday is the card rule.
+- **Call 2:** the plan summons Garzett itself, before the card rules' summon, whenever a 1400+ Tribute other than
+  Snipe Hunter is on the field (and then picks it); the card rules never summon him.
+- **Call 4:** "the biggest summon available" is the card rules' choice; the plan only forbids Vanity's Fiend when it
+  mustn't come out, and summons it itself when the opponent has Special Summoned this duel.
+- **Call 5:** targets in this order: a monster the bot can't beat (the strongest; a tie isn't a win), a face-up
+  Continuous or Field card, a Set card (Main Phase 1 only). At most 4 Snipes a turn.
+- **Call 6:** "Snipe-worthy removal" is Torrential Tribute and Crush Card Virus. Repeats use only the listed spares
+  (an unusable Fiend, a dead card, a duplicate); the turn's first Snipe may also discard the cheapest other card.
+- **Call 9:** Infernal Prodigy comes out only with a Level 6 in hand and the Normal Summon unused; the plan then
+  summons the Level 6 right away.
 
 ## Misplays seen
 

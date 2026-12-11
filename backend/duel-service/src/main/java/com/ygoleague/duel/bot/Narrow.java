@@ -6,6 +6,7 @@ import com.ygoleague.duel.engine.Message.Activatable;
 import com.ygoleague.duel.engine.Message.Attacker;
 import com.ygoleague.duel.engine.Message.CardRef;
 import com.ygoleague.duel.engine.Message.SelectBattleCmd;
+import com.ygoleague.duel.engine.Message.SelectCard;
 import com.ygoleague.duel.engine.Message.SelectChain;
 import com.ygoleague.duel.engine.Message.SelectIdleCmd;
 
@@ -50,6 +51,23 @@ public final class Narrow {
         if (kept.isEmpty()) return Answers.none();
         int i = int32(below.answer(narrow, board));
         return i < 0 ? Answers.none() : Answers.index(m.chains().indexOf(kept.get(i)));
+    }
+
+    /**
+     * The card pick without the options {@code banned} rejects (YGO-158: the Skill Drain plan's Gold Sarcophagus never
+     * takes Heavy Storm while its Skill Drain is out). If that leaves too few to pick, the full prompt is passed on.
+     */
+    public static byte[] card(SelectCard m, Board board, Bot below, Predicate<CardRef> banned) {
+        List<CardRef> kept = m.cards().stream().filter(r -> !banned.test(r)).toList();
+        if (kept.size() < Math.max(m.min(), 1)) return below.answer(m, board);
+        byte[] answer = below.answer(new SelectCard(m.player(), m.cancelable(), m.min(), m.max(), kept), board);
+        if (answer.length < 8) return answer;   // cancelled
+        ByteBuffer in = ByteBuffer.wrap(answer).order(ByteOrder.LITTLE_ENDIAN);
+        in.getInt();
+        int n = in.getInt();
+        List<Integer> chosen = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) chosen.add(m.cards().indexOf(kept.get(in.getInt())));
+        return Answers.cards(chosen);
     }
 
     private static <T> List<T> keep(List<T> refs, Predicate<CardRef> banned) {

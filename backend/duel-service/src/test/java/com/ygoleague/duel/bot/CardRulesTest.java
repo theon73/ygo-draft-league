@@ -216,6 +216,19 @@ class CardRulesTest {
                 .isEqualTo(Answers.cards(List.of(1)));
     }
 
+    @Test
+    void aCantAttackEquipWaitsForMainPhaseTwoWhileTheBotHasAnAttacker() {
+        // Theo (2026-12-10, Masked Beast plan): removal, steals and battles first; the lock goes on what's left.
+        Card theirs = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        Card potion = inHand(PARALYZING, 0, TYPE_SPELL);
+        Board main1 = new Board(ME, ME, MAIN1, 3, new int[]{8000, 8000}, side(List.of(monster(ME, 0, 1500, 1000, POS_FACEUP_ATTACK)),
+                List.of(potion), 30), side(List.of(theirs), List.of(), 30), List.of(), List.of());
+        assertThat(bot.answer(idle(List.of(potion)), main1)).isNotEqualTo(Answers.command(ACTIVATE, 0));
+        Board nothingToBattle = new Board(ME, ME, MAIN1, 3, new int[]{8000, 8000}, side(List.of(monster(ME, 0, 1500, 1000, POS_FACEUP_DEFENSE)),
+                List.of(potion), 30), side(List.of(theirs), List.of(), 30), List.of(), List.of());
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(potion)), nothingToBattle)).isEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
     // ---- rule 7: battle tricks
 
     @Test
