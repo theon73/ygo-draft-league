@@ -31,6 +31,15 @@ items:
       removal, Brain Control and battles (Theo).
     links: [docs/deck-plans/masked-beast.md]
 
+  - id: YGO-156
+    title: Skill Drain counts drawback monsters; Skill Drain deck plan
+    status: doing
+    notes: >
+      Built: Skill Drain's card rule counts the bot's drawback monsters (Goblins, Chainsaw Insect, halved Fusilier...)
+      for it, every deck (vs Demise 27.5% -> 38.3%). Theo's plan rules in docs/deck-plans/skill-drain.md, list in
+      src/spike/decks/skill-drain.ydk; the plan's code (SkillDrainPlan) is still to build.
+    links: [docs/deck-plans/skill-drain.md]
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea

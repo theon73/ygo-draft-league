@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.ygoleague.duel.engine.Board.*;
 import static java.util.Map.entry;
@@ -92,6 +93,61 @@ final class CoverageRules {
             entry(11961740, Cover.DECK_HAND),  // Different Dimension Capsule
             entry(14536035, Cover.DECK_HAND),  // Dark Grepher
             entry(74519184, Cover.HAND_DESTRUCTION));   // Hand Destruction
+
+    /**
+     * Monsters whose effects only cost their controller (Theo, 2026-12-10, from the Skill Drain deck plan): negating
+     * them helps whoever controls them, so Skill Drain counts them for that side instead of against it. Picked by hand
+     * from the March 2008 pool: a tag shape alone also catches costs that pay for a strong effect (Chaos Sorcerer's
+     * "can't attack"), and mixed cards (Spear Dragon's piercing, Goblin Black Ops' direct attack, the Archfiends' dice)
+     * stay ordinary effect monsters.
+     */
+    static final int FUSILIER_DRAGON = 51632798;
+
+    static final Set<Integer> DRAWBACK_MONSTERS = Set.of(
+            78658564,   // Goblin Attack Force: to Defense Position after attacking
+            85306040,   // Goblin Elite Attack Force: the same
+            73698349,   // Giant Orc: the same
+            84173492,   // Indomitable Fighter Lei Lei: the same
+            77252217,   // Chainsaw Insect: the opponent draws after each battle
+            54749427,   // Destiny HERO - Defender: the opponent draws every turn
+            71107816,   // The Bistro Butcher: the opponent draws 2 on its battle damage
+            77379481,   // Sasuke Samurai #3: the opponent draws up to 7 on its battle damage
+            88472456,   // Zombyra the Dark: no direct attacks, -200 ATK per kill
+            28601770,   // Mist Archfiend: destroyed at the End Phase (1000 damage) when summoned without Tributes
+            21340051,   // Boar Soldier: destroyed when Normal Summoned, -1000 ATK
+            12953226,   // Nuvia the Wicked: destroyed when Normal Summoned, -200 ATK per opponent's monster
+            21417692,   // Dark Elf: 1000 LP to attack
+            42035044,   // Panther Warrior: a Tribute to attack
+            47754278,   // Infernal Dragon: destroyed at the End Phase after attacking
+            32240937,   // Ultimate Obedient Fiend: attacks only with an otherwise empty field and hand
+            9603356,    // Shadowknight Archfiend: 900 LP a turn, half battle damage
+            102380,     // Lava Golem: 1000 damage a turn to its controller
+            423705,     // Gearfried the Iron Knight: destroys its own equips
+            FUSILIER_DRAGON);   // only while halved (summoned without Tributes), see drawback()
+
+
+    /**
+     * Whether a face-up monster's effects cost its controller ({@link #DRAWBACK_MONSTERS}). Fusilier Dragon only while
+     * its ATK is below its printed ATK (summoned without Tributes): once negated, it keeps its full ATK for good.
+     */
+    boolean drawback(Card monster) {
+        if (!DRAWBACK_MONSTERS.contains(monster.code())) return false;
+        if (monster.code() != FUSILIER_DRAGON) return true;
+        return cards.card(monster.code()).map(d -> monster.attack() < d.attack()).orElse(false);
+    }
+
+    /**
+     * Skill Drain's worth in cards: each face-up Effect Monster counts +1 for the side its effects help and -1 for the
+     * side they cost ({@link #drawback}), so negating the bot's Goblin Attack Force is a gain like negating their Jinzo.
+     */
+    int skillDrainNet(Board board) {
+        int net = 0;
+        for (Card c : board.opponent().fieldMonsters().filter(c -> c.faceUp() && (c.type() & TYPE_EFFECT) != 0).toList())
+            net += drawback(c) ? -1 : 1;
+        for (Card c : board.me().fieldMonsters().filter(c -> c.faceUp() && (c.type() & TYPE_EFFECT) != 0).toList())
+            net += drawback(c) ? 1 : -1;
+        return net;
+    }
 
     /**
      * A monster a summon card brings from the Main Deck, which the bot can't see (Monster Gate's excavation; Last Will's
@@ -183,11 +239,10 @@ final class CoverageRules {
         Card self = board.find(a.card());
         return switch (code) {
             case SKILL_DRAIN -> {
-                long theirs = board.opponent().fieldMonsters().filter(c -> c.faceUp() && (c.type() & TYPE_EFFECT) != 0).count();
-                long mine = board.me().fieldMonsters().filter(c -> c.faceUp() && (c.type() & TYPE_EFFECT) != 0).count();
-                if (theirs <= mine) yield CardRules.Verdict.no("negates " + theirs + " of theirs, " + mine + " of the bot's");
+                int net = skillDrainNet(board);
+                if (net <= 0) yield CardRules.Verdict.no("negates " + net + " net (drawback monsters count for their side)");
                 if (board.myLp() <= 1000 || !rules.lpSafe(1000, List.of(), 0, board)) yield CardRules.Verdict.no("1000 LP into lethal range");
-                yield new CardRules.Verdict((int) (theirs - mine) * Values.CARD, null, "negates " + theirs + " against " + mine);
+                yield new CardRules.Verdict(net * Values.CARD, null, "negates " + net + " net");
             }
             case ROYAL_DECREE -> {
                 long theirs = setCards(board.opponent()) + board.opponent().fieldSpells().filter(c -> c.faceUp() && c.isTrap()).count();
