@@ -156,6 +156,34 @@ class CoverageRulesTest {
     }
 
     @Test
+    void firesOfDoomsdayOnlyOnTheOpponentsTurn() {
+        int fires = CoverageRules.FIRES_OF_DOOMSDAY;
+        Card set = card(fires, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_SPELL);
+        Card attacker = monster(THEM, 0, 2000, 1000, POS_FACEUP_ATTACK);
+        Card small = monster(THEM, 0, 1000, 1000, POS_FACEUP_ATTACK);
+        // Never in the bot's own turn (Theo, YGO-157): it would stop the Normal Summon.
+        assertThat(verdict(set, board(ME, MAIN1, List.of(set), List.of(), List.of(), List.of()), false).use()).isFalse();
+        assertThat(verdict(set, board(ME, Board.END, List.of(set), List.of(), List.of(), List.of()), true).use()).isFalse();
+        // Blocks an attack that costs the bot 1500 or more; lets a small one through.
+        assertThat(verdict(set, board(THEM, BATTLE_STEP, List.of(set), List.of(attacker), List.of(),
+                List.of(new Attack(attacker.ref(), null))), true).use()).isTrue();
+        assertThat(verdict(set, board(THEM, BATTLE_STEP, List.of(set), List.of(small), List.of(),
+                List.of(new Attack(small.ref(), null))), true).use()).isFalse();
+        // At their End Phase: blockers for an empty field.
+        assertThat(verdict(set, board(THEM, Board.END, List.of(set), List.of(), List.of(), List.of()), true).use()).isTrue();
+        // ...or Tributes for a DARK Level 5+ the field can't feed yet; not with a monster already there to Tribute.
+        Card mine = monster(ME, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Card darkSix = new Card(VANILLA, ME, LOCATION_HAND, 0, POS_FACEDOWN, true, TYPE_MONSTER, 6, 0x20, 0, 2400, 1200);
+        Card darkEight = new Card(VANILLA, ME, LOCATION_HAND, 0, POS_FACEDOWN, true, TYPE_MONSTER, 8, 0x20, 0, 2800, 1200);
+        assertThat(verdict(set, board(THEM, Board.END, List.of(set, mine), List.of(), List.of(darkSix), List.of()), true).use()).isFalse();
+        assertThat(verdict(set, board(THEM, Board.END, List.of(set, mine), List.of(), List.of(darkEight), List.of()), true).use()).isTrue();
+        // Not in their Main Phase, and never while Vanity's Fiend is out.
+        assertThat(verdict(set, board(THEM, MAIN1, List.of(set), List.of(), List.of(), List.of()), true).use()).isFalse();
+        Card vanity = card(CoverageRules.VANITYS_FIEND, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 2400, 1200, TYPE_MONSTER | TYPE_EFFECT);
+        assertThat(verdict(set, board(THEM, Board.END, List.of(set), List.of(vanity), List.of(), List.of()), true).use()).isFalse();
+    }
+
+    @Test
     void adhesionTrapHoleWhenHalvingTakesTheThreatAway() {
         Card set = card(ADHESION, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
         Card mine = monster(ME, 0, 1800, 1000, POS_FACEUP_ATTACK);
@@ -255,7 +283,7 @@ class CoverageRulesTest {
     @Test
     void coveredCardsAreNoLongerFallback() {
         RuleCoverage report = new RuleCoverage(CardTags.shipped(), CARDS);
-        for (int code : new int[]{MIRAGE, GRAVITY_BIND, WALL, SKILL_DRAIN})
+        for (int code : new int[]{MIRAGE, GRAVITY_BIND, WALL, SKILL_DRAIN, CoverageRules.FIRES_OF_DOOMSDAY})
             assertThat(report.cover(code, "card " + code).fallback()).as("card %d", code).isFalse();
     }
 

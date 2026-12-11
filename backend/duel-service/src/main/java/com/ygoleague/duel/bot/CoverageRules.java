@@ -40,7 +40,8 @@ final class CoverageRules {
         SUMMON_SPELL("summon rule: wins a battle or holds the field"),
         DECK_HAND("deck and hand: whenever offered"),
         HAND_DESTRUCTION("when the bot's hand is the worse"),
-        FACE_DOWN("face-down in Main Phase 2");
+        FACE_DOWN("face-down in Main Phase 2"),
+        FIRES("on the opponent's turn: blocks an attack, or Tokens at their End Phase");
 
         final String label;
 
@@ -49,6 +50,9 @@ final class CoverageRules {
         }
     }
 
+    static final int FIRES_OF_DOOMSDAY = 46173679, VANITYS_FIEND = 47084486;
+    /** The attack Fires of Doomsday blocks: what it would cost the bot (damage, or the monster it destroys), at least. */
+    static final int FIRES_BLOCK = 1500;
     static final int SKILL_DRAIN = 82732705, ROYAL_DECREE = 51452091, GRAVITY_BIND = 85742772, LEVEL_LIMIT_B = 3136426,
             MESSENGER_OF_PEACE = 44656491, WALL_OF_REVEALING_LIGHT = 17078030, NIGHTMARES_STEELCAGE = 58775978,
             COLD_WAVE = 60682203;
@@ -92,7 +96,9 @@ final class CoverageRules {
             entry(75500286, Cover.DECK_HAND),  // Gold Sarcophagus
             entry(11961740, Cover.DECK_HAND),  // Different Dimension Capsule
             entry(14536035, Cover.DECK_HAND),  // Dark Grepher
-            entry(74519184, Cover.HAND_DESTRUCTION));   // Hand Destruction
+            entry(74519184, Cover.HAND_DESTRUCTION),   // Hand Destruction
+            // Theo, YGO-157 (from the Fiends deck plan): never on the bot's own turn.
+            entry(FIRES_OF_DOOMSDAY, Cover.FIRES));
 
     /**
      * Monsters whose effects only cost their controller (Theo, 2026-12-10, from the Skill Drain deck plan): negating
@@ -220,6 +226,7 @@ final class CoverageRules {
             case DECK_HAND -> response ? CardRules.Verdict.no("in the bot's Main Phase") : deckHand(a, board);
             case HAND_DESTRUCTION -> response && !theirEnd(board) ? CardRules.Verdict.no("at their End Phase, or in the bot's turn")
                     : handDestruction(a, board);
+            case FIRES -> fires(board);
             case FACE_DOWN -> !response && board.myTurn() && board.phase() == MAIN2
                     ? new CardRules.Verdict(1, null, "face-down for next turn's flip")
                     : CardRules.Verdict.no("in Main Phase 2, after attacking");
@@ -338,6 +345,34 @@ final class CoverageRules {
         if (board.me().fieldMonsters().count() >= 5) return CardRules.Verdict.no("no free Monster Zone");
         int cost = rules.attackCost(battle[0], null, board);
         return cost > 0 ? new CardRules.Verdict(cost, null, "blocks the direct attack") : CardRules.Verdict.no("a harmless attack");
+    }
+
+    /**
+     * Fires of Doomsday (Theo, YGO-157): never on the bot's own turn, where it would stop the turn's Normal Summon. On the
+     * opponent's turn, to block an attack that costs the bot {@link #FIRES_BLOCK} or more (the attack is replayed into
+     * the Tokens; an attack Trap the rules choose is played before this), or at their End Phase when the Tokens are
+     * wanted: the bot's field is empty (blockers), or it holds a DARK Level 5 or higher (not a Garzett, who'd be 0 ATK
+     * off a Token) that its field can't Tribute for yet. Never while Vanity's Fiend is face-up.
+     */
+    private CardRules.Verdict fires(Board board) {
+        if (board.myTurn()) return CardRules.Verdict.no("never on the bot's own turn (it stops the Normal Summon)");
+        boolean vanity = java.util.stream.Stream.concat(board.me().fieldMonsters(), board.opponent().fieldMonsters())
+                .anyMatch(c -> c.faceUp() && c.code() == VANITYS_FIEND);
+        if (vanity) return CardRules.Verdict.no("Vanity's Fiend stops the Tokens");
+        long mine = board.me().fieldMonsters().count();
+        if (mine > 3) return CardRules.Verdict.no("needs 2 free Monster Zones");
+        Card[] battle = theirAttack(board);
+        if (battle != null) {
+            int cost = rules.attackCost(battle[0], battle[1], board);
+            return cost >= FIRES_BLOCK ? new CardRules.Verdict(cost - Values.CARD, null, "blocks the attack")
+                    : CardRules.Verdict.no("the attack costs " + cost);
+        }
+        if (!theirEnd(board)) return CardRules.Verdict.no("on an attack, or at their End Phase");
+        if (mine == 0) return new CardRules.Verdict(1, null, "Tokens to block with next turn");
+        boolean wantsTributes = board.me().hand().stream().anyMatch(c -> c.isMonster() && !CardRules.atkFromTributes(c.code())
+                && (c.attribute() & ATTRIBUTE_DARK) != 0 && c.level() >= 5 && mine < (c.level() >= 7 ? 2 : 1));
+        return wantsTributes ? new CardRules.Verdict(1, null, "Tokens to Tribute next turn")
+                : CardRules.Verdict.no("no use for the Tokens next turn");
     }
 
     /** Scapegoat: on a direct attack it stops, or at the opponent's End Phase (four Tokens for the bot's turn). */

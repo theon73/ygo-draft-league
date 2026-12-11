@@ -40,6 +40,25 @@ items:
       src/spike/decks/skill-drain.ydk; the plan's code (SkillDrainPlan) is still to build.
     links: [docs/deck-plans/skill-drain.md]
 
+  - id: YGO-157
+    title: Garzett and Fires of Doomsday card rules; Fiends deck plan
+    status: doing
+    notes: >
+      Built: Great Maju Garzett weighed per 1400+ Tribute (double its original ATK; Snipe Hunter only as a last resort)
+      and Fires of Doomsday only on the opponent's turn (block an attack, or Tokens at their End Phase). Theo's Fiends
+      plan in docs/deck-plans/fiends.md relies on them; list in src/spike/decks/fiends.ydk.
+    links: [docs/deck-plans/fiends.md]
+
+  - id: stats-from-effects
+    title: Reexamine effect monsters with 0 or ? ATK/DEF
+    status: idea
+    notes: >
+      Theo, 2026-12-10, after the Garzetts (YGO-157): the summon rules value a monster by its printed ATK, so one whose
+      stats come from its effect is misjudged. 62 effect monsters in the March 2008 pool print 0 or ? ATK or DEF; the
+      ? ones: Destiny HERO - Dreadmaster, Doomsday Horror, Gradius' Option, Gren Maju Da Eiza, Helios Duo Megistus,
+      Helios - The Primordial Sun, King of the Skull Servants, Megarock Dragon, Parasitic Ticky, The Calculator, The
+      Wicked Avatar, The Wicked Eraser, Tyranno Infinity (Maju Garzett done). Go through them like the coverage review.
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea

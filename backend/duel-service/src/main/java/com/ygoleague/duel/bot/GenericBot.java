@@ -68,6 +68,8 @@ public final class GenericBot implements Bot {
     /** The summon way chosen with the last Normal or Tribute Summon (rule 23): the core may ask which way next. */
     private int summonCode;
     private boolean summonOwnWay;
+    /** The Tributes the last summon was worked out with (the Garzetts, YGO-157), for the Tribute prompt; else none. */
+    private List<CardRef> plannedTributes = List.of();
     /** Set after choosing an attacker: the attack's target selection follows. */
     private Integer attacker, plannedTarget;
 
@@ -224,6 +226,7 @@ public final class GenericBot implements Bot {
         byte[] answer = summon(SUMMON, plan.index());
         summonCode = summonable.get(plan.index()).code();
         summonOwnWay = plan.way().own();
+        plannedTributes = plan.tributes();
         return answer;
     }
 
@@ -373,6 +376,18 @@ public final class GenericBot implements Bot {
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
             if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;   // Set (rule 18), or a wall (rule 25)
+            if (CardRules.atkFromTributes(d.code())) {
+                // The Garzetts (YGO-157): their ATK comes from their Tributes' original ATK, so each set is its own line.
+                for (CardRules.TributeLine t : rules.tributeLines(d.code(), board)) {
+                    int line = rules.summonLineWith(d.code(), t.attack(), t.tributes(), board);
+                    if (line == Integer.MIN_VALUE || line <= none || line <= bestLine) continue;
+                    if (threat >= 0 && t.attack() < threat && !opponentHasNoMonsters(board)) continue;
+                    best = new SummonPlan(i, t.attack(), new CardRules.SummonWay(t.tributes().size(), false, false), false,
+                            t.tributes().stream().map(Card::ref).toList());
+                    bestLine = line;
+                }
+                continue;
+            }
             int attack = effectiveAttack(d, board);
             for (CardRules.SummonWay way : rules.summonWays(d.code(), d.level())) {
                 int line = rules.summonLine(d.code(), attack, way.tributes(), way.effect(), board);
@@ -380,7 +395,7 @@ public final class GenericBot implements Bot {
                 if (line <= bestLine) continue;
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
                 if (threat >= 0 && attack < threat && !clears && !opponentHasNoMonsters(board)) continue;
-                best = new SummonPlan(i, attack, way, clears);
+                best = new SummonPlan(i, attack, way, clears, List.of());
                 bestLine = line;
             }
         }
@@ -389,9 +404,10 @@ public final class GenericBot implements Bot {
 
     /**
      * The summon chosen: the monster's index, its ATK this turn (Card Trooper's after its mill), the way, and whether
-     * its summon effect takes opposing monsters (then it's summoned even if it doesn't beat their strongest).
+     * its summon effect takes opposing monsters (then it's summoned even if it doesn't beat their strongest), and the
+     * Tributes it was worked out with when that matters (the Garzetts), else none.
      */
-    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears) {}
+    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes) {}
 
     /** A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25). */
     private int effectiveAttack(CardData d, Board board) {
@@ -735,6 +751,17 @@ public final class GenericBot implements Bot {
     }
 
     private byte[] tribute(SelectTribute m, Board board) {
+        List<CardRef> planned = plannedTributes;
+        plannedTributes = List.of();
+        if (!planned.isEmpty() && m.min() <= planned.size()) {
+            List<Integer> chosen = new ArrayList<>();
+            for (int i = 0; i < m.cards().size(); i++) {
+                CardRef r = m.cards().get(i).card();
+                if (planned.stream().anyMatch(p -> r.controller() == p.controller() && r.location() == p.location() && r.sequence() == p.sequence()))
+                    chosen.add(i);
+            }
+            if (chosen.size() == planned.size() && chosen.size() <= m.max()) return Answers.cards(chosen);
+        }
         int n = m.cards().size();
         int[] release = m.cards().stream().mapToInt(TributeCard::releaseParam).toArray();
         int[] value = m.cards().stream().mapToInt(t -> {
