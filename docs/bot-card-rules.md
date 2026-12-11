@@ -278,6 +278,8 @@ more LP (halves ATK), and trade-off equips whose net is negative on the target (
   later destruction counts as near-full removal); burn (Mask of the Accursed), the attack stopped plus 500 a turn.
 - **Ring of Magnetism's** forced attacks: skipped for now; only its -500/-500 counts.
 - **Timing:** Main Phase 1 to win a battle this turn; Main Phase 2 to stop the opponent's next attack.
+  **Refined (2026-12-10, Theo, Masked Beast plan):** can't-attack equips (Mask of the Accursed, Ekibyo Drakmord...)
+  only in Main Phase 2, after the turn's removal, Brain Control and battles, so they land on what's still standing.
 
 Tests: Paralyzing Potion on the opponent's 2400 attacker when the bot can't beat it; Flint on the monster that then
 loses to the bot's attacker; Shooting Star Bow - Ceal valued on both sides.

@@ -21,6 +21,16 @@ items:
       draw), both players'. The dialog's "Save to my decks" imports the deck as brought (Main and Extra) as a new deck. The
       replay re-runs the engine, so the order is exact at every step.
 
+  - id: masked-beast-plan
+    title: Masked Beast deck plan (second bot game plan)
+    status: next
+    notes: >
+      Rules agreed 2026-12-10 in docs/deck-plans/masked-beast.md; list exported to src/spike/decks/masked-beast.ydk.
+      Run the baseline, then build MaskedBeastPlan like DemisePlan. Mask of the Accursed / Ekibyo Drakmord already go
+      on the opponent's biggest monster the bot can't beat (rule 6); to do: play them in Main Phase 2 only, after
+      removal, Brain Control and battles (Theo).
+    links: [docs/deck-plans/masked-beast.md]
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea
