@@ -2198,6 +2198,9 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 /* The board, and beside it the card you last hovered and the log. */
 .duel-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1rem; align-items: start; }
+/* The field is 9 columns (YGO-154): its zones size to the board's width (a container query: cqw is 1% of the board),
+   at most 84px. Leaves room for the 8 gaps and the board's padding. */
+.duel-board { container-type: inline-size; --zone: clamp(30px, calc((100cqw - 3.6rem) / 9), 84px); --card-w: calc(var(--zone) * 0.68); }
 .duel-sidebar { display: flex; flex-direction: column; gap: 0.75rem; position: sticky; top: 4.5rem; }
 
 .duel-board { position: relative; background: radial-gradient(ellipse at center, var(--surface) 0%, var(--bg) 75%);
@@ -2211,14 +2214,25 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 .duel-field { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .duel-side-mine, .duel-side-theirs { display: flex; flex-direction: column; gap: 0.3rem; }
-.duel-row { display: flex; gap: 0.3rem; align-items: center; }
+.duel-row { display: flex; gap: var(--row-gap); align-items: center; }
+.duel-field { --row-gap: 0.3rem; }
 .duel-extra-zones { justify-content: center; }
 .duel-side-theirs .duel-row { flex-direction: row-reverse; }
 .duel-zone-spacer { width: var(--zone); flex: none; }
+.duel-extra-zone { display: contents; }
+/* A Deck or Extra Deck (YGO-154): a stack of card backs, deeper the more it holds. */
+.duel-pile-stack.depth-1 { box-shadow: 3px 3px 0 -1px #5a4a2a; }
+.duel-pile-stack.depth-2 { box-shadow: 3px 3px 0 -1px #5a4a2a, 6px 6px 0 -2px #4a3d22; }
+.duel-pile-stack.depth-3 { box-shadow: 3px 3px 0 -1px #5a4a2a, 6px 6px 0 -2px #4a3d22, 9px 9px 0 -3px #3a301b; }
+.duel-pile.still { cursor: default; }
+.duel-pile:not(.still):hover .duel-pile-stack { transform: translate(-1px, -1px); }
 
 .duel-zone, .duel-card { width: var(--zone); height: var(--zone); flex: none; border-radius: var(--radius-sm); padding: 0;
   display: flex; align-items: center; justify-content: center; position: relative; background: transparent; }
 .duel-zone { border: 1px dashed var(--border); }
+.duel-zone-caption { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 0.1rem; overflow: hidden;
+  white-space: pre-line; font-size: max(0.45rem, calc(var(--zone) * 0.13)); line-height: 1.15; text-align: center;
+  color: var(--text-3, var(--text-2)); opacity: 0.8; pointer-events: none; }   /* sized by the zone: fits any width */
 .duel-zone:disabled { opacity: 1; cursor: default; }
 .duel-zone.pickable { border: 2px solid var(--accent); background: var(--accent-wash); cursor: pointer; }
 .duel-zone.pickable:hover { background: rgba(217, 180, 106, 0.25); }
@@ -2274,10 +2288,18 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-middle .duel-error { margin: 0; flex-basis: 100%; }
 .duel-phases { display: flex; gap: 0.2rem; list-style: none; margin: 0; padding: 0; flex: none; position: relative; }
 /* The current phase's light, sliding between phases (YGO-116); the phase's own background stays clear. */
-.duel-phase-light { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; background: var(--text-2); opacity: 0;
+.duel-phase-light { position: absolute; left: 0; top: 0; border-radius: 4px; background: var(--text-2); opacity: 0;
   pointer-events: none; transition: transform calc(0.4s * var(--fx-scale, 1)) cubic-bezier(.3,.7,.4,1),
   width calc(0.4s * var(--fx-scale, 1)) ease, background-color 0.3s; }
 .duel-phases.mine .duel-phase-light { background: var(--accent); }
+/* The phases as a column in the field's empty left edge (YGO-154): a bordered box whose bottom is level with your Spell &
+   Trap row's, growing upwards (past the middle bar's start on small screens, where the zones are short). */
+.duel-phase-cell { position: relative; align-self: stretch; }
+.duel-phase-cell .duel-phases { position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; flex-direction: column;
+  align-items: stretch; padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.duel-phase-cell .duel-phases li > * { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
+/* The bar of what's asked, above the opponent's side (YGO-154): as wide as the field's 9 columns. */
+.duel-field > .duel-middle { width: calc(9 * var(--zone) + 8 * var(--row-gap)); max-width: 100%; box-sizing: border-box; }
 .duel-board.still .duel-phase-light { transition: none; }
 .duel-phases li:not(.duel-phase-light) { position: relative; z-index: 1; }
 .duel-phases li > * { display: inline-block; min-width: 2.1rem; padding: 0.15rem 0.3rem; text-align: center; font-size: 0.72rem;
@@ -2373,6 +2395,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   border: 1px solid var(--accent-line); border-radius: var(--radius); padding: 0.85rem 1rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
 .duel-dialog header { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.5rem; }
 .duel-dialog header h2 { font-size: 1.05rem; margin: 0; flex: 1; }
+/* A replay's deck dialog (YGO-154): its "Save to my decks" under the cards. */
+.duel-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .duel-dialog p { margin: 0.3rem 0 0.5rem; }
 .duel-dialog-shown { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
 .duel-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
@@ -2470,15 +2494,14 @@ nav.tabs.duel-tabs { margin: 0; }
   .duel-preview.empty .duel-card-back { width: 40px; }
 }
 @media (max-width: 600px) {
-  .duel-page { --zone: clamp(40px, 12.4vw, 84px); }
   .duel-stats { font-size: 0.55rem; padding: 0 0.15rem; }
   .duel-pile-label { font-size: 0.5rem; }
   .duel-counter, .duel-turns { font-size: 0.5rem; padding: 0 0.15rem; }
   .duel-targeted { font-size: 0.6rem; height: 1.1rem; line-height: 1.1rem; bottom: -5px; right: -5px; }
   .duel-board { padding: 0.35rem 0.15rem; }
-  .duel-row { gap: 0.2rem; }
+  .duel-field { --row-gap: 0.2rem; }
   .duel-middle { flex-direction: column; align-items: stretch; gap: 0.35rem; padding: 0.35rem; }
-  .duel-phases { justify-content: center; }
+  .duel-phases:not(.duel-phase-cell .duel-phases) { justify-content: center; }
   .duel-dialog-layer { position: fixed; inset: auto 0 0 0; padding: 0.5rem; align-items: flex-end; }
   .duel-dialog { max-height: 60vh; }
 }

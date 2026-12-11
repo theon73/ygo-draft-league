@@ -184,9 +184,37 @@ class DuelSocketTest {
         for (JsonNode step : first.get("steps")) {
             assertThat(step.get("prompt").isNull()).isTrue();
             assertThat(step.at("/board/turn").intValue()).isEqualTo(1);
-            // YGO-151 (Theo): replays show the bot's hand too, card for card; its deck still only as a count.
+            // YGO-151 (Theo): replays show the bot's hand too, card for card.
             assertThat(step.at("/board/opponent/hand").size()).isEqualTo(step.at("/board/opponent/handCount").intValue());
-            assertThat(step.at("/board/opponent/deckCount").isInt()).isTrue();
+            // YGO-154: and both decks in order, card for card.
+            assertThat(step.at("/board/opponent/deck").size()).isEqualTo(step.at("/board/opponent/deckCount").intValue());
+            assertThat(step.at("/board/me/deck").size()).isEqualTo(step.at("/board/me/deckCount").intValue());
+        }
+        // The decks as brought, named.
+        DuelSpec spec = LiveDuelTest.humanVsBot(0);
+        assertThat(JSON.treeToValue(first.at("/decks/me/main"), Integer[].class))
+                .containsExactlyElementsOf(spec.players().get(0).deck().main());
+        assertThat(JSON.treeToValue(first.at("/decks/opponent/main"), Integer[].class))
+                .containsExactlyElementsOf(spec.players().get(1).deck().main());
+        for (JsonNode c : first.at("/decks/me/main")) assertThat(first.at("/names/" + c.intValue()).isString()).isTrue();
+        // A card drawn is the one the step before showed on top (the deck's last).
+        if (turns >= 2) {
+            JsonNode second = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=2", null, 200);
+            java.util.List<JsonNode> all = new java.util.ArrayList<>();
+            first.get("steps").forEach(all::add);
+            second.get("steps").forEach(all::add);
+            boolean checked = false;
+            for (int i = 1; i < all.size(); i++) {
+                for (String side : new String[] {"me", "opponent"}) {
+                    JsonNode before = all.get(i - 1).at("/board/" + side), after = all.get(i).at("/board/" + side);
+                    if (after.get("deckCount").intValue() != before.get("deckCount").intValue() - 1) continue;
+                    if (after.get("handCount").intValue() != before.get("handCount").intValue() + 1) continue;
+                    int top = before.get("deck").get(before.get("deck").size() - 1).intValue();
+                    assertThat(after.get("hand")).anySatisfy(c -> assertThat(c.get("code").intValue()).isEqualTo(top));
+                    checked = true;
+                }
+            }
+            assertThat(checked).isTrue();
         }
         assertThat(first.get("steps")).anySatisfy(step -> assertThat(step.at("/board/opponent/hand").size()).isPositive());
         JsonNode end = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=" + turns, null, 200);
@@ -197,6 +225,7 @@ class DuelSocketTest {
         ObjectNode replayed = (ObjectNode) last.get("board").deepCopy(), live = (ObjectNode) state.get("board").deepCopy();
         replayed.remove("recent");
         live.remove("recent");
+        ((ObjectNode) replayed.get("me")).remove("deck");
         assertThat(replayed.get("me")).isEqualTo(live.get("me"));
         assertThat(replayed.at("/opponent/handCount")).isEqualTo(live.at("/opponent/handCount"));
         assertThat(replayed.at("/opponent/graveyard")).isEqualTo(live.at("/opponent/graveyard"));

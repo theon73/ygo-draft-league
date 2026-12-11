@@ -350,6 +350,11 @@ public final class LiveDuel implements AutoCloseable {
         return replay || revealed(player) ? duel.revealedBoard(seat) : duel.board(seat);
     }
 
+    /** {@code player}'s Main Deck in order, bottom first ({@link EngineDuel#deckOrder}): replays only (YGO-154). */
+    public List<Integer> deckOrder(int player) {
+        return duel.deckOrder(duel.seatOf(player));
+    }
+
     public int seatOf(int player) {
         return duel.seatOf(player);
     }

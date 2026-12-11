@@ -11,23 +11,15 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-153
-    title: Bot decks are the shared [Bot Decks] library; deck plan template
+  - id: YGO-154
+    title: Replay deck tools
     status: doing
     notes: >
-      Site admins share a [Bot Decks] deck library (Decks page tab; a system user owns it). Every library deck in a
-      top-level folder is a bot deck, played as it is now; the folder is its format, with the lobby's default ban list
-      (folder menu › Ban list…). Game plan and Hidden on the deck's page; new decks start hidden. Replaces publishing
-      and the Bot Decks admin page (V69 carries folders over). Folder ban lists work for everyone's decks too: a
-      top-level folder's list is its decks' format, subfolders included. Also docs/deck-plans/TEMPLATE.md.
-    links: [docs/deck-plans/TEMPLATE.md]
-
-  - id: replay-deck-tools
-    title: Replay deck tools
-    status: next
-    notes: >
-      Click either player's deck in a replay: save it to my decks (scouting), or show the cards left in the deck, in
-      order, at that point (for "could they have won"). First check the replay knows the deck order at every step.
+      Field laid out like the modern mat: Field Zone left of the Monster Zones, Extra Deck and Deck (stacks of card
+      backs, with counts) on the Spell & Trap row, Banished a column beyond the Graveyard (9 columns, zones sized to
+      the board), the Extra Monster Zone row always shown, and the phases a column in the left edge's empty space. In a replay, the Deck pile opens that player's deck in order at that step (top first: the next
+      draw), both players'. The dialog's "Save to my decks" imports the deck as brought (Main and Extra) as a new deck. The
+      replay re-runs the engine, so the order is exact at every step.
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

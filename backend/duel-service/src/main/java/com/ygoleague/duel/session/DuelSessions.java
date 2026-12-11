@@ -421,10 +421,15 @@ public class DuelSessions {
 
     /**
      * One turn of a finished duel from {@code player}'s side (YGO-125), rebuilt from its log, showing the opponent's hand,
-     * face-down cards and Extra Deck too (YGO-151, Theo: replays show everything but the decks' order): {@code {"turns": the duel's
+     * face-down cards and Extra Deck too (YGO-151, Theo: replays show everything), and the decks' order (YGO-154): {@code {"turns": the duel's
      * turns, "turn", "steps": [state...]}}, each step a state like the live ones (a view after each answer that changed
      * something the player can see, by the live steps' rule), never with a prompt. The last turn ends on the finished
      * state with its result. Each call replays from the start up to that turn, so nothing is kept in memory.
+     * <p>
+     * YGO-154 (replay deck tools): each step's {@code board.me.deck} and {@code board.opponent.deck} are the Main Decks'
+     * cards in order (catalog passcodes, bottom first: the last is drawn next), and {@code "decks"} has both players'
+     * lists as they brought them ({@code {"me"|"opponent": {"main", "extra"}}}, passcodes), with {@code "names"} naming
+     * every passcode in either.
      *
      * @throws NotFound for an unknown duel
      * @throws NotOver  for a duel still being played
@@ -453,6 +458,7 @@ public class DuelSessions {
             String sig = Steps.signature(s);
             if (sig.equals(last[0])) return;
             last[0] = sig;
+            withDecks(s, d, player, texts);
             steps.add(s);
         };
         LiveDuel duel = null;
@@ -461,6 +467,7 @@ public class DuelSessions {
             if (wanted == turns) {   // the end: the finished state, with its result (a concession included)
                 tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result(), true);
                 end.putNull("waitingFor");
+                withDecks(end, duel, player, texts);
                 if (!steps.isEmpty() && Steps.signature(steps.getLast()).equals(Steps.signature(end))) steps.removeLast();
                 steps.add(end);
             }
@@ -475,7 +482,43 @@ public class DuelSessions {
         out.put("turns", turns);
         out.put("turn", wanted);
         out.putArray("steps").addAll(steps);
+        DuelSpec spec = row.spec();
+        com.ygoleague.duel.engine.DuelEngine eng = engine.get();
+        tools.jackson.databind.node.ObjectNode decks = out.putObject("decks");
+        tools.jackson.databind.node.ObjectNode names = out.putObject("names");
+        for (int p : new int[] {player, 1 - player}) {
+            DuelSpec.Deck deck = spec.players().get(p).deck();
+            tools.jackson.databind.node.ObjectNode d = decks.putObject(p == player ? "me" : "opponent");
+            deck.main().forEach(d.putArray("main")::add);
+            deck.extra().forEach(d.putArray("extra")::add);
+        }
+        for (JsonNode step : steps) {
+            for (String side : new String[] {"me", "opponent"}) {
+                for (JsonNode c : step.path("board").path(side).path("deck")) named(names, c.intValue(), eng);
+            }
+        }
+        for (JsonNode side : decks) {
+            for (JsonNode c : side.get("main")) named(names, c.intValue(), eng);
+            for (JsonNode c : side.get("extra")) named(names, c.intValue(), eng);
+        }
         return out;
+    }
+
+    /** Adds the Main Decks' order to a replay step (YGO-154): catalog passcodes, bottom first. */
+    private static void withDecks(tools.jackson.databind.node.ObjectNode step, LiveDuel duel, int player, Views.Texts texts) {
+        JsonNode board = step.get("board");
+        for (int p : new int[] {player, 1 - player}) {
+            if (!(board.get(p == player ? "me" : "opponent") instanceof tools.jackson.databind.node.ObjectNode side)) continue;
+            var order = side.putArray("deck");
+            for (int code : duel.deckOrder(p)) order.add(texts.catalogCode(code));
+        }
+    }
+
+    /** Names a catalog passcode in a replay's {@code names}, once. */
+    private static void named(tools.jackson.databind.node.ObjectNode names, int passcode, com.ygoleague.duel.engine.DuelEngine eng) {
+        String key = Integer.toString(passcode);
+        if (names.has(key)) return;
+        eng.name(eng.engineCode(passcode)).ifPresent(n -> names.put(key, n));
     }
 
     // ---- internals
@@ -668,6 +711,9 @@ public class DuelSessions {
             }
             board.remove("recent");
             board.remove("phase");
+            for (String side : new String[] {"me", "opponent"}) {   // a replay's deck order (YGO-154) isn't a change to show
+                if (board.get(side) instanceof tools.jackson.databind.node.ObjectNode o) o.remove("deck");
+            }
             return board + "#" + events + "#" + state.get("status").asString();
         }
     }
