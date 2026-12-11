@@ -9,17 +9,19 @@ import { FolderGlyph } from "../decks/DeckDialogs";
 //   - Gauntlet decks: one folder, closed until opened; in the bot's list, split by owner ("Yours", then each player).
 //   - Bot decks (YGO-150): the site's own, by their folders (formats), closed until opened.
 // With one top-level folder only (the bot's list shows one source at a time), its contents are shown without it.
-// `random` adds a first row, "Random …", for letting the lobby draw the bot's deck (YGO-150).
+// `random` adds rows for letting the lobby draw the bot's deck (YGO-150): "Random …" ones at the top, and (YGO-159) one
+// at the top of each bot deck folder, whose row also names its ban list.
 // Typing searches every deck, variant, Gauntlet, owner and folder name and shows the matches as a flat list with their
 // path. Up and Down move through the rows, Enter picks (or opens a folder), Escape closes.
 
-interface FolderNode { kind: "folder"; key: string; label: string; children: TreeNode[]; count: number }
+/** `bot`: a bot deck folder's name (its format), for its random row and ban list. */
+interface FolderNode { kind: "folder"; key: string; label: string; children: TreeNode[]; count: number; bot?: string }
 interface DeckNode { kind: "deck"; key: string; deck: PracticeDeck; variants: PracticeDeck[] }
 type TreeNode = FolderNode | DeckNode;
 
 /** A row on screen: a folder, a deck, or one of a deck's variants. */
 type Row =
-  | { kind: "random"; depth: 0 }
+  | { kind: "random"; choice: RandomChoice; depth: number }
   | { kind: "folder"; node: FolderNode; depth: number }
   | { kind: "deck"; deck: PracticeDeck; depth: number; node?: DeckNode; path?: string };
 
@@ -81,8 +83,8 @@ function buildTree(decks: PracticeDeck[], byOwner: boolean): TreeNode[] {
   const bot = decks.filter((d) => d.source === "BOT");
   if (bot.length > 0) {
     const names = [...new Set(bot.map((d) => d.folders[0] ?? ""))];   // already in the backend's order (by name)
-    roots.push(folder(ROOT_BOT, "Bot decks", names.map((n) => folder(`bot:${n}`, n,
-      bot.filter((d) => (d.folders[0] ?? "") === n).map((d): DeckNode => ({ kind: "deck", key: `b:${d.id}`, deck: d, variants: [] }))))));
+    roots.push(folder(ROOT_BOT, "Bot decks", names.map((n) => ({ ...folder(`bot:${n}`, n,
+      bot.filter((d) => (d.folders[0] ?? "") === n).map((d): DeckNode => ({ kind: "deck", key: `b:${d.id}`, deck: d, variants: [] }))), bot: n }))));
   }
   // A lone folder at the top says nothing the lobby hasn't: show what's in it.
   let out: TreeNode[] = roots;
@@ -118,7 +120,7 @@ function meta(d: PracticeDeck, showOwner: boolean): string {
     if (d.draftedAt) parts.push(`drafted ${draftedAt(d.draftedAt)}`);
     if (showOwner && !d.mine && d.owner) parts.push(d.owner);
   } else if (d.source === "BOT") {
-    if (d.folders[0]) parts.push(d.folders[0]);
+    // Under its folder in the tree, and its path says it in a search (YGO-159).
   } else if (d.tcgCutoff) {
     parts.push(`format to ${d.tcgCutoff}`);
   }
@@ -129,8 +131,19 @@ function matches(d: PracticeDeck, q: string): boolean {
   return [d.name, d.variant, d.gauntlet, d.owner, ...d.folders].some((s) => s?.toLowerCase().includes(q));
 }
 
-/** The "Random …" first row: chosen when the lobby will draw the deck; `onPick` chooses it. The hint shows in the list only. */
-export interface RandomChoice { label: string; hint?: string; chosen: boolean; onPick: () => void }
+/** A "Random …" row: chosen when the lobby will draw the deck this way; `onPick` chooses it. The hint shows in the list only. */
+export interface RandomChoice { key: string; label: string; hint?: string; chosen: boolean; onPick: () => void }
+
+/**
+ * The lobby drawing the bot's deck (YGO-159): `top` rows first; `inFolder` a bot deck folder's own row (at the top of its
+ * decks) and `folderHint` what its row says after its name (its ban list); `chosen` the button's text while one is chosen.
+ */
+export interface RandomChoices {
+  top: RandomChoice[];
+  inFolder?: (folder: string) => RandomChoice | undefined;
+  folderHint?: (folder: string) => string | undefined;
+  chosen: { label: string; detail?: string } | null;
+}
 
 export default function DeckPicker({ decks, value, onChange, label: ariaLabel, byOwner = false, placeholder = "Choose a deck", random }: {
   decks: PracticeDeck[];
@@ -139,7 +152,7 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
   label: string;           // what the picker is for, e.g. "Your deck"
   byOwner?: boolean;       // the bot's list: Gauntlet decks by owner
   placeholder?: string;
-  random?: RandomChoice;
+  random?: RandomChoices;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -152,6 +165,7 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
 
   const tree = useMemo(() => buildTree(decks, byOwner), [decks, byOwner]);
   const chosen = random?.chosen ? null : decks.find((d) => d.id === value) ?? null;
+  const randomRows = (choices: RandomChoice[], depth: number): Row[] => choices.map((choice) => ({ kind: "random", choice, depth }));
 
   // Opening: a fresh search, and the chosen deck's folders open.
   const show = () => {
@@ -180,12 +194,16 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
           : ["Gauntlet decks", ...(byOwner && !d.mine && d.owner ? [d.owner] : [])].join(" › "),
       }));
     }
-    const out: Row[] = random ? [{ kind: "random", depth: 0 }] : [];
+    const out: Row[] = random ? randomRows(random.top, 0) : [];
     const walk = (nodes: TreeNode[], depth: number) => {
       for (const n of nodes) {
         if (n.kind === "folder") {
           out.push({ kind: "folder", node: n, depth });
-          if (expanded.has(n.key)) walk(n.children, depth + 1);
+          if (expanded.has(n.key)) {
+            const own = n.bot !== undefined ? random?.inFolder?.(n.bot) : undefined;
+            if (own) out.push(...randomRows([own], depth + 1));
+            walk(n.children, depth + 1);
+          }
         } else {
           out.push({ kind: "deck", deck: n.deck, depth, node: n });
           if (n.variants.length && expanded.has(n.key)) for (const v of n.variants) out.push({ kind: "deck", deck: v, depth: depth + 1 });
@@ -213,7 +231,7 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
   };
   const enter = (r: Row | undefined) => {
     if (!r) return;
-    if (r.kind === "random") { random?.onPick(); close(); }
+    if (r.kind === "random") { r.choice.onPick(); close(); }
     else if (r.kind === "folder") toggle(r.node.key); else pick(r.deck);
   };
 
@@ -223,7 +241,8 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
               onClick={() => (open ? close() : show())}>
         {random?.chosen ? (
           <span className="deck-picker-current">
-            <span className="deck-picker-name">{random.label}</span>
+            <span className="deck-picker-name">{random.chosen.label}</span>
+            {random.chosen.detail && <span className="muted small">{random.chosen.detail}</span>}
           </span>
         ) : chosen ? (
           <span className="deck-picker-current">
@@ -256,15 +275,15 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
           {rows.length === 0 ? <p className="muted small deck-picker-empty">No deck matches.</p> : (
             <ul className="deck-picker-rows" role="listbox" ref={list}>
               {rows.map((r, i) => r.kind === "random" ? (
-                <li key="random" data-row={i} role="option" aria-selected={random!.chosen}
-                    className={`deck-picker-deck deck-picker-random${i === active ? " active" : ""}${random!.chosen ? " chosen" : ""}`}
-                    onMouseEnter={() => setActive(i)} onClick={() => enter(r)}>
+                <li key={`random:${r.choice.key}`} data-row={i} role="option" aria-selected={r.choice.chosen}
+                    className={`deck-picker-deck deck-picker-random${r.depth === 0 ? " top" : ""}${i === active ? " active" : ""}${r.choice.chosen ? " chosen" : ""}`}
+                    style={{ paddingLeft: `${0.5 + r.depth * 1.1}rem` }} onMouseEnter={() => setActive(i)} onClick={() => enter(r)}>
                   <span className="deck-picker-chevron" aria-hidden />
                   <span className="deck-picker-text">
-                    <span className="deck-picker-name">{random!.label}</span>
-                    {random!.hint && <span className="muted small">{random!.hint}</span>}
+                    <span className="deck-picker-name">{r.choice.label}</span>
+                    {r.choice.hint && <span className="muted small">{r.choice.hint}</span>}
                   </span>
-                  {random!.chosen && <span className="deck-picker-check" aria-hidden>✓</span>}
+                  {r.choice.chosen && <span className="deck-picker-check" aria-hidden>✓</span>}
                 </li>
               ) : r.kind === "folder" ? (
                 <li key={r.node.key} data-row={i} className={`deck-picker-folder${i === active ? " active" : ""}`}
@@ -273,7 +292,9 @@ export default function DeckPicker({ decks, value, onChange, label: ariaLabel, b
                   <span className="deck-picker-chevron" aria-hidden>{expanded.has(r.node.key) ? "▾" : "▸"}</span>
                   <FolderGlyph open={expanded.has(r.node.key)} />
                   <span className="deck-picker-name">{r.node.label}</span>
-                  <span className="muted small">{r.node.count}</span>
+                  <span className="muted small">
+                    {r.node.bot !== undefined && random?.folderHint?.(r.node.bot) ? `${random.folderHint(r.node.bot)} · ` : ""}{r.node.count}
+                  </span>
                 </li>
               ) : (
                 <li key={r.deck.id} data-row={i} role="option" aria-selected={r.deck.id === value} aria-disabled={r.deck.cards === 0}

@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { type DuelSummary, duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { useConfirm, useToast } from "../../components/Feedback";
-import DuelLobby from "./DuelLobby";
+import DuelLobby, { type LobbyTab } from "./DuelLobby";
 
 type Tab = "ongoing" | "finished";
 
@@ -16,11 +16,13 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 /**
  * The duel lobby (YGO-127) and your duels (YGO-112): carry on the ones in progress (YGO-114), watch finished ones again
  * (YGO-125), or delete one (YGO-113). `?deck=` preselects one of your decks in the lobby: the Gauntlet's "Duel a bot
- * with this deck" comes here with it.
+ * with this deck" comes here with it. `?tab=gauntlet` opens the lobby's Gauntlet tab (YGO-159); without it, the lobby picks.
  */
 export default function DuelsPage() {
   const { session } = useSession();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get("tab");
+  const lobbyTab: LobbyTab | null = tabParam === "gauntlet" || tabParam === "decks" ? tabParam : null;
   const [duels, setDuels] = useState<DuelSummary[] | null>(null);
   const [chosenTab, setChosenTab] = useState<Tab | null>(null);
 
@@ -53,7 +55,8 @@ export default function DuelsPage() {
   return (
     <div className="page duels-page">
       <h1>Bot Duel</h1>
-      <DuelLobby initialDeck={params.get("deck")} />
+      <DuelLobby initialDeck={params.get("deck")} tab={lobbyTab}
+                 onTab={(t) => setParams((p) => { p.set("tab", t); return p; }, { replace: true })} />
 
       <section>
         <h2>Your duels</h2>

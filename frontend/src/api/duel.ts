@@ -58,6 +58,7 @@ export interface PracticeSettings {
   opponent?: string | null;
   random?: DeckSource | null;    // no opponent: the category to draw from (absent: the default for your deck)
   botFolder?: string | null;     // random bot decks: from this folder (absent: all of them)
+  botFormat?: boolean;           // YGO-159: random bot decks from the folders of `banList`, in place of botFolder
   banList?: number | null;
   startingLp?: number;
   botLp?: number;
@@ -95,11 +96,15 @@ export const duelApi = {
   practiceDecks: () => apiGet<PracticeDeck[]>("/duels/practice/decks"),
   practiceOpponents: (deck: string) => apiGet<PracticeDeck[]>(`/duels/practice/opponents?deck=${encodeURIComponent(deck)}`),
   botFolders: () => apiGet<BotFolder[]>("/duels/practice/bot-folders"),
-  checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null, botFolder: string | null = null) => {
+  /** The decks you last duelled with, most recent first (YGO-159): bot duels and games against people. */
+  recentDecks: () => apiGet<string[]>("/duels/practice/recent"),
+  checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null, botFolder: string | null = null,
+                  botFormat = false) => {
     const q = new URLSearchParams({ deck });
     if (opponent) q.set("opponent", opponent);
     if (random) q.set("random", random);
     if (random === "BOT" && botFolder) q.set("botFolder", botFolder);
+    if (random === "BOT" && botFormat) q.set("botFormat", "true");
     if (banList != null) q.set("banList", String(banList));
     return apiGet<PracticeCheck>(`/duels/practice/check?${q}`);
   },

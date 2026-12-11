@@ -11,15 +11,16 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-158
-    title: Masked Beast, Skill Drain and Fiends game plans in code
+  - id: YGO-159
+    title: Bot Duel lobby - Decks and Gauntlet tabs, last-used deck, random bot deck
     status: doing
     notes: >
-      MaskedBeastPlan, SkillDrainPlan and FiendsPlan (plans/, on a shared PlanBase) from Theo's rules and Claude's calls
-      in docs/deck-plans/; engine and unit tests per rule. Mask of the Accursed and the other can't-attack equips wait
-      for Main Phase 2 (rule 6, every deck). Win rates before/after in each plan doc: Masked Beast +9 vs the Gauntlets,
-      Skill Drain +2 (+6 vs Demise), Fiends flat.
-    links: [docs/deck-plans/masked-beast.md, docs/deck-plans/skill-drain.md, docs/deck-plans/fiends.md]
+      Theo: the lobby is mainly your decks against the bot decks. Decks tab: your editor decks, the bot's deck a random
+      bot deck by default. Gauntlet tab: your Gauntlet decks against Gauntlet decks (opens itself for a Gauntlet deck's
+      link). Each tab preselects the deck you last duelled with (bot or person: player_duel.deck, V70); Player Duel too.
+      Life Points and cards folded away. One bot deck picker: random rows for the ban list's folders (default), any
+      format, and each folder; folders show their ban list; a note (with Undo) when the bot's deck changes the ban list.
+    links: [frontend/src/pages/duel/DuelLobby.tsx]
 
   - id: stats-from-effects
     title: Reexamine effect monsters with 0 or ? ATK/DEF

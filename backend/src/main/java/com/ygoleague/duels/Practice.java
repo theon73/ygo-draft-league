@@ -61,13 +61,17 @@ public class Practice {
      * What the lobby sends; everything but {@code deck} is optional. {@code opponent} absent: a random deck of the
      * category {@code random} (absent: the default for your deck), and for bot decks of the folder {@code botFolder}
      * (absent: any bot deck). {@code reveal}: show the bot's hand and face-down cards (YGO-151, site admins only).
+     * {@code botFormat} (YGO-159): random bot decks from the folders whose ban list is {@code banList}, in place of
+     * {@code botFolder}.
      */
     public record Settings(String deck, String opponent, Source random, Long banList, Integer startingLp, Integer botLp,
-                           Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder, Boolean reveal) {
+                           Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder, Boolean reveal,
+                           Boolean botFormat) {
 
         public Settings {
             firstPlayer = firstPlayer == null ? FirstPlayer.COIN : firstPlayer;
             reveal = Boolean.TRUE.equals(reveal);
+            botFormat = Boolean.TRUE.equals(botFormat);
         }
     }
 
@@ -184,18 +188,21 @@ public class Practice {
 
     /** The lobby's check: your deck and the bot's (or the random category's) against the ban list {@code banListId}. */
     public Check check(long userId, String deckId, String opponentId, Source random, Long banListId) {
-        return check(userId, deckId, opponentId, random, null, banListId);
+        return check(userId, deckId, opponentId, random, null, banListId, false);
     }
 
-    /** The lobby's check, the random bot decks drawn from the folder {@code botFolder} (null: all of them). */
-    public Check check(long userId, String deckId, String opponentId, Source random, String botFolder, Long banListId) {
+    /**
+     * The lobby's check, the random bot decks drawn from the folder {@code botFolder} (null: all of them), or with
+     * {@code botFormat} from the folders whose ban list is {@code banListId} (YGO-159).
+     */
+    public Check check(long userId, String deckId, String opponentId, Source random, String botFolder, Long banListId, boolean botFormat) {
         Loaded mine = load(userId, deckId).orElseThrow(Practice::noDeck);
         Map<Long, BanStatus> list = banList(banListId);
         Loaded theirs = opponentId == null ? null : opponent(userId, mine, opponentId);
         Optional<Map<Integer, DuelServiceClient.CardSupport>> support = support(theirs == null ? List.of(mine) : List.of(mine, theirs));
         List<String> pools = support.isPresent() ? testedPools : List.of();
         if (theirs == null) {
-            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, random), botFolder, list);
+            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, random), botFolders(botFolder, botFormat, banListId), list);
             return new Check(violations(mine, list), null, candidates.size(), support.map(s -> notes(mine, s)).orElse(null), null, pools);
         }
         return new Check(violations(mine, list), violations(theirs, list), 0, support.map(s -> notes(mine, s)).orElse(null),
@@ -235,7 +242,8 @@ public class Practice {
             if (!broken.isEmpty()) throw bad("The bot's deck breaks the ban list: " + describe(broken));
         } else {
             // Any deck of the category that keeps to the list and that the engine can play; failing that, a mirror match.
-            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, s.random()), s.botFolder(), list);
+            List<Loaded> candidates = randomCandidates(userId, mine, categoryFor(mine, s.random()),
+                    botFolders(s.botFolder(), s.botFormat(), s.banList()), list);
             theirs = candidates.isEmpty() ? mine : candidates.get(RANDOM.nextInt(candidates.size()));
         }
         // An older duel service (deployed before YGO-132) can't say which cards it plays: duel as before, first passcodes.
@@ -260,7 +268,7 @@ public class Practice {
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
                 new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null, plan)), first,
                 s.reveal());
-        return duels.start(userId, spec, Duels.PRACTICE, theirs.label());
+        return duels.start(userId, spec, Duels.PRACTICE, theirs.label(), s.deck());
     }
 
     // ---- duels against a person (YGO-148)
@@ -360,7 +368,7 @@ public class Practice {
                 0);
         // The earlier hand tests go first, so the cap on unfinished duels never counts them.
         for (UUID old : duels.handTests(userId)) duels.delete(old, userId);
-        UUID id = duels.start(userId, spec, Duels.HAND_TEST, mine.label());
+        UUID id = duels.start(userId, spec, Duels.HAND_TEST, mine.label(), t.deck());
         duels.rememberHandTest(id, userId, json.writeValueAsString(t));
         return id;
     }
@@ -426,7 +434,18 @@ public class Practice {
     }
 
     /** The decks a random opponent is drawn from: the category's, not the one you're playing, keeping to the list and playable. */
-    private List<Loaded> randomCandidates(long userId, Loaded mine, Source category, String botFolder, Map<Long, BanStatus> list) {
+    /**
+     * The folders random bot decks come from: {@code botFolder}, or with {@code botFormat} those whose ban list is
+     * {@code banListId} (YGO-159: maybe none); null for all of them.
+     */
+    private List<String> botFolders(String botFolder, boolean botFormat, Long banListId) {
+        if (botFormat) return bots.folders().stream().filter(f -> java.util.Objects.equals(f.banListId(), banListId))
+                .map(BotDecks.Folder::id).toList();
+        return botFolder == null ? null : List.of(botFolder);
+    }
+
+    /** {@code botFolders}: where random bot decks come from (null: every folder). */
+    private List<Loaded> randomCandidates(long userId, Loaded mine, Source category, List<String> botFolders, Map<Long, BanStatus> list) {
         List<Loaded> all = new ArrayList<>();
         if (category == Source.GAUNTLET) {
             db.sql("""
@@ -435,7 +454,8 @@ public class Practice {
                     .params(userId, mine.source() == Source.EDITOR, mine.cutoff()).query(Long.class).list()
                     .forEach(p -> all.add(gauntlet(p)));
         } else if (category == Source.BOT) {
-            for (String id : bots.ids(botFolder)) bots.list(id).ifPresent(l -> all.add(listed(id, Source.BOT, l, null)));
+            List<String> deckIds = botFolders == null ? bots.ids(null) : botFolders.stream().flatMap(f -> bots.ids(f).stream()).toList();
+            for (String id : deckIds) bots.list(id).ifPresent(l -> all.add(listed(id, Source.BOT, l, null)));
         } else {
             for (DeckService.DuelDeck d : decks.duelDecks(userId)) {
                 if (d.main() > 0) decks.duelList(userId, d.variantId()).ifPresent(l -> all.add(editor(d.variantId(), l, d.cutoff())));
