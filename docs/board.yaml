@@ -11,23 +11,15 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-162
-    title: Bot misplays from Theo's 2026-12-11 testing (Masked Beast, Skill Drain, Fiends)
-    status: doing
-    notes: >
-      Trap Hole and Bottomless now answer Normal and Tribute Summons (an empty "respond?" window had hidden the summon:
-      CarriedEvents); Zero Gravity fires in the Battle Phase; Rope of Life blocks lethal; Giant Trunade no longer stops
-      Sets; attack targets by worth and damage (Snipe Hunter over Renge); recruiters pick by ATK (Mystic Tomato);
-      Ultimate Offering summons Great Maju Garzett face-up off its Tribute. Masked Beast plan: Monster Reborn kept as
-      Gardius's second summon; Allure never banishes a key card; Manju summoned when its search makes the ritual.
-    links: [docs/bot-card-rules.md, docs/deck-plans/masked-beast.md, backend/duel-service/src/test/java/com/ygoleague/duel/bot/BotMisplaysEngineTest.java]
-
   - id: YGO-163
     title: Monarch deck game plan
-    status: next
+    status: doing
     notes: >
-      Theo's rules: always Set Gravekeeper's Spy unless it gives lethal, and float it into another Gravekeeper; Instant
-      Fusion only as tribute fodder for a Monarch; learn to use Soul Exchange (the bot never plays it).
+      Theo's rules: Set Gravekeeper's Spy unless it gives lethal, and float it into another; Instant Fusion only as a
+      Tribute; use Soul Exchange. Built as MonarchsPlan (docs/deck-plans/monarchs.md): Soul Exchange Tributes their best
+      monster even with fodder of the bot's own, a Set Spy is Flip Summoned before a Tribute Summon. With the plan,
+      90.7% -> 96% vs the Gauntlet decks, 44.7% -> 54.8% vs Demise.
+    links: [docs/deck-plans/monarchs.md]
 
   - id: stats-from-effects
     title: Reexamine effect monsters with 0 or ? ATK/DEF
@@ -51,6 +43,8 @@ items:
       Built Demise-only first (Theo, 2026-12-10); decide later which become card rules for every deck: discard priority
       (spares before key cards), search for the missing piece, Set only what you'll use (Common Charity, Karma Cut),
       chain a Set card about to be destroyed (Karma Cut vs Harpies' Hunting Ground).
+      From the Monarch plan (YGO-163): Soul Exchange for every deck even with fodder of the bot's own (the card rules
+      play it only when it makes a Tribute Summon possible), and the summon effect checked for a target of theirs.
     links: [docs/deck-plans/demise.md]
 
   - id: coverage-ranking

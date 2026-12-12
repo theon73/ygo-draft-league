@@ -61,8 +61,13 @@ final class PlanTurns {
     }
 
     static Turn play(String plan, List<BoardCard> mine, List<Integer> deck, List<BoardCard> theirs) {
-        Player me = new Player(DuelSpec.Controller.BOT, null, new Deck(deck, null), null, 0, 0, null, mine, plan);
-        Player them = new Player(DuelSpec.Controller.BOT, Bots.PASSIVE, new Deck(Collections.nCopies(40, MOKEY), null), null, 0, 0, null, theirs);
+        return play(plan, mine, deck, null, theirs, null);
+    }
+
+    /** {@link #play(String, List, List, List)} with an Extra Deck for the plan's side and the opponent's LP (null: 8000). */
+    static Turn play(String plan, List<BoardCard> mine, List<Integer> deck, List<Integer> extra, List<BoardCard> theirs, Integer theirLp) {
+        Player me = new Player(DuelSpec.Controller.BOT, null, new Deck(deck, extra), null, 0, 0, null, mine, plan);
+        Player them = new Player(DuelSpec.Controller.BOT, Bots.PASSIVE, new Deck(Collections.nCopies(40, MOKEY), null), theirLp, 0, 0, null, theirs);
         DuelSpec spec = new DuelSpec(7L, null, List.of(me, them), 1);
         try (EngineDuel duel = TestEngine.get().start(spec)) {
             Bot[] bots = {Bots.create(null, plan, 1, TestEngine.cards()), Bots.create(Bots.PASSIVE, null, 2, TestEngine.cards())};
@@ -93,6 +98,11 @@ final class PlanTurns {
 
     static BoardCard defense(int code, int zone) {
         return new BoardCard(code, Zone.MONSTER, zone, null, true);
+    }
+
+    /** A monster Set face-down. */
+    static BoardCard setMonster(int code, int zone) {
+        return new BoardCard(code, Zone.MONSTER, zone, true, true);
     }
 
     static BoardCard set(int code, int zone) {
