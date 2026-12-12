@@ -14,7 +14,8 @@ const BASE = (import.meta.env.VITE_CARD_IMAGE_BASE ?? API_BASE).replace(/\/$/, "
 /** True when images load from the bucket first (production): a miss there only means "not stored yet". */
 export const FROM_BUCKET = BASE !== API_BASE;
 
-export type CardImageSize = "small" | "full" | "art"; // art: the artwork alone, cropped (avatars)
+// art: the artwork alone, cropped, 200px (avatars, small chips); cover: the same crop at 480px (deck covers)
+export type CardImageSize = "small" | "full" | "art" | "cover";
 
 export function cardImageUrl(passcode: number, size: CardImageSize): string {
   return `${BASE}/${size}/${passcode}.jpg`;

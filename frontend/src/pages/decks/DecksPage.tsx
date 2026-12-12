@@ -467,7 +467,7 @@ function DeckTile({ deck: d, selected, selecting, path, hits, menu, onToggle, on
       <Link to={`/decks/${d.id}`} className="deck-tile-link" draggable={false}
             onClick={(e) => { if (e.shiftKey || selecting) { e.preventDefault(); onToggle(); } }}>
         <div className="deck-cover">
-          {d.coverPasscode ? <CardImage passcode={d.coverPasscode} size="art" alt="" /> : <div className="deck-cover-empty">No cards</div>}
+          {d.coverPasscode ? <CardImage passcode={d.coverPasscode} size="cover" alt="" /> : <div className="deck-cover-empty">No cards</div>}
         </div>
         <div className="deck-tile-text">
           <strong className="deck-tile-name" title={d.name}>{d.name}</strong>

@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * {@code GET /api/card-images/{small|full}/{passcode}.jpg}: the same path layout as the image
+ * {@code GET /api/card-images/{small|full|art|cover}/{passcode}.jpg}: the same path layout as the image
  * store and a future R2 bucket, so the frontend's image base URL can be pointed at either.
  * Public (card art isn't league data), and cached by browsers for a year: images never change.
  */

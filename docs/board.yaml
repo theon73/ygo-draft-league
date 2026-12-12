@@ -11,14 +11,32 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-160
-    title: Deck "⋯" menus open off screen on the Decks page
+  - id: YGO-161
+    title: Sharp deck covers; deck editor side panels fill the window
     status: doing
     notes: >
-      A deck tile lifts on hover with a CSS transform, which made it the box the menu's position: fixed is measured
-      from, so the list landed off screen. The menu list now renders in a portal on <body>, kept inside the viewport
-      (opens upwards near the bottom, rightwards near the left edge).
-    links: [frontend/src/pages/decks/DeckDialogs.tsx]
+      Covers used the 200px avatar crop; a new 480px "cover" image size. The editor's search and card panels stick under
+      the top bar at full visible height; only the search results scroll, with the pager always on screen. "More filters"
+      opens as a drawer over the search panel (live card count, Clear these, Done); the filters that are on show as
+      removable chips under its button. Other pages keep the inline filters.
+    links: [frontend/src/pages/decks/DeckPage.tsx, frontend/src/pages/decks/editor/SearchPanel.tsx, frontend/src/pages/leagues/PoolFilters.tsx]
+
+  - id: YGO-162
+    title: Bot misplays from Theo's 2026-12-11 testing (Masked Beast, Skill Drain, Fiends)
+    status: next
+    notes: >
+      General: Trap Hole / Bottomless Trap Hole not fired at Vanity's Fiend or Mobius; Zero Gravity not used against a
+      lethal battle phase; Rope of Life not used to block lethal; Giant Trunade held with nothing Set; attack target
+      (Giant Orc hit Renge over an attack-position Snipe Hunter); Ultimate Offering tributed a set Giant Orc to set Great
+      Maju; Mystic Tomato fetched 100-ATK Renge mid-battle. Masked Beast plan: Monster Reborn as the second summon for Des
+      Gardius; summon Manju (not Allure) with The Masked Beast in hand; summon, not set, Manju when ARA is in hand.
+
+  - id: YGO-163
+    title: Monarch deck game plan
+    status: next
+    notes: >
+      Theo's rules: always Set Gravekeeper's Spy unless it gives lethal, and float it into another Gravekeeper; Instant
+      Fusion only as tribute fodder for a Monarch; learn to use Soul Exchange (the bot never plays it).
 
   - id: stats-from-effects
     title: Reexamine effect monsters with 0 or ? ATK/DEF
