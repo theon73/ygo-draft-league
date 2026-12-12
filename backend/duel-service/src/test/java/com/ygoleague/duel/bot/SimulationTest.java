@@ -43,6 +43,7 @@ class SimulationTest {
     void unknownBotProfilesAreRefused() {
         assertThat(Bots.create(null, 1, null)).isInstanceOf(GenericBot.class);
         assertThat(Bots.create("random", 1, null)).isInstanceOf(RandomBot.class);
+        assertThat(Bots.create("search", null, 1, null)).isInstanceOf(SearchBot.class);   // the YGO-165 spike
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> Bots.create("smart", 1, null))
                 .hasMessageContaining("unknown bot profile 'smart'");
     }

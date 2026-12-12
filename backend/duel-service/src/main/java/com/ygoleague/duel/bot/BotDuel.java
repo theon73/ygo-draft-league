@@ -53,6 +53,8 @@ public final class BotDuel {
                 bySeat[seat] = player == 0 ? bot0 : bot1;
                 fallback[seat] = new RandomBot(Bots.seed(spec, player) ^ 0x5DEECE66DL, cards);
             }
+            List<byte[]> history = new java.util.ArrayList<>();   // every answer sent: a SearchBot replays them (YGO-165)
+            for (Bot b : bySeat) if (b instanceof SearchBot s) s.attach(engine, spec, history);
             List<Message> messages = duel.advance();
             int answers = 0, refused = 0;
             while (!duel.finished() && duel.turn() <= MAX_TURNS && answers < MAX_ANSWERS) {
@@ -60,7 +62,9 @@ public final class BotDuel {
                 boolean wasRefused = !messages.isEmpty() && messages.getLast() instanceof Retry;
                 if (wasRefused) refused++;
                 Bot bot = wasRefused ? fallback[p.player()] : bySeat[p.player()];
-                messages = duel.answer(bot.answer(p, duel.board(p.player())));
+                byte[] answer = bot.answer(p, duel.board(p.player()));
+                history.add(answer);
+                messages = duel.answer(answer);
                 answers++;
             }
             int[] lp = new int[2];
