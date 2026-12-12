@@ -45,6 +45,7 @@ final class CardRules {
 
     private final Values values;
     private final Cards cards;
+    private final EffectStats stats;
     private final java.util.Random rng;
 
     CardRules(Values values, Cards cards) {
@@ -54,7 +55,13 @@ final class CardRules {
     CardRules(Values values, Cards cards, java.util.Random rng) {
         this.values = values;
         this.cards = cards;
+        this.stats = new EffectStats(cards);
         this.rng = rng;
+    }
+
+    /** Stats of monsters not on the field yet, with those that come from their effect worked out (YGO-164). */
+    EffectStats stats() {
+        return stats;
     }
 
     /** Whether the bot has used its Normal Summon this turn (set by the bot): a Special Summon can still feed a Tribute. */
@@ -614,7 +621,7 @@ final class CardRules {
             int n = d.level() >= 7 ? 2 : 1;
             if (mine.size() >= n || mine.size() + 1 < n) continue;   // possible anyway, or still not enough
             int others = mine.subList(0, n - 1).stream().mapToInt(Integer::intValue).sum();
-            best = Math.max(best, Math.max(Values.CARD, d.attack()) - others);
+            best = Math.max(best, Math.max(Values.CARD, stats.attack(d.code(), board.seat(), board)) - others);
         }
         return best;
     }
@@ -1634,7 +1641,7 @@ final class CardRules {
         if (back == null) return Verdict.no("nothing of the bot's destroyed in battle");
         if (board.me().fieldMonsters().count() >= 5) return Verdict.no("no free Monster Zone");
         int hand = board.me().hand().size() * Values.CARD;
-        int body = Math.max(Values.CARD, data(back.code()).attack() + ROPE_BOOST);
+        int body = Math.max(Values.CARD, stats.attack(back.code(), board.seat(), board) + ROPE_BOOST);
         if (!board.myTurn()) {
             List<Card> attackers = yetToAttack(null, board);
             int blockers = (int) board.me().fieldMonsters().count();
