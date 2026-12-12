@@ -152,6 +152,22 @@ prints A's win rate with a 95% interval, wins going first and second, turns, how
 bug; a refused answer is replaced by a random legal one so the duel goes on). About 20 ms a duel on one core.
 `Simulation.run` does the same from code.
 
+`paired=true` (YGO-166) plays duplicate duels: each seed twice, with who goes first swapped. The shuffles are dealt by
+seat, so in a mirror match each side gets exactly the draws the other had, and the report adds each pair's result
+(A won both, split, B won both) with A's rate and a narrower interval. `botA=search` is the search spike (YGO-165,
+`docs/search-bot-spike.md`); `-PsearchTrace` prints each pick it changed.
+
+**The branch-point test** (YGO-166) shows where the search bot's picks win or lose games: both sides play as the
+generic bot while the search watches, and every Main Phase where it would have picked differently is played out both
+ways from the same spot, with the same draws after it:
+
+```sh
+./gradlew :duel-service:branchBench --args="src/spike/decks/demise-koa.ydk duels=1000 plan=demise-koa out=report.md"
+```
+
+A second deck and `planB=` make it a cross match. The report ranks the changes (by kind, and by card) by how often the
+search's pick won where the generic bot's lost, minus the reverse.
+
 ## The native core
 
 Needs git and a C++17 compiler (clang++ on a Mac, g++ on Linux). From `backend/`:

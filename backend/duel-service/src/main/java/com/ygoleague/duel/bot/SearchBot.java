@@ -63,6 +63,17 @@ public final class SearchBot implements Bot {
     private DuelEngine engine;
     private DuelSpec spec;
     private List<byte[]> history;
+    private java.util.function.Consumer<Divergence> shadow;
+
+    /**
+     * A Main Phase where the search would have changed the fallback's pick (YGO-166): the duel up to that prompt (its
+     * spec and every answer before it) and both picks, for {@link BranchBench} to play out from there both ways.
+     *
+     * @param seat   the seat that was asked
+     * @param labels the two picks in words ("summon Gravekeeper's Spy"), the fallback's first
+     */
+    public record Divergence(DuelSpec spec, List<byte[]> history, int seat, int turn, int phase, byte[] own, byte[] search,
+                             String ownLabel, String searchLabel, int ownScore, int searchScore, String board) {}
 
     /**
      * @param fallback the bot it plays as (GenericBot, with a game plan if any): every prompt but the searched ones
@@ -74,6 +85,15 @@ public final class SearchBot implements Bot {
         this.cards = cards;
         this.values = new Values(CardTags.shipped());
         this.seed = seed;
+    }
+
+    /**
+     * Shadow mode (YGO-166): the bot always plays the fallback's pick, and reports each Main Phase where the search
+     * would have picked something else.
+     */
+    public SearchBot shadow(java.util.function.Consumer<Divergence> listener) {
+        this.shadow = listener;
+        return this;
     }
 
     /** The duel it plays in: its spec and the answers sent so far (a live list, appended to as the duel goes on). */
@@ -116,6 +136,11 @@ public final class SearchBot implements Bot {
         // Graveyard is for (Foolish Burial), and the fallback won't come back to a pick it was talked out of this turn.
         if (ownScore == null || bestScore == null || bestScore <= ownScore + MARGIN) return own;
         OVERRIDES.incrementAndGet();
+        if (shadow != null) {
+            shadow.accept(new Divergence(spec, List.copyOf(history), prompt.player(), board.turn(), board.phase(), own, best,
+                    describe(m, own, board), describe(m, best, board), ownScore, bestScore, sketch(board)));
+            return own;
+        }
         if (TRACE) System.out.printf("search T%d %s: %s %d -> %s %d%n", board.turn(), board.phase() == MAIN1 ? "M1" : "M2",
                 describe(m, own, board), ownScore, describe(m, best, board), bestScore);
         if (TRACE) System.out.printf("  why: %s%n   vs: %s%n", ownWhy, bestWhy);
@@ -264,6 +289,23 @@ public final class SearchBot implements Bot {
 
     private static String key(Card c) {
         return c.code() + "@" + c.location() + ":" + c.sequence();
+    }
+
+    /** The board in a line, as the bot sees it: LP, hand, both fields (for reading a branch point). */
+    String sketch(Board b) {
+        java.util.function.Function<Card, String> name = c -> c.known() && c.code() != 0
+                ? cards.card(c.code()).map(d -> d.name()).orElse("?") : "?";
+        java.util.function.Function<Board.Side, String> spells = side -> side.fieldSpells()
+                .map(c -> c.faceUp() ? name.apply(c) : "set " + (c.controller() == b.seat() ? name.apply(c) : "card")).toList().toString();
+        return String.format("LP %d/%d | hand %s | mine %s %s | theirs %s %s (hand %d)", b.myLp(), b.opponentLp(),
+                b.me().hand().stream().map(name).toList(), monstersSeen(b.me(), b), spells.apply(b.me()),
+                monstersSeen(b.opponent(), b), spells.apply(b.opponent()), b.opponent().handCount());
+    }
+
+    private String monstersSeen(Board.Side side, Board b) {
+        return side.fieldMonsters().map(c -> (c.faceUp() || c.controller() == b.seat()
+                ? cards.card(c.code()).map(d -> d.name()).orElse("?") : "set") + " " + c.attack() + "/" + c.defense()
+                + (c.faceUp() ? (c.inAttack() ? " atk" : " def") : " facedown")).toList().toString();
     }
 
     private String monsters(Board.Side side) {

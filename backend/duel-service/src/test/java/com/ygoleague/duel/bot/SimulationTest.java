@@ -23,6 +23,31 @@ class SimulationTest {
     }
 
     @Test
+    void pairedRunsShareASeedPerPairAndSwapWhoGoesFirst() {
+        // YGO-166: duplicate duels. The shuffles are dealt by seat, so the pair's two sides get each other's draws.
+        Simulation.Config c = new Simulation.Config(new Simulation.Side("a", DuelSpec.Deck.EMPTY, "generic"),
+                new Simulation.Side("b", DuelSpec.Deck.EMPTY, "random"), 4, 100, 1, DuelSpec.Rules.DEFAULT, true);
+        assertThat(List.of(0, 1, 2, 3).stream().map(i -> Simulation.spec(c, i).seed())).containsExactly(100L, 100L, 101L, 101L);
+        assertThat(List.of(0, 1, 2, 3).stream().map(i -> Simulation.spec(c, i).firstPlayer())).containsExactly(0, 1, 0, 1);
+    }
+
+    @Test
+    void pairedRateCountsEachPairOnce() {
+        // A wins both of pair 1, splits pair 2: 0.75, and the sweeps say so.
+        List<BotDuel.Outcome> o = List.of(outcome(0), outcome(0), outcome(0), outcome(1));
+        Simulation.Config c = new Simulation.Config(new Simulation.Side("a", DuelSpec.Deck.EMPTY, "generic"),
+                new Simulation.Side("b", DuelSpec.Deck.EMPTY, "generic"), 4, 1, 1, DuelSpec.Rules.DEFAULT, true);
+        Simulation.Report r = new Simulation.Report(c, o, 0);
+        assertThat(r.pairedRateA()[0]).isEqualTo(0.75);
+        assertThat(r.sweeps()).containsExactly(1, 1, 0);
+        assertThat(r.format()).contains("pairs: A won both 1, split 1, B won both 0");
+    }
+
+    static BotDuel.Outcome outcome(int winner) {
+        return new BotDuel.Outcome(winner, true, 1, 10, new int[]{0, 0}, 0, 100, 0, List.of());
+    }
+
+    @Test
     void wilsonIntervalIsHonestForSmallRuns() {
         double[] w = Simulation.wilson(8, 10);
         assertThat(w[0]).isEqualTo(0.8);

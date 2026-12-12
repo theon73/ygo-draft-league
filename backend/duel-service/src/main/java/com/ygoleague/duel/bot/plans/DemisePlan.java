@@ -272,6 +272,15 @@ final class DemisePlan implements Layer {
             Integer i = activation(m, TRADE_IN);
             if (i != null && use("trade-in")) return Answers.command(ACTIVATE, i);
         }
+        // 1b. With Demise already out, the wipe comes before a searcher's summon, which it would destroy (YGO-166).
+        Integer earlyWipe = demiseEffect(m);
+        boolean backrowToClear = board.opponent().fieldSpells().findAny().isPresent()
+                && List.of(HEAVY_STORM, TRUNADE, FORCED_CEASEFIRE).stream().anyMatch(c -> activation(m, c) != null);
+        if (demiseOut != null && earlyWipe != null && wipePlanned && !backrowToClear && opponentHasCards(board)
+                && board.myLp() > WIPE_COST && use("wipe")) {
+            wiped = true;
+            return Answers.command(ACTIVATE, earlyWipe);
+        }
         // 2. A searcher, when a piece is missing.
         Integer searcher = searcherFor(h, summonable);
         if (searcher != null) {
@@ -310,10 +319,13 @@ final class DemisePlan implements Layer {
         // which he needs.
         Integer garzett = index(m.summonable(), GARZETT);
         if (garzett != null && garzettLethal(board, activation(m, MEGAMORPH) != null) && use("garzett")) return Answers.command(SUMMON, garzett);
+        // 7b. Garzett when he's big (Theo, 2026-12-12, from YGO-166's branch-point test): he beats their strongest monster.
+        if (garzett != null && garzettBig(board) && use("garzett-big")) return Answers.command(SUMMON, garzett);
         // 8. The Normal Summon: Insect Knight, Neo Bug, then searchers; Set instead when it would end up in defense anyway.
         for (int code : List.of(KNIGHT, NEO, MANJU, SENJU, SONIC)) {
             if (!summonable.contains(code)) continue;
-            if (attack(code) < threshold(board)) {
+            // Searchers are summoned face-up even when they'd be outclassed: Set, they search nothing (Theo, 2026-12-12).
+            if (attack(code) < threshold(board) && !SEARCHERS.contains(code)) {
                 Integer set = index(m.monsterSettable(), code);
                 if (set != null && use("normal")) return Answers.command(SET_MONSTER, set);
             } else {
@@ -436,6 +448,26 @@ final class DemisePlan implements Layer {
                     .mapToInt(c -> 2 * attack(c.code()) - c.attack()).max().orElse(0);
         }
         if (bestDamage + Math.max(0, extra) < board.opponentLp()) return false;
+        garzettTribute = best.sequence();
+        return true;
+    }
+
+    /**
+     * Garzett when he's big: the Tribute (any monster of the bot's with 1400+ original ATK, Demise only when nothing else
+     * will do) makes him at least 1000 stronger than the Tribute and stronger than the opponent's strongest face-up
+     * monster. In the branch-point test the Tribute was nearly always Demise after the wipe (4800).
+     */
+    private boolean garzettBig(Board board) {
+        int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        Card best = null;
+        for (Card t : board.me().fieldMonsters().filter(c -> c.code() != 0).toList()) {
+            int doubled = 2 * attack(t.code());
+            if (attack(t.code()) < 1400 || doubled <= theirBest || doubled < t.attack() + 1000) continue;
+            boolean better = best == null || (best.code() == DEMISE && t.code() != DEMISE)
+                    || (best.code() == DEMISE) == (t.code() == DEMISE) && attack(t.code()) > attack(best.code());
+            if (better) best = t;
+        }
+        if (best == null) return false;
         garzettTribute = best.sequence();
         return true;
     }

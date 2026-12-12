@@ -277,6 +277,41 @@ class SummonRulesTest {
         assertThat(new GenericBot(1, CARDS).answer(prompt, unseen)).isEqualTo(Answers.index(0));
     }
 
+    // ---- YGO-166: from the branch-point test
+
+    static final int SONIC_BIRD = 57617178, ATK_2200_L4 = 3_000_007;
+
+    static {
+        DATA.put(SONIC_BIRD, new CardData(SONIC_BIRD, "Sonic Bird", TYPE_MONSTER | 0x20, 4, 0x10, 0, 1400, 1000));
+        DATA.put(ATK_2200_L4, new CardData(ATK_2200_L4, "vanilla 2200", TYPE_MONSTER, 4, 0x20, 0, 2200, 0));
+    }
+
+    @Test
+    void aBeaterIsSummonedWhenTheStrongerMonsterIsStuckInDefenseWithLessDef() {
+        // Their Goblin Attack Force at 2300/0 in Defense Position: a 2200 destroys it this turn, so it holds the field.
+        Card stuck = monster(THEM, 0, 2300, 0, POS_FACEUP_DEFENSE);
+        Card beater = inHand(ATK_2200_L4, 0, TYPE_MONSTER);
+        Board board = at(MAIN1, List.of(), List.of(stuck), List.of(beater), List.of(), 30);
+        SelectIdleCmd m = new SelectIdleCmd(ME, List.of(beater.ref()), List.of(), List.of(), List.of(beater.ref()), List.of(),
+                List.of(), true, true, false);
+        assertThat(bot.answer(m, board)).isEqualTo(Answers.command(SUMMON, 0));
+        // In Attack Position at 2300 it would win the battle: Set.
+        Card attacking = monster(THEM, 0, 2300, 0, POS_FACEUP_ATTACK);
+        Board against = at(MAIN1, List.of(), List.of(attacking), List.of(beater), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(m, against)).isEqualTo(Answers.command(SET_MONSTER, 0));
+    }
+
+    @Test
+    void aSearcherIsSummonedNotSetEvenWhenOutclassed() {
+        // Sonic Bird Set searches nothing; summoned, it fetches a Ritual Spell even in front of a 2400.
+        Card theirs = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        Card bird = inHand(SONIC_BIRD, 0, TYPE_MONSTER | 0x20);
+        Board board = at(MAIN1, List.of(), List.of(theirs), List.of(bird), List.of(), 30);
+        SelectIdleCmd m = new SelectIdleCmd(ME, List.of(bird.ref()), List.of(), List.of(), List.of(bird.ref()), List.of(),
+                List.of(), true, true, false);
+        assertThat(bot.answer(m, board)).isEqualTo(Answers.command(SUMMON, 0));
+    }
+
     // ---- boards
 
     static SelectIdleCmd summoning(Card... hand) {

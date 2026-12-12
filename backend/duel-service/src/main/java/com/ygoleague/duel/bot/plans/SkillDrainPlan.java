@@ -47,7 +47,7 @@ final class SkillDrainPlan extends PlanBase {
     static final String ID = "skill-drain";
 
     static final int SKILL_DRAIN = 82732705, CAT = 24140059, GOLD = 75500286, HEAVY_STORM = 19613556, TRUNADE = 42703248,
-            FUSILIER = 51632798, ZERO_GRAVITY = 83133491, DOUBLE_SUMMON = 43422537;
+            FUSILIER = 51632798, ZERO_GRAVITY = 83133491, DOUBLE_SUMMON = 43422537, KARMA_CUT = 71587526;
     /** A beater: a Level 4 with this much ATK. */
     static final int BEATER_ATK = 2100;
     /** Call 6: below this DEF, Defense Position protects nothing; the monster stays in Attack Position. */
@@ -101,8 +101,10 @@ final class SkillDrainPlan extends PlanBase {
         };
     }
 
+    /** A face-up Skill Drain on either side: the opponent's negates the bot's monsters just the same (YGO-166). */
     boolean drainOut(Board board) {
-        return faceUpSpell(board, SKILL_DRAIN);
+        return faceUpSpell(board, SKILL_DRAIN)
+                || board.opponent().fieldSpells().anyMatch(c -> c.code() == SKILL_DRAIN && c.faceUp());
     }
 
     /** The bot's Skill Drain on the field, face-up or Set (call 2: Storm and Trunade would take it either way). */
@@ -125,6 +127,19 @@ final class SkillDrainPlan extends PlanBase {
             fusilierNoTribute = true;
             return Answers.command(SUMMON, fusilier);
         }
+        // 1b. Skill Drain for the bot's own Fusilier at half ATK (YGO-166): the card rules can't see the 1400 it adds,
+        // as Fusilier has no tags. The 1000 LP only out of reach of the opponent's attackers.
+        Integer drain = activation(m, SKILL_DRAIN);
+        if (drain != null && !drainOut(board) && halvedFusilier(board)
+                && board.myLp() - 1000 > board.opponent().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).mapToInt(Card::attack).sum()
+                && use("drain-fusilier"))
+            return Answers.command(ACTIVATE, drain);
+        // 1c. Karma Cut in Main Phase 1 on a monster none of the bot's beaters can get past (YGO-166): removing it opens
+        // the attacks, which the removal rule (one card for two) can't see.
+        Integer karma = activation(m, KARMA_CUT);
+        if (karma != null && board.phase() == MAIN1 && m.canBattle() && board.me().hand().size() >= 1 && blocked(board)
+                && use("karma-cut"))
+            return Answers.command(ACTIVATE, karma);
         // 2. Zero Gravity as a trick: the bot's stuck beaters back in Attack Position, when the attacks gain.
         Integer zg = activation(m, ZERO_GRAVITY);
         if (zg != null && board.phase() == MAIN1 && m.canBattle() && zeroGravityTrick(board) && use("zero-gravity"))
@@ -151,6 +166,21 @@ final class SkillDrainPlan extends PlanBase {
             return c != null && r.location() == LOCATION_MZONE && c.faceUp() && c.inAttack() && c.defense() < LOW_DEF;
         };
         return Narrow.idle(m, board, below, r -> banned.test(r) || m.repositionable().contains(r) && toDefense.test(r), noEffect);
+    }
+
+    /** The bot's own Fusilier face-up at half its ATK (summoned without Tributes, no Skill Drain out). */
+    boolean halvedFusilier(Board board) {
+        return board.me().fieldMonsters().anyMatch(c -> c.code() == FUSILIER && c.faceUp() && c.attack() < attack(FUSILIER));
+    }
+
+    /**
+     * Whether an opposing face-up monster stands in the way of every one of the bot's monsters: its battle stat (ATK in
+     * Attack Position, DEF in Defense) is at least the bot's best ATK.
+     */
+    boolean blocked(Board board) {
+        int best = board.me().fieldMonsters().filter(c -> c.code() != 0).mapToInt(Card::attack).max().orElse(0);
+        if (best == 0) return false;
+        return board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && (c.inAttack() ? c.attack() : c.defense()) >= best);
     }
 
     /**

@@ -87,3 +87,52 @@ Worth keeping:
    wins (Demise, Skill Drain), reviewing the traces like the practice-duel notes (YGO-162) could turn up new rules.
 2. **For a narrower search later:** one where the rules propose the plays and the search only checks something the
    rules can't, like whether a line is lethal. Never overriding a game plan's own picks would be part of it (Monarchs).
+
+## Branch-point test (YGO-166)
+
+Win rates mix every decision of a duel together. The branch-point test (`branchBench`, see the duel-service README)
+judges each disagreement on its own: both sides play as the generic bot with their game plan while the search watches,
+and every Main Phase where the search would have picked differently is played out both ways from the same spot, with
+the same draws after it. Rebuilding the duel at each point is exact: rebuilt bots answer as the log did, and playing on
+with the generic bot's own pick ends as the real duel did (both checked, both 0).
+
+| Deck (mirror, 1000 duels) | Branch points | Same winner either way | Search's pick won | Generic's pick won | Search right (95% CI) |
+|---|---|---|---|---|---|
+| Demise | 4,476 | 3,533 | 618 | 325 | 65.5% (62.4-68.5%) |
+| Skill Drain | 6,323 | 5,199 | 902 | 222 | 80.2% (77.8-82.5%) |
+
+Most single changes don't decide the duel (79-82% end the same either way); the decisive ones carry the signal. The
+full ranked lists are in `docs/branch-bench/`. The clearest:
+
+- **Demise:** Sonic Bird, Manju and Senju Set where a Normal Summon would have searched (search right 65, generic 17);
+  Demise's wipe used before Normal Summoning more searchers (25 to 0); Great Maju Garzett summoned where the generic bot
+  went to battle or ended the turn (44 to 2). The search's worst: Doom Dozer instead of Demise's wipe (5 to 28),
+  Advanced Ritual Art at the end of Main Phase 1 (7 to 30).
+- **Skill Drain:** Goblin Elite Attack Force and Zombyra the Dark Set instead of summoned (58 to 4) or Fusilier Dragon
+  summoned instead (51 to 2): under Skill Drain their drawbacks are gone. Goblin Attack Force and Indomitable Fighter Lei
+  Lei switched to Attack Position (48 to 5). Skill Drain activated rather than going to battle or ending the turn (52 to
+  7), Karma Cut used (21 to 0). The search's worst: Giant Trunade (34 to 60 over its patterns).
+
+**Duplicate duels** (`paired=true`), Demise, search vs generic, 400 duels: 63.5%; the pairs' interval is 59.6-67.4%
+against 58.7-68.1% unpaired, about 17% narrower. Less than the halving hoped for: whoever goes first already wins only
+49.5% of these mirror duels, so going first was never much of the noise.
+
+### After patching the rules (YGO-166)
+
+The branch-point test's findings became rules (`docs/bot-card-rules.md` "From the branch-point test", and the Demise
+and Skill Drain plans). The same tests again, `docs/branch-bench/*-before.md` and `*-after.md`:
+
+| Deck (mirror, 1000 duels) | Decisive disagreements before | After | Search right before | After |
+|---|---|---|---|---|
+| Demise | 943 | 762 | 65.5% | 64.8% |
+| Skill Drain | 1,124 | 470 | 80.2% | 57.4% (52.9-61.8%) |
+
+The patched patterns are gone (searchers Set, Garzett held back, beaters Set in front of a stuck 0-DEF monster,
+Skill Drain left Set, Karma Cut unused), and none of the new plays shows up as a mistake. Skill Drain's generic bot
+now plays close to what the search finds; Demise's next layer is Insect Knight and Neo Bug Set where a summon wins
+(25 to 1), and Doom Dozer before Trade-In (13 to 2).
+
+Win rates against the Gauntlet decks (400 duels each, same seeds) moved within noise: Demise 89.5/93.5/85.5% to
+91.3/93.3/88.0%, Skill Drain 95.8/95.5/98.5% to 94.0/94.3/97.5%, Monarchs unchanged, Skill Drain vs Demise 49.0% to
+48.5%. At 90-98% there's little room to show a gain, the Gauntlet decks got the general rules too, and each fix
+matters in a few percent of duels.

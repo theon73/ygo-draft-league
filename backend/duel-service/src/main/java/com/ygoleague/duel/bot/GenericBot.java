@@ -168,6 +168,8 @@ public final class GenericBot implements Bot {
             // line that doesn't (Senju's search on a 1400) mustn't stop a beater from being summoned.
             SummonPlan safe = bestSummon(m.summonable(), board, threat);
             if (safe != null) return summon(safe, m.summonable());
+            Integer searcher = searcher(m.summonable(), board);
+            if (searcher != null) return summon(SUMMON, searcher);
             SummonPlan best = bestSummon(m.summonable(), board, -1);
             int wall = wall(m.summonable(), board);
             if (wall >= 0) return summon(SUMMON, wall);   // rule 25: Cyber Valley against attackers it can't stop otherwise
@@ -191,7 +193,8 @@ public final class GenericBot implements Bot {
                 Card c = board.find(m.repositionable().get(i));
                 if (c == null || !c.faceUp() && rules.isFlipMonster(c.code())) continue;   // rule 18: flipped on purpose only
                 int attack = rules.battleAttack(c, board);   // Lily's with her boost while the bot can pay it (YGO-141)
-                boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle() && attack > threat;
+                boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle()
+                        && (attack > threat || destroysInBattle(attack, board));
                 boolean toDefense = c.inAttack() && c.faceUp() && attack < threat;
                 if ((toAttack || toDefense) && use("position:" + c.sequence())) return Answers.command(REPOSITION, i);
             }
@@ -397,7 +400,7 @@ public final class GenericBot implements Bot {
                 for (CardRules.TributeLine t : rules.tributeLines(d.code(), board)) {
                     int line = rules.summonLineWith(d.code(), t.attack(), t.tributes(), board);
                     if (line == Integer.MIN_VALUE || line <= none || line <= bestLine) continue;
-                    if (threat >= 0 && t.attack() < threat && !opponentHasNoMonsters(board)) continue;
+                    if (threat >= 0 && t.attack() < threat && !opponentHasNoMonsters(board) && !destroysInBattle(t.attack(), board)) continue;
                     best = new SummonPlan(i, t.attack(), new CardRules.SummonWay(t.tributes().size(), false, false), false,
                             t.tributes().stream().map(Card::ref).toList());
                     bestLine = line;
@@ -410,7 +413,7 @@ public final class GenericBot implements Bot {
                 if (line == Integer.MIN_VALUE || way.tributes() > 0 && line <= none) continue;
                 if (line <= bestLine) continue;
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
-                if (threat >= 0 && attack < threat && !clears && !opponentHasNoMonsters(board)) continue;
+                if (threat >= 0 && attack < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) continue;
                 best = new SummonPlan(i, attack, way, clears, List.of());
                 bestLine = line;
             }
@@ -924,7 +927,8 @@ public final class GenericBot implements Bot {
         int printed = CardRules.atkFromTributes(d.code())
                 ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0)
                 : rules.stats().attack(d.code(), board.seat(), board);   // YGO-164: stats from effects
-        boolean attack = rules.battleAttack(d.code(), printed, board) >= threat(board) || opponentHasNoMonsters(board);
+        int atk = rules.battleAttack(d.code(), printed, board);
+        boolean attack = atk >= threat(board) || opponentHasNoMonsters(board) || destroysInBattle(atk, board);
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
                 : new int[]{POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE, POS_FACEUP_ATTACK, POS_FACEDOWN_ATTACK};
@@ -1022,6 +1026,33 @@ public final class GenericBot implements Bot {
     }
 
     // ---- values
+
+    /**
+     * Whether a monster with {@code attack} would destroy in battle this turn every opposing monster that out-ATKs it
+     * (YGO-166): each is face-up in Defense Position with less DEF, and the bot can still attack (Main Phase 1, not the
+     * first turn). Goblin Attack Force stuck in Defense at 2300/0 stopped a 2200 beater from being summoned or switched
+     * to attack, though the beater would destroy it.
+     */
+    static boolean destroysInBattle(int attack, Board board) {
+        if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return false;
+        List<Card> stronger = board.opponent().fieldMonsters().filter(c -> c.faceUp() && c.attack() >= attack).toList();
+        return !stronger.isEmpty() && stronger.stream().allMatch(c -> !c.inAttack() && c.defense() < attack);
+    }
+
+    /**
+     * A monster to Normal Summon for its search (Sonic Bird, Manju, Senju) rather than Set anything (YGO-166), when the
+     * summon doesn't leave the bot in lethal range; null if none.
+     */
+    private Integer searcher(List<CardRef> summonable, Board board) {
+        if (board.me().deckCount() == 0) return null;
+        for (int i = 0; i < summonable.size(); i++) {
+            CardData d = data(summonable.get(i).code());
+            if (d.level() > 4 || !rules.searchesOnSummon(d.code()) || rules.isFlipMonster(d.code())) continue;
+            if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
+            return i;
+        }
+        return null;
+    }
 
     /** The opponent's strongest face-up monster's ATK: what a monster must beat to be safe in Attack Position. */
     private static int threat(Board board) {

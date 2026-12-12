@@ -38,7 +38,17 @@ public final class Simulation {
         }
     }
 
-    public record Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules) {}
+    /**
+     * @param paired duplicate duels (YGO-166): duels {@code 2k} and {@code 2k+1} share a seed and swap who goes first.
+     *               The shuffles are dealt by seat, so in a mirror match each side gets exactly the draws the other had,
+     *               and a pair's result is about the bots, not the luck. Off: every duel its own seed.
+     */
+    public record Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules, boolean paired) {
+
+        public Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules) {
+            this(a, b, duels, seed, threads, rules, false);
+        }
+    }
 
     /** Every duel's outcome, with A as player 0 and B as player 1. */
     public record Report(Config config, List<BotDuel.Outcome> outcomes, long millis) {
@@ -63,6 +73,38 @@ public final class Simulation {
             return outcomes.stream().mapToLong(BotDuel.Outcome::refused).sum();
         }
 
+        /** Paired runs: pairs where A won both duels, split them, B won both (draws and unfinished count as half). */
+        public int[] sweeps() {
+            int[] out = new int[3];
+            for (double score : pairScores()) out[score == 1 ? 0 : score == 0 ? 2 : 1]++;
+            return out;
+        }
+
+        /**
+         * Paired runs: A's share, from each pair's score (1, 0.5 or 0), with a 95% interval from the pairs' own spread.
+         * Luck shared within a pair cancels, so this interval is narrower than {@link #winRateA()}'s on the same duels.
+         */
+        public double[] pairedRateA() {
+            List<Double> scores = pairScores();
+            int n = scores.size();
+            if (n == 0) return new double[]{0, 0, 1};
+            double mean = scores.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            double var = n < 2 ? 0 : scores.stream().mapToDouble(x -> (x - mean) * (x - mean)).sum() / (n - 1);
+            double half = 1.96 * Math.sqrt(var / n);
+            return new double[]{mean, Math.max(0, mean - half), Math.min(1, mean + half)};
+        }
+
+        private List<Double> pairScores() {
+            List<Double> out = new ArrayList<>();
+            for (int i = 0; i + 1 < outcomes.size(); i += 2)
+                out.add((score(outcomes.get(i)) + score(outcomes.get(i + 1))) / 2);
+            return out;
+        }
+
+        private static double score(BotDuel.Outcome o) {
+            return o.winner() == 0 ? 1 : o.winner() == 1 ? 0 : 0.5;
+        }
+
         /** A's share of the duels, with a 95% Wilson interval: {rate, low, high}. */
         public double[] winRateA() {
             return wilson(winsA(), outcomes.size());
@@ -72,11 +114,18 @@ public final class Simulation {
             int n = outcomes.size();
             StringBuilder s = new StringBuilder();
             Side a = config.a(), b = config.b();
-            s.append(String.format(Locale.ROOT, "A: %s (%s) vs B: %s (%s), %d duels, seeds %d..%d, %.1f s%n",
-                    a.name(), a.label(), b.name(), b.label(), n, config.seed(), config.seed() + n - 1, millis / 1000.0));
+            s.append(String.format(Locale.ROOT, "A: %s (%s) vs B: %s (%s), %d duels, seeds %d..%d%s, %.1f s%n",
+                    a.name(), a.label(), b.name(), b.label(), n, config.seed(),
+                    config.seed() + (config.paired() ? (n - 1) / 2 : n - 1), config.paired() ? " (paired)" : "", millis / 1000.0));
             double[] w = winRateA();
             s.append(String.format(Locale.ROOT, "  A wins %d (%s, 95%% CI %s-%s), B wins %d, draws %d, unfinished %d%n",
                     winsA(), pct(w[0]), pct(w[1]), pct(w[2]), winsB(), draws(), unfinished()));
+            if (config.paired()) {
+                double[] p = pairedRateA();
+                int[] sweeps = sweeps();
+                s.append(String.format(Locale.ROOT, "  pairs: A won both %d, split %d, B won both %d; A's rate %s, 95%% CI %s-%s%n",
+                        sweeps[0], sweeps[1], sweeps[2], pct(p[0]), pct(p[1]), pct(p[2])));
+            }
             long aFirst = outcomes.stream().filter(o -> o.firstPlayer() == 0).count();
             long aFirstWins = outcomes.stream().filter(o -> o.firstPlayer() == 0 && o.winner() == 0).count();
             long bFirstWins = outcomes.stream().filter(o -> o.firstPlayer() == 1 && o.winner() == 1).count();
@@ -118,11 +167,11 @@ public final class Simulation {
         }
     }
 
-    /** Duel {@code i}: seed {@code seed + i}; A goes first in even duels, B in odd ones. */
+    /** Duel {@code i}: seed {@code seed + i} ({@code seed + i/2} paired); A goes first in even duels, B in odd ones. */
     static DuelSpec spec(Config c, int i) {
         Player a = new Player(DuelSpec.Controller.BOT, c.a().bot(), c.a().deck(), null, null, null, null, null, c.a().plan());
         Player b = new Player(DuelSpec.Controller.BOT, c.b().bot(), c.b().deck(), null, null, null, null, null, c.b().plan());
-        return new DuelSpec(c.seed() + i, c.rules(), List.of(a, b), i % 2);
+        return new DuelSpec(c.seed() + (c.paired() ? i / 2 : i), c.rules(), List.of(a, b), i % 2);
     }
 
     static String reason(BotDuel.Outcome o) {
@@ -154,12 +203,12 @@ public final class Simulation {
 
     /**
      * {@code <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=<id>] [planB=<id>] [seed=1]
-     * [threads=<cores>] [ruleset=MR5]}. Needs system properties {@code duel.engine.library} and {@code duel.engine.vendor} (the Gradle
+     * [threads=<cores>] [ruleset=MR5] [paired=false]}. Needs system properties {@code duel.engine.library} and {@code duel.engine.vendor} (the Gradle
      * task sets them).
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
-            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [seed=1] [threads=N] [ruleset=MR5]");
+            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [seed=1] [threads=N] [ruleset=MR5] [paired=false]");
             System.exit(2);
         }
         Map<String, String> opts = new TreeMap<>();
@@ -178,7 +227,8 @@ public final class Simulation {
                 Integer.parseInt(opts.getOrDefault("duels", "200")),
                 Long.parseLong(opts.getOrDefault("seed", "1")),
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
-                new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null));
+                new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null),
+                Boolean.parseBoolean(opts.getOrDefault("paired", "false")));
         System.out.print(run(engine, c).format());
         long searches = SearchBot.SEARCHES.get();
         if (searches > 0)   // the search spike's numbers (YGO-165)
