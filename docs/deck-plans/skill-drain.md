@@ -127,7 +127,10 @@ How the calls were built:
 
 | Duel / replay | Turn | Bot did | Should have |
 |---|---|---|---|
-| | | | |
+| Theo, 2026-12-11 | | Set nothing while holding Giant Trunade | Set its Traps: Trunade returns them (fixed for every deck, YGO-162) |
+| Theo, 2026-12-11 | | No Bottomless Trap Hole on Vanity's Fiend or Mobius (Mobius then destroyed it) | Bottomless them (fixed for every deck, YGO-162) |
+| Theo, 2026-12-11 | | Giant Orc attacked Renge rather than an Attack Position Snipe Hunter | Snipe Hunter (fixed for every deck, YGO-162) |
+| Theo, 2026-12-11 | | No Zero Gravity against three direct attacks for 6100 | Zero Gravity (call 5's check waited for a Battle Phase step the core never announces; fixed, YGO-162) |
 
 ## Open questions
 

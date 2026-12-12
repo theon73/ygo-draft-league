@@ -526,13 +526,14 @@ final class CardRules {
     // ---- rule 20: setting cards while holding a wipe
 
     /**
-     * Whether the bot holds a Spell/Trap wipe that hits both sides (Heavy Storm): then it Sets only the cards it
-     * expects to use on the opponent's next turn (rule 20).
+     * Whether the bot holds a Spell/Trap wipe that destroys both sides' (Heavy Storm): then it Sets only the cards it
+     * expects to use on the opponent's next turn (rule 20). Not Giant Trunade (YGO-162: the bot held every card): it
+     * returns the bot's Set cards to its hand, so they cost nothing.
      */
     boolean holdsSpellTrapWipe(Board board) {
         for (Card c : board.me().hand()) {
             for (CardTags.Effect e : values.tags().effects(c.code())) {
-                if (e.when().startsWith("activate") && e.removes() && "both".equals(e.side()) && "all".equals(e.scope())
+                if (e.when().startsWith("activate") && e.removes() && !e.does("bounce") && "both".equals(e.side()) && "all".equals(e.scope())
                         && (e.hasFilter("spelltrap") || "spelltrap".equals(e.zone()))) return true;
             }
         }
@@ -1195,7 +1196,8 @@ final class CardRules {
      * opponent's strongest face-up monster (or they have none): "not in most cases" (Theo).
      */
     List<TributeLine> tributeLines(int code, Board board) {
-        List<Card> mine = board.me().fieldMonsters().filter(Card::faceUp).toList();
+        // The bot's own Set monsters too: Garzett reads the Tribute's printed ATK, face-down or not (YGO-162).
+        List<Card> mine = board.me().fieldMonsters().filter(c -> c.faceUp() || c.code() != 0).toList();
         List<TributeLine> lines = new ArrayList<>();
         if (code == GARZETT) {
             for (Card c : mine)
@@ -1614,6 +1616,46 @@ final class CardRules {
         return new Verdict(gain, null, "with " + best + " vs without " + without);
     }
 
+
+    // ---- Rope of Life (YGO-162)
+
+    static final int ROPE_OF_LIFE = 93382620;
+    /** What Rope of Life adds to the monster it brings back. */
+    static final int ROPE_BOOST = 800;
+
+    /**
+     * Rope of Life (Theo, YGO-162: it wasn't used to bring Zure back as a blocker against Great Maju Garzett's lethal
+     * attack): the bot's monster just destroyed in battle comes back with 800 more ATK, for the bot's whole hand. Used
+     * when it stops lethal damage this turn (the opponent's attacks still to come are lethal with the bot's field as it
+     * is, and not with one more blocker), or when the monster is worth more than the hand it costs (a card each).
+     */
+    Verdict ropeOfLife(Board board) {
+        Card back = lastDestroyedInBattle(board);
+        if (back == null) return Verdict.no("nothing of the bot's destroyed in battle");
+        if (board.me().fieldMonsters().count() >= 5) return Verdict.no("no free Monster Zone");
+        int hand = board.me().hand().size() * Values.CARD;
+        int body = Math.max(Values.CARD, data(back.code()).attack() + ROPE_BOOST);
+        if (!board.myTurn()) {
+            List<Card> attackers = yetToAttack(null, board);
+            int blockers = (int) board.me().fieldMonsters().count();
+            boolean lethal = Values.damageNextTurn(attackers, blockers) >= board.myLp();
+            if (lethal && Values.damageNextTurn(attackers, blockers + 1) < board.myLp())
+                return new Verdict(Values.LETHAL - hand, null, "blocks lethal damage");
+        }
+        return new Verdict(body - hand, null, "brings back " + body + " for a hand of " + hand);
+    }
+
+    /** The bot's monster most recently destroyed in battle, now in its Graveyard (from the moves just seen), or null. */
+    private Card lastDestroyedInBattle(Board board) {
+        Card found = null;
+        for (Message m : board.recent()) {
+            if (!(m instanceof Message.Move mv) || (mv.reason() & Message.REASON_BATTLE) == 0) continue;
+            if (mv.from().controller() != board.seat() || mv.from().location() != LOCATION_MZONE || mv.to().location() != LOCATION_GRAVE) continue;
+            Card c = board.find(mv.to());
+            if (c != null) found = c;
+        }
+        return found;
+    }
 
     // ---- dodging (YGO-121)
 

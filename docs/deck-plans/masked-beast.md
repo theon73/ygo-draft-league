@@ -145,14 +145,37 @@ More calls made while building (Claude's):
 10. **Mystic Tomato** takes Tiki or Melchid only while Gardius is in hand and no mask is on the field; otherwise Newdoria.
 11. **Gold Sarcophagus on a bad hand:** with Gardius, a mask; with The Masked Beast, a Ritual Spell or Manju; with a
     Ritual Spell, The Masked Beast; else Manju.
-12. **Allure of Darkness's order** beyond Theo's: Sangan after Newdoria, before the masks; a key card only when nothing
-    else is DARK.
+12. **Allure of Darkness's order** beyond Theo's: Sangan after Newdoria, before the masks; never a key card (Theo,
+    2026-12-11: Allure then waits).
 
 ## Misplays seen
 
 | Duel / replay | Turn | Bot did | Should have |
 |---|---|---|---|
-| | | | |
+| Theo, 2026-12-11 | | No Trap Hole on a Tribute Summoned Vanity's Fiend | Trap Hole it (fixed for every deck, YGO-162: bot-card-rules.md) |
+| Theo, 2026-12-11 | | Monster Reborn on a Grand Tiki Elder to trade with a 1500, Gardius in hand | Keep Reborn as Gardius's second summon |
+| Theo, 2026-12-11 | | With The Masked Beast and Manju in hand, Allure of Darkness banished The Masked Beast | Summon Manju for Advanced Ritual Art, then the ritual |
+| Theo, 2026-12-11 | | Set Manju (ARA in hand) against three 1500s | Summon it: its search is The Masked Beast, ritual this turn |
+
+## Rules from the misplays (Theo, 2026-12-11; YGO-162)
+
+- **Monster Reborn is Gardius's other summon.** With Gardius in hand, the Normal Summon and Monster Reborn make his two
+  Tributes in one turn: Normal Summon any monster (Manju) and Reborn a Tiki or Melchid, or Normal Summon the mask and
+  Reborn anything. Otherwise Reborn waits for Gardius, unless there's a really good target.
+- **Allure of Darkness never banishes a key card.** With The Masked Beast and Manju, Manju's search makes the ritual.
+- **Manju is summoned, not Set, when its search completes the ritual this turn** (Advanced Ritual Art in hand: it
+  searches The Masked Beast; The Masked Beast in hand: it searches Advanced Ritual Art).
+
+Built as (Claude's calls, YGO-162):
+
+13. **"A really good target" for Monster Reborn** while Gardius waits: a monster with 2500 ATK or more in either
+    Graveyard (call 3's boss line). Reborn is held only while Gardius has a way out (the hand can make him, or a
+    Graveyard holds a mask).
+14. **The order:** a mask on the field alone, the Normal Summon brings the second when it can, else Reborn brings the
+    strongest monster in either Graveyard; monsters but no mask, a mask from the hand by Normal Summon, else Reborn's
+    mask from either Graveyard; an empty field with Reborn in hand, the Normal Summon goes first: a mask when a
+    Graveyard holds any monster, else Sangan or Manju when a Graveyard holds a mask.
+15. **Allure with only key cards to banish** waits (it was call 12's last resort).
 
 ## Open questions
 

@@ -95,6 +95,7 @@ public final class GenericBot implements Bot {
             rules.normalSummonUsed = false;
         }
         memory.update(board, tags);
+        if (board.myTurn() && normalSummonSeen(board)) rules.normalSummonUsed = true;
         if (!(p instanceof SelectCard)) attacker = null;
         return switch (p) {
             case SelectIdleCmd m -> idle(m, board);
@@ -103,8 +104,9 @@ public final class GenericBot implements Bot {
             case SelectEffectYesNo m -> Answers.yesNo(true);
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
             case SelectOption m -> Answers.index(option(m));
-            case SelectCard m -> attacker != null ? attackTarget(m, board) : intended(m.cards()).map(i -> Answers.cards(List.of(i)))
-                    .orElseGet(() -> selectCard(m, board));
+            // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
+            case SelectCard m -> attacker != null ? attackTarget(m, board) : (m.min() <= 1 ? intended(m.cards()) : java.util.Optional.<Integer>empty())
+                    .map(i -> Answers.cards(List.of(i))).orElseGet(() -> selectCard(m, board));
             case SelectUnselectCard m -> unselect(m, board);
             case SelectTribute m -> tribute(m, board);
             case SelectSum m -> sum(m, board);
@@ -212,6 +214,20 @@ public final class GenericBot implements Bot {
         }
         if (m.canEnd()) return Answers.command(END_TURN, 0);
         return Answers.command(TO_BATTLE, 0);
+    }
+
+    /**
+     * Whether the bot has just Normal (or Tribute) Summoned or Set a monster, by any route: a game plan above it summons
+     * without asking it (YGO-162: after the Fiends plan's Great Maju Garzett, Ultimate Offering still thought the turn's
+     * Normal Summon was unused, and offered nothing).
+     */
+    private static boolean normalSummonSeen(Board board) {
+        for (Message e : board.recent()) {
+            if (e instanceof Summoning s && s.type() == Message.MSG_SUMMONING && s.card().controller() == board.seat()) return true;
+            if (e instanceof Move mv && mv.from().location() == LOCATION_HAND && mv.to().location() == LOCATION_MZONE
+                    && mv.to().controller() == board.seat() && (mv.to().position() & POS_FACEDOWN) != 0) return true;
+        }
+        return false;
     }
 
     /** A Normal Summon or Set, which uses up the turn's Normal Summon (rule 9: a revival can feed a Tribute before it). */
@@ -469,17 +485,18 @@ public final class GenericBot implements Bot {
                 }
                 continue;
             }
-            Card target = bestTarget(c.attack(), targets);
+            Card target = bestTarget(c.attack(), targets, board);
             if (target == null && rules.canBoost(c.code(), board)) {
                 // Injection Fairy Lily (YGO-141): with her boost, on a monster worth the LP it costs.
-                Card boosted = bestTarget(rules.battleAttack(c, board), targets);
+                Card boosted = bestTarget(rules.battleAttack(c, board), targets, board);
                 if (boosted != null && rules.boostWorth(c.code(), boosted, board)) target = boosted;
             }
             if (target != null && !rules.worthAttackCost(c.code(), rules.values().value(target), board)) target = null;
             if (target != null) {
                 // The most valuable target, by the strongest attacker; into Set Spells/Traps, by the weakest one that
                 // can (rule 20: bait out single-target traps).
-                int score = 1000 * value(target) + (CardRules.setCards(board) > 0 ? -c.attack() : c.attack());
+                // (The target's worth alone here: its battle damage ranks one attacker's targets, not which attacks first.)
+                int score = 1000 * rules.values().worth(target, board) + (CardRules.setCards(board) > 0 ? -c.attack() : c.attack());
                 if (score > bestScore) {
                     bestIndex = i;
                     bestScore = score;
@@ -534,8 +551,11 @@ public final class GenericBot implements Bot {
         return Answers.command(BATTLE_END, 0);
     }
 
-    /** The most valuable of {@code targets} an attacker with {@code attack} ATK destroys and survives, or null. */
-    private Card bestTarget(int attack, List<Card> targets) {
+    /**
+     * The most valuable of {@code targets} an attacker with {@code attack} ATK destroys and survives ({@link
+     * #targetWorth}), or null.
+     */
+    private Card bestTarget(int attack, List<Card> targets, Board board) {
         int strongest = targets.stream().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         Card best = null;
         for (Card t : targets) {
@@ -544,9 +564,19 @@ public final class GenericBot implements Bot {
             else if (!t.known()) good = attack >= FACE_DOWN_ATTACK;
             else if (t.inAttack()) good = attack > t.attack() || (attack == t.attack() && t.attack() == strongest && attack > 0);
             else good = attack > t.defense();
-            if (good && (best == null || value(t) > value(best))) best = t;
+            if (good && (best == null || targetWorth(attack, t, board) > targetWorth(attack, best, board))) best = t;
         }
         return best;
+    }
+
+    /**
+     * What destroying {@code t} in battle is worth (YGO-162): the card rules' worth (its stat in its position, plus the
+     * threat its effect poses: Snipe Hunter's removal) and the battle damage the attack deals. Theo's case: Giant Orc
+     * attacked Renge's 2100 DEF rather than an Attack Position Snipe Hunter, by the bigger of ATK and DEF alone.
+     */
+    private int targetWorth(int attack, Card t, Board board) {
+        int damage = t.faceUp() && t.inAttack() ? Math.max(0, attack - t.attack()) : 0;
+        return rules.values().worth(t, board) + damage;
     }
 
     /** The attack's target: the one planned, else the best one, else take the attack back. */
@@ -562,7 +592,7 @@ public final class GenericBot implements Bot {
         Card mine = board.me().monsters().get(who);
         List<Card> targets = options.stream().map(board::find).toList();
         Card best = mine == null ? null : bestTarget(mine.attack(),
-                targets.stream().filter(c -> c != null && c.controller() != board.seat()).toList());
+                targets.stream().filter(c -> c != null && c.controller() != board.seat()).toList(), board);
         if (best != null) return Answers.cards(List.of(targets.indexOf(best)));
         skippedAttackers.add(who);
         if (m.cancelable()) return Answers.none();
@@ -574,6 +604,9 @@ public final class GenericBot implements Bot {
     private byte[] chain(SelectChain m, Board board) {
         if (m.chains().isEmpty()) return Answers.none();
         if (m.forced()) return Answers.index(0);
+        // The pick for the bot's own link still on the chain (Ultimate Offering's summon, chosen when it was activated)
+        // waits for that link to resolve, unless the bot chains something else now (YGO-162: passing here lost it).
+        CardRef pending = board.chain().stream().anyMatch(l -> l.player() == board.seat()) ? intent : null;
         intent = null;
         Integer ruled = response(m.chains(), board);
         if (ruled != null) return Answers.index(ruled);
@@ -583,6 +616,11 @@ public final class GenericBot implements Bot {
             if (a.card().location() == LOCATION_MZONE && rules.battleBoost(a.card().code()) != null) {
                 // Injection Fairy Lily (YGO-141): only when the boost turns the battle and is worth its LP.
                 if (rules.boostNow(a, board)) return Answers.index(i);
+                continue;
+            }
+            if (a.card().code() == CardRules.ROPE_OF_LIFE) {
+                // Its own rule (YGO-162): to block lethal, or when the monster is worth the hand.
+                if (rules.ropeOfLife(board).use() && use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
                 continue;
             }
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
@@ -603,6 +641,7 @@ public final class GenericBot implements Bot {
             if (spellOrTrap && !responding) continue;
             if (use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
         }
+        intent = pending;
         return Answers.none();
     }
 
@@ -751,8 +790,9 @@ public final class GenericBot implements Bot {
     }
 
     private byte[] tribute(SelectTribute m, Board board) {
-        List<CardRef> planned = plannedTributes;
+        List<CardRef> planned = !plannedTributes.isEmpty() ? plannedTributes : coverage.offeringTributes;
         plannedTributes = List.of();
+        coverage.offeringTributes = List.of();
         if (!planned.isEmpty() && m.min() <= planned.size()) {
             List<Integer> chosen = new ArrayList<>();
             for (int i = 0; i < m.cards().size(); i++) {
@@ -828,12 +868,27 @@ public final class GenericBot implements Bot {
     private int preference(CardRef ref, Board board) {
         int v = value(ref, board);
         if (ref.controller() != board.seat()) return v;
+        if (ref.location() == LOCATION_DECK && ref.code() != 0 && recruiting(board))
+            return data(ref.code()).attack() + rules.floaterValue(ref.code()) / 2;
         if (ref.location() == LOCATION_GRAVE && ref.code() != 0 && (data(ref.code()).type() & TYPE_SPELL) != 0)
             return rules.spellWorth(ref.code(), board);   // rule 18: Magician of Faith takes back the Spell that does most
         return switch (ref.location()) {
             case LOCATION_HAND, LOCATION_MZONE, LOCATION_SZONE -> -v;
             default -> v;
         };
+    }
+
+    /**
+     * Whether the bot's own chain link is a recruiter's: a monster that, destroyed in battle, Special Summons one with
+     * limited ATK from the Deck (Mystic Tomato, Shining Angel, Giant Rat). It comes out in Attack Position, often with
+     * the opponent's attacks still to come, so the pick goes by ATK (YGO-162: Tomato brought out Renge, 100 ATK, for its
+     * 2100 DEF), plus half of what it brings in turn when it's destroyed.
+     */
+    private boolean recruiting(Board board) {
+        if (board.chain().isEmpty() || board.chain().getLast().player() != board.seat()) return false;
+        return tags.effects(board.chain().getLast().code()).stream().anyMatch(e -> e.when().startsWith("trigger:destroyed")
+                && e.does("specialsummon") && e.zone() != null && e.zone().contains("deck")
+                && e.filter().stream().anyMatch(f -> f.startsWith("atk<=")));
     }
 
     // ---- zones, positions, declarations
@@ -860,7 +915,11 @@ public final class GenericBot implements Bot {
     private byte[] position(SelectPosition m, Board board) {
         int allowed = m.positions();
         CardData d = data(m.code());
-        boolean attack = rules.battleAttack(d.code(), d.attack(), board) >= threat(board) || opponentHasNoMonsters(board);
+        // The Garzetts' ATK comes from their Tributes, which are still on the field when the core asks (YGO-162: Great
+        // Maju was Set face-down at 0 DEF over a Giant Orc that made him 4400).
+        int printed = CardRules.atkFromTributes(d.code())
+                ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0) : d.attack();
+        boolean attack = rules.battleAttack(d.code(), printed, board) >= threat(board) || opponentHasNoMonsters(board);
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
                 : new int[]{POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE, POS_FACEUP_ATTACK, POS_FACEDOWN_ATTACK};

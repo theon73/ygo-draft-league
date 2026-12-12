@@ -607,7 +607,8 @@ print 0 or ? ATK or DEF) are on the board to go through (`stats-from-effects`).
 **Setting while holding a wipe** (Theo: it should factor in whether to Set cards when it has Heavy Storm): its own Set
 cards count against a both-sides wipe it holds. If the wipe is worth playing this turn, it goes first, then the Set;
 if not, the bot Sets only the cards it expects to use on the opponent's next turn and keeps the rest in hand. The same
-for a monster wipe it may fire soon: it doesn't flood the field with monsters.
+for a monster wipe it may fire soon: it doesn't flood the field with monsters. Giant Trunade doesn't count (YGO-162):
+it returns the bot's Set cards to its hand, so Setting under it costs nothing.
 
 Tests: Dark Hole before the bot's summon; the weakest attacker first into Set cards; Heavy Storm played before Setting
 when it's positive; with Heavy Storm held, only an attack trap Set against an attacker-heavy field.
@@ -921,3 +922,49 @@ of locks and summon spells won 42% against 22% with the previous bot.
   worth what the flip saves or wins less the card. Metalmorph's +300 DEF counts for a defending monster. Not weighed:
   the equip staying on afterwards, and Metalmorph's extra ATK when its monster attacks (half the target's ATK).
 - Still in the Main Phase as before: an equip Trap that wins a battle this turn goes on in Main Phase 1.
+
+## Build notes (YGO-162)
+
+Theo's practice duels of 2026-12-11. Each case is a test in the real engine (`BotMisplaysEngineTest`).
+
+- **Answers to summons and attacks lost their event.** The bot judges a response by what just happened (the board's
+  `recent`: messages since its last answer). After a Normal or Tribute Summon the core first opens the window for
+  negating the summon, and only then Trap Hole's; an attack passes several damage-step windows before Rope of Life's.
+  Passing on an empty window cleared the summon or attack, so Trap Hole and Bottomless Trap Hole were offered with
+  "nothing summoned" and held (Vanity's Fiend, Mobius; Special Summons have no such window, which is why The Masked
+  Beast was answered). Now every bot is wrapped in `CarriedEvents`: the turn's summons and attacks from its empty
+  windows are shown again with its next real choice. The bot below still sees every message once.
+- **The Battle Phase's steps aren't announced:** the core sends only the Battle Phase's start, so the board says
+  BATTLE_START through every attack. The Skill Drain plan's Zero Gravity waited for BATTLE_STEP and never fired.
+- **Attack targets** are ranked by worth (stat in its position, plus the threat of its effect) and the battle damage
+  the attack deals, no longer by the bigger of ATK and DEF: Giant Orc took Renge's 2100 DEF over an Attack Position
+  Snipe Hunter. Which attacker goes first still goes by the target's worth alone (rule 20's weakest-first into Set
+  cards).
+- **Recruiters** (a monster that, destroyed in battle, Special Summons one with limited ATK from the Deck: Mystic
+  Tomato, Shining Angel, Giant Rat) pick by ATK, plus half of what the monster brings when it's destroyed in turn. It
+  comes out in Attack Position, often with attacks still to come; Mystic Tomato had brought Renge (100 ATK).
+- **Giant Trunade** is no longer a reason to hold Set cards (rule 20): it returns them to the hand.
+- **Ultimate Offering and the Garzetts:** Great Maju Garzett's ATK (double his Tribute's printed ATK) now counts the
+  bot's own Set monsters as Tributes, Ultimate Offering values him by his Tribute lines and Tributes what the line
+  planned, a summon position for him goes by that ATK, and the effect's pick survives the chain prompt before it
+  resolves (it had fallen back to "the hand's least valuable card", Garzett at 0, which was then Set at 0 DEF). The
+  bot also notices a Normal Summon a game plan made without asking it.
+- **Rope of Life** (`CardRules.ropeOfLife`): the bot's monster destroyed in battle comes back with 800 more ATK for the
+  whole hand. Used when the opponent's attacks still to come are lethal and one more blocker stops that; otherwise
+  only when the monster (its ATK + 800, at least a card) is worth more than the hand (a card each).
+- **A rule's single pick** now answers only a prompt that asks for one card: Dark Factory's two-card pick got one and
+  was refused.
+
+Win rates with each deck's plan, 600 duels per opponent, same seeds (both sides' bots get the fixes):
+
+| Plan deck | Opponent | Before | After |
+|---|---|---|---|
+| Masked Beast | gauntlet-player-10 | 65.0% | 80.5% |
+| Masked Beast | gauntlet-player-19 | 64.3% | 81.2% |
+| Masked Beast | gauntlet-player-20 | 63.8% | 81.8% |
+| Skill Drain | gauntlet-player-10 | 92.5% | 95.2% |
+| Skill Drain | gauntlet-player-19 | 90.8% | 96.0% |
+| Skill Drain | gauntlet-player-20 | 96.8% | 98.7% |
+| Fiends | gauntlet-player-10 | 88.7% | 89.0% |
+| Fiends | gauntlet-player-19 | 83.3% | 85.7% |
+| Fiends | gauntlet-player-20 | 91.5% | 92.8% |
