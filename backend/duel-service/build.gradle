@@ -172,4 +172,5 @@ tasks.register('duelSim', JavaExec) {
     workingDir = projectDir
     systemProperty 'duel.engine.library', nativeLib.path
     systemProperty 'duel.engine.vendor', file('vendor').path
+    if (project.hasProperty('searchTrace')) systemProperty 'search.trace', 'true'   // SearchBot's overrides (YGO-165)
 }

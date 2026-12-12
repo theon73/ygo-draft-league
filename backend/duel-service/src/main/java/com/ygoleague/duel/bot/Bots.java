@@ -19,8 +19,13 @@ public final class Bots {
     public static final String GENERIC = "generic";
     /** Does nothing and lets you play ({@link PassiveBot}): the opponent of a hand-test duel (YGO-137). */
     public static final String PASSIVE = "passive";
+    /**
+     * The search spike (YGO-165, {@link SearchBot}): the generic bot, trying its Main Phase actions in a copy of the duel.
+     * Only in {@link BotDuel} (simulations); anywhere else it plays as the generic bot.
+     */
+    public static final String SEARCH = "search";
 
-    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE);
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE, SEARCH);
 
     private Bots() {}
 
@@ -30,6 +35,8 @@ public final class Bots {
      * answering even after passing on an empty "respond?" window ({@link CarriedEvents}, YGO-162).
      */
     public static Bot create(String profile, String plan, long seed, Cards cards) {
+        if (SEARCH.equals(profile))
+            return new SearchBot(create(GENERIC, plan, seed, cards), s -> create(GENERIC, plan, s, cards), cards, seed);
         Bot bot = create(profile, seed, cards);
         if (plan == null) return new CarriedEvents(bot);
         return new CarriedEvents(com.ygoleague.duel.bot.plans.Plans.layer(plan, cards)
@@ -49,6 +56,7 @@ public final class Bots {
             case RANDOM -> new RandomBot(seed, cards);
             case GENERIC_PLAIN -> new GenericBot(seed, cards, CardTags.none());
             case PASSIVE -> new PassiveBot(seed, cards);
+            case SEARCH -> create(SEARCH, null, seed, cards);
             default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
         };
     }

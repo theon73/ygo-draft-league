@@ -47,6 +47,19 @@ class BotDuelTest {
     }
 
     @Test
+    void searchBotsCopiesOfTheDuelMatchTheRealOneAndItReplaysExactly() throws Exception {
+        // YGO-165 spike: every try replays the duel so far; a copy out of step would mean the engine isn't deterministic.
+        long mismatches = SearchBot.MISMATCHES.get(), searches = SearchBot.SEARCHES.get();
+        Simulation.Report one = Simulation.run(TestEngine.get(), config("search", "generic", 4, 1));
+        Simulation.Report two = Simulation.run(TestEngine.get(), config("search", "generic", 4, 2));
+        assertThat(one.unfinished()).isZero();
+        assertThat(one.refused()).isZero();
+        assertThat(SearchBot.SEARCHES.get()).isGreaterThan(searches);
+        assertThat(SearchBot.MISMATCHES.get()).isEqualTo(mismatches);
+        assertThat(two.outcomes()).usingRecursiveFieldByFieldElementComparator().isEqualTo(one.outcomes());
+    }
+
+    @Test
     void genericBotHandlesRandomDecksFromTheWholePool() throws Exception {
         // Random 40-card decks from the March 2008 pool: every kind of prompt a classic card can raise.
         List<Integer> main = new ArrayList<>(), extra = new ArrayList<>();

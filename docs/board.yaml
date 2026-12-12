@@ -30,19 +30,23 @@ items:
       to come (Copycat, Relinquished, Phantom of Chaos, the Fusions) confirmed by Theo, 2026-12-11.
     links: [docs/bot-card-rules.md]
 
-  - id: search-bot-spike
+  - id: YGO-165
     title: "Spike: bot that tries Main Phase actions in the engine and keeps the best"
+    status: doing
+    notes: >
+      SearchBot (profile "search", simulations only): replays the real duel to try each Main Phase action, the generic
+      bot finishes the phase, scored with Values. Exact copies, ~150 ms a decision. First score 54% vs generic on the
+      saved decks, second (opponent's reply, Set cards stop attacks) 52%, third (threat frozen) 54%; random decks 49-50%.
+      The score is the limit: each fix moves the disagreement. Not for players; keep as a misplay finder.
+    links: [docs/search-bot-spike.md]
+
+  - id: search-misplay-review
+    title: Review the search bot's overrides for missing rules
     status: idea
     notes: >
-      2026-12-11, from reviewing an outside "goal-driven bot" design (not adopted: tags, family rules, Values and
-      LayeredBot stay). For each Main Phase 1/2 open-state action, rebuild the bot's view of the duel as a placed-card
-      spec, fill hidden cards (their hand, both deck orders) with 1-3 random guesses from what's public, play the action
-      until the bot's next real decision, score with Values, keep the best on average. Everything else (chains, Battle
-      Phase, targets, mid-chain states) falls through to GenericBot. Never reads the real hidden cards. Measure in
-      duelSim vs GenericBot on fixed seeds: win rate and ms per decision, Gauntlet decks and random drafted ones. If it
-      wins clearly, list the family rules it makes redundant. Open: how much a spec can rebuild (counters, once-per-turn
-      used, lingering effects).
-    links: [docs/bot-card-rules.md, backend/duel-service/src/main/java/com/ygoleague/duel/bot/Simulation.java]
+      From YGO-165: where SearchBot wins clearly (Skill Drain, Demise, Fiends), its overrides are plays the rules miss.
+      Go through the traces (duelSim -PsearchTrace) like the practice-duel notes (YGO-162).
+    links: [docs/search-bot-spike.md]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

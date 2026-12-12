@@ -180,6 +180,11 @@ public final class Simulation {
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
                 new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null));
         System.out.print(run(engine, c).format());
+        long searches = SearchBot.SEARCHES.get();
+        if (searches > 0)   // the search spike's numbers (YGO-165)
+            System.out.printf(Locale.ROOT, "  search: %d Main Phase decisions, %.1f tries each, %.1f ms each, %d changed (%.1f%%), %d copies that didn't match%n",
+                    searches, (double) SearchBot.TRIES.get() / searches, SearchBot.NANOS.get() / 1e6 / searches,
+                    SearchBot.OVERRIDES.get(), 100.0 * SearchBot.OVERRIDES.get() / searches, SearchBot.MISMATCHES.get());
     }
 
     private static String name(Path deck) {
