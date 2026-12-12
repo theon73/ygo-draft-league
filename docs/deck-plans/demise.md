@@ -176,3 +176,14 @@ Theo, 2026-12-10: build these Demise-only first, and keep them tracked. They're 
 2. **Search for the missing piece:** a search takes what completes the hand rather than the most valuable card.
 3. **Set only what you'll use:** Common Charity with a Normal monster to banish; Karma Cut with a card to discard.
 4. **Chain a Set card that's about to be destroyed:** Karma Cut in answer to Harpies' Hunting Ground.
+
+**Changed 2026-12-12 (Theo), from the branch-point test (YGO-166):**
+
+- Searchers: Normal Summon them face-up whenever their search finds something, not only when a combo piece is
+  missing; Set, they search nothing (search right 65 times, the old rule 17). The "searcher when a piece is missing"
+  step still comes first; the Normal Summon step now summons a searcher rather than Setting it.
+- Great Maju Garzett: also when he's big, not only for lethal: his Tribute (any monster with 1400+ original ATK,
+  Demise only when nothing else will do) makes him stronger than their strongest face-up monster and at least 1000
+  stronger than the Tribute (search right 44, the old rule 2; nearly always Garzett off Demise after the wipe, 4800).
+- Claude's call: with Demise already on the field and the wipe wanted, the wipe comes before a searcher's Normal
+  Summon, which it would otherwise destroy (search right 25, the old order 0).

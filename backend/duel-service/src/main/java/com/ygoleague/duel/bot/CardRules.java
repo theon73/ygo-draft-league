@@ -1223,6 +1223,15 @@ final class CardRules {
         return lines.stream().filter(l -> l.attack() > theirBest).toList();
     }
 
+    /**
+     * Whether a monster's Normal Summon searches the Deck (Sonic Bird, Manju, Senju): Set, it finds nothing. YGO-166's
+     * branch-point test: Setting them lost far more duels than it saved.
+     */
+    boolean searchesOnSummon(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("trigger:summon")
+                && family(e, "effect") == Family.DRAW_SEARCH && e.zone() != null && e.zone().contains("deck"));
+    }
+
     /** Great Maju Garzett's Tributes, one per line (see {@link #tributeLines}). */
     List<Card> garzettTributes(Board board) {
         return tributeLines(GARZETT, board).stream().map(l -> l.tributes().getFirst()).toList();

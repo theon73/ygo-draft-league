@@ -60,6 +60,17 @@ class BotDuelTest {
     }
 
     @Test
+    void branchBenchRebuildsTheDuelExactlyAtEveryBranchPoint() throws Exception {
+        // YGO-166: each branch point is replayed with rebuilt bots; they must answer as the log did, and playing on
+        // with the generic bot's own pick must end as the real duel did.
+        BranchBench.Side side = new BranchBench.Side("19", Ydk.read(DECKS.resolve("gauntlet-player-19.ydk")), null);
+        BranchBench.Report r = BranchBench.run(TestEngine.get(), new BranchBench.Config(side, side, 4, 1, 2));
+        assertThat(r.branches()).isNotEmpty();
+        assertThat(r.warmMismatches()).isZero();
+        assertThat(r.replayMismatches()).isZero();
+    }
+
+    @Test
     void genericBotHandlesRandomDecksFromTheWholePool() throws Exception {
         // Random 40-card decks from the March 2008 pool: every kind of prompt a classic card can raise.
         List<Integer> main = new ArrayList<>(), extra = new ArrayList<>();

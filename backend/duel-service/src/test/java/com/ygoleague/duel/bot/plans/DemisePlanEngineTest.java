@@ -214,11 +214,12 @@ class DemisePlanEngineTest {
     }
 
     @Test
-    void garzettStaysInHandWhenHeWouldntBeLethal() {
-        // Insect Knight on the field and an empty board: Garzett off Knight is 3800, not 8000.
+    void garzettComesOutWhenHeIsBigEvenWithoutLethal() {
+        // Theo, 2026-12-12 (YGO-166; before: lethal only). Insect Knight on the field and an empty board: Garzett off
+        // Knight is 3800, not lethal, but bigger than anything they have.
         Turn t = play(List.of(hand(GARZETT), monster(KNIGHT, 0)), deck(), List.of(), false);
-        assertThat(t.hand()).contains(GARZETT);
-        assertThat(t.me().fieldMonsters().map(Board.Card::code).toList()).containsExactly(KNIGHT);
+        assertThat(t.hand()).doesNotContain(GARZETT);
+        assertThat(t.me().fieldMonsters().map(Board.Card::code).toList()).containsExactly(GARZETT);
     }
 
     @Test

@@ -1,0 +1,83 @@
+# Bot development: how the bots decide and how we improve them
+
+The goal: bots that play well for the league's players, first the Gauntlet bot decks, then any deck, drafted ones
+included. This page is the map. The details live in the documents it links to.
+
+## How a bot decides
+
+A bot answers every prompt the engine gives one seat (`bot/Bot.java`). The profiles (`bot/Bots.java`):
+
+| Profile | What it is | Used for |
+|---|---|---|
+| `generic` | `GenericBot`: the card rules over the board's value | Every bot duel; the default |
+| `generic` + a game plan | A deck's plan (`bot/plans/`) asked first, `GenericBot` for the rest (`LayeredBot`) | Bot decks that have a plan, picked on the Bot Decks page |
+| `search` | `SearchBot`: tries its Main Phase options in a copy of the duel (YGO-165) | Simulations only, as a misplay finder |
+| `random`, `passive`, `generic-plain` | Level 0, a do-nothing opponent, the generic bot without card knowledge | Tests, hand tests, measuring what card knowledge is worth |
+
+Inside the generic bot, in order of authority:
+
+1. **The deck's game plan**, if it has one: the deck owner's own rules, written in `docs/deck-plans/<plan>.md` and
+   built in `bot/plans/<Name>Plan.java`. They win over the general rules for that deck.
+2. **The card rules** (`CardRules`, `CoverageRules`): about 26 rules over families of cards (board wipes, targeted
+   removal, equips, revival, summon effects, floaters and so on), each decided with Theo and recorded in
+   `docs/bot-card-rules.md`.
+3. **Card tags** (`src/main/resources/bot/card-tags.jsonl`): what each card's effects do (actions, side, zone, scope,
+   count, filters, costs), generated from the card scripts by `tools/card_tags.py`, with hand fixes in
+   `pools/tag-overrides.jsonl`. The rules read cards through the tags, never by name, so they cover cards nobody
+   wrote a rule for.
+4. **The board's value** (`Values`): one currency. 1000 per card, a monster its stat in its position, Life Points one
+   to one, a lethal hit counts as losing, plus each card's threat (what it would take next turn).
+5. **The fallback** for anything no rule covers: use a card when the engine offers it (`pools/rule-coverage.md`
+   lists the cards that still fall through to it).
+
+Gameplay decisions (what a card is for, when to use it) are Theo's; how they're detected and built is recorded
+beside each decision.
+
+## The improvement loop
+
+1. **Find a misplay.** Three sources:
+   - *Practice duels:* Theo plays a bot with its hand revealed (site admins see it) and notes what looked wrong.
+     Example: YGO-162 in `docs/bot-card-rules.md`.
+   - *Coverage report:* the cards still on the "use it when offered" fallback, highest Gauntlet tier first
+     (`botRuleCoverage`).
+   - *Branch-point test:* the search bot watches duels between generic bots; every Main Phase where it would pick
+     differently is played out both ways, and the changes are ranked by duels won (`branchBench`, YGO-166). It points
+     at misplays with evidence; it doesn't decide anything.
+2. **Look at the boards.** `branchBench show=<pattern>` prints the board of each decisive case; that's where the cause
+   shows (YGO-166: a 2300 stuck in Defense Position with 0 DEF blocked every summon below 2300).
+3. **Decide.** A rule for every deck goes in `docs/bot-card-rules.md`, a deck's own in its plan document. Theo decides
+   gameplay, usually from a recommendation with the numbers.
+4. **Build it with a test.** Unit tests build a board and check the answer (`SummonRulesTest`, `CardRulesTest`);
+   engine tests play the real engine from a placed board (`BotMisplaysEngineTest`, `plans/*EngineTest`).
+5. **Measure.** The same duels with the same seeds, before and after (`duelSim`), and the branch-point test again: a
+   fixed misplay stops showing up as a decisive disagreement.
+6. **Record** the rule, its numbers and the build notes in the documents above.
+
+## Tools
+
+All from `backend/`. Decks for simulations are `.ydk` files in `duel-service/src/spike/decks/`.
+
+| Tool | Command | What it gives |
+|---|---|---|
+| Bot duels | `./gradlew :duel-service:duelSim --args="a.ydk b.ydk duels=400 planA=<id> planB=<id>"` | Win rate with a 95% interval; same seeds every run. `paired=true`: each seed twice, first player swapped. `botA=search`: the search bot; `-PsearchTrace` prints its changed picks |
+| Branch-point test | `./gradlew :duel-service:branchBench --args="deck.ydk duels=1000 plan=<id> out=report.md show=<text>"` | Where the search bot's picks win or lose duels, ranked by kind and by card; `show=` prints the boards |
+| Rule coverage | `./gradlew :duel-service:botRuleCoverage` | `pools/rule-coverage.md`: cards left to the fallback |
+| Card tags | `cd duel-service && python3 tools/card_tags.py` | Regenerates the tags; doubtful ones in `pools/tags-review.md` |
+| Engine tests | `./gradlew :duel-service:engineTest` | Every engine scenario, bots included (needs the native core) |
+
+Details of each: `backend/duel-service/README.md`. Deck plans: start from `docs/deck-plans/TEMPLATE.md`.
+
+## Where it's heading
+
+Agreed with Theo, 2026-12-12:
+
+1. **Now: patch the rules** from what the branch-point test finds, deck by deck (Demise and Skill Drain first,
+   YGO-166). A sure gain, and every fix is a readable rule.
+2. **Next experiment: a learned board score**, fitted to tens of thousands of simulated duels in place of the
+   hand-tuned `Values`, judged by the branch-point test. The search spike (`docs/search-bot-spike.md`) showed the
+   score is what limits a searching bot.
+3. **Only if that wins: search in narrow spots**, with the rules proposing the plays and never overriding a deck
+   plan's own picks. A gradual redesign, each step earned in the branch-point test.
+
+Background: `docs/duel-sim-plan.md` (the duel sim and its bot levels), `docs/search-bot-spike.md` (YGO-165 and YGO-166
+results).

@@ -162,6 +162,18 @@ tasks.register('engineDump', JavaExec) {
 }
 
 // The headless runner (bot.Simulation): bot-vs-bot duels between two decks, summed up. README.md, "Bot duels".
+tasks.register('branchBench', JavaExec) {
+    group = 'duel engine'
+    description = 'Branch-point test of the search bot (YGO-166): --args="deck.ydk duels=100 plan=<id> out=report.md"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.BranchBench'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 tasks.register('duelSim', JavaExec) {
     group = 'duel engine'
     description = 'Run bot-vs-bot duels between two .ydk decks: --args="a.ydk b.ydk duels=200 botA=generic botB=random"'

@@ -1019,3 +1019,18 @@ enables, Rope of Life and Hand Destruction all use it. Every other card keeps th
 Left alone: monsters with real printed ATK that gain more (Rainbow Dragon, Gaia Soul), and Cocoon of Evolution (its
 stats only matter equipped to Petit Moth). None of the 8 saved bot decks (`src/spike/decks`) play these cards, so
 there's no win-rate comparison; it shows in drafted decks and in library decks that use them.
+
+## From the branch-point test (YGO-166)
+
+Two general rules, approved by Theo 2026-12-12 from the branch-point test's evidence (`docs/branch-bench/`, the
+Demise and Skill Drain mirrors, 1000 duels each):
+
+- **A monster that destroys its betters this turn holds the field.** The summon check ("does it beat their strongest
+  face-up ATK?"), switching to Attack Position and the position for a summon now also pass when every opposing monster
+  that out-ATKs it is face-up in Defense Position with less DEF than its ATK, in Main Phase 1 after the first turn:
+  it destroys them in battle. Goblin Attack Force stuck at 2300/0 after attacking made the bot Set a 2200 beater, or
+  leave one face-down, though it would have destroyed it (search right 58 times, the old rule 4, for Goblin Elite
+  Attack Force and Zombyra alone). `GenericBot.destroysInBattle`.
+- **Searchers are Normal Summoned, not Set.** A monster whose Normal Summon searches the Deck (Sonic Bird, Manju,
+  Senju) is summoned when nothing holds the field, before a Set, unless the summon leaves the bot in lethal range. Set,
+  it searches nothing (search right 65, the old way 17, in Demise). `CardRules.searchesOnSummon`, `GenericBot.searcher`.

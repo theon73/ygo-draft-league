@@ -135,3 +135,18 @@ How the calls were built:
 ## Open questions
 
 - None yet; fill in after the baseline.
+
+## Changes from the branch-point test (YGO-166, 2026-12-12)
+
+Theo approved patching what the test found (search right / generic right, 1000 mirror duels):
+
+- **Any face-up Skill Drain counts**, the opponent's too: it negates the bot's monsters just the same, so Fusilier is
+  summoned without Tributes under theirs (search right 51, generic 2, with Goblin Elite and Zombyra).
+- **Skill Drain for the bot's own half-ATK Fusilier:** activated from the Set when a face-up Fusilier is at 1400, and
+  the 1000 LP leave the bot above the opponent's attackers' total. The card rules couldn't see the gain, Fusilier has
+  no tags (search right 52, generic 7, over its patterns).
+- **Karma Cut in Main Phase 1** on a face-up monster none of the bot's monsters can get past (its ATK in Attack
+  Position, DEF in Defense, at least the bot's best ATK), with a card to discard. The removal rule weighs a card for
+  two and can't see the attacks it opens (search right 21, generic 0).
+- The general rules' new battle check (`docs/bot-card-rules.md`, YGO-166) covers the beaters Set or left face-down in
+  front of a stuck 0-DEF monster.
