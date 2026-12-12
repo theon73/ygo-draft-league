@@ -43,7 +43,12 @@ public final class Plans {
                     "DARK Fiend beatdown: Snipe Hunter on what the bot can't beat, Great Maju Garzett off the biggest "
                             + "1400+ monster, the Level 6s off Doomsday Tokens, Vanity's Fiend held while its own Special "
                             + "Summons matter (docs/deck-plans/fiends.md)", "deck"),
-                    FiendsPlan::new));
+                    FiendsPlan::new),
+            new Entry(new Info(MonarchsPlan.ID, "Monarchs",
+                    "A Monarch every turn off cheap Tributes: Sets Gravekeeper's Spy and floats it into another, Instant "
+                            + "Fusion only as a Tribute, Soul Exchange to Tribute the opponent's best monster "
+                            + "(docs/deck-plans/monarchs.md)", "deck"),
+                    MonarchsPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));
