@@ -192,7 +192,10 @@ final class CoverageRules {
     int wallPay;
     /** The Tributes Mausoleum of the Emperor pays for (1 or 2: its choice prompt), once the bot has chosen to use it. */
     int mausoleumTributes;
+    /** The Tributes for the monster Ultimate Offering's effect summons, when they set its ATK (the Garzetts, YGO-162). */
+    List<CardRef> offeringTributes = List.of();
     private int plannedWallPay, plannedMausoleum;
+    private List<CardRef> plannedOfferingTributes = List.of();
 
     /** The bot activates the card it just judged: keep what its prompts will ask. */
     void commit(Activatable a, Board board) {
@@ -202,6 +205,7 @@ final class CoverageRules {
             mausoleumTributes = plannedMausoleum;
             rules.normalSummonUsed = true;   // its summon is the turn's Normal Summon
         }
+        if (code == ULTIMATE_OFFERING && isEffect(a, board)) offeringTributes = plannedOfferingTributes;
     }
 
     // ---- verdicts
@@ -403,7 +407,12 @@ final class CoverageRules {
     // ---- 4. special-summon spells
 
     /** One monster a summon card could bring: what the bot picks for it (or null), its ATK, and what it costs. */
-    private record Option(CardRef pick, int attack, int cost, int lp, boolean attacks, boolean stays, int mausoleum) {}
+    private record Option(CardRef pick, int attack, int cost, int lp, boolean attacks, boolean stays, int mausoleum,
+                          List<CardRef> tributes) {
+        Option(CardRef pick, int attack, int cost, int lp, boolean attacks, boolean stays, int mausoleum) {
+            this(pick, attack, cost, lp, attacks, stays, mausoleum, List.of());
+        }
+    }
 
     /**
      * Special-summon spells (group 4), judged by the summon rule (rule 19): the best monster the card brings, used only
@@ -414,6 +423,7 @@ final class CoverageRules {
      */
     private CardRules.Verdict summonSpell(Activatable a, Board board) {
         plannedMausoleum = 0;
+        plannedOfferingTributes = List.of();
         if (!board.myTurn() || board.phase() != MAIN1 && board.phase() != MAIN2) return CardRules.Verdict.no("in the bot's Main Phase");
         int code = a.card().code();
         Card source = board.find(a.card());
@@ -439,7 +449,10 @@ final class CoverageRules {
         // Offering): no target to aim at yet.
         if (chosen != null && !isEffect(a, board) && (code == MAUSOLEUM || code == ULTIMATE_OFFERING))
             best = new CardRules.Verdict(best.gain(), null, best.why());
-        if (chosen != null) plannedMausoleum = chosen.mausoleum();
+        if (chosen != null) {
+            plannedMausoleum = chosen.mausoleum();
+            plannedOfferingTributes = chosen.tributes();
+        }
         return best;
     }
 
@@ -501,6 +514,14 @@ final class CoverageRules {
                 List<Card> field = board.me().fieldMonsters().sorted(Comparator.comparingInt(rules::tributeValue)).toList();
                 for (Card c : board.me().hand()) {
                     if (!c.isMonster()) continue;
+                    if (CardRules.atkFromTributes(c.code())) {
+                        // The Garzetts: their ATK comes from the Tributes (YGO-162: a Set Giant Orc makes Great Maju Garzett
+                        // 4400; judged at his printed 0, he was the hand's least valuable card and was Set).
+                        for (CardRules.TributeLine t : rules.tributeLines(c.code(), board))
+                            out.add(new Option(c.ref(), t.attack(), t.tributes().stream().mapToInt(rules::tributeValue).sum(), 500,
+                                    true, true, 0, t.tributes().stream().map(Card::ref).toList()));
+                        continue;
+                    }
                     int n = c.level() >= 7 ? 2 : c.level() >= 5 ? 1 : 0;
                     if (field.size() < n) continue;
                     int tributes = field.subList(0, n).stream().mapToInt(rules::tributeValue).sum();

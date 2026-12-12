@@ -139,7 +139,9 @@ How the calls were built:
 
 | Duel / replay | Turn | Bot did | Should have |
 |---|---|---|---|
-| | | | |
+| Theo, 2026-12-11 | | Didn't use Rope of Life to bring Zure back as a blocker against a lethal Great Maju Garzett | Rope it (new card rule for every deck, YGO-162: bot-card-rules.md) |
+| Theo, 2026-12-11 | | Ultimate Offering Tributed a Set Giant Orc to Set Great Maju Garzett face-down (4400 ATK, 0 DEF) | Summon him face-up (fixed, YGO-162) |
+| Theo, 2026-12-11 | | Mystic Tomato brought out Renge (100 ATK) with attacks still to come | An attacker (Sangan, Infernal Prodigy...): recruiters now pick by ATK, YGO-162 |
 
 ## Open questions
 

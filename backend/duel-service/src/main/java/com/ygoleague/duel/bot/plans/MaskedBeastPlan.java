@@ -65,6 +65,8 @@ final class MaskedBeastPlan extends PlanBase {
     private Integer brainControlTarget;
     /** An attack the plan chose itself (a trade): its target, their zone. */
     private Integer attackTarget;
+    /** The Graveyard monster Monster Reborn brings for Gardius's second Tribute. */
+    private CardRef rebornTarget;
 
     MaskedBeastPlan(Cards cards) {
         super(cards);
@@ -75,6 +77,7 @@ final class MaskedBeastPlan extends PlanBase {
         gardiusSummon = false;
         brainControlTarget = null;
         attackTarget = null;
+        rebornTarget = null;
     }
 
     @Override
@@ -162,9 +165,12 @@ final class MaskedBeastPlan extends PlanBase {
         if (code == NEWDORIA) return 2;
         if (code == SANGAN) return 4;
         if (MASKS.contains(code)) return 6;
-        if (h.key(code)) return 10;
+        if (h.key(code)) return KEY_RANK;
         return 5;
     }
+
+    /** {@link #allureRank} of a key card: Allure waits rather than banish one. */
+    static final int KEY_RANK = 10;
 
     /** Sangan's search (Theo): Manju when it's needed, else Tiki or Melchid; Mystic Tomato rarely. */
     static List<Integer> sanganOrder(Hand h) {
@@ -202,7 +208,7 @@ final class MaskedBeastPlan extends PlanBase {
         Integer tradeIn = activation(m, TRADE_IN);
         if (tradeIn != null && !tradeInDiscards(h).isEmpty() && use("trade-in")) return Answers.command(ACTIVATE, tradeIn);
         Integer allure = activation(m, ALLURE);
-        if (allure != null && darkInHand(board) && use("allure")) return Answers.command(ACTIVATE, allure);
+        if (allure != null && allureBanish(board, h) && use("allure")) return Answers.command(ACTIVATE, allure);
         Integer factory = activation(m, DARK_FACTORY);
         if (factory != null && use("factory")) return Answers.command(ACTIVATE, factory);
         // 3. Gardius before the ritual.
@@ -221,10 +227,25 @@ final class MaskedBeastPlan extends PlanBase {
                 return Answers.command(ACTIVATE, bc);
             }
         }
-        // 5. The Normal Summon that makes Gardius: the second monster beside a mask, or a mask beside a monster.
+        // 5. The Normal Summon that makes Gardius: the second monster beside a mask, or a mask beside a monster (with
+        // Monster Reborn to bring the other, from an empty field).
         if (h.has(GARDIUS) && !normalSummoned) {
             Integer fodder = gardiusFodder(m, board, h);
             if (fodder != null && use("gardius-fodder")) return Answers.command(SUMMON, fodder);
+        }
+        // 5b. Monster Reborn as Gardius's other summon (Theo, 2026-12-11).
+        Integer reborn = activation(m, REBORN);
+        if (reborn != null) {
+            CardRef back = rebornForGardius(m, board, h);
+            if (back != null && use("reborn-gardius")) {
+                rebornTarget = back;
+                return Answers.command(ACTIVATE, reborn);
+            }
+        }
+        // 5c. Manju summoned, not Set, when its search completes The Masked Beast's ritual this turn (Theo, 2026-12-11).
+        if (!normalSummoned && h.has(MANJU) && h.has(BEAST) != h.ritualSpell()) {
+            Integer manju = index(m.summonable(), MANJU);
+            if (manju != null && use("manju")) return Answers.command(SUMMON, manju);
         }
         // 6. The ritual: Advanced Ritual Art over Curse of the Masked Beast.
         if (h.has(BEAST)) {
@@ -242,16 +263,23 @@ final class MaskedBeastPlan extends PlanBase {
             return c != null && c.faceUp() && c.inAttack() && trade(c, targets, board) != null;
         };
         Predicate<CardRef> noSet = r -> r.location() == LOCATION_HAND && r.code() == DARK_ILLUSION && !bossOut(board, h) || trading.test(r);
+        boolean holdReborn = rebornHeldForGardius(board, h);
         Predicate<Activatable> noEffect = a -> switch (a.card().code()) {
             case TRADE_IN, ALLURE, BRAIN_CONTROL, ARA, CURSE -> true;
             case REMNANTS -> a.card().location() != LOCATION_HAND;
+            case REBORN -> holdReborn;
             default -> false;
         };
         return Narrow.idle(m, board, below, noSet, noEffect);
     }
 
-    private static boolean darkInHand(Board board) {
-        return board.me().hand().stream().anyMatch(c -> c.isMonster() && (c.attribute() & ATTRIBUTE_DARK) != 0);
+    /**
+     * Allure of Darkness only with a DARK monster in hand it may banish (Theo): never a key card (Theo, 2026-12-11: with
+     * The Masked Beast and Manju in hand it banished The Masked Beast; Manju's search makes the ritual instead).
+     */
+    private static boolean allureBanish(Board board, Hand h) {
+        return board.me().hand().stream().anyMatch(c -> c.isMonster() && (c.attribute() & ATTRIBUTE_DARK) != 0
+                && allureRank(c.code(), h) < KEY_RANK);
     }
 
     /** A boss on the field, or one the hand can make (Dark Illusion is Set for it). */
@@ -281,8 +309,61 @@ final class MaskedBeastPlan extends PlanBase {
                 Integer i = index(m.summonable(), code);
                 if (i != null) return i;
             }
+        } else if (mine == 0 && activation(m, REBORN) != null) {
+            // Theo (2026-12-11): from an empty field, the Normal Summon and Monster Reborn make Gardius's two. A mask
+            // when the Graveyards hold any monster; else the cheapest monster, when they hold a mask.
+            if (graveMonster(board, c -> true) != null)
+                for (int code : List.of(MELCHID, TIKI)) {
+                    Integer i = index(m.summonable(), code);
+                    if (i != null) return i;
+                }
+            if (graveMonster(board, c -> MASKS.contains(c.code())) != null)
+                for (int code : List.of(SANGAN, MANJU)) {
+                    Integer i = index(m.summonable(), code);
+                    if (i != null) return i;
+                }
         }
         return null;
+    }
+
+    /**
+     * Monster Reborn's target as Gardius's other summon (Theo, 2026-12-11), or null: Gardius in hand and not yet
+     * summonable, and one summon short. Beside a mask alone on the field, any monster, once the Normal Summon can't
+     * bring it (the strongest in either Graveyard); beside monsters without a mask, a mask from either Graveyard,
+     * unless the Normal Summon brings one from the hand.
+     */
+    private CardRef rebornForGardius(SelectIdleCmd m, Board board, Hand h) {
+        if (!h.has(GARDIUS) || index(m.specialSummonable(), GARDIUS) != null) return null;
+        long mine = board.me().fieldMonsters().count();
+        if (mine == 0 || mine >= 5) return null;
+        boolean summonLeft = !normalSummoned && m.summonable().stream().anyMatch(r -> !BOSSES.contains(r.code()));
+        if (h.maskOnField()) {
+            if (mine > 1 || summonLeft) return null;
+            Card any = graveMonster(board, c -> true);
+            return any == null ? null : any.ref();
+        }
+        boolean maskSummon = !normalSummoned && m.summonable().stream().anyMatch(r -> MASKS.contains(r.code()));
+        if (maskSummon) return null;
+        Card mask = graveMonster(board, c -> MASKS.contains(c.code()));
+        return mask == null ? null : mask.ref();
+    }
+
+    /**
+     * Monster Reborn waits for Gardius (Theo, 2026-12-11: it was spent on a Grand Tiki Elder to trade with a 1500 while
+     * Gardius sat in hand) while Gardius is in hand with a way to make him, unless either Graveyard holds a really good
+     * target (call 13: {@value #BOSS_ATK} ATK or more).
+     */
+    private boolean rebornHeldForGardius(Board board, Hand h) {
+        if (!h.has(GARDIUS)) return false;
+        boolean way = h.canGardius() || graveMonster(board, c -> MASKS.contains(c.code())) != null;
+        return way && graveMonster(board, c -> c.attack() >= BOSS_ATK) == null;
+    }
+
+    /** The strongest monster in either Graveyard passing {@code filter} that Monster Reborn could bring (not a boss), or null. */
+    private Card graveMonster(Board board, Predicate<Card> filter) {
+        return Stream.concat(board.me().graveyard().stream(), board.opponent().graveyard().stream())
+                .filter(c -> c.isMonster() && c.known() && !BOSSES.contains(c.code()) && filter.test(c))
+                .max(Comparator.comparingInt(Card::attack)).orElse(null);
     }
 
     /**
@@ -553,7 +634,12 @@ final class MaskedBeastPlan extends PlanBase {
                 brainControlTarget = null;
                 yield i < 0 ? Optional.empty() : pick(i);
             }
-            case REBORN -> reborn(options);
+            case REBORN -> {
+                CardRef want = rebornTarget;
+                rebornTarget = null;
+                int i = want == null ? -1 : indexOf(options, want.controller(), want.location(), want.sequence());
+                yield i >= 0 ? pick(i) : reborn(options);
+            }
             default -> Optional.empty();
         };
     }

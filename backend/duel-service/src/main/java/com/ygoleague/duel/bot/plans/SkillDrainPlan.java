@@ -28,7 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import static com.ygoleague.duel.engine.Board.BATTLE_STEP;
+import static com.ygoleague.duel.engine.Board.BATTLE_START;
 import static com.ygoleague.duel.engine.Board.END;
 import static com.ygoleague.duel.engine.Board.LOCATION_HAND;
 import static com.ygoleague.duel.engine.Board.LOCATION_MZONE;
@@ -330,7 +330,9 @@ final class SkillDrainPlan extends PlanBase {
     private byte[] chain(SelectChain m, Board board, Bot below) {
         Integer zg = chainIndex(m.chains(), ZERO_GRAVITY);
         if (zg != null && !board.myTurn()) {
-            boolean stop = board.phase() >= BATTLE_STEP && board.phase() < Board.MAIN2 && zeroGravityStops(board);
+            // The core announces only the Battle Phase's start, never its steps: the board says BATTLE_START all through
+            // the attacks (YGO-162: a check for BATTLE_STEP never passed, and three direct attacks went through).
+            boolean stop = board.phase() >= BATTLE_START && board.phase() < Board.MAIN2 && zeroGravityStops(board);
             if ((stop || zeroGravitySetsUp(board)) && use("zero-gravity")) return Answers.index(zg);
         }
         return Narrow.chain(m, board, below, a -> a.card().code() == ZERO_GRAVITY);

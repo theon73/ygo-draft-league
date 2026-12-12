@@ -26,17 +26,18 @@ public final class Bots {
 
     /**
      * A new bot for one seat of one duel, with the game plan {@code plan} over it (YGO-152) when there's one by that id
-     * (none: null; an unknown id, from a plan since removed, plays without one).
+     * (none: null; an unknown id, from a plan since removed, plays without one). It sees the summon or attack it's
+     * answering even after passing on an empty "respond?" window ({@link CarriedEvents}, YGO-162).
      */
     public static Bot create(String profile, String plan, long seed, Cards cards) {
         Bot bot = create(profile, seed, cards);
-        if (plan == null) return bot;
-        return com.ygoleague.duel.bot.plans.Plans.layer(plan, cards)
+        if (plan == null) return new CarriedEvents(bot);
+        return new CarriedEvents(com.ygoleague.duel.bot.plans.Plans.layer(plan, cards)
                 .<Bot>map(layer -> new LayeredBot(List.of(layer), bot))
                 .orElseGet(() -> {
                     LOG.warn("Unknown game plan '{}': the bot plays without one", plan);
                     return bot;
-                });
+                }));
     }
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Bots.class);
