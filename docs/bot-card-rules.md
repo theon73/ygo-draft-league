@@ -968,3 +968,54 @@ Win rates with each deck's plan, 600 duels per opponent, same seeds (both sides'
 | Fiends | gauntlet-player-10 | 88.7% | 89.0% |
 | Fiends | gauntlet-player-19 | 83.3% | 85.7% |
 | Fiends | gauntlet-player-20 | 91.5% | 92.8% |
+
+## Stats from effects (YGO-164)
+
+Theo, 2026-12-10 (after the Garzetts, YGO-157): the bot judged a monster off the field by its printed ATK/DEF, so one
+whose stats come from its effect looked worthless (0, or ? which the card data stores as -2). It never summoned Chaos
+Necromancer, and a revival or search never picked Doomsday Horror. On the field the engine reports the real stats, so
+only cards not there yet were wrong.
+
+Of the 115 effect monsters in the March 2008 pool that print 0 or ?, most are simply weak or walls (Cyber Valley,
+Mad Reloader, Yubel). The 31 below take their stats from an effect. `EffectStats` works out what each would have if it
+reached its owner's field now, from the board as it is. The summon choice, its battle position, the value of a card in
+hand, Deck, Graveyard or Extra Deck (searches, revivals, costs, Fusion choices), the Tribute Summon a Special Summon
+enables, Rope of Life and Hand Destruction all use it. Every other card keeps the stats the engine reports.
+
+| Monster | Worked out as |
+|---|---|
+| Chaos Necromancer | monsters in its owner's Graveyard x 300 |
+| Doomsday Horror | banished DARK monsters, both sides, x 300 (ATK and DEF) |
+| Gren Maju Da Eiza | its owner's banished cards x 400 |
+| Helios - The Primordial Sun / Helios Duo Megistus | banished monsters, both sides, x 100 / x 200 |
+| King of the Skull Servants | Skull Servants and Kings in its owner's Graveyard x 1000 |
+| Lost Guardian (DEF) | its owner's banished Rock monsters x 700 |
+| Tyranno Infinity | its owner's banished Dinosaurs x 1000 |
+| The Calculator | Levels of its owner's face-up monsters, its own included, x 300 |
+| The Wicked Avatar | highest face-up ATK on the field + 100 |
+| The Wicked Eraser | the other player's cards on the field x 1000 |
+| Goblin King | face-up Fiends on the field x 1000 |
+| Parasitic Ticky | Tokens on the field x 500 |
+| Uria, Lord of Searing Flames | Continuous Traps in its owner's Graveyard x 1000 |
+| Vennominaga / Vennominon | Reptiles in its owner's Graveyard x 500 |
+| Batteryman AA / Batteryman C | 1000 / 500 x (copies face-up + itself), assuming Attack Position |
+| Destiny HERO - Dreadmaster | original ATK of its owner's face-up Destiny HEROes |
+| Megarock Dragon | Rock monsters in its owner's Graveyard x 700 (it banishes them all) |
+| Great Maju Garzett / Maju Garzett | unchanged: each set of Tributes is its own line (YGO-157) |
+
+**Estimates where a choice is still to come** (confirmed by Theo, 2026-12-11):
+
+| Monster | Estimate |
+|---|---|
+| Copycat | the original stats of the opponent's strongest face-up monster |
+| Relinquished / Thousand-Eyes Restrict | the opponent's strongest face-up monster's stats (what it would absorb) |
+| Phantom of Chaos | the highest original ATK of an Effect Monster in its owner's Graveyard |
+| The Agent of Force - Mars | its owner's LP lead while The Sanctuary in the Sky is face-up, else 0 |
+| Gradius' Option | Gradius's stats, if its owner controls one |
+| Chimeratech Overdragon | 800 x the Machines in hand and face-up on the field (at least 2) |
+| Evil HERO Dark Gaia | the best Fiend plus the best Rock in hand or on the field |
+| UFOroid Fighter | UFOroid's 1200 plus the best Warrior in hand or on the field |
+
+Left alone: monsters with real printed ATK that gain more (Rainbow Dragon, Gaia Soul), and Cocoon of Evolution (its
+stats only matter equipped to Petit Moth). None of the 8 saved bot decks (`src/spike/decks`) play these cards, so
+there's no win-rate comparison; it shows in drafted decks and in library decks that use them.

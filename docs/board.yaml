@@ -21,15 +21,28 @@ items:
       90.7% -> 96% vs the Gauntlet decks, 44.7% -> 54.8% vs Demise.
     links: [docs/deck-plans/monarchs.md]
 
-  - id: stats-from-effects
-    title: Reexamine effect monsters with 0 or ? ATK/DEF
+  - id: YGO-164
+    title: Monsters whose stats come from their effect
+    status: doing
+    notes: >
+      EffectStats works out what 31 monsters printing 0 or ? would have on the field (Chaos Necromancer, the Helios,
+      Wicked Avatar...), for summons, positions and values of cards off the field. Estimates where a choice is still
+      to come (Copycat, Relinquished, Phantom of Chaos, the Fusions) confirmed by Theo, 2026-12-11.
+    links: [docs/bot-card-rules.md]
+
+  - id: search-bot-spike
+    title: "Spike: bot that tries Main Phase actions in the engine and keeps the best"
     status: idea
     notes: >
-      Theo, 2026-12-10, after the Garzetts (YGO-157): the summon rules value a monster by its printed ATK, so one whose
-      stats come from its effect is misjudged. 62 effect monsters in the March 2008 pool print 0 or ? ATK or DEF; the
-      ? ones: Destiny HERO - Dreadmaster, Doomsday Horror, Gradius' Option, Gren Maju Da Eiza, Helios Duo Megistus,
-      Helios - The Primordial Sun, King of the Skull Servants, Megarock Dragon, Parasitic Ticky, The Calculator, The
-      Wicked Avatar, The Wicked Eraser, Tyranno Infinity (Maju Garzett done). Go through them like the coverage review.
+      2026-12-11, from reviewing an outside "goal-driven bot" design (not adopted: tags, family rules, Values and
+      LayeredBot stay). For each Main Phase 1/2 open-state action, rebuild the bot's view of the duel as a placed-card
+      spec, fill hidden cards (their hand, both deck orders) with 1-3 random guesses from what's public, play the action
+      until the bot's next real decision, score with Values, keep the best on average. Everything else (chains, Battle
+      Phase, targets, mid-chain states) falls through to GenericBot. Never reads the real hidden cards. Measure in
+      duelSim vs GenericBot on fixed seeds: win rate and ms per decision, Gauntlet decks and random drafted ones. If it
+      wins clearly, list the family rules it makes redundant. Open: how much a spec can rebuild (counters, once-per-turn
+      used, lingering effects).
+    links: [docs/bot-card-rules.md, backend/duel-service/src/main/java/com/ygoleague/duel/bot/Simulation.java]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

@@ -2,7 +2,6 @@ package com.ygoleague.duel.bot;
 
 import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.Board.Card;
-import com.ygoleague.duel.engine.DuelEngine.CardData;
 import com.ygoleague.duel.engine.Message.Activatable;
 import com.ygoleague.duel.engine.Message.CardRef;
 
@@ -591,16 +590,16 @@ final class CoverageRules {
         if (board.me().deckCount() - 2 < 1) return CardRules.Verdict.no("would leave no card to draw next turn");
         List<Integer> hand = board.me().hand().stream()
                 .filter(c -> !(c.location() == a.card().location() && c.sequence() == a.card().sequence()))
-                .map(c -> handValue(c)).sorted().toList();
+                .map(c -> handValue(c, board)).sorted().toList();
         if (hand.size() < 2) return CardRules.Verdict.no("fewer than two cards to discard");
         int worst = hand.get(0) + hand.get(1);
         return worst < 2 * Values.CARD ? new CardRules.Verdict(2 * Values.CARD - worst, null, "discards " + worst)
                 : CardRules.Verdict.no("the bot's hand is as good as theirs");
     }
 
-    private int handValue(Card c) {
+    private int handValue(Card c, Board board) {
         if (!c.isMonster()) return Values.CARD;
-        CardData d = cards.card(c.code()).orElse(null);
-        return d == null ? Math.max(c.attack(), c.defense()) : Math.max(d.attack(), d.defense());
+        if (cards.card(c.code()).isEmpty()) return Math.max(c.attack(), c.defense());
+        return rules.stats().better(c.code(), c.controller(), board);   // YGO-164: stats from effects
     }
 }

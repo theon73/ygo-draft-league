@@ -425,10 +425,14 @@ public final class GenericBot implements Bot {
      */
     private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes) {}
 
-    /** A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25). */
+    /**
+     * A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25), and one whose ATK comes from its
+     * effect with what it would have (YGO-164: Chaos Necromancer by the monsters in the Graveyard).
+     */
     private int effectiveAttack(CardData d, Board board) {
         int boost = rules.millBoost(d.code());
-        int attack = boost == 0 ? d.attack() : d.attack() + boost * rules.millCount(d.attack(), boost, board);
+        int base = rules.stats().attack(d.code(), board.seat(), board);
+        int attack = boost == 0 ? base : base + boost * rules.millCount(base, boost, board);
         return rules.battleAttack(d.code(), attack, board);   // Injection Fairy Lily's boost (YGO-141)
     }
 
@@ -869,7 +873,7 @@ public final class GenericBot implements Bot {
         int v = value(ref, board);
         if (ref.controller() != board.seat()) return v;
         if (ref.location() == LOCATION_DECK && ref.code() != 0 && recruiting(board))
-            return data(ref.code()).attack() + rules.floaterValue(ref.code()) / 2;
+            return rules.stats().attack(ref.code(), board.seat(), board) + rules.floaterValue(ref.code()) / 2;
         if (ref.location() == LOCATION_GRAVE && ref.code() != 0 && (data(ref.code()).type() & TYPE_SPELL) != 0)
             return rules.spellWorth(ref.code(), board);   // rule 18: Magician of Faith takes back the Spell that does most
         return switch (ref.location()) {
@@ -918,7 +922,8 @@ public final class GenericBot implements Bot {
         // The Garzetts' ATK comes from their Tributes, which are still on the field when the core asks (YGO-162: Great
         // Maju was Set face-down at 0 DEF over a Giant Orc that made him 4400).
         int printed = CardRules.atkFromTributes(d.code())
-                ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0) : d.attack();
+                ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0)
+                : rules.stats().attack(d.code(), board.seat(), board);   // YGO-164: stats from effects
         boolean attack = rules.battleAttack(d.code(), printed, board) >= threat(board) || opponentHasNoMonsters(board);
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
@@ -1027,18 +1032,22 @@ public final class GenericBot implements Bot {
         return board.opponent().fieldMonsters().findAny().isEmpty();
     }
 
-    /** What a card is worth: a monster its better stat, anything else (or hidden) a flat value. */
-    private int value(Card c) {
+    /**
+     * What a card is worth: a monster its better stat (off the field, the one it would have there: YGO-164), anything
+     * else (or hidden) a flat value.
+     */
+    private int value(Card c, Board board) {
         if (!c.known() || !c.isMonster()) return CARD_VALUE;
-        return Math.max(c.attack(), c.defense());
+        EffectStats.Stats s = rules.stats().of(c, board);
+        return Math.max(s.attack(), s.defense());
     }
 
     private int value(CardRef ref, Board board) {
         Card c = board.find(ref);
-        if (c != null) return value(c);
+        if (c != null) return value(c, board);
         if (ref.code() == 0) return CARD_VALUE;
         CardData d = data(ref.code());
-        return (d.type() & TYPE_MONSTER) != 0 ? Math.max(d.attack(), d.defense()) : CARD_VALUE;
+        return (d.type() & TYPE_MONSTER) != 0 ? rules.stats().better(ref.code(), ref.controller(), board) : CARD_VALUE;
     }
 
     private CardData data(int code) {
