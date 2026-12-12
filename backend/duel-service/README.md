@@ -193,8 +193,17 @@ docker compose exec -T db psql -U ygoleague -At -F $'\t' -c "select passcodes[1]
 then run `checkEngineCoverage`. A card it reports with no engine data is usually a prize or promo card that
 YGOPRODeck numbers differently from BabelCDB: map it in `src/main/resources/engine/passcodes.tsv`.
 
+**Our own card scripts** (YGO-168): `src/main/resources/card-scripts/c<code>.lua` load ahead of CardScripts'
+(`engine/Scripts.java`), and ship in the jar. They're for scripts that crash the core; each starts with a header saying
+what changed and when to drop it. A native crash takes down the whole duel service, every live duel with it.
+
+| Card | Change | Why |
+|---|---|---|
+| Last Turn (28566710) | can't be activated during the Battle Phase | its forced battle in the middle of an attack crashed the core (`field::process(BattleCommand)`, core e7f3e9b, the latest upstream) |
+
 **Bumping a pin** (a newer core, more scripts): change the commit in `fetch-vendor.sh`, then run
-`checkEngineCoverage` and the spike below; a new core API version may need changes in `Ocg.java`.
+`checkEngineCoverage` and the spike below; a new core API version may need changes in `Ocg.java`. Check whether each
+of our own card scripts is still needed: diff it against the new upstream script, and drop it once the core is fixed.
 
 **Memory:** `./gradlew :duel-service:engineMemory --args="500 6"` opens 500 duels, plays each 6 turns and reports
 the memory per open duel, then opens and closes duels in a loop to check for leaks. Measure on Linux (the README's
