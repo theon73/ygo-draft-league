@@ -11,9 +11,13 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Finds the Lua scripts the core asks for by name ({@code c89631139.lua}, {@code utility.lua}, …) in a CardScripts
  * checkout, the way EDOPro does: the root for shared scripts, then the folders that hold card scripts.
+ * <p>
+ * Our own copies in the classpath's {@code card-scripts/} come first (YGO-168): fixes for scripts that crash the core,
+ * each with a header saying what changed and when to drop it. They ship in the jar, so production gets them too.
  */
 final class Scripts {
 
+    static final String OVERRIDES = "/card-scripts/";
     private static final List<String> FOLDERS = List.of("", "official", "pre-release", "unofficial", "goat", "pre-errata", "skill");
 
     private final Path root;
@@ -28,6 +32,11 @@ final class Scripts {
         // The core may ask for "./script/c123.lua"-style paths in old scripts; only the file name matters here.
         String file = name.substring(name.lastIndexOf('/') + 1);
         return cache.computeIfAbsent(file, f -> {
+            try (java.io.InputStream own = Scripts.class.getResourceAsStream(OVERRIDES + f)) {
+                if (own != null) return Optional.of(own.readAllBytes());
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
             for (String folder : FOLDERS) {
                 Path p = folder.isEmpty() ? root.resolve(f) : root.resolve(folder).resolve(f);
                 if (Files.isRegularFile(p)) {

@@ -50,6 +50,15 @@ items:
       process: docs/bot-development.md. Next: Demise's next layer, then a learned board score judged by the test.
     links: [docs/search-bot-spike.md, backend/duel-service/README.md]
 
+  - id: YGO-168
+    title: Last Turn crashed the duel engine (and the whole duel service)
+    status: doing
+    notes: >
+      Found by YGO-167's random-deck branch-point test: Last Turn in answer to an attack segfaults the core (forced
+      battle during a battle), with plain generic bots, every time. Our own copy of its script can't be activated in the
+      Battle Phase; the classpath's card-scripts/ load first. Latest upstream core has the same bug.
+    links: [backend/duel-service/README.md]
+
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea
