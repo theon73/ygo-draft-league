@@ -10,6 +10,9 @@ import { useLeague } from "./LeagueLayout";
 import { useSeason } from "./SeasonLayout";
 import { Loading } from "../../components/Feedback";
 import Select from "../../components/Select";
+import InfoTip from "../../components/InfoTip";
+import { downloadFile } from "../../api/download";
+import { Menu } from "../decks/DeckDialogs";
 
 // The Rosters tab: every player's cards side by side. One player's roster (with card art) is
 // RosterPage, the free agents FreeAgentsPage; all three share RosterNav at the top.
@@ -85,6 +88,7 @@ export function RosterNav({ rosters, current }: { rosters: Rosters | null; curre
           Free agents{rosters ? ` (${rosters.freeAgents.toLocaleString()})` : ""}
         </NavLink>
       </nav>
+      <AiFiles />
       {rosters && rosters.players.length > 0 && (
         <Select ariaLabel="Show a player's roster" value={current ?? ""} placeholder="A player's roster…"
                 onChange={(v) => navigate(`${base}/${v}`)}
@@ -93,6 +97,31 @@ export function RosterNav({ rosters, current }: { rosters: Rosters | null; curre
                 }))} />
       )}
     </div>
+  );
+}
+
+/**
+ * Files for AI tools outside the app (YGO-173): a brief of the league as you see it, and the whole card pool. Added to
+ * a Claude project (or any assistant), they let it plan drafts, free agency and matches with you.
+ */
+function AiFiles() {
+  const { league } = useLeague();
+  const { season } = useSeason();
+  const base = `/api/leagues/${league.id}/seasons/${season.id}`;
+  return (
+    <span className="ai-files">
+      <Menu text="For AI tools" label="Download this league's files for an AI assistant" items={[
+        { label: "League brief", hint: "Rules, your match this week, standings, results and every roster (Markdown)",
+          onClick: () => downloadFile(`${base}/brief`) },
+        { label: "Card pool", hint: "Every card with its text, copy limit and who holds it (CSV)",
+          onClick: () => downloadFile(`${base}/brief/pool`) },
+      ]} />
+      <InfoTip label="About the AI files">
+        Add both files to a Claude project (or another AI assistant) and ask it things like "help me prepare for my match
+        this week" or "which free agents answer my opponent's deck?". They hold what you can see here, as of now:
+        download them again for the latest.
+      </InfoTip>
+    </span>
   );
 }
 

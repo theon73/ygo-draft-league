@@ -10,6 +10,7 @@ import { useSeason } from "./SeasonLayout";
 import PoolGrid from "./PoolGrid";
 import { countsLine, GroupToggle, GROUPS, playable, RosterNav, useCollapsedGroups, useRosters } from "./RostersPage";
 import { Loading } from "../../components/Feedback";
+import { downloadFile } from "../../api/download";
 
 // One player's roster with card art, grouped by deck. Under each card: how many copies they may
 // play (the league's copy limit, or the ban list's), and the pick or claim it came from.
@@ -106,6 +107,11 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
                       navigate(`/decks/${d.id}`);
                     }} />
       )}
+      {/* YGO-173: the roster as a deck file, to build with in Dueling Nexus (yours, or to scout an opponent's). */}
+      <button className="sm" title="Every card on this roster, for Dueling Nexus, YGOPro and EDOPro"
+              onClick={() => downloadFile(`/api/leagues/${league.id}/seasons/${season.id}/rosters/${roster.memberId}/ydk`)}>
+        Download .ydk
+      </button>
       {scopes.length > 0 && <button className="sm" onClick={() => setPicking(true)}>{roster.avatar ? "Change avatar" : "Choose an avatar"}</button>}
       {picking && (
         <TeamAvatarPicker memberId={roster.memberId} name={roster.displayName} current={roster.avatar} scopes={scopes}

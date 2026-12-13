@@ -367,6 +367,7 @@ td.thumb .card-image-small { width: 34px; }
 /* Pool browser and filters */
 .pool-toolbar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
 .pool-toolbar h4, .pool-toolbar h5 { margin: 0; }
+.ai-files { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; }   /* YGO-173: before the roster picker, on the right */
 .pool-filters form { flex-wrap: wrap; }
 .pool-filters details { margin: 0.25rem 0 0.75rem; }
 ul.pool-grid { list-style: none; padding: 0; margin: 0.5rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 1rem 0.75rem; }

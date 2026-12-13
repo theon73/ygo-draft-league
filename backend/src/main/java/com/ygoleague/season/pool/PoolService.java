@@ -280,7 +280,7 @@ public class PoolService {
      * copy nobody holds. During the draft these are the draftable cards; after it, the free agents.
      * SQL over pool_card p and its ban list entry b.
      */
-    private String availableCondition(Season season) {
+    public String availableCondition(Season season) {
         return "p.removed_in_week is null and not p.soft_banned and p.copies > " + PoolOwnership.HELD_COPIES
                 + (rules.latest(season).draft().forbiddenDraftable() ? "" : " and b.status is distinct from 'FORBIDDEN'");
     }

@@ -11,16 +11,36 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-171
-    title: Branch-point test again after YGO-170, and rules from what it finds
+  - id: YGO-173
+    title: League brief for AI tools, and roster .ydk
     status: doing
     notes: >
-      Same runs as YGO-167 (three Gauntlet mirrors, random pool decks) plus Demise, Skill Drain and Monarchs with their
-      plans, after the six general rules and the rule 20 change. Theo, 2026-12-13: built flip monsters Flip Summoned
-      for the battles they open or to steal (Penguin Soldier, Invader of the Throne, Dragon Manipulator) and low-DEF
-      monsters ending the turn in Attack Position; Demise's Normal Summon face-up when it beats everything of theirs;
-      Heavy Storm before battle in the Skill Drain deck skipped.
-    links: [docs/search-bot-spike.md, docs/bot-card-rules.md]
+      Rosters tab, "For AI tools": a Markdown brief (rules, your match, standings, results, rosters) and the card pool as
+      CSV with card text, for a Claude project; "Download .ydk" on each roster. Level 1 of docs/ai-tools.md. Decklists
+      from replays left out (Theo: only if easy; it isn't: parsing Dueling Nexus replay pages).
+    links: [docs/ai-tools.md]
+
+  - id: ai-connector
+    title: Claude connector (MCP server, read-only)
+    status: idea
+    notes: >
+      Designed in docs/ai-tools.md section 2: OAuth sign-in and Connected apps, then the tools (search_pool, roster,
+      schedule...). Waiting on Theo's three questions there.
+    links: [docs/ai-tools.md]
+
+  - id: shared-cards
+    title: Cards anyone may play without holding them (Polymerization)
+    status: next
+    notes: >
+      Theo, 2026-12-13: yes (from the AI brief review, YGO-173). A pool flag per card or archetype, next to soft-ban:
+      not drafted or claimed, playable by everyone, shown as "shared" in the pool, rosters, deck check and AI files.
+
+  - id: play-all-games
+    title: Matches that play every game (not first to 2 of 3)
+    status: next
+    notes: >
+      Theo, 2026-12-13: his league plays all 3 games today. A competition setting next to best-of (default best-of, so
+      existing leagues don't change); results accept 3-0 and 2-1 when decided early, game difference counts every game.
 
   - id: ygo-171-leftovers
     title: Rerun patterns not built (YGO-171)

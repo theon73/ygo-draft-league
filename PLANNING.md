@@ -313,7 +313,7 @@ playoffs:
 
 | Setting | Options | Scope | Status / built with |
 |---|---|---|---|
-| Roster export | download a player's roster in a format Dueling Nexus imports (`.ydk` or its card-list text) | — | later |
+| Roster export | download a player's roster in a format Dueling Nexus imports (`.ydk` or its card-list text) | — | ✓ `.ydk` (YGO-173) |
 | Deck check | paste a deck to check it against the roster, ban list, soft bans and ownership-required cards; stateless, nothing stored | Season | ✓ replaced by season decks in the deck editor (YGO-133, docs/deck-editor-plan.md) |
 | Deck rules for the check | copy limit (normally 3, lowered by ban list status; "own 1, play up to N"), main/extra/side size limits by format | Season | ✓ copy limits from the season (YGO-133); "play up to N" and size limits per format later |
 
@@ -893,4 +893,4 @@ The sheet remains useful as a **requirements reference**: it shows what a real s
 - ~~Own domain? Fly.io vs Railway?~~ Decided 2026-12-04: `ygodraftduel.com`, Railway with its Postgres (see §2).
 - A source for historical (pre-errata) card text, so `card_text_version` doesn't have to be curated by hand?
 - Where to get real-set pack data (rarity odds, pack composition) for pack drafts? YGOPRODeck has set lists and rarities but not pull rates.
-- Expose league data to Claude via an MCP server so the Claude Helper sheet isn't needed?
+- Expose league data to Claude via an MCP server so the Claude Helper sheet isn't needed? The league brief (YGO-173) is the first step; the connector is designed in docs/ai-tools.md, with three questions for Theo.
