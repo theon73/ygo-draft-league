@@ -101,7 +101,7 @@ public final class GenericBot implements Bot {
             case SelectIdleCmd m -> idle(m, board);
             case SelectBattleCmd m -> battle(m, board);
             case SelectChain m -> chain(m, board);
-            case SelectEffectYesNo m -> Answers.yesNo(true);
+            case SelectEffectYesNo m -> Answers.yesNo(effectYes(m, board));
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
             case SelectOption m -> Answers.index(option(m));
             // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
@@ -209,6 +209,8 @@ public final class GenericBot implements Bot {
         if (willBattle) return Answers.command(TO_BATTLE, 0);
 
         if (!tired) {
+            Integer freed = freeZone(m.activatable(), board);
+            if (freed != null) return Answers.command(ACTIVATE, freed);
             // Rule 20: holding a Spell/Trap wipe (Heavy Storm), Set only what the opponent's next turn needs.
             boolean holdingWipe = rules.holdsSpellTrapWipe(board);
             for (int i = 0; i < m.spellSettable().size(); i++) {
@@ -307,6 +309,19 @@ public final class GenericBot implements Bot {
         return null;
     }
 
+    /**
+     * An optional effect the core asks about by itself: yes, except Magical Blast's "add it to your hand instead of
+     * drawing" (YGO-169), taken only when it's worth more than the draw.
+     */
+    private boolean effectYes(SelectEffectYesNo m, Board board) {
+        return !insteadOfDrawing(m.card()) || rules.takeBackInsteadOfDrawing(m.card().code(), board);
+    }
+
+    /** Magical Blast in the Graveyard, offering itself instead of the bot's draw. */
+    private static boolean insteadOfDrawing(CardRef card) {
+        return card.code() == BoardBurn.MAGICAL_BLAST && card.location() == LOCATION_GRAVE;
+    }
+
     /** Yes/no questions: a card's upkeep is paid only while it's worth it (rule 13); anything else, yes. */
     private boolean yesNo(SelectYesNo m, Board board) {
         int code = (int) (m.description() >> 4);
@@ -319,6 +334,10 @@ public final class GenericBot implements Bot {
      * target for the selection that follows; null if none is.
      */
     private Integer best(List<Activatable> options, Board board, CardRules.Family family) {
+        if (family == CardRules.Family.BURN) {
+            Integer together = burnTogether(options, board);
+            if (together != null) return together;
+        }
         Integer best = null;
         CardRules.Verdict bestVerdict = null;
         for (int i = 0; i < options.size(); i++) {
@@ -340,6 +359,82 @@ public final class GenericBot implements Bot {
             rules.soulTurn = board.turn();
         }
         return best;
+    }
+
+    /**
+     * Burn that adds up (YGO-169, Theo): when the burn the bot can activate now together reaches the opponent's LP, it's
+     * all fired, the biggest first, in any phase, though no card alone is lethal (each prompt after it checks again
+     * against what's left). Under Curse of Darkness only while the bot can pay 1000 for each Spell. Effects that
+     * Tribute (Cannon Soldier) aren't counted. Null when it doesn't add up.
+     */
+    private Integer burnTogether(List<Activatable> options, Board board) {
+        int total = 0, curse = 0, best = -1, bestDamage = 0;
+        CardRef bestTarget = null;
+        for (int i = 0; i < options.size(); i++) {
+            Activatable a = options.get(i);
+            if (rules.family(a, board) != CardRules.Family.BURN) continue;
+            if (uses.getOrDefault("activate:" + a.card().code() + ":" + a.description(), 0) >= USES_PER_TURN) continue;
+            java.util.Optional<CardTags.Effect> e = rules.effectNow(a, board);
+            if (e.isEmpty() || e.get().tributes() > 0) continue;
+            Card source = board.find(a.card());
+            int dmg = rules.damage(e.get(), "opp", source, null, null, board);
+            if (dmg <= 0) continue;
+            total += dmg;
+            curse += rules.curseCost(a, board);
+            if (dmg > bestDamage) {
+                best = i;
+                bestDamage = dmg;
+                bestTarget = rules.burn(e.get(), source, false, board).target();
+            }
+        }
+        if (best < 0 || total < board.opponentLp() || bestDamage >= board.opponentLp() || board.myLp() <= curse) return null;
+        Activatable a = options.get(best);
+        use("activate:" + a.card().code() + ":" + a.description());
+        intent = bestTarget;
+        return best;
+    }
+
+    /**
+     * A full Spell/Trap Zone freed (YGO-169, Theo): with all five zones taken and a Spell or Trap in hand the bot would
+     * play or Set, it activates a dead Set battle trick (Rush Recklessly: a boost until the end of the turn, worth
+     * nothing now) to make room. On its own monster if it has one, else on the opponent's, harmless once the bot isn't
+     * battling (this runs after the decision to battle). The branch-point test: Rush Recklessly fired with the zones full
+     * and End of the World stuck in hand, search right 10 to 0. Null when nothing needs freeing.
+     */
+    private Integer freeZone(List<Activatable> options, Board board) {
+        if (!board.myTurn() || board.me().fieldSpells().filter(c -> c.sequence() < 5).count() < 5) return null;
+        boolean wanted = board.me().hand().stream().anyMatch(c -> wantsZone(c, board));
+        if (!wanted) return null;
+        for (int i = 0; i < options.size(); i++) {
+            Activatable a = options.get(i);
+            Card c = board.find(a.card());
+            if (c == null || c.location() != LOCATION_SZONE || c.faceUp()) continue;
+            if (rules.family(a, board) != CardRules.Family.TRICK) continue;
+            java.util.Optional<CardTags.Effect> e = rules.effectNow(a, board);
+            if (e.isEmpty() || !e.get().untilEndOfTurn() || e.get().atk() == null || e.get().atk() <= 0 || e.get().removes()) continue;
+            if (!use("activate:" + a.card().code() + ":" + a.description())) continue;
+            Card own = board.me().fieldMonsters().filter(Card::faceUp).findFirst().orElse(null);
+            Card theirs = board.opponent().fieldMonsters().filter(Card::faceUp).findFirst().orElse(null);
+            intent = own != null ? own.ref() : theirs != null ? theirs.ref() : null;
+            return i;
+        }
+        return null;
+    }
+
+    /** Whether a card in hand is a Spell or Trap the bot would play now (a rule's verdict says so) or Set (Traps, Quick-Plays). */
+    private boolean wantsZone(Card c, Board board) {
+        CardData d = data(c.code());
+        if ((d.type() & (TYPE_SPELL | TYPE_TRAP)) == 0 || (d.type() & 0x80000) != 0) return false;   // not a Field Spell
+        if ((d.type() & TYPE_TRAP) != 0 || (d.type() & TYPE_QUICKPLAY) != 0) return true;
+        Activatable a = new Activatable(c.ref(), 0, 0);
+        CardRules.Family family = rules.family(a, board);
+        if (family == CardRules.Family.OTHER) {
+            // The coverage rules' verdict, or the fallback's "use it when offered" (End of the World), as in idle.
+            if (rules.neverUsed(a) || rules.curseCost(a, board) > 0) return false;
+            CoverageRules.Cover cover = coverage.cover(c.code());
+            return cover == null || cover == CoverageRules.Cover.WHENEVER || coverage.verdict(a, board, false).use();
+        }
+        return rules.underCurse(a, family, judge(a, family, board, null, null), board).use();
     }
 
     /** A rule's verdict on one activation. {@code event} and {@code other} are a response's cards (a summon, a battle). */
@@ -649,6 +744,10 @@ public final class GenericBot implements Bot {
             if (a.card().code() == CardRules.ROPE_OF_LIFE) {
                 // Its own rule (YGO-162): to block lethal, or when the monster is worth the hand.
                 if (rules.ropeOfLife(board).use() && use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
+                continue;
+            }
+            if (insteadOfDrawing(a.card())) {   // YGO-169: Magical Blast back instead of the draw, when it's worth it
+                if (rules.takeBackInsteadOfDrawing(a.card().code(), board)) return Answers.index(i);
                 continue;
             }
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
