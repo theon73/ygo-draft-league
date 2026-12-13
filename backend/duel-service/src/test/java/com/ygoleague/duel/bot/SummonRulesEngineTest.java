@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SummonRulesEngineTest {
 
     static final int GILFORD = 36354007, GEMINI = 69140098, ELF = 15025844, MST = 5318639, MIRROR_FORCE = 44095762, SOUL_EXCHANGE = 68005187,
-            SUMMONED_SKULL = 70781052;
+            SUMMONED_SKULL = 70781052, PENGUIN = 93920745;
 
     @Test
     void theGenericBotTributesThreeForGilfordAndWipesTheirField() {
@@ -65,6 +65,26 @@ class SummonRulesEngineTest {
             assertThat(duel.board(duel.seatOf(0)).me().fieldMonsters().map(c -> c.code()).toList())
                     .containsExactlyInAnyOrder(SUMMONED_SKULL, ELF);
             assertThat(duel.board(duel.seatOf(1)).me().fieldMonsters().count()).isZero();
+        }
+    }
+
+    @Test
+    void penguinSoldierIsFlippedAndBouncesTheirMonstersNotTheBots() {
+        // YGO-171: two Set monsters of theirs in the way of Summoned Skull and Gemini Elf; Penguin Soldier's flip may
+        // return monsters of either side, and takes theirs. The bot goes second (turn 2: its first Battle Phase).
+        Player me = player(List.of(new BoardCard(SUMMONED_SKULL, Zone.MONSTER, 0, null, null),
+                new BoardCard(GEMINI, Zone.MONSTER, 1, null, null), new BoardCard(PENGUIN, Zone.MONSTER, 2, true, true)));
+        Player them = player(List.of(new BoardCard(GEMINI, Zone.MONSTER, 0, true, true), new BoardCard(GEMINI, Zone.MONSTER, 1, true, true)));
+        try (EngineDuel duel = TestEngine.get().start(new DuelSpec(5L, null, List.of(me, them), 1))) {
+            GenericBot[] bots = {new GenericBot(1, TestEngine.cards()), new GenericBot(2, TestEngine.cards())};
+            if (duel.prompt().isEmpty()) duel.advance();
+            while (!duel.finished() && duel.turn() < 3) {
+                Prompt p = duel.prompt().orElseThrow();
+                duel.answer(bots[p.player()].answer(p, duel.board(p.player())));
+            }
+            assertThat(duel.board(duel.seatOf(0)).me().fieldMonsters().map(c -> c.code()).toList())
+                    .contains(SUMMONED_SKULL, GEMINI, PENGUIN);
+            assertThat(duel.board(duel.seatOf(1)).me().hand().stream().map(c -> c.code()).toList()).contains(GEMINI);
         }
     }
 

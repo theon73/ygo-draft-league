@@ -1202,3 +1202,32 @@ hand goes before the most valuable one. Pairs by card type and tags only (Theo):
 
 Picks that send a Deck card elsewhere (Foolish Burial to the Graveyard) are unchanged. `CardRules.missingPiece`,
 `searching`; `GenericBot.preference`. Tests: `GeneralRulesTest`.
+
+## From the branch-point test after YGO-170 (YGO-171)
+
+Theo, 2026-12-13, from the rerun's decisive boards (docs/search-bot-spike.md, "After the general rules"): build the
+first three, leave the rest (Heavy Storm before battle in the Skill Drain deck stays as the plan has it).
+
+**Flip Summons that open battles or steal** (rule 18). A Set flip monster is Flip Summoned in Main Phase 1 when its flip
+is worth it. Two kinds counted for nothing before:
+
+- **A removal also counts the battles it opens**: the bot's attacks with the removed monsters gone and the flipped
+  monster attacking too, against its attacks as they are (the best set of up to the effect's count, every subset
+  tried). Penguin Soldier bouncing two Set blockers in front of two big attackers (search right 31 to 10 at the
+  last moment before battle), where a bounce on its own counts for almost nothing since they keep the card. `CardRules.withOpening`.
+- **A steal is a steal**: Dragon Manipulator takes their face-up Dragon for the turn (rule 10's steal); Invader of the
+  Throne swaps itself for their best monster for good, worth twice the difference, and never for a worse one
+  (search right 13 to 0). `CardRules.swap`.
+
+**Summon rather than Set when nothing beats it.** Built already: the card rules Normal Summon face-up when nothing of
+theirs face-up beats the monster. The rerun's cases (Neo Bug and Insect Knight Set into an empty field) were the Demise
+plan's 1900 floor; Theo changed his rule (docs/deck-plans/demise.md, item 6): face-up when it beats everything of theirs.
+
+**A low-DEF monster ends the turn in Attack Position.** In Main Phase 2 (or Main Phase 1 with no Battle Phase left), a
+monster in Defense Position with DEF at most half its ATK goes to Attack Position when nothing of theirs face-up beats
+it: in Defense Position it dies to anything without costing them a point. Lei Lei and Goblin Attack Force after
+attacking, a Set Goblin Attack Force (search right 17 to 0). A monster whose DEF is worth having stays. The Demise
+plan's End Phase positions are Theo's rule, so the card rules don't change positions at the end of its turns.
+
+Tests: `GeneralRulesTest`, `DemisePlanTest`, `SummonRulesEngineTest` (Penguin Soldier in the engine: bounces their two
+Set monsters, not the bot's).

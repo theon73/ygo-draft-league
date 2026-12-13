@@ -44,7 +44,8 @@ public final class BranchBench {
     public record Side(String name, DuelSpec.Deck deck, String plan) {}
 
     /**
-     * @param show print the board of every decisive branch point whose pattern contains this (null: none)
+     * @param show print the board of every decisive branch point whose pattern contains this, or any of several
+     *             separated by {@code |} (YGO-171: {@code show=Heavy|Lei}); null: none
      * @param pool random decks from this pool for every duel instead of the sides' decks (YGO-167; null: the sides')
      */
     public record Config(Side a, Side b, int duels, long seed, int threads, String show, PoolDecks pool) {
@@ -126,7 +127,7 @@ public final class BranchBench {
             if (config.show() != null) {
                 s.append("### Decisive branch points matching \"").append(config.show()).append("\"\n\n");
                 for (Branch b : branches)
-                    if (b.result() != 0 && b.pattern().contains(config.show()))
+                    if (b.result() != 0 && java.util.Arrays.stream(config.show().split("\\|")).anyMatch(b.pattern()::contains))
                         s.append(String.format(Locale.ROOT, "- %s, turn %d, %s: %s%n", b.result() > 0 ? "search right" : "generic right",
                                 b.point().turn(), b.pattern(), b.point().board()));
                 s.append('\n');
@@ -268,7 +269,7 @@ public final class BranchBench {
 
     /**
      * {@code <deckA.ydk> [deckB.ydk] [duels=100] [plan=<id>] [planB=<id>] [seed=1] [threads=<cores>] [out=<file.md>]
-     * [show=<pattern text>]}, or {@code pool=<pools/x.tsv>} in place of the decks: two random decks per duel (YGO-167).
+     * [show=<pattern text>[|<more>]]}, or {@code pool=<pools/x.tsv>} in place of the decks: two random decks per duel (YGO-167).
      * Deck B defaults to deck A (a mirror) and planB to plan. Needs the engine's system properties (the Gradle task sets
      * them).
      */

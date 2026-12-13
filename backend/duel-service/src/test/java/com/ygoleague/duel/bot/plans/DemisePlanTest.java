@@ -52,4 +52,21 @@ class DemisePlanTest {
         assertThat(manjuTarget(hand(MANJU, ARA))).isEqualTo(DEMISE);
         assertThat(manjuTarget(hand(MANJU, DEMISE))).isEqualTo(ARA);
     }
+
+    @Test
+    void theEndOfTurnPositionStaysTheirRuleNotTheCardRules() {
+        // YGO-171: the card rules turn a low-DEF monster to Attack at the end of the turn; Theo's 1900 floor keeps an
+        // 1800 in Defense Position.
+        com.ygoleague.duel.engine.Board.Card low = PlanBoards.mon(5_000_001, PlanBoards.ME, 0, 1800, 0,
+                com.ygoleague.duel.engine.Board.POS_FACEUP_DEFENSE);
+        com.ygoleague.duel.engine.Board board = PlanBoards.board(PlanBoards.ME, com.ygoleague.duel.engine.Board.MAIN2,
+                PlanBoards.side(List.of(low), List.of(), List.of()), PlanBoards.side(List.of(), List.of(), List.of()), List.of(), List.of());
+        var idle = new com.ygoleague.duel.engine.Message.SelectIdleCmd(PlanBoards.ME, List.of(), List.of(), List.of(low.ref()),
+                List.of(), List.of(), List.of(), false, true, false);
+        var cards = PlanBoards.cards();
+        assertThat(new com.ygoleague.duel.bot.GenericBot(1, cards).answer(idle, board))
+                .as("the card rules alone").isEqualTo(com.ygoleague.duel.engine.Answers.command(REPOSITION, 0));
+        assertThat(new DemisePlan(cards).answer(idle, board, new com.ygoleague.duel.bot.GenericBot(1, cards)).orElseThrow())
+                .isNotEqualTo(com.ygoleague.duel.engine.Answers.command(REPOSITION, 0));
+    }
 }

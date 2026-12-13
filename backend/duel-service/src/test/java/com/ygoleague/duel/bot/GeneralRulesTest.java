@@ -441,6 +441,72 @@ class GeneralRulesTest {
                 side(List.of(curse), List.of(), 30), List.of(), List.of());
     }
 
+    // ---- YGO-171: Flip Summons that open battles or steal, and low-DEF monsters left in Attack Position
+
+    static final int PENGUIN = 93920745, INVADER = CardRules.INVADER_OF_THE_THRONE, MANIPULATOR = 63018132, LEI_LEI = 84173492,
+            DRAGON = 0x2000;
+
+    @Test
+    void penguinSoldierIsFlippedToBounceTheBlockersBeforeTheAttacks() {
+        // The branch-point board: two big attackers, three Set monsters in the way, the opponent at 1650.
+        Card big = monster(ME, 0, 2400, 1000, POS_FACEUP_ATTACK), orc = monster(ME, 1, 2300, 1600, POS_FACEUP_ATTACK);
+        Card penguin = card(PENGUIN, ME, LOCATION_MZONE, 2, POS_FACEDOWN_DEFENSE, 750, 500, TYPE_MONSTER | 0x20);
+        List<Card> sets = List.of(monster(THEM, 0, 0, 0, POS_FACEDOWN_DEFENSE), monster(THEM, 1, 0, 0, POS_FACEDOWN_DEFENSE),
+                monster(THEM, 2, 0, 0, POS_FACEDOWN_DEFENSE));
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(penguin), true),
+                phase(MAIN1, 8000, 1650, List.of(big, orc, penguin), sets, List.of()))).isEqualTo(Answers.command(REPOSITION, 0));
+        // With nothing of theirs to bounce, it stays Set for later.
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(penguin), true),
+                phase(MAIN1, 8000, 8000, List.of(penguin), List.of(), List.of())))
+                .isNotEqualTo(Answers.command(REPOSITION, 0));
+    }
+
+    @Test
+    void invaderOfTheThroneSwapsItselfForABetterMonster() {
+        Card invader = card(INVADER, ME, LOCATION_MZONE, 0, POS_FACEDOWN_DEFENSE, 1350, 1700, TYPE_MONSTER | 0x20);
+        Card tyranno = monster(THEM, 0, 2600, 1800, POS_FACEUP_ATTACK);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(invader), true),
+                phase(MAIN1, 8000, 8000, List.of(invader), List.of(tyranno), List.of()))).isEqualTo(Answers.command(REPOSITION, 0));
+        // Not for something worse than itself.
+        Card small = monster(THEM, 0, 1000, 1000, POS_FACEUP_ATTACK);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(invader), true),
+                phase(MAIN1, 8000, 8000, List.of(invader), List.of(small), List.of()))).isNotEqualTo(Answers.command(REPOSITION, 0));
+    }
+
+    @Test
+    void dragonManipulatorTakesTheirDragonToAttackWith() {
+        Card manipulator = card(MANIPULATOR, ME, LOCATION_MZONE, 0, POS_FACEDOWN_DEFENSE, 900, 600, TYPE_MONSTER | 0x20);
+        Card dragon = new Card(BIG, THEM, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, TYPE_MONSTER, 6, 0, DRAGON, 2400, 1000);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(manipulator), true),
+                phase(MAIN1, 8000, 8000, List.of(manipulator), List.of(dragon), List.of()))).isEqualTo(Answers.command(REPOSITION, 0));
+        // Only a face-up Dragon can be taken.
+        Card warrior = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(manipulator), true),
+                phase(MAIN1, 8000, 8000, List.of(manipulator), List.of(warrior), List.of()))).isNotEqualTo(Answers.command(REPOSITION, 0));
+    }
+
+    @Test
+    void aZeroDefMonsterEndsTheTurnInAttackPositionUnlessOutclassed() {
+        Card leiLei = card(LEI_LEI, ME, LOCATION_MZONE, 0, POS_FACEUP_DEFENSE, 2300, 0, TYPE_MONSTER | 0x20);
+        Card orc = monster(THEM, 0, 2200, 0, POS_FACEUP_ATTACK);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(leiLei), false),
+                phase(MAIN2, 8000, 8000, List.of(leiLei), List.of(orc), List.of()))).isEqualTo(Answers.command(REPOSITION, 0));
+        // A 2400 of theirs would beat it either way: it stays.
+        Card big = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(leiLei), false),
+                phase(MAIN2, 8000, 8000, List.of(leiLei), List.of(big), List.of()))).isNotEqualTo(Answers.command(REPOSITION, 0));
+        // A monster whose DEF is worth having stays in Defense Position.
+        Card wall = monster(ME, 0, 1800, 1500, POS_FACEUP_DEFENSE);
+        assertThat(new GenericBot(1, CARDS).answer(repositions(List.of(wall), false),
+                phase(MAIN2, 8000, 8000, List.of(wall), List.of(orc), List.of()))).isNotEqualTo(Answers.command(REPOSITION, 0));
+    }
+
+    /** The bot's Main Phase with only position changes (command 2) on offer. */
+    private static com.ygoleague.duel.engine.Message.SelectIdleCmd repositions(List<Card> cards, boolean canBattle) {
+        return new com.ygoleague.duel.engine.Message.SelectIdleCmd(ME, List.of(), List.of(), cards.stream().map(Card::ref).toList(),
+                List.of(), List.of(), List.of(), canBattle, true, false);
+    }
+
     /** The bot's Main Phase 1 with one monster in hand it can Normal Summon (command 0) or Set (command 3). */
     private static com.ygoleague.duel.engine.Message.SelectIdleCmd summonOrSet(Card monster) {
         return new com.ygoleague.duel.engine.Message.SelectIdleCmd(ME, List.of(monster.ref()), List.of(), List.of(),
