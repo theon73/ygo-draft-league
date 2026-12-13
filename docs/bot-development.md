@@ -79,5 +79,11 @@ Agreed with Theo, 2026-12-12:
 3. **Only if that wins: search in narrow spots**, with the rules proposing the plays and never overriding a deck
    plan's own picks. A gradual redesign, each step earned in the branch-point test.
 
+**Checked in YGO-167 (2026-12-12):** most of the search's wins on gauntlet-player-10 were chance (dice, draws), which
+raised the question whether step 1 was chasing noise. It isn't: with chance left out, the search is right about two
+times in three on the other Gauntlet decks and nearly three in four on random pool decks, where its findings became
+five general rules. The order stands. Two lessons for the loop: always read the "leaving out chance" rate, and run the
+random decks (`pool=`), since drafted decks are where the general rules matter most and no plan backs them up.
+
 Background: `docs/duel-sim-plan.md` (the duel sim and its bot levels), `docs/search-bot-spike.md` (YGO-165 and YGO-166
 results).

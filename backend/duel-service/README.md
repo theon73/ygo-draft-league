@@ -168,6 +168,12 @@ ways from the same spot, with the same draws after it:
 A second deck and `planB=` make it a cross match. The report ranks the changes (by kind, and by card) by how often the
 search's pick won where the generic bot's lost, minus the reverse.
 
+YGO-167: `pool=pools/tcg-2008-03-01.tsv` in place of the decks plays random 40-card decks from that pool, a new pair
+every duel (stand-ins for drafted decks). `show=<text>` prints the board of every decisive branch point whose pattern
+contains the text (no spaces: `--args` splits on them, so `show=Blast`, not `show=Magical Blast`). Branch points where
+either pick plays a card that rolls a die, tosses a coin, draws or picks at random get their own table: the copy rolls
+as the real duel does, so the search saw the outcome. Read the "Leaving out chance" line, not the headline rate.
+
 ## The native core
 
 Needs git and a C++17 compiler (clang++ on a Mac, g++ on Linux). From `backend/`:

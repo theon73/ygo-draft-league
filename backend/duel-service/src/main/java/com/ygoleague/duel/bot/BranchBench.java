@@ -43,11 +43,14 @@ public final class BranchBench {
     /** One side: its deck and game plan (null: none). */
     public record Side(String name, DuelSpec.Deck deck, String plan) {}
 
-    /** @param show print the board of every decisive branch point whose pattern contains this (null: none) */
-    public record Config(Side a, Side b, int duels, long seed, int threads, String show) {
+    /**
+     * @param show print the board of every decisive branch point whose pattern contains this (null: none)
+     * @param pool random decks from this pool for every duel instead of the sides' decks (YGO-167; null: the sides')
+     */
+    public record Config(Side a, Side b, int duels, long seed, int threads, String show, PoolDecks pool) {
 
         public Config(Side a, Side b, int duels, long seed, int threads) {
-            this(a, b, duels, seed, threads, null);
+            this(a, b, duels, seed, threads, null, null);
         }
     }
 
@@ -55,8 +58,10 @@ public final class BranchBench {
      * A branch point played out both ways, for the player who was asked.
      *
      * @param result +1 the search's pick won and the generic bot's lost, -1 the other way, 0 the same result both ways
+     * @param chance either pick plays a card that rolls a die, tosses a coin, draws or picks at random (YGO-167): the
+     *               copy rolls as the real duel does, so the search saw the outcome; these are reported apart
      */
-    public record Branch(SearchBot.Divergence point, String deck, int searchWinner, int ownWinner, int result) {
+    public record Branch(SearchBot.Divergence point, String deck, int searchWinner, int ownWinner, int result, boolean chance) {
 
         /** The two picks, with the phase: "M1: set Gravekeeper's Spy -> summon Gravekeeper's Spy". */
         public String pattern() {
@@ -103,12 +108,21 @@ public final class BranchBench {
                     searchBetter(), ownBetter(), branches.size() - decisive));
             s.append(String.format(Locale.ROOT, "Of the decisive ones, the search's pick was right %s (95%% CI %s-%s).%n",
                     Simulation.pct(w[0]), Simulation.pct(w[1]), Simulation.pct(w[2])));
+            long fairRight = branches.stream().filter(b -> !b.chance() && b.result() > 0).count();
+            long fairWrong = branches.stream().filter(b -> !b.chance() && b.result() < 0).count();
+            double[] f = Simulation.wilson(fairRight, fairRight + fairWrong);
+            s.append(String.format(Locale.ROOT, "Leaving out chance: %d right, %d wrong, %s (95%% CI %s-%s).%n",
+                    fairRight, fairWrong, Simulation.pct(f[0]), Simulation.pct(f[1]), Simulation.pct(f[2])));
             if (warmMismatches > 0) s.append("Rebuilt bots answered differently from the log ").append(warmMismatches).append(" times.\n");
             if (replayMismatches > 0) s.append("Play-outs of the generic bot's own pick that ended differently from the real duel: ")
                     .append(replayMismatches).append(".\n");
             s.append('\n');
-            table(s, "By kind of change", Branch::kind, 0);
-            table(s, "By card (two or more decisive)", Branch::pattern, 2);
+            long chance = branches.stream().filter(b -> b.chance() && b.result() != 0).count();
+            if (chance > 0) s.append(String.format(Locale.ROOT, "%d of the decisive ones involve chance (a die, a coin, a draw, a "
+                    + "random pick): the search saw the outcome, so they're in their own table at the end and left out of the rest.%n%n", chance));
+            table(s, "By kind of change", Branch::kind, 0, false);
+            table(s, "By card (two or more decisive)", Branch::pattern, 2, false);
+            if (chance > 0) table(s, "Involving chance (not evidence)", Branch::pattern, 1, true);
             if (config.show() != null) {
                 s.append("### Decisive branch points matching \"").append(config.show()).append("\"\n\n");
                 for (Branch b : branches)
@@ -120,9 +134,11 @@ public final class BranchBench {
             return s.toString();
         }
 
-        private void table(StringBuilder s, String title, java.util.function.Function<Branch, String> key, int minDecisive) {
+        private void table(StringBuilder s, String title, java.util.function.Function<Branch, String> key, int minDecisive,
+                           boolean chance) {
             Map<String, int[]> by = new LinkedHashMap<>();   // n, search better, own better
             for (Branch b : branches) {
+                if (b.chance() != chance) continue;
                 int[] t = by.computeIfAbsent(key.apply(b), k -> new int[3]);
                 t[0]++;
                 if (b.result() > 0) t[1]++;
@@ -161,10 +177,16 @@ public final class BranchBench {
         }
     }
 
-    /** Duel {@code i}: seed {@code seed + i}, A first in even duels. */
+    /** Duel {@code i}: seed {@code seed + i}, A first in even duels; with a pool, two random decks of its own. */
     static DuelSpec spec(Config c, int i) {
-        Player a = new Player(DuelSpec.Controller.BOT, Bots.GENERIC, c.a().deck(), null, null, null, null, null, c.a().plan());
-        Player b = new Player(DuelSpec.Controller.BOT, Bots.GENERIC, c.b().deck(), null, null, null, null, null, c.b().plan());
+        DuelSpec.Deck deckA = c.a().deck(), deckB = c.b().deck();
+        if (c.pool() != null) {
+            java.util.Random rng = new java.util.Random((c.seed() + i) * 1_000_003L);
+            deckA = c.pool().random(rng);
+            deckB = c.pool().random(rng);
+        }
+        Player a = new Player(DuelSpec.Controller.BOT, Bots.GENERIC, deckA, null, null, null, null, null, c.a().plan());
+        Player b = new Player(DuelSpec.Controller.BOT, Bots.GENERIC, deckB, null, null, null, null, null, c.b().plan());
         return new DuelSpec(c.seed() + i, null, List.of(a, b), i % 2);
     }
 
@@ -187,9 +209,17 @@ public final class BranchBench {
             if (ownWinner != realWinner) replays.incrementAndGet();
             int player = playerOf(spec, d.seat());
             int result = searchWinner == ownWinner ? 0 : searchWinner == player ? 1 : ownWinner == player ? -1 : 0;
-            out.add(new Branch(d, c.a().name(), searchWinner, ownWinner, result));
+            out.add(new Branch(d, c.a().name(), searchWinner, ownWinner, result, chance(cards, d.ownCode()) || chance(cards, d.searchCode())));
         }
         return out;
+    }
+
+    private static final java.util.regex.Pattern CHANCE =
+            java.util.regex.Pattern.compile("Duel\\.(TossDice|TossCoin|Draw)\\(|:RandomSelect\\(");
+
+    /** Whether a card's script rolls a die, tosses a coin, draws or picks at random. */
+    static boolean chance(Cards cards, int code) {
+        return code != 0 && cards.script(code).map(s -> CHANCE.matcher(s).find()).orElse(false);
     }
 
     /** The spec's player in a seat: seat 0 goes first. */
@@ -238,13 +268,13 @@ public final class BranchBench {
 
     /**
      * {@code <deckA.ydk> [deckB.ydk] [duels=100] [plan=<id>] [planB=<id>] [seed=1] [threads=<cores>] [out=<file.md>]
-     * [show=<pattern text>]}:
-     * deck B defaults to deck A (a mirror) and planB to plan. Needs the engine's system properties (the Gradle task sets
+     * [show=<pattern text>]}, or {@code pool=<pools/x.tsv>} in place of the decks: two random decks per duel (YGO-167).
+     * Deck B defaults to deck A (a mirror) and planB to plan. Needs the engine's system properties (the Gradle task sets
      * them).
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("usage: <deckA.ydk> [deckB.ydk] [duels=100] [plan=id] [planB=id] [seed=1] [threads=N] [out=file.md]");
+            System.err.println("usage: <deckA.ydk> [deckB.ydk] | pool=<pools/x.tsv>  [duels=100] [plan=id] [planB=id] [seed=1] [threads=N] [out=file.md] [show=text]");
             System.exit(2);
         }
         List<String> decks = new ArrayList<>();
@@ -257,13 +287,21 @@ public final class BranchBench {
         Path vendor = Path.of(System.getProperty("duel.engine.vendor"));
         DuelEngine engine = DuelEngine.load(Path.of(System.getProperty("duel.engine.library")),
                 vendor.resolve("BabelCDB"), vendor.resolve("CardScripts"));
-        Path deckA = Path.of(decks.get(0)), deckB = Path.of(decks.size() > 1 ? decks.get(1) : decks.get(0));
         String plan = opts.get("plan");
-        Config c = new Config(new Side(name(deckA), Ydk.read(deckA), plan),
-                new Side(name(deckB), Ydk.read(deckB), opts.getOrDefault("planB", plan)),
+        PoolDecks pool = opts.containsKey("pool") ? PoolDecks.read(Path.of(opts.get("pool"))) : null;
+        Side a, b;
+        if (pool != null) {
+            a = new Side("random", DuelSpec.Deck.EMPTY, null);
+            b = a;
+        } else {
+            Path deckA = Path.of(decks.get(0)), deckB = Path.of(decks.size() > 1 ? decks.get(1) : decks.get(0));
+            a = new Side(name(deckA), Ydk.read(deckA), plan);
+            b = new Side(name(deckB), Ydk.read(deckB), opts.getOrDefault("planB", plan));
+        }
+        Config c = new Config(a, b,
                 Integer.parseInt(opts.getOrDefault("duels", "100")), Long.parseLong(opts.getOrDefault("seed", "1")),
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
-                opts.get("show"));
+                opts.get("show"), pool);
         String report = run(engine, c).format();
         System.out.print(report);
         if (opts.containsKey("out")) Files.writeString(Path.of(opts.get("out")), report);

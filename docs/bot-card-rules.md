@@ -1034,3 +1034,67 @@ Demise and Skill Drain mirrors, 1000 duels each):
 - **Searchers are Normal Summoned, not Set.** A monster whose Normal Summon searches the Deck (Sonic Bird, Manju,
   Senju) is summoned when nothing holds the field, before a Set, unless the summon leaves the bot in lethal range. Set,
   it searches nothing (search right 65, the old way 17, in Demise). `CardRules.searchesOnSummon`, `GenericBot.searcher`.
+
+## From the branch-point test, Gauntlet and random decks (YGO-167)
+
+The branch-point test (YGO-166) on the three Gauntlet decks as mirrors and on random pool decks. Two fixes that make
+decided rules work as decided, so no new gameplay:
+
+- **Burn whose amount depends on the board** (rule 11). The card tags read these amounts as "?" (Solar Ray: 600 per
+  face-up LIGHT monster; Misfortune: half a monster's original ATK), so the burn rule saw no damage and never fired them,
+  even for lethal: the test found Solar Ray and Misfortune held with the opponent at 500 and 1100 LP. `BoardBurn` counts
+  the amount off the board for the cards the bot activates: Solar Ray, Misfortune, Cemetary Bomb, Magical Blast, Secret
+  Barrel, Restructer Revolution, D.D. Dynamite, Magical Explosion, Inferno Fire Blast, Ceasefire. They fire **only when
+  lethal**; Misfortune and Inferno Fire Blast pick the monster the damage was counted from. Triggers, random amounts
+  (Fire Darts) and amounts that hang on a Tribute or a cost still read as no damage.
+  Why only lethal: fired like flat burn, Magical Blast cost gauntlet-player-20 its duels (search right 19, the generic
+  bot 1). With Curse of Darkness on the field every Spell costs its player 1000, so 200-400 damage cost 1000, and the
+  bot fetched Blast back instead of drawing to fire it again.
+- **A wipe "opens lethal" only with the attackers it leaves** (rule 1). Demise's wipe counted the bot's own monsters it
+  was about to destroy toward lethal (a Light Effigy), and fired against one Set monster. `CardRules.opensLethal` now
+  leaves out the bot's monsters the same effect destroys.
+
+**Chance.** `branchBench` now reports apart any branch point where either pick plays a card whose script rolls a die,
+tosses a coin, draws or picks at random (`Duel.TossDice`, `TossCoin`, `Draw`, `RandomSelect`). The copy rolls exactly
+as the real duel does, so the search saw the outcome before choosing: those cases are not evidence, and the headline
+"leaving out chance" rate excludes them. Tests: `GeneralRulesTest`.
+
+**General rules, approved by Theo 2026-12-12** from the boards (`branchBench show=`) of the winning patterns. "Search
+right" is how often the search's pick won where the generic bot's lost, leaving out chance:
+
+1. **A monster whose effect works only face-up is summoned, not Set, when the effect earns something this turn**
+   (random decks: 36 to about 7). Theo's nuance: a weak monster goes face-up only for an effect that pays now.
+   - An effect that acts now, its summon trigger or an ignition it can use this turn (Snipe Hunter, Abyss Soldier,
+     Tsukuyomi, Otohime), is valued by its family's own rule (removal, position, steal, draw or search) and summons the
+     monster whatever its ATK.
+   - Continuous support (Command Knight, Freya, Bladefly) only when its boost lets another of the bot's face-up Attack
+     Position monsters beat one of theirs in Main Phase 1. Otherwise the summon rules decide by its stats, as before.
+     The tags don't carry the boost's filter (Bladefly: WIND only), so a boost to the wrong Attribute can be counted.
+   - Battle and end-of-turn triggers (Freezing Beast, Fossil Tusker, Majestic Mech - Ohka), piercing and effects the
+     rules don't value change nothing: the generic bot was right on most of these.
+   - Effects the tags mark conditional don't count (Armored Cybern works only equipped to a Cyber Dragon: summoned for
+     it on random decks, 6 to 0 against).
+   - Never when the summon leaves the bot in lethal range. `CardRules.faceUpEffect`, `GenericBot.faceUpEffect`, after
+     the searchers (YGO-166) and before any Set.
+2. **Monsters that turn themselves face-down end the turn face-down** (Golem Sentry; Theo: Set them, flip them in later
+   turns for the effect, back face-down, they're defenders). Group 6 of the coverage review (YGO-145) already did this
+   in Main Phase 2, but a bot with no attackers ends its turn from Main Phase 1 and never reached it: Golem Sentry stayed
+   face-up (search right 10, the generic bot 2). Now also in Main Phase 1 when it's in Defense Position.
+   `CoverageRules.faceDown`.
+3. **An equip the bot can play this turn counts in the summon check** (gauntlet-player-19: Insect Knight, Neo Bug,
+   Great Angus, Winged Rhynos Set at 1900 with Horn of the Unicorn in hand against a 2400; +45 over its Set-instead-of-
+   summon patterns). The best ATK of an Equip Spell in hand (with a free Spell/Trap Zone) or a Set equip Trap
+   (Metalmorph) is added before comparing with their strongest; rule 7 then plays the equip once it wins the battle.
+   Battle tricks (Rush Recklessly) don't count: the bot doesn't attack into a bigger monster counting on one.
+   `GenericBot.equipBoost`, `CardRules.equipAtk`.
+4. **Curse of Darkness costs the bot 1000 for each Spell Card it activates** (rule 13's LP costs, one to one). With
+   either side's face-up: never at 1000 LP or less; a rule's verdict must be worth more than 1000 (a draw or search a
+   card per card: Pot of Greed yes, Upstart Goblin no); the coverage rules and the fallback, which put no number on a
+   card, don't activate Spells. Face-up Spells' effects aren't activations of the card and cost nothing.
+   `CardRules.curseCost`, `CardRules.underCurse`.
+5. **A flip that boosts the monster itself counts when Flip Summoning to attack** (Slate Warrior: face-down 1900 against
+   their 1900 stayed down, though face-up it's 2400; search right 7 to 0). `CardRules.flipBoost`.
+
+Left as ideas: use a dead Set card to free a full Spell/Trap Zone (Rush Recklessly 10 to 0, but from about three
+duels); board-dependent burn played like flat burn again, and burn that adds up to lethal across cards (only one card
+that is lethal alone fires now: two Solar Rays that together are lethal don't). Theo's call.

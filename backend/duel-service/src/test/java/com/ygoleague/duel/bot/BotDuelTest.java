@@ -102,10 +102,6 @@ class BotDuelTest {
     }
 
     static Deck randomDeck(Random rng, List<Integer> main, List<Integer> extra) {
-        List<Integer> m = new ArrayList<>();
-        for (int i = 0; i < 40; i++) m.add(main.get(rng.nextInt(main.size())));
-        List<Integer> e = new ArrayList<>(extra);
-        Collections.shuffle(e, rng);
-        return new Deck(m, e.subList(0, 15));
+        return new PoolDecks(main, extra).random(rng);
     }
 }
