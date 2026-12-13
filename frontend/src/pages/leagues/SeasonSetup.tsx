@@ -47,6 +47,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
   const { season, reload, reloadLeague } = useSeason();
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<Row | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);   // the member whose name is being edited
   const confirm = useConfirm();
   const base = `/leagues/${league.id}/seasons/${season.id}`;
   const manage = season.canManage;
@@ -105,6 +106,21 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
   const remove = async (r: Row) => {
     if (!(await confirm({ title: `Remove ${r.displayName} from ${league.name}?`, confirmLabel: "Remove", danger: true }))) return;
     void act(async () => { await apiDelete(`/leagues/${league.id}/members/${r.memberId}`); invites.reload(); });
+  };
+
+  // Your own name in the league, or anyone's as a commissioner (YGO-172), like team names. A claimed placeholder keeps
+  // the name the owner gave its seat until its member changes it here.
+  const canRename = (r: Row) => !league.archivedAt && (r.you || manage);
+  const rename = async (r: Row, displayName: string) => {
+    setError(null);
+    try {
+      await apiPatch(`/leagues/${league.id}/members/${r.memberId}`, { displayName });
+      setRenaming(null);
+      reload();
+      reloadLeague();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   const setRole = (r: Row, role: SeasonRole) =>
@@ -199,7 +215,18 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                         <span className="avatar-edit" aria-hidden="true">✎</span>
                       </button>
                     ) : <PlayerAvatar name={r.displayName} size="sm" passcode={avatarOf(r.memberId)} />}
-                    <PlayerLink userId={r.userId} name={r.displayName} />
+                    {renaming === r.memberId ? (
+                      <InlineName value={r.displayName} required placeholder="Name in this league" ariaLabel={`New name for ${r.displayName}`}
+                                  onSave={(displayName) => rename(r, displayName)} onCancel={() => setRenaming(null)} />
+                    ) : (
+                      <>
+                        <PlayerLink userId={r.userId} name={r.displayName} />
+                        {canRename(r) && (
+                          <button className="link" onClick={() => setRenaming(r.memberId)}
+                                  aria-label={`Change ${r.you ? "your" : `${r.displayName}'s`} name`}>edit</button>
+                        )}
+                      </>
+                    )}
                     {r.you && <span className="badge">you</span>}
                     {r.owner && <span className="muted"> · league owner</span>}
                     {r.placeholder && <span className="muted"> · no account yet{claimFor(r.memberId) ? " · claim link out" : ""}</span>}
@@ -270,20 +297,32 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
 
 function TeamName({ name, canEdit, onSave }: { name: string | null; canEdit: boolean; onSave: (name: string) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(name ?? "");
   if (!editing) {
     return (
       <>
         {name ?? <span className="muted">—</span>}
-        {canEdit && <button className="link" onClick={() => { setValue(name ?? ""); setEditing(true); }}>edit</button>}
+        {canEdit && <button className="link" onClick={() => setEditing(true)}>edit</button>}
       </>
     );
   }
   return (
-    <form className="inline" onSubmit={(e) => { e.preventDefault(); void onSave(value).then(() => setEditing(false)); }}>
-      <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={40} placeholder="Team name (blank to clear)" autoFocus />
+    <InlineName value={name ?? ""} placeholder="Team name (blank to clear)" ariaLabel="Team name"
+                onSave={(v) => onSave(v).then(() => setEditing(false))} onCancel={() => setEditing(false)} />
+  );
+}
+
+/** A name edited in place: Save or Cancel (Escape cancels too). The caller closes it once the save worked. */
+function InlineName({ value: initial, required = false, placeholder, ariaLabel, onSave, onCancel }: {
+  value: string; required?: boolean; placeholder: string; ariaLabel: string;
+  onSave: (value: string) => Promise<void>; onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form className="inline" onSubmit={(e) => { e.preventDefault(); void onSave(value); }}>
+      <input value={value} onChange={(e) => setValue(e.target.value)} maxLength={40} placeholder={placeholder}
+             aria-label={ariaLabel} required={required} autoFocus onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }} />
       <button type="submit" className="primary sm">Save</button>
-      <button type="button" className="ghost sm" onClick={() => setEditing(false)}>Cancel</button>
+      <button type="button" className="ghost sm" onClick={onCancel}>Cancel</button>
     </form>
   );
 }

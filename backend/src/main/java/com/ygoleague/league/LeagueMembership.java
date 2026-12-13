@@ -144,6 +144,36 @@ public class LeagueMembership {
         return leagueService.memberView(seat, false);
     }
 
+    /**
+     * Renames a member in this league (YGO-172): yourself, or anyone as the owner or a commissioner (as with team names).
+     * A claimed placeholder keeps the name the owner gave its seat until its member changes it here. The name is the
+     * member's everywhere in the league, past drafts included; Discord messages already sent keep the old one.
+     */
+    @Transactional
+    public MemberView rename(String publicLeagueId, String memberId, String displayName, CurrentUser caller) {
+        LeagueMember me = access.require(publicLeagueId, caller, LeagueRole.MEMBER);
+        League league = leagues.lockById(me.getLeague().getId()).orElseThrow();
+        LeagueMember target = memberOf(league, memberId);
+        boolean self = target.getId().equals(me.getId());
+        if (!self && me.getRole() != LeagueRole.OWNER && !commissions(league, me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own name");
+        }
+        String name = cleanDisplayName(displayName);
+        boolean taken = !name.equalsIgnoreCase(target.getDisplayName())
+                && members.existsByLeagueIdAndDisplayNameIgnoreCase(league.getId(), name);
+        if (taken) throw conflict("Someone in this league is already called " + name);
+        target.setDisplayName(name);
+        return leagueService.memberView(target, self);
+    }
+
+    /** Whether {@code member} commissions any of the league's seasons (the owner always does). */
+    private boolean commissions(League league, LeagueMember member) {
+        return jdbc.sql("""
+                        select exists (select 1 from season_commissioner c join season s on s.id = c.season_id
+                                       where s.league_id = :l and c.league_member_id = :m)""")
+                .param("l", league.getId()).param("m", member.getId()).query(Boolean.class).single();
+    }
+
     @Transactional
     public void removeMember(String publicLeagueId, String memberId, CurrentUser caller) {
         League league = lockAsOwner(publicLeagueId, caller);
