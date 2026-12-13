@@ -11,15 +11,24 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-170
-    title: General card rules from the deck plans (Demise, Monarchs)
+  - id: YGO-171
+    title: Branch-point test again after YGO-170, and rules from what it finds
     status: doing
     notes: >
-      Theo, 2026-12-12: all six become rules for every deck, all built: 4 chain a Set card about to be destroyed, 3 Set
-      only what you'll use, 1 discard spares first, 5 Soul Exchange with fodder of the bot's own, 6 a summon effect
-      needs a target of theirs, 2 search for the missing piece (pairs the tags can spot only). Also rule 20
-      (Sets held behind Heavy Storm only while they have a Spell/Trap) and the Skill Drain plan Setting Skill Drain first.
-    links: [docs/bot-card-rules.md, docs/deck-plans/demise.md, docs/deck-plans/monarchs.md]
+      Same runs as YGO-167 (three Gauntlet mirrors, random pool decks) plus Demise, Skill Drain and Monarchs with their
+      plans, after the six general rules and the rule 20 change. Theo, 2026-12-13: built flip monsters Flip Summoned
+      for the battles they open or to steal (Penguin Soldier, Invader of the Throne, Dragon Manipulator) and low-DEF
+      monsters ending the turn in Attack Position; Demise's Normal Summon face-up when it beats everything of theirs;
+      Heavy Storm before battle in the Skill Drain deck skipped.
+    links: [docs/search-bot-spike.md, docs/bot-card-rules.md]
+
+  - id: ygo-171-leftovers
+    title: Rerun patterns not built (YGO-171)
+    status: idea
+    notes: >
+      Monarchs: Instant Fusion or Brain Control for the Tribute before Soul Exchange (32 to 13). Megamorph before
+      battle (40 to 17). Swing of Memories into an empty field (10 to 0). Majestic Mech - Ohka without a Tribute (9 to 2).
+    links: [docs/search-bot-spike.md]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

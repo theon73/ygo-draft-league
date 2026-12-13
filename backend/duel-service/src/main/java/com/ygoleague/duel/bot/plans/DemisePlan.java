@@ -325,7 +325,9 @@ final class DemisePlan implements Layer {
         for (int code : List.of(KNIGHT, NEO, MANJU, SENJU, SONIC)) {
             if (!summonable.contains(code)) continue;
             // Searchers are summoned face-up even when they'd be outclassed: Set, they search nothing (Theo, 2026-12-12).
-            if (attack(code) < threshold(board) && !SEARCHERS.contains(code)) {
+            // Below the threshold it's Set, unless it beats everything of theirs face-up (Theo, 2026-12-13, from YGO-171's
+            // branch-point test: Neo Bug and Insect Knight Set into an empty field, search right 23 to 2).
+            if (attack(code) < threshold(board) && attack(code) <= theirBest(board) && !SEARCHERS.contains(code)) {
                 Integer set = index(m.monsterSettable(), code);
                 if (set != null && use("normal")) return Answers.command(SET_MONSTER, set);
             } else {
@@ -345,7 +347,12 @@ final class DemisePlan implements Layer {
             }
         }
         // The rest is the card rules', without what Theo's rules forbid.
-        Predicate<CardRef> noSet = r -> r.location() == LOCATION_HAND && (r.code() == GARZETT || !setAllowed(r.code(), h));
+        // End-of-turn positions are Theo's End Phase rule (step 10), not the card rules' (YGO-171's switch to Attack).
+        boolean turnEnds = board.phase() == MAIN2 || board.phase() == MAIN1 && !m.canBattle();
+        Predicate<CardRef> ownPosition = r -> turnEnds && r.location() == LOCATION_MZONE && m.repositionable().contains(r)
+                && m.activatable().stream().noneMatch(a -> a.card().equals(r));
+        Predicate<CardRef> noSet = r -> r.location() == LOCATION_HAND && (r.code() == GARZETT || !setAllowed(r.code(), h))
+                || ownPosition.test(r);
         Predicate<Activatable> noEffect = a -> !effectAllowed(a, board, h, firstTurnFirst);
         return Narrow.idle(m, board, below, noSet, noEffect);
     }
@@ -487,8 +494,12 @@ final class DemisePlan implements Layer {
 
     /** Theo's End Phase threshold: below the opponent's best attacker plus 300, or below 1900 if that's higher, defends. */
     static int threshold(Board board) {
-        int best = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
-        return Math.max(best + POSITION_MARGIN, POSITION_FLOOR);
+        return Math.max(theirBest(board) + POSITION_MARGIN, POSITION_FLOOR);
+    }
+
+    /** Their strongest face-up monster's ATK, 0 for none. */
+    static int theirBest(Board board) {
+        return board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
     }
 
     /** Demise always attacks; anything else defends below the threshold and attacks at or above it. */

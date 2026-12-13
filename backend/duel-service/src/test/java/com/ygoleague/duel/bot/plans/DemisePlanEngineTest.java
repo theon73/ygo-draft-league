@@ -255,4 +255,13 @@ class DemisePlanEngineTest {
         Board.Card knight = t.me().fieldMonsters().filter(c -> c.code() == KNIGHT).findFirst().orElseThrow();
         assertThat(knight.faceUp()).isFalse();
     }
+
+    @Test
+    void neoBugIsSummonedFaceUpWhenNothingOfTheirsBeatsIt() {
+        // YGO-171 (Theo, 2026-12-13): 1800 is below the 1900 floor, but their field is empty: summoned, not Set.
+        Turn t = play(List.of(hand(NEO)), deck(), List.of(), false);
+        Board.Card neo = t.me().fieldMonsters().filter(c -> c.code() == NEO).findFirst().orElseThrow();
+        assertThat(neo.faceUp()).isTrue();
+    }
 }
+

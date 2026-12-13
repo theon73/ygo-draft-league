@@ -202,7 +202,12 @@ public final class GenericBot implements Bot {
                 boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle()
                         && (attack > threat || destroysInBattle(attack, board));
                 boolean toDefense = c.inAttack() && c.faceUp() && attack < threat;
-                if ((toAttack || toDefense) && use("position:" + c.sequence())) return Answers.command(REPOSITION, i);
+                // YGO-171: the turn ends with a low-DEF monster in Defense Position (Lei Lei and Goblin Attack Force
+                // after attacking): there it dies to anything; in Attack Position it holds against what it isn't
+                // outclassed by (branch-point test, search right 17 to 0).
+                boolean turnEnds = board.phase() == MAIN2 || board.phase() == MAIN1 && !m.canBattle();
+                boolean holds = !c.inAttack() && turnEnds && c.defense() * 2 <= attack && attack >= threat;
+                if ((toAttack || toDefense || holds) && use("position:" + c.sequence())) return Answers.command(REPOSITION, i);
             }
         }
 

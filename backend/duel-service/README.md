@@ -170,7 +170,7 @@ search's pick won where the generic bot's lost, minus the reverse.
 
 YGO-167: `pool=pools/tcg-2008-03-01.tsv` in place of the decks plays random 40-card decks from that pool, a new pair
 every duel (stand-ins for drafted decks). `show=<text>` prints the board of every decisive branch point whose pattern
-contains the text (no spaces: `--args` splits on them, so `show=Blast`, not `show=Magical Blast`). Branch points where
+contains the text (no spaces: `--args` splits on them, so `show=Blast`, not `show=Magical Blast`); several separated by `|` (`show=Heavy|Lei`, YGO-171). Branch points where
 either pick plays a card that rolls a die, tosses a coin, draws or picks at random get their own table: the copy rolls
 as the real duel does, so the search saw the outcome. Read the "Leaving out chance" line, not the headline rate.
 

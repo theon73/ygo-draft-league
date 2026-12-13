@@ -1384,17 +1384,69 @@ final class CardRules {
     /**
      * What a face-down flip monster of the bot's would do if Flip Summoned now (rule 18), aimed by the earlier rules:
      * its removal, a draw. Symmetric or unknown flips (Cyber Jar, Morphing Jar) aren't flipped on purpose.
+     *
+     * <p>YGO-171 (branch-point test, search right 44 to 10): a removal is also worth the battles it opens before the
+     * attacks, the flipped monster attacking too (Penguin Soldier bouncing two blockers, which as a bounce counted for
+     * almost nothing); a steal is a steal (Dragon Manipulator's Dragon for the turn, Invader of the Throne's swap).
      */
     Verdict flipVerdict(Card c, Board board) {
         for (CardTags.Effect e : values.tags().effects(c.code())) {
             if (!isFlip(e, c.code())) continue;
             Family f = family(e, "effect");
-            if (f == Family.REMOVAL) return removal(e, c, false, null, board);
+            if (f == Family.REMOVAL) return withOpening(removal(e, c, false, null, board), e, c, board);
             if (f == Family.DRAW_SEARCH) return new Verdict(Values.CARD, null, "draws");
             if (f == Family.BURN) return new Verdict(damage(e, "opp", c, null, null, board), null, "burns");   // Stealth Bird
+            if (f == Family.STEAL) return c.code() == INVADER_OF_THE_THRONE ? swap(c, board) : steal(e, false, false, board);
             return Verdict.no("a flip the rules don't value");
         }
         return Verdict.no("not a flip monster");
+    }
+
+    static final int INVADER_OF_THE_THRONE = 3056267;
+
+    /**
+     * A flip removal's verdict plus the battles it opens this turn: the bot's attacks with the flipped monster and the
+     * removed ones gone, against its attacks as they are. Only before the bot's own Battle Phase.
+     */
+    private Verdict withOpening(Verdict v, CardTags.Effect e, Card c, Board board) {
+        if (!myMain1(board) || "all".equals(e.scope())) return v;
+        List<Card> options = values.affected(e, board.opponent(), c);
+        if (options.isEmpty()) return v;
+        int n = e.count() == null ? 1 : Math.max(1, e.count());
+        int self = c.attack() + flipBoost(c.code());
+        int without = battleGainWith(List.of(), List.of(), board);
+        // The best set of at most n to remove for the attacks: few monsters, so every subset.
+        int best = Integer.MIN_VALUE;
+        List<Card> bestGone = List.of();
+        for (int mask = 1; mask < 1 << Math.min(options.size(), 10); mask++) {
+            if (Integer.bitCount(mask) > n) continue;
+            List<Card> gone = new ArrayList<>();
+            for (int i = 0; i < options.size(); i++) if ((mask & 1 << i) != 0) gone.add(options.get(i));
+            int gain = battleGainWith(List.of(self), gone, board);
+            if (gain > best) {
+                best = gain;
+                bestGone = gone;
+            }
+        }
+        int opened = best - without;
+        if (opened <= 0) return v;
+        CardRef target = bestGone.size() == 1 ? bestGone.getFirst().ref() : v.target();
+        return new Verdict(Math.max(v.gain(), 0) + opened, target, v.why() + "; opens " + opened + " in battle");
+    }
+
+    /**
+     * Invader of the Throne's flip: it and one of their monsters swap sides for good. Worth twice the difference (they
+     * lose what the bot gains), the best of their monsters taken.
+     */
+    private Verdict swap(Card c, Board board) {
+        if (!board.myTurn()) return Verdict.no("swaps in the bot's Main Phase");
+        int mine = Math.max(c.attack(), c.defense());
+        Verdict best = Verdict.no("nothing worth swapping for");
+        for (Card t : board.opponent().fieldMonsters().toList()) {
+            int gain = 2 * (values.worth(t, board) - mine);
+            if (gain > best.gain()) best = new Verdict(gain, t.ref(), "swaps itself for " + values.worth(t, board));
+        }
+        return best;
     }
 
     /** What a Spell in the bot's Graveyard would do if it had it back now (rule 18: Magician of Faith takes the best). */

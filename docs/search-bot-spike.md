@@ -184,3 +184,39 @@ no new pattern shows up against them, with one exception: on random decks the fa
 for an effect that works only equipped to a Cyber Dragon (6 to 0 the other way), so effects the tags mark conditional
 no longer count. That fix came after these runs and wasn't measured again (it can only take summons away). On random
 decks "set -> summon" fell from +115 to +61. What's left is a long tail, 2 to 5 cases a card: where this ticket stops.
+
+## After the general rules (YGO-171)
+
+The same runs after YGO-170's six general rules and the rule 20 change, plus the three plan decks. Chance left out:
+
+| Run | Before (YGO-167, after its rules) | Now: search right / wrong |
+|---|---|---|
+| gauntlet-player-10 | 49.5% | 65 / 49, 57.0% |
+| gauntlet-player-19 | 66.0% | 121 / 88, 57.9% |
+| gauntlet-player-20 | 60.9% | 153 / 87, 63.7% |
+| Random pool decks | 68.3% | 583 / 279, 67.6% |
+| demise (plan) | 64.8% (YGO-166) | 401 / 228, 63.8% |
+| skill-drain (plan) | 57.4% | 241 / 172, 58.4% |
+| monarchs (plan) | (first run) | 891 / 1030, 46.4% |
+
+All within noise: the general rules didn't move the rate, and on Monarchs the search does worse than the plan.
+
+**What the boards showed** (`show=`, several patterns at once separated by `|`), search right / wrong:
+
+- Flip monsters left Set: Penguin Soldier before battle 31/10, Invader of the Throne 8/0, Dragon Manipulator 5/0.
+  Built (docs/bot-card-rules.md, YGO-171), for Main Phase 1. Penguin Soldier at the end of Main Phase 2 (18/11) isn't.
+- Low-DEF monsters ending the turn in Defense Position: Lei Lei 9/0, Goblin Attack Force 5/0. Built.
+- Neo Bug and Insect Knight Set rather than summoned (13/2, 10/0): the Demise plan's 1900 floor. Theo changed it: face-up
+  when it beats everything of theirs.
+- Soul Exchange (Monarchs): with the bot's own fodder 95/90, a wash, so YGO-170's rule 5 isn't hurting. The search
+  prefers Instant Fusion or Brain Control, which also make a Tribute but keep the Battle Phase (32/13). Not built.
+- Megamorph before battle (26/14, 14/3 at the end of Main Phase 1), Swing of Memories into an empty field (10/0),
+  Majestic Mech - Ohka without a Tribute (9/2). Not built.
+- Skill Drain deck: Heavy Storm before battle though it takes the bot's own Skill Drain (21/5). Theo: no, Skill Drain
+  first stays.
+
+Checked after the rules: 364 tests; duelSim, 0 refused answers and 0 script errors in each of Skill Drain vs
+gauntlet-player-20 (99.0%, 200 duels), Monarchs vs gauntlet-player-10 (95.0%), Demise vs gauntlet-player-20 (90.5%),
+gauntlet-player-19 vs gauntlet-player-20 (60.0%, 400). No bench rerun (each pattern built has a test that fails without
+it).
+

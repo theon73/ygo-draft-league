@@ -121,7 +121,8 @@ rules'.
 4. **"Demise is already on the field"** means it was there when the turn began.
 5. **Face-down monsters** ("only into something it beats" can't be known): attacked only by a monster with 2400+ ATK.
 6. **The Normal Summon's position** uses the End Phase threshold: a monster below it is Set instead (Insect Knight into
-   a face-up 1900 is Set).
+   a face-up 1900 is Set). **Changed 2026-12-13 (Theo, YGO-171):** summoned face-up anyway when its ATK beats every
+   face-up monster of theirs (Neo Bug into an empty field; search right 23 to 2).
 7. **Megamorph's lethal** counts every Attack Position monster attacking directly after the wipe, the equipped one at
    double its original ATK; Megamorph isn't played when the attack is lethal without it.
 8. **Karma Cut's lethal** is a direct attack for at least the bot's LP; "a key monster" is Demise or Doom Dozer.
