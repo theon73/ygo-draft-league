@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class LeagueMembersController {
 
     public record PlaceholderRequest(String displayName) {}
+
+    public record RenameRequest(String displayName) {}
 
     private final LeagueMembership membership;
 
@@ -53,6 +56,13 @@ public class LeagueMembersController {
     public MemberView addPlaceholder(@PathVariable String leagueId, @RequestBody PlaceholderRequest body,
                                      @AuthenticationPrincipal CurrentUser user) {
         return membership.addPlaceholder(leagueId, body.displayName(), user);
+    }
+
+    /** Your own name in the league, or anyone's as the owner or a commissioner (YGO-172). */
+    @PatchMapping("/members/{memberId}")
+    public MemberView rename(@PathVariable String leagueId, @PathVariable String memberId, @RequestBody RenameRequest body,
+                             @AuthenticationPrincipal CurrentUser user) {
+        return membership.rename(leagueId, memberId, body.displayName(), user);
     }
 
     @DeleteMapping("/members/{memberId}")

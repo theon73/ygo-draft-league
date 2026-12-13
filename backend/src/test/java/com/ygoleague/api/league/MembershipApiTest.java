@@ -4,6 +4,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -178,6 +179,42 @@ class MembershipApiTest {
         send(delete("/api/leagues/" + league + "/members/not-an-id"), yugi, null).andExpect(status().isNotFound());
     }
 
+    @Test
+    void membersRenameThemselvesAndTheOwnerOrACommissionerRenamesAnyone() throws Exception {
+        // YGO-172: a claimed placeholder keeps the seat's name until its member changes it.
+        String seat = JsonPath.read(send(post("/api/leagues/" + league + "/members/placeholders"), yugi, "{\"displayName\":\"Joey W.\"}")
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        accept(invite("{\"placeholderId\":\"" + seat + "\"}"), joey).andExpect(status().isOk());
+        accept(invite("{}"), kaiba).andExpect(status().isOk());
+        accept(invite("{}"), mai).andExpect(status().isOk());
+
+        rename(seat, joey, "  Joey   Wheeler ").andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Joey Wheeler"))
+                .andExpect(jsonPath("$.you").value(true));
+        rename(seat, joey, "joey wheeler").andExpect(status().isOk());   // a case change of your own name is fine
+
+        // Not someone else's, unless you're the owner or a commissioner; and never a name that's taken or blank.
+        String kaibaId = memberId(yugi, "Kaiba");
+        rename(kaibaId, joey, "Seto").andExpect(status().isForbidden());
+        rename(kaibaId, yugi, "Seto").andExpect(status().isOk());
+        rename(kaibaId, kaiba, "YUGI").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Someone in this league is already called YUGI"));
+        rename(kaibaId, kaiba, "   ").andExpect(status().isBadRequest());
+        rename(kaibaId, kaiba, "x".repeat(41)).andExpect(status().isBadRequest());
+
+        long leagueDbId = jdbc.queryForObject("select id from league", Long.class);
+        long seasonId = jdbc.queryForObject("insert into season (league_id, name) values (?, 'S1') returning id", Long.class, leagueDbId);
+        jdbc.update("insert into season_commissioner (season_id, league_id, league_member_id) "
+                + "select ?, ?, id from league_member where display_name = 'Mai'", seasonId, leagueDbId);
+        rename(kaibaId, mai, "Kaiba").andExpect(status().isOk());
+
+        // Outsiders don't see the league at all.
+        AppUser bakura = users.save(new AppUser("Bakura"));
+        rename(kaibaId, bakura, "Nope").andExpect(status().isNotFound());
+        mvc.perform(get("/api/leagues/" + league).with(as(yugi)))
+                .andExpect(jsonPath("$.members[?(@.displayName == 'joey wheeler')].placeholder").value(false));
+    }
+
     // ---- helpers ----
 
     private String invite(String body) throws Exception {
@@ -198,6 +235,10 @@ class MembershipApiTest {
         String json = mvc.perform(get("/api/leagues/" + league).with(as(viewer))).andReturn().getResponse().getContentAsString();
         List<String> ids = JsonPath.read(json, "$.members[?(@.displayName == '" + displayName + "')].id");
         return ids.getFirst();
+    }
+
+    private ResultActions rename(String memberId, AppUser user, String name) throws Exception {
+        return send(patch("/api/leagues/" + league + "/members/" + memberId), user, "{\"displayName\":\"" + name + "\"}");
     }
 
     private ResultActions send(MockHttpServletRequestBuilder req, AppUser user, String body) throws Exception {

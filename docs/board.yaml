@@ -11,16 +11,13 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-171
-    title: Branch-point test again after YGO-170, and rules from what it finds
+  - id: YGO-172
+    title: Member display names, editable in the league
     status: doing
     notes: >
-      Same runs as YGO-167 (three Gauntlet mirrors, random pool decks) plus Demise, Skill Drain and Monarchs with their
-      plans, after the six general rules and the rule 20 change. Theo, 2026-12-13: built flip monsters Flip Summoned
-      for the battles they open or to steal (Penguin Soldier, Invader of the Throne, Dragon Manipulator) and low-DEF
-      monsters ending the turn in Attack Position; Demise's Normal Summon face-up when it beats everything of theirs;
-      Heavy Storm before battle in the Skill Drain deck skipped.
-    links: [docs/search-bot-spike.md, docs/bot-card-rules.md]
+      On the Players tab: edit your own name in the league; the owner or a commissioner can edit anyone's (as with team
+      names). Unique in the league, ignoring case. Shown as it is now everywhere, past drafts included.
+    links: [PLANNING.md]
 
   - id: ygo-171-leftovers
     title: Rerun patterns not built (YGO-171)
