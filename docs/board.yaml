@@ -11,31 +11,15 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-167
-    title: General card rules from the branch-point test (Gauntlet decks, random decks)
+  - id: YGO-169
+    title: Chip burn, burn that adds up, and freeing a full Spell/Trap Zone
     status: doing
     notes: >
-      branchBench on the three Gauntlet mirrors and random pool decks, chance (dice, coins, draws) left out: search
-      right 56/68/63% and 72% on random decks, so chance explained gauntlet-player-10 only. Built: board-dependent burn
-      for lethal (BoardBurn), a wipe's "opens lethal" without the bot's own losses, and Theo's five (2026-12-12):
-      face-up-only effects summoned when they earn something now, Golem Sentry back face-down, an equip in hand counted
-      in the summon check, Curse of Darkness as a 1000 cost, Slate Warrior flipped by its flipped ATK.
-    links: [docs/bot-card-rules.md, docs/search-bot-spike.md]
-
-  - id: free-spell-zone
-    title: Use a dead Set card to free a full Spell/Trap Zone
-    status: idea
-    notes: >
-      YGO-167's branch-point test: Rush Recklessly fired at the end of Main Phase 1 with all five zones full and End of
-      the World stuck in hand, search right 10 to 0, but from about three duels. Wait for more evidence.
-
-  - id: burn-adds-up
-    title: Board-dependent burn like flat burn; burn that adds up to lethal
-    status: idea
-    notes: >
-      Since YGO-167 Solar Ray, Misfortune, Cemetary Bomb... fire only when one card alone is lethal (fired like flat
-      burn, Magical Blast under Curse of Darkness lost games; Curse is now a cost). Theo's call: play them like flat burn
-      again, and/or fire burn that together reaches their LP (two Solar Rays that are lethal together don't fire).
+      Theo, 2026-12-12: burn is a thousand cuts. Board-dependent burn played like flat burn (Curse of Darkness's cost
+      keeps Magical Blast in hand under the Curse); burn that together reaches their LP fired in any phase; Magical
+      Blast taken back instead of the draw only for 1000+ or lethal; a dead Set battle trick (Rush Recklessly) used to
+      free a full Spell/Trap Zone.
+    links: [docs/bot-card-rules.md]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck

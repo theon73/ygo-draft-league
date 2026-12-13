@@ -1098,3 +1098,26 @@ right" is how often the search's pick won where the generic bot's lost, leaving 
 Left as ideas: use a dead Set card to free a full Spell/Trap Zone (Rush Recklessly 10 to 0, but from about three
 duels); board-dependent burn played like flat burn again, and burn that adds up to lethal across cards (only one card
 that is lethal alone fires now: two Solar Rays that together are lethal don't). Theo's call.
+
+## Chip burn and a full Spell/Trap Zone (YGO-169)
+
+Decided by Theo, 2026-12-12, after YGO-167 held board-dependent burn for lethal: "burn is a thousand cuts; saving
+things until lethal means a deck centered around it may never get there."
+
+- **Board-dependent burn is played like flat burn** (rule 11): after the attacks (Main Phase 2, or a Trap at the end of
+  the opponent's turn), whatever it deals. Curse of Darkness's 1000 (YGO-167) is what keeps Magical Blast for 200-400
+  in hand under the Curse, which was the reason for holding them. `CardRules.burn`.
+- **Burn adds up:** when the burn the bot can activate now together reaches the opponent's LP, all of it is fired, the
+  biggest first, in any phase, though no card alone is lethal (two Solar Rays for 600 each against 1000 LP). Just
+  Desserts' "1000 or more" and "attacks first" don't hold it back then. Under Curse of Darkness only while the bot can
+  pay 1000 for each Spell; effects that Tribute (Cannon Soldier) aren't counted. `GenericBot.burnTogether`.
+- **Magical Blast back instead of the draw** only when it would deal at least a card's worth (1000, five
+  Spellcasters) or be lethal; otherwise the bot draws (Theo: "not a great card most of the time"). Before, the bot
+  said yes to every such offer. `CardRules.takeBackInsteadOfDrawing`.
+- **A full Spell/Trap Zone is freed** for a card in hand the bot would play (a rule's verdict, the coverage rules, or
+  the fallback: End of the World) or Set (a Trap, a Quick-Play): it activates a dead Set battle trick (a boost until
+  the end of the turn, Rush Recklessly) on its own monster, or the opponent's when it has none, after the decision to
+  battle. Never a card that removes anything. YGO-167's branch-point test: search right 10 to 0, from about three
+  duels. `GenericBot.freeZone`.
+
+Tests: `GeneralRulesTest`.

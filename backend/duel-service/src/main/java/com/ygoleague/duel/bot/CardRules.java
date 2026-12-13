@@ -923,21 +923,19 @@ final class CardRules {
 
     /**
      * Burn (rule 11): lethal burn always; otherwise attacks first, burn after (Main Phase 2, or a Trap at the end of
-     * the opponent's turn); flat burn just played; per-monster burn (Just Desserts) when it deals 1000 or more;
-     * effects that Tribute (Cannon Soldier) when the damage beats the monster; Wave-Motion Cannon by its scale.
+     * the opponent's turn); flat burn just played, and burn whose amount depends on the board too (YGO-169, Theo: burn is
+     * a thousand cuts, a burn deck held to lethal may never get there; what Curse of Darkness costs is counted by
+     * {@link #underCurse}); per-monster burn (Just Desserts) when it deals 1000 or more; effects that Tribute (Cannon
+     * Soldier) when the damage beats the monster; Wave-Motion Cannon by its scale. Misfortune and Inferno Fire Blast
+     * pick the monster the damage was counted from.
      */
     Verdict burn(CardTags.Effect e, Card source, boolean spendsCard, Board board) {
         int dmg = damage(e, "opp", source, null, null, board);
         if (dmg <= 0) return Verdict.no("no damage to deal");
-        if (dmg >= board.opponentLp()) {
-            // Misfortune and Inferno Fire Blast pick a monster: the one the damage was counted from.
-            Card target = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
-            return new Verdict(Values.LETHAL, target == null ? null : target.ref(), "lethal burn");
-        }
+        Card counted = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
+        CardRef target = counted == null ? null : counted.ref();
+        if (dmg >= board.opponentLp()) return new Verdict(Values.LETHAL, target, "lethal burn");
         CardTags.Amount a = e.amount("damage", "opp");
-        // Board-dependent burn (BoardBurn) only for lethal: fired for 200-400 as flat burn, Magical Blast cost the bot
-        // 1000 a turn under Curse of Darkness and took its draws (YGO-167's branch-point test, 19 to 1).
-        if (a.value() == null && a.per() == null) return Verdict.no("board-dependent burn, held for lethal");
         if ("turn".equals(a.per())) return waveMotion(dmg, board);
         boolean later = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
         if (!later) return Verdict.no("attacks first, burn after");
@@ -946,7 +944,16 @@ final class CardRules {
             int tribute = board.me().fieldMonsters().mapToInt(this::tributeValue).sorted().limit(e.tributes()).sum();
             return new Verdict(dmg - tribute, null, "damage beats the Tribute");
         }
-        return new Verdict(dmg, null, "burn");
+        return new Verdict(dmg, target, "burn");
+    }
+
+    /**
+     * Magical Blast's "add it to your hand instead of drawing" (YGO-169, Theo): only when it would deal at least a card's
+     * worth (1000, five Spellcasters) or be lethal; otherwise the bot draws. Looped for 200-400 a turn it cost every draw.
+     */
+    boolean takeBackInsteadOfDrawing(int code, Board board) {
+        int dmg = boardBurn.of(code, board).map(BoardBurn.Burn::damage).orElse(0);
+        return dmg >= Values.CARD || dmg >= board.opponentLp();
     }
 
     /**
