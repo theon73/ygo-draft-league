@@ -73,7 +73,8 @@ public final class SearchBot implements Bot {
      * @param labels the two picks in words ("summon Gravekeeper's Spy"), the fallback's first
      */
     public record Divergence(DuelSpec spec, List<byte[]> history, int seat, int turn, int phase, byte[] own, byte[] search,
-                             String ownLabel, String searchLabel, int ownScore, int searchScore, String board) {}
+                             String ownLabel, String searchLabel, int ownScore, int searchScore, String board,
+                             int ownCode, int searchCode) {}
 
     /**
      * @param fallback the bot it plays as (GenericBot, with a game plan if any): every prompt but the searched ones
@@ -138,7 +139,8 @@ public final class SearchBot implements Bot {
         OVERRIDES.incrementAndGet();
         if (shadow != null) {
             shadow.accept(new Divergence(spec, List.copyOf(history), prompt.player(), board.turn(), board.phase(), own, best,
-                    describe(m, own, board), describe(m, best, board), ownScore, bestScore, sketch(board)));
+                    describe(m, own, board), describe(m, best, board), ownScore, bestScore, sketch(board),
+                    code(m, own), code(m, best)));
             return own;
         }
         if (TRACE) System.out.printf("search T%d %s: %s %d -> %s %d%n", board.turn(), board.phase() == MAIN1 ? "M1" : "M2",
@@ -151,9 +153,22 @@ public final class SearchBot implements Bot {
     static final boolean TRACE = Boolean.getBoolean("search.trace");
 
     private String describe(SelectIdleCmd m, byte[] answer, Board board) {
-        int v = java.nio.ByteBuffer.wrap(answer).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), t = v & 0xffff, i = v >>> 16;
+        int v = java.nio.ByteBuffer.wrap(answer).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), t = v & 0xffff;
         String[] kinds = {"summon", "special", "reposition", "set", "set", "activate", "battle", "end"};
-        com.ygoleague.duel.engine.Message.CardRef ref = switch (t) {
+        com.ygoleague.duel.engine.Message.CardRef ref = ref(m, answer);
+        String name = ref == null ? "" : " " + cards.card(ref.code()).map(d -> d.name()).orElse("?");
+        return (t < kinds.length ? kinds[t] : "cmd" + t) + name;
+    }
+
+    /** The card a Main Phase answer acts with (0: none, Battle or End Phase). */
+    private static int code(SelectIdleCmd m, byte[] answer) {
+        com.ygoleague.duel.engine.Message.CardRef ref = ref(m, answer);
+        return ref == null ? 0 : ref.code();
+    }
+
+    private static com.ygoleague.duel.engine.Message.CardRef ref(SelectIdleCmd m, byte[] answer) {
+        int v = java.nio.ByteBuffer.wrap(answer).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), t = v & 0xffff, i = v >>> 16;
+        return switch (t) {
             case SUMMON -> m.summonable().get(i);
             case SPECIAL_SUMMON -> m.specialSummonable().get(i);
             case REPOSITION -> m.repositionable().get(i);
@@ -162,8 +177,6 @@ public final class SearchBot implements Bot {
             case ACTIVATE -> m.activatable().get(i).card();
             default -> null;
         };
-        String name = ref == null ? "" : " " + cards.card(ref.code()).map(d -> d.name()).orElse("?");
-        return (t < kinds.length ? kinds[t] : "cmd" + t) + name;
     }
 
     /** The bot's own Main Phase 1 or 2, no chain going. */

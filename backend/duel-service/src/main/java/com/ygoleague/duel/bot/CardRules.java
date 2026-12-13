@@ -46,6 +46,7 @@ final class CardRules {
     private final Values values;
     private final Cards cards;
     private final EffectStats stats;
+    private final BoardBurn boardBurn;
     private final java.util.Random rng;
 
     CardRules(Values values, Cards cards) {
@@ -56,6 +57,7 @@ final class CardRules {
         this.values = values;
         this.cards = cards;
         this.stats = new EffectStats(cards);
+        this.boardBurn = new BoardBurn(cards);
         this.rng = rng;
     }
 
@@ -159,6 +161,47 @@ final class CardRules {
         return Family.OTHER;
     }
 
+    // ---- Curse of Darkness (rule 13's LP costs, YGO-167)
+
+    static final int CURSE_OF_DARKNESS = 84970821;
+
+    /**
+     * What activating {@code a} costs the bot under a face-up Curse of Darkness (either side's): 1000 for a Spell Card
+     * activated from the hand or from a Set card, 0 otherwise (a face-up Spell's effect isn't an activation of the card).
+     */
+    int curseCost(Activatable a, Board board) {
+        boolean cursed = java.util.stream.Stream.concat(board.me().fieldSpells(), board.opponent().fieldSpells())
+                .anyMatch(c -> c.faceUp() && c.code() == CURSE_OF_DARKNESS);
+        if (!cursed) return 0;
+        boolean spell = cards.card(a.card().code()).map(d -> (d.type() & TYPE_SPELL) != 0).orElse(false);
+        Card c = board.find(a.card());
+        boolean activation = a.card().location() == LOCATION_HAND || c != null && !c.faceUp();
+        return spell && activation ? 1000 : 0;
+    }
+
+    /**
+     * A verdict with Curse of Darkness's 1000 counted as a cost, one to one (rule 13; Theo, YGO-167): never into lethal
+     * range, and only when what the card gains is worth more. A draw or search is worth a card per card; a verdict that
+     * isn't in value units (null {@code family}: the coverage rules, the fallback) can't show it's worth 1000. Found by
+     * the branch-point test: Magical Blast fired for 200-400 cost the bot 1000 a time.
+     */
+    Verdict underCurse(Activatable a, Family family, Verdict v, Board board) {
+        int curse = curseCost(a, board);
+        if (curse == 0 || !v.use()) return v;
+        if (board.myLp() <= curse) return Verdict.no("Curse of Darkness's 1000 would be lethal");
+        int gain = family == null ? 0 : v.gain();
+        if (family == Family.DRAW_SEARCH) gain = effectOf(a, board).map(e -> draws(e) * Values.CARD).orElse(0);
+        if (gain <= curse) return Verdict.no("not worth Curse of Darkness's 1000");
+        return new Verdict(gain - curse, v.target(), v.why() + ", less Curse of Darkness's 1000", v.rank());
+    }
+
+    /** The cards a draw or search effect brings the bot (an unknown draw count as 2: Graceful Charity). */
+    private static int draws(CardTags.Effect e) {
+        int draws = e.amounts().stream().filter(x -> "draw".equals(x.kind()) && "own".equals(x.to()))
+                .mapToInt(x -> x.value() == null ? 2 : x.value()).sum();
+        return e.does("search") ? Math.max(draws, 1) : draws;
+    }
+
     // ---- rule 8: draw and search
 
     /**
@@ -167,9 +210,7 @@ final class CardRules {
      * the bot's hand is the smaller.
      */
     Verdict drawSearch(CardTags.Effect e, Board board) {
-        int draws = e.amounts().stream().filter(x -> "draw".equals(x.kind()) && "own".equals(x.to()))
-                .mapToInt(x -> x.value() == null ? 2 : x.value()).sum();
-        if (e.does("search")) draws = Math.max(draws, 1);
+        int draws = draws(e);
         if (board.me().deckCount() - draws < 1) return Verdict.no("would leave no card to draw next turn");
         boolean feedsOpponent = e.amounts().stream().anyMatch(x -> "recover".equals(x.kind()) && "opp".equals(x.to()));
         if (feedsOpponent && board.myTurn() && Values.directDamage(board.me().fieldMonsters()) >= board.opponentLp()
@@ -218,7 +259,7 @@ final class CardRules {
 
         if (e.noAttackAfter() && source != null && source.controller() == board.seat() && source.faceUp()
                 && source.inAttack() && myMain1(board)) return insteadOfAttacking(e, source, theirs, board);
-        boolean opensLethal = opensLethal(theirs, board);
+        boolean opensLethal = opensLethal(theirs, mine, board);
         int cost = cost(e, spendsCard, board);
         // Battle first, unless the removal is free (a monster's own effect with no cost: Blowback Dragon, YGO-121): then
         // it's used before attacking, since a monster it destroys frees an attacker for another target or direct damage.
@@ -318,10 +359,16 @@ final class CardRules {
         return false;
     }
 
-    private boolean opensLethal(List<Card> removed, Board board) {
+    /**
+     * Whether removing {@code removed} clears their field and the bot's attackers then deal lethal; {@code ownLost} are
+     * the bot's monsters the same effect destroys, which won't be attacking (YGO-167: Demise's wipe counted the Light
+     * Effigy it was about to destroy toward lethal, and fired for one Set monster).
+     */
+    private boolean opensLethal(List<Card> removed, List<Card> ownLost, Board board) {
         boolean clears = board.opponent().fieldMonsters().allMatch(c -> removed.stream().anyMatch(r -> same(r, c)));
         return clears && board.myTurn() && board.phase() == MAIN1 && board.turn() > 1
-                && Values.directDamage(board.me().fieldMonsters()) >= board.opponentLp();
+                && Values.directDamage(board.me().fieldMonsters().filter(c -> ownLost.stream().noneMatch(l -> same(l, c))))
+                >= board.opponentLp();
     }
 
     private boolean stillLethalAfter(List<Card> theirs, List<Card> mine, Board board) {
@@ -343,6 +390,22 @@ final class CardRules {
      * one would newly win a battle. On the opponent's: a weakener that lets the bot win a battle or stops one of
      * theirs running a bot monster over; a can't-attack lock worth the damage it stops.
      */
+    /**
+     * The ATK an equip of the bot's would add to its own monster (Horn of the Unicorn's 700, Axe of Despair's 1000,
+     * Metalmorph's 300), 0 for one that steals, lowers, stops attacks or goes on the opponent's monsters only.
+     */
+    int equipAtk(int code) {
+        Optional<CardTags.Card> card = values.tags().card(code);
+        if (card.isEmpty() || card.get().equip() == null && !isEquipTrap(card) || "opp".equals(card.get().equip())) return 0;
+        int atk = 0;
+        for (CardTags.Effect e : card.get().effects()) {
+            if (!"equip".equals(e.when())) continue;
+            if (e.does("control") || e.does("cannot-attack")) return 0;
+            if (e.atk() != null) atk += e.atk();
+        }
+        return Math.max(0, atk);
+    }
+
     Verdict equip(int code, Board board) {
         Optional<CardTags.Card> card = values.tags().card(code);
         if (card.isEmpty()) return Verdict.no("untagged equip");
@@ -438,7 +501,7 @@ final class CardRules {
     }
 
     /** An opponent's monster an attacker newly destroys with {@code after} ATK that it couldn't with {@code before}. */
-    private Card newlyBeats(int before, int after, Board board) {
+    Card newlyBeats(int before, int after, Board board) {
         Card best = null;
         for (Card t : board.opponent().fieldMonsters().toList()) {
             if (punishesAttack(t)) continue;
@@ -659,6 +722,50 @@ final class CardRules {
         return e.when().equals("flip") || e.when().equals("trigger:flipsummon") && turnsFaceDown(code);
     }
 
+    /**
+     * The ATK a monster's own flip gives it (Slate Warrior's 500), 0 for none: a face-down one is Flip Summoned to attack
+     * by what it will have face-up (YGO-167's branch-point test: Slate Warrior left face-down against a 1900 it would
+     * beat at 2400, search right 7 to 0).
+     */
+    int flipBoost(int code) {
+        return values.tags().effects(code).stream().filter(e -> e.when().equals("flip") && e.does("stat")
+                && "self".equals(e.scope()) && e.atk() != null && e.atk() > 0).mapToInt(CardTags.Effect::atk).sum();
+    }
+
+    /**
+     * What a monster's effect that works only face-up would earn this turn if it were Normal Summoned rather than Set
+     * (YGO-167, Theo's nuance): an effect that acts now (its summon trigger, or an ignition it can use this turn) valued
+     * by the family's own rule (removal, position, steal, draw or search); continuous support that raises another of the
+     * bot's face-up monsters past one of theirs. Battle and end-of-turn triggers, piercing and effects the rules don't
+     * value earn nothing: those monsters are summoned or Set by their stats as before. Null: nothing.
+     */
+    Verdict faceUpEffect(int code, Board board) {
+        Verdict best = null;
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            Verdict v = null;
+            // A condition the tags don't spell out (Armored Cybern works only equipped to a Cyber Dragon: the random-deck
+            // rerun found it summoned for nothing, 6 to 0) can't be counted on.
+            if (e.conditional()) continue;
+            if (e.when().equals("trigger:summon") || e.when().equals("ignition")) {
+                v = switch (family(e, "effect")) {
+                    case REMOVAL -> removal(e, null, false, null, board);
+                    case POSITION -> position(e, code, false, null, null, board);
+                    case STEAL -> steal(e, false, false, board);
+                    case DRAW_SEARCH -> drawSearch(e, board);
+                    default -> null;
+                };
+            } else if (e.when().equals("continuous") && e.does("stat") && e.atk() != null && e.atk() > 0 && myMain1(board)) {
+                int boost = e.atk();
+                Card newly = board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack())
+                        .map(c -> newlyBeats(c.attack(), c.attack() + boost, board)).filter(java.util.Objects::nonNull)
+                        .findFirst().orElse(null);
+                if (newly != null) v = new Verdict(values.worth(newly, board), null, "its boost wins a battle");
+            }
+            if (v != null && v.use() && (best == null || v.gain() > best.gain())) best = v;
+        }
+        return best;
+    }
+
     /** A monster that can turn itself face-down (its ignition changes its own position): YGO-145's group 6. */
     boolean turnsFaceDown(int code) {
         return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("ignition") && e.does("position")
@@ -799,7 +906,9 @@ final class CardRules {
         CardTags.Amount a = e.amount("damage", to);
         if (a == null) return 0;
         if (a.value() != null) return a.value();
-        if (a.per() == null) return 0;
+        if (a.per() == null) {   // "?": a few the bot activates can be counted off the board (YGO-167)
+            return source != null && "opp".equals(to) ? boardBurn.of(source.code(), board).map(BoardBurn.Burn::damage).orElse(0) : 0;
+        }
         int each = a.each() == null ? 1 : a.each();
         return switch (a.per()) {
             case "opp-monster" -> each * (int) board.opponent().fieldMonsters().count();
@@ -820,8 +929,15 @@ final class CardRules {
     Verdict burn(CardTags.Effect e, Card source, boolean spendsCard, Board board) {
         int dmg = damage(e, "opp", source, null, null, board);
         if (dmg <= 0) return Verdict.no("no damage to deal");
-        if (dmg >= board.opponentLp()) return new Verdict(Values.LETHAL, null, "lethal burn");
+        if (dmg >= board.opponentLp()) {
+            // Misfortune and Inferno Fire Blast pick a monster: the one the damage was counted from.
+            Card target = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
+            return new Verdict(Values.LETHAL, target == null ? null : target.ref(), "lethal burn");
+        }
         CardTags.Amount a = e.amount("damage", "opp");
+        // Board-dependent burn (BoardBurn) only for lethal: fired for 200-400 as flat burn, Magical Blast cost the bot
+        // 1000 a turn under Curse of Darkness and took its draws (YGO-167's branch-point test, 19 to 1).
+        if (a.value() == null && a.per() == null) return Verdict.no("board-dependent burn, held for lethal");
         if ("turn".equals(a.per())) return waveMotion(dmg, board);
         boolean later = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
         if (!later) return Verdict.no("attacks first, burn after");

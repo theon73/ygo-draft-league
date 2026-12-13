@@ -14,6 +14,11 @@ public interface Cards {
     /** For an announce-card prompt: the declarable cards, always in the same order. */
     List<Integer> declarable(List<Long> opcodes);
 
+    /** A card's script, when the engine is there to read it (none in unit tests). */
+    default Optional<String> script(int code) {
+        return Optional.empty();
+    }
+
     /** The engine's code for a catalog passcode (they differ for a few prize cards); the same number otherwise. */
     default int engineCode(int catalogPasscode) {
         return catalogPasscode;
@@ -31,6 +36,10 @@ public interface Cards {
 
             public int engineCode(int catalogPasscode) {
                 return engine.engineCode(catalogPasscode);
+            }
+
+            public Optional<String> script(int code) {
+                return engine.script(code);
             }
         };
     }

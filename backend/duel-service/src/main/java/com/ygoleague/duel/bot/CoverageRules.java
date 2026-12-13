@@ -230,10 +230,23 @@ final class CoverageRules {
             case HAND_DESTRUCTION -> response && !theirEnd(board) ? CardRules.Verdict.no("at their End Phase, or in the bot's turn")
                     : handDestruction(a, board);
             case FIRES -> fires(board);
-            case FACE_DOWN -> !response && board.myTurn() && board.phase() == MAIN2
-                    ? new CardRules.Verdict(1, null, "face-down for next turn's flip")
-                    : CardRules.Verdict.no("in Main Phase 2, after attacking");
+            case FACE_DOWN -> faceDown(a, board, response);
         };
+    }
+
+    /**
+     * Group 6 (Golem Sentry): back face-down before the turn ends, for next turn's flip. In Main Phase 2 after
+     * attacking, or already in Main Phase 1 when it's in Defense Position and won't attack: a bot with no attackers ends
+     * its turn from Main Phase 1 and never reached Main Phase 2, so Golem Sentry stayed face-up (YGO-167's branch-point
+     * test, search right 10 to 2; Theo: such monsters end their turns face-down).
+     */
+    private CardRules.Verdict faceDown(Activatable a, Board board, boolean response) {
+        if (response || !board.myTurn()) return CardRules.Verdict.no("in the bot's Main Phase");
+        Card self = board.find(a.card());
+        boolean defending = self != null && self.faceUp() && !self.inAttack();
+        if (board.phase() == MAIN2 || board.phase() == MAIN1 && defending)
+            return new CardRules.Verdict(1, null, "face-down for next turn's flip");
+        return CardRules.Verdict.no("in Main Phase 2, after attacking");
     }
 
     // ---- 2. locks

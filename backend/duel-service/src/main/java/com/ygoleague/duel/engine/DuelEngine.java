@@ -90,6 +90,11 @@ public final class DuelEngine {
         return java.util.Optional.ofNullable(db.describe(description));
     }
 
+    /** A card's Lua script, by engine code (for reading what an effect does: YGO-167's chance check). */
+    public Optional<String> script(int code) {
+        return scripts.read("c" + code + ".lua").map(b -> new String(b, java.nio.charset.StandardCharsets.UTF_8));
+    }
+
     /** The engine's code for a catalog passcode; usually the same number. */
     public int engineCode(int catalogPasscode) {
         return passcodes.engineCode(catalogPasscode);

@@ -136,3 +136,51 @@ Win rates against the Gauntlet decks (400 duels each, same seeds) moved within n
 91.3/93.3/88.0%, Skill Drain 95.8/95.5/98.5% to 94.0/94.3/97.5%, Monarchs unchanged, Skill Drain vs Demise 49.0% to
 48.5%. At 90-98% there's little room to show a gain, the Gauntlet decks got the general rules too, and each fix
 matters in a few percent of duels.
+
+## Gauntlet decks and random decks, with chance left out (YGO-167)
+
+The branch-point test on the three Gauntlet decks as mirrors (1000 duels each, no game plans) and on random 40-card
+decks from the pool (`pool=pools/tcg-2008-03-01.tsv`, 3000 duels, stand-ins for drafted decks). New in YGO-167: a
+branch point where either pick plays a card that rolls a die, tosses a coin, draws or picks at random is reported apart.
+The copy rolls exactly as the real duel does, so the search saw the outcome before choosing; those cases say nothing
+about the decision. The rates below leave them out.
+
+| Run | Decisive | Involving chance | Without chance: search right / wrong | Search right (95% CI) |
+|---|---|---|---|---|
+| gauntlet-player-10 | 320 | 213 | 60 / 47 | 56.1% (46.6-65.1%) |
+| gauntlet-player-19 | 447 | 201 | 167 / 79 | 67.9% (61.8-73.4%) |
+| gauntlet-player-20 | 243 | 0 | 154 / 89 | 63.4% (57.2-69.2%) |
+| Random pool decks | 1,014 | 96 | 665 / 253 | 72.4% (69.5-75.2%) |
+
+**Chance explained one deck, not the test.** gauntlet-player-10 lives on draws and dice (Reload, Dark Master - Zorc,
+Magical Mallet, Allure of Darkness): two-thirds of its decisive cases involve chance, and without them the search is no
+better than the rules. On the other decks chance is a small share or none, and the search is right about two times in
+three; on random decks, the ones the rules were least tuned for, nearly three in four. So the test still finds real
+misplays, most of all in decks nobody wrote a plan for, and chance has to stay out of its numbers.
+
+**What the boards showed** (`show=`), now rules (`docs/bot-card-rules.md`, "From the branch-point test, Gauntlet and
+random decks"):
+
+- Random decks: effect monsters Set where their effect needed them face-up (Snipe Hunter, Abyss Soldier, Tsukuyomi,
+  Command Knight beside an attacker); 36 to about 7.
+- gauntlet-player-19: beaters Set at 1900 with Horn of the Unicorn in hand against a 2400 (+45 over its Set-instead-of-
+  summon patterns).
+- gauntlet-player-20: Golem Sentry left face-up when the turn ended from Main Phase 1; Slate Warrior left face-down
+  though its flip makes it 2400; Magical Blast fired for 200-400 under Curse of Darkness (19 to 1), the bot's own
+  regression from the first burn fix.
+
+**After the rules**, same seeds:
+
+| Run | Search right / wrong before | After |
+|---|---|---|
+| gauntlet-player-10 | 60 / 47 (56.1%) | 47 / 48 (49.5%, 39.6-59.4%) |
+| gauntlet-player-19 | 167 / 79 (67.9%) | 130 / 67 (66.0%) |
+| gauntlet-player-20 | 154 / 89 (63.4%) | 148 / 95 (60.9%) |
+| Random pool decks | 665 / 253 (72.4%) | 585 / 272 (68.3%, 65.1-71.3%) |
+
+The patterns patched are gone (Magical Blast, Golem Sentry, Slate Warrior, Winged Rhynos) or halved (Insect Knight and
+Neo Bug, 9 to 1 each, now 4 to 0: the cases left are Rush Recklessly, a battle trick the summon check leaves out), and
+no new pattern shows up against them, with one exception: on random decks the face-up rule summoned Armored Cybern
+for an effect that works only equipped to a Cyber Dragon (6 to 0 the other way), so effects the tags mark conditional
+no longer count. That fix came after these runs and wasn't measured again (it can only take summons away). On random
+decks "set -> summon" fell from +115 to +61. What's left is a long tail, 2 to 5 cases a card: where this ticket stops.

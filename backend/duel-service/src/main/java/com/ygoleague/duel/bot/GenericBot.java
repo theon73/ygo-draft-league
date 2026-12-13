@@ -150,6 +150,7 @@ public final class GenericBot implements Bot {
                 if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
                 if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
+                if (rules.curseCost(a, board) > 0) continue;   // unvalued: not worth Curse of Darkness's 1000 (YGO-167)
                 Integer covered = covered(a, i, board, false, "activate:");
                 if (covered != null) {
                     if (covered >= 0) return Answers.command(ACTIVATE, covered);
@@ -170,6 +171,8 @@ public final class GenericBot implements Bot {
             if (safe != null) return summon(safe, m.summonable());
             Integer searcher = searcher(m.summonable(), board);
             if (searcher != null) return summon(SUMMON, searcher);
+            Integer faceUp = faceUpEffect(m.summonable(), board);
+            if (faceUp != null) return summon(SUMMON, faceUp);
             SummonPlan best = bestSummon(m.summonable(), board, -1);
             int wall = wall(m.summonable(), board);
             if (wall >= 0) return summon(SUMMON, wall);   // rule 25: Cyber Valley against attackers it can't stop otherwise
@@ -193,6 +196,7 @@ public final class GenericBot implements Bot {
                 Card c = board.find(m.repositionable().get(i));
                 if (c == null || !c.faceUp() && rules.isFlipMonster(c.code())) continue;   // rule 18: flipped on purpose only
                 int attack = rules.battleAttack(c, board);   // Lily's with her boost while the bot can pay it (YGO-141)
+                if (!c.faceUp()) attack += rules.flipBoost(c.code());   // Slate Warrior's flip (YGO-167)
                 boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle()
                         && (attack > threat || destroysInBattle(attack, board));
                 boolean toDefense = c.inAttack() && c.faceUp() && attack < threat;
@@ -281,7 +285,7 @@ public final class GenericBot implements Bot {
     private Integer covered(Activatable a, int index, Board board, boolean response, String key) {
         CoverageRules.Cover cover = coverage.cover(a.card().code());
         if (cover == null || cover == CoverageRules.Cover.WHENEVER) return null;
-        CardRules.Verdict v = coverage.verdict(a, board, response);
+        CardRules.Verdict v = rules.underCurse(a, null, coverage.verdict(a, board, response), board);
         if (!v.use() || !use(key + a.card().code() + ":" + a.description())) return -1;
         intent = v.target();
         coverage.commit(a, board);
@@ -320,7 +324,7 @@ public final class GenericBot implements Bot {
         for (int i = 0; i < options.size(); i++) {
             Activatable a = options.get(i);
             if (rules.family(a, board) != family) continue;
-            CardRules.Verdict v = judge(a, family, board, null, null);
+            CardRules.Verdict v = rules.underCurse(a, family, judge(a, family, board, null, null), board);
             if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
                     && uses.getOrDefault("activate:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
                 best = i;
@@ -392,6 +396,7 @@ public final class GenericBot implements Bot {
         SummonPlan best = null;
         int bestLine = Integer.MIN_VALUE;
         int none = rules.noSummonLine(board);
+        int boost = threat >= 0 ? equipBoost(board) : 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
             if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;   // Set (rule 18), or a wall (rule 25)
@@ -413,11 +418,27 @@ public final class GenericBot implements Bot {
                 if (line == Integer.MIN_VALUE || way.tributes() > 0 && line <= none) continue;
                 if (line <= bestLine) continue;
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
-                if (threat >= 0 && attack < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) continue;
+                if (threat >= 0 && attack + boost < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) continue;
                 best = new SummonPlan(i, attack, way, clears, List.of());
                 bestLine = line;
             }
         }
+        return best;
+    }
+
+    /**
+     * The ATK the bot can still add this turn to a monster it summons (YGO-167): its best Equip Spell in hand while a
+     * Spell/Trap Zone is free, or a Set equip Trap (Metalmorph). The equip rules then play it in Main Phase 1 when it
+     * wins a battle, so a 1900 with Horn of the Unicorn in hand holds the field against a 2400 (the branch-point test:
+     * Insect Knight, Neo Bug, Great Angus Set where the summon won). Battle tricks (Rush Recklessly) don't count: the
+     * bot doesn't attack into a bigger monster counting on one.
+     */
+    private int equipBoost(Board board) {
+        if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return 0;
+        boolean zoneFree = board.me().fieldSpells().filter(c -> c.sequence() < 5).count() < 5;
+        int best = 0;
+        if (zoneFree) for (Card c : board.me().hand()) best = Math.max(best, rules.equipAtk(c.code()));
+        for (Card c : board.me().fieldSpells().filter(c -> !c.faceUp()).toList()) best = Math.max(best, rules.equipAtk(c.code()));
         return best;
     }
 
@@ -719,6 +740,7 @@ public final class GenericBot implements Bot {
             } else if (family == CardRules.Family.BURN || family == CardRules.Family.RECOVER || family == CardRules.Family.STEAL) {
                 v = judge(a, family, board, null, null);   // their own timing rules (rules 10-12)
             }
+            v = rules.underCurse(a, family, v, board);
             if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
                     && uses.getOrDefault("chain:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
                 best = i;
@@ -1052,6 +1074,26 @@ public final class GenericBot implements Bot {
             return i;
         }
         return null;
+    }
+
+    /**
+     * A monster to Normal Summon rather than Set for an effect that works only face-up and earns something this turn
+     * ({@link CardRules#faceUpEffect}: YGO-167's branch-point test on random decks, search right 36 to about 7;
+     * Theo's nuance), when the summon doesn't leave the bot in lethal range; the one whose effect earns most, or null.
+     */
+    private Integer faceUpEffect(List<CardRef> summonable, Board board) {
+        Integer best = null;
+        int bestGain = 0;
+        for (int i = 0; i < summonable.size(); i++) {
+            CardData d = data(summonable.get(i).code());
+            if (d.level() > 4 || rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;
+            CardRules.Verdict v = rules.faceUpEffect(d.code(), board);
+            if (v == null || v.gain() <= bestGain) continue;
+            if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
+            best = i;
+            bestGain = v.gain();
+        }
+        return best;
     }
 
     /** The opponent's strongest face-up monster's ATK: what a monster must beat to be safe in Attack Position. */
