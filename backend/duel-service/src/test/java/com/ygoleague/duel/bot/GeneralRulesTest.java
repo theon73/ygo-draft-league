@@ -238,6 +238,204 @@ class GeneralRulesTest {
         assertThat(new GenericBot(1, CARDS).answer(idle(List.of(upstart)), free)).isEqualTo(Answers.command(ACTIVATE, 0));
     }
 
+    // ---- YGO-170: general rules from the deck plans
+
+    static final int WABOKU = 12607053, FACE_UP_SPELL = 5_000_007;   // MST, Dust Tornado, Rush: CardRulesTest's
+
+    static {
+        DATA.put(WABOKU, new CardData(WABOKU, "Waboku", TYPE_TRAP, 0, 0, 0, 0, 0));
+        DATA.put(FACE_UP_SPELL, new CardData(FACE_UP_SPELL, "a Continuous Spell", TYPE_SPELL | CONTINUOUS, 0, 0, 0, 0, 0));
+    }
+
+    @Test
+    void aSetBurnCardGoesOffWhenMysticalSpaceTyphoonTargetsIt() {
+        // Their Main Phase 1: Solar Ray would normally wait for the bot's attacks, but MST is about to destroy it.
+        Card light = new Card(ORC, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, TYPE_MONSTER, 4, LIGHT, 0, 2200, 0);
+        Card ray = card(SOLAR_RAY, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card other = card(SET_TRAP, ME, LOCATION_SZONE, 1, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        assertThat(new GenericBot(1, CARDS).answer(chain(ray), theirMst(List.of(light, ray, other), List.of(), ray)))
+                .isEqualTo(Answers.index(0));
+        // MST on the other Set card: Solar Ray keeps waiting.
+        assertThat(new GenericBot(1, CARDS).answer(chain(ray), theirMst(List.of(light, ray, other), List.of(), other)))
+                .isEqualTo(Answers.none());
+    }
+
+    @Test
+    void aSetDustTornadoTakesTheirCardBeforeItsDestroyed() {
+        Card dust = card(DUST_TORNADO, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        Card theirs = card(FACE_UP_SPELL, THEM, LOCATION_SZONE, 1, POS_FACEUP, 0, 0, TYPE_SPELL | CONTINUOUS);
+        assertThat(new GenericBot(1, CARDS).answer(chain(dust), theirMst(List.of(dust), List.of(theirs), dust)))
+                .isEqualTo(Answers.index(0));
+    }
+
+    @Test
+    void wabokuAndRushRecklesslyGoOffBeforeTheirAttacksWhenTargeted() {
+        Card mine = monster(ME, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Card attacker = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        Card waboku = card(WABOKU, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP);
+        assertThat(new GenericBot(1, CARDS).answer(chain(waboku), theirMst(List.of(mine, waboku), List.of(attacker), waboku)))
+                .isEqualTo(Answers.index(0));
+        Card rush = card(RUSH, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_SPELL | TYPE_QUICKPLAY);
+        assertThat(new GenericBot(1, CARDS).answer(chain(rush), theirMst(List.of(mine, rush), List.of(attacker), rush)))
+                .isEqualTo(Answers.index(0));
+        // Nothing of theirs to attack with: Waboku would do nothing, so it goes down with MST.
+        assertThat(new GenericBot(1, CARDS).answer(chain(waboku), theirMst(List.of(mine, waboku), List.of(), waboku)))
+                .isEqualTo(Answers.none());
+    }
+
+    @Test
+    void aContinuousTrapIsNotFlippedJustBeforeItsDestroyed() {
+        // Curse of Darkness would be destroyed face-up all the same.
+        Card curse = card(CURSE, ME, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, TYPE_TRAP | CONTINUOUS);
+        Card attacker = monster(THEM, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        CardRules rules = new CardRules(new Values(CardTags.shipped()), CARDS);
+        Board b = theirMst(List.of(curse), List.of(attacker), curse);
+        var a = new com.ygoleague.duel.engine.Message.Activatable(curse.ref(), 0, 0);
+        assertThat(rules.lastChance(a, rules.family(a, b), b).use()).isFalse();
+    }
+
+    static final int KARMA_CUT = 71587526, COMMON_CHARITY = CardRules.COMMON_CHARITY, SEVEN_TOOLS = 3819470,
+            NORMAL_MONSTER = 5_000_008, SET_SPELL = 4;
+
+    static {
+        DATA.put(KARMA_CUT, new CardData(KARMA_CUT, "Karma Cut", TYPE_TRAP, 0, 0, 0, 0, 0));
+        DATA.put(COMMON_CHARITY, new CardData(COMMON_CHARITY, "Common Charity", TYPE_TRAP, 0, 0, 0, 0, 0));
+        DATA.put(SEVEN_TOOLS, new CardData(SEVEN_TOOLS, "Seven Tools of the Bandit", TYPE_TRAP | 0x100000, 0, 0, 0, 0, 0));
+        DATA.put(NORMAL_MONSTER, new CardData(NORMAL_MONSTER, "a Normal monster", TYPE_MONSTER | 0x10, 4, 0x20, 0, 1500, 1000));
+    }
+
+    @Test
+    void karmaCutIsSetOnlyWithACardToDiscard() {
+        Card karmaCut = inHand(KARMA_CUT, 0, TYPE_TRAP);
+        Card other = inHand(POT_OF_GREED, 1, TYPE_SPELL);
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(karmaCut), mainTwo(8000, List.of(karmaCut))))
+                .isNotEqualTo(Answers.command(SET_SPELL, 0));
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(karmaCut), mainTwo(8000, List.of(karmaCut, other))))
+                .isEqualTo(Answers.command(SET_SPELL, 0));
+    }
+
+    @Test
+    void commonCharityIsSetOnlyWithANormalMonsterInHand() {
+        Card charity = inHand(COMMON_CHARITY, 0, TYPE_TRAP);
+        Card effectMonster = inHand(SNIPE_HUNTER, 1, TYPE_MONSTER | 0x20);
+        Card normal = inHand(NORMAL_MONSTER, 2, TYPE_MONSTER | 0x10);
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(charity), mainTwo(8000, List.of(charity, effectMonster))))
+                .isNotEqualTo(Answers.command(SET_SPELL, 0));
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(charity), mainTwo(8000, List.of(charity, effectMonster, normal))))
+                .isEqualTo(Answers.command(SET_SPELL, 0));
+    }
+
+    @Test
+    void sevenToolsWaitsAtOneThousandLpUnlessTheHandIsOverTheLimit() {
+        Card tools = inHand(SEVEN_TOOLS, 0, TYPE_TRAP);
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(tools), mainTwo(1000, List.of(tools))))
+                .isNotEqualTo(Answers.command(SET_SPELL, 0));
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(tools), mainTwo(1001, List.of(tools))))
+                .isEqualTo(Answers.command(SET_SPELL, 0));
+        // Seven cards in hand: Set rather than discarded at the End Phase.
+        List<Card> full = new java.util.ArrayList<>(List.of(tools));
+        for (int i = 1; i < 7; i++) full.add(inHand(NORMAL_MONSTER, i, TYPE_MONSTER | 0x10));
+        assertThat(new GenericBot(1, CARDS).answer(setOnly(tools), mainTwo(1000, full)))
+                .isEqualTo(Answers.command(SET_SPELL, 0));
+    }
+
+    static final int SKILL_DRAIN = 82732705, BIG_2000 = 5_000_009;
+
+    static {
+        DATA.put(SKILL_DRAIN, new CardData(SKILL_DRAIN, "Skill Drain", TYPE_TRAP | CONTINUOUS, 0, 0, 0, 0, 0));
+        DATA.put(BIG_2000, new CardData(BIG_2000, "vanilla 2000, Level 6", TYPE_MONSTER, 6, 0x20, 0, 2000, 1000));
+    }
+
+    @Test
+    void aTributeMonsterWithNoFodderLeftIsDiscardedFirst() {
+        // One Tribute (next turn's Level 4) covers the 2400; the second Level 6 is the spare, not the cheaper Level 4.
+        Card big = inHand(BIG, 0, TYPE_MONSTER), second = inHand(BIG_2000, 1, TYPE_MONSTER),
+                small = inHand(SMALL, 2, TYPE_MONSTER), pot = inHand(POT_OF_GREED, 3, TYPE_SPELL);
+        assertThat(discardOne(List.of(big, second, small, pot))).isEqualTo(Answers.cards(List.of(1)));
+    }
+
+    @Test
+    void aSecondSkillDrainIsDiscardedFirst() {
+        Card drain = inHand(SKILL_DRAIN, 0, TYPE_TRAP), copy = inHand(SKILL_DRAIN, 1, TYPE_TRAP),
+                small = inHand(SMALL, 2, TYPE_MONSTER), pot = inHand(POT_OF_GREED, 3, TYPE_SPELL);
+        assertThat(discardOne(List.of(drain, copy, small, pot))).isEqualTo(Answers.cards(List.of(1)));
+    }
+
+    @Test
+    void anEquipWithNoMonsterToEquipIsDiscardedFirst() {
+        // Upstart Goblin is worth less by value; with no monster of the bot's anywhere, Horn of the Unicorn is dead.
+        Card horn = inHand(HORN, 0, TYPE_SPELL | EQUIP_SPELL), upstart = inHand(UPSTART, 1, TYPE_SPELL);
+        assertThat(discardOne(List.of(horn, upstart))).isEqualTo(Answers.cards(List.of(0)));
+    }
+
+    static final int GOLD = 75500286, FOOLISH_BURIAL = 81439173, END_OF_THE_WORLD = 8198712, RITUAL = 0x80;
+
+    static {
+        DATA.put(GOLD, new CardData(GOLD, "Gold Sarcophagus", TYPE_SPELL, 0, 0, 0, 0, 0));
+        DATA.put(FOOLISH_BURIAL, new CardData(FOOLISH_BURIAL, "Foolish Burial", TYPE_SPELL, 0, 0, 0, 0, 0));
+        DATA.put(END_OF_THE_WORLD, new CardData(END_OF_THE_WORLD, "End of the World", TYPE_SPELL | RITUAL, 0, 0, 0, 0, 0));
+    }
+
+    @Test
+    void aSearchTakesTheRitualSpellForTheRitualMonsterInHand() {
+        Card demise = inHand(DEMISE, 0, TYPE_MONSTER | 0x20 | RITUAL);
+        List<Integer> deck = List.of(BIG, END_OF_THE_WORLD, POT_OF_GREED);
+        assertThat(deckPick(GOLD, List.of(demise), deck)).isEqualTo(Answers.cards(List.of(1)));
+        // Without Demise in hand the 2400 is still the pick; and Foolish Burial (to the Graveyard) isn't a search.
+        assertThat(deckPick(GOLD, List.of(), deck)).isEqualTo(Answers.cards(List.of(0)));
+        assertThat(deckPick(FOOLISH_BURIAL, List.of(demise), deck)).isEqualTo(Answers.cards(List.of(0)));
+    }
+
+    @Test
+    void aSearchTakesFodderForATributeMonsterStuckInHand() {
+        // A Level 6 in hand, no monster on the field and none to summon: the Level 4 1900 over the Level 6 2000.
+        Card big = inHand(BIG, 0, TYPE_MONSTER);
+        List<Integer> deck = List.of(BIG_2000, KNIGHT);
+        assertThat(deckPick(GOLD, List.of(big), deck)).isEqualTo(Answers.cards(List.of(1)));
+        Card small = inHand(SMALL, 1, TYPE_MONSTER);
+        assertThat(deckPick(GOLD, List.of(big, small), deck)).isEqualTo(Answers.cards(List.of(0)));
+    }
+
+    /** The pick of one Deck card for the bot's own {@code searcher} on the chain, with {@code hand} in hand. */
+    private static byte[] deckPick(int searcher, List<Card> hand, List<Integer> deck) {
+        Board board = new Board(ME, ME, MAIN1, 3, new int[]{8000, 8000}, side(List.of(), hand, 30),
+                side(List.of(), List.of(), 30), List.of(new Board.Link(searcher, ME, 0)), List.of());
+        List<com.ygoleague.duel.engine.Message.CardRef> refs = new java.util.ArrayList<>();
+        for (int i = 0; i < deck.size(); i++)
+            refs.add(new com.ygoleague.duel.engine.Message.CardRef(deck.get(i), ME, LOCATION_DECK, i, POS_FACEDOWN));
+        return new GenericBot(1, CARDS).answer(new com.ygoleague.duel.engine.Message.SelectCard(ME, false, 1, 1, refs), board);
+    }
+
+    /** A discard of one card from {@code hand} (Lightning Vortex's cost), on the bot's Main Phase 1 with an empty field. */
+    private static byte[] discardOne(List<Card> hand) {
+        Board board = new Board(ME, ME, MAIN1, 3, new int[]{8000, 8000}, side(List.of(), hand, 30),
+                side(List.of(), List.of(), 30), List.of(), List.of());
+        return new GenericBot(1, CARDS).answer(new com.ygoleague.duel.engine.Message.SelectCard(ME, false, 1, 1,
+                hand.stream().map(Card::ref).toList()), board);
+    }
+
+    /** The bot's Main Phase 2 with {@code card} as the only card it can Set. */
+    private static com.ygoleague.duel.engine.Message.SelectIdleCmd setOnly(Card card) {
+        return new com.ygoleague.duel.engine.Message.SelectIdleCmd(ME, List.of(), List.of(), List.of(), List.of(),
+                List.of(card.ref()), List.of(), false, true, false);
+    }
+
+    private static Board mainTwo(int myLp, List<Card> hand) {
+        return new Board(ME, ME, MAIN2, 3, new int[]{myLp, 8000}, side(List.of(), hand, 30),
+                side(List.of(monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK)), List.of(), 30), List.of(), List.of());
+    }
+
+    /** The opponent's Main Phase 1, their Mystical Space Typhoon on the chain targeting {@code target}. */
+    private static Board theirMst(List<Card> mine, List<Card> theirs, Card target) {
+        Card mst = card(MST, THEM, LOCATION_SZONE, 4, POS_FACEUP, 0, 0, TYPE_SPELL | TYPE_QUICKPLAY);
+        List<Card> theirField = new java.util.ArrayList<>(theirs);
+        theirField.add(mst);
+        return new Board(ME, THEM, MAIN1, 4, new int[]{8000, 8000}, side(mine, List.of(), 30), side(theirField, List.of(), 30),
+                List.of(new Board.Link(MST, THEM, 0)),
+                List.of(new com.ygoleague.duel.engine.Message.Chaining(mst.ref(), THEM, 0, 1),
+                        new com.ygoleague.duel.engine.Message.BecomeTarget(List.of(target.ref()))));
+    }
+
     private static Board cursed(int myLp, Card curse, Card spell) {
         return new Board(ME, ME, MAIN1, 3, new int[]{myLp, 8000}, side(List.of(), List.of(spell), 30),
                 side(List.of(curse), List.of(), 30), List.of(), List.of());

@@ -73,7 +73,8 @@ duels per opponent, same seeds; "after" is the bot with the plan:
 | gauntlet-player-20 | 90.7% | 96.0% |
 | demise-koa (with its plan) | 44.7% | 54.8% |
 
-General-rule candidate (tracked on the board): Soul Exchange for every deck, not only with no fodder of the bot's own.
+General rule since YGO-170 (Theo, 2026-12-12): Soul Exchange for every deck, not only with no fodder of the bot's own
+(docs/bot-card-rules.md "General rules from the deck plans").
 
 ## Misplays seen
 

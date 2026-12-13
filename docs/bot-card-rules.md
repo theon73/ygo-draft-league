@@ -609,6 +609,9 @@ cards count against a both-sides wipe it holds. If the wipe is worth playing thi
 if not, the bot Sets only the cards it expects to use on the opponent's next turn and keeps the rest in hand. The same
 for a monster wipe it may fire soon: it doesn't flood the field with monsters. Giant Trunade doesn't count (YGO-162):
 it returns the bot's Set cards to its hand, so Setting under it costs nothing.
+Only while the opponent has a Spell or Trap on the field (Theo, YGO-170): with none, Heavy Storm can't be played, and
+holding every Set behind it kept two Skill Drains in hand for a whole duel. If they Set cards later, the removal rule
+weighs the bot's own Set cards before it plays the Storm.
 
 Tests: Dark Hole before the bot's summon; the weakest attacker first into Set cards; Heavy Storm played before Setting
 when it's positive; with Heavy Storm held, only an attack trap Set against an attacker-heavy field.
@@ -1121,3 +1124,81 @@ things until lethal means a deck centered around it may never get there."
   duels. `GenericBot.freeZone`.
 
 Tests: `GeneralRulesTest`.
+
+## General rules from the deck plans (YGO-170)
+
+Decided by Theo, 2026-12-12: six rules the Demise and Monarchs plans (docs/deck-plans/) play for their own deck become
+card rules for every deck. Built in this order: 4, 3, 1, 5, 6, 2.
+
+1. **Discard spares before key cards.** Built, below.
+2. **Search for the missing piece.** Built, below.
+3. **Set only what you'll use.** Built, below.
+4. **Chain a Set card that's about to be destroyed.** Built, below.
+5. **Soul Exchange with fodder of the bot's own.** Built, below.
+6. **A summon effect needs a target of theirs.** Built, below.
+
+**4. Last chance.** When the opponent's chain link is about to destroy or take one of the bot's Set Spells or Traps
+(Mystical Space Typhoon, Dust Tornado, Harpies' Hunting Ground, Heavy Storm: `CardRules.threatened`, which already
+reads the link's targets for Winged Rhynos), the bot uses that card now if it does anything at all, since it's lost
+anyway. Its own card no longer counts as a cost, and the timing rules are waived: Solar Ray fires in their Main Phase
+1 rather than waiting for the bot's attacks; Dust Tornado takes their card; Waboku, Threatening Roar or Rush Recklessly
+(on the bot's biggest face-up monster) go off before their attacks when they have a face-up attacker. A card that
+stays on the field (Continuous, Equip, Field: Curse of Darkness, Call of the Haunted) isn't flipped, since it would go
+too. Cards outside the rules' families were already used in answer to anything of the opponent's. Heavy Storm counts:
+chaining to it is the standard play (the list said otherwise; changed while building). `CardRules.lastChance`,
+`GenericBot.lastChance`. Tests: `GeneralRulesTest`.
+
+**3. Set only what you'll use.** A Trap or Quick-Play whose cost the bot couldn't pay on the opponent's turn waits in
+hand: a discard needs that many other cards in hand (Karma Cut, Magic Jammer), an LP cost more LP than it takes (Seven
+Tools at 1000 LP), a Tribute that many monsters on the bot's field (Horn of Heaven). Solemn Judgment's half is always
+payable. Common Charity needs a Normal monster in hand to banish (its effect rather than a tagged cost: without one the
+whole hand goes). One payable timing is enough; costs the tags don't read count as payable. With more than six cards
+in hand the card is Set anyway, rather than discarded at the End Phase. `CardRules.payableWhenSet`. Tests:
+`GeneralRulesTest`.
+
+**1. Discard spares first.** Every pick of the bot's own hand cards (discards, costs, the End Phase hand limit) goes
+spares first, then dead cards, then by value as before; only the order changes, so an optional pick takes no more
+cards than before.
+
+- **Spares:** a second copy of a Continuous or Field Spell/Trap that doesn't stack (a second Skill Drain), in hand or
+  with one face-up; a Tribute monster the bot's fodder can't cover once the better ones are covered. Fodder is the
+  bot's monsters, plus one for a Level 4 or lower in hand (next turn's summon). The best Tribute monster is never a
+  spare: it may be the deck's key card (Demise).
+- **Dead:** an Equip Spell with no monster of the bot's to equip (on the field or in hand). The value model already
+  prices these near nothing, so today this changes no pick; it's kept as a guard.
+
+`CardRules.discardTier`, `GenericBot.byPreference`. Tests: `GeneralRulesTest`.
+
+**Rule 20 changed with it** (Theo, 2026-12-12, after two Skill Drains sat in hand behind Heavy Storm for a whole
+duel): the bot holds its Sets behind a Spell/Trap wipe only while the opponent has a Spell or Trap on the field (rule
+20 above). The Skill Drain plan also Sets one Skill Drain ahead of the card rules and keeps a second in hand
+(docs/deck-plans/skill-drain.md).
+
+**5. Soul Exchange with fodder of the bot's own.** Rule 10's Soul Exchange was played only for a Tribute Summon it
+made possible. Now also when the summon was possible anyway: their monster is Tributed in place of the bot's own,
+so the bot gains their monster's worth plus the fodder it keeps (the most valuable of the monsters it would have
+Tributed), less the card and, in Main Phase 1, the attacks it skips. In Main Phase 2 too, as the Monarchs plan
+plays it (the Battle Phase is over). Claude's call (Theo left the rest to me): the list compared their monster with
+"the bot's cheapest fodder plus Soul Exchange"; built as a gain instead, since the fodder kept is on the bot's side of
+the ledger. `CardRules.soulExchange`, `fodderSaved`. Tests: `SummonRulesTest`, `SummonRulesEngineTest` (Soul
+Exchange, then Summoned Skull off their Gemini Elf with the bot's Mystical Elf left on the field).
+
+**6. A summon effect needs a target of theirs.** Rule 23 already did most of this: a forced removal with nothing of
+theirs counts against the summon (Zaborg destroys one of the bot's, or himself), an optional one counts nothing.
+What was missing: the summon's Tributes stayed in the effect's targets, so after Soul Exchange the bot counted
+Zaborg destroying the very monster it was Tributing. They're left out now, and Soul Exchange waits unless some
+Tribute monster in hand still has something of theirs to hit or no forced effect (Zaborg with their lone monster
+Tributed: no Soul Exchange). `CardRules.summonEffect`. Tests: `SummonRulesTest`.
+
+**2. Search for the missing piece.** While the bot's own search resolves (a search from the Deck: Sangan,
+Reinforcement of the Army, Sonic Bird; or Gold Sarcophagus, added two turns later), a card that completes a pair in
+hand goes before the most valuable one. Pairs by card type and tags only (Theo):
+
+- a Ritual Spell for a Ritual monster in hand, a Ritual monster for a Ritual Spell in hand (any of each: the tags
+  don't tie a Ritual Spell to its monster);
+- a Level 4 or lower monster when a Tribute monster in hand has no fodder (no monster of the bot's on the field,
+  none Level 4 or lower in hand);
+- a monster when an Equip Spell in hand has none of the bot's to go on.
+
+Picks that send a Deck card elsewhere (Foolish Burial to the Graveyard) are unchanged. `CardRules.missingPiece`,
+`searching`; `GenericBot.preference`. Tests: `GeneralRulesTest`.

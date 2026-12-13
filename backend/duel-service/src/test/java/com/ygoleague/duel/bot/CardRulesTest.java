@@ -275,11 +275,16 @@ class CardRulesTest {
     @Test
     void withHeavyStormInHandOnlyTheNeededTrapIsSet() {
         Card storm = inHand(HEAVY_STORM, 0, TYPE_SPELL), mirror = inHand(MIRROR_FORCE, 1, TYPE_TRAP), dust = inHand(DUST_TORNADO, 2, TYPE_TRAP);
-        Board board = board(ME, MAIN2, List.of(), List.of(monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK)),
+        Card theirSet = new Card(0, THEM, LOCATION_SZONE, 0, POS_FACEDOWN, false, 0, 0, 0, 0, 0, 0);
+        Board board = board(ME, MAIN2, List.of(), List.of(monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK), theirSet),
                 List.of(storm, mirror, dust), List.of());
         SelectIdleCmd prompt = new SelectIdleCmd(ME, List.of(), List.of(), List.of(), List.of(), List.of(dust.ref(), mirror.ref()),
                 List.of(), false, true, false);
         assertThat(bot.answer(prompt, board)).isEqualTo(Answers.command(SET_SPELL, 1));
+        // YGO-170: with no Spell or Trap of theirs for Heavy Storm to hit, the bot Sets as usual (Dust Tornado first).
+        Board nothingToHit = board(ME, MAIN2, List.of(), List.of(monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK)),
+                List.of(storm, mirror, dust), List.of());
+        assertThat(new GenericBot(1, CARDS).answer(prompt, nothingToHit)).isEqualTo(Answers.command(SET_SPELL, 0));
     }
 
     @Test

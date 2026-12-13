@@ -33,6 +33,7 @@ import static com.ygoleague.duel.engine.Board.END;
 import static com.ygoleague.duel.engine.Board.LOCATION_HAND;
 import static com.ygoleague.duel.engine.Board.LOCATION_MZONE;
 import static com.ygoleague.duel.engine.Board.MAIN1;
+import static com.ygoleague.duel.engine.Board.MAIN2;
 
 /**
  * Theo's Skill Drain plan (YGO-158; docs/deck-plans/skill-drain.md): Level 4 beaters whose drawbacks Skill Drain
@@ -154,7 +155,15 @@ final class SkillDrainPlan extends PlanBase {
             return Answers.command(SUMMON, fusilier);
         }
         boolean drainOut = drainOut(board), drainOnField = drainOnField(board);
-        Predicate<CardRef> banned = r -> r.location() == LOCATION_HAND && r.code() == CAT && drainOut && m.monsterSettable().contains(r);
+        // 5. Skill Drain first, Heavy Storm as the backup (Theo, 2026-12-12): with none of its Skill Drains on the field,
+        // one is Set once the attacks are done, though the card rules hold every Set while Storm is in hand (rule 20:
+        // two Skill Drains sat in hand behind it for the whole duel). Storm then waits (above) until Skill Drain is gone.
+        Integer setDrain = index(m.spellSettable(), SKILL_DRAIN);
+        if (setDrain != null && !drainOnField && (board.phase() == MAIN2 || !m.canBattle()) && use("set-drain"))
+            return Answers.command(SET_SPELL, setDrain);
+        // A second Skill Drain stays in hand while one is on the field: one Heavy Storm would take both.
+        Predicate<CardRef> banned = r -> r.location() == LOCATION_HAND && r.code() == CAT && drainOut && m.monsterSettable().contains(r)
+                || r.location() == LOCATION_HAND && r.code() == SKILL_DRAIN && drainOnField && m.spellSettable().contains(r);
         Predicate<Activatable> noEffect = a -> switch (a.card().code()) {
             case HEAVY_STORM, TRUNADE -> drainOnField;
             case ZERO_GRAVITY, DOUBLE_SUMMON -> true;

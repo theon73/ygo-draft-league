@@ -52,6 +52,8 @@ public final class GenericBot implements Bot {
     private static final int FACE_DOWN_ATTACK = 1500;
     /** What a card whose stats don't apply (a Spell, a Trap, a hidden card) is worth. */
     private static final int CARD_VALUE = 1000;
+    /** What completing a pair in hand adds to a searched card (YGO-170): more than any card's own value. */
+    private static final int MISSING_PIECE = 5000;
 
     private final Random rng;
     private final Cards cards;
@@ -213,11 +215,15 @@ public final class GenericBot implements Bot {
             if (freed != null) return Answers.command(ACTIVATE, freed);
             // Rule 20: holding a Spell/Trap wipe (Heavy Storm), Set only what the opponent's next turn needs.
             boolean holdingWipe = rules.holdsSpellTrapWipe(board);
+            // YGO-170: a card whose cost can't be paid on their turn waits in hand, unless the hand is over the
+            // End Phase limit (Set rather than discarded).
+            boolean overLimit = board.me().hand().size() > 6;
             for (int i = 0; i < m.spellSettable().size(); i++) {
                 int code = m.spellSettable().get(i).code();
                 CardData d = data(code);
                 boolean settable = (d.type() & TYPE_TRAP) != 0 || (d.type() & TYPE_QUICKPLAY) != 0;
                 if (settable && holdingWipe && !rules.neededNextTurn(code, board)) continue;
+                if (settable && !overLimit && !rules.payableWhenSet(code, board)) continue;
                 if (settable) return Answers.command(SET_SPELL, i);
             }
         }
@@ -733,6 +739,8 @@ public final class GenericBot implements Bot {
         intent = null;
         Integer ruled = response(m.chains(), board);
         if (ruled != null) return Answers.index(ruled);
+        Integer last = lastChance(m.chains(), board);
+        if (last != null) return Answers.index(last);
         boolean responding = respondingToOpponent(board);
         for (int i = 0; i < m.chains().size(); i++) {
             Activatable a = m.chains().get(i);
@@ -842,6 +850,33 @@ public final class GenericBot implements Bot {
             v = rules.underCurse(a, family, v, board);
             if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
                     && uses.getOrDefault("chain:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
+                best = i;
+                bestVerdict = v;
+            }
+        }
+        if (best == null) return null;
+        Activatable a = options.get(best);
+        use("chain:" + a.card().code() + ":" + a.description());
+        intent = bestVerdict.target();
+        return best;
+    }
+
+    /**
+     * A Set card of the bot's that the opponent's chain link is about to destroy or take, used while it still can
+     * (YGO-170, {@link CardRules#lastChance}): the one doing the most, or null.
+     */
+    private Integer lastChance(List<Activatable> options, Board board) {
+        Integer best = null;
+        CardRules.Verdict bestVerdict = null;
+        for (int i = 0; i < options.size(); i++) {
+            Activatable a = options.get(i);
+            if (a.card().location() != LOCATION_SZONE) continue;
+            Card self = board.find(a.card());
+            if (self == null || self.faceUp() || !rules.threatened(self, board)) continue;
+            CardRules.Family family = rules.family(a, board);
+            if (family == CardRules.Family.OTHER) continue;   // the generic answer below already uses it
+            CardRules.Verdict v = rules.underCurse(a, family, rules.lastChance(a, family, board), board);
+            if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())) {
                 best = i;
                 bestVerdict = v;
             }
@@ -981,11 +1016,21 @@ public final class GenericBot implements Bot {
         return Answers.counters(take);
     }
 
-    /** Indices of {@code refs}, the most wanted first (stable: ties keep the prompt's order). */
+    /**
+     * Indices of {@code refs}, the most wanted first (stable: ties keep the prompt's order). The bot's own hand cards go
+     * spares first, then dead cards, then by value (YGO-170, {@link CardRules#discardTier}); only the order changes,
+     * so an optional pick takes no more than before.
+     */
     private List<Integer> byPreference(List<CardRef> refs, Board board) {
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < refs.size(); i++) order.add(i);
-        order.sort(Comparator.comparingInt((Integer i) -> preference(refs.get(i), board)).reversed());
+        int[] tier = new int[refs.size()];
+        for (int i = 0; i < refs.size(); i++) {
+            CardRef r = refs.get(i);
+            Card c = r.controller() == board.seat() && r.location() == LOCATION_HAND ? board.find(r) : null;
+            tier[i] = c == null ? 0 : rules.discardTier(c, board);
+        }
+        order.sort(Comparator.comparingInt((Integer i) -> tier[i]).thenComparingInt(i -> preference(refs.get(i), board)).reversed());
         return order;
     }
 
@@ -998,6 +1043,9 @@ public final class GenericBot implements Bot {
         if (ref.controller() != board.seat()) return v;
         if (ref.location() == LOCATION_DECK && ref.code() != 0 && recruiting(board))
             return rules.stats().attack(ref.code(), board.seat(), board) + rules.floaterValue(ref.code()) / 2;
+        // YGO-170: a search takes the card that completes a pair in hand before the most valuable one.
+        if (ref.location() == LOCATION_DECK && ref.code() != 0 && rules.searching(board) && rules.missingPiece(ref.code(), board))
+            return v + MISSING_PIECE;
         if (ref.location() == LOCATION_GRAVE && ref.code() != 0 && (data(ref.code()).type() & TYPE_SPELL) != 0)
             return rules.spellWorth(ref.code(), board);   // rule 18: Magician of Faith takes back the Spell that does most
         return switch (ref.location()) {
