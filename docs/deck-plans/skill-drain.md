@@ -55,6 +55,10 @@ From `backend/`: `./gradlew :duel-service:duelSim --args="src/spike/decks/skill-
 **Main Phase sequencing**
 
 - Heavy Storm and Giant Trunade: never while the bot's Skill Drain is face-up.
+- Skill Drain first, Heavy Storm as the backup (2026-12-12): with none of its Skill Drains on the field, the bot Sets
+  one (after its attacks), though it holds Heavy Storm. The card rules' rule 20 (holding a Spell/Trap wipe, Set only
+  what the opponent's next turn needs) kept two Skill Drains in hand behind Storm for a whole duel. Storm waits until
+  Skill Drain is gone (above).
 - Fusilier Dragon: Normal Summon it without Tributes when Skill Drain is face-up; it's a full 2800.
 - Play aggressively: attack even when the monster will switch to Defense Position afterwards.
 
@@ -131,6 +135,7 @@ How the calls were built:
 | Theo, 2026-12-11 | | No Bottomless Trap Hole on Vanity's Fiend or Mobius (Mobius then destroyed it) | Bottomless them (fixed for every deck, YGO-162) |
 | Theo, 2026-12-11 | | Giant Orc attacked Renge rather than an Attack Position Snipe Hunter | Snipe Hunter (fixed for every deck, YGO-162) |
 | Theo, 2026-12-11 | | No Zero Gravity against three direct attacks for 6100 | Zero Gravity (call 5's check waited for a Battle Phase step the core never announces; fixed, YGO-162) |
+| Theo, 2026-12-12 | | Two Skill Drains and Heavy Storm in hand against no Spells or Traps: never Set anything | Set Skill Drain, keep Storm as the backup (YGO-170) |
 
 ## Open questions
 

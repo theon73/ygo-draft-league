@@ -55,6 +55,20 @@ class SummonRulesEngineTest {
     }
 
     @Test
+    void soulExchangeTributesTheirMonsterThoughTheBotHasItsOwn() {
+        // YGO-170: Mystical Elf could be Summoned Skull's Tribute; their Gemini Elf goes instead and the Elf stays.
+        Player me = player(List.of(new BoardCard(SOUL_EXCHANGE, Zone.HAND, null, null, null),
+                new BoardCard(SUMMONED_SKULL, Zone.HAND, null, null, null), new BoardCard(ELF, Zone.MONSTER, 0, null, null)));
+        Player them = player(List.of(new BoardCard(GEMINI, Zone.MONSTER, 0, null, null)));
+        try (EngineDuel duel = TestEngine.get().start(new DuelSpec(4L, null, List.of(me, them), 0))) {
+            playTurnOne(duel);
+            assertThat(duel.board(duel.seatOf(0)).me().fieldMonsters().map(c -> c.code()).toList())
+                    .containsExactlyInAnyOrder(SUMMONED_SKULL, ELF);
+            assertThat(duel.board(duel.seatOf(1)).me().fieldMonsters().count()).isZero();
+        }
+    }
+
+    @Test
     void aTargetMessageFollowsTheActivationItBelongsTo() {
         Player me = player(List.of(new BoardCard(MST, Zone.HAND, null, null, null)));
         Player them = player(List.of(new BoardCard(MIRROR_FORCE, Zone.SPELL_TRAP, 0, true, null)));

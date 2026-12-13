@@ -184,6 +184,35 @@ class SummonRulesTest {
         assertThat(fresh.answer(tribute, after)).isEqualTo(Answers.cards(List.of(0)));
     }
 
+    @Test
+    void soulExchangeAlsoWithFodderOfTheBotsOwn() {
+        // YGO-170 (from the Monarchs plan): the Level 6 could Tribute the bot's 1000 anyway; Soul Exchange takes their
+        // 1800 instead, and the 1000 (which can't get past the 1800) stays.
+        Card soul = inHand(SOUL_EXCHANGE, 0, TYPE_SPELL);
+        Card big = inHand(L6_2400, 1, TYPE_MONSTER);
+        Card mine = monster(ME, 0, 1000, 1000, POS_FACEUP_ATTACK);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board board = at(MAIN1, List.of(mine), List.of(theirs), List.of(soul, big), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(soul)), board)).isEqualTo(Answers.command(ACTIVATE, 0));
+        // Without a Tribute monster in hand it still does nothing.
+        Board noSummon = at(MAIN1, List.of(mine), List.of(theirs), List.of(soul), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(soul)), noSummon)).isNotEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
+    @Test
+    void soulExchangeOnlyForAMonarchWithSomethingOfTheirsLeftToHit() {
+        // YGO-170 (rule 6): their lone monster is the Tribute, so Zaborg would destroy himself. With a second monster
+        // of theirs, he has a target.
+        Card soul = inHand(SOUL_EXCHANGE, 0, TYPE_SPELL);
+        Card zaborg = inHand(ZABORG, 1, TYPE_MONSTER);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board lone = at(MAIN1, List.of(), List.of(theirs), List.of(soul, zaborg), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(soul)), lone)).isNotEqualTo(Answers.command(ACTIVATE, 0));
+        Card second = monster(THEM, 1, 1500, 1000, POS_FACEUP_ATTACK);
+        Board two = at(MAIN1, List.of(), List.of(theirs, second), List.of(soul, zaborg), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(idle(List.of(soul)), two)).isEqualTo(Answers.command(ACTIVATE, 0));
+    }
+
     // ---- rule 24: floaters
 
     @Test

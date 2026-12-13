@@ -52,6 +52,16 @@ class SkillDrainPlanEngineTest {
     }
 
     @Test
+    void skillDrainIsSetThoughHeavyStormIsInHand() {
+        // Theo, 2026-12-12: two Skill Drains sat in hand behind Heavy Storm against an opponent with no Spells or Traps.
+        Turn t = play(List.of(hand(SKILL_DRAIN), hand(SKILL_DRAIN), hand(HEAVY_STORM), hand(LEI_LEI)), deck(), List.of());
+        assertThat(t.me().fieldSpells().map(Board.Card::code).toList()).containsExactly(SKILL_DRAIN);
+        assertThat(t.hand()).contains(HEAVY_STORM, SKILL_DRAIN);
+        // Rule 20 no longer holds Sets with nothing of theirs for Storm to hit (YGO-170): the second copy still waits.
+        assertThat(t.hand().stream().filter(c -> c == SKILL_DRAIN).count()).isEqualTo(1);
+    }
+
+    @Test
     void goldSarcophagusTakesSkillDrain() {
         Turn t = play(List.of(hand(GOLD)), deck(HEAVY_STORM, DOUBLE_SUMMON, SKILL_DRAIN), List.of());
         assertThat(t.me().banished()).extracting(Board.Card::code).containsExactly(SKILL_DRAIN);

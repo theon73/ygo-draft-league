@@ -11,31 +11,20 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-169
-    title: Chip burn, burn that adds up, and freeing a full Spell/Trap Zone
+  - id: YGO-170
+    title: General card rules from the deck plans (Demise, Monarchs)
     status: doing
     notes: >
-      Theo, 2026-12-12: burn is a thousand cuts. Board-dependent burn played like flat burn (Curse of Darkness's cost
-      keeps Magical Blast in hand under the Curse); burn that together reaches their LP fired in any phase; Magical
-      Blast taken back instead of the draw only for 1000+ or lethal; a dead Set battle trick (Rush Recklessly) used to
-      free a full Spell/Trap Zone.
-    links: [docs/bot-card-rules.md]
+      Theo, 2026-12-12: all six become rules for every deck, all built: 4 chain a Set card about to be destroyed, 3 Set
+      only what you'll use, 1 discard spares first, 5 Soul Exchange with fodder of the bot's own, 6 a summon effect
+      needs a target of theirs, 2 search for the missing piece (pairs the tags can spot only). Also rule 20
+      (Sets held behind Heavy Storm only while they have a Spell/Trap) and the Skill Drain plan Setting Skill Drain first.
+    links: [docs/bot-card-rules.md, docs/deck-plans/demise.md, docs/deck-plans/monarchs.md]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck
     status: idea
     notes: Aggression, LP risk, removal patience, recklessness; stored per bot deck, applied by the existing rules.
-
-  - id: general-rule-candidates
-    title: General card rules suggested by the Demise plan
-    status: idea
-    notes: >
-      Built Demise-only first (Theo, 2026-12-10); decide later which become card rules for every deck: discard priority
-      (spares before key cards), search for the missing piece, Set only what you'll use (Common Charity, Karma Cut),
-      chain a Set card about to be destroyed (Karma Cut vs Harpies' Hunting Ground).
-      From the Monarch plan (YGO-163): Soul Exchange for every deck even with fodder of the bot's own (the card rules
-      play it only when it makes a Tribute Summon possible), and the summon effect checked for a target of theirs.
-    links: [docs/deck-plans/demise.md]
 
   - id: coverage-ranking
     title: Rank fallback cards by how often bot duels use them

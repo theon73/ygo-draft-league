@@ -168,8 +168,8 @@ Garzett: their LP at 10000, Megamorph on Demise.)
 
 ## Could help every deck (general-rule candidates)
 
-Theo, 2026-12-10: build these Demise-only first, and keep them tracked. They're also on the sprint board
-(`general-rule-candidates`).
+Theo, 2026-12-10: build these Demise-only first, and keep them tracked. Theo, 2026-12-12: all four become card rules
+for every deck (YGO-170, docs/bot-card-rules.md "General rules from the deck plans").
 
 1. **Discard priority:** spares and duplicates before key cards (Trade-In's spare Level 8s, Hand Destruction's Normal
    Insects first).

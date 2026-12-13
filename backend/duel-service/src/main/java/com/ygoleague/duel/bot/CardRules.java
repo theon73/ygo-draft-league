@@ -601,11 +601,142 @@ final class CardRules {
      * returns the bot's Set cards to its hand, so they cost nothing.
      */
     boolean holdsSpellTrapWipe(Board board) {
+        // YGO-170 (Theo): only while the opponent has a Spell or Trap for it to hit. Otherwise it can't be played, and a
+        // deck holding it Set nothing all duel (two Skill Drains behind a Heavy Storm).
+        if (board.opponent().fieldSpells().findAny().isEmpty()) return false;
         for (Card c : board.me().hand()) {
             for (CardTags.Effect e : values.tags().effects(c.code())) {
                 if (e.when().startsWith("activate") && e.removes() && !e.does("bounce") && "both".equals(e.side()) && "all".equals(e.scope())
                         && (e.hasFilter("spelltrap") || "spelltrap".equals(e.zone()))) return true;
             }
+        }
+        return false;
+    }
+
+    // ---- discard spares first (YGO-170)
+
+    static final int TYPE_RITUAL = 0x80;
+
+    /**
+     * How readily a card in the bot's hand goes to a cost or a discard (Theo, 2026-12-12, from the Demise plan's
+     * Trade-In and Hand Destruction): 2 a spare, a copy the bot can't use this turn or next; 1 dead on this board; 0
+     * the rest (then by value). Spares: a second copy of a Continuous or Field card that doesn't stack, in hand or
+     * face-up on the field (a second Skill Drain); a Tribute monster the bot's fodder can't cover once the better ones
+     * are (the best one never: it may be the deck's key card). Fodder: the bot's monsters, plus one for a Level 4 or
+     * lower in hand (next turn's summon). Dead: an Equip Spell with no monster of the bot's to equip.
+     */
+    int discardTier(Card c, Board board) {
+        if (c.location() != LOCATION_HAND || c.controller() != board.seat()) return 0;
+        int type = cards.card(c.code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+        List<Card> hand = board.me().hand();
+        if ((type & (TYPE_CONTINUOUS | TYPE_FIELD)) != 0 && (type & (TYPE_SPELL | TYPE_TRAP)) != 0 && !stacks(c.code())) {
+            boolean onField = board.me().fieldSpells().anyMatch(x -> x.faceUp() && x.code() == c.code());
+            boolean earlierInHand = hand.stream().anyMatch(x -> x.code() == c.code() && x.sequence() < c.sequence());
+            if (onField || earlierInHand) return 2;
+        }
+        if ((type & TYPE_MONSTER) != 0 && tributesFor(c.code()) > 0) {
+            List<Card> tributeMonsters = hand.stream().filter(x -> tributesFor(x.code()) > 0)
+                    .sorted(Comparator.comparingInt((Card x) -> printedAttack(x)).reversed().thenComparingInt(Card::sequence)).toList();
+            long fodder = board.me().fieldMonsters().count()
+                    + (hand.stream().anyMatch(x -> isMonsterCard(x.code()) && tributesFor(x.code()) == 0) ? 1 : 0);
+            for (int i = 0; i < tributeMonsters.size(); i++) {
+                Card t = tributeMonsters.get(i);
+                int need = tributesFor(t.code());
+                boolean covered = fodder >= need;
+                if (covered) fodder -= need;
+                if (same(t, c)) return covered || i == 0 ? 0 : 2;
+            }
+        }
+        if ((type & TYPE_EQUIP) != 0 && (type & TYPE_SPELL) != 0) {
+            boolean target = board.me().fieldMonsters().findAny().isPresent()
+                    || hand.stream().anyMatch(x -> isMonsterCard(x.code()));
+            if (!target) return 1;
+        }
+        return 0;
+    }
+
+    /** Tributes a monster needs to be Normal Summoned: 1 at Level 5-6, 2 at 7+; 0 for a Ritual monster or a Level 4. */
+    private int tributesFor(int code) {
+        return cards.card(code).map(d -> (d.type() & TYPE_MONSTER) == 0 || (d.type() & TYPE_RITUAL) != 0 ? 0
+                : d.level() >= 7 ? 2 : d.level() >= 5 ? 1 : 0).orElse(0);
+    }
+
+    private boolean isMonsterCard(int code) {
+        return cards.card(code).map(d -> (d.type() & TYPE_MONSTER) != 0).orElse(false);
+    }
+
+    private int printedAttack(Card c) {
+        return cards.card(c.code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::attack).orElse(c.attack());
+    }
+
+    /** Copies that add up (burn, LP gain, draws, stat changes: Solemn Wishes, The A. Forces): never a spare. */
+    private boolean stacks(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.does("damage") || e.does("recover") || e.does("draw")
+                || e.does("stat") || e.does("search") || e.does("specialsummon"));
+    }
+
+    // ---- search for the missing piece (YGO-170)
+
+    /**
+     * Whether {@code code} completes a pair the bot holds half of (Theo, 2026-12-12: pairs only as the card types and
+     * tags show them, no deck plan declares any): a Ritual Spell for a Ritual monster in hand, or a Ritual monster for a
+     * Ritual Spell in hand (any of each: the tags don't tie a Ritual Spell to its monster); a Level 4 or lower monster
+     * when a Tribute monster in hand has no fodder (no monster of the bot's on the field, none Level 4 or lower in
+     * hand); a monster when an Equip Spell in hand has none of the bot's to go on.
+     */
+    boolean missingPiece(int code, Board board) {
+        Optional<com.ygoleague.duel.engine.DuelEngine.CardData> data = cards.card(code);
+        if (data.isEmpty()) return false;
+        int type = data.get().type();
+        boolean monster = (type & TYPE_MONSTER) != 0, ritual = (type & TYPE_RITUAL) != 0;
+        List<Card> hand = board.me().hand();
+        java.util.function.IntPredicate held = mask -> hand.stream().anyMatch(c -> cards.card(c.code())
+                .map(d -> (d.type() & mask) == mask).orElse(false));
+        if (ritual && !monster && held.test(TYPE_MONSTER | TYPE_RITUAL) && !held.test(TYPE_SPELL | TYPE_RITUAL)) return true;
+        if (ritual && monster && held.test(TYPE_SPELL | TYPE_RITUAL) && !held.test(TYPE_MONSTER | TYPE_RITUAL)) return true;
+        if (!monster || ritual) return false;
+        boolean myMonsters = board.me().fieldMonsters().findAny().isPresent();
+        boolean smallInHand = hand.stream().anyMatch(c -> isMonsterCard(c.code()) && tributesFor(c.code()) == 0
+                && cards.card(c.code()).map(d -> (d.type() & TYPE_RITUAL) == 0).orElse(false));
+        boolean tributeMonsterStuck = hand.stream().anyMatch(c -> tributesFor(c.code()) > 0) && !myMonsters && !smallInHand;
+        if (tributeMonsterStuck && tributesFor(code) == 0) return true;
+        boolean equipStuck = held.test(TYPE_SPELL | TYPE_EQUIP) && !myMonsters && hand.stream().noneMatch(c -> isMonsterCard(c.code()));
+        return equipStuck;
+    }
+
+    /**
+     * Whether the bot's own chain link is picking a card from its Deck for its hand: a search (Sangan, Reinforcement of
+     * the Army, Sonic Bird), or Gold Sarcophagus (banished, then added two turns later).
+     */
+    boolean searching(Board board) {
+        if (board.chain().isEmpty() || board.chain().getLast().player() != board.seat()) return false;
+        List<CardTags.Effect> effects = values.tags().effects(board.chain().getLast().code());
+        boolean later = effects.stream().anyMatch(x -> x.does("tohand"));
+        return effects.stream().anyMatch(x -> "own".equals(x.side()) && "deck".equals(x.zone())
+                && (x.does("search") || x.does("banish") && later));
+    }
+
+    // ---- Set only what you'll use (YGO-170)
+
+    static final int COMMON_CHARITY = 40465719, TYPE_NORMAL = 0x10;
+
+    /**
+     * Whether a Trap or Quick-Play Set now could pay its cost on the opponent's turn (Theo, 2026-12-12, from the Demise
+     * plan): a discard needs that many other cards in hand, an LP cost more LP than it takes, a Tribute that many
+     * monsters on the bot's field. Common Charity needs a Normal monster in hand to banish (its effect, not a tagged
+     * cost: without one the whole hand goes). One of a card's timings being payable is enough. Untagged costs count as
+     * payable.
+     */
+    boolean payableWhenSet(int code, Board board) {
+        int otherCards = board.me().hand().size() - 1;   // the card itself leaves the hand
+        if (code == COMMON_CHARITY) return board.me().hand().stream().anyMatch(c -> c.code() != code
+                && cards.card(c.code()).map(d -> (d.type() & TYPE_MONSTER) != 0 && (d.type() & TYPE_NORMAL) != 0).orElse(false));
+        List<CardTags.Effect> activations = values.tags().effects(code).stream().filter(e -> e.when().startsWith("activate")).toList();
+        if (activations.isEmpty()) return true;
+        long monsters = board.me().fieldMonsters().count();
+        for (CardTags.Effect e : activations) {
+            int lp = e.lpCost();
+            if (e.discards() <= otherCards && (lp <= 0 || board.myLp() > lp) && e.tributes() <= monsters) return true;
         }
         return false;
     }
@@ -877,16 +1008,47 @@ final class CardRules {
      * Phase); aimed at their most valuable monster. Its target is then a Tribute for the summon ({@link #soulTarget}).
      */
     private Verdict soulExchange(CardTags.Effect e, boolean spendsCard, Board board) {
-        if (board.phase() != MAIN1) return Verdict.no("only in Main Phase 1");
+        // Main Phase 2 too (YGO-170, the Monarchs plan's call): the Battle Phase it skips is over.
+        if (board.phase() != MAIN1 && board.phase() != MAIN2) return Verdict.no("only in a Main Phase");
         int summon = tributeLine(board);
-        if (summon <= 0) return Verdict.no("no Tribute Summon it would make possible");
+        int saved = summon > 0 ? 0 : fodderSaved(board);
+        if (summon <= 0 && saved <= 0) return Verdict.no("no Tribute Summon it would make possible or cheaper");
         Card best = null;
         for (Card t : board.opponent().fieldMonsters().toList())
             if (values.passes(e, t) && (best == null || values.worth(t, board) > values.worth(best, board))) best = t;
         if (best == null) return Verdict.no("nothing of theirs to Tribute");
-        int attacks = e.does("no-battle") && board.turn() > 1 ? battleGainWith(List.of(), List.of(), board) : 0;
-        int gain = summon + values.worth(best, board) - cost(e, spendsCard, board) - attacks;
-        return new Verdict(gain, best.ref(), "Tributes their monster for a Tribute Summon (summon " + summon + ", no attacks " + attacks + ")");
+        // YGO-170 (rule 6, the Monarchs plan's call): some Tribute monster's summon effect must not turn on the bot once
+        // their monster is gone (Zaborg or Raiza with nothing else of theirs to hit).
+        Card target = best;
+        List<Card> own = board.me().fieldMonsters().toList();
+        boolean summonable = tributeMonstersInHand(board).stream().anyMatch(d ->
+                summonEffect(d.code(), stats.attack(d.code(), board.seat(), board), own, List.of(target), board).value() >= 0);
+        if (!summonable) return Verdict.no("every Tribute monster's summon effect would hit the bot's own");
+        int attacks = e.does("no-battle") && board.turn() > 1 && board.phase() == MAIN1 ? battleGainWith(List.of(), List.of(), board) : 0;
+        if (summon > 0) {
+            int gain = summon + values.worth(best, board) - cost(e, spendsCard, board) - attacks;
+            return new Verdict(gain, best.ref(), "Tributes their monster for a Tribute Summon (summon " + summon + ", no attacks " + attacks + ")");
+        }
+        // YGO-170 (Theo, from the Monarchs plan): the summon was possible anyway, so their monster goes in place of the
+        // bot's own: they lose it and the bot keeps its fodder, for the card and the attacks skipped.
+        int gain = values.worth(best, board) + saved - cost(e, spendsCard, board) - attacks;
+        return new Verdict(gain, best.ref(), "Tributes their monster instead of the bot's (keeps " + saved + ", no attacks " + attacks + ")");
+    }
+
+    /**
+     * The bot's own Tribute that Soul Exchange would spare (YGO-170): for a Tribute monster in hand the bot can already
+     * summon, the most valuable of the monsters it would Tribute (their monster takes one place; the cheapest go
+     * first). 0 when the Normal Summon is used or no such summon exists.
+     */
+    int fodderSaved(Board board) {
+        if (normalSummonUsed || !board.myTurn()) return 0;
+        List<Integer> mine = board.me().fieldMonsters().map(this::tributeValue).sorted().toList();
+        int saved = 0;
+        for (var d : tributeMonstersInHand(board)) {
+            int n = d.level() >= 7 ? 2 : 1;
+            if (mine.size() >= n) saved = Math.max(saved, Math.max(1, mine.get(n - 1)));
+        }
+        return saved;
     }
 
     /** The opponent's monster the bot may Tribute this turn (Soul Exchange's target), and on which turn. */
@@ -1288,7 +1450,7 @@ final class CardRules {
     private int summonLine(int code, int attack, List<Card> mine, List<Card> tributed, boolean effect, Board board) {
         int tributes = tributed.size();
         List<Card> left = mine.stream().filter(c -> c.controller() == board.seat() && tributed.stream().noneMatch(t -> same(t, c))).toList();
-        SummonEffect fx = effect ? summonEffect(code, attack, left, board) : SummonEffect.NONE;
+        SummonEffect fx = effect ? summonEffect(code, attack, left, tributed, board) : SummonEffect.NONE;
         List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))
                 && tributed.stream().noneMatch(r -> same(r, c))).toList();
         if (tributes > 0) {
@@ -1393,6 +1555,15 @@ final class CardRules {
      * Tributes, or itself at {@code attack}).
      */
     SummonEffect summonEffect(int code, int attack, List<Card> left, Board board) {
+        return summonEffect(code, attack, left, List.of(), board);
+    }
+
+    /**
+     * {@link #summonEffect(int, int, List, Board)} with the summon's Tributes left out of its targets (YGO-170, from the
+     * Monarchs plan): after Soul Exchange their monster is a Tribute, so Zaborg can't count it, and with nothing else of
+     * theirs he destroys one of the bot's.
+     */
+    SummonEffect summonEffect(int code, int attack, List<Card> left, List<Card> tributed, Board board) {
         for (CardTags.Effect e : values.tags().effects(code)) {
             if (!e.when().equals("trigger:summon")) continue;
             Family f = family(e, "effect");
@@ -1400,6 +1571,7 @@ final class CardRules {
                 if ("hand".equals(e.zone()))
                     return new SummonEffect(List.of(), board.opponent().handCount() > 0 ? Values.CARD : 0);
                 List<Card> options = new ArrayList<>(values.affected(e, board.opponent(), null));
+                options.removeIf(c -> tributed.stream().anyMatch(t -> same(t, c)));
                 if (!"all".equals(e.scope())) {
                     options.sort(Comparator.comparingInt((Card c) -> worthToRemove(e, c, board)).reversed());
                     int n = e.count() == null ? 1 : Math.max(1, e.count());
@@ -1618,8 +1790,7 @@ final class CardRules {
         if (!continuous) return false;
         Card self = board.find(a.card());
         if (self != null && self.faceUp()) return false;   // a face-up card's own effect, not a second activation
-        if (values.tags().effects(code).stream().anyMatch(e -> e.does("damage") || e.does("recover") || e.does("draw")
-                || e.does("stat") || e.does("search") || e.does("specialsummon"))) return false;
+        if (stacks(code)) return false;
         boolean onField = board.me().fieldSpells().anyMatch(c -> c.faceUp() && c.code() == code && c.targets().isEmpty()
                 && (self == null || !same(c, self)));
         boolean onChain = board.chain().stream().anyMatch(l -> l.player() == board.seat() && l.code() == code
@@ -1836,6 +2007,73 @@ final class CardRules {
             if (values.affected(e, board.me(), null).stream().anyMatch(c -> same(c, mine))) return true;
         }
         return false;
+    }
+
+    // ---- last chance (YGO-170)
+
+    static final int TYPE_EQUIP = 0x40000, TYPE_FIELD = 0x80000;
+
+    /**
+     * A Set Spell or Trap the opponent's chain link is about to destroy or take ({@link #threatened}: Mystical Space
+     * Typhoon, Dust Tornado, Harpies' Hunting Ground, Heavy Storm): used now if it does anything at all, since the card
+     * is lost anyway (Theo, 2026-12-12). Its own card no longer counts as a cost, and the timing rules (burn after the
+     * attacks, LP gain when idle, a battle trick only mid-battle) are waived. Not a card that stays on the field
+     * (Continuous, Equip, Field: Call of the Haunted's monster would go with it). Cards outside the rules' families are
+     * the generic bot's, which already uses them in answer to the opponent.
+     */
+    Verdict lastChance(Activatable a, Family family, Board board) {
+        int type = cards.card(a.card().code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+        if ((type & (TYPE_CONTINUOUS | TYPE_EQUIP | TYPE_FIELD)) != 0) return Verdict.no("stays on the field: it goes too");
+        Optional<CardTags.Effect> effect = effectNow(a, board);
+        if (effect.isEmpty()) return Verdict.no("untagged");
+        CardTags.Effect e = effect.get();
+        Card[] battle = lastAttack(board);
+        Card attacker = battle == null ? null : battle[0], target = battle == null ? null : battle[1];
+        Card summoned = lastSummon(board);
+        Card event = attacker != null && attacker.controller() != board.seat() ? attacker
+                : summoned != null && summoned.controller() != board.seat() ? summoned : null;
+        boolean beforeTheirAttacks = !board.myTurn() && (board.phase() == DRAW || board.phase() == STANDBY || board.phase() == MAIN1);
+        return switch (family) {
+            case REMOVAL -> removal(e, null, false, event, board);
+            case DRAW_SEARCH -> drawSearch(e, board);
+            case BURN -> {
+                Card source = board.find(a.card());   // board-dependent burn (Solar Ray) counts from its own card
+                int dmg = damage(e, "opp", source, null, null, board);
+                Card counted = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
+                yield dmg > 0 ? new Verdict(dmg, counted == null ? null : counted.ref(), "burns before it's destroyed")
+                        : Verdict.no("no damage to deal");
+            }
+            case RECOVER -> e.amount("recover", "own") != null ? new Verdict(1, null, "LP gain before it's destroyed")
+                    : Verdict.no("no gain");
+            case REVIVAL -> revival(e, false, attacker, board);
+            case STEAL -> steal(e, false, false, board);
+            case POSITION -> position(e, a.card().code(), false, attacker, target, board);
+            case NEGATE -> refund(negate(e, board));
+            case TRICK -> {
+                Verdict v = trick(e, attacker, target, board);
+                if (v.use() || v.gain() + Values.CARD > 0 && v.gain() > Integer.MIN_VALUE / 2) yield refund(v);
+                // Rush Recklessly before their attacks: the boost lasts the turn, on the bot's biggest face-up monster.
+                Card mine = board.me().fieldMonsters().filter(Card::faceUp).max(Comparator.comparingInt(Card::attack)).orElse(null);
+                boolean theyCanAttack = board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack());
+                yield beforeTheirAttacks && mine != null && theyCanAttack && e.atk() != null && e.atk() > 0
+                        ? new Verdict(1, mine.ref(), "boost for their attacks") : Verdict.no("nothing to boost");
+            }
+            case ATTACK_TRAP -> {
+                Verdict v = attackTrap(e, attacker, target, board);
+                if (v.gain() > Integer.MIN_VALUE / 2) yield refund(v);
+                // Waboku, Threatening Roar before their Battle Phase: it covers the turn.
+                boolean theyCanAttack = board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack());
+                yield beforeTheirAttacks && theyCanAttack && (e.does("battle-protect") || e.does("cannot-attack"))
+                        ? new Verdict(1, null, "covers their attacks") : Verdict.no("no attacks to cover");
+            }
+            default -> Verdict.no("not a rule's family");
+        };
+    }
+
+    /** A verdict with the card's own cost given back (it's lost anyway). */
+    private static Verdict refund(Verdict v) {
+        if (v.gain() <= Integer.MIN_VALUE / 2) return v;
+        return new Verdict(v.gain() + Values.CARD, v.target(), v.why() + ", the card lost anyway");
     }
 
     /**
