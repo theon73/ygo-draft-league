@@ -83,11 +83,13 @@ public class SeasonService {
      * @param playoffsStarted a commissioner has started the playoffs
      * @param setupStep   the setup wizard's step to resume at (YGO-32), or null when it isn't in use
      * @param unreadMessages the caller's unread trade messages and offers in this season (YGO-34)
+     * @param offWeek     once active: it's an off week now (YGO-180); {@code currentWeek} is then the week after it
      */
     public record SeasonDetail(String id, String name, SeasonStatus status, Instant createdAt, boolean canManage,
                                boolean youPlay, boolean editable, List<Commissioner> commissioners,
                                List<Participant> participants, List<Candidate> candidates, SeatDraw lastDraw,
-                               Integer currentWeek, Integer weekCount, boolean playoffsStarted, Integer setupStep, int unreadMessages) {}
+                               Integer currentWeek, Integer weekCount, boolean playoffsStarted, Integer setupStep, int unreadMessages,
+                               boolean offWeek) {}
 
     private final LeagueAccess access;
     private final LeagueRepository leagues;
@@ -346,7 +348,8 @@ public class SeasonService {
                 jdbc.sql("select exists (select 1 from stage where season_id = :s and kind = 'PLAYOFFS' and started_at is not null)")
                         .param("s", season.getId()).query(Boolean.class).single(),
                 season.getStatus() == SeasonStatus.SETUP ? season.getSetupStep() : null,
-                me.getUser() == null ? 0 : inbox.inSeason(me.getUser().getId(), season.getId()));
+                me.getUser() == null ? 0 : inbox.inSeason(me.getUser().getId(), season.getId()),
+                active && rules.offWeekNow(season));
     }
 
     private boolean commissions(Season season, LeagueMember member) {

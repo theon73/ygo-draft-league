@@ -36,6 +36,8 @@ public record SeasonRulesDocument(CalendarRules calendar, FormatRules format, Co
 
     public SeasonRulesDocument withDraft(DraftRules d) { return new SeasonRulesDocument(calendar, format, competition, d, transactions, results, playoffs); }
 
+    public SeasonRulesDocument withCompetition(CompetitionRules c) { return new SeasonRulesDocument(calendar, format, c, draft, transactions, results, playoffs); }
+
     /**
      * When the season's weeks fall.
      *
@@ -47,16 +49,26 @@ public record SeasonRulesDocument(CalendarRules calendar, FormatRules format, Co
      * @param weekStart the league's week start, copied in when the season begins so later league
      *                  changes don't move a running season's weeks; null until then (the league's
      *                  current setting applies)
+     * @param offWeeks  YGO-180: off weeks (no matches, e.g. holidays), each given as the week it comes just
+     *                  before (2 to the last week; listed twice for two off weeks in a row), in order. Kept
+     *                  apart from {@code weeks} so week numbers keep counting rounds of matches, and so they
+     *                  can be planned while a round-robin's weeks are still derived. Missing (rules from
+     *                  before) reads as none.
      */
-    public record CalendarRules(LocalDate startDate, List<WeekPlan> weeks, WeekStartSnapshot weekStart) {
-        public static final CalendarRules EMPTY = new CalendarRules(null, List.of(), null);
+    public record CalendarRules(LocalDate startDate, List<WeekPlan> weeks, WeekStartSnapshot weekStart, List<Integer> offWeeks) {
+        public static final CalendarRules EMPTY = new CalendarRules(null, List.of(), null, List.of());
 
         public CalendarRules {
             weeks = weeks == null ? List.of() : List.copyOf(weeks);
+            offWeeks = offWeeks == null ? List.of() : offWeeks.stream().filter(java.util.Objects::nonNull).sorted().toList();
         }
 
-        public static CalendarRules of(LocalDate startDate, int regularWeeks, WeekStartSnapshot weekStart) {
-            return new CalendarRules(startDate, Collections.nCopies(regularWeeks, new WeekPlan(WeekKind.REGULAR)), weekStart);
+        public static CalendarRules of(LocalDate startDate, int regularWeeks, WeekStartSnapshot weekStart, List<Integer> offWeeks) {
+            return new CalendarRules(startDate, Collections.nCopies(regularWeeks, new WeekPlan(WeekKind.REGULAR)), weekStart, offWeeks);
+        }
+
+        public CalendarRules withOffWeeks(List<Integer> off) {
+            return new CalendarRules(startDate, weeks, weekStart, off);
         }
 
         public int regularWeeks() {
@@ -71,7 +83,7 @@ public record SeasonRulesDocument(CalendarRules calendar, FormatRules format, Co
 
     public record WeekPlan(WeekKind kind) {}
 
-    /** Only regular weeks so far; {@code OFF} (no matches, e.g. holidays) comes in Phase 4. */
+    /** Every entry of {@code weeks} is a week of matches; off weeks are listed apart ({@code offWeeks}, YGO-180). */
     public enum WeekKind { REGULAR }
 
     public record WeekStartSnapshot(String timeZone, DayOfWeek day, LocalTime time) {}

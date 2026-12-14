@@ -56,6 +56,42 @@ class SeasonCalendarTest {
         assertEquals("2027-03-15T00:00-05:00[America/Chicago]", weeks.get(1).start().toString());
     }
 
+    @Test
+    void offWeeksTakeAWeekWithoutANumber() {
+        // YGO-180: 3 weeks starting Monday 2027-01-04, with an off week before week 2 and two before week 3.
+        SeasonCalendar calendar = SeasonCalendar.of(MONDAY, LocalDate.parse("2027-01-04"), 3, List.of(3, 2, 3));
+        assertEquals(List.of(false, true, false, true, true, false), calendar.slots());
+        assertEquals(3, calendar.weekCount());
+        List<SeasonCalendar.SeasonWeek> weeks = calendar.weeks();
+        assertEquals(List.of(1, 2, 3), weeks.stream().map(SeasonCalendar.SeasonWeek::number).toList());
+        assertEquals("2027-01-18T00:00-06:00[America/Chicago]", weeks.get(1).start().toString());   // a week later than without the off week
+        assertEquals("2027-02-08T00:00-06:00[America/Chicago]", weeks.get(2).start().toString());
+        List<SeasonCalendar.OffWeek> off = calendar.offWeeks();
+        assertEquals(List.of(2, 3, 3), off.stream().map(SeasonCalendar.OffWeek::beforeWeek).toList());
+        assertEquals("2027-01-11T00:00-06:00[America/Chicago]", off.get(0).start().toString());
+        assertEquals(off.get(0).end(), weeks.get(1).start());
+    }
+
+    @Test
+    void inAnOffWeekTheWeekNumberIsTheNextWeeks() {
+        SeasonCalendar calendar = SeasonCalendar.of(MONDAY, LocalDate.parse("2027-01-04"), 2, List.of(2));
+        assertEquals(1, calendar.weekNumberAt(at("2027-01-10T23:59")));
+        assertEquals(2, calendar.weekNumberAt(at("2027-01-11T00:00")));   // the off week counts towards week 2
+        assertEquals(true, calendar.offAt(at("2027-01-11T00:00")));
+        assertEquals(2, calendar.weekNumberAt(at("2027-01-18T00:00")));   // week 2 itself
+        assertEquals(false, calendar.offAt(at("2027-01-18T00:00")));
+        assertEquals(3, calendar.weekNumberAt(at("2027-01-25T00:00")));   // over
+        assertEquals(4, calendar.slotAt(at("2027-01-25T00:00")));
+        assertEquals(10, calendar.slotAt(at("2027-03-08T12:00")));        // slots keep counting past the end
+        assertEquals(0, calendar.slotAt(at("2027-01-03T12:00")));
+    }
+
+    @Test
+    void offWeeksOutsideTheSeasonAreIgnored() {
+        // Before week 1 (move the start date instead) or after the last week: nothing to sit between.
+        assertEquals(List.of(false, false), SeasonCalendar.of(MONDAY, LocalDate.parse("2027-01-04"), 2, List.of(1, 3)).slots());
+    }
+
     private static java.time.Instant at(String local) {
         return ZonedDateTime.of(LocalDateTime.parse(local), CHICAGO).toInstant();
     }

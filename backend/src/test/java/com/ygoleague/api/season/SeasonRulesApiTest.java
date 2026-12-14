@@ -44,6 +44,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 class SeasonRulesApiTest {
 
     static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
+    static final WeekBoundary MONDAY = new WeekBoundary(CHICAGO, DayOfWeek.MONDAY, LocalTime.MIDNIGHT);
 
     @Autowired MockMvc mvc;
     @Autowired AppUserRepository users;
@@ -198,14 +199,109 @@ class SeasonRulesApiTest {
     }
 
     @Test
-    void onceStartedTheCompetitionFormatIsFixed() throws Exception {
+    void onceStartedTheCompetitionFormatIsFixedButItsLengthCanChange() throws Exception {
         players(4);
         save(yugi, "{\"startDate\":\"2030-01-07\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":1}").andExpect(status().isOk());
         jdbc.update("update season set status = 'DRAFTING'");
-        save(yugi, "{\"startDate\":\"2030-01-07\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":2,\"effectiveFromWeek\":0}")
-                .andExpect(status().isConflict());
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":3,\"effectiveFromWeek\":0}").andExpect(status().isConflict());   // no format
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"competitionFormat\":\"ROUND_ROBIN\",\"effectiveFromWeek\":0}").andExpect(status().isBadRequest());
         save(yugi, "{\"startDate\":\"2030-01-07\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":1,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":0}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
+        // YGO-180: each pair meeting twice makes it 6 weeks.
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":2,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":0}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.weeks.length()").value(6)).andExpect(jsonPath("$.calendar.regularWeeks").value(6));
+    }
+
+    @Test
+    void offWeeksArePlannedInSetupAndSitBetweenWeeksOfMatches() throws Exception {
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":4,\"offWeeks\":[3]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.calendar.offWeeks[0]").value(3))
+                .andExpect(listAt("$.weeks[*].start", List.of("2030-01-07T00:00:00-06:00", "2030-01-14T00:00:00-06:00",
+                        "2030-01-28T00:00:00-06:00", "2030-02-04T00:00:00-06:00")))
+                .andExpect(jsonPath("$.offWeeks[0].beforeWeek").value(3))
+                .andExpect(jsonPath("$.offWeeks[0].start").value("2030-01-21T00:00:00-06:00"))
+                .andExpect(jsonPath("$.offWeekNow").value(false));
+        // Leaving the field out keeps them; an empty list removes them.
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":4,\"tcgCutoff\":\"2008-03-01\"}").andExpect(jsonPath("$.offWeeks.length()").value(1));
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":4,\"offWeeks\":[]}").andExpect(jsonPath("$.offWeeks.length()").value(0));
+        // Between two weeks of matches only.
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":4,\"offWeeks\":[1]}").andExpect(status().isBadRequest());
+        save(yugi, "{\"startDate\":\"2030-01-07\",\"regularWeeks\":4,\"offWeeks\":[5]}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void midLeagueOffWeeksCanBeAddedFromThisWeekOnButNotInThePast() throws Exception {
+        // A 10-week league that began about four weeks ago, with an off week before week 2 (so week 2 is already past).
+        LocalDate start = LocalDate.now(CHICAGO).minusWeeks(5);
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":10,\"offWeeks\":[2]}").andExpect(status().isOk());
+        jdbc.update("update season set status = 'ACTIVE'");
+        int now = SeasonCalendar.of(MONDAY, start, 10, List.of(2)).weekNumberAt(Instant.now());
+        Assertions.assertTrue(now >= 3, "week " + now);
+        String base = "\"startDate\":\"" + start + "\",\"regularWeeks\":10,\"effectiveFromWeek\":" + now + ",\"offWeeks\":";
+
+        // An off week before next week: later weeks move back a week; nothing else does.
+        String before = mvc.perform(get(rules()).with(as(yugi))).andReturn().getResponse().getContentAsString();
+        save(yugi, "{" + base + "[2," + (now + 1) + "]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentWeek").value(now))
+                .andExpect(jsonPath("$.offWeeks[1].beforeWeek").value(now + 1))
+                .andExpect(jsonPath("$.weeks[" + (now - 1) + "].start").value(JsonPath.<String>read(before, "$.weeks[" + (now - 1) + "].start")))
+                .andExpect(jsonPath("$.weeks[" + now + "].start").value(JsonPath.<String>read(before, "$.weeks[" + (now + 1) + "].start")));
+        // This week can become an off week too: its matches move to next week, and it's an off week now.
+        save(yugi, "{" + base + "[2," + now + "]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.offWeekNow").value(true))
+                .andExpect(jsonPath("$.currentWeek").value(now));
+        // ...and back.
+        save(yugi, "{" + base + "[2]}").andExpect(status().isOk()).andExpect(jsonPath("$.offWeekNow").value(false));
+        // The past is fixed: neither a new off week back there nor removing the one before week 2.
+        save(yugi, "{" + base + "[2," + (now - 1) + "]}").andExpect(status().isConflict());
+        save(yugi, "{" + base + "[]}").andExpect(status().isConflict());
+        // Nor the start date, now that week 1 has begun.
+        save(yugi, "{\"startDate\":\"" + start.plusWeeks(1) + "\",\"regularWeeks\":10,\"effectiveFromWeek\":" + now + "}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void theStartDateMovesUntilWeek1Begins() throws Exception {
+        LocalDate start = LocalDate.now(CHICAGO).plusWeeks(2);
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":4}").andExpect(status().isOk());
+        jdbc.update("update season set status = 'ACTIVE'");
+        mvc.perform(get(rules()).with(as(yugi))).andExpect(jsonPath("$.calendar.startDateFixed").value(false));
+        save(yugi, "{\"startDate\":\"" + start.plusWeeks(1) + "\",\"regularWeeks\":4,\"effectiveFromWeek\":0}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.calendar.startDate").value(start.plusWeeks(1).toString()));
+        // Not to a date that would have begun week 1 already.
+        save(yugi, "{\"startDate\":\"" + LocalDate.now(CHICAGO).minusWeeks(1) + "\",\"regularWeeks\":4,\"effectiveFromWeek\":0}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void theLeagueGetsLongerOrShorterButNotShorterThanWhatsBegunOrPlanned() throws Exception {
+        LocalDate start = LocalDate.now(CHICAGO).minusWeeks(3);
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":10}").andExpect(status().isOk());
+        jdbc.update("update season set status = 'ACTIVE'");
+        int now = new SeasonCalendar(MONDAY, start, 10).weekNumberAt(Instant.now());
+        String from = ",\"effectiveFromWeek\":" + now;
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":12" + from + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.weeks.length()").value(12));
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":" + (now - 1) + from + "}").andExpect(status().isConflict());   // week now has begun
+        // A trade deadline or a rule change after the new end stops it.
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":9,\"tradeDeadlineWeek\":11" + from + "}").andExpect(status().isBadRequest());
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":12,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":11}").andExpect(status().isOk());
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":10,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":11}").andExpect(status().isConflict());
+        // Off weeks have to fit too.
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":12,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":11,\"offWeeks\":[12]}")
+                .andExpect(status().isOk());
+        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":11,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":11}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rulesFromBeforeOffWeeksReadWithNone() throws Exception {
+        long seasonId = jdbc.queryForObject("select id from season", Long.class);
+        jdbc.update("insert into season_rules (season_id, version, effective_from_week, schema_version, rules) values (?, 1, 0, 1, ?::jsonb)",
+                seasonId, "{\"calendar\":{\"startDate\":\"2030-01-07\",\"weeks\":[{\"kind\":\"REGULAR\"},{\"kind\":\"REGULAR\"}],\"weekStart\":null}}");
+        mvc.perform(get(rules()).with(as(kaiba))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.calendar.offWeeks.length()").value(0))
+                .andExpect(jsonPath("$.offWeeks.length()").value(0))
+                .andExpect(jsonPath("$.weeks.length()").value(2));
     }
 
     @Test
@@ -224,8 +320,8 @@ class SeasonRulesApiTest {
         String banListChange = "\"startDate\":\"" + start + "\",\"regularWeeks\":10,\"tcgCutoff\":\"2008-03-01\",\"banListRevisionId\":" + officialRevision;
         save(yugi, "{" + banListChange + "}").andExpect(status().isBadRequest());                                  // must say from when
         save(yugi, "{" + banListChange + ",\"effectiveFromWeek\":" + (now - 1) + "}").andExpect(status().isBadRequest());   // no retroactive changes
-        save(yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":12,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":" + now + "}")
-                .andExpect(status().isConflict());                                                                  // calendar is fixed
+        save(yugi, "{\"startDate\":\"" + start.plusWeeks(1) + "\",\"regularWeeks\":10,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":" + now + "}")
+                .andExpect(status().isConflict());                                                                  // week 1 has begun
         save(yugi, "{" + banListChange + ",\"effectiveFromWeek\":" + (now + 1) + "}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(2))

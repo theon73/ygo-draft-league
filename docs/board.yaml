@@ -19,14 +19,12 @@ items:
       4-6 review. Proposal in docs/bot-card-rules.md ("Coverage review: tier 3"), decided by Theo as recommended (2026-12-14).
     links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
 
-  - id: YGO-179
-    title: Exports after shared cards
-    status: doing
+  - id: seat-handoff
+    title: Hand a seat to another member
+    status: idea
     notes: >
-      Theo, 2026-12-14: the roster .ydk becomes every card the player may play, at its copy limit (0-copy cards left
-      out), plus the shared cards under a #shared cards comment. Brief lists the shared count and that week 0 shares
-      week 1's allowance; brief format 2.
-    links: [docs/ai-tools.md]
+      A player who quits mid-league: the commissioner gives their seat (roster, remaining matches, history) to another
+      member. Theo, 2026-12-14: not important for a while.
 
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
