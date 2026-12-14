@@ -1,5 +1,5 @@
 import InfoTip from "../../components/InfoTip";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { apiPost, type Playoffs, type Schedule, type ScheduleMatch, type ScheduleWeek, type SchedulePlayer } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
@@ -126,7 +126,7 @@ export default function SchedulePage() {
       {current && !over && !playoffsFirst && (
         <section className="panel this-week">
           <h5>
-            {s.currentWeek === 0 ? "First up: week 1" : `This week: week ${current.week}`}
+            {s.currentWeek === 0 ? "First up: week 1" : s.offWeekNow ? `Off week · week ${current.week} next` : `This week: week ${current.week}`}
             <span className="muted"> · {dates(current, zone)} · {matchLength(current.bestOf, current.playAllGames)}<Byes week={current} /></span>
           </h5>
           <Matchups week={current} where="current" selected={selected} onSelect={setSelected} />
@@ -148,18 +148,34 @@ export default function SchedulePage() {
           </div>
           <ol className="schedule-weeks">
             {shown.map((w) => {
+              // YGO-180: off weeks sit between weeks, without a number; the one under way is marked.
+              const offBefore = s.offWeeks.filter((o) => o.beforeWeek === w.week).map((o) => {
+                const now = Date.now();
+                const here = new Date(o.start).getTime() <= now && now < new Date(o.end).getTime();
+                return (
+                  <li key={`off-${o.start}`} className={`off-week${here ? " current" : now >= new Date(o.end).getTime() ? " past" : ""}`}>
+                    <div className="week-band"><div className="week-head">
+                      <strong>Off week</strong>
+                      {here && <span className="pill accent">This week</span>}
+                      <span className="muted small">no matches</span>
+                    </div>
+                    <div className="week-sub muted">{dates(o, zone)}</div></div>
+                  </li>
+                );
+              });
               const done = w.week < s.currentWeek && w.matches.every((m) => !m.b || m.result?.status === "CONFIRMED");
               const collapsed = done && narrow !== toggled.has(w.week) && w.week !== openWeek;
               const toggle = () => setToggled((t) => { const n = new Set(t); if (n.has(w.week)) n.delete(w.week); else n.add(w.week); return n; });
-              return (
-              <li key={w.week} className={[w.current ? "current" : "", w.week < s.currentWeek ? "past" : "", w.week === openWeek ? "open" : ""]
+              return (<Fragment key={w.week}>
+              {offBefore}
+              <li className={[w.current ? "current" : "", w.week < s.currentWeek ? "past" : "", w.week === openWeek ? "open" : ""]
                 .filter(Boolean).join(" ") || undefined}>
                 <div className={`week-band${done ? " toggles" : ""}`} onClick={done ? toggle : undefined}
                      role={done ? "button" : undefined} tabIndex={done ? 0 : undefined} aria-expanded={done ? !collapsed : undefined}
                      onKeyDown={done ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } : undefined}>
                 <div className="week-head">
                   <strong>Week {w.week}</strong>
-                  {w.current && <span className="pill accent">{s.currentWeek === 0 ? "First up" : "This week"}</span>}
+                  {w.current && <span className="pill accent">{s.currentWeek === 0 || s.offWeekNow ? "Next up" : "This week"}</span>}
                   {done && <span className="muted small">✓ done</span>}
                   {done && <span className="week-toggle muted small">{collapsed ? "Show ▾" : "Hide ▴"}</span>}
                 </div>
@@ -173,7 +189,7 @@ export default function SchedulePage() {
                        onDone={() => { setSelected(null); schedule.reload(); playoffs.reload(); }} />
                 </div>}
               </li>
-              );
+              </Fragment>);
             })}
           </ol>
         </>
@@ -432,7 +448,7 @@ export function Player({ p }: { p: SchedulePlayer }) {
 }
 
 /** "Mon Jan 7 – Sun Jan 13", in the league's time zone (a week ends where the next begins). */
-function dates(w: ScheduleWeek, zone: string): string {
+function dates(w: { start: string | null; end: string | null }, zone: string): string {
   if (!w.start || !w.end) return "";
   const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { timeZone: zone, weekday: "short", month: "short", day: "numeric" });
   const lastDay = new Date(new Date(w.end).getTime() - 1).toISOString();

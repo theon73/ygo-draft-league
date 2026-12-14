@@ -16,6 +16,7 @@ import com.ygoleague.season.SeasonStatus;
 import com.ygoleague.competition.RoundRobin;
 import com.ygoleague.season.rules.SeasonRulesDocument.CompetitionFormat;
 import com.ygoleague.season.rules.SeasonRulesDocument.CompetitionRules;
+import com.ygoleague.season.schedule.ScheduleLength;
 import com.ygoleague.user.AppUser;
 import com.ygoleague.user.AppUserRepository;
 import java.time.DayOfWeek;
@@ -40,7 +41,10 @@ import tools.jackson.databind.ObjectMapper;
  *   <li>During setup, versions take effect from week 0, so the latest one is what applies.
  *   <li>Once the season has started, a change takes effect from a given week, no earlier than the
  *       current week or the latest change, so the past is always judged by the rules of the time.
- *       The calendar can't change then (off weeks will be the exception, in Phase 4).
+ *   <li>The calendar (YGO-180) can change after the start too, but never in the past: off weeks can be
+ *       added or removed from the current week on, the start date can move until week 1 begins, and the
+ *       league can get longer or shorter (a round-robin's cycles) as long as the weeks it loses are
+ *       untouched. The calendar always applies as last saved: it has no "from week".
  *   <li>Saving rules identical to the latest version does nothing.
  *   <li>Any member can read the rules; a season's commissioners change them.
  * </ul>
@@ -59,6 +63,7 @@ public class SeasonRulesService {
      * @param regularWeeks     only for formats with an explicit week count (none yet); a round-robin's
      *                         weeks come from its cycles and the player count
      * @param roundRobinCycles how many times each pair of players meets
+     * @param offWeeks         YGO-180: the off weeks, each as the week it comes just before; null keeps them as they are
      */
     public record RulesUpdate(LocalDate startDate, Integer regularWeeks, LocalDate tcgCutoff, Long banListRevisionId,
                               CompetitionFormat competitionFormat, Integer roundRobinCycles, Integer matchBestOf, Integer effectiveFromWeek,
@@ -66,21 +71,25 @@ public class SeasonRulesService {
                               Boolean commissionerApproval, Integer autoConfirmHours,
                               List<com.ygoleague.competition.Standings.Tiebreaker> tiebreakers,
                               Boolean playoffsEnabled, Integer playoffDirectQualifiers, Integer playInTeams, Integer playoffBestOf,
-                              Integer playInBestOf, Boolean playAllGames) {}
+                              Integer playInBestOf, Boolean playAllGames, List<Integer> offWeeks) {}
 
     public static final int MAX_PER_WEEK = 50;
+    public static final int MAX_OFF_WEEKS = 26;
 
     /**
      * @param version           the rules version shown (null if none has been saved yet)
      * @param started           the season has left setup: changes need {@code effectiveFromWeek}
      * @param currentWeek       0 = pre-season; null until the calendar is set
      * @param minEffectiveWeek  the earliest week a change can take effect from now
+     * @param offWeeks          YGO-180: the off weeks with their dates (once the calendar is complete)
+     * @param offWeekNow        it's an off week now ({@code currentWeek} is then the week after it)
      */
     public record RulesView(Integer version, int effectiveFromWeek, boolean canManage, boolean started,
                             CalendarView calendar, FormatView format, CompetitionView competition,
                             SeasonRulesDocument.TransactionRules transactions, ResultsView results,
                             SeasonRulesDocument.PlayoffRules playoffs, boolean playoffsStarted, List<WeekView> weeks,
-                            Integer currentWeek, int minEffectiveWeek, List<VersionView> history) {}
+                            Integer currentWeek, int minEffectiveWeek, List<VersionView> history, List<OffWeekView> offWeeks,
+                            boolean offWeekNow) {}
 
     /**
      * @param players          the season's current player count (what a round-robin's weeks follow)
@@ -97,9 +106,13 @@ public class SeasonRulesService {
      * @param regularWeeks    the season's week count, whether set explicitly or derived from the format
      * @param weeksDerived    the count comes from the competition format (a round-robin), not a setting
      * @param weekStartLocked the week start was copied in when the season began (else it follows the league)
+     * @param offWeeks        YGO-180: the off weeks as saved, each the week it comes before
+     * @param startDateFixed  week 1 has begun (or the playoffs), so the start date can't change any more
+     * @param lengthFixed     the playoffs have started (or the league is over), so the weeks can't change
      */
     public record CalendarView(LocalDate startDate, Integer regularWeeks, boolean weeksDerived, String timeZone,
-                               DayOfWeek weekStartsOn, String weekStartsAt, boolean weekStartLocked) {}
+                               DayOfWeek weekStartsOn, String weekStartsAt, boolean weekStartLocked, List<Integer> offWeeks,
+                               boolean startDateFixed, boolean lengthFixed) {}
 
     public record FormatView(LocalDate tcgCutoff, BanListChoice banList) {}
 
@@ -108,6 +121,9 @@ public class SeasonRulesService {
                                 int latestRevision, long latestRevisionId) {}
 
     public record WeekView(int number, OffsetDateTime start, OffsetDateTime end) {}
+
+    /** An off week (YGO-180): no matches; it comes just before week {@code beforeWeek}. */
+    public record OffWeekView(int beforeWeek, OffsetDateTime start, OffsetDateTime end) {}
 
     /** @param autoConfirmHours as set (null = the default); confirmHours and tiebreakers: what applies */
     public record ResultsView(Integer autoConfirmHours, int confirmHours, List<com.ygoleague.competition.Standings.Tiebreaker> tiebreakers) {}
@@ -121,9 +137,11 @@ public class SeasonRulesService {
     private final ObjectMapper json;
     private final JdbcClient jdbc;
     private final SeasonPlayerRepository players;
+    private final ScheduleLength scheduleLength;
 
     public SeasonRulesService(SeasonAccess access, SeasonRulesRepository rules, BanListRevisionRepository revisions,
-                              AppUserRepository users, ObjectMapper json, JdbcClient jdbc, SeasonPlayerRepository players) {
+                              AppUserRepository users, ObjectMapper json, JdbcClient jdbc, SeasonPlayerRepository players,
+                              ScheduleLength scheduleLength) {
         this.access = access;
         this.rules = rules;
         this.revisions = revisions;
@@ -131,6 +149,7 @@ public class SeasonRulesService {
         this.json = json;
         this.jdbc = jdbc;
         this.players = players;
+        this.scheduleLength = scheduleLength;
     }
 
     @Transactional(readOnly = true)
@@ -149,7 +168,7 @@ public class SeasonRulesService {
 
         CompetitionRules competition = competition(update);
         SeasonRulesDocument proposed = new SeasonRulesDocument(
-                calendar(update, competition, current.calendar().weekStart()),
+                calendar(update, competition, current.calendar()),
                 new SeasonRulesDocument.FormatRules(validCutoff(update.tcgCutoff()), validBanList(update.banListRevisionId(), league)),
                 competition, current.draft(),   // the draft section is edited on the Draft tab
                 new SeasonRulesDocument.TransactionRules(perWeek(update.freeAgencyPerWeek(), "Free-agent claims"),
@@ -158,13 +177,27 @@ public class SeasonRulesService {
                 results(update), playoffs(update));
 
         int effectiveFrom = 0;
+        boolean resize = false;
         if (season.getStatus() != SeasonStatus.SETUP) {
-            if (!sameCalendar(proposed.calendar(), current.calendar(), competition) || !proposed.competition().sameFormat(current.competition())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "The calendar and competition format can't change once the draft has started");
+            if (!Objects.equals(proposed.competition().format(), current.competition().format())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The competition format can't change once the draft has started");
             }
-            // Fixed from the start: keep it exactly as locked then (its week start, and a round-robin's weeks written out).
-            proposed = proposed.withCalendar(current.calendar());
+            // The weeks stay written out (locked at the start) with the week start copied then; their count follows a
+            // round-robin's cycles, or the count sent for other formats.
+            if (proposed.competition().derivesWeeks() && proposed.competition().roundRobinCycles() == null) {
+                throw bad("Set how many times each pair meets");
+            }
+            // A form that leaves the start date or week count out keeps them.
+            int weeks = proposed.competition().derivesWeeks() && proposed.competition().roundRobinCycles() != null
+                    ? RoundRobin.rounds((int) players.countBySeasonId(season.getId()), proposed.competition().roundRobinCycles())
+                    : !proposed.calendar().weeks().isEmpty() ? proposed.calendar().weeks().size() : current.calendar().weeks().size();
+            LocalDate start = proposed.calendar().startDate() != null ? proposed.calendar().startDate() : current.calendar().startDate();
+            proposed = proposed.withCalendar(SeasonRulesDocument.CalendarRules.of(start, weeks,
+                    current.calendar().weekStart(), proposed.calendar().offWeeks()));
+            if (!proposed.calendar().equals(current.calendar())) {
+                checkCalendarChange(season, current, proposed);
+                resize = proposed.competition().derivesWeeks() && !proposed.competition().sameFormat(current.competition());
+            }
             if (playoffsStarted(season) && !proposed.playoffs().equals(current.playoffs())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "The playoffs have started, so their settings are fixed");
             }
@@ -178,10 +211,12 @@ public class SeasonRulesService {
         }
 
         if (proposed.equals(current) && latest != null) return view(season, true);   // nothing changed
+        checkOffWeeks(proposed.calendar().offWeeks(), weekCount(season, proposed));
         AppUser by = users.getReferenceById(caller.userId());
         rules.save(new SeasonRules(season, latest == null ? 1 : latest.getVersion() + 1, effectiveFrom,
                 SeasonRulesDocument.SCHEMA_VERSION, json.writeValueAsString(proposed), by));
         rules.flush();
+        if (resize) scheduleLength.resize(season.getId(), proposed.competition().roundRobinCycles());
         return view(season, true);
     }
 
@@ -208,7 +243,8 @@ public class SeasonRulesService {
         var league = season.getLeague();
         int weeks = weekCount(season, doc);
         var snapshot = new SeasonRulesDocument.WeekStartSnapshot(league.getTimeZone(), league.getWeekStartsOn(), league.getWeekStartsAt());
-        var calendar = SeasonRulesDocument.CalendarRules.of(doc.calendar().startDate(), weeks, snapshot);
+        var calendar = SeasonRulesDocument.CalendarRules.of(doc.calendar().startDate(), weeks, snapshot,
+                doc.calendar().offWeeks().stream().filter(w -> w <= weeks).toList());
         append(season, doc.withCalendar(calendar), 0, caller.userId());
     }
 
@@ -224,7 +260,10 @@ public class SeasonRulesService {
             before = rules.findFirstBySeasonIdAndCreatedAtBeforeOrderByVersionDesc(season.getId(), draftStartedAt)
                     .map(this::parse).orElse(SeasonRulesDocument.EMPTY).calendar();
         }
-        append(season, latest(season).withCalendar(before), 0, caller.userId());
+        // Changes made since the start (YGO-180: the start date, off weeks) stay; the weeks are derived again.
+        SeasonRulesDocument now = latest(season);
+        append(season, now.withCalendar(new SeasonRulesDocument.CalendarRules(now.calendar().startDate(), before.weeks(), before.weekStart(),
+                now.calendar().offWeeks())), 0, caller.userId());
     }
 
     /**
@@ -274,21 +313,47 @@ public class SeasonRulesService {
     /** The season's weeks with their start and end (empty until the calendar is complete). */
     @Transactional(readOnly = true)
     public List<WeekView> weeks(Season season) {
-        SeasonRulesDocument doc = latest(season);
-        int weekCount = weekCount(season, doc);
-        if (doc.calendar().startDate() == null || weekCount == 0) return List.of();
-        return new SeasonCalendar(boundary(doc, season.getLeague()), doc.calendar().startDate(), weekCount).weeks().stream()
-                .map(w -> new WeekView(w.number(), w.start().toOffsetDateTime(), w.end().toOffsetDateTime()))
-                .toList();
+        SeasonCalendar cal = seasonCalendar(season, latest(season));
+        return cal == null ? List.of() : weekViews(cal);
     }
 
-    /** The current week of the season (0 = pre-season, or no calendar yet). */
+    /** The season's off weeks with their dates (YGO-180; empty until the calendar is complete). */
+    @Transactional(readOnly = true)
+    public List<OffWeekView> offWeeks(Season season) {
+        SeasonCalendar cal = seasonCalendar(season, latest(season));
+        return cal == null ? List.of() : offWeekViews(cal);
+    }
+
+    /**
+     * The current week of the season (0 = pre-season, or no calendar yet). In an off week (YGO-180), the week after
+     * it: what's done then counts towards that week, as week 0's does towards week 1.
+     */
     @Transactional(readOnly = true)
     public int currentWeek(Season season) {
-        SeasonRulesDocument doc = latest(season);
+        SeasonCalendar cal = seasonCalendar(season, latest(season));
+        return cal == null ? 0 : cal.weekNumberAt(Instant.now());
+    }
+
+    /** Whether it's an off week now (YGO-180). */
+    @Transactional(readOnly = true)
+    public boolean offWeekNow(Season season) {
+        SeasonCalendar cal = seasonCalendar(season, latest(season));
+        return cal != null && cal.offAt(Instant.now());
+    }
+
+    /** The season's calendar with its off weeks, or null until it has a start date and weeks. */
+    private SeasonCalendar seasonCalendar(Season season, SeasonRulesDocument doc) {
         int weeks = weekCount(season, doc);
-        if (doc.calendar().startDate() == null || weeks == 0) return 0;
-        return new SeasonCalendar(boundary(doc, season.getLeague()), doc.calendar().startDate(), weeks).weekNumberAt(Instant.now());
+        if (doc.calendar().startDate() == null || weeks == 0) return null;
+        return SeasonCalendar.of(boundary(doc, season.getLeague()), doc.calendar().startDate(), weeks, doc.calendar().offWeeks());
+    }
+
+    private static List<WeekView> weekViews(SeasonCalendar cal) {
+        return cal.weeks().stream().map(w -> new WeekView(w.number(), w.start().toOffsetDateTime(), w.end().toOffsetDateTime())).toList();
+    }
+
+    private static List<OffWeekView> offWeekViews(SeasonCalendar cal) {
+        return cal.offWeeks().stream().map(w -> new OffWeekView(w.beforeWeek(), w.start().toOffsetDateTime(), w.end().toOffsetDateTime())).toList();
     }
 
     // ---- Reading ------------------------------------------------------------------------------
@@ -302,8 +367,14 @@ public class SeasonRulesService {
         SeasonRulesDocument.CalendarRules cal = doc.calendar();
         int weekCount = weekCount(season, doc);
         boolean derived = cal.weeks().isEmpty() && doc.competition().derivesWeeks();
+        SeasonCalendar seasonCalendar = seasonCalendar(season, doc);
+        boolean playoffs = playoffsStarted(season);
+        boolean lengthFixed = playoffs || season.getStatus() == SeasonStatus.COMPLETE;
+        boolean startFixed = lengthFixed || (season.getStatus() != SeasonStatus.SETUP && seasonCalendar != null
+                && seasonCalendar.slotAt(Instant.now()) >= 1);
         CalendarView calendar = new CalendarView(cal.startDate(), weekCount == 0 ? null : weekCount, derived,
-                boundary.zone().getId(), boundary.startDay(), boundary.startTime().toString(), cal.weekStart() != null);
+                boundary.zone().getId(), boundary.startDay(), boundary.startTime().toString(), cal.weekStart() != null, cal.offWeeks(),
+                startFixed, lengthFixed);
 
         int playerCount = (int) players.countBySeasonId(season.getId());
         CompetitionRules comp = doc.competition();
@@ -313,15 +384,9 @@ public class SeasonRulesService {
                 rr ? RoundRobin.matchesPerPlayer(playerCount, comp.roundRobinCycles()) : null,
                 rr && RoundRobin.hasByes(playerCount), comp.matchBestOf(), comp.bestOf(), comp.playAllGames());
 
-        List<WeekView> weeks = List.of();
-        Integer currentWeek = null;
-        if (cal.startDate() != null && weekCount > 0) {
-            SeasonCalendar seasonCalendar = new SeasonCalendar(boundary, cal.startDate(), weekCount);
-            weeks = seasonCalendar.weeks().stream()
-                    .map(w -> new WeekView(w.number(), w.start().toOffsetDateTime(), w.end().toOffsetDateTime()))
-                    .toList();
-            currentWeek = seasonCalendar.weekNumberAt(Instant.now());
-        }
+        List<WeekView> weeks = seasonCalendar == null ? List.of() : weekViews(seasonCalendar);
+        List<OffWeekView> offWeeks = seasonCalendar == null ? List.of() : offWeekViews(seasonCalendar);
+        Integer currentWeek = seasonCalendar == null ? null : seasonCalendar.weekNumberAt(Instant.now());
 
         List<VersionView> history = jdbc.sql("""
                         select r.version, r.effective_from_week, u.display_name, r.created_at
@@ -336,7 +401,8 @@ public class SeasonRulesService {
                 canManage, season.getStatus() != SeasonStatus.SETUP, calendar,
                 new FormatView(doc.format().tcgCutoff(), banListChoice(doc.format().banListRevisionId())),
                 competition, doc.transactions(), new ResultsView(doc.results().autoConfirmHours(), doc.results().confirmHours(),
-                        doc.results().order()), doc.playoffs(), playoffsStarted(season), weeks, currentWeek, minEffectiveWeek(season, latest, doc), history);
+                        doc.results().order()), doc.playoffs(), playoffs, weeks, currentWeek, minEffectiveWeek(season, latest, doc), history,
+                offWeeks, seasonCalendar != null && seasonCalendar.offAt(Instant.now()));
     }
 
     /**
@@ -370,10 +436,8 @@ public class SeasonRulesService {
 
     private int minEffectiveWeek(Season season, SeasonRules latest, SeasonRulesDocument doc) {
         if (season.getStatus() == SeasonStatus.SETUP) return 0;
-        int weeks = weekCount(season, doc);
-        int current = doc.calendar().startDate() != null && weeks > 0
-                ? new SeasonCalendar(boundary(doc, season.getLeague()), doc.calendar().startDate(), weeks).weekNumberAt(Instant.now())
-                : 0;
+        SeasonCalendar cal = seasonCalendar(season, doc);
+        int current = cal == null ? 0 : cal.weekNumberAt(Instant.now());
         return Math.max(current, latest == null ? 0 : latest.getEffectiveFromWeek());
     }
 
@@ -399,7 +463,10 @@ public class SeasonRulesService {
     }
 
     private static SeasonRulesDocument.CalendarRules calendar(RulesUpdate update, CompetitionRules competition,
-                                                              SeasonRulesDocument.WeekStartSnapshot weekStart) {
+                                                              SeasonRulesDocument.CalendarRules current) {
+        SeasonRulesDocument.WeekStartSnapshot weekStart = current.weekStart();
+        List<Integer> off = update.offWeeks() == null ? current.offWeeks() : update.offWeeks();
+        if (off.size() > MAX_OFF_WEEKS) throw bad("A league can have up to " + MAX_OFF_WEEKS + " off weeks");
         Integer weeks = update.regularWeeks();
         if (weeks != null && competition.derivesWeeks()) {
             throw bad("A round-robin's weeks follow from how many times each pair meets; don't set a week count");
@@ -408,19 +475,79 @@ public class SeasonRulesService {
         LocalDate start = update.startDate();
         if (start != null && (start.getYear() < 2000 || start.getYear() > 2100)) throw bad("That start date doesn't look right");
         return weeks == null
-                ? new SeasonRulesDocument.CalendarRules(start, List.of(), weekStart)
-                : SeasonRulesDocument.CalendarRules.of(start, weeks, weekStart);
+                ? new SeasonRulesDocument.CalendarRules(start, List.of(), weekStart, off)
+                : SeasonRulesDocument.CalendarRules.of(start, weeks, weekStart, off);
+    }
+
+    /** Each off week comes before a week of matches after the first: 2 to the last week (when the count is known). */
+    private static void checkOffWeeks(List<Integer> off, int weekCount) {
+        for (int w : off) {
+            if (w < 2) throw bad("An off week goes between two weeks of matches, so before week 2 at the earliest (move the start date instead)");
+            if (weekCount > 0 && w > weekCount) {
+                throw bad("There's an off week before week " + w + ", but the league has " + weekCount + " week" + (weekCount == 1 ? "" : "s"));
+            }
+        }
     }
 
     /**
-     * Whether a save keeps the calendar as it is. A round-robin's weeks are derived, so the form sends
-     * none, while a started season has them written out (locked at the draft's start): no weeks sent
-     * for a derived format means "unchanged".
+     * A calendar change after the draft has started (YGO-180): nothing in the past may change. Off weeks can be added
+     * or removed from the current week on (making this week an off week moves its matches to the next one); the start
+     * date can move until week 1 begins, but not to a date that would have begun it already; and weeks can come off
+     * the end only while untouched: not begun, no result, and no rule change or traded allowance pointing at them.
      */
-    private static boolean sameCalendar(SeasonRulesDocument.CalendarRules proposed, SeasonRulesDocument.CalendarRules current,
-                                        CompetitionRules competition) {
-        boolean sameWeeks = proposed.weeks().equals(current.weeks()) || (proposed.weeks().isEmpty() && competition.derivesWeeks());
-        return Objects.equals(proposed.startDate(), current.startDate()) && sameWeeks;
+    private void checkCalendarChange(Season season, SeasonRulesDocument current, SeasonRulesDocument proposed) {
+        if (season.getStatus() == SeasonStatus.COMPLETE) throw conflict("The league is over, so its calendar is fixed");
+        if (playoffsStarted(season)) throw conflict("The playoffs have started, so the calendar is fixed");
+        SeasonCalendar before = seasonCalendar(season, current);
+        SeasonCalendar after = seasonCalendar(season, proposed);
+        if (after == null) throw bad("Once the draft has started the league needs a start date and at least one week");
+        Instant now = Instant.now();
+        int currentWeek = 0;
+        if (before != null) {
+            currentWeek = before.weekNumberAt(now);
+            int slot = before.slotAt(now);
+            if (!Objects.equals(current.calendar().startDate(), proposed.calendar().startDate())) {
+                if (slot >= 1) throw conflict("Week 1 has begun, so the start date is fixed");
+                if (after.slotAt(now) >= 1) throw bad("With that start date week 1 would already have begun; pick a later date");
+            }
+            // Every week before this one stays as it was: an off week or a week of matches, in the same place.
+            for (int s = 1; s < slot; s++) {
+                Boolean was = s <= before.slots().size() ? before.slots().get(s - 1) : null;
+                Boolean is = s <= after.slots().size() ? after.slots().get(s - 1) : null;
+                if (!Objects.equals(was, is)) {
+                    throw conflict("Weeks that have passed can't change: add or remove off weeks from this week on");
+                }
+            }
+        }
+        int from = weekCount(season, current);
+        int to = weekCount(season, proposed);
+        if (to >= from) return;
+        if (currentWeek > to) throw conflict("Week " + Math.min(currentWeek, from) + " has begun, so the league can't end before it");
+        Integer reported = jdbc.sql("""
+                        select min(m.week) from season_match m join stage st on st.id = m.stage_id and st.kind = 'REGULAR'
+                        where m.season_id = :s and m.week > :w and exists (select 1 from match_report r where r.match_id = m.id)""")
+                .param("s", season.getId()).param("w", to).query(Integer.class).optional().orElse(null);
+        if (reported != null) throw conflict("Week " + reported + " already has a result, so the league can't end before it");
+        Integer ruleWeek = jdbc.sql("select max(effective_from_week) from season_rules where season_id = :s").param("s", season.getId())
+                .query(Integer.class).optional().orElse(null);
+        if (ruleWeek != null && ruleWeek > to) {
+            throw conflict("A rule change takes effect from week " + ruleWeek + ", so the league can't end before it");
+        }
+        Integer traded = jdbc.sql("""
+                        select max(a.week) from season_transaction_allowance a join season_transaction t on t.id = a.transaction_id
+                        where t.season_id = :s""")
+                .param("s", season.getId()).query(Integer.class).optional().orElse(null);
+        if (traded != null && traded > to) {
+            throw conflict("Week " + traded + "'s claims or trades have been traded, so the league can't end before it");
+        }
+        Integer deadline = proposed.transactions().tradeDeadlineWeek();
+        if (deadline != null && deadline > to) {
+            throw bad("The trade deadline is week " + deadline + ", after the league's last week (" + to + "); move it first");
+        }
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
     private static Integer perWeek(Integer value, String what) {

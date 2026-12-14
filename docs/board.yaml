@@ -11,14 +11,21 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-179
-    title: Exports after shared cards
+  - id: YGO-180
+    title: Off weeks, and the calendar after the start
     status: doing
     notes: >
-      Theo, 2026-12-14: the roster .ydk becomes every card the player may play, at its copy limit (0-copy cards left
-      out), plus the shared cards under a #shared cards comment. Brief lists the shared count and that week 0 shares
-      week 1's allowance; brief format 2.
-    links: [docs/ai-tools.md]
+      Theo, 2026-12-14: off weeks have no number, share the next week's allowance, shift everything after them, and a
+      commissioner adds them any time (this week too). Also: the start date moves until week 1; the league's length
+      (round-robin cycles) changes mid-league while the weeks it drops are untouched.
+    links: [PLANNING.md]
+
+  - id: seat-handoff
+    title: Hand a seat to another member
+    status: idea
+    notes: >
+      A player who quits mid-league: the commissioner gives their seat (roster, remaining matches, history) to another
+      member. Theo, 2026-12-14: not important for a while.
 
   - id: ai-connector
     title: Claude connector (MCP server, read-only)

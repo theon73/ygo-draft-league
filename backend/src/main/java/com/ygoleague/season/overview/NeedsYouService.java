@@ -160,7 +160,9 @@ public class NeedsYouService {
                         String where = "week " + w.week();
                         Instant due = w.end() == null ? null : w.end().toInstant();
                         matchItems(add, m.id(), m.a(), m.b(), m.result(), m.canReport(), m.canConfirm(), m.canEnter(),
-                                m.overdue() || w.current() || w.week() <= sv.currentWeek(), where, due, confirmIn);
+                                // During an off week (YGO-180) the next week's matches aren't due yet.
+                                m.overdue() || (!sv.offWeekNow() && (w.current() || w.week() <= sv.currentWeek())) || w.week() < sv.currentWeek(),
+                                where, due, confirmIn);
                     }
                 }
                 PlayoffService.PlayoffView pv = playoffs.view(leagueId, seasonId, caller);

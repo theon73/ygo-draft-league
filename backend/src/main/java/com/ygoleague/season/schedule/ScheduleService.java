@@ -81,9 +81,12 @@ public class ScheduleService {
      * @param currentWeek    0 before week 1; the week count + 1 once the regular season is over
      * @param drawnBy        who made the latest draw; null = automatically when the draft completed
      * @param draws          how many draws there have been (reshuffles + 1)
+     * @param offWeeks       YGO-180: weeks without matches, each just before week {@code beforeWeek}
+     * @param offWeekNow     it's an off week now: {@code currentWeek} is the week after it (marked current, as "next up")
      */
     public record ScheduleView(boolean generated, boolean canManage, boolean canGenerate, String why, int currentWeek,
-                               Instant drawnAt, String drawnBy, int draws, List<WeekView> weeks) {}
+                               Instant drawnAt, String drawnBy, int draws, List<WeekView> weeks,
+                               List<SeasonRulesService.OffWeekView> offWeeks, boolean offWeekNow) {}
 
     private final SeasonAccess access;
     private final SeasonRulesService rules;
@@ -192,7 +195,11 @@ public class ScheduleService {
         int current = rules.currentWeek(season);
         Optional<Long> stage = stageId(season);
         String why = commissioner ? whyNot(season) : null;
-        if (stage.isEmpty()) return new ScheduleView(false, commissioner, commissioner && why == null, why, current, null, null, 0, List.of());
+        List<SeasonRulesService.OffWeekView> offWeeks = rules.offWeeks(season);
+        boolean offNow = rules.offWeekNow(season);
+        if (stage.isEmpty()) {
+            return new ScheduleView(false, commissioner, commissioner && why == null, why, current, null, null, 0, List.of(), offWeeks, offNow);
+        }
 
         record Draw(Instant at, String by, int count) {}
         Draw draw = jdbc.sql("""
@@ -252,7 +259,7 @@ public class ScheduleService {
                             commissioner && active && b != null));
                 });
         List<WeekView> weeks = new ArrayList<>();
-        // Week 0 (before week 1) shows week 1 as "this week's" matchups to come.
+        // Week 0 (before week 1) shows week 1 as "this week's" matchups to come; an off week, the week after it.
         int highlighted = Math.max(current, 1);
         for (var e : byWeek.entrySet()) {
             SeasonRulesService.WeekView d = dates.get(e.getKey());
@@ -260,7 +267,8 @@ public class ScheduleService {
                     rules.inEffect(season, e.getKey()).competition().bestOf(), rules.inEffect(season, e.getKey()).competition().playAllGames(),
                     e.getKey() == highlighted, e.getValue()));
         }
-        return new ScheduleView(true, commissioner, commissioner && why == null, why, current, draw.at(), draw.by(), draw.count(), weeks);
+        return new ScheduleView(true, commissioner, commissioner && why == null, why, current, draw.at(), draw.by(), draw.count(), weeks,
+                offWeeks, offNow);
     }
 
     /** Replay links and notes by game (element 0 = game 1, '' = none), as the games that have either. */

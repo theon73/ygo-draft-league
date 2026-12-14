@@ -304,7 +304,8 @@ function SeasonOverview({ base }: { base: string }) {
       ) : !complete && thisWeek ? (
         <section className="overview-section">
           <div className="section-head">
-            <h4>{s.currentWeek === 0 ? `First up: week ${thisWeek.week}` : `This week · week ${thisWeek.week}`}</h4>
+            {/* YGO-180: in an off week there are no matches; the next week's are shown as next up. */}
+            <h4>{s.currentWeek === 0 ? `First up: week ${thisWeek.week}` : s.offWeekNow ? `Off week · week ${thisWeek.week} next` : `This week · week ${thisWeek.week}`}</h4>
             <span className="muted small">{matchLength(thisWeek.bestOf, thisWeek.playAllGames)}</span>
             <Link className="button sm" to="../schedule">Full schedule</Link>
           </div>

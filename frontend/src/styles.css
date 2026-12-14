@@ -352,6 +352,11 @@ h2 .badge { vertical-align: middle; }
 .derived { padding: 0.35rem 0; }
 ol.weeks { columns: 2 18rem; font-size: 0.88rem; color: var(--text-2); }
 ol.weeks li.current { font-weight: 700; color: var(--accent); }
+ol.weeks li.off { list-style: none; font-style: italic; color: var(--text-2); }
+/* The off-weeks editor (YGO-180): the chips, then "Before week… Add". */
+.off-weeks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.6rem 0; }
+.off-weeks .chip-group { margin: 0; }
+.off-weeks-add { display: inline-flex; align-items: center; gap: 0.4rem; }
 table.pool td.thumb, td.thumb { width: 40px; padding-right: 0.5rem; }
 td.thumb .card-image-small { width: 34px; }
 
@@ -1318,6 +1323,11 @@ ol.schedule-weeks > li.current { border-color: var(--accent-line); }
 ol.schedule-weeks > li.current .week-band { background: var(--accent-wash); border-bottom-color: var(--accent-line); box-shadow: inset 0 3px 0 var(--accent); }
 ol.schedule-weeks > li.past .week-body { opacity: 0.8; }
 ol.schedule-weeks > li.open { grid-column: 1 / -1; }
+/* An off week (YGO-180): a dashed card with no matches, in the run of weeks. */
+ol.schedule-weeks > li.off-week { border-style: dashed; background: transparent; align-self: start; }
+ol.schedule-weeks > li.off-week .week-band { background: transparent; border-bottom: none; }
+ol.schedule-weeks > li.off-week.current .week-band { background: var(--accent-wash); }
+ol.schedule-weeks > li.off-week.past { opacity: 0.7; }
 ol.schedule-weeks > li.open .week-body { opacity: 1; }
 ol.schedule-weeks .week-head { margin: 0; align-items: center; gap: 0.5rem; }
 ol.schedule-weeks .week-sub { font-size: 0.8rem; margin-top: 0.1rem; }

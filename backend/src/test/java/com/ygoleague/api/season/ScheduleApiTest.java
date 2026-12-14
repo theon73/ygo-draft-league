@@ -138,10 +138,59 @@ class ScheduleApiTest {
         // Best of 5 from week 3; the format itself can't change.
         send(put(s("/rules")), yugi, "{\"startDate\":\"" + start + "\"," + CALENDAR + ",\"matchBestOf\":5,\"effectiveFromWeek\":3}").andExpect(status().isOk());
         mvc.perform(get(s("/schedule")).with(as(kaiba))).andExpect(listAt("$.weeks[*].bestOf", List.of(3, 3, 5)));
-        send(put(s("/rules")), yugi, "{\"startDate\":\"" + start + "\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":2,\"effectiveFromWeek\":3}")
+        send(put(s("/rules")), yugi, "{\"startDate\":\"" + start + "\",\"regularWeeks\":3,\"effectiveFromWeek\":3}")
                 .andExpect(status().isConflict());
         send(put(s("/rules")), yugi, "{\"startDate\":\"" + start + "\"," + CALENDAR + ",\"matchBestOf\":4,\"effectiveFromWeek\":3}")
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aLongerRoundRobinAddsWeeksAfterTheLastAndAShorterOneDropsUntouchedOnes() throws Exception {
+        java.time.LocalDate start = java.time.LocalDate.now(java.time.ZoneId.of("America/Chicago")).minusWeeks(1);
+        ready("", start.toString());
+        String before = mvc.perform(get(s("/schedule")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
+        String twice = "{\"startDate\":\"" + start + "\",\"competitionFormat\":\"ROUND_ROBIN\",\"roundRobinCycles\":2,\"tcgCutoff\":\"2008-03-01\",\"effectiveFromWeek\":3}";
+        String once = twice.replace("\"roundRobinCycles\":2", "\"roundRobinCycles\":1");
+
+        // YGO-180: each pair meets twice; the 3 weeks drawn stay as they were, 3 more follow (every pair again).
+        send(put(s("/rules")), yugi, twice).andExpect(status().isOk()).andExpect(jsonPath("$.weeks.length()").value(6));
+        String after = mvc.perform(get(s("/schedule")).with(as(kaiba))).andExpect(listAt("$.weeks[*].week", List.of(1, 2, 3, 4, 5, 6)))
+                .andReturn().getResponse().getContentAsString();
+        for (int w = 0; w < 3; w++) {
+            Assertions.assertEquals(JsonPath.<List<String>>read(before, "$.weeks[" + w + "].matches[*].id"),
+                    JsonPath.<List<String>>read(after, "$.weeks[" + w + "].matches[*].id"));
+        }
+        Assertions.assertEquals(12, jdbc.queryForObject("select count(*) from season_match", Integer.class));
+
+        // Back to once: weeks 4-6 are untouched, so they go.
+        send(put(s("/rules")), yugi, once).andExpect(status().isOk()).andExpect(jsonPath("$.weeks.length()").value(3));
+        Assertions.assertEquals(6, jdbc.queryForObject("select count(*) from season_match", Integer.class));
+
+        // Not once one of them has a result (reported early).
+        send(put(s("/rules")), yugi, twice).andExpect(status().isOk());
+        jdbc.update("""
+                insert into match_report (match_id, season_id, status, reported_by)
+                select m.id, m.season_id, 'PENDING', ? from season_match m where m.week = 5 and m.player_b_id is not null limit 1""", kaiba.getId());
+        send(put(s("/rules")), yugi, once).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Week 5 already has a result, so the league can't end before it"));
+    }
+
+    @Test
+    void anOffWeekShowsOnTheScheduleAndIsntThisWeeksMatches() throws Exception {
+        // Two weeks ago, so it's week 2 or 3 now (of 3).
+        java.time.LocalDate start = java.time.LocalDate.now(java.time.ZoneId.of("America/Chicago")).minusWeeks(2);
+        ready("", start.toString());
+        int now = JsonPath.read(mvc.perform(get(s("/schedule")).with(as(kaiba))).andReturn().getResponse().getContentAsString(), "$.currentWeek");
+        // This week becomes an off week: its matches move to next week.
+        send(put(s("/rules")), yugi, "{\"startDate\":\"" + start + "\"," + CALENDAR + ",\"effectiveFromWeek\":" + now + ",\"offWeeks\":[" + now + "]}")
+                .andExpect(status().isOk());
+        mvc.perform(get(s("/schedule")).with(as(kaiba)))
+                .andExpect(jsonPath("$.offWeekNow").value(true))
+                .andExpect(jsonPath("$.currentWeek").value(now))
+                .andExpect(jsonPath("$.offWeeks[0].beforeWeek").value(now));
+        String brief = mvc.perform(get(s("/brief")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(brief).contains("It's an off week (", "): no matches. Week " + now + " comes next.",
+                "**Off week** (", "an off week before week " + now);
     }
 
     @Test

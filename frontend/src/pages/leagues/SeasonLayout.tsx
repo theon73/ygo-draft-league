@@ -67,6 +67,7 @@ function weekLabel(s: SeasonDetail): string | null {
   if (s.playoffsStarted) return "Playoffs";
   if (s.currentWeek == null || !s.weekCount) return null;
   if (s.currentWeek === 0) return "Before week 1";
+  if (s.offWeek) return `Off week · week ${s.currentWeek} next`;
   if (s.currentWeek > s.weekCount) return "Regular season over";
   return `Week ${s.currentWeek} of ${s.weekCount}`;
 }

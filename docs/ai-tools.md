@@ -20,7 +20,7 @@ On the Rosters tab, **For AI tools** downloads two files; each player's roster p
 - **League brief** (`<league>-brief.md`): when it was generated (UTC), the brief format version and the league's time
   zone; a short note telling the assistant how a draft league works and what the other file holds; the rules (status,
   pool cutoff, ban list, or a plain "none" when the league hasn't chosen one, copy limits, soft bans and "must own",
-  match length, free agency and trade limits, that week 0 shares week 1's allowance, deadline, tiebreakers); your week (this week's match, or that it's
+  match length, free agency and trade limits, that week 0 shares week 1's allowance, off weeks with their dates (YGO-180), deadline, tiebreakers); your week (this week's match, or that it's
   already played, your next match still to play, your other results against this opponent, and the free-agency claims
   and trades you have left); the standings; the schedule with every result and game note; every roster by card name;
   with the number of shared cards (YGO-174); and every claim and trade, newest first. Brief format 2 since YGO-179 (the
