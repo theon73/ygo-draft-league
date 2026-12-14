@@ -19,18 +19,17 @@ items:
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
 
-  - id: YGO-175
-    title: Play every game (not first to 2 of 3)
+  - id: YGO-176
+    title: Deck editor as a workspace that fits the window
     status: doing
     notes: >
-      Theo, 2026-12-13: his league plays all 3 games. Rules tab "Play every game" next to best-of, off by default and
-      changeable mid-season; results accept any split of the games (3-0, 2-1, 1-1 with a drawn game); regular season
-      only, playoffs stay first-to (Claude's call). Dev demo leagues play every game.
-
-  - id: deck-editor-ux-feedback
-    title: Deck editor UX feedback from a friend of Theo's
-    status: idea
-    notes: Theo, 2026-12-13, for later; the feedback itself still to come.
+      From a friend's feedback (Dueling Nexus as the model), Theo 2026-12-13/14: the editor fits the window from tablet
+      width up (slim top bar, no footer, one toolbar row, panels scroll); a fixed deck layout from his approved mock-up:
+      10 cards wide by 5 rows (4 Main, 1 shared by Extra and Side), card size from the window only, crowded rows overlap,
+      the search takes the leftover width. Spread (art only) the default; results as card art with a List toggle, 25 /
+      50 / 100 (default) / All loaded as you scroll; a variant shows its own deck, with "Show changes" for marks, ghosts
+      and the changes list. Rule in docs/ux-guidelines.md.
+    links: [docs/ux-guidelines.md]
 
   - id: ygo-171-leftovers
     title: Rerun patterns not built (YGO-171)
