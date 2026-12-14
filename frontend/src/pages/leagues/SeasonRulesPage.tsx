@@ -75,6 +75,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   const [format, setFormat] = useState(rules.competition.format ?? (rules.started ? "" : "ROUND_ROBIN"));
   const [cycles, setCycles] = useState(rules.competition.roundRobinCycles?.toString() ?? (rules.started ? "" : "1"));
   const [bestOf, setBestOf] = useState(String(rules.competition.matchBestOf ?? rules.competition.bestOf));
+  const [playAll, setPlayAll] = useState(rules.competition.playAllGames);
   // Only kept for formats with an explicit week count; a round-robin's weeks are derived.
   const [weeks, setWeeks] = useState(rules.calendar.weeksDerived ? "" : rules.calendar.regularWeeks?.toString() ?? "");
   const roundRobin = format === "ROUND_ROBIN";
@@ -97,7 +98,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   const [piBo, setPiBo] = useState(String(po.playInBestOf ?? po.bestOf ?? rules.competition.bestOf));
   const [fromWeek, setFromWeek] = useState(rules.minEffectiveWeek.toString());
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setMessage(null), [startDate, weeks, cutoff, banList, fromWeek, format, cycles, bestOf, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
+  useEffect(() => setMessage(null), [startDate, weeks, cutoff, banList, fromWeek, format, cycles, bestOf, playAll, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
 
   const save = async () => {
     try {
@@ -107,6 +108,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         competitionFormat: format || null,
         roundRobinCycles: roundRobin && cycles ? Number(cycles) : null,
         matchBestOf: Number(bestOf),
+        playAllGames: playAll,
         // An empty cutoff means "today" (in the league's zone): every card released so far.
         // (Unless the cutoff isn't on screen, e.g. an earlier step of the setup wizard: then it stays unset.)
         tcgCutoff: cutoff || (show("format") ? today(rules.calendar.timeZone) : null),
@@ -178,6 +180,12 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
           <Select className="compact" value={bestOf} onChange={setBestOf} disabled={!edit} options={BEST_OF} />
         </label>
       </div>
+      {/* YGO-175: every game is played and counts (3-0 is not 2-0), regular season only; also mid-season. */}
+      <label className="check">
+        <input type="checkbox" checked={playAll} onChange={(e) => setPlayAll(e.target.checked)} disabled={!edit} />{" "}
+        Play every game <InfoTip>Matches go the full {bestOf} games even once someone has a majority, so 3–0 and 2–1 are
+        different results and game difference counts them all. Playoff matches still stop at a majority.</InfoTip>
+      </label>
       {rules.competition.format === "ROUND_ROBIN" && rules.competition.rounds !== null && (
         <p className="muted">
           {rules.competition.players < 2
@@ -426,7 +434,7 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
       <div className="rule-cards">
         {card("Matches", [
           c.format === "ROUND_ROBIN" ? <>Round-robin: each pair of players meets <strong>{times(c.roundRobinCycles ?? 1)}</strong></> : "Format not chosen yet",
-          <>Matches are <strong>best of {c.bestOf}</strong></>,
+          c.playAllGames ? <>Matches are <strong>{c.bestOf} games, all played</strong></> : <>Matches are <strong>best of {c.bestOf}</strong></>,
           c.format === "ROUND_ROBIN" && c.rounds !== null && c.players >= 2 && `${c.players} players: ${c.rounds} rounds, ${c.matchesPerPlayer} matches each${c.byes ? " (one bye a round)" : ""}`,
         ])}
         {card("Calendar", [

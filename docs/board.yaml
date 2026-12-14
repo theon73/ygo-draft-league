@@ -11,15 +11,6 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-173
-    title: League brief for AI tools, and roster .ydk
-    status: doing
-    notes: >
-      Rosters tab, "For AI tools": a Markdown brief (rules, your match, standings, results, rosters) and the card pool as
-      CSV with card text, for a Claude project; "Download .ydk" on each roster. Level 1 of docs/ai-tools.md. Decklists
-      from replays left out (Theo: only if easy; it isn't: parsing Dueling Nexus replay pages).
-    links: [docs/ai-tools.md]
-
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
     status: idea
@@ -28,21 +19,18 @@ items:
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
 
-  - id: YGO-174
-    title: Shared cards (everyone may play them without holding them)
+  - id: YGO-175
+    title: Play every game (not first to 2 of 3)
     status: doing
     notes: >
-      Theo, 2026-12-13: specific cards, per card or archetype, chosen by the commissioner (not the Extra Deck; "must own"
-      stays as it is). Never drafted or claimed; a held card can't be made shared; excludes soft-banned and must-own.
-      Counted as yours in the deck editor and check; "shared" in the pool, card page and AI files.
-    links: [docs/ai-tools.md]
+      Theo, 2026-12-13: his league plays all 3 games. Rules tab "Play every game" next to best-of, off by default and
+      changeable mid-season; results accept any split of the games (3-0, 2-1, 1-1 with a drawn game); regular season
+      only, playoffs stay first-to (Claude's call). Dev demo leagues play every game.
 
-  - id: play-all-games
-    title: Matches that play every game (not first to 2 of 3)
-    status: next
-    notes: >
-      Theo, 2026-12-13: his league plays all 3 games today. A competition setting next to best-of (default best-of, so
-      existing leagues don't change); results accept 3-0 and 2-1 when decided early, game difference counts every game.
+  - id: deck-editor-ux-feedback
+    title: Deck editor UX feedback from a friend of Theo's
+    status: idea
+    notes: Theo, 2026-12-13, for later; the feedback itself still to come.
 
   - id: ygo-171-leftovers
     title: Rerun patterns not built (YGO-171)

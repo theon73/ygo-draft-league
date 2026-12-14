@@ -112,7 +112,7 @@ public class ResultService {
         checkStage(season, m);
         if (req == null || req.gamesA() == null || req.gamesB() == null) throw bad("Enter the games each player won");
         int bestOf = bestOf(season, m);
-        checkScore(req.gamesA(), req.gamesB(), bestOf);
+        checkScore(req.gamesA(), req.gamesB(), bestOf, playAll(season, m));
         if (m.bracket() && req.gamesA().equals(req.gamesB())) throw bad("A playoff match needs a winner; play another game");
         List<String> replays = replays(req.replays(), bestOf);
         List<String> notes = notes(req.notes(), bestOf);
@@ -201,7 +201,7 @@ public class ResultService {
             if (req.gamesA() == null || req.gamesB() == null) throw bad("Enter the games each player won, or a forfeit");
             a = req.gamesA();
             b = req.gamesB();
-            checkScore(a, b, bestOf);
+            checkScore(a, b, bestOf, playAll(season, m));
             if (m.bracket() && a == b) throw bad("A playoff match needs a winner");
         }
         live(m).ifPresent(r -> supersede(r.id()));
@@ -281,11 +281,18 @@ public class ResultService {
 
     // ---- Helpers ------------------------------------------------------------------------------
 
-    /** Nobody past a majority, no more games than the best-of, not 0-0 (forfeits are separate). */
-    static void checkScore(int a, int b, int bestOf) {
+    /**
+     * Not 0-0 (forfeits are separate), no more games than the match has; in a best-of, nobody past a majority. With
+     * every game played (YGO-175), any split of the games: 3-0, 2-1, or fewer when a game was a draw.
+     */
+    static void checkScore(int a, int b, int bestOf, boolean playAll) {
         int majority = bestOf / 2 + 1;
         if (a < 0 || b < 0) throw bad("Games can't be negative");
         if (a == 0 && b == 0) throw bad("Enter the games each player won (a match nobody played is a forfeit, for a commissioner)");
+        if (playAll) {
+            if (a + b > bestOf) throw bad("A match of " + bestOf + " games has at most " + bestOf + " wins between the two players");
+            return;
+        }
         if (a > majority || b > majority) throw bad("In a best of " + bestOf + ", the first to " + majority + " wins, so nobody wins more than " + majority);
         if (a == majority && b == majority) throw bad("Only one player can reach " + majority);
         if (a + b > bestOf) throw bad("A best of " + bestOf + " has at most " + bestOf + " games");
@@ -384,6 +391,11 @@ public class ResultService {
                 .param("s", season.getId()).query(Boolean.class).single()) {
             throw conflict("The playoffs have started, so regular-season results are final");
         }
+    }
+
+    /** Regular-season matches only: a playoff match is first-to, so it always has a winner (YGO-175, Claude's call). */
+    private boolean playAll(Season season, Match m) {
+        return m.bestOf() == null && !m.bracket() && rules.inEffect(season, m.week()).competition().playAllGames();
     }
 
     private int bestOf(Season season, Match m) {

@@ -497,6 +497,7 @@ export interface SeasonRules {
     byes: boolean; // odd player count: one player sits out each round
     matchBestOf: number | null; // as set; null = the default
     bestOf: number; // what applies (default 3)
+    playAllGames: boolean; // regular-season matches play every game, not first to a majority (YGO-175)
   };
   weeks: { number: number; start: string; end: string }[];
   currentWeek: number | null; // 0 = pre-season
@@ -673,6 +674,7 @@ export interface ScheduleWeek {
   start: string | null;
   end: string | null;
   bestOf: number; // from the rules in effect that week
+  playAllGames: boolean; // the week's matches play every game (YGO-175)
   current: boolean; // this week's matchups (week 1 before the season starts)
   matches: ScheduleMatch[]; // b null = a has a bye
 }

@@ -96,10 +96,17 @@ public record SeasonRulesDocument(CalendarRules calendar, FormatRules format, Co
      * @param matchBestOf      games per regular-season match (1, 3, 5, …); null = the default,
      *                         {@link #DEFAULT_BEST_OF} (also how seasons from before YGO-25 read).
      *                         Unlike the format, it can change mid-season from a given week.
+     * @param playAllGames     YGO-175: regular-season matches play every game (all 3 of a best of 3, so 3-0 counts)
+     *                         instead of stopping at a majority; game difference counts them all. Missing (rules
+     *                         from before) reads as false. Changes mid-season like {@code matchBestOf}.
      */
-    public record CompetitionRules(CompetitionFormat format, Integer roundRobinCycles, Integer matchBestOf) {
+    public record CompetitionRules(CompetitionFormat format, Integer roundRobinCycles, Integer matchBestOf, Boolean playAllGames) {
         public static final int DEFAULT_BEST_OF = 3;
-        public static final CompetitionRules EMPTY = new CompetitionRules(null, null, null);
+        public static final CompetitionRules EMPTY = new CompetitionRules(null, null, null, false);
+
+        public CompetitionRules {
+            playAllGames = Boolean.TRUE.equals(playAllGames);
+        }
 
         public int bestOf() {
             return matchBestOf == null ? DEFAULT_BEST_OF : matchBestOf;

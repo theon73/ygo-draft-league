@@ -185,7 +185,7 @@ public class BriefService {
         }
         md.append("- Soft-banned cards can't be drafted or played (`max_copies` 0). \"Must own\" cards can only be played by whoever holds them.\n");
         md.append("- Shared cards (`shared` = yes) are never drafted or claimed: every player may play them, up to `max_copies`.\n");
-        md.append("- Matches: best of ").append(r.competition().bestOf())
+        md.append(r.competition().playAllGames() ? "- Matches: " + r.competition().bestOf() + " games, all played (2-1 and 3-0 are different results; game difference counts every game)" : "- Matches: best of " + r.competition().bestOf())
                 .append(r.competition().format() == null ? "" : ", round-robin").append("\n");
         var t = r.transactions();
         if (t != null) {
@@ -209,7 +209,7 @@ public class BriefService {
         else if (week == null) md.append("The regular season is over.\n");
         else if (mine == null) md.append("Week ").append(week.week()).append(": no match for you.\n");
         else if (mine.b() == null) md.append("Week ").append(week.week()).append(": a bye.\n");
-        else md.append("This week's match, week ").append(week.week()).append(" (").append(dates(week)).append(", best of ").append(week.bestOf())
+        else md.append("This week's match, week ").append(week.week()).append(" (").append(dates(week)).append(", ").append(length(week))
                 .append("): against **").append(name(opponent(mine))).append("**")
                 .append(mine.result() == null ? ", not played yet.\n" : ", already played: " + result(mine) + ".\n");
 
@@ -250,6 +250,10 @@ public class BriefService {
         return a.left() + " of " + limit + " " + what + (limit == 1 ? "" : "s") + " (" + a.used() + " used)";
     }
 
+    private static String length(WeekView w) {
+        return w.playAllGames() ? w.bestOf() + " games, all played" : "best of " + w.bestOf();
+    }
+
     private static ScheduleService.PlayerRef opponent(MatchView m) {
         return m.a().you() ? m.b() : m.a();
     }
@@ -275,7 +279,7 @@ public class BriefService {
         md.append("## Schedule and results\n\n");
         for (WeekView w : s.weeks()) {
             md.append("**Week ").append(w.week()).append("** (").append(dates(w))
-                    .append(", best of ").append(w.bestOf()).append(")").append(w.current() && s.currentWeek() > 0 ? ", this week" : "").append("\n");
+                    .append(", ").append(length(w)).append(")").append(w.current() && s.currentWeek() > 0 ? ", this week" : "").append("\n");
             for (MatchView m : w.matches()) {
                 md.append("- ");
                 if (m.b() == null) md.append(name(m.a())).append(": bye");
