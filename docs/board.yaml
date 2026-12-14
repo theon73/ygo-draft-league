@@ -11,6 +11,14 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
+  - id: YGO-181
+    title: Bot rules for the tier-3 cards on the fallback
+    status: doing
+    notes: >
+      The 88 Gauntlet tier-3 cards the coverage report leaves to the generic fallback, grouped like YGO-143's tier
+      4-6 review. Proposal in docs/bot-card-rules.md ("Coverage review: tier 3"), decided by Theo as recommended (2026-12-14).
+    links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
+
   - id: YGO-179
     title: Exports after shared cards
     status: doing

@@ -7,9 +7,9 @@ first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 2715
 - With an effect the bot activates: 1335
-- Judged by a rule everywhere: 763
-- **Left to the fallback somewhere: 572** (by Gauntlet tier: tier 3 88, tier 2 216, tier 1 268)
-- Of those, with no tags at all (the bot can't judge them until they're tagged): 151
+- Judged by a rule everywhere: 851
+- **Left to the fallback somewhere: 484** (by Gauntlet tier: tier 2 216, tier 1 268)
+- Of those, with no tags at all (the bot can't judge them until they're tagged): 130
 
 The fallback, by where the card is offered:
 
@@ -18,98 +18,10 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, at their End Phase 2, attack/trap 50, battle boost (YGO-141) 2, blocker on a direct attack 4, burn 86, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, face-down in Main Phase 2 11, fine whenever offered 9, lock: when it costs the opponent more 12, negate 118, never used (rule 25) 1, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 14, trick 58, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Trap monster: a blocker, or a Tribute at their End Phase 6, at their End Phase 2, attack/trap 50, battle boost (YGO-141) 2, battle response, at its moment 14, blocker on a direct attack 4, burn 86, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 73, equip 113, face-down in Main Phase 2 11, fine whenever offered 30, its family rule, the sacrifice its cost 18, lock: when it costs the opponent more 29, negate 118, never used (rule 25) 1, never, unless a deck plan uses it 6, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, position or attack stopper: what it wins or stops 13, recover 35, removal 354, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 37, support: placed whenever, never over the bot's own Field Spell 9, trick 58, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
-| 3 | A Feather of the Phoenix (49140998) | spell | Main Phase | todeck | discards |
-| 3 | A Hero Emerges (21597117) | trap | Main Phase, Response | tograve, specialsummon |  |
-| 3 | A Legendary Ocean (295517) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | A Rival Appears! (5728014) | trap | Main Phase, Response | specialsummon |  |
-| 3 | Allure of Darkness (1475311) | spell | Main Phase | banish, tograve, draw |  |
-| 3 | Ancient City - Rainbow Ruins (34487429) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | Ancient Gear Castle (92001300) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Ancient Rules (10667321) | spell | Main Phase | specialsummon |  |
-| 3 | Barrel Behind the Door (78783370) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Blind Destruction (32015116) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Blizzard Dragon (61802346) | effect | Main Phase | cannot-attack |  |
-| 3 | Bottomless Shifting Sand (76532077) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Call of the Earthbound (65743242) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Card Trader (48712195) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Chain Burst (48276469) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Chain Destruction (1248895) | trap | Main Phase, Response | destroy |  |
-| 3 | Chain Energy (79323590) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Cloak and Dagger (8323633) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Cloning (86871614) | trap | Main Phase, Response | specialsummon |  |
-| 3 | Coffin Seller (65830223) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Common Charity (40465719) | trap | Main Phase, Response | banish, tograve, draw |  |
-| 3 | Contract with the Abyss (69035382) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Cost Down (23265313) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Cry Havoc! (39712330) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Curse of Anubis (66742250) | trap | Main Phase, Response | position | affects both sides; doubtful tags |
-| 3 | Curse of Darkness (84970821) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Cyber Shadow Gardna (90440725) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| 3 | DNA Surgery (74701381) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | DNA Transplant (56769674) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Damage Condenser (28378427) | trap | Main Phase, Response | specialsummon | discards; damage step |
-| 3 | Dark Fusion (94820406) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Dark Magic Curtain (99789342) | spell | Main Phase | specialsummon | pays half its LP |
-| 3 | Dark Room of Nightmare (85562745) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Dark Snake Syndrome (47233801) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Dimension Wall (67095270) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Dimensional Fissure (81674782) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Dora of Fate (67464807) | trap | Main Phase, Response | places itself (no tagged activation) |  |
-| 3 | Double Spell (24096228) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Double Summon (43422537) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Dragon's Mirror (71490127) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Dragon's Rage (54178050) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Earth Chant (59820352) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Earthquake (82828051) | spell | Main Phase | position | affects both sides; doubtful tags |
-| 3 | Elemental HERO Tempest (83121692) | fusion | Main Phase | battle-protect |  |
-| 3 | Embodiment of Apophis (28649820) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| 3 | Exchange (5556668) | spell | Main Phase | tohand |  |
-| 3 | Field Barrier (7153114) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Fiend's Hand Mirror (58607704) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Fiend's Sanctuary (24874630) | spell | Main Phase | specialsummon |  |
-| 3 | Final Attack Orders (52503575) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Frontline Base (46181000) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
-| 3 | Fusion Gate (33550694) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Gear Golem the Moving Fortress (30190809) | effect | Main Phase | direct-attack | pays 800 LP |
-| 3 | Gravekeeper's Servant (16762927) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Harpies' Hunting Ground (75782277) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | Heart of the Underdog (35762283) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | King Dragun (13756293) | fusion | Main Phase | specialsummon |  |
-| 3 | Macro Cosmos (30241314) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| 3 | Magical Hats (81210420) | trap | Main Phase, Response | position, specialsummon |  |
-| 3 | Magical Mallet (85852291) | spell | Main Phase | todeck, draw | doubtful tags |
-| 3 | Mask of Restrict (29549364) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Meteorain (64274292) | trap | Main Phase, Response | pierce |  |
-| 3 | Necrovalley (47355498) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | Nightmare Wheel (54704216) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Order to Charge (78986941) | spell | Main Phase, Response | destroy |  |
-| 3 | Pandemonium (94585852) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | Pot of Avarice (67169062) | spell | Main Phase | todeck, draw |  |
-| 3 | Power Bond (37630732) | spell | Main Phase | places itself (no tagged activation) |  |
-| 3 | Precious Cards from Beyond (68304813) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Rainbow Life (34002992) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Raviel, Lord of Phantasms (69890967) | effect | Main Phase | stat | Tributes |
-| 3 | Reasoning (58577036) | spell | Main Phase | specialsummon | doubtful tags |
-| 3 | Return from the Different Dimension (27174286) | trap | Main Phase, Response | specialsummon | pays half its LP |
-| 3 | Rope of Life (93382620) | trap | Main Phase, Response | specialsummon |  |
-| 3 | Royal Command (33950246) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Second Coin Toss (36562627) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| 3 | Six Samurai United (72345736) | spell | Main Phase | places itself (no tagged activation) | doubtful tags; Continuous (copies stack) |
-| 3 | Soul Absorption (68073522) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Stray Lambs (60764581) | spell | Main Phase | specialsummon | doubtful tags |
-| 3 | Stronghold the Moving Fortress (13955608) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| 3 | Stumbling (34646691) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Swords of Concealing Light (12923641) | spell | Main Phase | position | Continuous (a second copy waits, unless it has a target) |
-| 3 | The Dark Door (30606547) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | The Wicked Eraser (57793869) | effect | Main Phase | destroy |  |
-| 3 | Thunder of Ruler (91781589) | trap | Main Phase, Response | no-battle |  |
-| 3 | Two-Man Cell Battle (25578802) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| 3 | Vengeful Bog Spirit (95220856) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| 3 | Windstorm of Etaqua (59744639) | trap | Main Phase, Response | position |  |
 | 2 | A Feint Plan (68170903) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Absolute End (27744077) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | 2 | Acidic Downpour (35956022) | spell | Main Phase | places itself (no tagged activation) |  |

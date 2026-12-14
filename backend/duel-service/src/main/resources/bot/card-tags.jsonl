@@ -181,7 +181,7 @@
 {"code":10012614,"name":"Banner of Courage","kind":"spell","effects":[{"when":"continuous","actions":["stat"],"stat":{"atk":200},"conditional":true}]}
 {"code":41925941,"name":"Bark of Dark Ruler","kind":"trap","effects":[{"when":"activate","actions":["stat"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true,"cost":["?other"],"conditional":true,"review":["cost not understood: ?other"]},{"when":"continuous","actions":["stat"],"statVaries":"-val"},{"when":"continuous","actions":["stat"],"statVaries":"-val"}]}
 {"code":86325596,"name":"Baron of the Fiend Sword","kind":"normal","effects":[]}
-{"code":78783370,"name":"Barrel Behind the Door","kind":"trap","effects":[]}
+{"code":78783370,"name":"Barrel Behind the Door","kind":"trap","effects":[{"when":"activate:chaining","actions":["reflect-damage"],"side":"opp"}],"reviewed":true}
 {"code":81480460,"name":"Barrel Dragon","kind":"effect","effects":[{"when":"ignition","actions":["destroy"],"side":"opp","zone":"monster","scope":"target","count":1,"oncePerTurn":true}]}
 {"code":84478195,"name":"Barrier Statue of the Abyss","kind":"effect","effects":[]}
 {"code":19740112,"name":"Barrier Statue of the Drought","kind":"effect","effects":[]}
@@ -323,7 +323,7 @@
 {"code":69243953,"name":"Butterfly Dagger - Elma","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":300}},{"when":"trigger:leaves-field","actions":["tohand"],"side":"own","zone":"self","scope":"self","conditional":true}],"equip":"any"}
 {"code":36935434,"name":"Byroad Sacrifice","kind":"trap","effects":[{"when":"activate:destroyed-by-battle","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["code:64268668"],"conditional":true}]}
 {"code":17597059,"name":"Byser Shock","kind":"effect","effects":[{"when":"trigger:summon","actions":["bounce"],"side":"both","zone":"field","scope":"all","filter":["facedown"],"forced":true},{"when":"trigger:spsummon","actions":["bounce"],"side":"both","zone":"field","scope":"all","filter":["facedown"],"forced":true},{"when":"trigger:flipsummon","actions":["bounce"],"side":"both","zone":"field","scope":"all","filter":["facedown"],"forced":true}]}
-{"code":65743242,"name":"Call of the Earthbound","kind":"trap","effects":[]}
+{"code":65743242,"name":"Call of the Earthbound","kind":"trap","effects":[{"when":"activate","actions":["redirect-attack"],"side":"opp"}],"reviewed":true}
 {"code":16970158,"name":"Call of the Grave","kind":"trap","effects":[{"when":"activate:chaining","actions":["negate"],"conditional":true}]}
 {"code":97077563,"name":"Call of the Haunted","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1},{"when":"continuous","actions":["destroy"],"side":"event","zone":"monster","scope":"event"}]}
 {"code":4861205,"name":"Call of the Mummy","kind":"spell","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["race:ZOMBIE"],"oncePerTurn":true,"conditional":true}]}
@@ -356,7 +356,7 @@
 {"code":1248895,"name":"Chain Destruction","kind":"trap","effects":[{"when":"activate:summon","actions":["destroy"],"side":"own","zone":"deck+hand","scope":"choose","filter":["code:..."]},{"when":"activate:flipsummon","actions":["destroy"],"side":"own","zone":"deck+hand","scope":"choose","filter":["code:..."]},{"when":"activate:spsummon","actions":["destroy"],"side":"own","zone":"deck+hand","scope":"choose","filter":["code:..."]}]}
 {"code":51449743,"name":"Chain Detonation","kind":"trap","effects":[{"when":"activate","actions":["tohand","todeck","damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":500,"to":"opp"}]}]}
 {"code":57139487,"name":"Chain Disappearance","kind":"trap","effects":[{"when":"activate:summon","actions":["banish"],"side":"opp","zone":"deck+hand","scope":"all","review":["filter not understood: "]},{"when":"activate:flipsummon","actions":["banish"],"side":"opp","zone":"deck+hand","scope":"all","review":["filter not understood: "]},{"when":"activate:spsummon","actions":["banish"],"side":"opp","zone":"deck+hand","scope":"all","review":["filter not understood: "]}]}
-{"code":79323590,"name":"Chain Energy","kind":"spell","effects":[]}
+{"code":79323590,"name":"Chain Energy","kind":"spell","effects":[{"when":"continuous","actions":["lp-tax"],"side":"both"}],"reviewed":true}
 {"code":25050038,"name":"Chain Healing","kind":"trap","effects":[{"when":"activate","actions":["tohand","todeck","recover"],"side":"own","zone":"self","scope":"self","amounts":[{"recover":500,"to":"own"}]}]}
 {"code":39980304,"name":"Chain Material","kind":"trap","effects":[{"when":"continuous","actions":["cannot-attack"]},{"when":"continuous","actions":["banish","specialsummon"],"side":"own","zone":"deck+hand+monster","scope":"all","filter":["monster"]},{"when":"continuous","actions":["destroy"],"side":"event","zone":"monster","scope":"event","oncePerTurn":true,"conditional":true}]}
 {"code":91623717,"name":"Chain Strike","kind":"spell","effects":[{"when":"activate","actions":["damage"],"amounts":[{"damage":"?","to":"opp"}],"conditional":true,"review":["damage amount depends on the duel: d"]}]}
@@ -440,7 +440,7 @@
 {"code":69270537,"name":"Contact Out","kind":"spell","effects":[{"when":"activate","actions":["todeck","specialsummon"],"side":"own","zone":"monster","scope":"target","count":1,"filter":["faceup","set:SET_NEOS"]}]}
 {"code":68057622,"name":"Continuous Destruction Punch","kind":"spell","effects":[{"when":"continuous","actions":["destroy"],"side":"opp","zone":"monster","scope":"attacker","conditional":true}]}
 {"code":33244944,"name":"Contract with Exodia","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["code:12600382"],"conditional":true}]}
-{"code":69035382,"name":"Contract with the Abyss","kind":"spell","effects":[]}
+{"code":69035382,"name":"Contract with the Abyss","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["ritual","attribute:DARK"],"cost":["tribute:2"]}],"reviewed":true}
 {"code":96420087,"name":"Contract with the Dark Master","kind":"spell","effects":[]}
 {"code":82639107,"name":"Convert Contact","kind":"spell","effects":[{"when":"activate","actions":["tograve","draw"],"side":"own","zone":"deck+hand","scope":"all","filter":["set:SET_NEO_SPACIAN"],"amounts":[{"draw":2,"to":"own"}],"conditional":true}]}
 {"code":62966332,"name":"Convulsion of Nature","kind":"spell","effects":[]}
@@ -449,7 +449,7 @@
 {"code":2561846,"name":"Corruption Cell \"A\"","kind":"spell","effects":[]}
 {"code":51192573,"name":"Cosmic Horror Gangi'el","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"statVaries":"s.adval","conditional":true},{"when":"continuous","actions":["stat"],"statVaries":"s.adval","conditional":true}],"tributeSummons":[{"tributes":1,"max":1}]}
 {"code":38999506,"name":"Cosmo Queen","kind":"normal","effects":[]}
-{"code":23265313,"name":"Cost Down","kind":"spell","effects":[]}
+{"code":23265313,"name":"Cost Down","kind":"spell","effects":[{"when":"activate","actions":["level"],"side":"own","zone":"hand","scope":"all","untilEndOfTurn":true,"cost":["discard:1"]}],"reviewed":true}
 {"code":38834303,"name":"Counter Cleaner","kind":"spell","effects":[]}
 {"code":42309337,"name":"Counter Counter","kind":"trap","effects":[{"when":"activate:chaining","actions":["destroy","negate"],"side":"event","zone":"monster","scope":"event","conditional":true}]}
 {"code":11136371,"name":"Counter Gem","kind":"trap","effects":[{"when":"continuous","actions":["destroy"],"side":"own","zone":"field","scope":"all","filter":["faceup","set:SET_CRYSTAL_BEAST"],"oncePerTurn":true,"conditional":true}]}
@@ -468,7 +468,7 @@
 {"code":24082387,"name":"Crop Circles","kind":"trap","effects":[{"when":"activate","actions":["damage","specialsummon"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["set:SET_ALIEN"],"amounts":[{"damage":2000,"to":"own"}],"cost":["send-to-grave"]}]}
 {"code":37083210,"name":"Cross Counter","kind":"trap","effects":[{"when":"activate:damage-calc","actions":["destroy"],"side":"opp","zone":"monster","scope":"attacker","conditional":true}]}
 {"code":57728570,"name":"Crush Card Virus","kind":"trap","effects":[{"when":"activate","actions":["destroy"],"side":"opp","zone":"hand+monster","scope":"all","filter":["faceup"],"cost":["tribute:1"]}]}
-{"code":39712330,"name":"Cry Havoc!","kind":"trap","effects":[]}
+{"code":39712330,"name":"Cry Havoc!","kind":"trap","effects":[{"when":"ignition","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["normal"]}],"reviewed":true}
 {"code":72881007,"name":"Crystal Abundance","kind":"spell","effects":[{"when":"activate","actions":["tograve","specialsummon"],"side":"both","zone":"field","scope":"all","cost":["send-to-grave"]}]}
 {"code":95326659,"name":"Crystal Beacon","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["set:SET_CRYSTAL_BEAST"],"conditional":true}]}
 {"code":69937550,"name":"Crystal Beast Amber Mammoth","kind":"effect","effects":[]}
@@ -558,8 +558,8 @@
 {"code":37043180,"name":"D.D. Warrior","kind":"effect","effects":[{"when":"trigger:battled","actions":["banish"],"side":"opp","zone":"monster","scope":"attacker","forced":true}]}
 {"code":7572887,"name":"D.D. Warrior Lady","kind":"effect","effects":[{"when":"trigger:battled","actions":["banish"],"side":"opp","zone":"monster","scope":"attacker"}]}
 {"code":82112775,"name":"D.D.M. - Different Dimension Master","kind":"effect","effects":[{"when":"ignition","actions":["specialsummon"],"side":"own","zone":"banished","scope":"target","count":1,"filter":["faceup"],"cost":["discard:1"],"oncePerTurn":true}]}
-{"code":74701381,"name":"DNA Surgery","kind":"trap","effects":[]}
-{"code":56769674,"name":"DNA Transplant","kind":"trap","effects":[]}
+{"code":74701381,"name":"DNA Surgery","kind":"trap","effects":[{"when":"continuous","actions":["type-change"],"side":"both"}],"reviewed":true}
+{"code":56769674,"name":"DNA Transplant","kind":"trap","effects":[{"when":"continuous","actions":["attribute-change"],"side":"both"}],"reviewed":true}
 {"code":44584775,"name":"Damage = Reptile","kind":"trap","effects":[{"when":"trigger:battle-damage","actions":["specialsummon"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["atk<=dam","race:REPTILE"],"oncePerTurn":true,"conditional":true}]}
 {"code":28378427,"name":"Damage Condenser","kind":"trap","effects":[{"when":"activate:battle-damage","actions":["specialsummon"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["atk<=dam"],"cost":["discard:1"],"conditional":true}]}
 {"code":46031686,"name":"Damage Polarizer","kind":"trap","effects":[{"when":"activate:chaining","actions":["tograve","draw","negate"],"side":"own","zone":"self","scope":"self","amounts":[{"draw":1,"to":"own"},{"draw":1,"to":"opp"}],"conditional":true}]}
@@ -591,7 +591,7 @@
 {"code":674561,"name":"Dark Eruption","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["atk<=1500","attribute:DARK"]}]}
 {"code":90928333,"name":"Dark Factory of Mass Production","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"grave","scope":"target","count":2,"review":["filter not understood: "]}]}
 {"code":13722870,"name":"Dark Flare Knight","kind":"fusion","effects":[{"when":"trigger:destroyed-by-battle","actions":["specialsummon"],"side":"own","zone":"deck+hand","scope":"choose","count":1,"filter":["code:49217579"],"forced":true,"conditional":true}]}
-{"code":94820406,"name":"Dark Fusion","kind":"spell","effects":[]}
+{"code":94820406,"name":"Dark Fusion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["race:FIEND"]}],"reviewed":true}
 {"code":9159938,"name":"Dark Gray","kind":"normal","effects":[]}
 {"code":14536035,"name":"Dark Grepher","kind":"effect","effects":[{"when":"continuous","actions":["tograve"],"side":"own","zone":"hand","scope":"all","filter":["attribute:DARK","level>=5"],"conditional":true},{"when":"ignition","actions":["tograve"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["attribute:DARK"],"cost":["discard:1"],"oncePerTurn":true}]}
 {"code":53129443,"name":"Dark Hole","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"monster","scope":"all"}]}
@@ -725,8 +725,8 @@
 {"code":1896112,"name":"Dimension Explosion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"banished","scope":"target","filter":["faceup"],"cost":["?other"],"review":["cost not understood: ?other"]}]}
 {"code":23557835,"name":"Dimension Fusion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"banished","scope":"choose","filter":["faceup"],"cost":["lp:2000"]}]}
 {"code":73414375,"name":"Dimension Jar","kind":"effect","effects":[{"when":"flip","actions":["banish"],"side":"opp","zone":"grave+monster","scope":"choose","count":3}]}
-{"code":67095270,"name":"Dimension Wall","kind":"trap","effects":[]}
-{"code":81674782,"name":"Dimensional Fissure","kind":"spell","effects":[]}
+{"code":67095270,"name":"Dimension Wall","kind":"trap","effects":[{"when":"activate","actions":["reflect-damage"],"side":"opp"}],"reviewed":true}
+{"code":81674782,"name":"Dimensional Fissure","kind":"spell","effects":[{"when":"continuous","actions":["grave-to-banish"],"side":"both"}],"reviewed":true}
 {"code":98666339,"name":"Dimensional Inversion","kind":"trap","effects":[{"when":"activate:remove","actions":["specialsummon"]}]}
 {"code":70342110,"name":"Dimensional Prison","kind":"trap","effects":[{"when":"activate:attack","actions":["banish"],"side":"event","zone":"monster","scope":"event","conditional":true}]}
 {"code":22959079,"name":"Dimensionhole","kind":"spell","effects":[{"when":"activate","actions":["banish"],"side":"own","zone":"monster","scope":"target","count":1}]}
@@ -756,8 +756,8 @@
 {"code":34187685,"name":"Double Attack","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"own","zone":"monster","scope":"target","count":1,"filter":["faceup","level<=lv-1"],"untilEndOfTurn":true,"cost":["?other"],"conditional":true,"review":["cost not understood: ?other"]}]}
 {"code":44436472,"name":"Double Coston","kind":"effect","effects":[]}
 {"code":3682106,"name":"Double Snare","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"field","scope":"target","count":1,"filter":["faceup"]}]}
-{"code":24096228,"name":"Double Spell","kind":"spell","effects":[]}
-{"code":43422537,"name":"Double Summon","kind":"spell","effects":[]}
+{"code":24096228,"name":"Double Spell","kind":"spell","effects":[{"when":"activate","actions":["copy-spell"],"side":"opp","zone":"grave","scope":"target","count":1,"cost":["discard:1"]}],"reviewed":true}
+{"code":43422537,"name":"Double Summon","kind":"spell","effects":[{"when":"activate","actions":["extra-summon"],"side":"own"}],"reviewed":true}
 {"code":67223587,"name":"Double Tag Team","kind":"trap","effects":[{"when":"activate:spsummon","actions":["specialsummon"],"side":"own","zone":"deck+hand","scope":"choose","count":1,"filter":["level<=4","set:SET_GLADIATOR"],"conditional":true}]}
 {"code":21007444,"name":"Double-Edged Sword Technique","kind":"trap","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":2,"filter":["set:SET_SIX_SAMURAI"],"untilEndOfTurn":true},{"when":"continuous","actions":["destroy","damage"],"amounts":[{"damage":"?","to":"own"}],"oncePerTurn":true,"conditional":true,"review":["damage amount depends on the duel: dam","no target or group found"]}]}
 {"code":16435215,"name":"Dragged Down into the Grave","kind":"spell","effects":[{"when":"activate","actions":["tograve","draw"],"side":"opp","zone":"hand","scope":"choose","amounts":[{"draw":1,"to":"own"},{"draw":1,"to":"opp"}],"conditional":true}]}
@@ -770,7 +770,7 @@
 {"code":1435851,"name":"Dragon Treasure","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":300}},{"when":"equip","actions":["stat"],"stat":{"def":300}}],"equip":"any"}
 {"code":66672569,"name":"Dragon Zombie","kind":"normal","effects":[]}
 {"code":55991637,"name":"Dragon's Gunfire","kind":"spell","effects":[{"when":"activate","actions":["damage"],"amounts":[{"damage":800,"to":"opp"}],"conditional":true},{"when":"activate","actions":["destroy"],"side":"both","zone":"monster","scope":"target","count":1,"filter":["def<=800","faceup"],"conditional":true}]}
-{"code":71490127,"name":"Dragon's Mirror","kind":"spell","effects":[]}
+{"code":71490127,"name":"Dragon's Mirror","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["race:DRAGON"]}],"reviewed":true}
 {"code":54178050,"name":"Dragon's Rage","kind":"trap","effects":[{"when":"continuous","actions":["pierce"]}]}
 {"code":70681994,"name":"Dragoness the Wicked Knight","kind":"fusion","effects":[]}
 {"code":32437102,"name":"Dragonic Attack","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":500}},{"when":"equip","actions":["stat"],"stat":{"def":500}}],"equip":"any"}
@@ -794,7 +794,7 @@
 {"code":46508640,"name":"Dweller in the Depths","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"statVaries":"s.atkval"}]}
 {"code":213326,"name":"E - Emergency Call","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["monster","set:SET_ELEMENTAL_HERO"]}]}
 {"code":53693416,"name":"Eagle Eye","kind":"effect","effects":[]}
-{"code":59820352,"name":"Earth Chant","kind":"spell","effects":[]}
+{"code":59820352,"name":"Earth Chant","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["ritual","attribute:EARTH"],"cost":["tribute:2"]}],"reviewed":true}
 {"code":53461122,"name":"Earth Effigy","kind":"effect","effects":[]}
 {"code":67105242,"name":"Earthbound Spirit","kind":"normal","effects":[]}
 {"code":82828051,"name":"Earthquake","kind":"spell","effects":[{"when":"activate","actions":["position"],"side":"both","zone":"monster","scope":"all","review":["filter not understood: "]}]}
@@ -942,10 +942,10 @@
 {"code":2863439,"name":"Fiend Reflection #2","kind":"normal","effects":[]}
 {"code":26566878,"name":"Fiend Scorpion","kind":"normal","effects":[]}
 {"code":66235877,"name":"Fiend Skull Dragon","kind":"fusion","effects":[{"when":"continuous","actions":["negate-effects"]},{"when":"continuous","actions":["negate"],"side":"own","zone":"self","scope":"self"}]}
-{"code":58607704,"name":"Fiend's Hand Mirror","kind":"trap","effects":[]}
+{"code":58607704,"name":"Fiend's Hand Mirror","kind":"trap","effects":[{"when":"activate:chaining","actions":["redirect-target"],"side":"opp"}],"reviewed":true}
 {"code":24874630,"name":"Fiend's Sanctuary","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"self","scope":"self"},{"when":"continuous","actions":["cannot-attack"]},{"when":"continuous","actions":["destroy","upkeep"],"cost":["lp:1000"],"oncePerTurn":true,"conditional":true}]}
 {"code":55428811,"name":"Fifth Hope","kind":"spell","effects":[{"when":"activate","actions":["todeck","draw"],"side":"own","zone":"grave","scope":"target","count":5,"filter":["set:SET_ELEMENTAL_HERO"],"amounts":[{"draw":"?","to":"own"}],"review":["draw amount depends on the duel: e:GetLabel()"]}]}
-{"code":52503575,"name":"Final Attack Orders","kind":"trap","effects":[]}
+{"code":52503575,"name":"Final Attack Orders","kind":"trap","effects":[{"when":"continuous","actions":["position"],"side":"both","zone":"monster","scope":"all","filter":["faceup"]}],"reviewed":true}
 {"code":95308449,"name":"Final Countdown","kind":"spell","effects":[]}
 {"code":18591904,"name":"Final Destiny","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"both","zone":"field","scope":"all","cost":["discard:5"]}]}
 {"code":73134081,"name":"Final Flame","kind":"spell","effects":[{"when":"activate","actions":["damage"],"amounts":[{"damage":600,"to":"opp"}]}]}
@@ -1018,7 +1018,7 @@
 {"code":39711336,"name":"Fushioh Richie","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"trigger:flip","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["race:ZOMBIE"]},{"when":"quick:chaining","actions":["destroy","negate"],"side":"event","zone":"monster","scope":"event","conditional":true}]}
 {"code":51632798,"name":"Fusilier Dragon, the Dual-Mode Beast","kind":"effect","effects":[],"tributeSummons":[{"tributes":0,"max":0,"atk":1400}]}
 {"code":98336111,"name":"Fusion Devourer","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"side":"own","zone":"self","scope":"self","conditional":true}]}
-{"code":33550694,"name":"Fusion Gate","kind":"spell","effects":[]}
+{"code":33550694,"name":"Fusion Gate","kind":"spell","effects":[{"when":"ignition","actions":["specialsummon"],"side":"both","zone":"extra","scope":"choose","count":1}],"reviewed":true}
 {"code":73026394,"name":"Fusion Guard","kind":"trap","effects":[{"when":"activate:chaining","actions":["tograve","negate"],"side":"own","zone":"extra","scope":"pick","pick":"random","conditional":true,"review":["filter not understood: "]}]}
 {"code":18511384,"name":"Fusion Recovery","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["code:CARD_POLYMERIZATION"]}]}
 {"code":26902560,"name":"Fusion Sage","kind":"spell","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["code:CARD_POLYMERIZATION"]}]}
@@ -1567,7 +1567,7 @@
 {"code":82432018,"name":"Mask of Brutality","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":1000}},{"when":"equip","actions":["stat"],"stat":{"def":-1000}},{"when":"continuous","actions":["destroy","upkeep"],"cost":["lp:1000"],"oncePerTurn":true,"conditional":true}],"equip":"any"}
 {"code":28933734,"name":"Mask of Darkness","kind":"effect","effects":[{"when":"flip","actions":["search"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["trap"]}]}
 {"code":20765952,"name":"Mask of Dispel","kind":"spell","effects":[{"when":"trigger:standby","actions":["damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":500,"to":"?"}],"forced":true,"oncePerTurn":true,"conditional":true}]}
-{"code":29549364,"name":"Mask of Restrict","kind":"trap","effects":[]}
+{"code":29549364,"name":"Mask of Restrict","kind":"trap","effects":[{"when":"continuous","actions":["no-tribute"],"side":"both"}],"reviewed":true}
 {"code":57882509,"name":"Mask of Weakness","kind":"trap","effects":[{"when":"activate","actions":["stat"],"side":"opp","zone":"monster","scope":"attacker","stat":{"atk":-700},"untilEndOfTurn":true,"conditional":true},{"when":"continuous","actions":["stat"],"stat":{"atk":-700}}]}
 {"code":56948373,"name":"Mask of the Accursed","kind":"spell","effects":[{"when":"equip","actions":["cannot-attack"]},{"when":"trigger:standby","actions":["damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":500,"to":"?"}],"forced":true,"oncePerTurn":true,"conditional":true}],"equip":"any"}
 {"code":48948935,"name":"Masked Beast Des Gardius","kind":"effect","effects":[{"when":"trigger:to-grave","actions":["equip"],"side":"opp","zone":"monster","scope":"target","count":1,"filter":["faceup"],"forced":true,"conditional":true},{"when":"equip","actions":["control"]}]}
@@ -1931,7 +1931,7 @@
 {"code":79407975,"name":"Rainbow Dark Dragon","kind":"effect","effects":[{"when":"continuous","actions":["banish"],"side":"own","zone":"grave+monster","scope":"all","filter":["attribute:DARK"],"conditional":true},{"when":"ignition","actions":["stat"],"side":"own","zone":"self","scope":"self","cost":["banish"]},{"when":"continuous","actions":["stat"],"statVaries":"e:GetLabel()*500"}]}
 {"code":79856792,"name":"Rainbow Dragon","kind":"effect","effects":[{"when":"quick","actions":["stat"],"side":"own","zone":"self","scope":"self","cost":["send-to-grave"],"conditional":true},{"when":"ignition","actions":["todeck"],"side":"both","zone":"field","scope":"all","cost":["banish"],"conditional":true},{"when":"continuous","actions":["stat"],"statVaries":"e:GetLabel()*1000"}]}
 {"code":21347810,"name":"Rainbow Flower","kind":"effect","effects":[{"when":"continuous","actions":["direct-attack"]}]}
-{"code":34002992,"name":"Rainbow Life","kind":"trap","effects":[]}
+{"code":34002992,"name":"Rainbow Life","kind":"trap","effects":[{"when":"activate","actions":["damage-to-recover"],"side":"own","untilEndOfTurn":true,"cost":["discard:1"]}],"reviewed":true}
 {"code":86346643,"name":"Rainbow Neos","kind":"fusion","effects":[{"when":"ignition","actions":["todeck"],"side":"opp","zone":"monster","scope":"all","cost":["send-to-grave"],"oncePerTurn":true},{"when":"ignition","actions":["todeck"],"side":"opp","zone":"field","scope":"all","filter":["spelltrap"],"cost":["send-to-grave"],"oncePerTurn":true},{"when":"ignition","actions":["todeck"],"side":"opp","zone":"grave","scope":"all","cost":["mill"],"oncePerTurn":true}]}
 {"code":7617253,"name":"Rainbow Path","kind":"trap","effects":[{"when":"activate:attack","actions":["search","negate-attack"],"side":"own","zone":"deck","scope":"choose","filter":["set:SET_ULTIMATE_CRYSTAL"],"cost":["send-to-grave"],"conditional":true}]}
 {"code":12735388,"name":"Rainbow Veil","kind":"spell","effects":[{"when":"continuous","actions":["negate-effects"],"side":"own","zone":"self","scope":"self","conditional":true},{"when":"continuous","actions":["negate-effects"],"conditional":true},{"when":"continuous","actions":["negate"],"side":"own","zone":"self","scope":"self"}],"equip":"any"}
@@ -2082,7 +2082,7 @@
 {"code":2468169,"name":"Sealmaster Meisei","kind":"normal","effects":[]}
 {"code":67646312,"name":"Searchlightman","kind":"effect","effects":[]}
 {"code":22537443,"name":"Sebek's Blessing","kind":"spell","effects":[{"when":"activate:battle-damage","actions":["recover"],"amounts":[{"recover":"?","to":"own"}],"conditional":true,"review":["recover amount depends on the duel: d"]}]}
-{"code":36562627,"name":"Second Coin Toss","kind":"spell","effects":[]}
+{"code":36562627,"name":"Second Coin Toss","kind":"spell","effects":[{"when":"continuous","actions":["redo-coin"],"side":"own"}],"reviewed":true}
 {"code":19086954,"name":"Second Goblin","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","oncePerTurn":true,"conditional":true}]}
 {"code":27053506,"name":"Secret Barrel","kind":"trap","effects":[{"when":"activate","actions":["damage"],"amounts":[{"damage":"?","to":"opp"}],"review":["damage amount depends on the duel: dam"]}]}
 {"code":77876207,"name":"Secret Pass to the Treasures","kind":"spell","effects":[{"when":"activate","actions":["direct-attack"],"side":"own","zone":"monster","scope":"target","count":1,"filter":["atk<=1000","faceup"],"untilEndOfTurn":true},{"when":"continuous","actions":["direct-attack"]}]}

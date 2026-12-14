@@ -40,7 +40,14 @@ final class CoverageRules {
         DECK_HAND("deck and hand: whenever offered"),
         HAND_DESTRUCTION("when the bot's hand is the worse"),
         FACE_DOWN("face-down in Main Phase 2"),
-        FIRES("on the opponent's turn: blocks an attack, or Tokens at their End Phase");
+        FIRES("on the opponent's turn: blocks an attack, or Tokens at their End Phase"),
+        // YGO-181, the tier 3 review (CoverageTier3).
+        SUPPORT("support: placed whenever, never over the bot's own Field Spell"),
+        POSITION_STOP("position or attack stopper: what it wins or stops"),
+        BATTLE("battle response, at its moment"),
+        TRAP_MONSTER("Trap monster: a blocker, or a Tribute at their End Phase"),
+        SACRIFICE("its family rule, the sacrifice its cost"),
+        NEVER("never, unless a deck plan uses it");
 
         final String label;
 
@@ -59,6 +66,13 @@ final class CoverageRules {
             METAMORPHOSIS = 46411259, DIMENSION_FUSION = 23557835, MONSTER_GATE = 43040603, LAST_WILL = 85602018,
             ADVANCED_RITUAL_ART = 46052429, OVERLOAD_FUSION = 3659803, MAUSOLEUM = 80921533, ULTIMATE_OFFERING = 80604091;
     static final int CHIMERATECH_OVERDRAGON = 64599569;
+    // YGO-181: the summon spells of the tier 3 review (group 6).
+    static final int A_RIVAL_APPEARS = 5728014, ANCIENT_RULES = 10667321, FIENDS_SANCTUARY = 24874630, STRAY_LAMBS = 60764581,
+            RETURN_FROM_DD = 27174286, DARK_MAGIC_CURTAIN = 99789342, TWO_MAN_CELL_BATTLE = 25578802, KING_DRAGUN = 13756293,
+            REASONING = 58577036, CRY_HAVOC = 39712330, DOUBLE_SUMMON = 43422537, COST_DOWN = 23265313,
+            DARK_FUSION = 94820406, DRAGONS_MIRROR = 71490127, FUSION_GATE = 33550694, POWER_BOND = 37630732,
+            CONTRACT_WITH_THE_ABYSS = 69035382, EARTH_CHANT = 59820352;
+    static final int DARK_MAGICIAN_ATTACK = 2500;
 
     /** Theo's decisions (2026-12-09), by passcode. */
     static final Map<Integer, Cover> TABLE = Map.ofEntries(
@@ -97,7 +111,70 @@ final class CoverageRules {
             entry(14536035, Cover.DECK_HAND),  // Dark Grepher
             entry(74519184, Cover.HAND_DESTRUCTION),   // Hand Destruction
             // Theo, YGO-157 (from the Fiends deck plan): never on the bot's own turn.
-            entry(FIRES_OF_DOOMSDAY, Cover.FIRES));
+            entry(FIRES_OF_DOOMSDAY, Cover.FIRES),
+
+            // YGO-181, the tier 3 review (Theo, 2026-12-14, all as recommended). 1. Fine whenever offered.
+            entry(48712195, Cover.WHENEVER),   // Card Trader
+            entry(35762283, Cover.WHENEVER),   // Heart of the Underdog
+            entry(68304813, Cover.WHENEVER),   // Precious Cards from Beyond
+            entry(36562627, Cover.WHENEVER),   // Second Coin Toss
+            entry(68073522, Cover.WHENEVER),   // Soul Absorption
+            entry(65830223, Cover.WHENEVER),   // Coffin Seller
+            entry(85562745, Cover.WHENEVER),   // Dark Room of Nightmare
+            entry(54178050, Cover.WHENEVER),   // Dragon's Rage
+            entry(16762927, Cover.WHENEVER),   // Gravekeeper's Servant
+            entry(1248895, Cover.WHENEVER),    // Chain Destruction (offered on summons; the fallback answers only theirs)
+            entry(58607704, Cover.WHENEVER),   // Fiend's Hand Mirror
+            entry(78783370, Cover.WHENEVER),   // Barrel Behind the Door (offered only against damage)
+            entry(86871614, Cover.WHENEVER),   // Cloning (a free copy of their summon)
+            entry(67169062, Cover.WHENEVER),   // Pot of Avarice
+            entry(5556668, Cover.WHENEVER),    // Exchange (its picks like a search: take their best, give the least useful)
+            // 2. Field Spells and supports.
+            entry(CoverageTier3.A_LEGENDARY_OCEAN, Cover.SUPPORT), entry(CoverageTier3.NECROVALLEY, Cover.SUPPORT),
+            entry(CoverageTier3.RAINBOW_RUINS, Cover.SUPPORT), entry(CoverageTier3.HARPIES_HUNTING_GROUND, Cover.SUPPORT),
+            entry(CoverageTier3.PANDEMONIUM, Cover.SUPPORT), entry(CoverageTier3.ANCIENT_GEAR_CASTLE, Cover.SUPPORT),
+            entry(CoverageTier3.FRONTLINE_BASE, Cover.SUPPORT), entry(CoverageTier3.SIX_SAMURAI_UNITED, Cover.SUPPORT),
+            // 3. Locks.
+            entry(CoverageTier3.STUMBLING, Cover.LOCK), entry(CoverageTier3.VENGEFUL_BOG_SPIRIT, Cover.LOCK),
+            entry(CoverageTier3.THE_DARK_DOOR, Cover.LOCK), entry(CoverageTier3.MACRO_COSMOS, Cover.LOCK),
+            entry(CoverageTier3.DIMENSIONAL_FISSURE, Cover.LOCK), entry(CoverageTier3.MASK_OF_RESTRICT, Cover.LOCK),
+            entry(CoverageTier3.ROYAL_COMMAND, Cover.LOCK), entry(CoverageTier3.CHAIN_BURST, Cover.LOCK),
+            entry(CoverageTier3.CURSE_OF_DARKNESS, Cover.LOCK), entry(CoverageTier3.CHAIN_ENERGY, Cover.LOCK),
+            entry(CoverageTier3.DARK_SNAKE_SYNDROME, Cover.LOCK), entry(CoverageTier3.FIELD_BARRIER, Cover.LOCK),
+            // 4. Position and attack stoppers.
+            entry(CoverageTier3.SWORDS_OF_CONCEALING_LIGHT, Cover.POSITION_STOP), entry(CoverageTier3.WINDSTORM_OF_ETAQUA, Cover.POSITION_STOP),
+            entry(CoverageTier3.BLIZZARD_DRAGON, Cover.POSITION_STOP), entry(CoverageTier3.NIGHTMARE_WHEEL, Cover.POSITION_STOP),
+            entry(CoverageTier3.THUNDER_OF_RULER, Cover.POSITION_STOP), entry(CoverageTier3.EARTHQUAKE, Cover.POSITION_STOP),
+            entry(CoverageTier3.CURSE_OF_ANUBIS, Cover.POSITION_STOP), entry(CoverageTier3.FINAL_ATTACK_ORDERS, Cover.POSITION_STOP),
+            // 5. Battle responses (Rope of Life keeps its own rule, YGO-162).
+            entry(CoverageTier3.CALL_OF_THE_EARTHBOUND, Cover.BATTLE), entry(CoverageTier3.DIMENSION_WALL, Cover.BATTLE),
+            entry(CoverageTier3.MAGICAL_HATS, Cover.BATTLE), entry(CoverageTier3.A_HERO_EMERGES, Cover.BATTLE),
+            entry(CoverageTier3.RAINBOW_LIFE, Cover.BATTLE), entry(CoverageTier3.METEORAIN, Cover.BATTLE),
+            entry(CoverageTier3.DAMAGE_CONDENSER, Cover.BATTLE),
+            // 6. Summon spells (the summon rule) and Trap monsters.
+            entry(A_RIVAL_APPEARS, Cover.SUMMON_SPELL), entry(ANCIENT_RULES, Cover.SUMMON_SPELL),
+            entry(FIENDS_SANCTUARY, Cover.SUMMON_SPELL), entry(STRAY_LAMBS, Cover.SUMMON_SPELL),
+            entry(RETURN_FROM_DD, Cover.SUMMON_SPELL), entry(DARK_MAGIC_CURTAIN, Cover.SUMMON_SPELL),
+            entry(TWO_MAN_CELL_BATTLE, Cover.SUMMON_SPELL), entry(KING_DRAGUN, Cover.SUMMON_SPELL),
+            entry(REASONING, Cover.SUMMON_SPELL), entry(CRY_HAVOC, Cover.SUMMON_SPELL),
+            entry(DOUBLE_SUMMON, Cover.SUMMON_SPELL), entry(COST_DOWN, Cover.SUMMON_SPELL),
+            entry(DARK_FUSION, Cover.SUMMON_SPELL), entry(DRAGONS_MIRROR, Cover.SUMMON_SPELL),
+            entry(FUSION_GATE, Cover.SUMMON_SPELL), entry(POWER_BOND, Cover.SUMMON_SPELL),
+            entry(CONTRACT_WITH_THE_ABYSS, Cover.SUMMON_SPELL), entry(EARTH_CHANT, Cover.SUMMON_SPELL),
+            entry(CoverageTier3.EMBODIMENT_OF_APOPHIS, Cover.TRAP_MONSTER), entry(CoverageTier3.STRONGHOLD, Cover.TRAP_MONSTER),
+            entry(CoverageTier3.CYBER_SHADOW_GARDNA, Cover.TRAP_MONSTER),
+            // 7. Effects with a sacrifice.
+            entry(CoverageTier3.WICKED_ERASER, Cover.SACRIFICE), entry(CoverageTier3.ORDER_TO_CHARGE, Cover.SACRIFICE),
+            entry(CoverageTier3.RAVIEL, Cover.SACRIFICE), entry(CoverageTier3.TEMPEST, Cover.SACRIFICE),
+            entry(CoverageTier3.ALLURE_OF_DARKNESS, Cover.SACRIFICE), entry(CoverageTier3.COMMON_CHARITY, Cover.SACRIFICE),
+            entry(CoverageTier3.FEATHER_OF_THE_PHOENIX, Cover.SACRIFICE), entry(CoverageTier3.MAGICAL_MALLET, Cover.SACRIFICE),
+            entry(CoverageTier3.GEAR_GOLEM, Cover.SACRIFICE), entry(CoverageTier3.BLIND_DESTRUCTION, Cover.SACRIFICE),
+            entry(CoverageTier3.BOTTOMLESS_SHIFTING_SAND, Cover.SACRIFICE), entry(CoverageTier3.DORA_OF_FATE, Cover.SACRIFICE),
+            entry(CoverageTier3.DOUBLE_SPELL, Cover.SACRIFICE),
+            // 8. Never, unless a deck plan uses them.
+            entry(74701381, Cover.NEVER),   // DNA Surgery
+            entry(56769674, Cover.NEVER),   // DNA Transplant
+            entry(8323633, Cover.NEVER));   // Cloak and Dagger
 
     /**
      * Monsters whose effects only cost their controller (Theo, 2026-12-10, from the Skill Drain deck plan): negating
@@ -160,18 +237,20 @@ final class CoverageRules {
      */
     static final int UNSEEN_DECK_MONSTER = 1500;
 
-    private static final int TYPE_EFFECT = 0x20, TYPE_FUSION = 0x40, TYPE_RITUAL = 0x80;
-    private static final long RACE_MACHINE = 0x20;
-    private static final int ATTRIBUTE_DARK = 0x20;
+    private static final int TYPE_NORMAL = 0x10, TYPE_EFFECT = 0x20, TYPE_FUSION = 0x40, TYPE_RITUAL = 0x80, TYPE_UNION = 0x400;
+    private static final long RACE_MACHINE = 0x20, RACE_FIEND = 0x8, RACE_DRAGON = 0x2000;
+    private static final int ATTRIBUTE_DARK = 0x20, ATTRIBUTE_EARTH = 0x1;
 
     private final CardRules rules;
     private final Values values;
     private final Cards cards;
+    final CoverageTier3 tier3;
 
     CoverageRules(CardRules rules, Cards cards) {
         this.rules = rules;
         this.values = rules.values();
         this.cards = cards;
+        this.tier3 = new CoverageTier3(rules);
     }
 
     /**
@@ -205,6 +284,7 @@ final class CoverageRules {
             rules.normalSummonUsed = true;   // its summon is the turn's Normal Summon
         }
         if (code == ULTIMATE_OFFERING && isEffect(a, board)) offeringTributes = plannedOfferingTributes;
+        tier3.commit();
     }
 
     // ---- verdicts
@@ -225,12 +305,21 @@ final class CoverageRules {
             case END_PHASE -> response && theirEnd(board) ? new CardRules.Verdict(1, null, "their End Phase")
                     : CardRules.Verdict.no("at their End Phase");
             case SUMMON_RESPONSE -> response ? adhesion(board) : CardRules.Verdict.no("on the opponent's summons");
-            case SUMMON_SPELL -> response ? CardRules.Verdict.no("in the bot's Main Phase") : summonSpell(a, board);
+            case SUMMON_SPELL -> a.card().code() == TWO_MAN_CELL_BATTLE && isEffect(a, board)
+                    ? (board.myTurn() ? new CardRules.Verdict(1, null, "a Normal Monster at the End Phase") : CardRules.Verdict.no("the bot's End Phase"))
+                    : response ? CardRules.Verdict.no("in the bot's Main Phase") : summonSpell(a, board);
             case DECK_HAND -> response ? CardRules.Verdict.no("in the bot's Main Phase") : deckHand(a, board);
             case HAND_DESTRUCTION -> response && !theirEnd(board) ? CardRules.Verdict.no("at their End Phase, or in the bot's turn")
                     : handDestruction(a, board);
             case FIRES -> fires(board);
             case FACE_DOWN -> faceDown(a, board, response);
+            case SUPPORT -> a.card().code() == CoverageTier3.FRONTLINE_BASE && isEffect(a, board) ? summonSpell(a, board)
+                    : tier3.support(a, board, isEffect(a, board));
+            case POSITION_STOP -> tier3.position(a, board, response);
+            case BATTLE -> tier3.battle(a, board, response);
+            case TRAP_MONSTER -> tier3.trapMonster(a, board);
+            case SACRIFICE -> tier3.sacrifice(a, board, response);
+            case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
         };
     }
 
@@ -282,6 +371,8 @@ final class CoverageRules {
             }
             case WALL_OF_REVEALING_LIGHT -> wall(board);
             default -> {
+                CardRules.Verdict tier = tier3.lock(a, board);   // YGO-181
+                if (tier != null) yield tier;
                 Optional<CardTags.Effect> lock = attackLock(code);
                 if (lock.isEmpty()) yield CardRules.Verdict.no("untagged lock");
                 int worth = rules.lockWorth(lock.get(), board);
@@ -332,7 +423,7 @@ final class CoverageRules {
     }
 
     /** The opponent's attack just declared: {attacker, target (null: direct)}, or null. */
-    private static Card[] theirAttack(Board board) {
+    static Card[] theirAttack(Board board) {
         Card[] battle = CardRules.lastAttack(board);
         return battle != null && battle[0].controller() != board.seat() && !board.myTurn() ? battle : null;
     }
@@ -441,6 +532,8 @@ final class CoverageRules {
         Card source = board.find(a.card());
         boolean spends = !isEffect(a, board) && a.card().location() != LOCATION_MZONE;
         if (code == DIMENSION_FUSION) return dimensionFusion(spends, board);
+        CardRules.Verdict special = tier3Summon(a, code, spends, board);   // YGO-181
+        if (special != null) return special;
         int free = 5 - (int) board.me().fieldMonsters().count();
         List<Option> options = options(code, source, board);
         CardRules.Verdict best = CardRules.Verdict.no("brings nothing that wins a battle or holds the field");
@@ -540,9 +633,134 @@ final class CoverageRules {
                     out.add(new Option(c.ref(), c.attack(), tributes, 500, true, true, 0));
                 }
             }
+            // YGO-181, the tier 3 review's summon spells (group 6).
+            case A_RIVAL_APPEARS -> {
+                Set<Integer> levels = new java.util.HashSet<>(board.opponent().fieldMonsters().filter(Card::faceUp).map(Card::level).toList());
+                hand(board).filter(c -> levels.contains(c.level())).forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
+            }
+            case ANCIENT_RULES -> hand(board).filter(c -> c.level() >= 5 && (c.type() & TYPE_NORMAL) != 0 && (c.type() & TYPE_EFFECT) == 0)
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
+            // It costs the turn's Normal Summon too, when the hand has one to make.
+            case DARK_MAGIC_CURTAIN -> out.add(new Option(null, DARK_MAGICIAN_ATTACK, rules.summonableAttack > 0 ? Values.CARD : 0,
+                    board.myLp() / 2, true, true, 0));
+            case KING_DRAGUN -> hand(board).filter(c -> (c.race() & RACE_DRAGON) != 0)
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
+            case CoverageTier3.FRONTLINE_BASE -> hand(board).filter(c -> c.level() <= 4 && (c.type() & TYPE_UNION) != 0)
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
+            case REASONING -> out.add(new Option(null, UNSEEN_DECK_MONSTER, 0, 0, true, true, 0));
+            // An extra Normal Summon of a Normal Monster; its cost a monster of the Graveyard banished.
+            case CRY_HAVOC -> hand(board).filter(c -> c.level() <= 4 && (c.type() & TYPE_NORMAL) != 0 && (c.type() & TYPE_EFFECT) == 0)
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
+            // Fusion spells: the materials (typically two cards) are the cost; the engine offers only what it can make.
+            case DARK_FUSION -> extra.stream().filter(c -> (c.race() & RACE_FIEND) != 0)
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), 2 * Values.CARD, 0, true, true, 0)));
+            case DRAGONS_MIRROR -> extra.stream().filter(c -> (c.race() & RACE_DRAGON) != 0)   // materials usually from the Graveyard
+                    .forEach(c -> out.add(new Option(c.ref(), c.attack(), Values.CARD, 0, true, true, 0)));
+            case FUSION_GATE -> extra.forEach(c -> out.add(new Option(c.ref(), c.attack(), 2 * Values.CARD, 0, true, true, 0)));
+            // Power Bond doubles the ATK and costs the gain at the End Phase.
+            case POWER_BOND -> extra.stream().filter(c -> (c.race() & RACE_MACHINE) != 0)
+                    .forEach(c -> out.add(new Option(c.ref(), 2 * c.attack(), 2 * Values.CARD, c.attack(), true, true, 0)));
+            // Ritual spells: the Tributes from hand or field, a card per 4 Levels or so.
+            case CONTRACT_WITH_THE_ABYSS, EARTH_CHANT -> {
+                int attribute = code == EARTH_CHANT ? ATTRIBUTE_EARTH : ATTRIBUTE_DARK;
+                hand(board).filter(c -> (c.type() & TYPE_RITUAL) != 0 && (c.attribute() & attribute) != 0)
+                        .forEach(c -> out.add(new Option(c.ref(), c.attack(), Values.CARD * ((c.level() + 3) / 4), 0, true, true, 0)));
+            }
             default -> { }
         }
         return out;
+    }
+
+    private static java.util.stream.Stream<Card> hand(Board board) {
+        return board.me().hand().stream().filter(Card::isMonster);
+    }
+
+    /**
+     * The tier 3 summon cards that aren't one monster brought now (YGO-181), or null for those that are: placing a
+     * Field Spell or a Continuous Spell whose summons come later, Tokens, Return from the Different Dimension's
+     * banished monsters for this turn, and the cards that make a summon possible (Double Summon, Cost Down).
+     */
+    private CardRules.Verdict tier3Summon(Activatable a, int code, boolean spends, Board board) {
+        boolean effect = isEffect(a, board);
+        switch (code) {
+            case FUSION_GATE -> {
+                if (effect) return null;
+                return CoverageTier3.ownFieldSpell(board) ? CardRules.Verdict.no("never over the bot's own Field Spell")
+                        : new CardRules.Verdict(1, null, "placed whenever");
+            }
+            case TWO_MAN_CELL_BATTLE -> {
+                boolean four = hand(board).anyMatch(c -> c.level() == 4 && (c.type() & TYPE_NORMAL) != 0 && (c.type() & TYPE_EFFECT) == 0);
+                return four ? new CardRules.Verdict(1, null, "a Level 4 Normal Monster in hand") : CardRules.Verdict.no("no Level 4 Normal Monster in hand");
+            }
+            case CRY_HAVOC -> {
+                if (effect) return null;
+                boolean normal = hand(board).anyMatch(c -> (c.type() & TYPE_NORMAL) != 0 && (c.type() & TYPE_EFFECT) == 0);
+                return normal ? new CardRules.Verdict(1, null, "a Normal Monster in hand") : CardRules.Verdict.no("no Normal Monster in hand");
+            }
+            case FIENDS_SANCTUARY, STRAY_LAMBS -> {
+                if (5 - board.me().fieldMonsters().count() < (code == STRAY_LAMBS ? 2 : 1)) return CardRules.Verdict.no("no free Monster Zone");
+                boolean attacked = board.me().fieldMonsters().findAny().isEmpty()
+                        && board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack() && c.attack() > 0);
+                if (code == FIENDS_SANCTUARY) {
+                    int line = rules.tributeLine(board);   // rule 9: valued with the Tribute Summon it enables
+                    if (line > Values.CARD) return new CardRules.Verdict(line - Values.CARD, null, "a Token to Tribute now");
+                    return attacked ? new CardRules.Verdict(1, null, "a blocker for an empty field") : CardRules.Verdict.no("no Tribute or block it enables");
+                }
+                // Stray Lambs takes the turn's summons (Sets stay): only when the hand has none worth making.
+                if (rules.summonableAttack > 0) return CardRules.Verdict.no("the hand has a summon to make");
+                long field = board.me().fieldMonsters().count();
+                boolean fodder = hand(board).anyMatch(c -> c.level() >= 5 && (c.type() & (TYPE_FUSION | TYPE_RITUAL)) == 0
+                        && field < (c.level() >= 7 ? 2 : 1));
+                return attacked || fodder ? new CardRules.Verdict(1, null, attacked ? "blockers for an empty field" : "Tributes for next turn")
+                        : CardRules.Verdict.no("no blockers or Tributes wanted");
+            }
+            case RETURN_FROM_DD -> {
+                if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return CardRules.Verdict.no("in the bot's Main Phase 1");
+                int free = 5 - (int) board.me().fieldMonsters().count();
+                List<Integer> back = board.me().banished().stream().filter(Card::isMonster).map(Card::attack)
+                        .sorted(Comparator.reverseOrder()).limit(Math.max(0, free)).toList();
+                if (back.isEmpty()) return CardRules.Verdict.no("nothing banished to bring back");
+                int half = board.myLp() / 2;
+                if (!rules.lpSafe(half, List.of(), 0, board)) return CardRules.Verdict.no("half the LP into lethal range");
+                int battle = rules.battleGainWith(back, List.of(), board) - rules.battleGainWith(List.of(), List.of(), board);
+                if (battle >= board.opponentLp()) return new CardRules.Verdict(Values.LETHAL, null, "lethal this turn");
+                int gain = battle - (spends ? Values.CARD : 0);
+                return gain > 0 ? new CardRules.Verdict(gain, null, "their battles this turn win " + battle)
+                        : CardRules.Verdict.no("their battles this turn win " + battle);
+            }
+            case DOUBLE_SUMMON -> {
+                if (!rules.normalSummonUsed) return CardRules.Verdict.no("after the turn's Normal Summon");
+                return summonFromHand(board, 0, Values.CARD, "a second Normal Summon");
+            }
+            case COST_DOWN -> {
+                if (rules.normalSummonUsed) return CardRules.Verdict.no("before the turn's Normal Summon");
+                if (board.me().hand().size() < 3) return CardRules.Verdict.no("nothing to discard and summon");
+                return summonFromHand(board, 2, 2 * Values.CARD, "a monster 2 Levels lower");
+            }
+            default -> {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * The best Normal Summon from hand with each monster's Level lowered by {@code lower}: its worth (rule 19) less the
+     * Tributes it then needs and {@code cost}. Only Level 5 or higher monsters when the Levels are lowered.
+     */
+    private CardRules.Verdict summonFromHand(Board board, int lower, int cost, String why) {
+        List<Card> field = board.me().fieldMonsters().sorted(Comparator.comparingInt(rules::tributeValue)).toList();
+        CardRules.Verdict best = CardRules.Verdict.no("no summon from hand that wins a battle or holds the field");
+        for (Card c : hand(board).toList()) {
+            if ((c.type() & (TYPE_FUSION | TYPE_RITUAL)) != 0 || lower > 0 && c.level() < 5) continue;
+            int level = c.level() - lower;
+            int n = level >= 7 ? 2 : level >= 5 ? 1 : 0;
+            if (field.size() < n || n == 0 && 5 - field.size() <= 0) continue;
+            int tributes = field.subList(0, n).stream().mapToInt(rules::tributeValue).sum();
+            int worth = worth(c.attack(), true, true, board);
+            int gain = worth - tributes - cost;
+            if (worth > 0 && gain > best.gain()) best = new CardRules.Verdict(gain, null, why + ": " + c.attack() + " ATK");
+        }
+        return best;
     }
 
     /**

@@ -1260,3 +1260,118 @@ with `leaves`, `selfDamage`, `atk`, `alone`); `CardRules.summonWays`, `CardRules
 Tests: `SummonRulesEngineTest` (Ohka attacks directly without a Tribute; stays in hand against a Blue-Eyes),
 `DemisePlanEngineTest` (Megamorph on their Garzett, halving their monster when ahead, held when behind; Swing for
 Garzett, and not without him).
+
+## Coverage review: tier 3 (YGO-181)
+
+The coverage report's tier 3: 88 cards the bot plays with the fallback (use it whenever the engine offers it), 21 of
+them with no tags at all. Grouped below with a recommendation each; **Theo decided all as recommended** (2026-12-14). Groups
+1-8 reuse the tier 4-6 kinds (YGO-145) or a family rule wherever one fits; the new tests are marked *new*.
+
+1. **Fine whenever offered** (one-sided, no real cost, or only offered at the right moment): Card Trader, Heart of the
+   Underdog, Precious Cards from Beyond, Second Coin Toss, Soul Absorption, Coffin Seller, Dark Room of Nightmare,
+   Dragon's Rage, Gravekeeper's Servant, Chain Destruction, Fiend's Hand Mirror, Barrel Behind the Door (only offered
+   against damage), Cloning (a free copy of their summon), Pot of Avarice, Exchange (choosing like a search: take
+   their best card, give the bot's least useful).
+2. **Field Spells and archetype supports, placed whenever, but never over the bot's own Field Spell:** A Legendary
+   Ocean, Necrovalley, Ancient City - Rainbow Ruins, Harpies' Hunting Ground, Pandemonium, Ancient Gear Castle,
+   Frontline Base (placing it; its summon is group 6), Six Samurai United (placing it; sent for the draws at 2
+   counters, or at 1 when it's about to be destroyed).
+3. **Locks, played only when they cost the opponent more than the bot** (YGO-145's lock test; the bot counts its own
+   deck list, and the opponent's cards it has seen):
+   - Stumbling, Vengeful Bog Spirit, The Dark Door: the attacks they stop on each side.
+   - Macro Cosmos, Dimensional Fissure: each side's cards that use the Graveyard (revival, Graveyard effects).
+     Macro Cosmos also brings Helios when the deck has it.
+   - Mask of Restrict: each side's Tribute Summons. Royal Command: each side's flip monsters.
+   - Chain Burst, Curse of Darkness: each side's Traps / Spells. Chain Energy: only when the bot leads on LP and its
+     hand is the smaller (*new*: it taxes the bigger hand).
+   - Dark Snake Syndrome: only while the bot leads on LP (equal damage ends the duel in the leader's favour) (*new*).
+   - Field Barrier: only when the bot has a Field Spell up.
+4. **Position and attack stoppers on the opponent's monsters** (rule 17's value test: what the change wins this turn
+   or stops next turn, less the card): Swords of Concealing Light, Windstorm of Etaqua, Blizzard Dragon and Nightmare
+   Wheel (at their best attacker), Thunder of Ruler (at their Standby Phase, when their attacks would cost the bot
+   1500 or more, like Fires of Doomsday). Earthquake, Curse of Anubis and Final Attack Orders hit both sides: the
+   same test on the net change.
+5. **Battle responses:**
+   - Call of the Earthbound: on an attack, redirected to the bot monster that wins the battle (or loses least).
+   - Dimension Wall: on an attack that costs the bot 1000 or more damage (reflected, so it's worth double).
+   - Magical Hats: on an attack that would destroy a bot monster.
+   - A Hero Emerges: on an attack, when most of the hand is monsters that would stop it.
+   - Rainbow Life: when the coming damage is lethal, or 2000 or more (it costs a discard).
+   - Meteorain: as a battle trick (rule 7), when the piercing damage this turn is worth more than the card.
+   - Rope of Life: only when the bot's hand is worth less than the revived monster plus 800.
+   - Damage Condenser: on battle damage, when the deck has a monster it can bring (the discard counted).
+6. **Summon spells and Trap monsters, by the summon rule** (rule 19 / YGO-145 group 4: the best monster it brings, used
+   when it wins a battle or holds the field; LP only out of lethal range; Tokens and small bodies valued with the
+   Tribute Summon they enable, rule 9): A Rival Appears!, Ancient Rules, Fiend's Sanctuary, Stray Lambs, Return from
+   the Different Dimension, Dark Magic Curtain, Two-Man Cell Battle, King Dragun, Frontline Base's summon, Reasoning
+   (its declaration is rule 21), Cry Havoc!, Double Summon and Cost Down (only when they enable a summon this turn),
+   the Fusion and Ritual spells (Dark Fusion, Dragon's Mirror, Fusion Gate, Power Bond with its End Phase damage as an
+   LP cost, Contract with the Abyss, Earth Chant). The Trap monsters (Embodiment of Apophis, Stronghold the Moving
+   Fortress, Cyber Shadow Gardna) on the opponent's turn: as blockers on an attack, or at their End Phase as a Tribute
+   for the bot's turn.
+7. **Effects with a sacrifice, judged by the family rule they belong to:**
+   - The Wicked Eraser destroying itself: a board wipe (rule 1, like Dark Hole with Spells and Traps).
+   - Order to Charge: targeted removal (rule 3), the Tributed Normal Monster its cost.
+   - Raviel's Tribute: a battle trick (rule 7), the Tributed monster its cost.
+   - Elemental HERO Tempest: only to protect the bot's best monster from an attack it would lose, paying with its
+     least valuable card.
+   - Allure of Darkness, Common Charity: draw (rule 8), only with a DARK / Normal monster in hand to banish.
+   - A Feather of the Phoenix: when the Graveyard card it returns is worth more than the discard.
+   - Magical Mallet: shuffling back the cards the bot can't use soon (a Level 7+ without Tributes, a lock that fails
+     its test, a trick with no target); not used when there are none.
+   - Gear Golem's direct attack (800 LP for an 800 hit): only when it's lethal.
+   - Blind Destruction: placed when the die's expected losses are the opponent's more than the bot's. Bottomless
+     Shifting Sand: when the highest ATK on the field is theirs.
+   - Dora of Fate: only when the bot holds a monster one Level below their monster's.
+   - Double Spell: judged as the Spell it copies from their Graveyard, by that card's rule, the discarded Spell its
+     cost.
+8. **Never, unless a deck plan uses them:** DNA Surgery, DNA Transplant (they only matter for a Type or Attribute
+   deck), Cloak and Dagger (naming a card the bot hasn't seen is a guess).
+
+Untagged cards (21 here) get tagged first, as in YGO-145.
+
+## Build notes (YGO-181)
+
+The eight groups are built in `CoverageTier3` (groups 2-5, 7 and the Trap monsters), with the summon spells beside
+YGO-145's in `CoverageRules` and every card in its table, so the coverage report has no tier 3 card left on the
+fallback (484 cards left, all tiers 1-2). Technical calls made while building, to revisit if play looks wrong:
+
+- **What the bot can see:** the bot doesn't know its own deck list, so the locks count the cards each side has shown:
+  the bot's hand, field, Graveyard and banished cards against the opponent's field, Graveyard and banished cards (their
+  Set cards count as Traps for Chain Burst). The bot sees more of its own, so the comparison leans toward not locking.
+  Graveyard users (Macro Cosmos, Dimensional Fissure) are cards whose tags reach into a Graveyard or trigger on going
+  there or being destroyed; Tribute users (Mask of Restrict) are Level 5+ monsters and effects that Tribute.
+- **Stumbling and Vengeful Bog Spirit** stop the monsters summoned from then on, so they're played after the bot's own
+  summon (Main Phase 2, or after its Normal Summon) when its field has more monsters than theirs. **The Dark Door** after
+  the bot's attacks, when all their attacks less their best one cost the bot more than the same for its own.
+- **Position stoppers:** one test (`CoverageTier3.swing`): the bot's battles this turn in Main Phase 1, plus their attacks
+  before and after, counted for their next turn only when the change lasts (Swords of Concealing Light, Final Attack
+  Orders). A monster forced into Defense is beaten by its DEF but worth what it was before (it goes back on their turn).
+  Earthquake assumes the bot turns its own monsters back to Attack Position (the idle loop does, where it may).
+  Windstorm of Etaqua and Curse of Anubis also on their attack; Nightmare Wheel on their attack at the attacker.
+- **Battle responses:** Call of the Earthbound counts a battle the redirected attack loses as a gain (their attacker
+  destroyed). Magical Hats on any attack that would destroy a bot monster, weighed at two chances in three. Damage
+  Condenser takes the monster as the damage's worth, at most an unseen deck monster's (1500), against the hand's least
+  valuable card. Rainbow Life answers battle damage only, not burn. Rope of Life keeps its YGO-162 rule (the report now
+  names it).
+- **Summon spells:** Fusion spells count two cards of materials (Dragon's Mirror one: usually from the Graveyard), Ritual
+  spells a card per 4 Levels; the engine offers only Fusion Monsters it can make, and the bot's pick is the best of its
+  Extra Deck of the right kind. Power Bond's End Phase damage is an LP cost, out of lethal range. Dark Magic Curtain
+  costs a card more when the hand has a Normal Summon to make. Stray Lambs only when the hand has no summon to make, as
+  blockers for an empty field or Tributes for next turn; Fiend's Sanctuary when its Token makes a Tribute Summon
+  possible now (rule 9), or as a blocker. Return from the Different Dimension in Main Phase 1, by this turn's battles.
+  Double Summon after the turn's Normal Summon, Cost Down before it, each when a summon from hand then wins a battle or
+  holds the field; the summon choice now reads a monster's Level in hand (lowered by Cost Down) instead of the printed one.
+- **Trap monsters** keep to the opponent's turn: a blocker on a direct attack, or a Tribute at their End Phase when a
+  Level 5+ in hand needs one. Cyber Shadow Gardna in their Main Phase when they have a monster that can attack.
+- **Costs picked before targets:** Elemental HERO Tempest's cost (send a card) is asked before its target, so the bot
+  keeps a separate cost pick (`CoverageTier3.costPick`, also Raviel's Tribute); it's dropped at the next Main Phase
+  decision if unused. Magical Mallet shuffles back one card the bot can't use soon (a monster short of Tributes, or a
+  group 8 card), not several.
+- **Tags:** the 21 untagged cards are tagged in `pools/tag-overrides.jsonl` with actions that keep them out of the family
+  rules (an attack-time Trap's "activate", not "activate:attack", which would make it an attack Trap).
+
+Tests: `CoverageTier3Test` (one or more per group). Smoke test: two 40-card decks of these cards (summon spells and
+sacrifices with Normal Monsters; locks, stoppers and Trap monsters) played 60 duels against each other with no refused
+answers or script errors. Against gauntlet-player-10 (200 paired duels each, same seeds), before and after: the first
+deck 61.5% to 71.5%, the second 42.5% to 49.5%.
