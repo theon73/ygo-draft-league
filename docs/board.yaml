@@ -11,14 +11,14 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-178
-    title: YGO-171's leftover bot patterns
+  - id: YGO-179
+    title: Exports after shared cards
     status: doing
     notes: >
-      Theo, 2026-12-14: Megamorph valued for every deck and, in the Demise plan, on their Garzett and when ahead on LP;
-      Swing of Memories as Garzett's Tribute; summons without a Tribute (Ohka, Mist Archfiend, Fusilier Dragon, Swift
-      Gaia). Monarchs' Soul Exchange pattern was gone in the rerun.
-    links: [docs/bot-card-rules.md, docs/deck-plans/demise.md]
+      Theo, 2026-12-14: the roster .ydk becomes every card the player may play, at its copy limit (0-copy cards left
+      out), plus the shared cards under a #shared cards comment. Brief lists the shared count and that week 0 shares
+      week 1's allowance; brief format 2.
+    links: [docs/ai-tools.md]
 
   - id: ai-connector
     title: Claude connector (MCP server, read-only)

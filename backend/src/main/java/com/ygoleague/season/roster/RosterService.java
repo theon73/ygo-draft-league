@@ -30,6 +30,12 @@ public class RosterService {
     /** Where a card goes in a deck: main-deck monsters, extra-deck monsters, spells, traps. */
     public enum Group { MONSTER, EXTRA, SPELL, TRAP }
 
+    /** A card's {@link Group} as SQL, from {@code c.frame_type} ({@code c} is the card table). */
+    public static final String GROUP_SQL = """
+            case when c.frame_type = 'spell' then 'SPELL' when c.frame_type = 'trap' then 'TRAP'
+                 when c.frame_type in ('fusion', 'synchro', 'xyz', 'link', 'fusion_pendulum', 'synchro_pendulum', 'xyz_pendulum')
+                 then 'EXTRA' else 'MONSTER' end""";
+
     /**
      * A card on a roster.
      *
@@ -99,10 +105,8 @@ public class RosterService {
         record Holding(long playerId, long cardId, int quantity, Group group, Instant at, int week, String source, Integer draftPick) {}
         List<Holding> holdings = jdbc.sql("""
                         select h.season_player_id, h.card_id, h.quantity,
-                               case when c.frame_type = 'spell' then 'SPELL' when c.frame_type = 'trap' then 'TRAP'
-                                    when c.frame_type in ('fusion', 'synchro', 'xyz', 'link', 'fusion_pendulum', 'synchro_pendulum', 'xyz_pendulum')
-                                    then 'EXTRA' else 'MONSTER' end,
-                               e.at, e.week, e.source, e.draft_pick
+                        """ + GROUP_SQL + """
+                               , e.at, e.week, e.source, e.draft_pick
                         from card_holding h join card c on c.id = h.card_id
                         left join lateral (select at, week, source, draft_pick from card_ownership_event e
                                            where e.season_id = h.season_id and e.card_id = h.card_id and e.to_player_id = h.season_player_id
