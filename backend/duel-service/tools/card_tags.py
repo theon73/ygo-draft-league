@@ -567,7 +567,7 @@ def read_card(code, name, kind):
     card = {"code": code, "name": name, "kind": kind, "effects": []}
     if "aux.AddEquipProcedure" in src:
         card["equip"] = equip_target(src)
-    summons = tribute_summons(src)
+    summons = tribute_summons(src) if kind not in ("spell", "trap") else []
     if summons:
         card["tributeSummons"] = summons
     for e in effect_blocks(src):
@@ -588,6 +588,38 @@ def tribute_summons(src):
             s["effect"] = True
         if m.group(2) == "false":
             s["only"] = True
+        out.append(s)
+    out.extend(no_tribute_summons(src))
+    return out
+
+
+def no_tribute_summons(src):
+    """A Level 5+ monster's own way to Normal Summon it without a Tribute (YGO-178): an EFFECT_SUMMON_PROC on itself
+    whose condition asks for no Tributes (`minc==0`). What the way costs, from its operation: `leaves` when it's sent
+    away at the End Phase (Majestic Mech - Ohka, Mist Archfiend), `selfDamage` the damage that then deals its owner
+    (Mist Archfiend's 1000), `atk` the ATK it's set to (Fusilier Dragon's 1400); `alone` when it must be the only card
+    in the hand (Swift Gaia)."""
+    fns = functions(src)
+    out = []
+    for e in effect_blocks(src):
+        if e.props.get("Code") != "EFFECT_SUMMON_PROC" or "EFFECT_TYPE_SINGLE" not in (e.props.get("Type") or ""):
+            continue
+        cond = fns.get((e.props.get("Condition") or "").replace("s.", ""), "")
+        if not re.search(r"minc\s*==\s*0", cond):
+            continue
+        op = fns.get((e.props.get("Operation") or "").replace("s.", ""), "")
+        s = {"tributes": 0, "max": 0}
+        if re.search(r"EVENT_PHASE\s*\+\s*PHASE_END", op):
+            s["leaves"] = True
+            ops = "".join(fns.get(n.replace("s.", ""), "") for n in re.findall(r"SetOperation\(([\w.]+)\)", op))
+            dmg = re.search(r"Duel\.Damage\(\s*tp\s*,\s*(\d+)", ops)
+            if dmg:
+                s["selfDamage"] = int(dmg.group(1))
+        atk = re.search(r"SetCode\(EFFECT_SET_BASE_ATTACK\)[\s\S]{0,80}?SetValue\(\s*(\d+)\s*\)", op)
+        if atk:
+            s["atk"] = int(atk.group(1))
+        if re.search(r"LOCATION_HAND\s*,\s*0\s*\)\s*==\s*1", cond):
+            s["alone"] = True
         out.append(s)
     return out
 

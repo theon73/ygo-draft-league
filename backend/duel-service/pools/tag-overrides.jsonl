@@ -21,3 +21,6 @@
 {"code":3659803,"name":"Overload Fusion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon","banish"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["attribute:DARK","race:MACHINE"]}]}
 {"code":80921533,"name":"Mausoleum of the Emperor","kind":"spell","effects":[{"when":"ignition","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"cost":["lp:1000"]}]}
 {"code":80604091,"name":"Ultimate Offering","kind":"trap","effects":[{"when":"quick","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"cost":["lp:500"]}]}
+# YGO-178: Megamorph sets the equipped monster's ATK to double its original while its controller has fewer LP, half
+# while more, unchanged at equal LP (statVaries "lp-double-half"): rules 5 and 6 value it per target.
+{"code":22046459,"name":"Megamorph","kind":"spell","effects":[{"when":"equip","actions":["stat"],"statVaries":"lp-double-half"}],"equip":"any"}

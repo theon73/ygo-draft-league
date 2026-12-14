@@ -54,12 +54,18 @@ class DemisePlanEngineTest {
     }
 
     static Turn play(List<BoardCard> mine, List<Integer> deck, List<BoardCard> theirs, boolean planGoesFirst, Integer theirLp) {
-        Player me = new Player(DuelSpec.Controller.BOT, null, new Deck(deck, null), null, 0, 0, null, mine, ID);
-        Player them = new Player(DuelSpec.Controller.BOT, Bots.PASSIVE, new Deck(Collections.nCopies(40, MOKEY), null), theirLp, 0, 0, null, theirs);
+        return play(mine, deck, theirs, planGoesFirst, theirLp, null, Bots.PASSIVE);
+    }
+
+    /** {@link #play} with the plan's LP and the opponent's bot (the generic one plays its turn 1: Garzett, YGO-178). */
+    static Turn play(List<BoardCard> mine, List<Integer> deck, List<BoardCard> theirs, boolean planGoesFirst, Integer theirLp,
+                     Integer myLp, String theirBot) {
+        Player me = new Player(DuelSpec.Controller.BOT, null, new Deck(deck, null), myLp, 0, 0, null, mine, ID);
+        Player them = new Player(DuelSpec.Controller.BOT, theirBot, new Deck(Collections.nCopies(40, MOKEY), null), theirLp, 0, 0, null, theirs);
         DuelSpec spec = new DuelSpec(7L, null, List.of(me, them), planGoesFirst ? 0 : 1);
         int planTurn = planGoesFirst ? 1 : 2;
         try (EngineDuel duel = TestEngine.get().start(spec)) {
-            Bot[] bots = {Bots.create(null, ID, 1, TestEngine.cards()), Bots.create(Bots.PASSIVE, null, 2, TestEngine.cards())};
+            Bot[] bots = {Bots.create(null, ID, 1, TestEngine.cards()), Bots.create(theirBot, null, 2, TestEngine.cards())};
             List<Message> all = new ArrayList<>(duel.advance());
             int n = 0;
             while (!duel.finished() && duel.turn() <= planTurn && n++ < 500) {
@@ -263,5 +269,45 @@ class DemisePlanEngineTest {
         Board.Card neo = t.me().fieldMonsters().filter(c -> c.code() == NEO).findFirst().orElseThrow();
         assertThat(neo.faceUp()).isTrue();
     }
-}
 
+    @Test
+    void megamorphTurnsTheirGarzettToZero() {
+        // YGO-178 (Theo, 2026-12-14): the generic bot Tributes Insect Knight for a 3800 Garzett on turn 1. The plan's bot
+        // is behind on LP, so Megamorph doubles his original ATK, 0: he's 0.
+        Turn t = play(List.of(hand(MEGAMORPH)), deck(), List.of(hand(GARZETT), monster(KNIGHT, 0)), false, 9000, 8000, Bots.GENERIC);
+        assertThat(t.chained()).contains(MEGAMORPH);
+        Board.Card garzett = t.them().fieldMonsters().filter(c -> c.code() == GARZETT).findFirst().orElseThrow();
+        assertThat(garzett.attack()).isZero();
+    }
+
+    @Test
+    void megamorphHalvesTheirMonsterWhenTheBotHasMoreLp() {
+        // YGO-178 (Theo, 2026-12-14): ahead on LP, Megamorph halves their Gemini Elf (1900) to 950 and Neo Bug beats it.
+        Turn t = play(List.of(hand(MEGAMORPH), monster(NEO, 0)), deck(), List.of(monster(GEMINI, 0)), false, 7000, 8000, Bots.PASSIVE);
+        assertThat(t.chained()).contains(MEGAMORPH);
+        assertThat(t.them().fieldMonsters().count()).isZero();
+    }
+
+    @Test
+    void megamorphIsHeldWhenTheBotHasFewerLpAndItIsntLethal() {
+        // Behind on LP it would double their Gemini Elf: Theo's lethal-only rule holds.
+        Turn t = play(List.of(hand(MEGAMORPH), monster(NEO, 0)), deck(), List.of(monster(GEMINI, 0)), false, 9000, 8000, Bots.PASSIVE);
+        assertThat(t.chained()).doesNotContain(MEGAMORPH);
+    }
+
+    @Test
+    void swingOfMemoriesRevivesInsectKnightAsGarzettsTribute() {
+        // YGO-178 (Theo, 2026-12-14): their Gemini Elf on the field, nothing on the bot's. Swing brings back Insect Knight,
+        // Garzett Tributes it (3800, bigger than their 1900); the Knight would die at the End Phase anyway.
+        Turn t = play(List.of(hand(SWING), hand(GARZETT), grave(KNIGHT)), deck(), List.of(monster(GEMINI, 0)), false);
+        assertThat(t.chained()).contains(SWING);
+        assertThat(t.hand()).doesNotContain(GARZETT);
+        assertThat(t.me().fieldMonsters().map(Board.Card::code).toList()).containsExactly(GARZETT);
+    }
+
+    @Test
+    void swingOfMemoriesWaitsWithoutGarzettAgainstTheirMonster() {
+        Turn t = play(List.of(hand(SWING), grave(KNIGHT)), deck(), List.of(monster(GEMINI, 0)), false);
+        assertThat(t.chained()).doesNotContain(SWING);
+    }
+}

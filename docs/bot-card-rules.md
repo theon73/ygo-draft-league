@@ -1231,3 +1231,32 @@ plan's End Phase positions are Theo's rule, so the card rules don't change posit
 
 Tests: `GeneralRulesTest`, `DemisePlanTest`, `SummonRulesEngineTest` (Penguin Soldier in the engine: bounces their two
 Set monsters, not the bot's).
+
+## YGO-171's leftovers (YGO-178)
+
+Theo, 2026-12-14, from a fresh branch-point run of each (docs/search-bot-spike.md, "YGO-171's leftovers"). Two are
+Demise plan rules (Megamorph, Swing of Memories: docs/deck-plans/demise.md); Monarchs' Soul Exchange against Instant
+Fusion or Brain Control no longer showed a pattern (10 to 5, 13 to 8) and stays as it is. For every deck:
+
+**Megamorph is valued** (rules 5 and 6, decided 2026-12-07 but never built: its tag had no ATK, so the equip rule
+answered "an equip the rules don't value yet"). It sets the monster's ATK to double its *original* ATK while its
+controller has fewer LP, half while more, and changes nothing at equal LP; tagged `statVaries: "lp-double-half"`
+(pools/tag-overrides.jsonl). The equip rule now works out each equip's change per monster: a plain equip's fixed
+boost, Megamorph's from the monster's printed ATK. So behind on LP it's a boost on the bot's own monster, ahead it's a
+weakener on theirs, and on a Great Maju Garzett (original ATK 0) it's 0 either way. Build note: a weakener that keeps
+their monster from running the bot over is now also placed in Main Phase 1 when the bot has no face-up Attack Position
+monster (it ends its turn from Main Phase 1, as YGO-171's rule 2 found for positions); before, only in Main Phase 2.
+
+**Summoning without a Tribute** (rule 23). A Level 5+ monster whose script lets it be Normal Summoned without a
+Tribute: Majestic Mech - Ohka (2400, sent to the Graveyard at the End Phase), Mist Archfiend (2400, destroyed at the
+End Phase, 1000 damage to its owner), Fusilier Dragon, the Dual-Mode Beast (1400/1000 that way), Swift Gaia the Fierce
+Knight (when it's the only card in the hand). Before, the bot only weighed the Level's Tributes and the script's ways
+with more, so with no fodder Ohka sat in hand (YGO-171's random decks: Ohka's no-Tribute summon search right 9 to 2).
+Now that way is weighed like the others, at the ATK it gets; a monster that leaves at the End Phase only for this
+turn's battles (the damage, the monsters it destroys) against the card and the damage it deals the bot, in Main Phase
+1 only, and only when that beats summoning nothing. `tools/card_tags.py` reads the way from the script (`tributes: 0`
+with `leaves`, `selfDamage`, `atk`, `alone`); `CardRules.summonWays`, `CardRules.oneTurnSummonLine`.
+
+Tests: `SummonRulesEngineTest` (Ohka attacks directly without a Tribute; stays in hand against a Blue-Eyes),
+`DemisePlanEngineTest` (Megamorph on their Garzett, halving their monster when ahead, held when behind; Swing for
+Garzett, and not without him).

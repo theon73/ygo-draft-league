@@ -1016,7 +1016,7 @@
 {"code":70865988,"name":"Full Salvo","kind":"trap","effects":[{"when":"activate","actions":["tograve","damage"],"side":"own","zone":"hand","scope":"all","amounts":[{"damage":"?","to":"opp"}],"review":["damage amount depends on the duel: dam"]}]}
 {"code":38538445,"name":"Fushi No Tori","kind":"effect","effects":[{"when":"trigger:battle-damage","actions":["recover"],"amounts":[{"recover":"?","to":"own"}],"forced":true,"conditional":true,"review":["recover amount depends on the duel: d"]}]}
 {"code":39711336,"name":"Fushioh Richie","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"trigger:flip","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["race:ZOMBIE"]},{"when":"quick:chaining","actions":["destroy","negate"],"side":"event","zone":"monster","scope":"event","conditional":true}]}
-{"code":51632798,"name":"Fusilier Dragon, the Dual-Mode Beast","kind":"effect","effects":[]}
+{"code":51632798,"name":"Fusilier Dragon, the Dual-Mode Beast","kind":"effect","effects":[],"tributeSummons":[{"tributes":0,"max":0,"atk":1400}]}
 {"code":98336111,"name":"Fusion Devourer","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":33550694,"name":"Fusion Gate","kind":"spell","effects":[]}
 {"code":73026394,"name":"Fusion Guard","kind":"trap","effects":[{"when":"activate:chaining","actions":["tograve","negate"],"side":"own","zone":"extra","scope":"pick","pick":"random","conditional":true,"review":["filter not understood: "]}]}
@@ -1537,7 +1537,7 @@
 {"code":17214465,"name":"Maiden of the Aqua","kind":"effect","effects":[]}
 {"code":79629370,"name":"Maiden of the Moonlight","kind":"normal","effects":[]}
 {"code":95701283,"name":"Majestic Mech - Goryu","kind":"effect","effects":[{"when":"continuous","actions":["pierce"]},{"when":"trigger:end","actions":["tograve"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true}],"tributeSummons":[{"tributes":1,"max":1}]}
-{"code":69303178,"name":"Majestic Mech - Ohka","kind":"effect","effects":[{"when":"trigger:end","actions":["tograve"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true}]}
+{"code":69303178,"name":"Majestic Mech - Ohka","kind":"effect","effects":[{"when":"trigger:end","actions":["tograve"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true}],"tributeSummons":[{"tributes":0,"max":0,"leaves":true}]}
 {"code":32918479,"name":"Majestic Mech - Senku","kind":"effect","effects":[{"when":"trigger:battle-damage","actions":["draw"],"amounts":[{"draw":1,"to":"own"}],"forced":true,"conditional":true},{"when":"trigger:end","actions":["tograve"],"side":"own","zone":"self","scope":"self","forced":true,"oncePerTurn":true}]}
 {"code":60102563,"name":"Maji-Gire Panda","kind":"effect","effects":[{"when":"trigger:destroyed","actions":["stat"],"side":"own","zone":"self","scope":"self","stat":{"atk":500},"forced":true,"conditional":true},{"when":"continuous","actions":["stat"],"stat":{"atk":500}}]}
 {"code":9074847,"name":"Major Riot","kind":"trap","effects":[{"when":"activate:to_hand","actions":["bounce","specialsummon"],"side":"both","zone":"monster","scope":"all","conditional":true}]}
@@ -1592,7 +1592,7 @@
 {"code":46820049,"name":"Mefist the Infernal General","kind":"effect","effects":[{"when":"trigger:battle-damage","actions":["tograve"],"side":"own","zone":"hand","scope":"pick","pick":"random","forced":true,"conditional":true},{"when":"continuous","actions":["pierce"]}]}
 {"code":21817254,"name":"Mega Thunderball","kind":"normal","effects":[]}
 {"code":32062913,"name":"Mega Ton Magical Cannon","kind":"spell","effects":[{"when":"activate","actions":["destroy"],"side":"opp","zone":"field","scope":"all","cost":["counters"]}]}
-{"code":22046459,"name":"Megamorph","kind":"spell","effects":[{"when":"equip","actions":["stat"],"conditional":true}],"equip":"any"}
+{"code":22046459,"name":"Megamorph","kind":"spell","effects":[{"when":"equip","actions":["stat"],"statVaries":"lp-double-half"}],"equip":"any","reviewed":true}
 {"code":71544954,"name":"Megarock Dragon","kind":"effect","effects":[{"when":"continuous","actions":["banish"],"side":"own","zone":"grave+monster","scope":"all","filter":["race:ROCK"],"conditional":true}]}
 {"code":7562372,"name":"Megasonic Eye","kind":"normal","effects":[]}
 {"code":47731128,"name":"Mei-Kou, Master of Barriers","kind":"effect","effects":[{"when":"ignition","actions":["destroy"],"side":"both","zone":"field","scope":"target","count":1,"filter":["faceup"],"cost":["tribute-self"]}]}
@@ -1654,7 +1654,7 @@
 {"code":33178416,"name":"Misairuzame","kind":"normal","effects":[]}
 {"code":1036974,"name":"Misfortune","kind":"spell","effects":[{"when":"activate","actions":["damage"],"side":"opp","zone":"monster","scope":"target","count":1,"filter":["faceup"],"amounts":[{"damage":"?","to":"opp"}],"cost":["?other"],"review":["cost not understood: ?other","damage amount depends on the duel: tc:GetBaseAttack()/2"]},{"when":"continuous","actions":["cannot-attack"]}]}
 {"code":58392024,"name":"Mispolymerization","kind":"trap","effects":[{"when":"activate:spsummon","actions":["todeck"],"side":"both","zone":"monster","scope":"all","filter":["faceup"],"conditional":true}]}
-{"code":28601770,"name":"Mist Archfiend","kind":"effect","effects":[{"when":"trigger:end","actions":["destroy","damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":1000,"to":"own"}],"forced":true,"oncePerTurn":true}]}
+{"code":28601770,"name":"Mist Archfiend","kind":"effect","effects":[{"when":"trigger:end","actions":["destroy","damage"],"side":"own","zone":"self","scope":"self","amounts":[{"damage":1000,"to":"own"}],"forced":true,"oncePerTurn":true}],"tributeSummons":[{"tributes":0,"max":0,"leaves":true,"selfDamage":1000}]}
 {"code":47529357,"name":"Mist Body","kind":"spell","effects":[{"when":"equip","actions":["battle-protect"]}],"equip":"any"}
 {"code":45159319,"name":"Moai Interceptor Cannons","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true}]}
 {"code":4929256,"name":"Mobius the Frost Monarch","kind":"effect","effects":[{"when":"trigger:summon","actions":["destroy"],"side":"both","zone":"field","scope":"target","count":2,"filter":["spelltrap"],"conditional":true}]}
@@ -2319,7 +2319,7 @@
 {"code":41872150,"name":"Swarm of Locusts","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"trigger:flipsummon","actions":["destroy"],"side":"opp","zone":"field","scope":"target","count":1,"filter":["spelltrap"],"forced":true}]}
 {"code":15383415,"name":"Swarm of Scarabs","kind":"effect","effects":[{"when":"ignition","actions":["position"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"trigger:flipsummon","actions":["destroy"],"side":"opp","zone":"monster","scope":"target","count":1,"forced":true}]}
 {"code":81896370,"name":"Swift Birdman Joe","kind":"effect","effects":[{"when":"trigger:summon","actions":["bounce"],"side":"both","zone":"field","scope":"all","filter":["spelltrap"],"forced":true,"conditional":true}]}
-{"code":16589042,"name":"Swift Gaia the Fierce Knight","kind":"effect","effects":[]}
+{"code":16589042,"name":"Swift Gaia the Fierce Knight","kind":"effect","effects":[],"tributeSummons":[{"tributes":0,"max":0,"alone":true}]}
 {"code":71934924,"name":"Swift Samurai Storm!","kind":"trap","effects":[{"when":"continuous","actions":["stat"],"side":"own","zone":"monster","scope":"all","filter":["faceup","set:SET_SIX_SAMURAI"],"stat":{"atk":300},"untilEndOfTurn":true},{"when":"continuous","actions":["stat"],"stat":{"atk":300}}]}
 {"code":84613836,"name":"Swiftstrike Armor","kind":"trap","effects":[{"when":"trigger:draw","actions":["specialsummon"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":96765646,"name":"Swing of Memories","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"grave","scope":"target","count":1,"untilEndOfTurn":true,"review":["filter not understood: "]},{"when":"continuous","actions":["destroy"],"side":"own","zone":"self","scope":"self","oncePerTurn":true}]}

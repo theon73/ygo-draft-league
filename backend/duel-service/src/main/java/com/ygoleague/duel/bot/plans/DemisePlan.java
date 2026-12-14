@@ -59,7 +59,7 @@ final class DemisePlan implements Layer {
             MANJU = 95492061, SENJU = 23401839, SONIC = 57617178,
             ARA = 46052429, EOTW = 8198712, TRADE_IN = 38120068, GOLD = 75500286, HAND_DESTRUCTION = 74519184,
             HEAVY_STORM = 19613556, TRUNADE = 42703248, FORCED_CEASEFIRE = 97806240, SWING = 96765646, MEGAMORPH = 22046459,
-            COMMON_CHARITY = 40465719, KARMA_CUT = 71587526, GARZETT = 47942531;
+            COMMON_CHARITY = 40465719, KARMA_CUT = 71587526, GARZETT = 47942531, MAJU_GARZETT = 8794435;
 
     static final Set<Integer> SEARCHERS = Set.of(MANJU, SENJU, SONIC);
     static final Set<Integer> RITUALS = Set.of(ARA, EOTW);
@@ -75,6 +75,8 @@ final class DemisePlan implements Layer {
     /** Karma Cut on an attacker this strong (Theo). */
     static final int KARMA_CUT_ATTACK = 2400;
     static final int POSITION_FLOOR = 1900, POSITION_MARGIN = 300;
+    /** A Tribute with this much original ATK or more makes Great Maju Garzett big (twice it). */
+    static final int GARZETT_MIN = 1400;
 
     private final Cards cards;
 
@@ -91,6 +93,10 @@ final class DemisePlan implements Layer {
     private Integer swingFor;
     /** The monster Megamorph goes on (the lethal line it was played for). */
     private Integer megamorphOn;
+    /** The opponent's Garzett Megamorph goes on (YGO-178: his original ATK is 0, so it makes him 0), by zone. */
+    private Integer megamorphTheirs;
+    /** The bot has Normal Summoned or Set this turn. */
+    private boolean normalSummoned;
     /** The monster Great Maju Garzett is Tributed with (the lethal line it was summoned for), by zone. */
     private Integer garzettTribute;
 
@@ -101,6 +107,7 @@ final class DemisePlan implements Layer {
     @Override
     public Optional<byte[]> answer(Prompt prompt, Board board, Bot below) {
         newTurn(board);
+        if (board.myTurn() && com.ygoleague.duel.bot.GenericBot.normalSummonSeen(board)) normalSummoned = true;
         if (prompt.player() != board.seat()) return Optional.empty();
         return switch (prompt) {
             case SelectIdleCmd m -> Optional.of(idle(m, board, below));
@@ -123,6 +130,8 @@ final class DemisePlan implements Layer {
         attackTarget = null;
         swingFor = null;
         megamorphOn = null;
+        megamorphTheirs = null;
+        normalSummoned = false;
         garzettTribute = null;
         demiseAtStart.clear();
         board.me().fieldMonsters().filter(c -> c.code() == DEMISE).forEach(c -> demiseAtStart.add(c.sequence()));
@@ -339,6 +348,9 @@ final class DemisePlan implements Layer {
         // 9. Megamorph: only after a wipe, behind on LP, when it makes lethal.
         Integer mega = activation(m, MEGAMORPH);
         if (mega != null && megamorphLethal(board) && use("megamorph")) return Answers.command(ACTIVATE, mega);
+        // 9b. Megamorph on their Garzett at any LP (Theo, 2026-12-14, YGO-178): his original ATK is 0, so doubled or
+        // halved he's 0 (search right 28, wrong 1). With more LP than theirs it's the card rules' weakener too (below).
+        if (mega != null && megamorphOnGarzett(board) && use("megamorph-garzett")) return Answers.command(ACTIVATE, mega);
         // 10. Positions before the turn ends (Theo's End Phase rule).
         if (board.phase() == MAIN2 || (board.phase() == MAIN1 && !m.canBattle())) {
             for (int i = 0; i < m.repositionable().size(); i++) {
@@ -398,6 +410,18 @@ final class DemisePlan implements Layer {
             swingFor = null;
             return true;
         }
+        // Garzett's Tribute (Theo, 2026-12-14, YGO-178: search right 18, wrong 2): with Garzett in hand and the Normal
+        // Summon free, a revived Normal whose doubled ATK makes him big (step 7b). It dies at the End Phase anyway.
+        if (h.has(GARZETT) && !normalSummoned && !garzettBig(board)) {
+            int theirBest = theirBest(board);
+            Card pick = normals.stream().filter(c -> attack(c.code()) >= GARZETT_MIN && 2 * attack(c.code()) > theirBest)
+                    .max(Comparator.comparingInt(c -> attack(c.code()))).orElse(null);
+            if (pick != null) {
+                garzettTribute = null;
+                swingFor = pick.code();
+                return true;
+            }
+        }
         boolean ritualStuck = h.has(DEMISE) && h.has(EOTW) && activation(m, ARA) == null && activation(m, EOTW) == null
                 && !(board.turn() == 1 && board.myTurn());
         if (!ritualStuck) return false;
@@ -424,6 +448,20 @@ final class DemisePlan implements Layer {
                 .max(Comparator.comparingInt(c -> 2 * attack(c.code()) - c.attack())).orElse(null);
         if (best == null || total + 2 * attack(best.code()) - best.attack() < board.opponentLp()) return false;
         megamorphOn = best.sequence();
+        return true;
+    }
+
+    /**
+     * Megamorph on the opponent's Great Maju Garzett or Maju Garzett (Theo, 2026-12-14, YGO-178): it sets ATK from the
+     * original, and theirs is 0, so at any LP he drops to 0 (not at equal LP, where Megamorph changes nothing). Their face-up one with the
+     * most ATK.
+     */
+    private boolean megamorphOnGarzett(Board board) {
+        if (board.myLp() == board.opponentLp()) return false;   // Megamorph changes nothing at equal LP
+        Card g = board.opponent().fieldMonsters().filter(c -> c.faceUp() && c.attack() > 0 && (c.code() == GARZETT || c.code() == MAJU_GARZETT))
+                .max(Comparator.comparingInt(Card::attack)).orElse(null);
+        if (g == null) return false;
+        megamorphTheirs = g.sequence();
         return true;
     }
 
@@ -469,7 +507,7 @@ final class DemisePlan implements Layer {
         Card best = null;
         for (Card t : board.me().fieldMonsters().filter(c -> c.code() != 0).toList()) {
             int doubled = 2 * attack(t.code());
-            if (attack(t.code()) < 1400 || doubled <= theirBest || doubled < t.attack() + 1000) continue;
+            if (attack(t.code()) < GARZETT_MIN || doubled <= theirBest || doubled < t.attack() + 1000) continue;
             boolean better = best == null || (best.code() == DEMISE && t.code() != DEMISE)
                     || (best.code() == DEMISE) == (t.code() == DEMISE) && attack(t.code()) > attack(best.code());
             if (better) best = t;
@@ -526,7 +564,10 @@ final class DemisePlan implements Layer {
             case HAND_DESTRUCTION -> !h.complete() || dozerNeedsInsects(board, h);
             case ARA, EOTW -> !firstTurnFirst && h.has(DEMISE);
             case DEMISE -> a.card().location() != LOCATION_MZONE || (wipePlanned && board.myLp() > WIPE_COST);
-            case SWING, MEGAMORPH -> false;
+            case SWING -> false;
+            // Halving their monster when the bot has more LP (Theo, 2026-12-14, YGO-178: 50 right, 19 wrong): the card
+            // rules' weakener test decides, and places it.
+            case MEGAMORPH -> board.myLp() > board.opponentLp();
             case COMMON_CHARITY -> h.codes().stream().anyMatch(this::normalMonster);
             default -> true;
         };
@@ -657,6 +698,12 @@ final class DemisePlan implements Layer {
             }
             case SWING -> swingFor == null ? Optional.empty() : first(options, List.of(swingFor));
             case MEGAMORPH -> {
+                if (megamorphTheirs != null) {
+                    for (int i = 0; i < options.size(); i++) {
+                        CardRef r = options.get(i);
+                        if (r.controller() != board.seat() && r.location() == LOCATION_MZONE && r.sequence() == megamorphTheirs) yield pick(i);
+                    }
+                }
                 if (megamorphOn == null) yield Optional.empty();
                 for (int i = 0; i < options.size(); i++) {
                     CardRef r = options.get(i);

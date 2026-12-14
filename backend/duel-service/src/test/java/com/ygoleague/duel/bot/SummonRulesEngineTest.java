@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SummonRulesEngineTest {
 
     static final int GILFORD = 36354007, GEMINI = 69140098, ELF = 15025844, MST = 5318639, MIRROR_FORCE = 44095762, SOUL_EXCHANGE = 68005187,
-            SUMMONED_SKULL = 70781052, PENGUIN = 93920745;
+            SUMMONED_SKULL = 70781052, PENGUIN = 93920745, OHKA = 69303178, BLUE_EYES = 89631139;
 
     @Test
     void theGenericBotTributesThreeForGilfordAndWipesTheirField() {
@@ -106,6 +106,42 @@ class SummonRulesEngineTest {
             }
             assertThat(activated).isNotNegative();
             assertThat(targeted).isGreaterThan(activated);
+        }
+    }
+
+    @Test
+    void ohkaIsSummonedWithoutATributeForADirectAttack() {
+        // YGO-178 (Theo, 2026-12-14): nothing to Tribute and an empty field of theirs. Majestic Mech - Ohka's own way
+        // (no Tribute, sent to the Graveyard at the End Phase) is worth its 2400 of damage, more than the card. (Its deck
+        // is Spells: a drawn Mystical Elf would be the better summon, 800 damage and a monster that stays.)
+        Player me = new Player(null, null, new Deck(Collections.nCopies(40, MST), null), null, 0, null, null,
+                List.of(new BoardCard(OHKA, Zone.HAND, null, null, null)));
+        Player them = player(List.of());
+        try (EngineDuel duel = TestEngine.get().start(new DuelSpec(6L, null, List.of(me, them), 1))) {
+            playUntilTurn(duel, 3);
+            assertThat(duel.board(duel.seatOf(0)).opponentLp()).isEqualTo(8000 - 2400);
+            assertThat(duel.board(duel.seatOf(0)).me().graveyard().stream().map(c -> c.code()).toList()).contains(OHKA);
+        }
+    }
+
+    @Test
+    void ohkaStaysInHandWhenItWinsNothingThisTurn() {
+        // Their Blue-Eyes (3000) beats Ohka: a monster gone at the End Phase is only worth this turn's battles.
+        Player me = player(List.of(new BoardCard(OHKA, Zone.HAND, null, null, null)));
+        Player them = player(List.of(new BoardCard(BLUE_EYES, Zone.MONSTER, 0, null, null)));
+        try (EngineDuel duel = TestEngine.get().start(new DuelSpec(6L, null, List.of(me, them), 1))) {
+            playUntilTurn(duel, 3);
+            assertThat(duel.board(duel.seatOf(0)).me().hand().stream().map(c -> c.code()).toList()).contains(OHKA);
+        }
+    }
+
+    /** Plays with a generic bot on each seat until turn {@code turn} begins. */
+    static void playUntilTurn(EngineDuel duel, int turn) {
+        GenericBot[] bots = {new GenericBot(1, TestEngine.cards()), new GenericBot(2, TestEngine.cards())};
+        if (duel.prompt().isEmpty()) duel.advance();
+        while (!duel.finished() && duel.turn() < turn) {
+            Prompt p = duel.prompt().orElseThrow();
+            duel.answer(bots[p.player()].answer(p, duel.board(p.player())));
         }
     }
 

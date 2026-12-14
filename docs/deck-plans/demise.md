@@ -51,9 +51,11 @@ rules here contradict the general ones (attack order, when to wipe), **his rules
 **After the combo**
 
 - Summon Doom Dozer whenever there are 2 Insects in the Graveyard.
-- Use Swing only after a wipe or into an empty board.
+- Use Swing only after a wipe or into an empty board. **Added 2026-12-14 (YGO-178):** also to revive a Normal Insect
+  as Great Maju Garzett's Tribute, when that makes him big (below).
 - Normal Summon priority: Insect Knight, then Neo Bug, then searchers.
-- Use Megamorph only after a wipe, when you're behind on LP and it makes lethal.
+- Use Megamorph only after a wipe, when you're behind on LP and it makes lethal. **Added 2026-12-14 (YGO-178):** also
+  on the opponent's Garzett at any LP (he drops to 0), and on their monster when you have more LP (it halves it).
 - Attack with your biggest monster first, and only into something it beats.
 
 **End phase**
@@ -87,10 +89,12 @@ the plan itself, since it answers what follows from its own choices.
 **Main Phase, in order:** Trade-In (only with a card Theo's rule lets go; otherwise it waits); a searcher when a piece
 is missing; Hand Destruction (a piece missing, or Normal Insects to dump for Dozer; otherwise it waits); the wipe
 (their backrow first with Heavy Storm, Giant Trunade or Forced Ceasefire, then the Ritual, then Demise's effect);
-Doom Dozer whenever it can come out; Swing of Memories; Great Maju Garzett when he makes lethal (below); the Normal
-Summon (Insect Knight, Neo Bug, then searchers); Megamorph; positions before the turn ends. Everything else goes to the card rules, with what Theo forbids taken out of
+Doom Dozer whenever it can come out; Swing of Memories; Great Maju Garzett when he makes lethal (below) or is big;
+the Normal Summon (Insect Knight, Neo Bug, then searchers); Megamorph for lethal, then on their Garzett; positions
+before the turn ends. Everything else goes to the card rules, with what Theo forbids taken out of
 their options (Setting Common Charity, Forced Ceasefire and Karma Cut against his conditions; Trade-In, Hand
-Destruction, Swing, Megamorph and Demise's effect outside his conditions; a Ritual Spell on turn 1 going first).
+Destruction, Swing and Demise's effect outside his conditions, Megamorph unless the bot has more LP; a Ritual Spell on
+turn 1 going first).
 
 **Great Maju Garzett:** with the opponent's field empty (after the wipe), the plan works out the attack with each of its
 monsters (never Demise) Tributed for Garzett: the others' ATK, plus Garzett at double the Tribute's original ATK. If the
@@ -188,3 +192,16 @@ for every deck (YGO-170, docs/bot-card-rules.md "General rules from the deck pla
   stronger than the Tribute (search right 44, the old rule 2; nearly always Garzett off Demise after the wipe, 4800).
 - Claude's call: with Demise already on the field and the wipe wanted, the wipe comes before a searcher's Normal
   Summon, which it would otherwise destroy (search right 25, the old order 0).
+
+**Changed 2026-12-14 (Theo), from the branch-point test (YGO-178, 1000 mirrors, chance left out):**
+
+- Megamorph on the opponent's Great Maju Garzett (or Maju Garzett) at any LP but equal: his original ATK is 0, so
+  doubled or halved he's 0 (search right 28, wrong 1). Step 9b, after the lethal rule.
+- Megamorph when the bot has more LP than the opponent: it halves their monster, and the card rules' weakener test
+  decides (it lets one of the bot's monsters win a battle, or keeps theirs from running the bot over), and where it
+  goes (search right 50, wrong 19). At equal LP Megamorph does nothing. Behind on LP the lethal-only rule stands (its
+  own cases were a wash, 31 to 27).
+- Swing of Memories for Garzett: with Garzett in hand and the Normal Summon unused, Swing revives the Normal monster
+  (1400+ ATK) that makes him beat their strongest face-up monster, and the "Garzett when he's big" step Tributes it.
+  The revived monster is destroyed at the End Phase anyway (search right 18, wrong 2; without Garzett in hand Swing's
+  cases showed no pattern, 24 to 12, so the rest of the rule stands).

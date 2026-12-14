@@ -220,3 +220,18 @@ gauntlet-player-20 (99.0%, 200 duels), Monarchs vs gauntlet-player-10 (95.0%), D
 gauntlet-player-19 vs gauntlet-player-20 (60.0%, 400). No bench rerun (each pattern built has a test that fails without
 it).
 
+## YGO-171's leftovers (YGO-178)
+
+Rerun 2026-12-14 with `show=` on the patterns YGO-171 left (1000 duels each, chance left out). Demise mirror: 380 /
+217, 63.7%. Monarchs (plan): 751 / 956, 44.0%. Random pool decks: 192 / 82, 70.1%.
+
+- Demise, Megamorph outside the lethal rule: on their Garzett 28 / 1; halving their monster with more LP 50 / 19;
+  the lethal case itself (behind, their field empty) 31 / 27. Built (Theo): the first two.
+- Demise, Swing of Memories with Garzett in hand and the bot's field empty: 16 / 2 (18 / 2 with Garzett in hand at all).
+  Built (Theo). Without Garzett: 24 / 12, mixed.
+- Monarchs, Instant Fusion or Brain Control before Soul Exchange: now 13 / 8 and 10 / 5, and the search does worse than
+  the plan overall. Not built.
+- Ohka without a Tribute: no cases in this run (9 / 2 in YGO-171). Built as a general rule (docs/bot-card-rules.md).
+
+Not rerun after the build (docs/bot-card-rules.md, "YGO-171's leftovers (YGO-178)"): each rule has an engine test.
+

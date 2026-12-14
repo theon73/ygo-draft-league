@@ -410,23 +410,45 @@ final class CardRules {
         Optional<CardTags.Card> card = values.tags().card(code);
         if (card.isEmpty()) return Verdict.no("untagged equip");
         int atk = 0;
-        boolean cannotAttack = false;
+        boolean cannotAttack = false, lpMorph = false;
         for (CardTags.Effect e : card.get().effects()) {
             if (!"equip".equals(e.when())) continue;
             if (e.atk() != null) atk += e.atk();
             if (e.does("cannot-attack")) cannotAttack = true;
+            if (LP_MORPH.equals(e.statVaries())) lpMorph = true;
+        }
+        if (lpMorph) {
+            // Megamorph (YGO-178): double the original ATK while the bot has fewer LP, half while more, nothing at equal LP.
+            if (board.myLp() == board.opponentLp()) return Verdict.no("equal LP: Megamorph changes nothing");
+            boolean doubles = board.myLp() < board.opponentLp();
+            return equipPlaced(m -> (doubles ? 2 * originalAttack(m) : originalAttack(m) / 2) - m.attack(), false, card.get(), board);
         }
         if (atk == 0 && !cannotAttack) return Verdict.no("an equip the rules don't value yet");
-        String who = card.get().equip() == null ? "any" : card.get().equip();
+        final int fixed = atk;
+        return equipPlaced(m -> fixed, cannotAttack, card.get(), board);
+    }
+
+    /** Megamorph's {@code statVaries} tag: ATK doubled or halved by the LP (YGO-178). */
+    static final String LP_MORPH = "lp-double-half";
+
+    /**
+     * {@link #equip}'s placement, the ATK change on each monster given by {@code change} (the same for a plain equip,
+     * from the monster's original ATK for Megamorph): the best of the bot's monsters for a boost, the opponent's for a
+     * weakener or a lock.
+     */
+    private Verdict equipPlaced(java.util.function.ToIntFunction<Card> change, boolean cannotAttack, CardTags.Card card, Board board) {
+        String who = card.equip() == null ? "any" : card.equip();
         Verdict best = Verdict.no("no placement worth it");
         boolean main1 = board.myTurn() && board.phase() == MAIN1 && board.turn() > 1;
         int baseline = values.tags().nextTurnBaseline();
         int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
-        if (!"opp".equals(who) && atk > 0) {
+        if (!"opp".equals(who)) {
             // Strongest first, so ties keep the strongest (Theo); a weaker one only wins on a strictly better gain.
             List<Card> mine = board.me().fieldMonsters().filter(Card::faceUp)
                     .sorted(Comparator.comparingInt(Card::attack).reversed()).toList();
             for (Card m : mine) {
+                int atk = change.applyAsInt(m);
+                if (atk <= 0) continue;
                 int gain = Integer.MIN_VALUE / 2;
                 String why = "";
                 if (main1 && m.inAttack()) {
@@ -465,9 +487,12 @@ final class CardRules {
         // the Masked Beast plan): removal, steals and battles come first, and it lands on what's still standing. With
         // nothing to battle with, the bot ends its turn from Main Phase 1, so it's placed there.
         boolean lockLater = main1 && board.me().fieldMonsters().anyMatch(m -> m.faceUp() && m.inAttack());
+        // A weakener that keeps their monster from running the bot over is placed in Main Phase 2, or in Main Phase 1
+        // when the bot has nothing to battle with (it then ends its turn from Main Phase 1, YGO-178).
+        boolean protectNow = !main1 || board.me().fieldMonsters().noneMatch(m -> m.faceUp() && m.inAttack());
         if (!"own".equals(who)) {
-            final int change = atk;
             for (Card t : board.opponent().fieldMonsters().filter(Card::faceUp).toList()) {
+                int atk = change.applyAsInt(t);
                 int gain = Integer.MIN_VALUE / 2;
                 String why = "";
                 if (cannotAttack && lockLater && atk == 0) continue;
@@ -476,10 +501,10 @@ final class CardRules {
                     why = "stops its attacks";
                 } else if (atk < 0) {
                     if (main1 && board.me().fieldMonsters().anyMatch(m -> m.faceUp() && m.inAttack()
-                            && m.attack() > t.attack() + change && m.attack() <= statToBeat(t))) {
+                            && m.attack() > t.attack() + atk && m.attack() <= statToBeat(t))) {
                         gain = values.worth(t, board) - Values.CARD;
                         why = "weakens it into a battle the bot wins";
-                    } else if (!main1 && t.attack() > baseline && t.attack() + atk <= baseline) {
+                    } else if (protectNow && t.attack() > baseline && t.attack() + atk <= baseline) {
                         gain = Values.CARD;
                         why = "it no longer runs the bot over";
                     }
@@ -1493,6 +1518,22 @@ final class CardRules {
         return summonLine(code, attack, mine, mine.subList(0, tributes), effect, board);
     }
 
+    /**
+     * The turn's worth with a monster summoned without a Tribute that's sent away at the End Phase (YGO-178, Theo:
+     * Majestic Mech - Ohka, Mist Archfiend): only this turn's battles count (the damage, the monsters it destroys),
+     * against the card it costs and the damage it deals the bot when it goes. Main Phase 1 only; {@code
+     * Integer.MIN_VALUE} otherwise or when that damage would end the duel.
+     */
+    int oneTurnSummonLine(int attack, int selfDamage, Board board) {
+        if (!myMain1(board) || selfDamage >= board.myLp()) return Integer.MIN_VALUE;
+        List<Card> mine = board.me().fieldMonsters().toList();
+        List<Integer> attackers = new ArrayList<>();
+        mine.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).forEach(attackers::add);
+        attackers.add(attack);
+        int battle = values.battleGain(attackers, board.opponent().fieldMonsters().toList(), board, this::punishesAttack);
+        return battle + mine.stream().mapToInt(values::value).sum() - Values.CARD - selfDamage;
+    }
+
     /** {@link #summonLine(int, int, int, boolean, Board)} with the Tributes chosen: the Garzetts' (YGO-157). */
     int summonLineWith(int code, int attack, List<Card> tributes, Board board) {
         List<Card> mine = new ArrayList<>(board.me().fieldMonsters().toList());
@@ -1654,7 +1695,8 @@ final class CardRules {
      * The ways to Normal or Tribute Summon a monster (rule 23): its Level's (0, 1 or 2 Tributes) unless its script
      * replaces it, and the script's own ways that take more Tributes (Gilford the Lightning's 3, which alone fires its
      * effect; the Wicked Gods' 3). Ways with fewer Tributes than the Level's (Darklord Zerato's 1) have conditions the
-     * tags don't follow, so they're left to the core.
+     * tags don't follow, so they're left to the core; except a way with none at all (YGO-178: Majestic Mech - Ohka,
+     * Mist Archfiend, Fusilier Dragon, Swift Gaia), whose cost the tags carry.
      */
     List<SummonWay> summonWays(int code, int level) {
         int usual = level >= 7 ? 2 : level >= 5 ? 1 : 0;
@@ -1664,6 +1706,8 @@ final class CardRules {
         if (own.stream().noneMatch(CardTags.TributeSummon::only)) ways.add(new SummonWay(usual, !effectNeedsWay, false));
         for (CardTags.TributeSummon t : own) {
             if (t.tributes() > usual || t.only()) ways.add(new SummonWay(t.tributes(), t.effect() || !effectNeedsWay, true));
+            else if (t.tributes() == 0 && usual > 0)
+                ways.add(new SummonWay(0, !effectNeedsWay, true, t.atk(), t.leaves(), t.selfDamage(), t.alone()));
         }
         return ways;
     }
@@ -1672,7 +1716,11 @@ final class CardRules {
      * One way to summon a monster: its Tributes, whether its summon effect fires, and whether it's the script's own way
      * (the core then asks which way, the script's offered under the card's own description).
      */
-    record SummonWay(int tributes, boolean effect, boolean own) {}
+    record SummonWay(int tributes, boolean effect, boolean own, Integer atk, boolean leaves, int selfDamage, boolean alone) {
+        SummonWay(int tributes, boolean effect, boolean own) {
+            this(tributes, effect, own, null, false, 0, false);
+        }
+    }
 
     // ---- rule 24: floaters (YGO-122)
 

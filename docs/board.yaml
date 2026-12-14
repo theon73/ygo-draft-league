@@ -11,15 +11,14 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-177
-    title: The live draft as one workspace
+  - id: YGO-178
+    title: YGO-171's leftover bot patterns
     status: doing
     notes: >
-      Theo's approved mock-up: one screen replaces the calm room and the full view. The pool on the left (click a card to
-      see it large in the middle; + Plan on hover), the pick in the middle (Draft only there or in your plan, always with
-      the confirm), your plan and recent picks on the right, Room | Board in a slim toolbar; the league's name, pills and
-      tabs share one row. Phones stack the same parts. Setup before the draft and the final board after are unchanged.
-    links: [docs/ux-guidelines.md]
+      Theo, 2026-12-14: Megamorph valued for every deck and, in the Demise plan, on their Garzett and when ahead on LP;
+      Swing of Memories as Garzett's Tribute; summons without a Tribute (Ohka, Mist Archfiend, Fusilier Dragon, Swift
+      Gaia). Monarchs' Soul Exchange pattern was gone in the rerun.
+    links: [docs/bot-card-rules.md, docs/deck-plans/demise.md]
 
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
@@ -28,14 +27,6 @@ items:
       Designed in docs/ai-tools.md section 2: OAuth sign-in and Connected apps, then the tools (search_pool, roster,
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
-
-  - id: ygo-171-leftovers
-    title: Rerun patterns not built (YGO-171)
-    status: idea
-    notes: >
-      Monarchs: Instant Fusion or Brain Control for the Tribute before Soul Exchange (32 to 13). Megamorph before
-      battle (40 to 17). Swing of Memories into an empty field (10 to 0). Majestic Mech - Ohka without a Tribute (9 to 2).
-    links: [docs/search-bot-spike.md]
 
   - id: bot-personality
     title: Bot personality knobs per bot deck
