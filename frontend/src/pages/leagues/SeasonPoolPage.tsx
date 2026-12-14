@@ -118,7 +118,7 @@ export default function SeasonPoolPage() {
   };
 
   const generate = () => act(() => apiPost(`${base}/generate`));
-  const setFlags = (c: PoolCard, flags: Partial<Pick<PoolCard, "softBanned" | "requiresOwnership">> & { maxPlayable?: number; clearMaxPlayable?: boolean }) =>
+  const setFlags = (c: PoolCard, flags: Partial<Pick<PoolCard, "softBanned" | "requiresOwnership" | "shared">> & { maxPlayable?: number; clearMaxPlayable?: boolean }) =>
     act(() => apiPatch(`${base}/cards/${c.cardId}`, { ...flags, ...effective }));
   const remove = async (c: PoolCard) => {
     if (!(await confirm({ title: `Remove ${c.name} from the pool?`, confirmLabel: "Remove", danger: true }))) return;
@@ -151,9 +151,9 @@ export default function SeasonPoolPage() {
                     tip="Every card released in the TCG on or before the cutoff (tokens excluded), plus the exceptions added by hand." />
           <StatTile label="Exceptions" value={s.exceptions} sub="added by hand"
                     tip="Cards past the cutoff that the league added anyway, each with its reason." />
-          <StatTile label="House rules" value={s.softBanned + s.requiresOwnership + s.overridden}
-                    sub={`${s.softBanned} soft-banned · ${s.requiresOwnership} must own · ${s.overridden} limits`}
-                    tip={<>Soft-banned cards can't be drafted or played. "Must own" cards can only be played by whoever owns them. A league limit replaces the ban list's copy limit for that card.</>} />
+          <StatTile label="House rules" value={s.softBanned + s.requiresOwnership + s.shared + s.overridden}
+                    sub={`${s.softBanned} soft-banned · ${s.requiresOwnership} must own · ${s.shared} shared · ${s.overridden} limits`}
+                    tip={<>Soft-banned cards can't be drafted or played. "Must own" cards can only be played by whoever owns them. Shared cards aren't drafted or claimed: everyone may play them. A league limit replaces the ban list's copy limit for that card.</>} />
           <StatTile label="Ban list" value={s.banList ?? "None"}
                     sub={s.banList ? `${s.forbidden} forbidden · ${s.limited} limited · ${s.semiLimited} semi` : "every card at 3 copies"}
                     tip={s.banList
@@ -240,7 +240,7 @@ export default function SeasonPoolPage() {
               <div className="table-scroll">
               <table className="pool">
                 <thead>
-                  <tr><th /><th>Card</th><th>Released</th><th>Soft-ban</th><th>Must own</th><th>Max copies</th>{manage && <th />}</tr>
+                  <tr><th /><th>Card</th><th>Released</th><th>Soft-ban</th><th>Must own</th><th>Shared</th><th>Max copies</th>{manage && <th />}</tr>
                 </thead>
                 <tbody>
                   {cards.data.items.map((c) => (
@@ -267,6 +267,9 @@ export default function SeasonPoolPage() {
                                      onChange={(e) => void setFlags(c, { softBanned: e.target.checked })} /></td>
                           <td><input type="checkbox" checked={c.requiresOwnership} disabled={busy} aria-label={`${c.name} must be owned`}
                                      onChange={(e) => void setFlags(c, { requiresOwnership: e.target.checked })} /></td>
+                          <td><input type="checkbox" checked={c.shared} disabled={busy || !!c.ownedBy} aria-label={`${c.name} is shared`}
+                                     title={c.ownedBy ? `Held by ${c.ownedBy}: shared cards belong to nobody` : "Everyone may play it; it isn't drafted or claimed"}
+                                     onChange={(e) => void setFlags(c, { shared: e.target.checked })} /></td>
                           <td>
                             <Select className="compact sm" value={c.maxPlayable == null ? "" : String(c.maxPlayable)} disabled={busy}
                                     ariaLabel={`Max playable copies of ${c.name}`}
@@ -282,6 +285,7 @@ export default function SeasonPoolPage() {
                         <>
                           <td>{c.softBanned ? "Yes" : ""}</td>
                           <td>{c.requiresOwnership ? "Yes" : ""}</td>
+                          <td>{c.shared ? "Yes" : ""}</td>
                           <td>{c.effectiveMax}{c.maxPlayable !== null && <span className="muted"> (league rule)</span>}</td>
                           {manage && (
                             <td className="actions"><button className="sm" onClick={() => void readd(c)} disabled={busy}>Re-add</button></td>
@@ -383,7 +387,9 @@ function ArchetypeFlags({ base, effective, onDone }: { base: string; effective: 
       <Select value={archetype} onChange={setArchetype} ariaLabel="Archetype" placeholder="Choose an archetype…"
               options={(archetypes.data ?? []).map((a) => ({ value: a.archetype, label: a.archetype, hint: `${a.cards}` }))} />{" "}
       <button disabled={!archetype} onClick={() => void apply({ softBanned: true }, "Soft-ban")}>Soft-ban all</button>{" "}
-      <button disabled={!archetype} onClick={() => void apply({ softBanned: false }, "Lift the soft ban on")}>Lift soft ban</button>
+      <button disabled={!archetype} onClick={() => void apply({ softBanned: false }, "Lift the soft ban on")}>Lift soft ban</button>{" "}
+      <button disabled={!archetype} onClick={() => void apply({ shared: true }, "Share")}>Share all</button>{" "}
+      <button disabled={!archetype} onClick={() => void apply({ shared: false }, "Stop sharing")}>Stop sharing</button>
       {error && <p className="bad">{error}</p>}
     </div>
   );

@@ -120,7 +120,7 @@ public class DraftQueue {
     // ---- Internals ----------------------------------------------------------------------------
 
     /** Conditions for pool card p (with ban entry b) to be draftable now; binds :forbiddenOk. */
-    static final String AVAILABLE = "p.removed_in_week is null and not p.soft_banned "
+    static final String AVAILABLE = "p.removed_in_week is null and not p.soft_banned and not p.shared "
             + "and (:forbiddenOk or b.status is distinct from 'FORBIDDEN') and p.copies > " + PoolOwnership.HELD_COPIES;
 
     private QueueView view(Season season, SeasonPlayer me) {

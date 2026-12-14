@@ -28,12 +28,14 @@ items:
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
 
-  - id: shared-cards
-    title: Cards anyone may play without holding them (Polymerization)
-    status: next
+  - id: YGO-174
+    title: Shared cards (everyone may play them without holding them)
+    status: doing
     notes: >
-      Theo, 2026-12-13: yes (from the AI brief review, YGO-173). A pool flag per card or archetype, next to soft-ban:
-      not drafted or claimed, playable by everyone, shown as "shared" in the pool, rosters, deck check and AI files.
+      Theo, 2026-12-13: specific cards, per card or archetype, chosen by the commissioner (not the Extra Deck; "must own"
+      stays as it is). Never drafted or claimed; a held card can't be made shared; excludes soft-banned and must-own.
+      Counted as yours in the deck editor and check; "shared" in the pool, card page and AI files.
+    links: [docs/ai-tools.md]
 
   - id: play-all-games
     title: Matches that play every game (not first to 2 of 3)

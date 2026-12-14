@@ -662,16 +662,17 @@ public class DraftService {
     private void checkDraftable(Season season, DraftRules draft, long cardId) {
         Long rev = rules.latest(season).format().banListRevisionId();
         var card = jdbc.sql("""
-                        select c.name, p.soft_banned, b.status, p.copies, %s as held
+                        select c.name, p.soft_banned, b.status, p.copies, %s as held, p.shared
                         from pool_card p join card c on c.id = p.card_id
                         left join ban_list_entry b on b.revision_id = :rev and b.card_id = p.card_id
                         where p.season_id = :s and p.card_id = :c and p.removed_in_week is null""".formatted(PoolOwnership.HELD_COPIES))
                 .param("s", season.getId()).param("c", cardId).param("rev", rev, java.sql.Types.BIGINT)
-                .query((rs, n) -> new Object[] {rs.getString(1), rs.getBoolean(2), rs.getString(3), rs.getInt(4), rs.getInt(5)})
+                .query((rs, n) -> new Object[] {rs.getString(1), rs.getBoolean(2), rs.getString(3), rs.getInt(4), rs.getInt(5), rs.getBoolean(6)})
                 .optional()
                 .orElseThrow(() -> conflict("That card isn't in the pool"));
         String name = (String) card[0];
         if ((boolean) card[1]) throw conflict(name + " is soft-banned, so it can't be drafted");
+        if ((boolean) card[5]) throw conflict(name + " is shared: everyone may play it, so it isn't drafted");
         if ("FORBIDDEN".equals(card[2]) && !draft.forbiddenDraftable()) throw conflict(name + " is Forbidden, so it can't be drafted");
         if ((int) card[4] >= (int) card[3]) throw conflict(name + " has already been drafted");
     }
@@ -1014,7 +1015,7 @@ public class DraftService {
         return jdbc.sql("""
                         select coalesce(sum(p.copies%s), 0) from pool_card p
                         left join ban_list_entry b on b.revision_id = :rev and b.card_id = p.card_id
-                        where p.season_id = :s and p.removed_in_week is null and not p.soft_banned
+                        where p.season_id = :s and p.removed_in_week is null and not p.soft_banned and not p.shared
                           and (:forbiddenOk or b.status is distinct from 'FORBIDDEN')""".formatted(unheld ? " - " + PoolOwnership.HELD_COPIES : ""))
                 .param("s", season.getId()).param("rev", rev, java.sql.Types.BIGINT).param("forbiddenOk", draft.forbiddenDraftable())
                 .query(Long.class).single();

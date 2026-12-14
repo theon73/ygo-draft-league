@@ -44,7 +44,7 @@ public class SeasonDecks {
      * @param limits      pool cards allowed other than 3 copies, and why: the season's list, a soft ban (0), or a house limit
      * @param banStatuses the season's list's statuses of pool cards, for the badges
      * @param player      whether you play in the season; if not, {@code mine} is empty and ownership isn't checked
-     * @param mine        the cards on your roster
+     * @param mine        the cards you may play: your roster and the shared cards (YGO-174)
      * @param others      cards on other players' rosters, with their names
      */
     public record DeckRules(String leagueId, String league, String seasonId, String season, SeasonStatus status, String banList,
@@ -178,8 +178,12 @@ public class SeasonDecks {
 
         Long me = jdbc.sql("select id from season_player where season_id = :s and league_member_id = :m")
                 .param("s", s).param("m", ref.me().getId()).query(Long.class).optional().orElse(null);
+        // Your roster, plus the shared cards (YGO-174): everyone may play those without holding them.
         List<Long> mine = me == null ? List.of() : jdbc.sql("""
-                        select distinct card_id from card_holding where season_id = :s and season_player_id = :p order by card_id""")
+                        select card_id from card_holding where season_id = :s and season_player_id = :p
+                        union
+                        select card_id from pool_card where season_id = :s and removed_in_week is null and shared
+                        order by card_id""")
                 .param("s", s).param("p", me).query(Long.class).list();
         Set<Long> mineSet = Set.copyOf(mine);
         Map<Long, String> others = new TreeMap<>();

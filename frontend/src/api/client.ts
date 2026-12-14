@@ -518,6 +518,7 @@ export interface PoolSummary {
   exceptions: number;
   softBanned: number;
   requiresOwnership: number;
+  shared: number; // cards everyone may play without holding them (YGO-174)
   overridden: number; // cards with a house copy limit instead of the ban list's
   removed: number;
   banList: string | null; // the ban list in the season's rules
@@ -536,6 +537,7 @@ export interface PoolCard {
   source: "DATED" | "EXCEPTION";
   softBanned: boolean;
   requiresOwnership: boolean;
+  shared: boolean; // everyone may play it; never drafted or claimed (YGO-174)
   maxPlayable: number | null; // this league's override of the copy limit; null = follow the ban list
   reason: string | null;
   addedInWeek: number;

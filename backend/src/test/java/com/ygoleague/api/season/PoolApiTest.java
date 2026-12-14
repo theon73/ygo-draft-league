@@ -194,6 +194,25 @@ class PoolApiTest {
     }
 
     @Test
+    void sharedExcludesSoftBanAndMustOwn() throws Exception {
+        // YGO-174: shared cards are everyone's; soft-banned and must-own ones aren't, so turning one on turns the other off.
+        cutoff("2008-03-01");
+        send(post(pool("/generate")), yugi, null);
+        String poly = pool("/cards/" + ids.get("Polymerization"));
+        send(patch(poly), yugi, "{\"requiresOwnership\":true}").andExpect(jsonPath("$.requiresOwnership").value(true));
+        send(patch(poly), yugi, "{\"shared\":true}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.shared").value(true)).andExpect(jsonPath("$.requiresOwnership").value(false));
+        send(patch(poly), yugi, "{\"shared\":true,\"softBanned\":true}").andExpect(status().isBadRequest());
+        mvc.perform(get(pool("")).with(as(kaiba))).andExpect(jsonPath("$.shared").value(1));
+        mvc.perform(get(pool("/cards")).param("show", "FLAGGED").with(as(kaiba))).andExpect(listAt("$.items[*].name", List.of("Polymerization")));
+        send(patch(poly), yugi, "{\"softBanned\":true}").andExpect(jsonPath("$.shared").value(false)).andExpect(jsonPath("$.softBanned").value(true));
+
+        send(patch(pool("/archetypes/Elemental HERO")), yugi, "{\"shared\":true}").andExpect(jsonPath("$.shared").value(2));
+        send(patch(pool("/archetypes/Elemental HERO")), yugi, "{\"shared\":false}").andExpect(jsonPath("$.shared").value(0));
+        mvc.perform(get(pool("/changes")).with(as(kaiba))).andExpect(jsonPath("$[0].detail.shared").value(false));
+    }
+
+    @Test
     void copyLimitsComeFromTheSeasonsBanListUnlessOverridden() throws Exception {
         long list = jdbc.queryForObject("insert into ban_list (official_key, name, effective_date) values ('tcg/2008-03-01', 'TCG March 2008', '2008-03-01') returning id", Long.class);
         long rev = jdbc.queryForObject("insert into ban_list_revision (ban_list_id, revision, content_hash) values (?, 1, 'x') returning id", Long.class, list);

@@ -57,7 +57,7 @@ public class PoolService {
     public record PoolSummary(boolean canManage, boolean started, int minEffectiveWeek, LocalDate rulesCutoff,
                               LocalDate generatedCutoff, Instant generatedAt, long total, long dated, long exceptions,
                               long softBanned, long requiresOwnership, long overridden, long removed, String banList,
-                              long forbidden, long limited, long semiLimited) {}
+                              long forbidden, long limited, long semiLimited, long shared) {}
 
     /**
      * @param passcode     the card's first artwork, for its thumbnail
@@ -65,13 +65,14 @@ public class PoolService {
      * @param banStatus    FORBIDDEN / LIMITED / SEMI_LIMITED on the season's ban list, or null
      * @param effectiveMax copies a player may play: the override if set, else the ban list's limit (0/1/2), else 3
      * @param race         monster type, or a spell/trap's subtype ("Quick-Play", "Continuous", ...)
+     * @param shared       everyone may play it without holding it; never drafted or claimed (YGO-174)
      * @param ownedBy      who holds the card (display names, in pick order), or null if nobody does
      */
     public record PoolCardView(long cardId, String name, String cardType, String archetype, LocalDate tcgDate, long passcode,
                                String source, boolean softBanned, boolean requiresOwnership, Integer maxPlayable,
                                String reason, int addedInWeek, Integer removedInWeek, String banStatus, int effectiveMax,
                                String race, String attribute, Integer level, Integer rank, Integer linkRating, Integer atk,
-                               Integer def, String ownedBy) {}
+                               Integer def, boolean shared, String ownedBy) {}
 
     public record CardPage(long total, int page, int pageSize, List<PoolCardView> items) {}
 
@@ -86,9 +87,10 @@ public class PoolService {
     /**
      * Null fields are left as they are. {@code maxPlayable} (0 to 3) overrides the ban list's limit for
      * this league, in either direction (a house rule); {@code clearMaxPlayable} goes back to the ban list.
+     * {@code shared} (YGO-174) excludes soft-banned and "must own": turning one side on turns the other off.
      */
     public record FlagsUpdate(Boolean softBanned, Boolean requiresOwnership, Integer maxPlayable, Integer effectiveFromWeek,
-                              String reason, Boolean clearMaxPlayable) {}
+                              String reason, Boolean clearMaxPlayable, Boolean shared) {}
 
     public record AddRequest(Long cardId, String reason, Integer effectiveFromWeek) {}
 
@@ -120,7 +122,7 @@ public class PoolService {
     public static final String CARD_SELECT = """
             select c.id, c.name, c.card_type, c.archetype, c.tcg_date, c.passcodes[1] as passcode, p.source,
                    p.soft_banned, p.requires_ownership, p.max_playable, p.reason, p.added_in_week, p.removed_in_week, b.status,
-                   c.race, c.attribute, c.level, c.rank, c.link_rating, c.atk, c.def,
+                   c.race, c.attribute, c.level, c.rank, c.link_rating, c.atk, c.def, p.shared,
                    (select string_agg(m.display_name, ', ' order by sp.seat) from card_holding h
                     join season_player sp on sp.id = h.season_player_id join league_member m on m.id = sp.league_member_id
                     where h.season_id = p.season_id and h.card_id = p.card_id) as owned_by
@@ -140,7 +142,7 @@ public class PoolService {
                 rs.getObject(5, LocalDate.class), rs.getLong(6), rs.getString(7), rs.getBoolean(8), rs.getBoolean(9),
                 override, rs.getString(11), rs.getInt(12), (Integer) rs.getObject(13), ban, override != null ? override : fromList,
                 rs.getString(15), rs.getString(16), (Integer) rs.getObject(17), (Integer) rs.getObject(18), (Integer) rs.getObject(19),
-                (Integer) rs.getObject(20), (Integer) rs.getObject(21), rs.getString(22));
+                (Integer) rs.getObject(20), (Integer) rs.getObject(21), rs.getBoolean(22), rs.getString(23));
     }
 
     /** The ban list revision in the season's rules, to bind as :rev in {@link #CARD_SELECT}. */
@@ -169,7 +171,8 @@ public class PoolService {
                                count(*) filter (where p.removed_in_week is not null) as removed,
                                count(*) filter (where p.removed_in_week is null and b.status = 'FORBIDDEN') as forbidden,
                                count(*) filter (where p.removed_in_week is null and b.status = 'LIMITED') as limited,
-                               count(*) filter (where p.removed_in_week is null and b.status = 'SEMI_LIMITED') as semi_limited
+                               count(*) filter (where p.removed_in_week is null and b.status = 'SEMI_LIMITED') as semi_limited,
+                               count(*) filter (where p.removed_in_week is null and p.shared) as shared
                         from pool_card p left join ban_list_entry b on b.revision_id = :rev and b.card_id = p.card_id
                         where p.season_id = :s""")
                 .param("s", season.getId()).param("rev", rev, java.sql.Types.BIGINT).query().singleRow();
@@ -181,7 +184,7 @@ public class PoolService {
                 generated.map(g -> g[0] == null ? null : LocalDate.parse((String) g[0])).orElse(null),
                 generated.map(g -> (Instant) g[1]).orElse(null),
                 n(c, "total"), n(c, "dated"), n(c, "exceptions"), n(c, "soft_banned"), n(c, "requires_ownership"),
-                n(c, "overridden"), n(c, "removed"), banListName, n(c, "forbidden"), n(c, "limited"), n(c, "semi_limited"));
+                n(c, "overridden"), n(c, "removed"), banListName, n(c, "forbidden"), n(c, "limited"), n(c, "semi_limited"), n(c, "shared"));
     }
 
     public enum Kind { MONSTER, SPELL, TRAP }
@@ -244,7 +247,7 @@ public class PoolService {
             case ALL -> "p.removed_in_week is null";
             case DATED -> "p.removed_in_week is null and p.source = 'DATED'";
             case EXCEPTIONS -> "p.removed_in_week is null and p.source = 'EXCEPTION'";
-            case FLAGGED -> "p.removed_in_week is null and (p.soft_banned or p.requires_ownership or p.max_playable is not null)";
+            case FLAGGED -> "p.removed_in_week is null and (p.soft_banned or p.requires_ownership or p.shared or p.max_playable is not null)";
             case BAN_LIST -> "p.removed_in_week is null and b.status is not null";
             case REMOVED -> "p.removed_in_week is not null";
         });
@@ -281,7 +284,7 @@ public class PoolService {
      * SQL over pool_card p and its ban list entry b.
      */
     public String availableCondition(Season season) {
-        return "p.removed_in_week is null and not p.soft_banned and p.copies > " + PoolOwnership.HELD_COPIES
+        return "p.removed_in_week is null and not p.soft_banned and not p.shared and p.copies > " + PoolOwnership.HELD_COPIES
                 + (rules.latest(season).draft().forbiddenDraftable() ? "" : " and b.status is distinct from 'FORBIDDEN'");
     }
 
@@ -292,10 +295,12 @@ public class PoolService {
         String held = "exists (select 1 from card_holding h where h.season_id = p.season_id and h.card_id = p.card_id)";
         String mine = "exists (select 1 from card_holding h where h.season_id = p.season_id and h.card_id = p.card_id"
                 + " and h.season_player_id = :holderMe)";
-        if (holder == Holder.FREE || (me == null && holder == Holder.MINE_OR_FREE)) where.add("not " + held);
-        else if (me == null) where.add("false");
-        else where.add(holder == Holder.MINE ? mine : "(" + mine + " or not " + held + ")", "holderMe", me);
-        return holder == Holder.MINE_OR_FREE && me != null ? mine : null;
+        // Shared cards (YGO-174) are everyone's to play: with your own cards, not among the free agents.
+        if (holder == Holder.FREE) where.add("not " + held + " and not p.shared");
+        else if (me == null && holder == Holder.MINE_OR_FREE) where.add("not " + held);
+        else if (me == null) where.add("p.shared");
+        else where.add(holder == Holder.MINE ? "(" + mine + " or p.shared)" : "(" + mine + " or not " + held + ")", "holderMe", me);
+        return holder == Holder.MINE_OR_FREE && me != null ? "(" + mine + " or p.shared)" : null;
     }
 
     /** How many cards are available (see {@link #availableCondition}): the free agents once the draft is over. */
@@ -505,12 +510,35 @@ public class PoolService {
 
     private int applyFlags(Season season, String which, Map<String, Object> whichParams, FlagsUpdate u) {
         boolean clear = Boolean.TRUE.equals(u.clearMaxPlayable());
-        if (u.softBanned() == null && u.requiresOwnership() == null && u.maxPlayable() == null && !clear) throw bad("Nothing to change");
+        if (u.softBanned() == null && u.requiresOwnership() == null && u.shared() == null && u.maxPlayable() == null && !clear) {
+            throw bad("Nothing to change");
+        }
+        boolean restricted = Boolean.TRUE.equals(u.softBanned()) || Boolean.TRUE.equals(u.requiresOwnership());
+        if (Boolean.TRUE.equals(u.shared()) && restricted) throw bad("A shared card can't also be soft-banned or must-own");
+        if (Boolean.TRUE.equals(u.shared())) {
+            // A shared card belongs to nobody: a held one has to be dropped or traded away first.
+            var held = jdbc.sql("select c.name, string_agg(m.display_name, ', ') from pool_card p join card c on c.id = p.card_id "
+                            + "join card_holding h on h.season_id = p.season_id and h.card_id = p.card_id "
+                            + "join season_player sp on sp.id = h.season_player_id join league_member m on m.id = sp.league_member_id "
+                            + "where p.season_id = :s and p.removed_in_week is null and " + which + " group by c.name order by c.name limit 1")
+                    .param("s", season.getId());
+            for (var e : whichParams.entrySet()) held = held.param(e.getKey(), e.getValue());
+            held.query((rs, n) -> rs.getString(1) + " is held by " + rs.getString(2)).optional().ifPresent(msg -> {
+                throw conflict(msg + ": shared cards belong to nobody, so it has to be dropped or traded away first");
+            });
+        }
         if (u.maxPlayable() != null && clear) throw bad("Set a max or clear it, not both");
         if (u.maxPlayable() != null && (u.maxPlayable() < 0 || u.maxPlayable() > 3)) throw bad("Max playable is 0 to 3");
         StringBuilder set = new StringBuilder();
         if (u.softBanned() != null) set.append("soft_banned = :sb, ");
         if (u.requiresOwnership() != null) set.append("requires_ownership = :ro, ");
+        if (u.shared() != null) set.append("shared = :sh, ");
+        // Shared excludes soft-banned and must-own: turning one side on turns the other off (each column set once).
+        if (Boolean.TRUE.equals(u.shared())) {
+            if (u.softBanned() == null) set.append("soft_banned = false, ");
+            if (u.requiresOwnership() == null) set.append("requires_ownership = false, ");
+        }
+        if (restricted && u.shared() == null) set.append("shared = false, ");
         if (u.maxPlayable() != null) set.append("max_playable = :mp, ");
         if (clear) set.append("max_playable = null, ");
         set.setLength(set.length() - 2);
@@ -518,6 +546,7 @@ public class PoolService {
                 .param("s", season.getId());
         if (u.softBanned() != null) stmt = stmt.param("sb", u.softBanned());
         if (u.requiresOwnership() != null) stmt = stmt.param("ro", u.requiresOwnership());
+        if (u.shared() != null) stmt = stmt.param("sh", u.shared());
         if (u.maxPlayable() != null) stmt = stmt.param("mp", u.maxPlayable());
         for (var e : whichParams.entrySet()) stmt = stmt.param(e.getKey(), e.getValue());
         return stmt.update();
@@ -527,6 +556,7 @@ public class PoolService {
         Map<String, Object> d = new java.util.LinkedHashMap<>();
         if (u.softBanned() != null) d.put("softBanned", u.softBanned());
         if (u.requiresOwnership() != null) d.put("requiresOwnership", u.requiresOwnership());
+        if (u.shared() != null) d.put("shared", u.shared());
         if (u.maxPlayable() != null) d.put("maxPlayable", u.maxPlayable());
         if (Boolean.TRUE.equals(u.clearMaxPlayable())) d.put("maxPlayable", "ban list");
         if (archetype != null) d.put("archetype", archetype);
