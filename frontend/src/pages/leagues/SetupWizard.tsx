@@ -8,6 +8,7 @@ import { useLeague } from "./LeagueLayout";
 import { DraftSettings } from "./SeasonDraftPage";
 import SeasonRulesPage from "./SeasonRulesPage";
 import { useSeason } from "./SeasonLayout";
+import { matchLength } from "./SchedulePage";
 import SeasonSetup from "./SeasonSetup";
 
 // The season setup wizard (YGO-32): one directed route through setting up a season, after which
@@ -247,7 +248,7 @@ function ReviewStep({ base, back, go }: { base: string; back: ReactNode; go: (n:
         </p>)}
         {card(5, "Play", <p>
           {r.competition.format === "ROUND_ROBIN" ? `Round-robin${(r.competition.roundRobinCycles ?? 1) > 1 ? ` ×${r.competition.roundRobinCycles}` : ""}` : "Format not chosen"}
-          {` · best of ${r.competition.bestOf}`}
+          {` · ${matchLength(r.competition.bestOf, r.competition.playAllGames)}`}
           {` · ${r.transactions.tradesPerWeek ?? "unlimited"} trades, ${r.transactions.freeAgencyPerWeek ?? "unlimited"} claims a week`}
           {r.playoffs.enabled ? ` · playoffs (${r.playoffs.directQualifiers ?? "?"} qualify)` : " · no playoffs"}
         </p>)}

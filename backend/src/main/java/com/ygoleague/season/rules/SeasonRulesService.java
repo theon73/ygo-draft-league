@@ -66,7 +66,7 @@ public class SeasonRulesService {
                               Boolean commissionerApproval, Integer autoConfirmHours,
                               List<com.ygoleague.competition.Standings.Tiebreaker> tiebreakers,
                               Boolean playoffsEnabled, Integer playoffDirectQualifiers, Integer playInTeams, Integer playoffBestOf,
-                              Integer playInBestOf) {}
+                              Integer playInBestOf, Boolean playAllGames) {}
 
     public static final int MAX_PER_WEEK = 50;
 
@@ -88,9 +88,10 @@ public class SeasonRulesService {
      * @param matchesPerPlayer round-robin: regular-season matches each player plays
      * @param byes             round-robin with an odd player count: one player sits out each round
      * @param matchBestOf      as set (null = the default); {@code bestOf}: what applies
+     * @param playAllGames     regular-season matches play every game (YGO-175)
      */
     public record CompetitionView(CompetitionFormat format, Integer roundRobinCycles, int players, Integer rounds,
-                                  Integer matchesPerPlayer, boolean byes, Integer matchBestOf, int bestOf) {}
+                                  Integer matchesPerPlayer, boolean byes, Integer matchBestOf, int bestOf, boolean playAllGames) {}
 
     /**
      * @param regularWeeks    the season's week count, whether set explicitly or derived from the format
@@ -310,7 +311,7 @@ public class SeasonRulesService {
         CompetitionView competition = new CompetitionView(comp.format(), comp.roundRobinCycles(), playerCount,
                 rr ? RoundRobin.rounds(playerCount, comp.roundRobinCycles()) : null,
                 rr ? RoundRobin.matchesPerPlayer(playerCount, comp.roundRobinCycles()) : null,
-                rr && RoundRobin.hasByes(playerCount), comp.matchBestOf(), comp.bestOf());
+                rr && RoundRobin.hasByes(playerCount), comp.matchBestOf(), comp.bestOf(), comp.playAllGames());
 
         List<WeekView> weeks = List.of();
         Integer currentWeek = null;
@@ -393,7 +394,8 @@ public class SeasonRulesService {
         }
         Integer bestOf = update.matchBestOf();
         if (bestOf != null && (bestOf < 1 || bestOf > 9 || bestOf % 2 == 0)) throw bad("A match is best of 1, 3, 5, 7 or 9");
-        return new CompetitionRules(update.competitionFormat(), update.competitionFormat() == null ? null : cycles, bestOf);
+        return new CompetitionRules(update.competitionFormat(), update.competitionFormat() == null ? null : cycles, bestOf,
+                update.playAllGames());
     }
 
     private static SeasonRulesDocument.CalendarRules calendar(RulesUpdate update, CompetitionRules competition,

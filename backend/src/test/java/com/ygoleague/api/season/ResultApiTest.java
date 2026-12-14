@@ -190,6 +190,32 @@ class ResultApiTest {
     }
 
     @Test
+    void withEveryGamePlayedA3To0CountsAsThreeGames() throws Exception {
+        // YGO-175: the league plays all 3 games, so 3-0 and 2-1 are different results and game difference counts all.
+        ready(",\"playAllGames\":true", "2030-01-07");
+        mvc.perform(get(s("/rules")).with(as(kaiba))).andExpect(jsonPath("$.competition.playAllGames").value(true));
+        mvc.perform(get(s("/schedule")).with(as(kaiba))).andExpect(jsonPath("$.weeks[0].playAllGames").value(true));
+        M kj = match("Kaiba", "Joey");
+        report(joey, kj, 3, 1).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("A match of 3 games has at most 3 wins between the two players"));
+        report(joey, kj, 0, 3).andExpect(status().isNoContent());   // Kaiba 0, Joey 3
+        send(post(s("/matches/" + kj.id() + "/confirm")), kaiba, null).andExpect(status().isNoContent());
+        mvc.perform(get(s("/standings")).with(as(kaiba)))
+                .andExpect(jsonPath("$.rows[0].name").value("Joey"))
+                .andExpect(jsonPath("$.rows[0].gamesWon").value(3))
+                .andExpect(jsonPath("$.rows[0].gameDiff").value(3));
+        // A drawn game leaves one game out: 1-1 is a draw.
+        send(post(s("/matches/" + match("Joey", "P1").id() + "/result")), yugi, "{" + games(match("Joey", "P1"), 1, 1) + "}")
+                .andExpect(status().isNoContent());
+
+        // Rules saved before YGO-175 have no playAllGames: back to first to 2.
+        jdbc.update("update season_rules set rules = jsonb_set(rules, '{competition}', (rules->'competition') - 'playAllGames')");
+        mvc.perform(get(s("/rules")).with(as(kaiba))).andExpect(jsonPath("$.competition.playAllGames").value(false));
+        report(kaiba, match("Kaiba", "P3"), 3, 0).andExpect(status().isBadRequest());
+        report(kaiba, match("Kaiba", "P3"), 2, 0).andExpect(status().isNoContent());
+    }
+
+    @Test
     void disputesGoToTheCommissionersAndSilenceAutoConfirms() throws Exception {
         ready("", "2030-01-07");
         M kj = match("Kaiba", "Joey");

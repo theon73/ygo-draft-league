@@ -324,6 +324,7 @@ playoffs:
 | Competition format | round-robin (each pair meets N times; weeks derived), Swiss (N rounds), weekly H2H, ladder | Season | ✓ round-robin (YGO-12); others later |
 | Rounds per week | how many round-robin rounds are played each week (fixed at 1 for now) | Season | later |
 | Best-of | per regular-season match (e.g. Bo3); the playoffs set their own (see *Playoffs*) | Season | v1, Phase 4 |
+| Play every game | regular-season matches go the full length (all 3 of a Bo3: 3-0 and 2-1 differ, game difference counts every game) instead of stopping at a majority; playoffs stay first-to | Season | ✓ YGO-175 |
 | Draws | allowed or not; points per win / draw / loss | Season | later |
 | Reporting | one player reports and the other confirms; auto-confirm after N hours; commissioner-only | Season | v1 report + confirm, Phase 4 |
 | Replay links | required or optional | Season | later |

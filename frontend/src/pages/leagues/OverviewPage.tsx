@@ -14,7 +14,7 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import PlayoffBracket from "./PlayoffBracket";
-import { Matchups } from "./SchedulePage";
+import { Matchups, matchLength } from "./SchedulePage";
 import { DraftSummary, RecentPicks } from "./SeasonDraftPage";
 import { useSeason } from "./SeasonLayout";
 
@@ -119,7 +119,7 @@ function SetupOverview({ base }: { base: string }) {
             <div className="stat-label">Matches</div>
             <div className="stat-value">{r.calendar.startDate ? `From ${fmtDate(r.calendar.startDate)}` : "Dates not set"}</div>
             <div className="stat-sub">
-              {r.competition.format === "ROUND_ROBIN" ? "Round-robin" : "Format not chosen"} · best of {r.competition.bestOf}
+              {r.competition.format === "ROUND_ROBIN" ? "Round-robin" : "Format not chosen"} · {matchLength(r.competition.bestOf, r.competition.playAllGames)}
               {r.weeks.length > 0 && ` · ${r.weeks.length} weeks`}
             </div>
           </div>
@@ -305,7 +305,7 @@ function SeasonOverview({ base }: { base: string }) {
         <section className="overview-section">
           <div className="section-head">
             <h4>{s.currentWeek === 0 ? `First up: week ${thisWeek.week}` : `This week · week ${thisWeek.week}`}</h4>
-            <span className="muted small">best of {thisWeek.bestOf}</span>
+            <span className="muted small">{matchLength(thisWeek.bestOf, thisWeek.playAllGames)}</span>
             <Link className="button sm" to="../schedule">Full schedule</Link>
           </div>
           <Matchups week={thisWeek} where="current" selected={null} />

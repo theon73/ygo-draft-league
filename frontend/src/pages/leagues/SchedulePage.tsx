@@ -64,7 +64,7 @@ export default function SchedulePage() {
   const playing = s.weeks.some((w) => w.matches.some((m) => m.mine));
   const shown = s.weeks.map((w) => (mineOnly ? { ...w, matches: w.matches.filter((m) => m.mine) } : w));
   const over = s.weeks.length > 0 && s.currentWeek > s.weeks.length;
-  const sameBestOf = s.weeks.length > 0 && s.weeks.every((w) => w.bestOf === s.weeks[0].bestOf);
+  const sameBestOf = s.weeks.length > 0 && s.weeks.every((w) => w.bestOf === s.weeks[0].bestOf && w.playAllGames === s.weeks[0].playAllGames);
   const byesHappen = s.weeks.some((w) => w.matches.some((m) => m.b === null));
   // The week whose result form is open in "All weeks": its card takes the full row, so the form has room.
   const openWeek = selected?.where === "all" ? s.weeks.find((w) => w.matches.some((m) => m.id === selected.matchId))?.week : undefined;
@@ -100,7 +100,7 @@ export default function SchedulePage() {
         <p className="schedule-summary">
           <span className="pill">Round-robin</span>
           <span className="pill">{s.weeks.length} week{s.weeks.length === 1 ? "" : "s"}</span>
-          {sameBestOf && <span className="pill">Best of {s.weeks[0].bestOf}</span>}
+          {sameBestOf && <span className="pill">{s.weeks[0].playAllGames ? `${s.weeks[0].bestOf} games, all played` : `Best of ${s.weeks[0].bestOf}`}</span>}
           <InfoTip>
             One round a week: everyone plays once{byesHappen ? ", or sits the week out with a bye" : ""}.{" "}
             {s.drawnBy ? `Drawn by ${s.drawnBy}` : "Drawn automatically when the draft completed"}
@@ -127,7 +127,7 @@ export default function SchedulePage() {
         <section className="panel this-week">
           <h5>
             {s.currentWeek === 0 ? "First up: week 1" : `This week: week ${current.week}`}
-            <span className="muted"> · {dates(current, zone)} · best of {current.bestOf}<Byes week={current} /></span>
+            <span className="muted"> · {dates(current, zone)} · {matchLength(current.bestOf, current.playAllGames)}<Byes week={current} /></span>
           </h5>
           <Matchups week={current} where="current" selected={selected} onSelect={setSelected} />
           <Panel week={current} where="current" selected={selected} base={base.replace(/\/schedule$/, "")} onClose={() => setSelected(null)}
@@ -164,7 +164,7 @@ export default function SchedulePage() {
                   {done && <span className="week-toggle muted small">{collapsed ? "Show ▾" : "Hide ▴"}</span>}
                 </div>
                 <div className="week-sub muted">
-                  {dates(w, zone)}{!sameBestOf && `${w.start ? " · " : ""}best of ${w.bestOf}`}<Byes week={w} />
+                  {dates(w, zone)}{!sameBestOf && `${w.start ? " · " : ""}${matchLength(w.bestOf, w.playAllGames)}`}<Byes week={w} />
                 </div>
                 </div>
                 {!collapsed && <div className="week-body">
@@ -254,18 +254,25 @@ function Panel({ week, where, selected, base, onClose, onDone }: {
 }) {
   const m = selected && selected.where === where ? week.matches.find((x) => x.id === selected.matchId) : undefined;
   if (!m || !m.b || !selected) return null;
-  return <ResultForm key={`${m.id}-${selected.action}`} match={m} bestOf={week.bestOf} action={selected.action} base={base} onClose={onClose} onDone={onDone} />;
+  return <ResultForm key={`${m.id}-${selected.action}`} match={m} bestOf={week.bestOf} playAll={week.playAllGames} action={selected.action} base={base} onClose={onClose} onDone={onDone} />;
 }
 
 /** What the form needs from a match: regular (ScheduleMatch) or play-in / playoff (BracketMatch, then `bracket`). */
 export interface FormMatch { id: string; a: SchedulePlayer; b: SchedulePlayer | null; result: ScheduleMatch["result"] }
 
 // `bracket`: a play-in or playoff match, which needs a winner (no draws, no double forfeit).
-export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, bracket = false }: {
-  match: FormMatch; bestOf: number; action: Action; base: string; onClose: () => void; onDone: () => void; bracket?: boolean;
+/** "best of 3", or "3 games" when every game is played (YGO-175). */
+export function matchLength(bestOf: number, playAll = false): string {
+  return playAll ? `${bestOf} games` : `best of ${bestOf}`;
+}
+
+export function ResultForm({ match: m, bestOf, playAll = false, action, base, onClose, onDone, bracket = false }: {
+  match: FormMatch; bestOf: number; playAll?: boolean; action: Action; base: string; onClose: () => void; onDone: () => void; bracket?: boolean;
 }) {
   const r = m.result;
   const majority = Math.floor(bestOf / 2) + 1;
+  // Every game played (YGO-175): any split of the games, 3-0 included; otherwise nobody past the majority.
+  const most = playAll ? bestOf : majority;
   const [a, setA] = useState(r && !r.forfeit ? r.gamesA : 0);
   const [b, setB] = useState(r && !r.forfeit ? r.gamesB : 0);
   const [forfeit, setForfeit] = useState<"" | "A" | "B" | "BOTH">("");
@@ -291,10 +298,10 @@ export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, br
       setBusy(false);
     }
   };
-  const valid = forfeit !== "" || ((a > 0 || b > 0) && a <= majority && b <= majority && !(a === majority && b === majority) && a + b <= bestOf
-    && !(bracket && a === b));
+  const valid = forfeit !== "" || ((a > 0 || b > 0) && a + b <= bestOf
+    && (playAll || (a <= majority && b <= majority && !(a === majority && b === majority))) && !(bracket && a === b));
   const outcome = forfeit ? "" : a === b ? `a draw (${a}–${b})` : `${a > b ? m.a.name : m.b!.name} wins ${Math.max(a, b)}–${Math.min(a, b)}`;
-  const options = Array.from({ length: majority + 1 }, (_, i) => i);
+  const options = Array.from({ length: most + 1 }, (_, i) => i);
 
   if (action === "confirm" && r) {
     return (
@@ -318,7 +325,7 @@ export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, br
   return (
     <div className="panel result-form">
       <p><strong>{action === "enter" ? (r ? "Correct the result" : "Enter the result") : "Report the result"}</strong>
-        <span className="muted"> · best of {bestOf}</span>
+        <span className="muted"> · {matchLength(bestOf, playAll)}{playAll ? ", all played" : ""}</span>
         <InfoTip>Leave tied games out: enter only games someone won.{bracket ? "" : " Level games make the match a draw."}</InfoTip></p>
       {action === "enter" && (
         <div className="forfeit-choice">
@@ -339,7 +346,9 @@ export function ResultForm({ match: m, bestOf, action, base, onClose, onDone, br
           </div>
           <p className={valid || (a === 0 && b === 0) ? "muted" : "bad"}>
             {valid ? `That's ${outcome}.` : a === 0 && b === 0 ? "Pick the games each player won."
-              : bracket && a === b ? "A playoff match needs a winner." : `That doesn't fit a best of ${bestOf} (first to ${majority}).`}
+              : bracket && a === b ? "A playoff match needs a winner."
+              : playAll ? `A match of ${bestOf} games has at most ${bestOf} wins between the two players.`
+              : `That doesn't fit a best of ${bestOf} (first to ${majority}).`}
           </p>
           <div className="game-rows">
             <span className="muted game-rows-head">Replays and notes, per game (optional)</span>

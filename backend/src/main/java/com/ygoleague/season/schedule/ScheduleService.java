@@ -70,7 +70,9 @@ public class ScheduleService {
     public record MatchView(String id, PlayerRef a, PlayerRef b, boolean mine, ResultView result, boolean overdue,
                             boolean canReport, boolean canConfirm, boolean canEnter) {}
 
-    public record WeekView(int week, OffsetDateTime start, OffsetDateTime end, int bestOf, boolean current, List<MatchView> matches) {}
+    /** @param playAllGames the week's matches play every game (YGO-175) rather than stopping at a majority */
+    public record WeekView(int week, OffsetDateTime start, OffsetDateTime end, int bestOf, boolean playAllGames, boolean current,
+                           List<MatchView> matches) {}
 
     /**
      * @param generated      there's a schedule
@@ -255,7 +257,8 @@ public class ScheduleService {
         for (var e : byWeek.entrySet()) {
             SeasonRulesService.WeekView d = dates.get(e.getKey());
             weeks.add(new WeekView(e.getKey(), d == null ? null : d.start(), d == null ? null : d.end(),
-                    rules.inEffect(season, e.getKey()).competition().bestOf(), e.getKey() == highlighted, e.getValue()));
+                    rules.inEffect(season, e.getKey()).competition().bestOf(), rules.inEffect(season, e.getKey()).competition().playAllGames(),
+                    e.getKey() == highlighted, e.getValue()));
         }
         return new ScheduleView(true, commissioner, commissioner && why == null, why, current, draw.at(), draw.by(), draw.count(), weeks);
     }
