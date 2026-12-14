@@ -148,6 +148,7 @@ function PoolSearch({ season, list, maxOf, statuses, onAdd, onFocus, onDragCard,
       {c?.items.map((item) => {
         const h = season.check ? holding(season.check, item.cardId) : null;
         const tag = item.softBanned ? <span className="badge ban-forbidden" title="Soft-banned in this league">Soft-banned</span>
+          : item.shared ? <span className="badge" title="Shared in this league: everyone may play it">Shared</span>
           : h === "mine" ? <span className="badge holder-mine" title="On your roster">Yours</span>
           : h === "free" && season.player && holder === "FREE" ? null
           : h === "free" && season.player ? <span className="badge holder-free" title="Nobody holds it: claim it to play it in league matches">FA</span>

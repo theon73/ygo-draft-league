@@ -102,7 +102,8 @@ public class BriefService {
         md.append("- League time zone: ").append(season.getLeague().getTimeZone()).append(". Dates are YYYY-MM-DD.\n\n");
         md.append("""
                 For an AI assistant reading this: every player drafts cards from a shared pool and builds decks from the
-                cards they hold. Each card has one holder, who may play it up to its copy limit (`max_copies`). The
+                cards they hold. Each card has one holder, who may play it up to its copy limit (`max_copies`), except
+                shared cards (`shared` = yes), which nobody holds and everyone may play. The
                 other file, `%s` (download both together), lists every card in the pool by passcode with its text,
                 release date, copy limit, the league's flags and who holds it (`free_agent` = yes: anyone can claim it).
                 Search it for card text, free agents and opponents' cards; this file has the rosters by name only.
@@ -125,7 +126,7 @@ public class BriefService {
         Long rev = pool.banListRevision(season);
         StringBuilder csv = new StringBuilder();
         csv.append("passcode,name,card_type,attribute,type,level_rank_link,atk,def,archetype,tcg_release,added_by_league,max_copies,ban_list,"
-                + "soft_banned,must_own,held_by,free_agent,text\n");
+                + "soft_banned,must_own,shared,held_by,free_agent,text\n");
         // The pool list's own select, with the card text and "free agent" (the Free agents page's rule) after its columns.
         String select = PoolService.CARD_SELECT.replace(" as owned_by\n",
                 " as owned_by, c.description, (" + pool.availableCondition(season) + ") as free_agent\n");
@@ -137,7 +138,7 @@ public class BriefService {
                     Integer lvl = c.level() != null ? c.level() : c.rank() != null ? c.rank() : c.linkRating();
                     row(csv, c.passcode(), c.name(), c.cardType(), c.attribute(), c.race(), lvl, c.atk(), c.def(), c.archetype(), c.tcgDate(),
                             "EXCEPTION".equals(c.source()) ? "yes" : "", c.softBanned() ? 0 : c.effectiveMax(),
-                            c.banStatus() == null ? "" : c.banStatus(), c.softBanned() ? "yes" : "", c.requiresOwnership() ? "yes" : "",
+                            c.banStatus() == null ? "" : c.banStatus(), c.softBanned() ? "yes" : "", c.requiresOwnership() ? "yes" : "", c.shared() ? "yes" : "",
                             c.ownedBy(), rs.getBoolean("free_agent") ? "yes" : "", rs.getString("description"));
                     return null;
                 }).list();
@@ -183,6 +184,7 @@ public class BriefService {
                     .append("may be played 3 times unless the league set its own limit or soft-banned it. `max_copies` has the limit that applies.\n");
         }
         md.append("- Soft-banned cards can't be drafted or played (`max_copies` 0). \"Must own\" cards can only be played by whoever holds them.\n");
+        md.append("- Shared cards (`shared` = yes) are never drafted or claimed: every player may play them, up to `max_copies`.\n");
         md.append("- Matches: best of ").append(r.competition().bestOf())
                 .append(r.competition().format() == null ? "" : ", round-robin").append("\n");
         var t = r.transactions();

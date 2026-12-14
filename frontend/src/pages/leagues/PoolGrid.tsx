@@ -31,6 +31,7 @@ export default function PoolGrid({ cards, action, hideOwner = false }: { cards: 
             {c.maxPlayable !== null && <span className="badge">max {c.maxPlayable}</span>}
             {c.softBanned && <span className="badge ban-forbidden">soft-banned</span>}
             {c.requiresOwnership && <span className="badge">must own</span>}
+            {c.shared && <span className="badge" title="Everyone may play it; it isn't drafted or claimed">shared</span>}
             {c.source === "EXCEPTION" && <span className="badge" title={c.reason ?? undefined}>exception</span>}
             {c.ownedBy && !hideOwner && <span className="badge owned" title="Drafted by">{c.ownedBy}</span>}
           </div>

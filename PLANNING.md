@@ -260,7 +260,7 @@ playoffs:
 | Card kinds | tokens are always excluded from the dated pool (Skill Cards are never imported); other kinds later if needed | Season | ✓ YGO-13 |
 | Pool size | the whole generated pool, or a random sample of N cards per player (e.g. 40 × players) for a small, fast draft; sampled once and recorded, so the pool is fixed and reproducible | Season | later (with the casual modes) |
 | Card text era | current text, or text as of the cutoff date (`card_text_version`, e.g. Goat errata) | Season | later |
-| Per-card flags | soft-banned, requires ownership (per card or per archetype); copy limit from the ban list with a per-card league override; copies (copies mode) later | Season | ✓ YGO-13 (flags) |
+| Per-card flags | soft-banned, requires ownership, shared (everyone may play it; never drafted or claimed), per card or per archetype; copy limit from the ban list with a per-card league override; copies (copies mode) later | Season | ✓ YGO-13 (flags), shared YGO-174 |
 
 *Ban list and restrictions*
 

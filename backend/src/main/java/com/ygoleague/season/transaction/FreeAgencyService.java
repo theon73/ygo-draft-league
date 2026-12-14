@@ -123,6 +123,7 @@ public class FreeAgencyService {
         if (!pool.isAvailable(season, claim.cardId())) {
             if (claim.ownedBy() != null) throw conflict(claim.name() + " belongs to " + claim.ownedBy());
             if (claim.softBanned()) throw conflict(claim.name() + " is soft-banned, so it can't be claimed");
+            if (claim.shared()) throw conflict(claim.name() + " is shared: everyone may play it without claiming it");
             if ("FORBIDDEN".equals(claim.banStatus())) throw conflict(claim.name() + " is Forbidden, so it can't be claimed");
             throw conflict(claim.name() + " can't be claimed");
         }

@@ -26,7 +26,7 @@ On the Rosters tab, **For AI tools** downloads two files; each player's roster p
   and every claim and trade, newest first. Dates are YYYY-MM-DD. About 10 KB for a 10-player league.
 - **Card pool** (`<league>-pool.csv`): every card in the pool, one row each: passcode (the stable key), name, card
   type, attribute, type, level/rank/link, ATK, DEF, archetype, TCG release date, added by the league, the most copies
-  a deck may play (0 when Forbidden or soft-banned), ban list status, soft-banned, must own, who holds it, free agent
+  a deck may play (0 when Forbidden or soft-banned), ban list status, soft-banned, must own, shared (YGO-174), who holds it, free agent
   (the Free agents page's rule), and the card's text. About 600 KB for a March 2008 pool, too big to paste into a chat
   but fine as a project file the assistant searches. It's both the free-agent list and the card text for the rosters.
   File names stay the same from one download to the next, so a newer file replaces the older one in a project; the
@@ -41,7 +41,7 @@ trade offers they're part of, or decks. Non-members get 404 like every league en
 
 **Its limits:** it's a snapshot (download again after the week's moves), and the assistant reads the pool file
 rather than querying it. Both are what the connector fixes. Not in it because the app doesn't have them yet: the
-decklists played in each match, and cards anyone may play without holding them (Polymerization in Theo's league).
+decklists played in each match.
 
 **Theo's first review** (2026-12-13, read by his Claude project): fixed a brief that said "as the ban list says" on a
 league with no ban list, "earlier this season" for a later week's result, a "this week" match already played, and

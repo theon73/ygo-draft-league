@@ -52,16 +52,18 @@ export default function SeasonCardPage() {
                   {!c.softBanned && n > 0 && "."}
                 </li>
                 {c.requiresOwnership && <li>Must be on your roster to be played.</li>}
+                {c.shared && <li>Shared: everyone may play it without holding it, so it isn't drafted or claimed.</li>}
                 {c.source === "EXCEPTION" && <li>Added as an exception{c.reason ? `: ${c.reason}` : ""}{c.addedInWeek > 0 ? `, from week ${c.addedInWeek}` : ""}.</li>}
               </>
             )}
-            <li>
+            {/* A shared card has its own line above, and no holder (YGO-174). */}
+            {!(c.shared && owners.length === 0) && <li>
               {owners.length === 0
                 ? "Nobody holds it: it's a free agent."
                 : <>Held by {owners.map((o, i) => (
                     <span key={o.memberId}>{i > 0 && ", "}{rosterLink(o.memberId, o.displayName)}{o.quantity > 1 && ` (${o.quantity})`}</span>
                   ))}.</>}
-            </li>
+            </li>}
           </ul>
 
           <h5>Ownership history</h5>

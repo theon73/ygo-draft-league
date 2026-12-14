@@ -103,9 +103,9 @@ class BriefApiTest {
                 .andExpect(content().contentTypeCompatibleWith("text/csv"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(csv).startsWith("passcode,name,card_type,attribute,type,level_rank_link,atk,def,archetype,tcg_release,added_by_league,max_copies,"
-                + "ban_list,soft_banned,must_own,held_by,free_agent,text\n");
-        assertThat(csv.lines().filter(x -> x.startsWith("1001,Card 2,")).findFirst().orElseThrow()).contains(",Kaiba,,text");
-        assertThat(csv).contains("1006,Card 7,Effect Monster,,Fiend,,,,,2002-03-08,,3,,,,,yes,\"Draw 2, then \"\"discard\"\" 1.\nOnce per turn.\"\n");
+                + "ban_list,soft_banned,must_own,shared,held_by,free_agent,text\n");
+        assertThat(csv.lines().filter(x -> x.startsWith("1001,Card 2,")).findFirst().orElseThrow()).contains(",,Kaiba,,text");
+        assertThat(csv).contains("1006,Card 7,Effect Monster,,Fiend,,,,,2002-03-08,,3,,,,,,yes,\"Draw 2, then \"\"discard\"\" 1.\nOnce per turn.\"\n");
     }
 
     @Test
@@ -124,11 +124,11 @@ class BriefApiTest {
         assertThat(brief).contains("- Ban list: TCG March 2008. Copy limits follow it", "Kaiba claimed Card 10, dropping Card 2",
                 "Moves left this week: 0 of 1 free-agency claim (1 used)");
         String csv = mvc.perform(get(s("/brief/pool")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
-        assertThat(line(csv, "Card 12")).contains(",0,FORBIDDEN,,,,,text");
-        assertThat(line(csv, "Card 11")).contains(",1,LIMITED,,,,yes,text");
-        assertThat(line(csv, "Card 13")).contains(",0,,yes,,,,text");   // soft-banned: 0, not a free agent
-        assertThat(line(csv, "Card 10")).contains(",3,,,,Kaiba,,text");
-        assertThat(line(csv, "Card 2")).contains(",3,,,,,yes,text");
+        assertThat(line(csv, "Card 12")).contains(",0,FORBIDDEN,,,,,,text");
+        assertThat(line(csv, "Card 11")).contains(",1,LIMITED,,,,,yes,text");
+        assertThat(line(csv, "Card 13")).contains(",0,,yes,,,,,text");   // soft-banned: 0, not a free agent
+        assertThat(line(csv, "Card 10")).contains(",3,,,,,Kaiba,,text");
+        assertThat(line(csv, "Card 2")).contains(",3,,,,,,yes,text");
     }
 
     private static String line(String csv, String card) {
