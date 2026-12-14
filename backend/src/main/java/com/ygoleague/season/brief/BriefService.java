@@ -54,7 +54,7 @@ public class BriefService {
     public record Download(String filename, String contentType, String content) {}
 
     /** Bumped when a file's shape changes (columns, sections), so an assistant reading an old file can tell. */
-    static final int FORMAT = 1;
+    static final int FORMAT = 2;   // 2 (YGO-179): the pool file's `shared` column, shared cards in the brief and .ydk
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ISO_LOCAL_DATE;
 
@@ -115,7 +115,9 @@ public class BriefService {
         if (iPlay && sched.generated()) thisWeek(md, sched, season, ref.me().getId(), rulesView);
         if (table != null && !table.rows().isEmpty()) standings(md, table);
         if (sched.generated()) schedule(md, sched);
-        rosters(md, all);
+        long sharedCount = jdbc.sql("select count(*) from pool_card where season_id = :s and removed_in_week is null and shared")
+                .param("s", season.getId()).query(Long.class).single();
+        rosters(md, all, sharedCount);
         transactions(md, freeAgency.transactions(leagueId, seasonId, caller), java.time.ZoneId.of(season.getLeague().getTimeZone()));
         return new Download(slug(league) + "-brief.md", "text/markdown; charset=utf-8", md.toString());
     }
@@ -137,7 +139,7 @@ public class BriefService {
                     PoolCardView c = PoolService.cardRow(rs);
                     Integer lvl = c.level() != null ? c.level() : c.rank() != null ? c.rank() : c.linkRating();
                     row(csv, c.passcode(), c.name(), c.cardType(), c.attribute(), c.race(), lvl, c.atk(), c.def(), c.archetype(), c.tcgDate(),
-                            "EXCEPTION".equals(c.source()) ? "yes" : "", c.softBanned() ? 0 : c.effectiveMax(),
+                            "EXCEPTION".equals(c.source()) ? "yes" : "", playable(c),
                             c.banStatus() == null ? "" : c.banStatus(), c.softBanned() ? "yes" : "", c.requiresOwnership() ? "yes" : "", c.shared() ? "yes" : "",
                             c.ownedBy(), rs.getBoolean("free_agent") ? "yes" : "", rs.getString("description"));
                     return null;
@@ -145,19 +147,42 @@ public class BriefService {
         return new Download(poolFilename(season.getLeague().getName()), "text/csv; charset=utf-8", csv.toString());
     }
 
-    /** One player's roster as a .ydk (Dueling Nexus imports it): Main Deck cards, then Extra Deck cards. */
+    /**
+     * One player's roster as a .ydk (Dueling Nexus imports it): every card they may play, at the copies they may play
+     * (YGO-179): their held cards, then the shared cards under a {@code #shared cards} comment, Main Deck then Extra
+     * Deck. Cards they can't play (soft-banned, Forbidden, a 0 limit, removed from the pool) are left out.
+     */
     @Transactional(readOnly = true)
     public Download ydk(String leagueId, String seasonId, String memberId, CurrentUser caller) {
+        Season season = access.member(leagueId, seasonId, caller).season();
         Rosters all = rosters.rosters(leagueId, seasonId, caller);
         Roster r = all.players().stream().filter(p -> p.memberId().equals(memberId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such player in this league"));
-        StringBuilder out = new StringBuilder("#created by YGO Draft Duel: ").append(r.displayName()).append("'s roster\n#main\n");
-        for (RosterCard c : r.cards()) if (c.group() != Group.EXTRA) copies(out, c);
-        out.append("#extra\n");
-        for (RosterCard c : r.cards()) if (c.group() == Group.EXTRA) copies(out, c);
+        List<SharedCard> shared = sharedCards(season);
+        StringBuilder out = new StringBuilder("#created by YGO Draft Duel: ").append(r.displayName())
+                .append("'s roster, every card at the copies they may play").append(shared.isEmpty() ? "" : ", then the shared cards").append("\n");
+        for (boolean extra : new boolean[] {false, true}) {
+            out.append(extra ? "#extra\n" : "#main\n");
+            for (RosterCard c : r.cards()) if ((c.group() == Group.EXTRA) == extra) copies(out, c.card());
+            if (shared.stream().anyMatch(c -> (c.group() == Group.EXTRA) == extra)) {
+                out.append("#shared cards\n");
+                for (SharedCard c : shared) if ((c.group() == Group.EXTRA) == extra) copies(out, c.card());
+            }
+        }
         out.append("!side\n");
-        String league = access.member(leagueId, seasonId, caller).season().getLeague().getName();
-        return new Download(slug(league) + "-" + slug(r.displayName()) + ".ydk", "text/plain; charset=utf-8", out.toString());
+        return new Download(slug(season.getLeague().getName()) + "-" + slug(r.displayName()) + ".ydk", "text/plain; charset=utf-8", out.toString());
+    }
+
+    private record SharedCard(PoolCardView card, Group group) {}
+
+    /** The season's shared cards (YGO-174), with their Main/Extra group; nobody holds them. */
+    private List<SharedCard> sharedCards(Season season) {
+        String select = PoolService.CARD_SELECT.replace(" as owned_by\n", " as owned_by, " + RosterService.GROUP_SQL + " as card_group\n");
+        if (select.equals(PoolService.CARD_SELECT)) throw new IllegalStateException("CARD_SELECT changed shape");
+        return jdbc.sql(select + " where p.season_id = :s and p.removed_in_week is null and p.shared order by lower(c.name), c.id")
+                .param("rev", pool.banListRevision(season), java.sql.Types.BIGINT).param("s", season.getId())
+                .query((rs, n) -> new SharedCard(PoolService.cardRow(rs), Group.valueOf(rs.getString("card_group"))))
+                .list();
     }
 
     // ---- sections ----------------------------------------------------------------------------------
@@ -192,6 +217,9 @@ public class BriefService {
             if (t.freeAgencyPerWeek() != null) md.append("- Free agency: up to ").append(t.freeAgencyPerWeek()).append(" claims a week; each claim drops a card\n");
             if (t.tradesPerWeek() != null) md.append("- Trades: up to ").append(t.tradesPerWeek()).append(" a week\n");
             if (t.tradeDeadlineWeek() != null) md.append("- Trade deadline: week ").append(t.tradeDeadlineWeek()).append("\n");
+            if (t.freeAgencyPerWeek() != null || t.tradesPerWeek() != null) {
+                md.append("- Week 0 (between the draft and week 1) shares week 1's allowance: a claim or trade made then counts as week 1's\n");
+            }
         }
         if (r.results() != null && r.results().tiebreakers() != null) {
             md.append("- Standings tiebreakers: ").append(String.join(", ", r.results().tiebreakers().stream()
@@ -296,7 +324,7 @@ public class BriefService {
         }
     }
 
-    private void rosters(StringBuilder md, Rosters all) {
+    private void rosters(StringBuilder md, Rosters all, long sharedCount) {
         md.append("## Rosters\n\nCard names only; their text is in the pool file.\n\n");
         if (all.players().isEmpty()) md.append("No players yet.\n\n");
         for (Roster r : all.players()) {
@@ -320,6 +348,7 @@ public class BriefService {
             md.append("\n");
         }
         md.append("Free agents: ").append(all.freeAgents()).append(" cards (`free_agent` = yes in the pool file).\n");
+        if (sharedCount > 0) md.append("Shared cards: ").append(sharedCount).append(", every player may play them (`shared` = yes in the pool file).\n");
     }
 
     private void transactions(StringBuilder md, List<TransactionFeed.TransactionView> feed, java.time.ZoneId zone) {
@@ -376,8 +405,14 @@ public class BriefService {
         return "CONFIRMED".equals(r.status()) ? text : text + " (" + ("DISPUTED".equals(r.status()) ? "disputed" : "waiting for confirmation") + ")";
     }
 
-    private static void copies(StringBuilder out, RosterCard c) {
-        for (int i = 0; i < c.quantity(); i++) out.append(c.card().passcode()).append("\n");
+    /** One line per copy the card may be played. */
+    private static void copies(StringBuilder out, PoolCardView c) {
+        for (int i = 0; i < playable(c); i++) out.append(c.passcode()).append("\n");
+    }
+
+    /** Copies a player may play of a pool card they may use: 0 when it's soft-banned or out of the pool, else its limit. */
+    static int playable(PoolCardView c) {
+        return c.softBanned() || c.removedInWeek() != null ? 0 : c.effectiveMax();
     }
 
     private static void row(StringBuilder csv, Object... fields) {

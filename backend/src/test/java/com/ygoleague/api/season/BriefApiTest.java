@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.image.CardImageService;
 import com.ygoleague.support.PostgresTestConfig;
@@ -87,13 +88,13 @@ class BriefApiTest {
 
         draft();
         String after = mvc.perform(get(s("/brief")).with(as(kaiba))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(after).contains("- Brief format: 1", "## Your week", "The league is before week 1.", "Your next match to play: week ",
+        assertThat(after).contains("- Brief format: 2", "## Your week", "The league is before week 1.", "Your next match to play: week ",
                 "Moves left this week: 1 of 1 free-agency claim (0 used), unlimited trades.", "## Standings", "## Schedule and results",
                 "**Week 1** (2030-01-07 to 2030-01-13", "### Kaiba, you", "Card 2", "Card 5", "### P1", "Card 6", "Free agents: 14 cards",
                 "## Transactions", "None yet.");
         assertThat(after).containsPattern("Your next match to play: week [12] \\(2030-01-(07 to 2030-01-13|14 to 2030-01-20)\\), against \\*\\*P[13]\\*\\*\\.");   // the draw is random
         // No ban list chosen: the brief says so rather than "as the ban list says".
-        assertThat(after).contains("- Ban list: **none**.").doesNotContain("×");
+        assertThat(after).contains("- Ban list: **none**.").doesNotContain("×", "Shared cards:");
     }
 
     @Test
@@ -122,7 +123,8 @@ class BriefApiTest {
 
         String brief = mvc.perform(get(s("/brief")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
         assertThat(brief).contains("- Ban list: TCG March 2008. Copy limits follow it", "Kaiba claimed Card 10, dropping Card 2",
-                "Moves left this week: 0 of 1 free-agency claim (1 used)");
+                "Moves left this week: 0 of 1 free-agency claim (1 used)",
+                "- Week 0 (between the draft and week 1) shares week 1's allowance: a claim or trade made then counts as week 1's");
         String csv = mvc.perform(get(s("/brief/pool")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
         assertThat(line(csv, "Card 12")).contains(",0,FORBIDDEN,,,,,,text");
         assertThat(line(csv, "Card 11")).contains(",1,LIMITED,,,,,yes,text");
@@ -144,13 +146,58 @@ class BriefApiTest {
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"battle-citys-league-kaiba.ydk\""))
                 .andReturn().getResponse().getContentAsString();
         // Card n's passcode is 999 + n here.
-        assertThat(ydk.lines().toList()).containsSubsequence("#main", "#extra", "!side").contains("1001", "1004").doesNotContain("1000");
+        // Every card held, at the copies Kaiba may play (3 with no ban list); no shared cards in this league.
+        assertThat(ydk.lines().toList()).containsExactly("#created by YGO Draft Duel: Kaiba's roster, every card at the copies they may play",
+                "#main", "1001", "1001", "1001", "1004", "1004", "1004", "#extra", "!side");
         mvc.perform(get(s("/rosters/nobody/ydk")).with(as(yugi))).andExpect(status().isNotFound());
 
         AppUser mai = users.save(new AppUser("Mai"));
         mvc.perform(get(s("/brief")).with(as(mai))).andExpect(status().isNotFound());
         mvc.perform(get(s("/brief/pool")).with(as(mai))).andExpect(status().isNotFound());
         mvc.perform(get(s("/rosters/" + kaibaId + "/ydk")).with(as(mai))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theYdkHasWhatThePlayerMayPlayAndTheSharedCards() throws Exception {
+        // Card 1 Limited and Card 9 Semi-Limited on the season's list; Card 6 goes Forbidden after the draft.
+        long list = jdbc.queryForObject("insert into ban_list (official_key, name, effective_date) values ('tcg/x', 'TCG March 2008', '2008-03-01') returning id", Long.class);
+        long rev = jdbc.queryForObject("insert into ban_list_revision (ban_list_id, revision, content_hash) values (?, 1, 'x') returning id", Long.class, list);
+        jdbc.update("insert into ban_list_entry (revision_id, card_id, status) values (?, ?, 'LIMITED')", rev, cardId("Card 1"));
+        jdbc.update("insert into ban_list_entry (revision_id, card_id, status) values (?, ?, 'SEMI_LIMITED')", rev, cardId("Card 9"));
+        send(put(s("/rules")), yugi, "{" + RULES + ",\"freeAgencyPerWeek\":1,\"banListRevisionId\":" + rev + "}").andExpect(status().isOk());
+        // Shared: Card 9 (Semi-Limited), Card 10, Card 12 (an Extra Deck card); Card 11 was shared but left the pool.
+        jdbc.update("update card set frame_type = 'fusion', card_type = 'Fusion Monster' where name = 'Card 12'");
+        for (String c : new String[] {"Card 9", "Card 10", "Card 11", "Card 12"}) jdbc.update("update pool_card set shared = true where card_id = ?", cardId(c));
+        jdbc.update("update pool_card set removed_in_week = 0 where card_id = ?", cardId("Card 11"));
+        draft();
+        jdbc.update("insert into ban_list_entry (revision_id, card_id, status) values (?, ?, 'FORBIDDEN')", rev, cardId("Card 6"));
+        jdbc.update("update pool_card set soft_banned = true where card_id = ?", cardId("Card 2"));
+
+        // Card n's passcode is 999 + n. P1 holds Cards 1 (Limited) and 6 (now Forbidden); Kaiba 2 (now soft-banned) and 5.
+        List<String> shared = List.of("#shared cards", "1009", "1009", "1009", "1008", "1008", "#extra", "#shared cards", "1011", "1011", "1011", "!side");
+        List<String> p1 = new java.util.ArrayList<>(List.of("#created by YGO Draft Duel: P1's roster, every card at the copies they may play, then the shared cards",
+                "#main", "1000"));
+        p1.addAll(shared);
+        assertThat(ydk("P1")).containsExactlyElementsOf(p1);
+        List<String> kaibaYdk = new java.util.ArrayList<>(List.of("#created by YGO Draft Duel: Kaiba's roster, every card at the copies they may play, then the shared cards",
+                "#main", "1004", "1004", "1004"));
+        kaibaYdk.addAll(shared);
+        assertThat(ydk("Kaiba")).containsExactlyElementsOf(kaibaYdk);
+
+        String brief = mvc.perform(get(s("/brief")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
+        assertThat(brief).contains("Shared cards: 3, every player may play them (`shared` = yes in the pool file).");
+        String csv = mvc.perform(get(s("/brief/pool")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
+        assertThat(line(csv, "Card 9")).contains(",2,SEMI_LIMITED,,,yes,,,text");
+        assertThat(line(csv, "Card 6")).contains(",0,FORBIDDEN,,,,P1,,text");
+        assertThat(csv).doesNotContain(",Card 11,");
+    }
+
+    /** Card 10's name sorts before Card 9's: the shared cards are in name order. */
+    private List<String> ydk(String player) throws Exception {
+        String rosters = mvc.perform(get(s("/rosters")).with(as(kaiba))).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.<List<String>>read(rosters, "$.players[?(@.displayName == '" + player + "')].memberId").getFirst();
+        return mvc.perform(get(s("/rosters/" + id + "/ydk")).with(as(kaiba))).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString().lines().toList();
     }
 
     private void seat(long memberId, int seat, long seasonId) {

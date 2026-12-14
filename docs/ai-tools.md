@@ -20,10 +20,11 @@ On the Rosters tab, **For AI tools** downloads two files; each player's roster p
 - **League brief** (`<league>-brief.md`): when it was generated (UTC), the brief format version and the league's time
   zone; a short note telling the assistant how a draft league works and what the other file holds; the rules (status,
   pool cutoff, ban list, or a plain "none" when the league hasn't chosen one, copy limits, soft bans and "must own",
-  match length, free agency and trade limits, deadline, tiebreakers); your week (this week's match, or that it's
+  match length, free agency and trade limits, that week 0 shares week 1's allowance, deadline, tiebreakers); your week (this week's match, or that it's
   already played, your next match still to play, your other results against this opponent, and the free-agency claims
   and trades you have left); the standings; the schedule with every result and game note; every roster by card name;
-  and every claim and trade, newest first. Dates are YYYY-MM-DD. About 10 KB for a 10-player league.
+  with the number of shared cards (YGO-174); and every claim and trade, newest first. Brief format 2 since YGO-179 (the
+  pool file's `shared` column, shared cards in the brief and the .ydk). Dates are YYYY-MM-DD. About 10 KB for a 10-player league.
 - **Card pool** (`<league>-pool.csv`): every card in the pool, one row each: passcode (the stable key), name, card
   type, attribute, type, level/rank/link, ATK, DEF, archetype, TCG release date, added by the league, the most copies
   a deck may play (0 when Forbidden or soft-banned), ban list status, soft-banned, must own, shared (YGO-174), who holds it, free agent
@@ -31,8 +32,10 @@ On the Rosters tab, **For AI tools** downloads two files; each player's roster p
   but fine as a project file the assistant searches. It's both the free-agent list and the card text for the rosters.
   File names stay the same from one download to the next, so a newer file replaces the older one in a project; the
   brief's "Generated" line dates both.
-- **Roster .ydk** (`<league>-<player>.ydk`): a player's cards as a deck file, one line per card held, Main Deck cards
-  then Extra Deck. Dueling Nexus, YGOPro and EDOPro import it. Any member can download any roster (rosters are public
+- **Roster .ydk** (`<league>-<player>.ydk`): every card the player may play, as a deck file to build from (YGO-179):
+  each held card at the copies they may play (its `max_copies`; cards at 0, such as Forbidden, soft-banned or out of
+  the pool, are left out), then the shared cards at theirs under a `#shared cards` comment line, Main Deck then Extra
+  Deck. Dueling Nexus, YGOPro and EDOPro import it. Any member can download any roster (rosters are public
   in a league), which also helps scout an opponent.
 
 **What's in them is what you see in the app** (Claude's call, per the connector's visibility rule below): the files

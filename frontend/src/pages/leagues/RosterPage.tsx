@@ -107,8 +107,8 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
                       navigate(`/decks/${d.id}`);
                     }} />
       )}
-      {/* YGO-173: the roster as a deck file, to build with in Dueling Nexus (yours, or to scout an opponent's). */}
-      <button className="sm" title="Every card on this roster, for Dueling Nexus, YGOPro and EDOPro"
+      {/* YGO-173, YGO-179: what the player may play as a deck file, to build with in Dueling Nexus (yours, or to scout an opponent's). */}
+      <button className="sm" title="Every card this player may play, at its copy limit, and the shared cards: for Dueling Nexus, YGOPro and EDOPro"
               onClick={() => downloadFile(`/api/leagues/${league.id}/seasons/${season.id}/rosters/${roster.memberId}/ydk`)}>
         Download .ydk
       </button>
