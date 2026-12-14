@@ -108,6 +108,7 @@ public final class RuleCoverage {
         if (rules.neverUsed(a)) return new Route(context, "never used (rule 25)", does);
         if (rules.isStandingTrap(code)) return new Route(context, "standing Trap timing (YGO-123)", does);
         if (code == CardRules.AFTER_THE_STRUGGLE) return new Route(context, "After the Struggle (YGO-141)", does);
+        if (code == CardRules.ROPE_OF_LIFE) return new Route(context, "Rope of Life: blocks lethal, or worth the hand (YGO-162)", does);
         if (card.location() == LOCATION_MZONE && rules.battleBoost(code) != null) return new Route(context, "battle boost (YGO-141)", does);
         if (rules.isDodge(a, board)) return new Route(context, "dodge when threatened (YGO-121)", does);
         if (rules.millBoost(code) > 0) return new Route(context, "Card Trooper's mill (rule 25)", does);

@@ -24,3 +24,28 @@
 # YGO-178: Megamorph sets the equipped monster's ATK to double its original while its controller has fewer LP, half
 # while more, unchanged at equal LP (statVaries "lp-double-half"): rules 5 and 6 value it per target.
 {"code":22046459,"name":"Megamorph","kind":"spell","effects":[{"when":"equip","actions":["stat"],"statVaries":"lp-double-half"}],"equip":"any"}
+# YGO-181, the tier 3 review's untagged cards (docs/bot-card-rules.md, "Coverage review: tier 3"). The coverage rules
+# judge them by passcode; these tags say what they do for everything else (threats, the report). Their actions are
+# kept out of the family rules on purpose: an attack-time Trap is "activate", not "activate:attack" (which would make it
+# an attack Trap, rule 14), and Dimensional Fissure's banishing isn't "banish" (which would make it removal).
+{"code":78783370,"name":"Barrel Behind the Door","kind":"trap","effects":[{"when":"activate:chaining","actions":["reflect-damage"],"side":"opp"}]}
+{"code":65743242,"name":"Call of the Earthbound","kind":"trap","effects":[{"when":"activate","actions":["redirect-attack"],"side":"opp"}]}
+{"code":79323590,"name":"Chain Energy","kind":"spell","effects":[{"when":"continuous","actions":["lp-tax"],"side":"both"}]}
+{"code":69035382,"name":"Contract with the Abyss","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["ritual","attribute:DARK"],"cost":["tribute:2"]}]}
+{"code":23265313,"name":"Cost Down","kind":"spell","effects":[{"when":"activate","actions":["level"],"side":"own","zone":"hand","scope":"all","untilEndOfTurn":true,"cost":["discard:1"]}]}
+{"code":39712330,"name":"Cry Havoc!","kind":"trap","effects":[{"when":"ignition","actions":["summon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["normal"]}]}
+{"code":74701381,"name":"DNA Surgery","kind":"trap","effects":[{"when":"continuous","actions":["type-change"],"side":"both"}]}
+{"code":56769674,"name":"DNA Transplant","kind":"trap","effects":[{"when":"continuous","actions":["attribute-change"],"side":"both"}]}
+{"code":94820406,"name":"Dark Fusion","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["race:FIEND"]}]}
+{"code":67095270,"name":"Dimension Wall","kind":"trap","effects":[{"when":"activate","actions":["reflect-damage"],"side":"opp"}]}
+{"code":81674782,"name":"Dimensional Fissure","kind":"spell","effects":[{"when":"continuous","actions":["grave-to-banish"],"side":"both"}]}
+{"code":24096228,"name":"Double Spell","kind":"spell","effects":[{"when":"activate","actions":["copy-spell"],"side":"opp","zone":"grave","scope":"target","count":1,"cost":["discard:1"]}]}
+{"code":43422537,"name":"Double Summon","kind":"spell","effects":[{"when":"activate","actions":["extra-summon"],"side":"own"}]}
+{"code":71490127,"name":"Dragon's Mirror","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"extra","scope":"choose","count":1,"filter":["race:DRAGON"]}]}
+{"code":59820352,"name":"Earth Chant","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","count":1,"filter":["ritual","attribute:EARTH"],"cost":["tribute:2"]}]}
+{"code":58607704,"name":"Fiend's Hand Mirror","kind":"trap","effects":[{"when":"activate:chaining","actions":["redirect-target"],"side":"opp"}]}
+{"code":52503575,"name":"Final Attack Orders","kind":"trap","effects":[{"when":"continuous","actions":["position"],"side":"both","zone":"monster","scope":"all","filter":["faceup"]}]}
+{"code":33550694,"name":"Fusion Gate","kind":"spell","effects":[{"when":"ignition","actions":["specialsummon"],"side":"both","zone":"extra","scope":"choose","count":1}]}
+{"code":29549364,"name":"Mask of Restrict","kind":"trap","effects":[{"when":"continuous","actions":["no-tribute"],"side":"both"}]}
+{"code":34002992,"name":"Rainbow Life","kind":"trap","effects":[{"when":"activate","actions":["damage-to-recover"],"side":"own","untilEndOfTurn":true,"cost":["discard:1"]}]}
+{"code":36562627,"name":"Second Coin Toss","kind":"spell","effects":[{"when":"continuous","actions":["redo-coin"],"side":"own"}]}

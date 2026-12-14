@@ -107,7 +107,7 @@ public final class GenericBot implements Bot {
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
             case SelectOption m -> Answers.index(option(m));
             // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
-            case SelectCard m -> attacker != null ? attackTarget(m, board) : (m.min() <= 1 ? intended(m.cards()) : java.util.Optional.<Integer>empty())
+            case SelectCard m -> attacker != null ? attackTarget(m, board) : (m.min() <= 1 ? costPicked(m.cards()).or(() -> intended(m.cards())) : java.util.Optional.<Integer>empty())
                     .map(i -> Answers.cards(List.of(i))).orElseGet(() -> selectCard(m, board));
             case SelectUnselectCard m -> unselect(m, board);
             case SelectTribute m -> tribute(m, board);
@@ -133,6 +133,7 @@ public final class GenericBot implements Bot {
         boolean tired = ++actions > ACTIONS_PER_TURN;
         int threat = threat(board);
         intent = null;
+        coverage.tier3.costPick = null;   // an unused cost pick doesn't outlive its card's prompts
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
 
@@ -475,6 +476,23 @@ public final class GenericBot implements Bot {
     }
 
     /**
+     * The cost the coverage rules picked for a card the bot just activated (YGO-181: Elemental HERO Tempest's card to
+     * send, asked before its target; Raviel's Tribute), if it's offered (then it's used up).
+     */
+    private java.util.Optional<Integer> costPicked(List<CardRef> options) {
+        CardRef want = coverage.tier3.costPick;
+        if (want == null) return java.util.Optional.empty();
+        for (int i = 0; i < options.size(); i++) {
+            CardRef r = options.get(i);
+            if (r.controller() == want.controller() && (r.location() & 0x7f) == (want.location() & 0x7f) && r.sequence() == want.sequence()) {
+                coverage.tier3.costPick = null;
+                return java.util.Optional.of(i);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    /**
      * The prompt's option a rule chose, if it's offered (then it's used up). A prompt without it (a cost's discard
      * before the target) leaves it for the next one.
      */
@@ -519,7 +537,10 @@ public final class GenericBot implements Bot {
                 continue;
             }
             int printed = effectiveAttack(d, board);
-            for (CardRules.SummonWay way : rules.summonWays(d.code(), d.level())) {
+            // The Level in hand now, when an effect lowered it (Cost Down, YGO-181); else the printed one.
+            Card inHand = board.find(summonable.get(i));
+            int level = inHand != null && inHand.level() > 0 ? Math.min(d.level(), inHand.level()) : d.level();
+            for (CardRules.SummonWay way : rules.summonWays(d.code(), level)) {
                 if (way.alone() && board.me().hand().size() != 1) continue;   // Swift Gaia: the only card in the hand
                 int attack = way.atk() != null ? way.atk() : printed;   // Fusilier Dragon: 1400 without a Tribute
                 int line = way.leaves() ? rules.oneTurnSummonLine(attack, way.selfDamage(), board)
@@ -962,6 +983,10 @@ public final class GenericBot implements Bot {
     }
 
     private byte[] tribute(SelectTribute m, Board board) {
+        if (m.min() <= 1) {   // a cost the coverage rules picked (Raviel's Tribute, YGO-181)
+            java.util.Optional<Integer> cost = costPicked(m.cards().stream().map(TributeCard::card).toList());
+            if (cost.isPresent()) return Answers.cards(List.of(cost.get()));
+        }
         List<CardRef> planned = !plannedTributes.isEmpty() ? plannedTributes : coverage.offeringTributes;
         plannedTributes = List.of();
         coverage.offeringTributes = List.of();
