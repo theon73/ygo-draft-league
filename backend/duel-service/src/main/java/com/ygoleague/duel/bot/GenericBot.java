@@ -241,7 +241,7 @@ public final class GenericBot implements Bot {
      * without asking it (YGO-162: after the Fiends plan's Great Maju Garzett, Ultimate Offering still thought the turn's
      * Normal Summon was unused, and offered nothing).
      */
-    private static boolean normalSummonSeen(Board board) {
+    public static boolean normalSummonSeen(Board board) {
         for (Message e : board.recent()) {
             if (e instanceof Summoning s && s.type() == Message.MSG_SUMMONING && s.card().controller() == board.seat()) return true;
             if (e instanceof Move mv && mv.from().location() == LOCATION_HAND && mv.to().location() == LOCATION_MZONE
@@ -518,10 +518,14 @@ public final class GenericBot implements Bot {
                 }
                 continue;
             }
-            int attack = effectiveAttack(d, board);
+            int printed = effectiveAttack(d, board);
             for (CardRules.SummonWay way : rules.summonWays(d.code(), d.level())) {
-                int line = rules.summonLine(d.code(), attack, way.tributes(), way.effect(), board);
-                if (line == Integer.MIN_VALUE || way.tributes() > 0 && line <= none) continue;
+                if (way.alone() && board.me().hand().size() != 1) continue;   // Swift Gaia: the only card in the hand
+                int attack = way.atk() != null ? way.atk() : printed;   // Fusilier Dragon: 1400 without a Tribute
+                int line = way.leaves() ? rules.oneTurnSummonLine(attack, way.selfDamage(), board)
+                        : rules.summonLine(d.code(), attack, way.tributes(), way.effect(), board);
+                // A Tribute, or a monster gone at the End Phase, costs a card: only when it beats summoning nothing.
+                if (line == Integer.MIN_VALUE || (way.tributes() > 0 || way.leaves()) && line <= none) continue;
                 if (line <= bestLine) continue;
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
                 if (threat >= 0 && attack + boost < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) continue;

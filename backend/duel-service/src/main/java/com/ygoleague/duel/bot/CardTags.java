@@ -118,9 +118,16 @@ public final class CardTags {
     /**
      * A Tribute Summon a monster's script adds beside its Level's (rule 23): {@code tributes} of them; {@code effect}
      * when its summon effect needs this way (Gilford the Lightning's 3), {@code only} when it replaces the Level's way
-     * (the Wicked Gods' 3).
+     * (the Wicked Gods' 3). A way with no Tributes for a Level 5+ monster (YGO-178): {@code atk} the ATK it's set to
+     * (Fusilier Dragon's 1400) or null, {@code leaves} when it's sent away at the End Phase (Majestic Mech - Ohka),
+     * {@code selfDamage} what that deals the bot (Mist Archfiend's 1000), {@code alone} when it must be the only card in
+     * the hand (Swift Gaia).
      */
-    public record TributeSummon(int tributes, boolean effect, boolean only) {}
+    public record TributeSummon(int tributes, boolean effect, boolean only, Integer atk, boolean leaves, int selfDamage, boolean alone) {
+        public TributeSummon(int tributes, boolean effect, boolean only) {
+            this(tributes, effect, only, null, false, 0, false);
+        }
+    }
 
     /**
      * A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, its effects, and its own Tribute
@@ -205,7 +212,9 @@ public final class CardTags {
             int code = n.get("code").asInt();
             List<TributeSummon> summons = new ArrayList<>();
             for (JsonNode t : n.path("tributeSummons"))
-                summons.add(new TributeSummon(t.path("tributes").asInt(), t.path("effect").asBoolean(false), t.path("only").asBoolean(false)));
+                summons.add(new TributeSummon(t.path("tributes").asInt(), t.path("effect").asBoolean(false), t.path("only").asBoolean(false),
+                        t.has("atk") ? t.path("atk").asInt() : null, t.path("leaves").asBoolean(false), t.path("selfDamage").asInt(0),
+                        t.path("alone").asBoolean(false)));
             cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
                     n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons)));
         }
