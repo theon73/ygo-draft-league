@@ -73,6 +73,73 @@ function useAvailableHeight(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+/**
+ * Workspace mode (YGO-176, docs/ux-guidelines.md §3): while the editor is open, the page is exactly the window's height,
+ * the top bar is slim and the footer is gone; only the panels scroll. On a phone (the tabbed layout) the page scrolls as
+ * before: the stylesheet applies the mode from tablet width up.
+ */
+function useWorkspace() {
+  useEffect(() => {
+    document.documentElement.classList.add("workspace");
+    return () => document.documentElement.classList.remove("workspace");
+  }, []);
+}
+
+/**
+ * The deck's fixed layout (YGO-176, Theo's mock-up): the deck is always 10 cards wide and 5 card rows tall, 4 rows for the
+ * Main Deck and 1 that the Extra and Side Decks share, whatever it holds. Crowded rows overlap rather than growing, so
+ * nothing on screen moves or resizes as cards come and go: the card size comes from the window alone.
+ *
+ * The size is the largest at which those 5 rows fit the deck column's height (its tabs, headings and the checks stay in
+ * view) and 10 cards fit the width the side panels leave (the search keeps at least SEARCH_MIN). It is set as
+ * --deck-card-w on the column, and the column's width as --deck-col-w on the editor's body: the search panel takes the
+ * rest. Dueling Nexus lays a deck out the same way.
+ */
+function useFitCards(ref: RefObject<HTMLElement | null>, enabled: boolean, names: boolean) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const body = el?.parentElement;
+    if (!el || !body || !enabled) {
+      el?.style.removeProperty("--deck-card-w");
+      body?.style.removeProperty("--deck-col-w");
+      return;
+    }
+    let frame = 0;
+    // Spread view shows art only (as Dueling Nexus does); Stacked keeps a name line under each card.
+    const MIN = 40, MAX = 130, GAP_X = 6, GAP_Y = 8, NAME = names ? 15 : 0, SEARCH_MIN = 288;
+    const measure = () => {
+      frame = 0;
+      const main = el.querySelector<HTMLElement>(".editor-main ul.editor-cards");
+      const mainSection = el.querySelector<HTMLElement>(".editor-main .editor-section");
+      if (!main || !mainSection) return;
+      // Height: everything in the column from its top to the shared row's end, but the two card areas, stays as it is.
+      const shared = el.querySelector<HTMLElement>(".editor-extra-side");
+      const sharedRow = Math.max(0, ...[...el.querySelectorAll<HTMLElement>(".editor-extra-side ul.editor-cards")].map((ul) => ul.getBoundingClientRect().height));
+      const top = el.getBoundingClientRect().top - el.scrollTop;
+      const deckEnd = (shared ?? mainSection).getBoundingClientRect().bottom - top;
+      const checks = el.querySelector<HTMLElement>(".editor-checks")?.getBoundingClientRect().height ?? 0;
+      const chrome = deckEnd - main.getBoundingClientRect().height - sharedRow;
+      const room = el.clientHeight - chrome - checks - 16;
+      const byHeight = ((room - 3 * GAP_Y) / 5 - NAME) * 59 / 86;
+      // Width: the body less the side panels (the search at its least) and the gaps between columns.
+      const columns = [...body.children] as HTMLElement[];
+      const gap = parseFloat(getComputedStyle(body).columnGap) || 0;
+      const others = columns.filter((c) => c !== el).reduce((w, c) => w + (c.matches(".editor-search") ? SEARCH_MIN : c.getBoundingClientRect().width), 0);
+      const sectionChrome = mainSection.getBoundingClientRect().width - main.clientWidth;
+      const room_w = body.clientWidth - others - gap * (columns.length - 1) - sectionChrome;
+      const byWidth = (room_w - 9 * GAP_X) / 10;
+      const w = Math.max(MIN, Math.floor(Math.min(byHeight, byWidth, MAX)));
+      el.style.setProperty("--deck-card-w", `${w}px`);
+      body.style.setProperty("--deck-col-w", `${Math.ceil(10 * w + 9 * GAP_X + sectionChrome)}px`);
+    };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    const seen = new ResizeObserver(soon);
+    seen.observe(body);
+    return () => { seen.disconnect(); cancelAnimationFrame(frame); };
+  }, [ref, enabled, names]);
+}
+
 function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
@@ -104,10 +171,13 @@ function Rail({ label, side, onOpen }: { label: string; side: "left" | "right"; 
   );
 }
 
-/** Copies of a card as one tile with a count (the default), or every copy laid out side by side (Dueling Nexus's way). */
+/** Every copy laid out side by side (the default, Dueling Nexus's way), or copies of a card as one tile with a count. */
 type Layout = "stacked" | "spread";
 const LAYOUT_KEY = "deckEditor.layout";
-const storedLayout = (): Layout => { try { return localStorage.getItem(LAYOUT_KEY) === "spread" ? "spread" : "stacked"; } catch { return "stacked"; } };
+/** On a variant's tab, whether what it changed from the base shows (YGO-176): the +n / −n marks, cards it took out, the list. */
+const CHANGES_KEY = "deckEditor.showChanges";
+// Spread by default (Theo, YGO-176): every copy its own card, so rows of 10 are 10 cards; Stacked is one click away.
+const storedLayout = (): Layout => { try { return localStorage.getItem(LAYOUT_KEY) === "stacked" ? "stacked" : "spread"; } catch { return "spread"; } };
 
 /** The deck as the editor holds it: the base's list and each variant's changes (YGO-131). */
 const stateOf = (d: DeckView): DeckState => ({
@@ -182,6 +252,11 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const [drag, setDrag] = useState<Drag | null>(null);
   const [layout, setLayout] = useState<Layout>(storedLayout);
   const chooseLayout = (l: Layout) => { setLayout(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* private mode */ } };
+  const [showChanges, setShowChanges] = useState(() => { try { return localStorage.getItem(CHANGES_KEY) === "on"; } catch { return false; } });
+  const toggleChanges = () => setShowChanges((on) => {
+    try { localStorage.setItem(CHANGES_KEY, on ? "off" : "on"); } catch { /* private mode */ }
+    return !on;
+  });
   const narrow = useMedia(NARROW);
   // Wide screens: either sidebar folds to a slim rail (remembered). A folded card panel works like a narrow screen's:
   // clicking a card opens the bottom sheet.
@@ -194,6 +269,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const phone = useMedia(PHONE);
   const bodyRef = useRef<HTMLDivElement>(null);
   useAvailableHeight(bodyRef);
+  useWorkspace();
+  const deckRef = useRef<HTMLElement>(null);
   const limits = DEFAULT_LIMITS;
 
   // What the checks run against (YGO-130): the deck's format by default, or any list you can see, or none.
@@ -365,12 +442,12 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   // On a variant's tab: which entries changed (+n / −n on the card), and base cards it took out entirely (shown dimmed).
   const marks = useMemo(() => {
     const out = new Map<string, number>();
-    if (!variant) return out;
+    if (!variant || !showChanges) return out;
     for (const c of variant.changes) out.set(`${c.section}:${entryKey(c)}`, c.copies);
     return out;
-  }, [variant]);
+  }, [variant, showChanges]);
   const ghosts = (s: Section): DeckEntry[] => {
-    if (!variant) return [];
+    if (!variant || !showChanges) return [];
     const present = new Set(list[s].map((e) => entryKey(e)));
     return state.value.base[s].filter((e) => !present.has(entryKey(e)));
   };
@@ -400,12 +477,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   };
 
   const path = folderPath(folders, meta.folderId);
-  const coverPasscode = meta.cover?.passcode ?? list.main[0]?.passcode ?? null;   // the chosen cover, else the first card
   const ref = { id: meta.id, name: meta.name, folderId: meta.folderId };
   const sortedAlready = isSorted(list.main) && isSorted(list.extra) && isSorted(list.side);
 
+  // Tiles per section on screen, for the card size that fits them (YGO-176).
+  useFitCards(deckRef, !phone, layout === "stacked");
+
   const deckColumn = (
-    <section className="editor-deck" aria-label="Deck">
+    <section className={`editor-deck${layout === "spread" ? " spread" : " stacked-names"}`} aria-label="Deck" ref={deckRef}>
+      {/* Variant tabs and the toolbar share one line (YGO-176): the deck keeps the height. */}
+      <div className="editor-bar">
       {names.length > 0 && (
         <VariantTabs variants={names} current={variantId} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
                      onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />
@@ -419,11 +500,17 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         {names.length === 0 && <VariantTabs variants={names} current={null} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
                                             onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />}
         <span className="layout-toggle editor-layout" role="group" aria-label="Copies">
-          <button type="button" className={layout === "stacked" ? "on" : ""} aria-pressed={layout === "stacked"} onClick={() => chooseLayout("stacked")}
-                  title="One card per name, with a count (×3)">Stacked</button>
           <button type="button" className={layout === "spread" ? "on" : ""} aria-pressed={layout === "spread"} onClick={() => chooseLayout("spread")}
                   title="Every copy as its own card, side by side (as in Dueling Nexus)">Spread</button>
+          <button type="button" className={layout === "stacked" ? "on" : ""} aria-pressed={layout === "stacked"} onClick={() => chooseLayout("stacked")}
+                  title="One card per name, with a count (×3)">Stacked</button>
         </span>
+        {variant && (
+          <button type="button" className={`ghost sm${showChanges ? " on" : ""}`} aria-pressed={showChanges} onClick={toggleChanges}
+                  title="What this variant changes from the base: +n / −n on its cards, and the base's cards it takes out">
+            {showChanges ? "Hide changes" : "Show changes"}
+          </button>
+        )}
         <SaveNote status={save.status} onRetry={() => void save.flush()}
                   onReload={async () => {
                     const d = await deckApi.get(meta.id);
@@ -433,13 +520,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   }}
                   onKeepMine={() => void save.overwrite()} />
       </div>
-      {variant && (
+      </div>
+      {variant && showChanges && (
         <ChangesSummary changes={variant.changes} base={state.value.base}
                         onApply={(c) => commitState(applyToBase(state.value, variant.id, c))}
                         onDrop={(c) => commitState(dropChange(state.value, variant.id, c))} />
       )}
-      {(["main", "extra", "side"] as Section[]).map((s) => (
-        <SectionGrid key={s} section={s} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
+      {/* The Extra and Side Decks share one row beside each other (YGO-176), each overlapping its cards once full. */}
+      {((sections: Section[][]) => sections.map((group) => (
+        <div key={group.join("-")} className={group.length > 1 ? "editor-extra-side" : "editor-main"}>{group.map((s) => (
+        <SectionGrid key={s} section={s} fixed={!phone} oneRow={!phone && s !== "main"} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -447,7 +537,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                      onDragStart={(e) => setDrag({ from: s, key: entryKey(e) })}
                      onDragEnd={() => setDrag(null)}
                      onDrop={(beforeKey) => dropOn(s, beforeKey)} />
-      ))}
+        ))}</div>
+      )))(phone ? [["main"], ["extra"], ["side"]] : [["main"], ["extra", "side"]])}
       <Checks problems={problems}
               note={bySeason && seasonFmt && !seasonFmt.player ? `You don't play in ${seasonFmt.name}, so cards aren't checked against a roster.`
                 : bySeason && season.error ? `Couldn't load ${seasonFmt!.name}'s rules (${season.error}); checking sizes only.` : null}
@@ -474,15 +565,14 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
   return (
     <div className="page deck-editor">
-      <nav className="crumbs small" aria-label="Breadcrumb">
-        <Link to="/decks">Decks</Link>
-        {path.map((f) => <span key={f.id}> › <Link to={`/decks?folder=${f.id}`}>{f.name}</Link></span>)}
-      </nav>
-
+      {/* One toolbar row (YGO-176): where the deck is, its name, counts and format, and the actions. The cover is changed
+          from the ⋯ menu or the card panel. */}
       <header className="editor-header">
-        <button type="button" className="editor-cover" onClick={() => void saved(() => actions.cover(ref))} title="Change the cover">
-          {coverPasscode !== null ? <CardImage passcode={coverPasscode} size="cover" alt="" /> : <span className="deck-cover-empty">Cover</span>}
-        </button>
+        <nav className="crumbs small" aria-label="Breadcrumb">
+          <Link to="/decks">Decks</Link>
+          {path.map((f) => <span key={f.id}> › <Link to={`/decks?folder=${f.id}`}>{f.name}</Link></span>)}
+          <span aria-hidden> ›</span>
+        </nav>
         <DeckName name={meta.name} onRename={async (name) => {
           await deckApi.rename(meta.id, name);
           setMeta((m) => ({ ...m, name }));
@@ -646,8 +736,10 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   section: Section;
+  fixed: boolean;               // the fixed layout (YGO-176): a section keeps its space, empty or crowded
+  oneRow: boolean;              // the Extra or Side Deck there: one row, overlapping past full
   entries: DeckEntry[];
   marks: Map<string, number>;   // on a variant's tab: "section:card:passcode" → its change (+2 / −1)
   ghosts: DeckEntry[];          // on a variant's tab: base cards it takes out entirely
@@ -668,6 +760,10 @@ function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits
 }) {
   const [over, setOver] = useState<string | null>(null);   // "end", or the key of the tile the drop would go before
   const n = sectionTotal(entries);
+  // The fixed layout's Main Deck: 4 rows of at least 10; more tiles than 40 make longer, overlapping rows.
+  const tiles = (layout === "spread" ? n : entries.length) + ghosts.length;
+  const perRow = Math.max(10, Math.ceil(tiles / 4));
+  const crowded = fixed && !oneRow && perRow > 10;
   const [min, max] = limits[section];
   const byKind = [0, 1, 2].map((k) => sectionTotal(entries.filter((e) => kind(e.card) === k)));
   const outside = n < min || n > max;
@@ -688,7 +784,7 @@ function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits
   };
 
   return (
-    <section className={`editor-section${over ? " drop-on" : ""}`} aria-label={SECTION_TITLE[section]}
+    <section className={`editor-section${over ? " drop-on" : ""}${oneRow ? " one-row" : ""}`} aria-label={SECTION_TITLE[section]}
              onDragOver={(e) => allow(e, "end")} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }}
              onDrop={(e) => drop(e, null)}>
       <h2>
@@ -697,13 +793,23 @@ function SectionGrid({ section, entries, marks, ghosts, layout, statuses, limits
           <span className="muted small section-kinds">({byKind.map((c, k) => c > 0 ? `${c} ${KIND_LABEL[k]}` : null).filter(Boolean).join(" · ")})</span>
         )}
       </h2>
-      {entries.length === 0 && ghosts.length === 0 ? (
+      {entries.length === 0 && ghosts.length === 0 && !fixed ? (
         <p className="muted small section-empty">
           {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
             : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
         </p>
       ) : (
-        <ul className="editor-cards">
+        <ul className={`editor-cards${crowded ? " crowded" : ""}`} style={crowded ? {
+              // Past 40 cards the Main Deck keeps its 4 rows: each row's cards move closer and overlap (YGO-176).
+              gridTemplateColumns: `repeat(${perRow - 1}, calc((9 * var(--deck-card-w) + 54px) / ${perRow - 1})) var(--deck-card-w)`,
+            } : undefined}>
+          {/* The fixed layout keeps an empty section's space (YGO-176): the drop zone, with its hint. */}
+          {entries.length === 0 && ghosts.length === 0 && (
+            <li className="row-hint muted small">
+              {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
+                : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
+            </li>
+          )}
           {entries.flatMap((e) => (layout === "spread" ? Array.from({ length: e.copies }, (_, i) => i) : [0]).map((copy) => {
             const key = entryKey(e);
             const isSel = selected?.section === section && selected.key === key;
@@ -764,12 +870,12 @@ function Checks({ problems, picker, note, onLegalIn }: { problems: Problem[]; pi
     <section className={`editor-checks${problems.length ? " has-problems" : ""}`} aria-label="Checks">
       <div className="checks-head">
         {picker}
+        {/* Nothing to report: one line (YGO-176). */}
+        {problems.length === 0 && <span className="good small checks-ok">✓ No problems</span>}
         <button type="button" className="ghost sm" onClick={onLegalIn} title="Every official list this deck keeps to">Legal in…</button>
       </div>
       {note && <p className="muted small">{note}</p>}
-      {problems.length === 0 ? (
-        <p className="good small">✓ No problems</p>
-      ) : (
+      {problems.length === 0 ? null : (
         <>
           <p className="small"><strong>{problems.length} problem{problems.length === 1 ? "" : "s"}</strong> <span className="muted">(the deck still saves)</span></p>
           <ul className="small">{problems.map((p) => <li key={p.message}>{p.message}</li>)}</ul>
