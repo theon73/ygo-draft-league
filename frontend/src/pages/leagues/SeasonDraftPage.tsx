@@ -1,8 +1,8 @@
 import PlayerAvatar from "../../components/PlayerAvatar";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  apiPost, apiPut, type DraftQueueState, type DraftSlot, type DraftState, type PickableSlot, type PickTimer, type PoolCard, type PoolCardPage,
+  apiPost, apiPut, type DraftQueueState, type DraftSlot, type DraftState, type PickableSlot, type PickTimer, type PoolCard,
   type PoolFacets, type PoolSummary, type QueuedCard, type RoundBlock, type TimerExpiry,
 } from "../../api/client";
 import CardImage from "../../components/CardImage";
@@ -13,14 +13,15 @@ import StatTile, { ProgressBar } from "../../components/StatTile";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import PoolFilters from "./PoolFilters";
-import PoolGrid from "./PoolGrid";
 import { poolQueryString } from "./poolQuery";
 import { seasonCardPath } from "./RostersPage";
 import { useSeason } from "./SeasonLayout";
 import { usePoolParams } from "./usePoolParams";
 import { useConfirm, type ConfirmOptions, Loading } from "../../components/Feedback";
-import { Countdown, serverOffset, useRevealing } from "./DraftClock";
-import DraftRoom, { type PickCard } from "./DraftRoom";
+import { serverOffset, useRevealing } from "./DraftClock";
+import DraftWorkspace, { type PickCard } from "./DraftRoom";
+import { useWorkspace } from "../../hooks/useWorkspace";
+import { LoadMore, PerPageSelect, usePerPage, useResults } from "../../hooks/useResults";
 import Select from "../../components/Select";
 import { numberOptions, zoneOptions } from "../../components/selectOptions";
 
@@ -34,13 +35,8 @@ import { numberOptions, zoneOptions } from "../../components/selectOptions";
 // the latest picks show their card art, and when it's your pick the picker (with your plan
 // beside it on a wide screen) comes before the board instead of under 40 rounds of it.
 //
-// YGO-138: during the draft the default is the calm draft room (DraftRoom), with each pick revealed; the
-// full view is a click away, and drafting from it takes you back to the room to see your card revealed.
-// The choice is remembered in this browser.
-
-type View = "full" | "room";
-const VIEW_KEY = "draft.view";
-const storedView = (): View => { try { return localStorage.getItem(VIEW_KEY) === "full" ? "full" : "room"; } catch { return "room"; } };
+// YGO-177: during the draft it's one workspace (DraftWorkspace, from Theo's mock-up) that replaced YGO-138's calm room
+// and full view: the pool, the pick in the middle, your plan and the recent picks, and the board a click away.
 
 export default function SeasonDraftPage() {
   const { league, reload: reloadLeague } = useLeague();
@@ -48,20 +44,28 @@ export default function SeasonDraftPage() {
   const base = `/leagues/${league.id}/seasons/${season.id}/draft`;
   const draft = useApi<DraftState>(base, String(draftVersion));
   const [error, setError] = useState<string | null>(null);
-  const [view, setViewState] = useState<View>(storedView);
+  const [selected, setSelected] = useState<PickCard | null>(null);
   const confirm = useConfirm();
   // Players' own plan; refetched with the draft (an auto-pick or someone's pick changes it).
   const playing = draft.data?.mySeat != null && draft.data.status !== "COMPLETE";
   const queue = useApi<DraftQueueState>(playing ? `${base}/queue` : null, String(draftVersion));
-  const setView = (v: View) => {
-    setViewState(v);
-    try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ }
-  };
-  // After a pick from the full view, the room shows it being revealed.
+  // After a pick, the middle gives way to its reveal.
   const picker = usePick(base, (ok) => {
     draft.reload();
-    if (ok) { setView("room"); window.scrollTo(0, 0); }
+    if (ok) setSelected(null);
   });
+  const live = draft.data?.status === "IN_PROGRESS";
+  useWorkspace(live);
+  const addToPlan = async (c: PickCard) => {
+    setError(null);
+    try {
+      await apiPost(`${base}/queue`, { cardId: c.cardId });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      queue.reload();
+    }
+  };
 
   if (draft.error) return <p className="bad">Couldn't load the draft ({draft.error})</p>;
   if (!draft.data) return <Loading />;
@@ -86,41 +90,37 @@ export default function SeasonDraftPage() {
   };
 
   const plan = playing && queue.data && (
-    <PlanPanel base={base} draft={d} queue={queue.data} picker={picker} onChanged={() => { queue.reload(); draft.reload(); }} />
+    <PlanPanel base={base} draft={d} queue={queue.data} picker={picker} onChanged={() => { queue.reload(); draft.reload(); }}
+               onSelect={live ? setSelected : undefined} />
   );
   const commishDone = () => { draft.reload(); reloadSeason(); reloadLeague(); };
-  const commish = d.status === "IN_PROGRESS" && d.canManage && <CommissionerControls draft={d} base={base} onDone={commishDone} />;
-  const live = d.status === "IN_PROGRESS";
-  const viewToggle = live && (
-    <nav className="tabs small draft-view-toggle" aria-label="Draft view">
-      <button className={view === "room" ? "active" : undefined} aria-pressed={view === "room"} onClick={() => setView("room")}
-              title="The clock, who's next, the latest picks and your plan">Draft room</button>
-      <button className={view === "full" ? "active" : undefined} aria-pressed={view === "full"} onClick={() => setView("full")}
-              title="Everything: the pool to pick from, the board and the full history">Full view</button>
-    </nav>
-  );
+  const queued = new Set(queue.data?.cards.map((c) => c.cardId) ?? []);
 
-  if (live && view === "room") {
+  if (live) {
     return (
-      <>
-        <DraftRoom draft={d} plan={playing ? queue.data ?? null : null} picking={picker.busy} onFullView={() => setView("full")}
-                   commish={d.canManage && <CommissionerControls draft={d} base={base} onDone={commishDone} menu />}
-                   onDraft={(c, slot) => void picker.pick(c, slot, d.mySeat)} />
-        {picker.error && <p className="bad">{picker.error}</p>}
-      </>
+      <DraftWorkspace draft={d} selected={selected} onClear={() => setSelected(null)} picking={picker.busy}
+                      onDraft={(c, slot) => void picker.pick(c, slot, d.mySeat)}
+                      onPlan={playing ? (c) => void addToPlan(c) : null} planned={(id) => queued.has(id)}
+                      commish={d.canManage && <CommissionerControls draft={d} base={base} onDone={commishDone} menu />}
+                      pool={<>
+                        <Picker draft={d} queue={playing ? queue.data : null} onSelect={setSelected} selectedId={selected?.cardId ?? null}
+                                onPlan={playing ? (c) => void addToPlan(c) : null} />
+                        {(error || picker.error) && <p className="bad">{error ?? picker.error}</p>}
+                      </>}
+                      plan={plan || null}
+                      board={<BoardSection draft={d} />} />
     );
   }
 
-  // Your own pick (on the clock, or a skipped one to make up) puts the picker before the board, and so does
-  // planning before the start: the board is still empty then.
-  const myTurn = live && d.pickable.some((p) => p.seat === d.mySeat);
-  const workFirst = myTurn || (d.status === "NOT_STARTED" && playing);
-  const showPicker = live || playing;
-  const work = showPicker && (
+  // Before the start, players plan: the picker comes before the (still empty) board.
+  const workFirst = d.status === "NOT_STARTED" && playing;
+  const work = playing && (
     <div className={`draft-work${plan ? " with-queue" : ""}`}>
       {plan && <aside className="draft-queue">{plan}</aside>}
       <div className="draft-picker">
-        <Picker draft={d} base={base} queue={playing ? queue.data : null} picker={picker} onQueued={queue.reload} />
+        <Picker draft={d} queue={playing ? queue.data : null} onSelect={null} selectedId={null}
+                onPlan={(c) => void addToPlan(c)} />
+        {error && <p className="bad">{error}</p>}
       </div>
     </div>
   );
@@ -153,11 +153,8 @@ export default function SeasonDraftPage() {
         </>
       ) : (
         <>
-          {viewToggle}
-          {live && <ClockBanner draft={d} />}
           <DraftSummary draft={d} />
           <RecentPicks draft={d} />
-          {commish}
         </>
       )}
       {workFirst ? <>{work}{board}</> : <>{board}{work}</>}
@@ -318,67 +315,6 @@ function CommissionerControls({ draft: d, base, onDone, menu = false }: { draft:
   );
 }
 
-// Who's on the clock, as a banner with a large countdown; gold when it's you.
-function ClockBanner({ draft: d }: { draft: DraftState }) {
-  const c = d.onTheClock;
-  if (!c) return null;
-  const turn = `Pick #${c.overallPick} · Round ${c.round}${c.picksInTurn > 1 ? ` · ${c.pickInTurn} of ${c.picksInTurn} this turn` : ""}`;
-  if (d.held) {
-    return (
-      <div className="clock-banner paused" role="status">
-        <div className="clock-who">
-          <span className="clock-eyebrow">Draft paused</span>
-          <strong>{d.heldBy ? `Paused by ${d.heldBy}` : "Paused"}</strong>
-          <span className="clock-detail">
-            {c.displayName} is up next · {turn}{d.heldSince && ` · since ${new Date(d.heldSince).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`}
-          </span>
-        </div>
-        <div className="clock-time"><span className="clock-left">❚❚</span>{d.timer && <span className="clock-caption">timer stopped</span>}</div>
-      </div>
-    );
-  }
-  const mine = d.mySeat === c.seat;
-  const myOwed = d.owed.filter((o) => o.seat === d.mySeat);
-  const othersOwed = d.owed.filter((o) => o.seat !== d.mySeat);
-  return (
-    <>
-      <div className={`clock-banner${mine ? " mine" : ""}`} role="status">
-        <div className="clock-who">
-          <span className="clock-eyebrow">On the clock</span>
-          <strong>{mine ? "You're up" : c.displayName}</strong>
-          <span className="clock-detail">
-            {turn}
-            {!mine && d.canManage && <> · you can pick for them <InfoTip>As a commissioner you can make any pick on a player's behalf; it's marked as yours in the log.</InfoTip></>}
-          </span>
-        </div>
-        {d.timer && d.deadline && <Countdown draft={d} timer={d.timer} deadline={d.deadline} />}
-      </div>
-      {myOwed.length > 0 && (
-        <p className="callout">
-          <strong>You owe {myOwed.length === 1 ? "a skipped pick" : `${myOwed.length} skipped picks`}</strong>
-          <InfoTip>Your time ran out on these picks. Make them up whenever you like until the draft ends (choose one under "Picking for"); any still owed when the last pick is made are forfeited.</InfoTip>
-          {" "}<span className="muted">{pickList(myOwed.map((o) => o.overallPick))}</span>
-        </p>
-      )}
-      {d.canManage && othersOwed.length > 0 && (
-        <p className="muted small">
-          Still owed:{" "}
-          {[...new Set(othersOwed.map((o) => o.displayName))].map((name) => {
-            const picks = othersOwed.filter((o) => o.displayName === name).map((o) => o.overallPick);
-            return `${name}: ${pickList(picks)}`;
-          }).join(" · ")}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** "#10, #11, #14 and 29 more": a long list of pick numbers, shortened. */
-function pickList(picks: number[], show = 4): string {
-  const head = picks.slice(0, show).map((n) => `#${n}`).join(", ");
-  return picks.length > show ? `${head} and ${picks.length - show} more` : head;
-}
-
 const EXPIRY_LABEL: Record<TimerExpiry, string> = {
   WAIT: "the draft waits",
   SKIP: "the pick is skipped (made up later)",
@@ -414,8 +350,9 @@ function formatDuration(seconds: number, short = false): string {
 // The player's private draft plan (the queue, YGO-18; YGO-138 made it the plan): the cards they want, best first.
 // Available cards on top, in order, with a Draft button on each when it's their pick; cards that are gone (drafted, or
 // otherwise no longer available) greyed out below, with who took them and one button to clear them all.
-function PlanPanel({ base, draft: d, queue, picker, onChanged }: {
+function PlanPanel({ base, draft: d, queue, picker, onChanged, onSelect }: {
   base: string; draft: DraftState; queue: DraftQueueState; picker: Picking; onChanged: () => void;
+  onSelect?: (c: PickCard) => void;   // the live workspace: a card's name shows it in the middle (YGO-177)
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -482,7 +419,10 @@ function PlanPanel({ base, draft: d, queue, picker, onChanged }: {
             <li key={c.cardId} className={i === 0 ? "next" : undefined}>
               <span className="plan-no">{i + 1}</span>
               <CardPreview cardId={c.cardId}><CardImage passcode={c.passcode} size="small" alt="" className="plan-thumb" /></CardPreview>
-              <span className="plan-name" title={c.name}>{c.name}</span>
+              {onSelect
+                ? <button type="button" className="link plan-name" title={`${c.name}: look at it`}
+                          onClick={() => onSelect({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: detail(c) })}>{c.name}</button>
+                : <span className="plan-name" title={c.name}>{c.name}</span>}
               {slot && (
                 <button className="primary sm" disabled={picker.busy || revealing} title={revealing ? "Revealing the last pick…" : undefined}
                         onClick={() => void picker.pick({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: detail(c) }, slot, d.mySeat)}>
@@ -521,87 +461,86 @@ function PlanPanel({ base, draft: d, queue, picker, onChanged }: {
   );
 }
 
-// The available cards, with the pool's filters (kept in this page's URL). Everyone can browse them
-// to plan; players can queue them; whoever may fill a slot gets a Draft button on each card, for the
-// slot chosen under "Picking for" (the one on the clock, or a skipped pick being made up).
-function Picker({ draft: d, base, queue, picker, onQueued }: {
-  draft: DraftState; base: string; queue: DraftQueueState | null; picker: Picking; onQueued: () => void;
+// The available cards, with the pool's filters (kept in this page's URL), as card art (YGO-177). In the live workspace a
+// click shows the card large in the middle, where it's drafted (always through the confirm); before the start there's no
+// middle, so a click opens the card's own page. Players add cards to their plan with + Plan on a card.
+function Picker({ draft: d, queue, onSelect, selectedId, onPlan }: {
+  draft: DraftState; queue: DraftQueueState | null;
+  onSelect: ((c: PickCard) => void) | null; selectedId: number | null;
+  onPlan: ((c: PickCard) => void) | null;
 }) {
   const { league } = useLeague();
   const { season } = useSeason();
   const poolBase = `/leagues/${league.id}/seasons/${season.id}/pool`;
   const { params, setParam, setParams, setList, clearFilters } = usePoolParams();
   const page = Number(params.get("page") ?? 0);
-  const query = new URLSearchParams(poolQueryString(params, page, 50));
-  query.set("available", "true");
-  // Refetch whenever a pick is made, so taken cards drop out.
-  const cards = useApi<PoolCardPage>(`${poolBase}/cards?${query}`, String(d.picksMade));
+  // Per page as in the deck editor (YGO-176): 25, 50, 100 or All, loaded as you scroll.
+  const [per, setPer] = usePerPage("draft.perPage");
+  const urlFor = (p: number, size: number) => {
+    const query = new URLSearchParams(poolQueryString(params, p, size));
+    query.set("available", "true");
+    return `${poolBase}/cards?${query}`;
+  };
+  // A page refetches when a pick is made, so taken cards drop out; "All" drops them here and keeps its place.
+  const r = useResults<PoolCard>(urlFor, page, per, String(d.picksMade));
+  const taken = new Set(d.board.filter((x) => x.pick).map((x) => x.pick!.cardId));
+  const items = r.more ? r.items.filter((c) => !taken.has(c.cardId)) : r.items;
+  const scroller = useRef<HTMLDivElement>(null);
   const facets = useApi<PoolFacets>(`${poolBase}/facets`);
   const summary = useApi<PoolSummary>(poolBase);
-  const [error, setError] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<number | null>(null);
-  // The slot to fill: the one chosen, if still pickable, else the first (the clock comes first).
-  const slot: PickableSlot | undefined = d.pickable.find((p) => p.overallPick === chosen) ?? d.pickable[0];
   const queued = new Set(queue?.cards.map((c) => c.cardId) ?? []);
-  const revealing = useRevealing(d);
-  const detail = (c: PoolCard) =>
-    `${/Spell|Trap/.test(c.cardType) ? cardStats(c) : `${c.cardType} · ${cardStats(c)}`}${c.banStatus ? ` · ${c.banStatus.replace("_", "-").toLowerCase()}` : ""}`;
+  const pickCard = (c: PoolCard): PickCard => ({
+    cardId: c.cardId, name: c.name, passcode: c.passcode,
+    detail: `${/Spell|Trap/.test(c.cardType) ? cardStats(c) : `${c.cardType} · ${cardStats(c)}`}${c.banStatus ? ` · ${c.banStatus.replace("_", "-").toLowerCase()}` : ""}`,
+  });
 
-  const addToQueue = async (c: PoolCard) => {
-    setError(null);
-    try {
-      await apiPost(`${base}/queue`, { cardId: c.cardId });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      onQueued();
-    }
-  };
-  const actions = (c: PoolCard) => (
-    <>
-      {slot && <button className="primary" onClick={() => void picker.pick({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: detail(c) }, slot, d.mySeat)}
-                       disabled={picker.busy || revealing} title={revealing ? "Revealing the last pick…" : undefined}>Draft</button>}{" "}
-      {queue && (queued.has(c.cardId)
-        ? <span className="muted small">in plan</span>
-        : <button onClick={() => void addToQueue(c)} title="Add to your draft plan">Add to plan</button>)}
-    </>
-  );
-
-  const lastPage = cards.data ? Math.max(0, Math.ceil(cards.data.total / cards.data.pageSize) - 1) : 0;
   return (
-    <>
-      <h4>Available cards <span className="muted">({d.availableCards.toLocaleString()} left)</span></h4>
-      {d.pickable.length > 1 && (
-        <label className="inline-label">Picking for{" "}
-          <Select value={String(slot?.overallPick ?? "")} onChange={(v) => setChosen(Number(v))}
-                  options={d.pickable.map((p) => ({
-                    value: String(p.overallPick), label: `#${p.overallPick} ${p.displayName}`,
-                    hint: p.makeup ? "skipped, make-up" : "on the clock",
-                  }))} />
-        </label>
-      )}
-      {error && <p className="bad">{error}</p>}
-      {picker.error && <p className="bad">{picker.error}</p>}
-      <PoolFilters key={`${params.get("q") ?? ""}|${params.get("cardText") ?? ""}`} params={params} setOne={setParam} setSome={setParams} setList={setList}
-                   clear={clearFilters} facets={facets.data} hasBanList={!!summary.data?.banList} />
-      {cards.error && <p className="bad">Couldn't load cards ({cards.error})</p>}
-      {cards.data && (
+    <div className="draft-pool">
+      <h4 className="dw-head">Available cards <span className="muted">({d.availableCards.toLocaleString()} left)</span></h4>
+      <PoolFilters live key={`${params.get("q") ?? ""}|${params.get("cardText") ?? ""}`} params={params} setOne={setParam} setSome={setParams}
+                   setList={setList} clear={clearFilters} facets={facets.data} hasBanList={!!summary.data?.banList}
+                   drawer={{ total: r.total }} />
+      {r.error && <p className="bad">Couldn't load cards ({r.error})</p>}
+      {r.total !== null && (
         <>
-          <p className="muted">
-            {cards.data.total.toLocaleString()} card{cards.data.total === 1 ? "" : "s"}
-            {cards.data.total > cards.data.pageSize && ` · page ${page + 1} of ${lastPage + 1}`}
+          <p className="muted small dw-count">
+            {r.total.toLocaleString()} card{r.total === 1 ? "" : "s"}
+            {!r.more && r.total > r.pageSize && ` · page ${page + 1} of ${r.lastPage + 1}`}
+            {onSelect ? " · click a card to look at it" : ""}
+            <PerPageSelect value={per} onChange={(v) => { setPer(v); if (page) setParam("page", "0"); }} />
           </p>
-          <PoolGrid cards={cards.data.items}
-                    action={slot || queue ? actions : undefined} />
-          {cards.data.total > cards.data.pageSize && (
-            <p>
-              <button disabled={page === 0} onClick={() => setParam("page", String(page - 1))}>Previous</button>{" "}
-              <button disabled={page >= lastPage} onClick={() => setParam("page", String(page + 1))}>Next</button>
+          <div className="dw-pool-scroll" ref={scroller}>
+            <ul className="dw-pool-grid">
+              {items.map((c) => (
+                <li key={c.cardId} className={c.cardId === selectedId ? "selected" : undefined}>
+                  {onSelect ? (
+                    <button type="button" className="dw-tile" onClick={() => onSelect(pickCard(c))} title={`${c.name}: look at it`}>
+                      <CardImage passcode={c.passcode} size="small" alt="" />
+                    </button>
+                  ) : (
+                    <Link className="dw-tile" to={seasonCardPath(league.id, season.id, c.cardId)} title={c.name}>
+                      <CardImage passcode={c.passcode} size="small" alt="" />
+                    </Link>
+                  )}
+                  {onPlan && (queued.has(c.cardId)
+                    ? <span className="dw-tile-plan in" title="In your plan">✓ Plan</span>
+                    : <button type="button" className="dw-tile-plan" onClick={() => onPlan(pickCard(c))} title="Add to your draft plan">+ Plan</button>)}
+                  <span className="dw-tile-name" title={c.name}>{c.name}</span>
+                </li>
+              ))}
+            </ul>
+            {r.more && <LoadMore more={r.more} shown={r.items.length} total={r.total} root={scroller} />}
+          </div>
+          {!r.more && r.total > r.pageSize && (
+            <p className="pager dw-pager">
+              <button disabled={page === 0} onClick={() => setParam("page", String(page - 1))}>Previous</button>
+              <span className="muted">Page {page + 1} of {r.lastPage + 1}</span>
+              <button disabled={page >= r.lastPage} onClick={() => setParam("page", String(page + 1))}>Next</button>
             </p>
           )}
         </>
       )}
-    </>
+    </div>
   );
 }
 

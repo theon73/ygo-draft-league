@@ -1,6 +1,5 @@
 import { createContext, memo, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { apiGet } from "../../../api/client";
-import Select from "../../../components/Select";
+import { LoadMore, PerPageSelect, usePerPage, useResults, type PerPage } from "../../../hooks/useResults";
 import type { BanStatus, CatalogCard, PoolCard, PoolFacets } from "../../../api/client";
 import type { DeckCard } from "../../../api/decks";
 import CardImage from "../../../components/CardImage";
@@ -21,66 +20,6 @@ import { copiesOf, holding, MAX_COPIES, type DeckList, type Limits, type SeasonC
 //
 // A deck built for a league season (YGO-133) searches that season's pool instead: your roster and the free agents by
 // default (Theo: free agents are for planning, and flagged), or either alone. Cards on other rosters aren't offered.
-
-/**
- * Results per page (YGO-176), as in Dueling Nexus: 25, 50, 100 (the default), or all of them, fetched 100 at a time as
- * the list nears its end. Remembered in the browser.
- */
-type PerPage = 25 | 50 | 100 | "all";
-const PER_PAGE_KEY = "deckEditor.perPage";
-const FETCH_SIZE = 100;   // the server's largest page
-function usePerPage(): [PerPage, (p: PerPage) => void] {
-  const [per, setPer] = useState<PerPage>(() => {
-    try {
-      const v = localStorage.getItem(PER_PAGE_KEY);
-      return v === "all" ? "all" : v === "25" ? 25 : v === "50" ? 50 : 100;
-    } catch { return 100; }
-  });
-  return [per, (p) => { setPer(p); try { localStorage.setItem(PER_PAGE_KEY, String(p)); } catch { /* private mode */ } }];
-}
-
-interface ResultPage<T> { total: number; page: number; pageSize: number; items: T[] }
-
-/**
- * A search's results: one page of {@code per}, or with "all" every page fetched so far, {@code more()} asking for the next.
- * {@code urlFor} builds the request for a page; its first page's URL is the query, so a new search starts over.
- */
-function useResults<T>(urlFor: (page: number, size: number) => string, page: number, per: PerPage) {
-  const all = per === "all";
-  const paged = useApi<ResultPage<T>>(all ? null : urlFor(page, per));
-  const query = all ? urlFor(0, FETCH_SIZE) : null;
-  const [acc, setAcc] = useState<{ query: string | null; items: T[]; total: number | null; error: string | null; loading: boolean }>(
-    { query: null, items: [], total: null, error: null, loading: false });
-  const latest = useRef(urlFor);
-  latest.current = urlFor;
-  useEffect(() => {
-    if (query === null) return;
-    let cancelled = false;
-    setAcc({ query, items: [], total: null, error: null, loading: true });
-    apiGet<ResultPage<T>>(query)
-      .then((r) => { if (!cancelled) setAcc({ query, items: r.items, total: r.total, error: null, loading: false }); })
-      .catch((e: Error) => { if (!cancelled) setAcc({ query, items: [], total: null, error: e.message, loading: false }); });
-    return () => { cancelled = true; };
-  }, [query]);
-  const now = useRef(acc);
-  now.current = acc;
-  const more = useCallback(() => {
-    const a = now.current;
-    if (a.loading || a.total === null || a.items.length >= a.total || a.query !== query) return;
-    const next = Math.floor(a.items.length / FETCH_SIZE);
-    now.current = { ...a, loading: true };
-    setAcc(now.current);
-    apiGet<ResultPage<T>>(latest.current(next, FETCH_SIZE))
-      .then((r) => setAcc((b) => (b.query === query ? { ...b, items: [...b.items, ...r.items], loading: false } : b)))
-      .catch((e: Error) => setAcc((b) => (b.query === query ? { ...b, error: e.message, loading: false } : b)));
-  }, [query]);
-  if (all) {
-    return { items: acc.items, total: acc.total, error: acc.error, pageSize: FETCH_SIZE, lastPage: 0, more };
-  }
-  const d = paged.data;
-  return { items: d?.items ?? [], total: d?.total ?? null, error: paged.error, pageSize: d?.pageSize ?? per,
-           lastPage: d ? Math.max(0, Math.ceil(d.total / d.pageSize) - 1) : 0, more: undefined };
-}
 
 /**
  * The deck's handlers, behind stable functions: a result tile redraws only when its own card, count or badge changes
@@ -161,7 +100,7 @@ function CatalogSearch({ list, formatCutoff, statuses, maxOf, officialList, onAd
   const { params, setParam, setParams, setList, clearFilters } = usePoolParams();
   const page = Number(params.get("page") ?? 0);
   const [inFormat, setInFormat] = useState(true);
-  const [per, setPer] = usePerPage();
+  const [per, setPer] = usePerPage("deckEditor.perPage");
   const cutoff = inFormat ? formatCutoff : null;
   const urlFor = (p: number, size: number) => {
     const query = new URLSearchParams(poolQueryString(params, p, size));
@@ -200,7 +139,7 @@ function PoolSearch({ season, list, maxOf, statuses, onAdd, onFocus, onDragCard,
   const page = Number(params.get("page") ?? 0);
   const choices = HOLDERS[season.player ? "player" : "watcher"];
   const [holder, setHolder] = useState<Holder>(choices[0].value);
-  const [per, setPer] = usePerPage();
+  const [per, setPer] = usePerPage("deckEditor.perPage");
   const base = `/leagues/${season.leagueId}/seasons/${season.seasonId}/pool`;
   const urlFor = (p: number, size: number) => {
     const query = new URLSearchParams(poolQueryString(params, p, size));
@@ -262,16 +201,6 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
   const results = useRef<HTMLDivElement>(null);
   useEffect(() => { results.current?.scrollTo({ top: 0 }); }, [page, total]);
   const [view, setView] = useResultView();
-  // "All": the next hundred when the end of the list comes into view.
-  const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = end.current;
-    if (!more || !el) return;
-    const seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) more(); },
-      { root: results.current, rootMargin: "600px 0px" });
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [more, shown, total]);
   return (
     <section className={`editor-search${dropping ? " drop-out" : ""}`} aria-label="Add cards"
              onDragOver={(e) => { if (dropping) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; } }}
@@ -292,9 +221,7 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
             {total.toLocaleString()} card{total === 1 ? "" : "s"}
             <span className="hint-mouse"> · click to add, shift-click for the Side Deck, or drag</span>
             <span className="hint-touch"> · tap to add, or Side for the Side Deck</span>
-            <Select className="compact sm result-per" value={String(per)} onChange={(v) => onPer(v === "all" ? "all" : Number(v) as PerPage)}
-                    ariaLabel="Results per page"
-                    options={[{ value: "25", label: "25" }, { value: "50", label: "50" }, { value: "100", label: "100" }, { value: "all", label: "All" }]} />
+            <PerPageSelect value={per} onChange={onPer} />
             <span className="layout-toggle result-view" role="group" aria-label="Show results as">
               <button type="button" className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => setView("cards")} title="Card art in a grid">Cards</button>
               <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")} title="A compact list with each card's stats">List</button>
@@ -304,7 +231,7 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
             <ViewContext.Provider value={view}>
               <ul className={`editor-results${view === "cards" ? " as-cards" : ""}`}>{children}</ul>
             </ViewContext.Provider>
-            {more && shown < total && <div ref={end} className="results-more muted small">Loading more… ({shown.toLocaleString()} of {total.toLocaleString()})</div>}
+            {more && <LoadMore more={more} shown={shown} total={total} root={results} />}
           </div>
           {!more && total > pageSize && (
             <p className="pager">

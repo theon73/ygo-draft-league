@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { DraftQueueState, DraftSlot, DraftState, PickableSlot, QueuedCard } from "../../api/client";
+import type { DraftSlot, DraftState, PickableSlot } from "../../api/client";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { Sfx, type SoundName } from "../duel/sound";
 import { Countdown, serverOffset, useRevealing } from "./DraftClock";
+import Select from "../../components/Select";
 
-// The draft room (YGO-138): the calm, default view of a running draft, from Theo's mockup. Who's up next down the left, the
+// The draft workspace (YGO-177; the draft room of YGO-138 before it, from Theo's mockup). Who's up next down the left, the
 // clock and the pick on the clock across the top, a face-down "?" card in the middle, recent picks down the right, and
 // your plan along the bottom. No panels or borders: the layout itself makes the columns.
 //
@@ -94,9 +95,28 @@ function useReveal(d: DraftState) {
   return { shown, phase, card };
 }
 
-export default function DraftRoom({ draft: d, plan, onDraft, picking, commish, onFullView }: {
-  draft: DraftState; plan: DraftQueueState | null; onDraft: (c: PickCard, slot: PickableSlot) => void; picking: boolean;
-  commish: ReactNode; onFullView: () => void;
+/** Room (the pool, the pick in the middle) or Board (the whole board in their place), remembered per browser. */
+type View = "room" | "board";
+const VIEW_KEY = "draft.workspace";
+const storedView = (): View => { try { return localStorage.getItem(VIEW_KEY) === "board" ? "board" : "room"; } catch { return "room"; } };
+
+/**
+ * The live draft as one workspace (YGO-177, from Theo's mock-up): the available cards on the left, the pick in the middle,
+ * your plan and the recent picks on the right; Board swaps the pool and the middle for the whole board. It fits the window
+ * from tablet width up (docs/ux-guidelines.md, workspaces) and stacks on a phone: one set of parts everywhere, so the two
+ * can't drift apart.
+ *
+ * The middle shows the card you clicked, large, with Draft (on your pick) and Add to plan. Every draft goes through the
+ * confirm dialog (usePick). A pick's reveal plays in the middle as before; the card you were looking at comes back after.
+ */
+export default function DraftWorkspace({ draft: d, pool, plan, board, selected, onClear, onDraft, onPlan, planned, picking, commish }: {
+  draft: DraftState;
+  pool: ReactNode; plan: ReactNode | null; board: ReactNode;
+  selected: PickCard | null; onClear: () => void;
+  onDraft: (c: PickCard, slot: PickableSlot) => void;
+  onPlan: ((c: PickCard) => void) | null;   // null: you don't play in this draft
+  planned: (cardId: number) => boolean;
+  picking: boolean; commish: ReactNode;
 }) {
   const { shown, phase, card } = useReveal(d);
   const revealing = useRevealing(d) || phase !== "idle";
@@ -106,70 +126,117 @@ export default function DraftRoom({ draft: d, plan, onDraft, picking, commish, o
   const seat = c ? seats.get(c.seat) : undefined;
   const myOwed = shown.owed.filter((o) => o.seat === shown.mySeat);
   const [sound, setSound] = useSound();
+  const [view, setViewState] = useState<View>(storedView);
+  const setView = (v: View) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
+  // The slot a Draft fills: yours on the clock, a skipped one you owe, or (a commissioner) anyone's.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const slot: PickableSlot | undefined = d.pickable.find((p) => p.overallPick === chosen)
+    ?? d.pickable.find((p) => p.seat === d.mySeat && !p.makeup) ?? d.pickable.find((p) => p.seat === d.mySeat) ?? d.pickable[0];
   // A chime when it becomes your pick while you're watching.
   const wasMine = useRef(mine);
   useEffect(() => {
     if (mine && !wasMine.current && !document.hidden) sfx.play("yourTurn");
     wasMine.current = mine;
   }, [mine]);
+  const showPick = selected && phase === "idle";
 
   return (
-    <div className="room">
-      <div className="room-top">
-        <span className="room-progress">
-          {c ? <>Round {c.round} · pick {c.overallPick} of {shown.totalPicks}</> : "Draft complete"}
+    <div className={`draft-workspace view-${view}`}>
+      <div className="dw-bar">
+        <span className="dw-status">
+          {c ? <>Round {c.round} · Pick {c.overallPick} of {shown.totalPicks}</> : "Draft complete"}
+          {" · "}{d.order === "SNAKE" ? "Snake" : "Linear"}{" · "}
+          {d.held ? "Paused" : d.timer ? `${d.timer.seconds >= 60 ? `${Math.round(d.timer.seconds / 60)} min` : `${d.timer.seconds} sec`} a pick` : "No timer"}
+          {" · "}{d.availableCards.toLocaleString()} left
         </span>
-        <span className="room-top-actions">
-          <button className={`ghost room-sound${sound ? "" : " off"}`} onClick={() => { setSound(!sound); if (!sound) sfx.play("shimmer"); }}
-                  aria-pressed={sound} title={sound ? "Sound on: click to mute" : "Sound off: click to turn on"}>
-            <SpeakerIcon muted={!sound} />
-          </button>
-          <button className="room-full" onClick={onFullView}>
-            <GridIcon /> Full draft view <span aria-hidden>→</span>
-          </button>
+        <span className="layout-toggle dw-view" role="group" aria-label="Show">
+          <button type="button" className={view === "room" ? "on" : ""} aria-pressed={view === "room"} onClick={() => setView("room")}
+                  title="The available cards and the pick">Room</button>
+          <button type="button" className={view === "board" ? "on" : ""} aria-pressed={view === "board"} onClick={() => setView("board")}
+                  title="Every pick so far, by round and player">Board</button>
         </span>
+        <button className={`ghost room-sound${sound ? "" : " off"}`} onClick={() => { setSound(!sound); if (!sound) sfx.play("shimmer"); }}
+                aria-pressed={sound} title={sound ? "Sound on: click to mute" : "Sound off: click to turn on"}>
+          <SpeakerIcon muted={!sound} />
+        </button>
+        {commish && <CommishMenu>{commish}</CommishMenu>}
       </div>
 
-      <div className="room-grid">
-        <UpNext draft={shown} />
-
-        <section className="room-center" aria-label="On the clock">
-          <div className="room-head">
-            {c && (
-              <div className={`room-who${mine ? " mine" : ""}`}>
-                <PlayerAvatar name={c.displayName} passcode={seat?.avatar} size="lg" />
-                <div>
-                  <span className="room-pickno">#{c.overallPick}{c.picksInTurn > 1 ? ` · ${c.pickInTurn} of ${c.picksInTurn}` : ""}</span>
-                  <strong>{mine ? "You're up" : c.displayName}</strong>
-                  {seat?.teamName && <span className="room-team">{seat.teamName}</span>}
+      <div className="dw-body">
+        {view === "room" ? (
+          <>
+            <section className="dw-pool" aria-label="Available cards">{pool}</section>
+            <section className="dw-center room-center" aria-label="On the clock">
+              <div className="room-head">
+                {c && (
+                  <div className={`room-who${mine ? " mine" : ""}`}>
+                    <PlayerAvatar name={c.displayName} passcode={seat?.avatar} size="lg" />
+                    <div>
+                      <span className="room-pickno">#{c.overallPick}{c.picksInTurn > 1 ? ` · ${c.pickInTurn} of ${c.picksInTurn}` : ""} · Round {c.round}</span>
+                      <strong>{mine ? "You're up" : `${c.displayName} is up`}</strong>
+                    </div>
+                  </div>
+                )}
+                <div className={`room-clock${revealing ? " waiting" : ""}`}>
+                  {d.held ? <div className="clock-time"><span className="clock-left">❚❚</span><span className="clock-caption">paused</span></div>
+                    : d.timer && d.deadline ? <Countdown draft={d} timer={d.timer} deadline={d.deadline} />
+                    : <div className="clock-time"><span className="clock-left small">No timer</span></div>}
                 </div>
               </div>
-            )}
-            <div className={`room-clock${revealing ? " waiting" : ""}`}>
-              {d.held ? <div className="clock-time"><span className="clock-left">❚❚</span><span className="clock-caption">paused</span></div>
-                : d.timer && d.deadline ? <Countdown draft={d} timer={d.timer} deadline={d.deadline} />
-                : <div className="clock-time"><span className="clock-left small">No timer</span></div>}
-              {commish && <CommishMenu>{commish}</CommishMenu>}
-            </div>
-          </div>
 
-          <RevealStage phase={phase} card={card} names={seats} />
-
-          <p className="room-status" aria-live="polite">
-            {phase !== "idle" && card ? <>{card.seat === shown.mySeat ? "You" : seats.get(card.seat)?.displayName} drafted <strong>{card.pick!.name}</strong></>
-              : d.held ? <>Paused{d.heldBy ? ` by ${d.heldBy}` : ""}</>
-              : mine ? <>Your pick. Draft from your plan below, or find a card in the <button className="link" onClick={onFullView}>full draft view</button>.</>
-              : c ? <>Waiting for {c.displayName}…</> : null}
-          </p>
-          {myOwed.length > 0 && (
-            <p className="room-owed">You owe {myOwed.length === 1 ? "a skipped pick" : `${myOwed.length} skipped picks`}: make {myOwed.length === 1 ? "it" : "them"} up from your plan or the full view.</p>
-          )}
-        </section>
-
-        <RecentPicks draft={shown} />
+              {showPick ? (
+                <div className="dw-pick">
+                  <button type="button" className="ghost sm dw-pick-close" onClick={onClear} aria-label="Put the card back" title="Put the card back">✕</button>
+                  <CardImage passcode={selected.passcode} size="full" alt={selected.name} className="dw-pick-art" />
+                  <strong className="dw-pick-name">{selected.name}</strong>
+                  <span className="muted small dw-pick-detail">{selected.detail}</span>
+                  {slot && d.pickable.length > 1 && (
+                    <label className="inline-label small">Picking for{" "}
+                      <Select className="sm" value={String(slot.overallPick)} onChange={(v) => setChosen(Number(v))}
+                              options={d.pickable.map((p) => ({
+                                value: String(p.overallPick), label: `#${p.overallPick} ${p.seat === d.mySeat ? "you" : p.displayName}`,
+                                hint: p.makeup ? "skipped, make-up" : "on the clock",
+                              }))} />
+                    </label>
+                  )}
+                  <div className="dw-pick-actions">
+                    {slot && (
+                      <button className="primary" onClick={() => onDraft(selected, slot)} disabled={picking || revealing}
+                              title={revealing ? "Revealing the last pick…" : undefined}>
+                        Draft {selected.name}{slot.seat !== d.mySeat ? ` for ${slot.displayName}` : ""}
+                      </button>
+                    )}
+                    {onPlan && (planned(selected.cardId)
+                      ? <span className="muted small">In your plan</span>
+                      : <button className={slot ? "" : "primary"} onClick={() => onPlan(selected)}>Add to plan</button>)}
+                    {!slot && c && <span className="muted small">{c.displayName} is picking</span>}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <RevealStage phase={phase} card={card} names={seats} />
+                  <p className="room-status" aria-live="polite">
+                    {phase !== "idle" && card ? <>{card.seat === shown.mySeat ? "You" : seats.get(card.seat)?.displayName} drafted <strong>{card.pick!.name}</strong></>
+                      : d.held ? <>Paused{d.heldBy ? ` by ${d.heldBy}` : ""}</>
+                      : mine ? <>Your pick: click a card in the pool or your plan to look at it, then draft it.</>
+                      : c ? <>Waiting for {c.displayName}. Browse the pool and plan your next picks.</> : null}
+                  </p>
+                </>
+              )}
+              {myOwed.length > 0 && (
+                <p className="room-owed">You owe {myOwed.length === 1 ? "a skipped pick" : `${myOwed.length} skipped picks`}: make {myOwed.length === 1 ? "it" : "them"} up from the pool or your plan.</p>
+              )}
+              <UpNext draft={shown} />
+            </section>
+          </>
+        ) : (
+          <section className="dw-board" aria-label="Draft board">{board}</section>
+        )}
+        <div className="dw-side">
+          {plan && <section className="dw-plan" aria-label="Your draft plan">{plan}</section>}
+          <RecentPicks draft={shown} />
+        </div>
       </div>
-
-      {plan && <PlanStrip draft={d} plan={plan} onDraft={onDraft} disabled={picking || revealing} onFullView={onFullView} />}
     </div>
   );
 }
@@ -270,53 +337,6 @@ function RecentPicks({ draft: d }: { draft: DraftState }) {
   );
 }
 
-// Your plan along the bottom, as card art in order. On your pick, a card drafts it (after the usual confirm).
-function PlanStrip({ draft: d, plan, onDraft, disabled, onFullView }: {
-  draft: DraftState; plan: DraftQueueState; onDraft: (c: PickCard, slot: PickableSlot) => void; disabled: boolean; onFullView: () => void;
-}) {
-  const open = plan.cards.filter((c) => c.available);
-  const gone = plan.cards.length - open.length;
-  const mySlots = d.pickable.filter((p) => p.seat === d.mySeat);
-  const slot = mySlots.find((p) => !p.makeup) ?? mySlots[0];
-  const draftIt = (c: QueuedCard) => slot && onDraft({ cardId: c.cardId, name: c.name, passcode: c.passcode, detail: c.cardType }, slot);
-  return (
-    <section className={`room-plan${slot ? " can-pick" : ""}`} aria-label="Your draft plan">
-      <div className="room-plan-head">
-        <h5>Your plan</h5>
-        <span className="room-plan-note">
-          {slot ? (disabled ? "Revealing the last pick…" : "Tap a card to draft it") : open.length ? "The first card left is what an auto-pick takes" : ""}
-          {gone > 0 && ` · ${gone} gone`}
-        </span>
-        <button className="link" onClick={onFullView}>Edit in the full view</button>
-      </div>
-      {open.length === 0 ? (
-        <p className="room-empty">{plan.cards.length ? "Nothing left in your plan is still available." : "Your plan is empty: add cards in the full draft view."}</p>
-      ) : (
-        <ol className="room-plan-cards">
-          {open.map((c, i) => (
-            <li key={c.cardId}>
-              {slot ? (
-                <button className="room-plan-card" onClick={() => draftIt(c)} disabled={disabled} title={`Draft ${c.name}`}>
-                  <CardImage passcode={c.passcode} size="small" alt="" />
-                  <span className="room-plan-n">{i + 1}</span>
-                </button>
-              ) : (
-                <CardPreview cardId={c.cardId}>
-                  <span className="room-plan-card">
-                    <CardImage passcode={c.passcode} size="small" alt="" />
-                    <span className="room-plan-n">{i + 1}</span>
-                  </span>
-                </CardPreview>
-              )}
-              <span className="room-plan-name" title={c.name}>{c.name}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
 // The commissioner's controls (pause, undo, timer) behind a ⋯ button beside the clock.
 function CommishMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -340,15 +360,6 @@ function SpeakerIcon({ muted }: { muted: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke="none" />
       {muted ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></>}
-    </svg>
-  );
-}
-
-function GridIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-      <rect x="1" y="1" width="6" height="6" rx="1.2" /><rect x="9" y="1" width="6" height="6" rx="1.2" />
-      <rect x="1" y="9" width="6" height="6" rx="1.2" /><rect x="9" y="9" width="6" height="6" rx="1.2" />
     </svg>
   );
 }
