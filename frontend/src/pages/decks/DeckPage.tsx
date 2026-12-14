@@ -24,6 +24,7 @@ import { applyToBase, dropChange, listFor, withList, type DeckState } from "./ed
 import { ChangesSummary, VariantTabs, type VariantName } from "./editor/VariantPieces";
 import { Menu, NameDialog } from "./DeckDialogs";
 import { useDeckActions } from "./useDeckActions";
+import { useWorkspace } from "../../hooks/useWorkspace";
 
 // The deck editor (YGO-129, docs/deck-editor-plan.md §4.2) at /decks/:id. Three columns on a wide screen: card search,
 // the deck, and the card panel; on a phone, two tabs (Deck, Add cards) with the card panel as a bottom sheet.
@@ -71,18 +72,6 @@ function useAvailableHeight(ref: RefObject<HTMLElement | null>) {
       seen.disconnect(); cancelAnimationFrame(frame);
     };
   }, [ref]);
-}
-
-/**
- * Workspace mode (YGO-176, docs/ux-guidelines.md §3): while the editor is open, the page is exactly the window's height,
- * the top bar is slim and the footer is gone; only the panels scroll. On a phone (the tabbed layout) the page scrolls as
- * before: the stylesheet applies the mode from tablet width up.
- */
-function useWorkspace() {
-  useEffect(() => {
-    document.documentElement.classList.add("workspace");
-    return () => document.documentElement.classList.remove("workspace");
-  }, []);
 }
 
 /**
