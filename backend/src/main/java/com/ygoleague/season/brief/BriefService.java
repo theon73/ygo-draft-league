@@ -195,8 +195,15 @@ public class BriefService {
             case ACTIVE -> "in play";
             default -> season.getStatus().name().toLowerCase(Locale.ROOT);
         });
-        if (r.currentWeek() != null && r.currentWeek() > 0) md.append(", week ").append(r.currentWeek());
+        if (r.currentWeek() != null && r.currentWeek() > 0) {
+            md.append(r.offWeekNow() ? ", an off week before week " : ", week ").append(r.currentWeek());
+        }
         md.append("\n");
+        if (!r.offWeeks().isEmpty()) {
+            md.append("- Off weeks (no matches; claims and trades made in one count towards the week after it): ")
+                    .append(String.join("; ", r.offWeeks().stream().map(o -> DAY.format(o.start()) + " to " + DAY.format(o.end().minusSeconds(1))
+                            + ", before week " + o.beforeWeek()).toList())).append("\n");
+        }
         if (r.format().tcgCutoff() != null) {
             md.append("- Card pool: TCG cards released on or before ").append(r.format().tcgCutoff())
                     .append(" (`tcg_release`), plus any the league added (`added_by_league` = yes)\n");
@@ -234,6 +241,15 @@ public class BriefService {
         WeekView week = s.currentWeek() == 0 ? null : s.weeks().stream().filter(WeekView::current).findFirst().orElse(null);
         MatchView mine = week == null ? null : week.matches().stream().filter(MatchView::mine).findFirst().orElse(null);
         if (s.currentWeek() == 0) md.append("The league is before week 1.\n");
+        else if (s.offWeekNow()) {
+            // An off week (YGO-180): no matches; the week after it is "current" (as week 1 is in week 0), not this week's.
+            Instant now = Instant.now();
+            s.offWeeks().stream().filter(o -> !o.start().toInstant().isAfter(now) && o.end().toInstant().isAfter(now)).findFirst()
+                    .ifPresent(o -> md.append("It's an off week (").append(DAY.format(o.start())).append(" to ").append(DAY.format(o.end().minusSeconds(1)))
+                            .append("): no matches. Week ").append(s.currentWeek()).append(" comes next.\n"));
+            week = null;
+            mine = null;
+        }
         else if (week == null) md.append("The regular season is over.\n");
         else if (mine == null) md.append("Week ").append(week.week()).append(": no match for you.\n");
         else if (mine.b() == null) md.append("Week ").append(week.week()).append(": a bye.\n");
@@ -306,6 +322,12 @@ public class BriefService {
     private void schedule(StringBuilder md, ScheduleView s) {
         md.append("## Schedule and results\n\n");
         for (WeekView w : s.weeks()) {
+            for (var o : s.offWeeks()) {
+                if (o.beforeWeek() != w.week()) continue;
+                md.append("**Off week** (").append(DAY.format(o.start())).append(" to ").append(DAY.format(o.end().minusSeconds(1)))
+                        .append(", no matches)").append(s.offWeekNow() && o.start().toInstant().isBefore(Instant.now())
+                                && o.end().toInstant().isAfter(Instant.now()) ? ", this week" : "").append("\n\n");
+            }
             md.append("**Week ").append(w.week()).append("** (").append(dates(w))
                     .append(", ").append(length(w)).append(")").append(w.current() && s.currentWeek() > 0 ? ", this week" : "").append("\n");
             for (MatchView m : w.matches()) {

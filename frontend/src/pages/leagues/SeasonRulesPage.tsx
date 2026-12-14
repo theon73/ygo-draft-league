@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import InfoTip from "../../components/InfoTip";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { apiPut, type BanListOption, type SeasonRules, type Tiebreaker } from "../../api/client";
 import { useApi } from "../../hooks/useApi";
 import { currentWeekNote } from "./currentWeek";
@@ -97,8 +97,11 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   const [piOwnBo, setPiOwnBo] = useState(po.playInBestOf !== null);
   const [piBo, setPiBo] = useState(String(po.playInBestOf ?? po.bestOf ?? rules.competition.bestOf));
   const [fromWeek, setFromWeek] = useState(rules.minEffectiveWeek.toString());
+  // YGO-180: off weeks, each as the week it comes before (sorted; a week listed twice has two before it).
+  const [offWeeks, setOffWeeks] = useState<number[]>(rules.calendar.offWeeks);
+  const [offPick, setOffPick] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setMessage(null), [startDate, weeks, cutoff, banList, fromWeek, format, cycles, bestOf, playAll, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
+  useEffect(() => setMessage(null), [startDate, weeks, offWeeks, cutoff, banList, fromWeek, format, cycles, bestOf, playAll, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
 
   const save = async () => {
     try {
@@ -124,6 +127,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         playInTeams: Number(playIn),
         playoffBestOf: poOn && poOwnBo ? Number(poBo) : null,
         playInBestOf: poOn && Number(playIn) > 0 && piOwnBo ? Number(piBo) : null,
+        offWeeks,
         ...(rules.started && { effectiveFromWeek: Number(fromWeek) }),
       });
       onSaved();
@@ -152,8 +156,8 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
     <>
       {rules.started && (
         <p className="muted">
-          The league has started: changes take effect from a week you choose (never earlier than week {rules.minEffectiveWeek}), and the
-          calendar is fixed.
+          The league has started: changes take effect from a week you choose (never earlier than week {rules.minEffectiveWeek}). The
+          calendar can still change from this week on: off weeks, the league's length and, until week 1 begins, the start date.
         </p>
       )}
 
@@ -170,8 +174,9 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         {roundRobin && (
           <label>Each pair plays
             <span>
+              {/* YGO-180: the league can get longer or shorter mid-league; weeks that have begun or have results stay. */}
               <input type="number" className="narrow-num" min={1} max={10} value={cycles} onChange={(e) => setCycles(e.target.value)}
-                     disabled={!edit || rules.started} /> time{cycles === "1" ? "" : "s"}
+                     disabled={!edit || rules.calendar.lengthFixed} /> time{cycles === "1" ? "" : "s"}
             </span>
           </label>
         )}
@@ -203,30 +208,35 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
           Week 1 begins at the first week start on or after this date. Weeks start {dayLabel(rules.calendar.weekStartsOn)} {rules.calendar.weekStartsAt}
           {" "}({rules.calendar.timeZone.replaceAll("_", " ")}){rules.calendar.weekStartLocked ? ", locked in when the league began." : ", from the league settings; that's locked in when the league begins."}
         </InfoTip></span>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={!edit || rules.started} />
+          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} disabled={!edit || rules.calendar.startDateFixed} />
         </label>
         {roundRobin ? (
           <label>Regular-season weeks
-            <span className="derived">{rules.calendar.weeksDerived && rules.calendar.regularWeeks ? rules.calendar.regularWeeks : "—"} (from the round-robin)</span>
+            <span className="derived">{weekCountFor(rules, roundRobin, cycles, weeks) || "—"} (from the round-robin)</span>
           </label>
         ) : (
           <label>Regular-season weeks
-            <input type="number" min={1} max={52} value={weeks} onChange={(e) => setWeeks(e.target.value)} disabled={!edit || rules.started} />
+            <input type="number" min={1} max={52} value={weeks} onChange={(e) => setWeeks(e.target.value)} disabled={!edit || rules.calendar.lengthFixed} />
           </label>
         )}
       </div>
+      <OffWeeksEditor offWeeks={offWeeks} setOffWeeks={setOffWeeks} pick={offPick} setPick={setOffPick} edit={edit && !rules.calendar.lengthFixed}
+                      weekCount={weekCountFor(rules, roundRobin, cycles, weeks)} rules={rules} />
       {rules.weeks.length > 0 && (
         <details>
           <summary>
             {rules.weeks.length} weeks: {fmtWeek(rules.weeks[0].start)} → {fmtWeek(rules.weeks[rules.weeks.length - 1].end)}
-            {rules.currentWeek !== null && rules.currentWeek > 0 && rules.currentWeek <= rules.weeks.length && ` · now week ${rules.currentWeek}`}
+            {rules.offWeekNow ? " · now an off week" : rules.currentWeek !== null && rules.currentWeek > 0 && rules.currentWeek <= rules.weeks.length && ` · now week ${rules.currentWeek}`}
           </summary>
           <ol className="weeks">
-            {rules.weeks.map((w) => (
-              <li key={w.number} className={w.number === rules.currentWeek ? "current" : undefined}>
+            {rules.weeks.map((w) => (<Fragment key={w.number}>
+              {rules.offWeeks.filter((o) => o.beforeWeek === w.number).map((o) => (
+                <li key={o.start} className="off">Off week: {fmtWeek(o.start)} → {fmtWeek(o.end)}</li>
+              ))}
+              <li value={w.number} className={w.number === rules.currentWeek && !rules.offWeekNow ? "current" : undefined}>
                 {fmtWeek(w.start)} → {fmtWeek(w.end)}
               </li>
-            ))}
+            </Fragment>))}
           </ol>
         </details>
       )}
@@ -406,8 +416,74 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   );
 }
 
+// ---- Off weeks (YGO-180) -------------------------------------------------------------------
+
+/** The league's week count as the form stands: a round-robin's follows its cycles, others the number typed. */
+function weekCountFor(rules: SeasonRules, roundRobin: boolean, cycles: string, weeks: string): number {
+  if (!roundRobin) return Number(weeks) || 0;
+  const saved = rules.competition.roundRobinCycles;
+  const rounds = rules.competition.rounds;
+  if (!saved || !rounds || !Number(cycles)) return rules.calendar.regularWeeks ?? 0;
+  return (rounds / saved) * Number(cycles);
+}
+
+/**
+ * Off weeks: weeks without matches, between two weeks of matches. Each is chosen as the week it comes before, so
+ * week numbers keep counting rounds. Once the league has started, ones already past stay (the server refuses
+ * changing the past); this week can become one, which moves its matches to the next week.
+ */
+function OffWeeksEditor({ offWeeks, setOffWeeks, pick, setPick, edit, weekCount, rules }: {
+  offWeeks: number[]; setOffWeeks: (w: number[]) => void; pick: string; setPick: (p: string) => void; edit: boolean; weekCount: number;
+  rules: SeasonRules;
+}) {
+  const now = Date.now();
+  const saved = rules.offWeeks;
+  // The nth off week before a given week, among the saved ones: its dates, to label it and to tell if it's past.
+  const datesOf = (week: number, nth: number) => saved.filter((o) => o.beforeWeek === week)[nth];
+  // Once started, off weeks go before this week at the earliest (in week 0, before week 2: week 1 can't be preceded by one).
+  const earliest = Math.max(2, rules.started && rules.currentWeek ? rules.currentWeek : 2);
+  const options = Array.from({ length: Math.max(0, weekCount - earliest + 1) }, (_, i) => earliest + i);
+  const zone = rules.calendar.timeZone;
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { timeZone: zone, month: "short", day: "numeric" });
+  const seen: Record<number, number> = {};
+  return (
+    <div className="off-weeks">
+      <span className="label-text">Off weeks <InfoTip>
+        Weeks without matches, such as holidays. An off week has no number: week numbers count rounds of matches, so the weeks
+        after it move back a week. Claims and trades made in an off week count towards the week after it.
+      </InfoTip></span>
+      {offWeeks.length === 0 && <span className="muted small">None</span>}
+      <span className="chip-group">
+        {offWeeks.map((w, i) => {
+          const nth = (seen[w] = (seen[w] ?? -1) + 1);
+          const d = datesOf(w, nth);
+          const past = !!d && new Date(d.end).getTime() <= now;
+          return (
+            <span key={`${w}-${i}`} className="chip-removable">
+              Before week {w}{d && <span className="muted"> · {fmt(d.start)}</span>}
+              {edit && !past && (
+                <button type="button" className="ghost sm" aria-label={`Remove the off week before week ${w}`}
+                        onClick={() => setOffWeeks(offWeeks.filter((_, j) => j !== i))}>✕</button>
+              )}
+            </span>
+          );
+        })}
+      </span>
+      {edit && options.length > 0 && (
+        <span className="off-weeks-add">
+          <Select className="compact" value={pick} onChange={setPick} placeholder="Before week…"
+                  options={options.map((w) => ({ value: String(w), label: `Before week ${w}` }))} />
+          <button type="button" className="sm" disabled={!pick}
+                  onClick={() => { setOffWeeks([...offWeeks, Number(pick)].sort((a, b) => a - b)); setPick(""); }}>Add</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ---- The summary (YGO-33) ------------------------------------------------------------------
 
+const fmtShort = (iso: string, zone: string) => new Date(iso).toLocaleDateString(undefined, { timeZone: zone, month: "short", day: "numeric" });
 const fmtDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 const perWeek = (n: number | null, what: string) => (n === null ? `unlimited ${what}` : n === 0 ? `no ${what}` : `${n} ${what.replace(/s$/, n === 1 ? "" : "s")}`);
@@ -430,7 +506,7 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
         {r.version === null && <span className="muted small">Not set yet</span>}
         {onEdit && <button className="primary sm push-right" onClick={onEdit}>Edit rules</button>}
       </div>
-      {r.started && onEdit && <p className="muted small">The league has started: changes take effect from a week you choose, and the calendar and format are fixed.</p>}
+      {r.started && onEdit && <p className="muted small">The league has started: changes take effect from a week you choose. The format is fixed; off weeks and the league's length can still change from this week on.</p>}
       <div className="rule-cards">
         {card("Matches", [
           c.format === "ROUND_ROBIN" ? <>Round-robin: each pair of players meets <strong>{times(c.roundRobinCycles ?? 1)}</strong></> : "Format not chosen yet",
@@ -440,6 +516,8 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
         {card("Calendar", [
           r.calendar.startDate ? <>Starts <strong>{fmtDay(r.calendar.startDate)}</strong></> : "No start date yet",
           r.weeks.length > 0 && `${r.weeks.length} weeks, one round a week`,
+          // YGO-180: off weeks have no number; each is named by its dates and the week it comes before.
+          r.offWeeks.length > 0 && <>Off week{r.offWeeks.length === 1 ? "" : "s"}: {r.offWeeks.map((o) => `${fmtShort(o.start, r.calendar.timeZone)} (before week ${o.beforeWeek})`).join(", ")}</>,
           `Weeks start ${r.calendar.weekStartsOn.charAt(0) + r.calendar.weekStartsOn.slice(1).toLowerCase()} ${r.calendar.weekStartsAt} (${r.calendar.timeZone.replaceAll("_", " ")})`,
         ])}
         {card("Cards", [

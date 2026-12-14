@@ -338,6 +338,7 @@ export interface SeasonDetail {
   playoffsStarted?: boolean;
   setupStep?: number | null; // the setup wizard's step to resume at (YGO-32); null when not in use
   unreadMessages?: number; // your unread trade messages and offers in this season (YGO-34)
+  offWeek?: boolean; // once active: it's an off week now (YGO-180); currentWeek is the week after it
 }
 
 /** The latest recorded seat order: a random draw, or on a few old seasons (YGO-39, since removed) the reverse of an earlier one's standings. */
@@ -483,6 +484,9 @@ export interface SeasonRules {
     weekStartsOn: Weekday;
     weekStartsAt: string;
     weekStartLocked: boolean; // copied in when the season began; else follows the league
+    offWeeks: number[]; // YGO-180: off weeks as saved, each the week it comes before
+    startDateFixed: boolean; // week 1 has begun (or the playoffs): the start date can't move
+    lengthFixed: boolean; // the playoffs have started (or the league is over): the weeks can't change
   };
   format: {
     tcgCutoff: string | null;
@@ -500,10 +504,15 @@ export interface SeasonRules {
     playAllGames: boolean; // regular-season matches play every game, not first to a majority (YGO-175)
   };
   weeks: { number: number; start: string; end: string }[];
-  currentWeek: number | null; // 0 = pre-season
+  currentWeek: number | null; // 0 = pre-season; in an off week, the week after it
   minEffectiveWeek: number;
   history: { version: number; effectiveFromWeek: number; by: string | null; at: string }[];
+  offWeeks: OffWeek[]; // YGO-180, with dates once the calendar is complete
+  offWeekNow: boolean;
 }
+
+/** An off week (YGO-180): no matches; it comes just before week `beforeWeek` and has no number of its own. */
+export interface OffWeek { beforeWeek: number; start: string; end: string }
 
 // Season card pool
 
@@ -742,6 +751,8 @@ export interface Schedule {
   drawnBy: string | null; // null = automatically when the draft completed
   draws: number;
   weeks: ScheduleWeek[];
+  offWeeks: OffWeek[]; // YGO-180
+  offWeekNow: boolean; // it's an off week now: currentWeek is the week after it (marked current, as next up)
 }
 
 // Playoffs (YGO-27).
