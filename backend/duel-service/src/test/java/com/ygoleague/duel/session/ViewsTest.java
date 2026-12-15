@@ -56,6 +56,20 @@ class ViewsTest {
         assertThat(Views.visible(deckRef, revealed)).isFalse();
     }
 
+    /** YGO-188: of the opponent's Extra Deck, a prompt names only the face-up cards the board shows; Xyz materials always. */
+    @Test
+    void theOpponentsFaceUpExtraDeckCardsAndXyzMaterialsAreVisible() {
+        var pendulum = new com.ygoleague.duel.engine.Board.Card(14920218, 1, 0x40, 3, 0x5, true, 0x1000021, 4, 0, 0, 1800, 0);
+        var empty = new com.ygoleague.duel.engine.Board.Side(java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
+                java.util.List.of(), java.util.List.of(), 30, 0);
+        var them = new com.ygoleague.duel.engine.Board.Side(java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
+                java.util.List.of(), java.util.List.of(), 30, 15, java.util.List.of(pendulum));
+        var board = new com.ygoleague.duel.engine.Board(0, 0, 0x4, 1, new int[]{8000, 8000}, empty, them, java.util.List.of(), java.util.List.of());
+        assertThat(Views.visible(new com.ygoleague.duel.engine.Message.CardRef(14920218, 1, 0x40, 3, 0x5), board)).isTrue();
+        assertThat(Views.visible(new com.ygoleague.duel.engine.Message.CardRef(84013237, 1, 0x40, 4, 0xa), board)).isFalse();
+        assertThat(Views.visible(new com.ygoleague.duel.engine.Message.CardRef(84013237, 1, 0x84, 0, 0), board)).isTrue();
+    }
+
     private static com.ygoleague.duel.engine.Board board(java.util.List<com.ygoleague.duel.engine.Board.Card> theirHand) {
         var empty = new com.ygoleague.duel.engine.Board.Side(java.util.List.of(), java.util.List.of(), java.util.List.of(), 0,
                 java.util.List.of(), java.util.List.of(), 30, 0);

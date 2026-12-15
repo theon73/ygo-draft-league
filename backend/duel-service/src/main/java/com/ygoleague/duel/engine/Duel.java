@@ -153,12 +153,14 @@ final class Duel implements AutoCloseable {
 
     /** A card as a query read it: {@code null} fields weren't asked for. Stats are current (after effects). */
     record Queried(int code, int position, int type, int level, int rank, int attribute, long race, int attack,
-                   int defense, List<Board.Counter> counters, com.ygoleague.duel.engine.Message.CardRef equippedTo, List<com.ygoleague.duel.engine.Message.CardRef> targets) {}
+                   int defense, List<Board.Counter> counters, com.ygoleague.duel.engine.Message.CardRef equippedTo,
+                   List<com.ygoleague.duel.engine.Message.CardRef> targets, List<Integer> materials, int lscale, int rscale) {}
 
     /** The properties the board view reads. */
     static final int BOARD_QUERY = Ocg.QUERY_CODE | Ocg.QUERY_POSITION | Ocg.QUERY_TYPE | Ocg.QUERY_LEVEL
             | Ocg.QUERY_RANK | Ocg.QUERY_ATTRIBUTE | Ocg.QUERY_RACE | Ocg.QUERY_ATTACK | Ocg.QUERY_DEFENSE
-            | Ocg.QUERY_EQUIP_CARD | Ocg.QUERY_TARGET_CARD | Ocg.QUERY_COUNTERS;
+            | Ocg.QUERY_EQUIP_CARD | Ocg.QUERY_TARGET_CARD | Ocg.QUERY_COUNTERS
+            | Ocg.QUERY_OVERLAY_CARD | Ocg.QUERY_LSCALE | Ocg.QUERY_RSCALE;   // YGO-188: Xyz materials, Pendulum Scales
 
     /**
      * Every card in one of a player's locations ({@code OCG_DuelQueryLocation}), in sequence order; for the Monster and
@@ -192,10 +194,13 @@ final class Duel implements AutoCloseable {
         List<Board.Counter> counters = List.of();
         com.ygoleague.duel.engine.Message.CardRef equippedTo = null;
         List<com.ygoleague.duel.engine.Message.CardRef> targets = List.of();
+        List<Integer> materials = List.of();
+        int lscale = 0, rscale = 0;
         while (true) {
             int flag = b.getInt();
             if (flag == Ocg.QUERY_END)
-                return new Queried(code, position, type, level, rank, attribute, race, attack, defense, counters, equippedTo, targets);
+                return new Queried(code, position, type, level, rank, attribute, race, attack, defense, counters, equippedTo,
+                        targets, materials, lscale, rscale);
             int next = b.position() + size - 4;
             switch (flag) {
                 case Ocg.QUERY_CODE -> code = b.getInt();
@@ -217,6 +222,14 @@ final class Duel implements AutoCloseable {
                     for (int i = 0; i < n; i++) list.add(place(b));
                     targets = List.copyOf(list);
                 }
+                case Ocg.QUERY_OVERLAY_CARD -> {
+                    int n = b.getInt();
+                    List<Integer> list = new ArrayList<>(n);
+                    for (int i = 0; i < n; i++) list.add(b.getInt());
+                    materials = List.copyOf(list);
+                }
+                case Ocg.QUERY_LSCALE -> lscale = b.getInt();
+                case Ocg.QUERY_RSCALE -> rscale = b.getInt();
                 case Ocg.QUERY_COUNTERS -> {
                     int n = b.getInt();
                     List<Board.Counter> list = new ArrayList<>(n);

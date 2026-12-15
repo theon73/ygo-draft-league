@@ -172,16 +172,20 @@ public final class Views {
     }
 
     /**
-     * Whether the board's seat may know which card {@code ref} is. The opponent's hand and Extra Deck only when the board
-     * has their cards (a revealed one, YGO-151, or a hand kept public, YGO-183); decks never.
+     * Whether the board's seat may know which card {@code ref} is. The opponent's hand and Extra Deck only where the board
+     * has their cards (a revealed one, YGO-151, a hand kept public, YGO-183, face-up Extra Deck cards, YGO-188); decks
+     * never. Xyz materials always.
      */
     static boolean visible(CardRef ref, Board board) {
         if (ref.controller() == board.seat()) return true;
+        if ((ref.location() & Board.LOCATION_OVERLAY) != 0) return true;
         return switch (ref.location()) {
             case Board.LOCATION_GRAVE -> true;
             case Board.LOCATION_HAND -> board.opponent().hand().stream()
                     .anyMatch(c -> c != null && c.known() && c.sequence() == ref.sequence());
-            case Board.LOCATION_EXTRA -> !board.opponent().extra().isEmpty();
+            // Their whole Extra Deck when revealed (YGO-151), else its face-up cards (YGO-188: Pendulum Monsters).
+            case Board.LOCATION_EXTRA -> board.opponent().extra().stream()
+                    .anyMatch(c -> c != null && c.known() && c.sequence() == ref.sequence());
             case Board.LOCATION_MZONE, Board.LOCATION_SZONE, Board.LOCATION_REMOVED -> {
                 Board.Card c = board.find(ref);
                 yield c != null && c.known();

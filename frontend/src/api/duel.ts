@@ -234,6 +234,10 @@ export interface BoardCard extends CardRef {
   equippedTo?: CardRef | null; // an Equip Card's monster
   targets?: CardRef[]; // a card's continuing targets (Call of the Haunted's monster, Spellbinding Circle's)
   turnCounter?: number; // turns counted on the card (Wave-Motion Cannon's charge)
+  // YGO-188: an Xyz Monster's materials (top first; public to both players) and a Pendulum card's Scales.
+  materials?: { code: number; name?: string }[];
+  lscale?: number;
+  rscale?: number;
 }
 
 /** Counters of one kind on a card: `type` is the script's counter number (0x1 Spell Counter). */
@@ -265,7 +269,7 @@ export interface Side {
   banished: BoardCard[];
   deckCount: number;
   extraCount: number;
-  extra?: BoardCard[]; // your own Extra Deck (YGO-123); empty for the opponent
+  extra?: BoardCard[]; // your own Extra Deck (YGO-123); of the opponent's, its face-up cards (YGO-188: Pendulums)
   /** Replays only (YGO-154): the Main Deck in order, catalog passcodes, bottom first (the last is drawn next). */
   deck?: number[];
   deckTop?: BoardCard | null; // the Main Deck's top card while face-up (YGO-183: Convulsion of Nature)
@@ -400,7 +404,21 @@ export type Answer = Record<string, unknown>;
 
 export const LOCATION = { DECK: 0x01, HAND: 0x02, MZONE: 0x04, SZONE: 0x08, GRAVE: 0x10, REMOVED: 0x20, EXTRA: 0x40 } as const;
 export const POS = { FACEUP_ATTACK: 0x1, FACEDOWN_ATTACK: 0x2, FACEUP_DEFENSE: 0x4, FACEDOWN_DEFENSE: 0x8 } as const;
-export const TYPE = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, FUSION: 0x40, RITUAL: 0x80, QUICKPLAY: 0x10000, FIELD: 0x80000 } as const;
+export const TYPE = {
+  MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000, QUICKPLAY: 0x10000, FIELD: 0x80000,
+  XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000,
+} as const;
+
+/** A Pendulum card's Scale as it reads: one number, or "left / right" for the rare card whose two differ (YGO-188). */
+export function scaleLabel(c: { lscale?: number; rscale?: number }): string {
+  const l = c.lscale ?? 0, r = c.rscale ?? 0;
+  return l === r ? `${l}` : `${l} / ${r}`;
+}
+
+/** The names of an Xyz Monster's materials, for a tooltip or the card panel (YGO-188). */
+export function materialNames(c: { materials?: { name?: string }[] }): string {
+  return (c.materials ?? []).map((m) => m.name ?? "a card").join(", ");
+}
 
 export const REASON = { DESTROY: 0x1, BATTLE: 0x20, SPSUMMON: 0x800 } as const;
 export const MSG = { SUMMONING: 60, DAMAGE: 91, RECOVER: 92, PAY_LPCOST: 100, TOSS_COIN: 130, TOSS_DICE: 131, CHAIN_SOLVING: 72, CHAIN_SOLVED: 73, CHAIN_NEGATED: 75, CHAIN_DISABLED: 76 } as const;
