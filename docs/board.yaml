@@ -31,6 +31,15 @@ items:
       raced it, "that answer is out of date"), with a fallback after 1.5 s.
     links: [frontend/src/pages/duel/DuelPage.tsx, backend/duel-service/src/main/java/com/ygoleague/duel/engine/EngineDuel.java]
 
+  - id: YGO-184
+    title: Bots use what's revealed of the opponent's hand
+    status: doing
+    notes: >
+      The bot remembers cards it knows are in the opponent's hand (searched, taken back, shown, public) until they leave,
+      and infers a Set card when only one known card fits. Mind Crush and D.D. Designator wait for a known card (Theo);
+      Great Phantom Thief and Prohibition name one; Archfiend's Oath names a turned-over deck's top card.
+    links: [backend/duel-service/src/main/java/com/ygoleague/duel/bot/Memory.java, docs/bot-card-rules.md]
+
   - id: seat-handoff
     title: Hand a seat to another member
     status: idea

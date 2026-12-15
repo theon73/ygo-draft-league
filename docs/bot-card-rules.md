@@ -1525,3 +1525,25 @@ memory), plus the confirm message in `MessageParserTest` and `SightTest`. Smoke 
 played 60 duels against each other with no refused answers or script errors. Against gauntlet-player-10 (200 paired
 duels each, same seeds), before and after: the first deck (summons, boosts, Field Spells) 9.0% to 8.5%, within noise;
 the second (locks, stoppers, narrow cards) 33.5% to 38.0%.
+
+## What the bot knows of the opponent's hand (YGO-184)
+
+The bot remembers the cards it knows are in the opponent's hand (`Memory.opponentHand`), from what it was shown only:
+
+- a search: the core shows the added card to the other player (`Confirm`), as at the table;
+- a card taken back to the hand from the Graveyard, the field or banished (its name was public);
+- a card an effect shows (Mind Haxorz, The Forceful Sentry, a draw from a deck Convulsion of Nature turned over), and a
+  hand kept public (Mind on Air, Respect Play).
+
+A card stops counting when it leaves the hand face-up. A card Set from the hand could be any known card that fits the
+zone (a Spell or Trap for the Spell & Trap Zone, a Monster for a Monster Zone), so each of those counts once fewer;
+when the whole hand was known and only one card fit, the Set card is remembered as that card (`recall`). More known
+cards than the hand holds (the bot joined mid-duel) starts the count over.
+
+What it does with it:
+
+- **Mind Crush, D.D. Designator** (a miss costs a random card of the bot's hand): played only when the bot knows a card
+  in the opponent's hand (Theo, 2026-12-14), and that card is named.
+- **Great Phantom Thief, Prohibition**: name a known hand card first (Prohibition is also played on one), else as before
+  (their most-shown card).
+- **Archfiend's Oath**: names the bot's own top card while the deck is turned over (`Side.deckTop`).

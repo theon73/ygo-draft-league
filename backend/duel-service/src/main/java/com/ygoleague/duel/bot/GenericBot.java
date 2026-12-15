@@ -59,6 +59,11 @@ public final class GenericBot implements Bot {
     private final Cards cards;
     private final CardTags tags;
     private final Memory memory = new Memory();
+
+    /** What it remembers of the duel (tests). */
+    Memory memory() {
+        return memory;
+    }
     private final CardRules rules;
     private final CoverageRules coverage;
     /** The card a rule chose for the activation just made: the selection prompt that follows picks it. */
@@ -456,6 +461,8 @@ public final class GenericBot implements Bot {
 
     /** A rule's verdict on one activation. {@code event} and {@code other} are a response's cards (a summon, a battle). */
     private CardRules.Verdict judge(Activatable a, CardRules.Family family, Board board, Card event, Card other) {
+        CardRules.Verdict blind = rules.blindNaming(a.card().code());
+        if (blind != null) return blind;
         boolean monsterOnField = a.card().location() == LOCATION_MZONE;
         Card source = board.find(a.card());
         boolean spends = !monsterOnField && !(source != null && source.faceUp() && a.card().location() == LOCATION_SZONE);
@@ -1218,6 +1225,8 @@ public final class GenericBot implements Bot {
         List<Integer> ok = cards.declarable(m.opcodes());
         if (ok.isEmpty()) throw new IllegalStateException("no declarable card");
         Set<Integer> declarable = new HashSet<>(ok);
+        Integer known = knownNaming(board, declarable);
+        if (known != null) return Answers.index(known);
         Map<Integer, Integer> shown = new HashMap<>();
         shownCards(board).forEach(c -> shown.merge(c.code(), 1, Integer::sum));
         return shown.entrySet().stream().filter(e -> declarable.contains(e.getKey()))
@@ -1239,6 +1248,24 @@ public final class GenericBot implements Bot {
                     d.attribute(), d.race(), d.attack(), d.defense());
         }).toList();
         return Answers.order(coverage.tier2.drawOrder(top, board));
+    }
+
+    /**
+     * A name the bot knows will hit (YGO-184), for the card on the chain asking: for Mind Crush, D.D. Designator, Great
+     * Phantom Thief and Prohibition, the card it knows is in the opponent's hand in most copies; for Archfiend's Oath,
+     * its own top card when the deck is turned over (Convulsion of Nature). Null for any other card, or when it knows none.
+     */
+    private Integer knownNaming(Board board, Set<Integer> declarable) {
+        if (board.chain().isEmpty()) return null;
+        int by = board.chain().getLast().code();
+        if (by == CardRules.ARCHFIEND_OATH) {
+            Card top = board.me().deckTop();
+            return top != null && declarable.contains(top.code()) ? top.code() : null;
+        }
+        if (!CardRules.NAMES_A_HAND_CARD.contains(by) && by != CoverageTier2.PROHIBITION) return null;
+        return memory.opponentHand().entrySet().stream().filter(e -> declarable.contains(e.getKey()))
+                .max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+                .map(Map.Entry::getKey).orElse(null);
     }
 
     /** The opponent's cards the bot has seen: face-up on the field, in the Graveyard, banished face-up. */

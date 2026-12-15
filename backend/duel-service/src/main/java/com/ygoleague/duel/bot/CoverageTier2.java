@@ -342,7 +342,8 @@ final class CoverageTier2 {
                 yield cost >= CoverageTier3.THUNDER_OF_RULER_COST ? yes(cost - Values.CARD, null, "their attacks would cost " + cost)
                         : no("their attacks would cost " + cost);
             }
-            case PROHIBITION -> theirs.isEmpty() ? no("they haven't shown a card to name") : yes(1, null, "names their most-shown card");
+            case PROHIBITION -> !values.memory().opponentHand().isEmpty() ? yes(1, null, "names a card it knows is in their hand")
+                    : theirs.isEmpty() ? no("they haven't shown a card to name") : yes(1, null, "names their most-shown card");
             case ARRAY_OF_REVEALING_LIGHT -> arrayOfLight(board, theirs, mine);
             case XING_ZHEN_HU -> {
                 long set = board.opponent().spells().stream().limit(5).filter(c -> c != null && !c.faceUp()).count();

@@ -9,6 +9,7 @@ import com.ygoleague.duel.engine.Message.CardRef;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 import static com.ygoleague.duel.engine.Board.*;
@@ -2030,6 +2031,23 @@ final class CardRules {
     // ---- Rope of Life (YGO-162)
 
     static final int ROPE_OF_LIFE = 93382620;
+
+    // ---- naming a card in the opponent's hand (YGO-184)
+
+    static final int MIND_CRUSH = 15800838, DD_DESIGNATOR = 33423043, GREAT_PHANTOM_THIEF = 10809984,
+            ARCHFIEND_OATH = 22796548;
+    /** Cards that name a card in the opponent's hand: worth naming one the bot knows is there. */
+    static final Set<Integer> NAMES_A_HAND_CARD = Set.of(MIND_CRUSH, DD_DESIGNATOR, GREAT_PHANTOM_THIEF);
+
+    /**
+     * Mind Crush and D.D. Designator cost the bot a random card of its own hand on a miss, so they wait for a card it
+     * knows is in the opponent's hand (Theo, 2026-12-14): searched, taken back, shown or public. Null when the card
+     * isn't one of them or the bot knows such a card.
+     */
+    Verdict blindNaming(int code) {
+        if (code != MIND_CRUSH && code != DD_DESIGNATOR) return null;
+        return values.memory().opponentHand().isEmpty() ? Verdict.no("no card it knows is in their hand to name") : null;
+    }
     /** What Rope of Life adds to the monster it brings back. */
     static final int ROPE_BOOST = 800;
 
@@ -2122,6 +2140,8 @@ final class CardRules {
      * the generic bot's, which already uses them in answer to the opponent.
      */
     Verdict lastChance(Activatable a, Family family, Board board) {
+        Verdict blind = blindNaming(a.card().code());
+        if (blind != null) return blind;
         int type = cards.card(a.card().code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
         if ((type & (TYPE_CONTINUOUS | TYPE_EQUIP | TYPE_FIELD)) != 0) return Verdict.no("stays on the field: it goes too");
         Optional<CardTags.Effect> effect = effectNow(a, board);
