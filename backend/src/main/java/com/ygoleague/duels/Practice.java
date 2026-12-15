@@ -66,9 +66,11 @@ public class Practice {
      */
     public record Settings(String deck, String opponent, Source random, Long banList, Integer startingLp, Integer botLp,
                            Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder, Boolean reveal,
-                           Boolean botFormat) {
+                           Boolean botFormat, Integer masterRule) {
 
         public Settings {
+            // YGO-189: the Master Rule the duel plays, 1 to 5; missing reads as the current one.
+            masterRule = masterRule == null ? DuelSpec.Ruleset.CURRENT_MASTER_RULE : masterRule;
             firstPlayer = firstPlayer == null ? FirstPlayer.COIN : firstPlayer;
             reveal = Boolean.TRUE.equals(reveal);
             botFormat = Boolean.TRUE.equals(botFormat);
@@ -227,6 +229,7 @@ public class Practice {
         Loaded mine = load(userId, s.deck()).orElseThrow(Practice::noDeck);
         range("Life Points", s.startingLp(), 1, MAX_LP);
         range("The bot's Life Points", s.botLp(), 1, MAX_LP);
+        range("The Master Rule", s.masterRule(), 1, DuelSpec.Ruleset.CURRENT_MASTER_RULE);
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
         if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
@@ -255,7 +258,8 @@ public class Practice {
             if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in the bot's deck yet: " + String.join(", ", cant));
         }
 
-        DuelSpec.Rules rules = new DuelSpec.Rules(null, s.startingLp(), s.startingHand(), s.drawPerTurn());
+        DuelSpec.Rules rules = new DuelSpec.Rules(DuelSpec.Ruleset.masterRule(s.masterRule()), s.startingLp(), s.startingHand(),
+                s.drawPerTurn());
         Integer botLp = s.botLp() != null && !s.botLp().equals(rules.startingLp()) ? s.botLp() : null;
         Integer first = switch (s.firstPlayer()) {
             case COIN -> null;

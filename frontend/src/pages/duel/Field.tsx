@@ -50,6 +50,16 @@ interface Props {
   targeted?: Map<string, number[]>;
   /** Face-down cards an effect just showed (YGO-183), by card key: they turn over for a moment, then back. */
   peeks?: Map<string, CardRef>;
+  /**
+   * The duel's rules preset (YGO-189), "MR1".."MR5" or "GOAT"; absent from duel services before it (MR5). Sets the zones:
+   * Extra Monster Zones from Master Rule 4, and Master Rule 3's own Pendulum Zones.
+   */
+  ruleset?: string;
+}
+
+/** Master Rule 4 and 5 have Extra Monster Zones (YGO-189). */
+function hasExtraMonsterZones(ruleset?: string) {
+  return !ruleset || ruleset === "MR4" || ruleset === "MR5";
 }
 
 /**
@@ -74,28 +84,34 @@ export default function Field(props: Props) {
         </div>
       ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover} />}
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
-      <div className="duel-row duel-extra-zones">
-        {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
-            keep them over your 2nd and 4th Monster Zones (an empty column and the Field Zone's come first). */}
-        <span className="duel-zone-spacer" />
-        <span className="duel-zone-spacer" />
-        <span className="duel-zone-spacer" />
-        {[5, 6].map((i) => {
-          const mine = board.me.monsters[i];
-          const theirs = board.opponent.monsters[11 - i];
-          const seat = mine ? me : theirs ? them : me;
-          const seq = mine || !theirs ? i : 11 - i;
-          return (
-            <span key={i} className="duel-extra-zone">
-              {i === 6 && <span className="duel-zone-spacer" />}
-              <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
-            </span>
-          );
-        })}
-        <span className="duel-zone-spacer" />
-        <span className="duel-zone-spacer" />
-        <span className="duel-zone-spacer" />
-      </div>
+      {hasExtraMonsterZones(props.ruleset) ? (
+        <div className="duel-row duel-extra-zones">
+          {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
+              keep them over your 2nd and 4th Monster Zones (an empty column and the Field Zone's come first). */}
+          <span className="duel-zone-spacer" />
+          <span className="duel-zone-spacer" />
+          <span className="duel-zone-spacer" />
+          {[5, 6].map((i) => {
+            const mine = board.me.monsters[i];
+            const theirs = board.opponent.monsters[11 - i];
+            const seat = mine ? me : theirs ? them : me;
+            const seq = mine || !theirs ? i : 11 - i;
+            return (
+              <span key={i} className="duel-extra-zone">
+                {i === 6 && <span className="duel-zone-spacer" />}
+                <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
+              </span>
+            );
+          })}
+          <span className="duel-zone-spacer" />
+          <span className="duel-zone-spacer" />
+          <span className="duel-zone-spacer" />
+        </div>
+      ) : (
+        // YGO-189: no Extra Monster Zones before Master Rule 4. The phases take the middle as a row, which frees your
+        // side's corner for Master Rule 3's left Pendulum Zone.
+        <div className="duel-row duel-middle-phases">{props.phases}</div>
+      )}
       <SideRows side={board.me} seat={me} mine {...props} />
       <div className="duel-hand" aria-label="Your hand" data-anchor={`hand:${me}`}>
         {board.me.hand.map((c) => (
@@ -126,9 +142,15 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   // Your Extra Deck (YGO-123), and the opponent's when revealed (YGO-151) or holding face-up cards (YGO-188: Pendulum
   // Monsters), open to their cards; otherwise just a count.
   const extraOpens = mine || extraCards.length > 0;
+  // Master Rule 3's Pendulum Zones (YGO-189) are zones of their own (Spell & Trap 6 and 7), not the outer Spell & Trap
+  // Zones: the left one beside the Field Zone, the right one beside the Deck, in the corners the modern mat leaves empty.
+  const pendulumZones = props.ruleset === "MR3" || !!side.spells[6] || !!side.spells[7];
+  const pendulum = (i: 6 | 7) => pendulumZones
+    ? <Zone card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Pendulum" caption={"Pendulum\nZone"} {...props} />
+    : <span className="duel-zone-spacer" />;
   const monsters = (
     <div className="duel-row">
-      <span className="duel-zone-spacer" />
+      {pendulum(6)}
       <Zone card={side.spells[5]} zone={placeKey(seat, LOCATION.SZONE, 5)} label="Field" caption={"Field\nZone"} {...props} />
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
@@ -141,7 +163,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   const spells = (
     <div className="duel-row">
       {/* Your side's empty corner holds the phases, growing upwards from this row's bottom (YGO-154). */}
-      <span className="duel-zone-spacer duel-phase-cell">{mine && props.phases}</span>
+      <span className="duel-zone-spacer duel-phase-cell">{mine && hasExtraMonsterZones(props.ruleset) && props.phases}</span>
       <PileButton label="Extra" anchor={anchors.extra(seat)} cards={extraCards} count={side.extraCount} back
         mark={props.marks.get(`pile:${seat}:extra`)} title={extraOpens ? undefined : "Extra Deck"}
         ring={mine && props.marks.get(`pile:${seat}:extra`) === "action"}
@@ -154,7 +176,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       <PileButton label="Deck" anchor={anchors.deck(seat)} cards={side.deckTop ? [side.deckTop] : []} count={side.deckCount}
         back={!side.deckTop} title={side.deck ? "Deck: see it in order" : side.deckTop ? `Deck, ${side.deckTop.name ?? "top card"} on top` : "Deck"}
         onClick={side.deck ? (e) => props.onPile(seat, "deck", e) : undefined} onHover={side.deckTop ? props.onHover : () => {}} />
-      <span className="duel-zone-spacer" />
+      {pendulum(7)}
     </div>
   );
   return (

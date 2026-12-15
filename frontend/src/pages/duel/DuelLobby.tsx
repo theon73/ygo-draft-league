@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, type ExploreSummary } from "../../api/client";
-import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings, duelApi } from "../../api/duel";
+import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings,
+  CURRENT_MASTER_RULE, MASTER_RULES, duelApi } from "../../api/duel";
 import { useApi } from "../../hooks/useApi";
 import { useSession } from "../../auth/session";
 import DeckPicker, { type RandomChoices } from "./DeckPicker";
@@ -96,6 +97,7 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
   const [hand, setHand] = useState("5");
   const [draw, setDraw] = useState("1");
   const [first, setFirst] = useState<NonNullable<PracticeSettings["firstPlayer"]>>("COIN");
+  const [masterRule, setMasterRule] = useState(CURRENT_MASTER_RULE);   // YGO-189
   const [moreRules, setMoreRules] = useState(false);   // the numbers, folded away (YGO-159)
   const [check, setCheck] = useState<PracticeCheck | null>(null);
   // Site admins (YGO-151): see the bot's hand and Set cards, to check its plays.
@@ -280,7 +282,7 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
       const { id } = await duelApi.startPractice({
         deck, opponent, random: opponent ? null : random, botFolder: opponent ? null : fromFolder, botFormat: !opponent && byFormat, banList,
         startingLp: numbers.lp!, botLp: numbers.botLp!, startingHand: numbers.hand!, drawPerTurn: numbers.draw!,
-        firstPlayer: first, reveal: admin && reveal,
+        firstPlayer: first, reveal: admin && reveal, masterRule,
       });
       navigate(`/duels/${id}`);
     } catch (e) {
@@ -394,9 +396,10 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
       <details className="lobby-more" open={moreRules || Object.values(invalid).some(Boolean)}
                onToggle={(e) => setMoreRules(e.currentTarget.open)}>
         <summary>
-          Life Points and cards:{" "}
+          More rules:{" "}
           <span className="muted small">
             {lp === botLp ? `${lp} LP each` : `${lp} LP, the bot ${botLp}`} · {hand}-card hand · {draw} drawn per turn
+            {masterRule !== CURRENT_MASTER_RULE && ` · Master Rule ${masterRule}`}
           </span>
         </summary>
         <div className="form-grid lobby-rules">
@@ -404,6 +407,7 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
           <NumberField label="The bot's Life Points" value={botLp} onChange={setBotLp} invalid={invalid.botLp} min={1} max={MAX_LP} step={100} />
           <NumberField label="Starting hand" value={hand} onChange={setHand} invalid={invalid.hand} min={0} max={MAX_HAND} />
           <NumberField label="Cards drawn per turn" value={draw} onChange={setDraw} invalid={invalid.draw} min={0} max={MAX_DRAW} />
+          <MasterRuleField value={masterRule} onChange={setMasterRule} />
         </div>
       </details>
       {admin && (
@@ -526,4 +530,15 @@ export function whole(text: string): number | null {
 
 export function inRange(n: number | null, min: number, max: number): boolean {
   return n !== null && n >= min && n <= max;
+}
+
+/** The Master Rule a duel plays (YGO-189): the current one unless chosen, for a format from before it. */
+export function MasterRuleField({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <label>
+      Master Rule
+      <Select value={String(value)} onChange={(v) => onChange(Number(v))}
+        options={MASTER_RULES.map((r) => ({ value: String(r.value), label: r.label, hint: r.hint }))} />
+    </label>
+  );
 }

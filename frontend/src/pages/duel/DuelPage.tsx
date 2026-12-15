@@ -386,7 +386,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
           <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
-          <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
+          <Field board={board} ruleset={state.ruleset} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />

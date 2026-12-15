@@ -66,6 +66,7 @@ export interface PracticeSettings {
   drawPerTurn?: number;
   firstPlayer?: "COIN" | "ME" | "BOT";
   reveal?: boolean;              // site admins (YGO-151): see the bot's hand and Set cards
+  masterRule?: number;           // YGO-189: 1 to 5; absent: the current one (5)
 }
 
 export interface BanViolation {
@@ -129,6 +130,16 @@ export const duelApi = {
 export type FirstTurnMethod = "RPS" | "COIN" | "CHOICE";
 export type Hand = "ROCK" | "PAPER" | "SCISSORS";
 
+/** The Master Rules a duel can play (YGO-189), newest first: the current one is every duel's default. */
+export const CURRENT_MASTER_RULE = 5;
+export const MASTER_RULES: { value: number; label: string; hint: string }[] = [
+  { value: 5, label: "Master Rule 5 (current)", hint: "2020 on" },
+  { value: 4, label: "Master Rule 4", hint: "2017 to 2020: Link Monsters; Extra Deck summons go to an Extra Monster Zone" },
+  { value: 3, label: "Master Rule 3", hint: "2014 to 2017: Pendulum Zones of their own, no Extra Monster Zones" },
+  { value: 2, label: "Master Rule 2", hint: "2011 to 2014" },
+  { value: 1, label: "Master Rule 1", hint: "before 2011" },
+];
+
 /** A match's rules, set by the host; all optional. */
 export interface MatchSettings {
   banList?: number | null;
@@ -138,6 +149,7 @@ export interface MatchSettings {
   bestOf?: number;              // 1 or 3
   turnSeconds?: number | null;  // the turn clock; null: none
   firstTurn?: "RPS" | "COIN";
+  masterRule?: number;          // YGO-189: 1 to 5; absent: the current one (5)
 }
 
 export interface MatchPerson { userId: string; name: string; avatarPasscode: number | null }
@@ -372,6 +384,8 @@ export interface DuelState {
   result: DuelResult | null;
   /** The opponent's hand, Set cards and Extra Deck are shown (YGO-151): a revealed bot duel (admins), or any replay. */
   revealed?: boolean;
+  /** The rules preset (YGO-189): "MR1".."MR5" or "GOAT"; absent from duel services before it (Master Rule 5). */
+  ruleset?: string;
   // Live duels only (YGO-148), absent in replays:
   /** Your opponent is a person, not a bot. */
   opponentHuman?: boolean;

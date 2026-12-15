@@ -2330,6 +2330,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 /* The phases as a column in the field's empty left edge (YGO-154): a bordered box whose bottom is level with your Spell &
    Trap row's, growing upwards (past the middle bar's start on small screens, where the zones are short). */
 .duel-phase-cell { position: relative; align-self: stretch; }
+/* YGO-189: before Master Rule 4 there are no Extra Monster Zones; the phases are a row in the middle instead. */
+.duel-middle-phases { justify-content: center; align-items: center; min-height: 2rem; }
 .duel-phase-cell .duel-phases { position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; flex-direction: column;
   align-items: stretch; padding: 0.25rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .duel-phase-cell .duel-phases li > * { display: block; width: 100%; min-width: 0; box-sizing: border-box; }

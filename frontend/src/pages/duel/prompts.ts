@@ -72,7 +72,7 @@ export function pickableZones(prompt: Prompt | null): Set<string> {
   for (let bit = 0; bit < 32; bit++) {
     if (prompt.blockedZones & (1 << bit)) continue;
     const local = bit % 16;
-    if (local === 7 || local > 13) continue; // no zone; Pendulum Zones aren't shown
+    if (local === 7) continue; // no zone (14 and 15: Master Rule 3's Pendulum Zones, YGO-189)
     const seat = bit < 16 ? prompt.player : 1 - prompt.player;
     out.add(local < 7 ? placeKey(seat, LOCATION.MZONE, local) : placeKey(seat, LOCATION.SZONE, local - 8));
   }

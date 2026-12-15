@@ -67,7 +67,8 @@ adds the Scale and drops DEF for Links. The opponent's face-up Extra Deck cards 
 a count); Xyz materials are public wherever they sit. Your own Extra Deck now shows every card's face, the face-up ones
 marked. A Pendulum Zone's summon is labelled "Pendulum Summon". Played in the browser: activating Scales, a Pendulum
 Summon of three monsters, an Xyz Summon with hand-picked materials, a Pendulum monster returning face-up to the Extra
-Deck. Not played by hand yet: a Synchro Summon and detaching materials (the engine test plays both kinds of deck).
+Deck. Theo played Xyz Summons and detaching materials by hand (2026-12-15); a Synchro Summon was played in YGO-189's
+browser check.
 
 ### For bots (later)
 
@@ -85,7 +86,7 @@ Deck. Not played by hand yet: a Synchro Summon and detaching materials (the engi
 | Ticket | What | Needs |
 |---|---|---|
 | YGO-188 | Duel screen for Synchro, Xyz and Pendulum: Xyz materials (gap 1), Scales (2), the opponent's face-up Extra Deck (3), Rank and Scale in the card panel (4), and a browser playtest of each summon (7) | — |
-| YGO-189 | Master Rule per league, the one of its format's time (6), and MR3's separate Pendulum Zones on the screen (5) | Decided (below) |
+| YGO-189 | Master Rule as a duel setting (6), and MR3's separate Pendulum Zones on the screen (5) | Decided (below); built |
 | later | Bot support for the 2017 pool: tags (8), Extra Deck summon rules and the coverage review (9), Gauntlet ratings if wanted (10) | After the PvP tickets |
 
 ## Decided: the Master Rule of the format's time
@@ -95,3 +96,16 @@ March 2017 league (Master Rule 4 came with Link monsters later that year). It ma
 (today's rules) monsters Pendulum Summoned from the Extra Deck can only go to the Extra Monster Zone, one at a time;
 under MR3 they go to any Main Monster Zone, as the cards were designed, and the Pendulum Zones are separate from the
 Spell & Trap Zones. YGO-189 builds it (gaps 5 and 6); leagues made before it keep MR5.
+
+**Theo, 2026-12-15 (replaces the league setting above):** duels aren't tied to leagues yet (a Player Duel, a Practice
+duel or a Gauntlet duel picks its own ban list), so the Master Rule is a **duel setting**: in each duel's folded-away
+"More rules", always defaulting to the current rules (Master Rule 5), never guessed from the ban list. A league setting
+comes later, when league matches are played on the site.
+
+**Built in YGO-189 (gaps 5 and 6).** `Matches.Settings` and `Practice.Settings` carry `masterRule` (1 to 5; missing,
+as in every match stored before, reads as 5), passed into `DuelSpec.Rules` through `DuelSpec.Ruleset.masterRule`.
+The Player Duel and Practice pages choose it under "More rules"; a match's rules line names it when it isn't 5. Gauntlet
+challenges play Master Rule 5. The duel service sends each state's `ruleset`, and the screen lays the field out by it:
+Master Rule 3's two Pendulum Zones are zones of their own (Spell & Trap 6 and 7), the left one beside the Field Zone
+and the right one beside the Deck; Master Rules 1 to 3 have no Extra Monster Zones, so they aren't drawn and the
+phases sit in the middle as a row (freeing your side's corner for the left Pendulum Zone).

@@ -66,7 +66,19 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
     }
 
     /** The engine's rule presets (the core's {@code DUEL_MODE_*}): Master Rules 1 to 5, and the 2005 GOAT format. */
-    public enum Ruleset { MR1, MR2, MR3, MR4, MR5, GOAT }
+    public enum Ruleset {
+        MR1, MR2, MR3, MR4, MR5, GOAT;
+
+        /** The newest Master Rule, a duel's default (YGO-189). */
+        public static final int CURRENT_MASTER_RULE = 5;
+
+        /** Master Rule {@code n}, 1 to {@value #CURRENT_MASTER_RULE} (YGO-189). */
+        public static Ruleset masterRule(int n) {
+            if (n < 1 || n > CURRENT_MASTER_RULE)
+                throw new IllegalArgumentException("Master Rule is 1 to " + CURRENT_MASTER_RULE + ", got " + n);
+            return values()[n - 1];
+        }
+    }
 
     /**
      * One side of the duel. {@code startingLp}, {@code startingHand} and {@code drawPerTurn} override the rules for this
