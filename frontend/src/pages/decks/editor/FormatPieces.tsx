@@ -41,12 +41,31 @@ export type FormatChoice =
 
 const STATUS_NOTE: Record<SeasonStatus, string> = { SETUP: "being set up", DRAFTING: "drafting", ACTIVE: "being played", COMPLETE: "finished" };
 
-/** A league in the drop-down: its name (plus the season's on old multi-season leagues), and how it stands. */
-const seasonOption = (s: SeasonChoice): SelectOption => ({
-  value: `${s.leagueId}/${s.seasonId}`,
-  label: s.name === s.league ? s.league : `${s.league} · ${s.name}`,
-  hint: [STATUS_NOTE[s.status], s.player ? "you play" : "", s.current ? "" : "old season"].filter(Boolean).join(" · "),
-});
+/** Which heading a league sits under: the ones you play in now first, finished ones last. */
+function seasonGroup(s: SeasonChoice): string {
+  if (!s.current || s.status === "COMPLETE") return "Finished";
+  return s.player ? "Your leagues" : "Leagues you don't play in";
+}
+const GROUP_ORDER = ["Your leagues", "Leagues you don't play in", "Finished"];
+const STATUS_ORDER: Record<SeasonStatus, number> = { ACTIVE: 0, DRAFTING: 1, SETUP: 2, COMPLETE: 3 };
+
+/**
+ * The leagues as drop-down options (YGO-192): grouped (yours in play first), the ones being played before those still
+ * drafting or set up, then by name. Labelled by the league's name alone; an earlier season of an old multi-season
+ * league adds its season's name, since there's no other way to tell them apart.
+ */
+function seasonOptions(seasons: SeasonChoice[]): SelectOption[] {
+  return [...seasons]
+    .sort((a, b) => GROUP_ORDER.indexOf(seasonGroup(a)) - GROUP_ORDER.indexOf(seasonGroup(b))
+      || STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+      || a.league.localeCompare(b.league, undefined, { sensitivity: "base" }))
+    .map((s) => ({
+      value: `${s.leagueId}/${s.seasonId}`,
+      label: s.current || s.name === s.league ? s.league : `${s.league} (${s.name})`,
+      hint: seasonGroup(s) === "Finished" ? (s.player ? "" : "you didn't play") : STATUS_NOTE[s.status],
+      group: seasonGroup(s),
+    }));
+}
 
 /**
  * Choose the deck's format: a list (optional) and a cutoff (optional; empty means the list's own date), or one of your
@@ -64,17 +83,17 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
   const [seasons, setSeasons] = useState<SeasonChoice[] | null>(null);
   const [seasonKey, setSeasonKey] = useState(format?.season ? `${format.season.leagueId}/${format.season.seasonId}` : "");
   useEffect(() => { deckApi.seasons().then(setSeasons, () => setSeasons([])); }, []);
-  // With no season chosen yet, start on a current season you play in (the likeliest choice).
+  // With no season chosen yet, start on the first league in the list: one you play in, being played if there is one.
   useEffect(() => {
     if (seasonKey || !seasons) return;
-    const pick = seasons.find((s) => s.current && s.player) ?? seasons.find((s) => s.current) ?? seasons[0];
+    const first = seasonOptions(seasons)[0];
+    const pick = seasons.find((s) => `${s.leagueId}/${s.seasonId}` === first?.value);
     if (pick) setSeasonKey(`${pick.leagueId}/${pick.seasonId}`);
   }, [seasons, seasonKey]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chosen = lists?.find((l) => String(l.id) === listId) ?? null;
   const chosenSeason = seasons?.find((s) => `${s.leagueId}/${s.seasonId}` === seasonKey) ?? null;
-  const leagues = seasons ? [...new Map(seasons.map((s) => [s.leagueId, s.league])).entries()] : [];
   const save = async (choice: FormatChoice) => {
     setBusy(true);
     setError(null);
@@ -104,7 +123,7 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
               <label className="field">
                 <span>League</span>
                 <Select value={seasonKey} onChange={setSeasonKey} autoFocus
-                        options={leagues.flatMap(([id]) => seasons.filter((s) => s.leagueId === id).map(seasonOption))} />
+                        options={seasonOptions(seasons)} />
               </label>
               <p className="muted small">
                 The search shows the league's pool (its exceptions in, removed cards out): your roster and the free agents.

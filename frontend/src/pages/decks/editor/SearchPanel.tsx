@@ -65,8 +65,8 @@ export interface SeasonSource { leagueId: string; seasonId: string; banList: boo
 type Holder = "MINE_OR_FREE" | "MINE" | "FREE" | "ALL";
 const HOLDERS: Record<"player" | "watcher", { value: Holder; label: string; title: string }[]> = {
   player: [
-    { value: "MINE_OR_FREE", label: "Mine + free agents", title: "Your roster and the cards nobody holds" },
-    { value: "MINE", label: "My roster", title: "Only the cards you hold" },
+    { value: "MINE_OR_FREE", label: "Mine + free", title: "Your roster and the cards nobody holds" },
+    { value: "MINE", label: "Mine", title: "Only the cards you hold" },
     { value: "FREE", label: "Free agents", title: "Cards nobody holds: claim them to play them in league matches" },
   ],
   watcher: [

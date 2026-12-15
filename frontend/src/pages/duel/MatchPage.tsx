@@ -6,7 +6,7 @@ import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import DeckPicker from "./DeckPicker";
-import { DeckLine } from "./DuelLobby";
+import { DeckLine, lastUsed } from "./DuelLobby";
 import RpsIcon from "./RpsIcon";
 
 /** How often an unfinished match is looked at again, for the other player's moves. */
@@ -35,9 +35,9 @@ function lostBy(reason: string, loser: string): string {
 
 /** A match's state in a few words, for lists. */
 export function matchStatusLine(m: MatchView): string {
-  const bestOf = m.settings.bestOf === 1 ? "best of 1" : `best of ${m.settings.bestOf}`;
+  const bestOf = m.settings.playAll ? `${m.settings.bestOf} games` : m.settings.bestOf === 1 ? "best of 1" : `best of ${m.settings.bestOf}`;
   switch (m.status) {
-    case "OPEN": return m.challenge ? `waiting for ${m.guest!.name} to accept · ${bestOf}` : `waiting for an opponent · ${bestOf}`;
+    case "OPEN": return m.challenge ? (m.you === 1 ? `waiting for you to accept · ${bestOf}` : `waiting for ${m.guest!.name} to accept · ${bestOf}`) : `waiting for an opponent · ${bestOf}`;
     case "DECIDING": return `deciding who goes first · ${bestOf}`;
     case "PLAYING": return `game ${m.games.length} in progress · ${bestOf}`;
     case "FINISHED": return m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
@@ -120,7 +120,8 @@ export default function MatchPage() {
   return (
     <div className="page match-page">
       <p className="crumbs">
-        {m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>}
+        {m.league ? <Link to={scheduleLink(m)}>{m.league.league} · {m.league.where}</Link>
+          : m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>}
       </p>
       <div className="section-head page-head">
         <h1>{title}</h1>
@@ -128,10 +129,10 @@ export default function MatchPage() {
       </div>
 
       {m.guest && m.status !== "OPEN" && <Scoreboard m={m} />}
-      <p className="muted small">{rulesLine(m)}{m.yourDeck && <> · Your deck: {m.yourDeck}</>}</p>
+      <p className="muted small">{rulesLine(m)}{m.yourDeck && !(m.status === "DECIDING" && !m.gauntlet) && <> · Your deck: {m.yourDeck}</>}</p>
 
       {m.status === "OPEN" && you === 0 && (m.challenge ? <Challenged m={m} busy={busy} act={act} /> : <Waiting m={m} busy={busy} act={act} />)}
-      {m.status === "OPEN" && you === 1 && m.challenge && <Accept m={m} busy={busy} act={act} />}
+      {m.status === "OPEN" && you === 1 && m.challenge && (m.league ? <LeagueJoin m={m} busy={busy} act={act} /> : <Accept m={m} busy={busy} act={act} />)}
       {m.status === "OPEN" && you === null && <JoinForm m={m} busy={busy} act={act} />}
       {m.status === "DECIDING" && you !== null && other && (
         <Deciding m={m} you={you} other={other} busy={busy} act={act} />
@@ -146,6 +147,8 @@ export default function MatchPage() {
             : m.challenge || m.guest ? "This challenge was withdrawn." : "This lobby was closed."}
         </p>
       )}
+      {you !== null && m.status === "DECIDING" && !m.gauntlet && <DeckSwitch m={m} busy={busy} act={act} />}
+      {you !== null && (m.replay || m.canReplay) && <ReplayRequest m={m} you={you} busy={busy} act={act} />}
       {error && <p className="bad" role="alert">{error}</p>}
 
       {m.games.length > 0 && <Games m={m} />}
@@ -173,10 +176,15 @@ function Scoreboard({ m }: { m: MatchView }) {
   );
 }
 
+/** A league match's schedule (YGO-192), where its result goes. */
+function scheduleLink(m: MatchView): string {
+  return `/leagues/${m.league!.leagueId}/seasons/${m.league!.seasonId}/schedule`;
+}
+
 function rulesLine(m: MatchView): string {
   const s = m.settings;
-  const parts = [s.bestOf === 1 ? "Best of 1" : `Best of ${s.bestOf}`];
-  parts.push(m.gauntlet ? "Gauntlet decks" : m.banListName ?? "no ban list");
+  const parts = [s.playAll ? `${s.bestOf} games, all played` : s.bestOf === 1 ? "Best of 1" : `Best of ${s.bestOf}`];
+  parts.push(m.league ? "decks checked against the league" : m.gauntlet ? "Gauntlet decks" : m.banListName ?? "no ban list");
   if (s.turnSeconds) parts.push(`${s.turnSeconds % 60 === 0 ? `${s.turnSeconds / 60} min` : `${s.turnSeconds} s`} per turn`);
   else parts.push("no turn clock");
   if (s.startingLp && s.startingLp !== 8000) parts.push(`${s.startingLp.toLocaleString()} LP`);
@@ -259,8 +267,9 @@ function Challenged({ m, busy, act }: { m: MatchView; busy: boolean; act: Act })
   return (
     <section className="panel match-panel">
       <h2>Waiting for {m.guest!.name}</h2>
-      <p>{m.guest!.name} has been told about it. This page moves on once they accept.</p>
+      <p>{m.guest!.name} has been told about it. This page moves on once they accept{m.league ? " with a deck of theirs" : ""}.</p>
       {m.gauntlet && <p className="muted small">Every game counts in {m.gauntlet.name}'s results as it ends.</p>}
+      {m.league && <p className="muted small">When the match is decided, its result goes in {m.league.league}, final.</p>}
       <div className="match-actions">
         <button type="button" className="ghost" disabled={busy} onClick={async () => {
           if (await confirm({ title: "Withdraw your challenge?", message: `${m.guest!.name} can't accept it any more.`, confirmLabel: "Withdraw", danger: true }))
@@ -284,6 +293,166 @@ function Accept({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
         </button>
         <button type="button" className="ghost" disabled={busy} onClick={() => void act(() => matchApi.decline(m.code))}>Decline</button>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Your league match, started by your opponent (YGO-192): choose a deck of yours, checked against the league as you
+ * choose, and accept; or decline (you can still play it later, or report it by hand).
+ */
+function LeagueJoin({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  const l = m.league!;
+  const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
+  const [deck, setDeck] = useState("");
+  const [problems, setProblems] = useState<string[] | null>(null);
+  useEffect(() => {
+    Promise.all([duelApi.practiceDecks(), duelApi.recentDecks().catch(() => [] as string[])]).then(([list, recent]) => {
+      const editor = list.filter((d) => d.source === "EDITOR");
+      setDecks(editor);
+      const chosen = lastUsed(editor, recent);
+      if (chosen) setDeck(chosen.id);
+    }).catch(() => setDecks([]));
+  }, []);
+  useEffect(() => {
+    setProblems(null);
+    if (!deck) return;
+    let cancelled = false;
+    matchApi.leagueCheck(l.leagueId, l.seasonId, l.matchId, deck)
+      .then((p) => { if (!cancelled) setProblems(p); })
+      .catch((e) => { if (!cancelled) setProblems([(e as Error).message]); });
+    return () => { cancelled = true; };
+  }, [l.leagueId, l.seasonId, l.matchId, deck]);
+  const mine = decks?.find((d) => d.id === deck);
+  return (
+    <section className="panel match-panel">
+      <h2>{m.host.name} wants to play your league match</h2>
+      <p>Choose your deck: it must pass {l.league}'s deck check, and is checked again before every game.</p>
+      {decks === null ? <Loading what="your decks" />
+        : decks.length === 0 ? (
+          <p className="muted">You need a deck built from your roster: make one in <Link to="/decks">Decks</Link>.</p>
+        ) : (
+          <>
+            <DeckPicker label="Your deck" decks={decks} value={deck || null} onChange={setDeck} />
+            {mine && <DeckLine deck={mine} />}
+            {problems === null && mine && <p className="muted small">Checking your deck against the league…</p>}
+            {problems && problems.length > 0 && (
+              <div className="lobby-violations" role="alert">
+                <p className="small danger-text">This deck doesn't pass the league's deck check:</p>
+                <ul className="small">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+              </div>
+            )}
+          </>
+        )}
+      <div className="match-actions">
+        <button type="button" className="primary" disabled={busy || !mine || problems === null || problems.length > 0}
+          onClick={() => void act(() => matchApi.join(m.code, deck))}>
+          {busy ? "Accepting…" : "Accept"}
+        </button>
+        <button type="button" className="ghost" disabled={busy} onClick={() => void act(() => matchApi.decline(m.code))}>Not now</button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Replaying a game (YGO-192): ask to replay the game being played or the last one (a disconnect, a crash, something you
+ * both agree on), or answer your opponent's request. Agreed, the game doesn't count and is played again.
+ */
+function ReplayRequest({ m, you, busy, act }: { m: MatchView; you: number; busy: boolean; act: Act }) {
+  const confirm = useConfirm();
+  const other = you === 0 ? m.guest! : m.host;
+  const gameOf = (duel: string) => m.games.findIndex((g) => g.duelId === duel) + 1;
+  if (m.replay && m.replay.by !== you) {
+    return (
+      <section className="panel match-panel replay-request" role="alert">
+        <p><strong>{other.name}</strong> asks to replay game {gameOf(m.replay.duel)}. If you agree, it doesn't count
+          {m.status === "PLAYING" ? ", the game stops," : ""} and you decide who goes first again.</p>
+        <div className="match-actions">
+          <button type="button" className="primary" disabled={busy} onClick={() => void act(() => matchApi.answerReplay(m.code, true))}>Replay it</button>
+          <button type="button" className="ghost" disabled={busy} onClick={() => void act(() => matchApi.answerReplay(m.code, false))}>Keep the result</button>
+        </div>
+      </section>
+    );
+  }
+  if (m.replay) {
+    return <p className="muted small">You asked to replay game {gameOf(m.replay.duel)}. Waiting for {other.name} to answer.</p>;
+  }
+  // The game a request would be about: the one being played, else the last one that counted.
+  const counted = m.games.filter((g) => !g.replayed);
+  const game = m.status === "PLAYING" ? m.games.length : m.games.indexOf(counted[counted.length - 1]) + 1;
+  return (
+    <p className="match-replay-ask">
+      <button type="button" className="ghost sm" disabled={busy} onClick={async () => {
+        if (await confirm({
+          title: `Ask to replay game ${game}?`,
+          message: `For a game a disconnect or a crash spoiled, or one you both want to play again. If ${other.name} agrees, it doesn't count`
+            + (m.status === "PLAYING" ? " and stops" : "") + (m.status === "FINISHED" && m.league ? ", the match's result is withdrawn," : "")
+            + " and you play it again.",
+          confirmLabel: "Ask",
+        })) void act(() => matchApi.askReplay(m.code));
+      }}>Ask to replay game {game}…</button>
+    </p>
+  );
+}
+
+/**
+ * Your deck between games (YGO-192): edits to it count from the next game, since each game loads it as it is then; or
+ * switch to another deck of yours (in a league match, one that passes its deck check). Your opponent isn't told.
+ */
+function DeckSwitch({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
+  const [open, setOpen] = useState(false);
+  const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
+  const [deck, setDeck] = useState(m.yourDeckId ?? "");
+  const [problems, setProblems] = useState<string[] | null>(null);
+  const l = m.league;
+  useEffect(() => {
+    if (!open || decks) return;
+    duelApi.practiceDecks().then((list) => setDecks(l ? list.filter((d) => d.source === "EDITOR") : list)).catch(() => setDecks([]));
+  }, [open, decks, l]);
+  useEffect(() => {
+    setProblems(null);
+    if (!open || !l || !deck) return;
+    let cancelled = false;
+    matchApi.leagueCheck(l.leagueId, l.seasonId, l.matchId, deck)
+      .then((p) => { if (!cancelled) setProblems(p); })
+      .catch((e) => { if (!cancelled) setProblems([(e as Error).message]); });
+    return () => { cancelled = true; };
+  }, [open, l, deck]);
+  const mine = decks?.find((d) => d.id === deck);
+  const unchanged = deck === m.yourDeckId;
+  const blocked = !mine || unchanged || (l !== null && l !== undefined && (problems === null || problems.length > 0));
+  return (
+    <section className="match-deck-switch">
+      <p className="muted small">
+        Your deck: <strong>{m.yourDeck ?? "your deck"}</strong>. Edits to it count from the next game.{" "}
+        {!open && <button type="button" className="link inline" onClick={() => setOpen(true)}>Change deck</button>}
+      </p>
+      {open && (
+        <div className="panel match-panel">
+          {decks === null ? <Loading what="your decks" /> : (
+            <>
+              <DeckPicker label="Play the next game with" decks={decks} value={deck || null} onChange={setDeck} />
+              {mine && <DeckLine deck={mine} />}
+              {l && !unchanged && problems === null && mine && <p className="muted small">Checking the deck against the league…</p>}
+              {problems && problems.length > 0 && (
+                <div className="lobby-violations" role="alert">
+                  <p className="small danger-text">This deck doesn't pass the league's deck check:</p>
+                  <ul className="small">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+                </div>
+              )}
+              <p className="muted small">{m.league ? "" : "It must fit the match's ban list. "}Your opponent isn't told.</p>
+            </>
+          )}
+          <div className="match-actions">
+            <button type="button" className="primary" disabled={busy || blocked}
+              onClick={() => void act(async () => { const v = await matchApi.changeDeck(m.code, deck); setOpen(false); return v; })}>
+              Use this deck
+            </button>
+            <button type="button" className="ghost" disabled={busy} onClick={() => { setOpen(false); setDeck(m.yourDeckId ?? ""); }}>Cancel</button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -577,7 +746,12 @@ function Finished({ m, busy, act, onGo }: { m: MatchView; busy: boolean; act: Ac
           {m.games.length === 1 ? "The game is" : "The games are"} in <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link>'s results.
         </p>
       )}
-      {m.you !== null && (
+      {m.league && (
+        <div className="match-actions">
+          <Link to={scheduleLink(m)} className="button primary">The result in {m.league.league}</Link>
+        </div>
+      )}
+      {m.you !== null && !m.league && (
         <div className="match-actions">
           {m.rematch ? (
             <Link to={`/duels/match/${m.rematch}`} className="button primary">Go to the rematch</Link>
@@ -607,7 +781,8 @@ function Games({ m }: { m: MatchView }) {
       <ul className="duel-list">
         {m.games.map((g, i) => {
           const over = g.status === "FINISHED";
-          const line = g.status === "VOID" ? "couldn't go on: replayed"
+          const line = g.replayed ? (over ? `replayed: didn't count (${g.winner === null ? "draw" : `${players[g.winner].name} won`})` : "stopped and replayed")
+            : g.status === "VOID" ? "couldn't go on: replayed"
             : !over ? "in progress"
             : g.winner === null ? `draw${g.reason && g.reason !== "DRAW" ? ` (${REASON[g.reason]})` : ""}`
             : `${g.winner === m.you ? "you" : players[g.winner].name} won${g.reason

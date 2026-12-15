@@ -146,10 +146,11 @@ export interface MatchSettings {
   startingLp?: number | null;
   startingHand?: number | null;
   drawPerTurn?: number | null;
-  bestOf?: number;              // 1 or 3
+  bestOf?: number;              // 1 or 3; a league match (YGO-192): the league's
   turnSeconds?: number | null;  // the turn clock; null: none
   firstTurn?: "RPS" | "COIN";
   masterRule?: number;          // YGO-189: 1 to 5; absent: the current one (5)
+  playAll?: boolean;            // YGO-192, league matches: every game of the best-of is played
 }
 
 export interface MatchPerson { userId: string; name: string; avatarPasscode: number | null }
@@ -181,7 +182,8 @@ export interface MatchView {
   guestWins: number;
   decision: MatchDecision | null;
   duelId: string | null;         // the game being played
-  games: { duelId: string; status: string; winner: number | null; reason: DuelResult["reason"] | null }[];
+  // replayed (YGO-192): both agreed to replay it, so it doesn't count
+  games: { duelId: string; status: string; winner: number | null; reason: DuelResult["reason"] | null; replayed?: boolean }[];
   winner: number | null;
   forfeitedBy: number | null;
   createdAt: string;
@@ -189,6 +191,11 @@ export interface MatchView {
   challenge: boolean;            // OPEN and reserved for the guest, who accepts or declines
   declined: boolean;             // the guest turned the challenge down
   rematch: string | null;        // a finished match's "Play again" match, once either player asked for it
+  // YGO-192: the league match it plays (absent from older servers)
+  league?: { leagueId: string; seasonId: string; matchId: string; league: string; where: string } | null;
+  replay?: { by: number; duel: string } | null;   // a request to replay a game, waiting for the other player's answer
+  canReplay?: boolean;           // a game can be asked to be replayed now (the one being played, or the last one)
+  yourDeckId?: string | null;    // your deck, to change it between games (YGO-192)
 }
 
 export const matchApi = {
@@ -209,6 +216,15 @@ export const matchApi = {
   invite: (code: string, userId: string) => apiPost<void>(`/duels/matches/${encodeURIComponent(code)}/invite`, { userId }),
   cancel: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/cancel`),
   forfeit: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/forfeit`),
+  /** YGO-192: a league match on the site, the one already started for it or a new one with your deck. */
+  league: (leagueId: string, seasonId: string, matchId: string, body: { deck?: string; turnSeconds?: number | null; firstTurn?: "RPS" | "COIN" }) =>
+    apiPost<MatchView>(`/duels/matches/league/${leagueId}/${seasonId}/${matchId}`, body),
+  leagueCheck: (leagueId: string, seasonId: string, matchId: string, deck: string) =>
+    apiGet<string[]>(`/duels/matches/league/${leagueId}/${seasonId}/${matchId}/check?deck=${encodeURIComponent(deck)}`),
+  changeDeck: (code: string, deck: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/deck`, { deck }),
+  askReplay: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/replay`),
+  answerReplay: (code: string, accept: boolean) =>
+    apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/replay/answer`, { accept }),
 };
 
 /** A hand test as its duel page shows it (YGO-137). */

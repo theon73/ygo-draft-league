@@ -64,6 +64,7 @@ public class SeasonRulesService {
      *                         weeks come from its cycles and the player count
      * @param roundRobinCycles how many times each pair of players meets
      * @param offWeeks         YGO-180: the off weeks, each as the week it comes just before; null keeps them as they are
+     * @param masterRule       YGO-192: the Master Rule of the league's matches on the site; null for the current one
      */
     public record RulesUpdate(LocalDate startDate, Integer regularWeeks, LocalDate tcgCutoff, Long banListRevisionId,
                               CompetitionFormat competitionFormat, Integer roundRobinCycles, Integer matchBestOf, Integer effectiveFromWeek,
@@ -71,7 +72,7 @@ public class SeasonRulesService {
                               Boolean commissionerApproval, Integer autoConfirmHours,
                               List<com.ygoleague.competition.Standings.Tiebreaker> tiebreakers,
                               Boolean playoffsEnabled, Integer playoffDirectQualifiers, Integer playInTeams, Integer playoffBestOf,
-                              Integer playInBestOf, Boolean playAllGames, List<Integer> offWeeks) {}
+                              Integer playInBestOf, Boolean playAllGames, List<Integer> offWeeks, Integer masterRule) {}
 
     public static final int MAX_PER_WEEK = 50;
     public static final int MAX_OFF_WEEKS = 26;
@@ -114,7 +115,8 @@ public class SeasonRulesService {
                                DayOfWeek weekStartsOn, String weekStartsAt, boolean weekStartLocked, List<Integer> offWeeks,
                                boolean startDateFixed, boolean lengthFixed) {}
 
-    public record FormatView(LocalDate tcgCutoff, BanListChoice banList) {}
+    /** @param masterRule YGO-192: the Master Rule the league's matches play on the site */
+    public record FormatView(LocalDate tcgCutoff, BanListChoice banList, int masterRule) {}
 
     /** @param latestRevision the list's newest revision; if it's higher, a newer version of the list exists */
     public record BanListChoice(long revisionId, long listId, String name, int revision, boolean official,
@@ -169,7 +171,8 @@ public class SeasonRulesService {
         CompetitionRules competition = competition(update);
         SeasonRulesDocument proposed = new SeasonRulesDocument(
                 calendar(update, competition, current.calendar()),
-                new SeasonRulesDocument.FormatRules(validCutoff(update.tcgCutoff()), validBanList(update.banListRevisionId(), league)),
+                new SeasonRulesDocument.FormatRules(validCutoff(update.tcgCutoff()), validBanList(update.banListRevisionId(), league),
+                        validMasterRule(update.masterRule())),
                 competition, current.draft(),   // the draft section is edited on the Draft tab
                 new SeasonRulesDocument.TransactionRules(perWeek(update.freeAgencyPerWeek(), "Free-agent claims"),
                         perWeek(update.tradesPerWeek(), "Trades"), deadline(update.tradeDeadlineWeek()),
@@ -399,7 +402,7 @@ public class SeasonRulesService {
 
         return new RulesView(latest == null ? null : latest.getVersion(), latest == null ? 0 : latest.getEffectiveFromWeek(),
                 canManage, season.getStatus() != SeasonStatus.SETUP, calendar,
-                new FormatView(doc.format().tcgCutoff(), banListChoice(doc.format().banListRevisionId())),
+                new FormatView(doc.format().tcgCutoff(), banListChoice(doc.format().banListRevisionId()), doc.format().masterRule()),
                 competition, doc.transactions(), new ResultsView(doc.results().autoConfirmHours(), doc.results().confirmHours(),
                         doc.results().order()), doc.playoffs(), playoffs, weeks, currentWeek, minEffectiveWeek(season, latest, doc), history,
                 offWeeks, seasonCalendar != null && seasonCalendar.offAt(Instant.now()));
@@ -582,6 +585,13 @@ public class SeasonRulesService {
     private static Integer deadline(Integer week) {
         if (week != null && (week < 0 || week > MAX_WEEKS)) throw bad("The trade deadline is a week from 0 to " + MAX_WEEKS + ", or blank for none");
         return week;
+    }
+
+    /** 1 to the current Master Rule; null is the current one. */
+    private static Integer validMasterRule(Integer masterRule) {
+        int max = com.ygoleague.duel.api.DuelSpec.Ruleset.CURRENT_MASTER_RULE;
+        if (masterRule != null && (masterRule < 1 || masterRule > max)) throw bad("The Master Rule is 1 to " + max);
+        return masterRule;
     }
 
     private static LocalDate validCutoff(LocalDate cutoff) {

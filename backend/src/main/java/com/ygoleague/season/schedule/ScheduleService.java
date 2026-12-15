@@ -66,9 +66,11 @@ public class ScheduleService {
      *
      * @param overdue    its week is over and it has no final result (it can still be played and reported)
      * @param canReport  etc.: what the viewer can do now
+     * @param site       YGO-192: the match played on the site, under way or recorded; null if none
+     * @param canPlay    the viewer can play it on the site (start it, or open the one under way)
      */
     public record MatchView(String id, PlayerRef a, PlayerRef b, boolean mine, ResultView result, boolean overdue,
-                            boolean canReport, boolean canConfirm, boolean canEnter) {}
+                            boolean canReport, boolean canConfirm, boolean canEnter, SiteMatches.SiteRef site, boolean canPlay) {}
 
     /** @param playAllGames the week's matches play every game (YGO-175) rather than stopping at a majority */
     public record WeekView(int week, OffsetDateTime start, OffsetDateTime end, int bestOf, boolean playAllGames, boolean current,
@@ -226,6 +228,8 @@ public class ScheduleService {
         boolean active = season.getStatus() == SeasonStatus.ACTIVE && !season.getLeague().isArchived();
 
         Map<Integer, List<MatchView>> byWeek = new LinkedHashMap<>();
+        Map<Long, SiteMatches.SiteRef> sites = SiteMatches.of(jdbc, season.getId());
+        java.util.Set<Long> accounts = SiteMatches.withAccounts(jdbc, season.getId());
         jdbc.sql("""
                         select m.week, m.player_a_id, m.player_b_id, m.id, r.games_a, r.games_b, r.forfeit, r.status, r.auto_confirmed,
                                r.by_commissioner, r.reported_player, r.replays, r.dispute_note, r.reported_at, r.game_notes
@@ -252,11 +256,14 @@ public class ScheduleService {
                     boolean reportedByMe = reportedPlayer != null && players.get(reportedPlayer).you();
                     SeasonRulesService.WeekView d = dates.get(week);
                     boolean overdue = b != null && !"CONFIRMED".equals(status) && d != null && d.end().toInstant().isBefore(now);
-                    boolean canReport = active && b != null && mine && !"CONFIRMED".equals(status) && !("PENDING".equals(status) && !reportedByMe);
+                    SiteMatches.SiteRef site = sites.get(rs.getLong(4));
+                    boolean canReport = active && b != null && mine && !"CONFIRMED".equals(status) && !("PENDING".equals(status) && !reportedByMe)
+                            && !SiteMatches.underWay(site);
                     boolean canConfirm = active && b != null && mine && "PENDING".equals(status) && !reportedByMe;
                     byWeek.computeIfAbsent(week, k -> new ArrayList<>()).add(new MatchView(
                             publicIds.encode(PublicIdType.MATCH, rs.getLong(4)), a, b, mine, result, overdue, canReport, canConfirm,
-                            commissioner && active && b != null));
+                            commissioner && active && b != null, site,
+                            SiteMatches.canPlay(active, mine, b != null, accounts.contains(rs.getLong(4)), status)));
                 });
         List<WeekView> weeks = new ArrayList<>();
         // Week 0 (before week 1) shows week 1 as "this week's" matchups to come; an off week, the week after it.

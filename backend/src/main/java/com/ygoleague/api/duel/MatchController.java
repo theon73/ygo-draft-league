@@ -48,6 +48,44 @@ public class MatchController {
         return matches.challenge(body, user);
     }
 
+    /**
+     * A league match played on the site (YGO-192): the match already started for it, or a new one with your deck,
+     * reserved for your opponent.
+     */
+    @PostMapping("/league/{leagueId}/{seasonId}/{matchId}")
+    public Matches.View league(@PathVariable String leagueId, @PathVariable String seasonId, @PathVariable String matchId,
+                               @RequestBody(required = false) Matches.LeagueRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.league(leagueId, seasonId, matchId, body, user);
+    }
+
+    /** Your deck against the league's deck check, for the play form (YGO-192): the problems, empty when it passes. */
+    @GetMapping("/league/{leagueId}/{seasonId}/{matchId}/check")
+    public List<String> leagueCheck(@PathVariable String leagueId, @PathVariable String seasonId, @PathVariable String matchId,
+                                    @org.springframework.web.bind.annotation.RequestParam String deck,
+                                    @AuthenticationPrincipal CurrentUser user) {
+        return matches.leagueCheck(leagueId, seasonId, matchId, deck, user);
+    }
+
+    /** Asks to replay a game: the one being played, or the last one (YGO-192). */
+    @PostMapping("/{code}/replay")
+    public Matches.View askReplay(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.askReplay(code, user);
+    }
+
+    /** Changes your deck between games (YGO-192). */
+    @PostMapping("/{code}/deck")
+    public Matches.View changeDeck(@PathVariable String code, @RequestBody Matches.JoinRequest body,
+                                   @AuthenticationPrincipal CurrentUser user) {
+        return matches.changeDeck(code, body, user);
+    }
+
+    /** Accepts or declines the opponent's request to replay a game. */
+    @PostMapping("/{code}/replay/answer")
+    public Matches.View answerReplay(@PathVariable String code, @RequestBody Matches.AnswerRequest body,
+                                     @AuthenticationPrincipal CurrentUser user) {
+        return matches.answerReplay(code, body, user);
+    }
+
     /** "Play again": the same opponent, decks and rules, from a finished match. */
     @PostMapping("/{code}/rematch")
     public Matches.View rematch(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {

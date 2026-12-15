@@ -11,7 +11,10 @@ import com.ygoleague.duels.FirstTurn.Method;
 import com.ygoleague.friend.Friends;
 import com.ygoleague.gauntlet.GauntletResults;
 import com.ygoleague.inbox.Inbox;
+import com.ygoleague.deck.DeckService;
+import com.ygoleague.deck.SeasonDecks;
 import com.ygoleague.league.InviteCodes;
+import com.ygoleague.season.schedule.ResultService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -44,6 +47,18 @@ import java.util.UUID;
  * 3; "Play again" ({@link #rematch}) challenges the same opponent again, for as many games as they like. Any match can be
  * played again that way.
  * <p>
+ * <b>League matches</b> (YGO-192; Theo, 2026-12-15): either player of a league match starts it from the schedule; the
+ * match is reserved for the other, who joins with a deck of their choice. Both decks must pass the league's deck check
+ * (roster, pool, limits) when chosen and again before every game, since a trade can change a roster mid-match. The
+ * league's rules set the length (best of, or every game played) and the Master Rule. Games may be played in separate
+ * sittings; when the match is decided its result is recorded in the league, final at once
+ * ({@link ResultService#recordPlayed}).
+ * <p>
+ * <b>Replaying a game</b> (YGO-192): either player may ask to replay the game being played, or the last one if it
+ * counted (a disconnect, a crash, a misclick both agree on); if the other accepts, the game is void (it doesn't count,
+ * and a game in progress is stopped) and the next one's first player is decided afresh. A league match the replayed
+ * game had decided is reopened and its result withdrawn. Not in Gauntlet duels, whose games are recorded as they end.
+ * <p>
  * Statuses: OPEN (waiting for a guest; with {@code guest_id} set, a challenge waiting for that player), DECIDING (who goes first in the next game), PLAYING (a game is on: {@code
  * duel_id}), FINISHED, CANCELLED (the host closed the lobby before anyone joined, or the challenged player declined:
  * {@code forfeited_by} is then the guest).
@@ -71,9 +86,14 @@ public class Matches {
      * A match's rules. {@code masterRule} (YGO-189): the Master Rule its games play, 1 to 5; missing (matches from before,
      * or not chosen) reads as the current one.
      */
+    /**
+     * {@code playAll} (YGO-192, from a league's rules): every game of the best-of is played, rather than stopping at a
+     * majority; missing reads as false.
+     */
     public record Settings(Long banList, Integer startingLp, Integer startingHand, Integer drawPerTurn, Integer bestOf,
-                           Integer turnSeconds, Method firstTurn, Integer masterRule) {
+                           Integer turnSeconds, Method firstTurn, Integer masterRule, Boolean playAll) {
         public Settings {
+            playAll = Boolean.TRUE.equals(playAll);
             bestOf = bestOf == null ? 1 : bestOf;
             masterRule = masterRule == null ? DuelSpec.Ruleset.CURRENT_MASTER_RULE : masterRule;
             firstTurn = firstTurn == null || firstTurn == Method.CHOICE ? Method.RPS : firstTurn;
@@ -81,6 +101,15 @@ public class Matches {
 
         int winsNeeded() {
             return bestOf / 2 + 1;
+        }
+
+        /** The match is decided: someone has a majority, or with every game played, all have been. */
+        boolean over(int hostWins, int guestWins) {
+            return playAll ? hostWins + guestWins >= bestOf : hostWins >= winsNeeded() || guestWins >= winsNeeded();
+        }
+
+        static Settings defaults() {
+            return new Settings(null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -94,6 +123,17 @@ public class Matches {
 
     public record JoinRequest(String deck) {}
 
+    /** Starting a league match (YGO-192): your deck, and the turn clock and first-turn method (the rest is the league's). */
+    public record LeagueRequest(String deck, Integer turnSeconds, Method firstTurn) {}
+
+    /** The league match a match plays (YGO-192): ids for its schedule's link, the league's name and the match's week or round. */
+    public record LeagueRef(String leagueId, String seasonId, String matchId, String league, String where) {}
+
+    /** A player's request to replay a game (YGO-192): who asked (0 the host, 1 the guest), and the game's duel. */
+    public record ReplayRequest(int by, UUID duel) {}
+
+    public record AnswerRequest(Boolean accept) {}
+
     public record PlayRequest(Hand hand) {}
 
     public record CallRequest(Boolean heads) {}
@@ -104,8 +144,11 @@ public class Matches {
 
     public record Person(String userId, String name, Long avatarPasscode) {}
 
-    /** A game of the match: its duel, and once over, the winner (0 the host, 1 the guest, null a draw) and how. */
-    public record Game(UUID duelId, String status, Integer winner, DuelResult.Reason reason) {}
+    /**
+     * A game of the match: its duel, and once over, the winner (0 the host, 1 the guest, null a draw) and how.
+     * {@code replayed}: both players agreed to replay it, so it doesn't count (YGO-192).
+     */
+    public record Game(UUID duelId, String status, Integer winner, DuelResult.Reason reason, boolean replayed) {}
 
     /**
      * Who goes first, as a player sees it: in a round of rock-paper-scissors still being played, only their own hand
@@ -122,11 +165,15 @@ public class Matches {
      * finished; {@code forfeitedBy} the player who gave it up, if one did. {@code gauntlet}: the Gauntlet it's played in
      * (YGO-149), null for any other. {@code challenge}: reserved for its guest, who accepts or declines. {@code declined}:
      * the guest declined it. {@code rematch}: the code of the match asked for from this one with "Play again", if any.
+     * {@code league}: the league match it plays (YGO-192). {@code replay}: a request to replay a game, waiting for an
+     * answer. {@code canReplay}: a game can be asked to be replayed now. {@code yourDeckId}: your deck (as decks are
+     * chosen; a Gauntlet player in a Gauntlet duel), for changing it between games.
      */
     public record View(String code, String status, Person host, Person guest, Integer you, Settings settings,
                        String banListName, String yourDeck, int hostWins, int guestWins, DecisionView decision,
                        UUID duelId, List<Game> games, Integer winner, Integer forfeitedBy, Instant createdAt,
-                       GauntletRef gauntlet, boolean challenge, boolean declined, String rematch) {}
+                       GauntletRef gauntlet, boolean challenge, boolean declined, String rematch, LeagueRef league,
+                       ReplayRequest replay, boolean canReplay, String yourDeckId) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -137,10 +184,17 @@ public class Matches {
     private final Inbox inbox;
     private final JsonMapper json;
     private final GauntletResults results;
+    private final ResultService leagueResults;
+    private final SeasonDecks seasonDecks;
+    private final DeckService decks;
 
     public Matches(JdbcClient db, PublicIds ids, Practice practice, Duels duels, DuelServiceClient service, Friends friends,
-                   Inbox inbox, JsonMapper json, GauntletResults results) {
+                   Inbox inbox, JsonMapper json, GauntletResults results, ResultService leagueResults, SeasonDecks seasonDecks,
+                   DeckService decks) {
         this.results = results;
+        this.leagueResults = leagueResults;
+        this.seasonDecks = seasonDecks;
+        this.decks = decks;
         this.db = db;
         this.ids = ids;
         this.practice = practice;
@@ -210,10 +264,11 @@ public class Matches {
     public View create(CreateRequest req, CurrentUser user) {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         if (req == null || req.deck() == null) throw bad("Choose a deck");
-        Settings s = req.settings() == null ? new Settings(null, null, null, null, null, null, null, null) : req.settings();
+        Settings s = req.settings() == null ? Settings.defaults() : req.settings();
+        if (s.playAll()) throw bad("Every game played is for league matches");
         check(s);
         practice.personDeck(user.userId(), req.deck(), s.banList(), "Your");
-        return view(open(user.userId(), req.deck(), null, null, s, null, null), user);
+        return view(open(user.userId(), req.deck(), null, null, s, null, null, null), user);
     }
 
     /**
@@ -227,12 +282,12 @@ public class Matches {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         if (req == null) throw bad("Choose your opponent");
         GauntletResults.Pairing p = results.pairing(req.gauntlet(), req.opponent(), user);
-        Settings asked = req.settings() == null ? new Settings(null, null, null, null, null, null, null, null) : req.settings();
-        Settings s = new Settings(null, null, null, null, asked.bestOf(), asked.turnSeconds(), asked.firstTurn(), asked.masterRule());
+        Settings asked = req.settings() == null ? Settings.defaults() : req.settings();
+        Settings s = new Settings(null, null, null, null, asked.bestOf(), asked.turnSeconds(), asked.firstTurn(), asked.masterRule(), null);
         check(s);
         String mine = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.me()), theirs = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.opponent());
         practice.personDeck(user.userId(), mine, null, "Your");
-        String code = open(user.userId(), mine, p.opponentUserId(), theirs, s, p.gauntletId(), null);
+        String code = open(user.userId(), mine, p.opponentUserId(), theirs, s, p.gauntletId(), null, null);
         inbox.send(p.opponentUserId(), Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(),
                 user.displayName() + " challenged you to a Gauntlet duel", p.gauntletName() + ": " + describe(s), "/duels/match/" + code));
         return view(code, user);
@@ -247,12 +302,13 @@ public class Matches {
         M m = refresh(lock(code));
         int you = player(m, user);
         if (!"FINISHED".equals(m.status)) throw conflict("Finish this match first");
+        if (m.seasonMatchId != null) throw conflict("A league match is played once");
         String existing = rematchOf(m.id);
         if (existing != null) return view(existing, user);
         if (m.gauntletId != null) requireGauntlet(m);
         long other = you == 0 ? m.guestId : m.hostId;
         String again = open(user.userId(), you == 0 ? m.hostDeck : m.guestDeck, other, you == 0 ? m.guestDeck : m.hostDeck,
-                m.settings, m.gauntletId, m.id);
+                m.settings, m.gauntletId, m.id, null);
         inbox.send(other, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(), user.displayName() + " wants a rematch",
                 (m.gauntletId != null ? gauntletName(m.gauntletId) + ": " : "") + describe(m.settings), "/duels/match/" + again));
         return view(again, user);
@@ -270,16 +326,78 @@ public class Matches {
         return view(m, 1);
     }
 
+    /**
+     * Plays a league match on the site (YGO-192): the match already started for it (by either player), or a new one,
+     * hosted by the caller with their deck and reserved for their opponent, who joins with a deck of theirs. The league
+     * sets the length and the Master Rule; the caller sets the turn clock and how the first player is decided. 403 / 409
+     * when the match can't be played (see {@link ResultService#playable}); 400 for a deck that fails the league's check.
+     */
+    @Transactional
+    public View league(String leagueId, String seasonId, String matchId, LeagueRequest req, CurrentUser user) {
+        if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
+        ResultService.SiteMatch site = leagueResults.playable(leagueId, seasonId, matchId, user);
+        // One match per league match: lock the league match so two players starting at once land in the same one.
+        db.sql("select id from season_match where id = ? for update").param(site.id()).query(Long.class).single();
+        String existing = liveFor(site.id());
+        if (existing != null) return view(existing, user);
+        if (req == null || req.deck() == null) throw bad("Choose a deck");
+        Settings s = new Settings(null, null, null, null, site.bestOf(), req.turnSeconds(), req.firstTurn(), site.masterRule(),
+                site.playAll());
+        check(s, true);
+        leagueDeck(site.seasonId(), user.userId(), req.deck(), "Your");
+        practice.personDeck(user.userId(), req.deck(), null, "Your");
+        long opponent = site.opponentOf(user.userId());
+        String code = open(user.userId(), req.deck(), opponent, null, s, null, null, site.id());
+        inbox.send(opponent, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(),
+                user.displayName() + " wants to play your league match", site.league() + ", " + site.where() + ": " + describe(s),
+                "/duels/match/" + code));
+        return view(code, user);
+    }
+
+    /**
+     * Your deck against a league match's deck check, as the play form shows it while you choose (YGO-192): the problems,
+     * empty when it passes. The same check {@link #league} and every game's start make.
+     */
+    @Transactional(readOnly = true)
+    public List<String> leagueCheck(String leagueId, String seasonId, String matchId, String deck, CurrentUser user) {
+        ResultService.SiteMatch site = leagueResults.playable(leagueId, seasonId, matchId, user);
+        var rules = seasonDecks.rulesFor(site.seasonId(), user.userId()).orElseThrow(Matches::notFound);
+        return decks.seasonCheck(user.userId(), deck, rules)
+                .map(ps -> ps.stream().map(com.ygoleague.deck.DeckCheck.Problem::message).toList())
+                .orElse(List.of("Choose one of your editor decks: a league game is played with a deck built for the league"));
+    }
+
+    /** The code of the unfinished match playing a league match, if there is one. */
+    private String liveFor(long seasonMatchId) {
+        return db.sql("select code from duel_match where season_match_id = ? and status in ('OPEN', 'DECIDING', 'PLAYING')")
+                .param(seasonMatchId).query(String.class).optional().orElse(null);
+    }
+
+    /** 400 unless the user's deck passes the league's deck check as they play in it (their roster, the pool, the limits). */
+    private void leagueDeck(long seasonId, long userId, String deckId, String whose) {
+        var rules = seasonDecks.rulesFor(seasonId, userId).orElseThrow(() -> conflict("Both players must still be in the league"));
+        List<com.ygoleague.deck.DeckCheck.Problem> problems = decks.seasonCheck(userId, deckId, rules)
+                .orElseThrow(() -> bad(("Your".equals(whose) ? "Choose one of your editor decks" : whose + " deck is gone")
+                        + ": a league game is played with a deck built for the league"));
+        if (!problems.isEmpty()) {
+            List<String> lines = problems.stream().map(com.ygoleague.deck.DeckCheck.Problem::message).limit(5).toList();
+            throw bad(whose + " deck doesn't pass the league's deck check: " + String.join("; ", lines)
+                    + (problems.size() > lines.size() ? "; and " + (problems.size() - lines.size()) + " more" : ""));
+        }
+    }
+
     /** A new OPEN match: a lobby ({@code guest} null), or a challenge reserved for {@code guest} and their deck. */
-    private String open(long host, String hostDeck, Long guest, String guestDeck, Settings s, Long gauntletId, Long rematchOf) {
+    private String open(long host, String hostDeck, Long guest, String guestDeck, Settings s, Long gauntletId, Long rematchOf,
+                        Long seasonMatchId) {
         int open = db.sql("select count(*) from duel_match where host_id = ? and status = 'OPEN'")
                 .param(host).query(Integer.class).single();
         if (open >= MAX_OPEN) throw conflict("You have " + open + " open lobbies or challenges. Close one before opening another.");
         String code = InviteCodes.next();
         db.sql("""
-                        insert into duel_match (code, host_id, host_deck, guest_id, guest_deck, settings, gauntlet_id, rematch_of)
-                        values (?, ?, ?, ?, ?, ?::jsonb, ?, ?)""")
-                .params(code, host, hostDeck, guest, guestDeck, json.writeValueAsString(s), gauntletId, rematchOf).update();
+                        insert into duel_match (code, host_id, host_deck, guest_id, guest_deck, settings, gauntlet_id, rematch_of,
+                                                season_match_id)
+                        values (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)""")
+                .params(code, host, hostDeck, guest, guestDeck, json.writeValueAsString(s), gauntletId, rematchOf, seasonMatchId).update();
         return code;
     }
 
@@ -311,7 +429,14 @@ public class Matches {
         if (challenge && m.guestId != user.userId()) throw notFound();
         if (!"OPEN".equals(m.status)) throw conflict(challenge ? "This challenge is no longer open" : "This lobby is no longer open");
         if (m.hostId == user.userId()) throw bad("This is your own lobby: share its link with your opponent");
-        if (challenge) {
+        if (m.seasonMatchId != null) {
+            // A league match: the guest chooses their deck, which must pass the league's check.
+            requireLeague(m);
+            if (req == null || req.deck() == null) throw bad("Choose a deck");
+            leagueDeck(leagueSeason(m), user.userId(), req.deck(), "Your");
+            practice.personDeck(user.userId(), req.deck(), null, "Your");
+            m.guestDeck = req.deck();
+        } else if (challenge) {
             // A challenge's deck is set: the guest's Gauntlet deck, or their deck from the match played again.
             if (m.gauntletId != null) requireGauntlet(m);
             practice.personDeck(user.userId(), m.guestDeck, m.settings.banList(), "Your");
@@ -327,6 +452,32 @@ public class Matches {
         inbox.send(m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_JOINED, user.userId(),
                 user.displayName() + (challenge ? " accepted your challenge" : " joined your duel"), null, link(m)));
         return view(m, 1);
+    }
+
+    /**
+     * Changes your deck between games (YGO-192): any deck of yours that could start the match, checked the same way (the
+     * league's deck check in a league match, the match's ban list otherwise). Not in a Gauntlet duel, whose decks are the
+     * Gauntlet's. Your opponent isn't told, as with side-decking; edits to the deck you have count anyway, since every
+     * game loads the deck as it is then.
+     */
+    @Transactional
+    public View changeDeck(String code, JoinRequest req, CurrentUser user) {
+        M m = refresh(lock(code));
+        int you = player(m, user);
+        if (m.gauntletId != null) throw bad("A Gauntlet duel is played with your Gauntlet deck");
+        if (!"DECIDING".equals(m.status)) throw conflict("You can change your deck between games");
+        if (req == null || req.deck() == null) throw bad("Choose a deck");
+        if (m.seasonMatchId != null) {
+            requireLeague(m);
+            leagueDeck(leagueSeason(m), user.userId(), req.deck(), "Your");
+            practice.personDeck(user.userId(), req.deck(), null, "Your");
+        } else {
+            practice.personDeck(user.userId(), req.deck(), m.settings.banList(), "Your");
+        }
+        if (you == 0) m.hostDeck = req.deck();
+        else m.guestDeck = req.deck();
+        save(m);
+        return view(m, you);
     }
 
     /** Plays a hand of rock-paper-scissors; once both have, the winner chooses who goes first (a tie plays again). */
@@ -420,21 +571,37 @@ public class Matches {
                 ? "A game is on: concede it from the duel" : "The match is over");
         m.status = "FINISHED";
         m.forfeitedBy = you;
+        m.replay = null;
         save(m);
         // In a Gauntlet, the games the opponent still needed count as theirs (walkovers): no dodging a loss.
         if (m.gauntletId != null) {
             int needed = m.settings.winsNeeded() - (you == 0 ? m.guestWins : m.hostWins);
             for (int i = 0; i < needed; i++) recordGauntletGame(m, 1 - you, null, true);
         }
+        // In a league, the same (YGO-192): the games the opponent still needed, or every game left when all are played.
+        if (m.seasonMatchId != null) {
+            int needed = m.settings.playAll() ? m.settings.bestOf() - m.hostWins - m.guestWins
+                    : m.settings.winsNeeded() - (you == 0 ? m.guestWins : m.hostWins);
+            recordLeague(m, you == 0 ? 0 : Math.max(needed, 0), you == 0 ? Math.max(needed, 0) : 0);
+        }
         return view(m, you);
     }
 
     // ---- games
 
-    /** The first player is decided: the game starts, both decks checked again (an editor deck may have changed). */
+    /**
+     * The first player is decided: the game starts, both decks checked again (an editor deck may have changed, or in a
+     * league, a roster).
+     */
     private void startGame(M m, CurrentUser user) {
         String hostName = name(m.hostId), guestName = name(m.guestId);
         boolean host = m.hostId == user.userId();
+        if (m.seasonMatchId != null) {
+            requireLeague(m);
+            long season = leagueSeason(m);
+            leagueDeck(season, m.hostId, m.hostDeck, host ? "Your" : hostName + "'s");
+            leagueDeck(season, m.guestId, m.guestDeck, host ? guestName + "'s" : "Your");
+        }
         DuelSpec.Deck hostDeck = practice.personDeck(m.hostId, m.hostDeck, m.settings.banList(), host ? "Your" : hostName + "'s");
         DuelSpec.Deck guestDeck = practice.personDeck(m.guestId, m.guestDeck, m.settings.banList(), host ? guestName + "'s" : "Your");
         Settings s = m.settings;
@@ -446,6 +613,7 @@ public class Matches {
                 m.decision.first());
         m.duelId = duels.startMatchGame(spec, m.id, m.hostId, hostName, m.hostDeck, m.guestId, guestName, m.guestDeck);
         m.status = "PLAYING";
+        m.replay = null;   // a request about the last game lapses once the next one starts
         save(m);
     }
 
@@ -464,9 +632,9 @@ public class Matches {
             // A Gauntlet game counts as it ends; won because the other player left: a walkover (not in card stats).
             if (m.gauntletId != null) recordGauntletGame(m, winner, m.duelId, game.result().reason() == DuelResult.Reason.ABANDONED);
         }
-        int needed = m.settings.winsNeeded();
-        if (m.hostWins >= needed || m.guestWins >= needed) {
+        if (m.settings.over(m.hostWins, m.guestWins)) {
             m.status = "FINISHED";
+            if (m.seasonMatchId != null) recordLeague(m, 0, 0);
         } else {
             m.status = "DECIDING";
             m.decision = winner == null ? fresh(m.settings) : Decision.choice(1 - winner);
@@ -483,6 +651,120 @@ public class Matches {
         results.recordGame(m.gauntletId, hostPlayer, guestPlayer, winner == 0, m.id, duelId, walkover, m.hostId);
     }
 
+    /**
+     * Records a league match's result (YGO-192): the games each won, plus {@code hostExtra} / {@code guestExtra} games
+     * a forfeit gave away. Skipped when the league has a final result already (see {@link ResultService#recordPlayed}).
+     */
+    private void recordLeague(M m, int hostExtra, int guestExtra) {
+        leagueResults.recordPlayed(m.seasonMatchId, m.id, m.hostId,
+                java.util.Map.of(m.hostId, m.hostWins + hostExtra, m.guestId, m.guestWins + guestExtra));
+    }
+
+    /** 409 unless the match's league match can still be played (no final result, the league under way). */
+    private void requireLeague(M m) {
+        if (leagueResults.siteMatch(m.seasonMatchId).isEmpty())
+            throw conflict("This league match can't be played any more: it has a final result, or the league has moved on");
+        boolean decided = db.sql("""
+                        select exists (select 1 from match_report where match_id = ? and status = 'CONFIRMED'
+                                       and duel_match_id is distinct from ?)""")
+                .params(m.seasonMatchId, m.id).query(Boolean.class).single();
+        if (decided) throw conflict("This league match's result is final: it was reported or entered meanwhile");
+    }
+
+    private long leagueSeason(M m) {
+        return db.sql("select season_id from season_match where id = ?").param(m.seasonMatchId).query(Long.class).single();
+    }
+
+    // ---- replaying a game (YGO-192)
+
+    /**
+     * Asks to replay a game: the one being played, or the last one if it counted. The opponent accepts or declines
+     * ({@link #answerReplay}). 409 when there's no such game, or in a Gauntlet duel.
+     */
+    @Transactional
+    public View askReplay(String code, CurrentUser user) {
+        M m = refresh(lock(code));
+        int you = player(m, user);
+        UUID game = replayable(m);
+        if (game == null) throw conflict(m.gauntletId != null
+                ? "Gauntlet games count as they end, so they can't be replayed" : "There's no game to replay now");
+        if (m.replay != null && m.replay.duel().equals(game)) throw conflict(m.replay.by() == you
+                ? "You've asked already: waiting for your opponent" : "Your opponent asked already: answer them");
+        m.replay = new ReplayRequest(you, game);
+        save(m);
+        inbox.send(you == 0 ? m.guestId : m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(),
+                user.displayName() + " asks to replay a game", "If you both agree, the game doesn't count and is played again.", link(m)));
+        return view(m, you);
+    }
+
+    /**
+     * Answers the opponent's request to replay a game. Accepted, the game is void: a game being played is stopped, a
+     * finished one no longer counts (and a league result it decided is withdrawn); the next game's first player is
+     * decided afresh. Declined, nothing changes.
+     */
+    @Transactional
+    public View answerReplay(String code, AnswerRequest req, CurrentUser user) {
+        M m = refresh(lock(code));
+        int you = player(m, user);
+        if (req == null || req.accept() == null) throw bad("Accept or decline");
+        if (m.replay == null) throw conflict("There's no request to replay a game");
+        if (m.replay.by() == you) throw conflict("Your opponent answers your request");
+        UUID game = m.replay.duel();
+        m.replay = null;
+        if (!req.accept()) {
+            save(m);
+            inbox.send(you == 0 ? m.guestId : m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(),
+                    user.displayName() + " declined to replay the game", null, link(m)));
+            return view(m, you);
+        }
+        if (!game.equals(replayable(m))) {
+            save(m);
+            throw conflict("That game can't be replayed any more: another game has started");
+        }
+        boolean playing = "PLAYING".equals(m.status);
+        if (!playing) {
+            Integer winner = gameWinner(game);
+            if (winner != null && winner == 0) m.hostWins--;
+            else if (winner != null) m.guestWins--;
+            if ("FINISHED".equals(m.status) && m.seasonMatchId != null) leagueResults.withdrawPlayed(m.seasonMatchId, m.id);
+        }
+        db.sql("update player_duel set replayed = true" + (playing ? ", status = 'VOID'" : "") + " where duel_id = ?")
+                .param(game).update();
+        m.status = "DECIDING";
+        m.duelId = null;
+        m.decision = fresh(m.settings);
+        save(m);
+        // Last, so a duel service that can't be reached undoes it all: the game being played is stopped and erased.
+        if (playing) service.delete(game);
+        inbox.send(you == 0 ? m.guestId : m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(),
+                user.displayName() + " agreed to replay the game", "It doesn't count: decide who goes first and play it again.", link(m)));
+        return view(m, you);
+    }
+
+    /**
+     * The game that can be asked to be replayed now: the one being played, or the last one if it counted and nothing
+     * came after it (a forfeit isn't a game). Null in a Gauntlet duel, whose games are recorded as they end.
+     */
+    private UUID replayable(M m) {
+        if (m.gauntletId != null || m.guestId == null) return null;
+        if ("PLAYING".equals(m.status)) return m.duelId;
+        if (!"DECIDING".equals(m.status) && !"FINISHED".equals(m.status)) return null;
+        if (m.forfeitedBy != null) return null;
+        return db.sql("""
+                        select duel_id from player_duel where match_id = ? and player = 0 and not replayed
+                        order by created_at desc limit 1""")
+                .param(m.id).query(UUID.class).optional()
+                .filter(g -> gameWinner(g) != null)
+                .orElse(null);
+    }
+
+    /** A finished game's winner (0 the host, 1 the guest); null for a draw, a void game or one still being played. */
+    private Integer gameWinner(UUID game) {
+        String result = db.sql("select result::text from player_duel where duel_id = ? and player = 0 and status = 'FINISHED'")
+                .param(game).query(String.class).optional().orElse(null);
+        return result == null ? null : json.readValue(result, DuelResult.class).winner();
+    }
+
     /** How the first player is decided when no loser chooses: rock-paper-scissors, or a coin toss. */
     private static Decision fresh(Settings s) {
         return s.firstTurn() == Method.COIN ? Decision.coin() : Decision.rps();
@@ -492,13 +774,13 @@ public class Matches {
 
     private View view(M m, Integer you) {
         List<Game> games = db.sql("""
-                        select duel_id, status, result::text from player_duel where match_id = ? and player = 0
+                        select duel_id, status, result::text, replayed from player_duel where match_id = ? and player = 0
                         order by created_at""")
                 .param(m.id)
                 .query((rs, n) -> {
                     DuelResult r = rs.getString(3) == null ? null : json.readValue(rs.getString(3), DuelResult.class);
                     return new Game(rs.getObject(1, UUID.class), rs.getString(2), r == null ? null : r.winner(),
-                            r == null ? null : r.reason());
+                            r == null ? null : r.reason(), rs.getBoolean(4));
                 }).list();
         String banListName = m.settings.banList() == null ? null
                 : db.sql("select name from ban_list where id = ?").param(m.settings.banList()).query(String.class).optional().orElse(null);
@@ -511,10 +793,24 @@ public class Matches {
         GauntletRef gauntlet = m.gauntletId == null ? null
                 : new GauntletRef(ids.encode(PublicIdType.GAUNTLET, m.gauntletId), gauntletName(m.gauntletId));
         boolean declined = "CANCELLED".equals(m.status) && m.forfeitedBy != null;
+        LeagueRef league = m.seasonMatchId == null ? null : leagueRef(m.seasonMatchId);
         return new View(m.code, m.status, person(m.hostId), m.guestId == null ? null : person(m.guestId), you, m.settings,
                 banListName, yourDeck, m.hostWins, m.guestWins, decisionView(m.decision, you), m.duelId, games, winner,
                 declined ? null : m.forfeitedBy, m.createdAt, gauntlet, "OPEN".equals(m.status) && m.guestId != null, declined,
-                "FINISHED".equals(m.status) ? rematchOf(m.id) : null);
+                "FINISHED".equals(m.status) ? rematchOf(m.id) : null, league, m.replay,
+                you != null && replayable(m) != null, you == null ? null : you == 0 ? m.hostDeck : m.guestDeck);
+    }
+
+    /** The league match's ids and labels, for the match page's link back to the schedule. */
+    private LeagueRef leagueRef(long seasonMatchId) {
+        return db.sql("""
+                        select s.league_id, s.id, m.week, m.label, g.name, s.name from season_match m join season s on s.id = m.season_id
+                        join league g on g.id = s.league_id where m.id = ?""")
+                .param(seasonMatchId)
+                .query((rs, n) -> new LeagueRef(ids.encode(PublicIdType.LEAGUE, rs.getLong(1)), ids.encode(PublicIdType.SEASON, rs.getLong(2)),
+                        ids.encode(PublicIdType.MATCH, seasonMatchId), rs.getString(5),
+                        rs.getString(4) != null ? rs.getString(4) : "Week " + rs.getInt(3)))
+                .single();
     }
 
     /** The decision as {@code you} may see it: the opponent's hand stays hidden until both have played. */
@@ -572,12 +868,14 @@ public class Matches {
         Integer forfeitedBy;
         Instant createdAt;
         Long gauntletId;
+        Long seasonMatchId;
+        ReplayRequest replay;
     }
 
     private M lock(String code) {
         return db.sql("""
                         select id, code, host_id, guest_id, host_deck, guest_deck, settings::text, status, host_wins, guest_wins,
-                               decision::text, duel_id, forfeited_by, created_at, gauntlet_id
+                               decision::text, duel_id, forfeited_by, created_at, gauntlet_id, season_match_id, replay_request::text
                         from duel_match where code = ? for update""")
                 .param(code)
                 .query((rs, n) -> {
@@ -598,6 +896,8 @@ public class Matches {
                     m.forfeitedBy = forfeiter == null ? null : forfeiter == m.hostId ? 0 : 1;
                     m.createdAt = rs.getTimestamp(14).toInstant();
                     m.gauntletId = (Long) rs.getObject(15);
+                    m.seasonMatchId = (Long) rs.getObject(16);
+                    m.replay = rs.getString(17) == null ? null : json.readValue(rs.getString(17), ReplayRequest.class);
                     return m;
                 })
                 .optional().orElseThrow(Matches::notFound);
@@ -607,10 +907,11 @@ public class Matches {
         Long forfeiter = m.forfeitedBy == null ? null : m.forfeitedBy == 0 ? m.hostId : m.guestId;
         db.sql("""
                         update duel_match set guest_id = ?, guest_deck = ?, status = ?, host_wins = ?, guest_wins = ?,
-                               decision = ?::jsonb, duel_id = ?, forfeited_by = ?, updated_at = now()
+                               decision = ?::jsonb, duel_id = ?, forfeited_by = ?, replay_request = ?::jsonb, updated_at = now()
                         where id = ?""")
                 .params(m.guestId, m.guestDeck, m.status, m.hostWins, m.guestWins,
-                        m.decision == null ? null : json.writeValueAsString(m.decision), m.duelId, forfeiter, m.id)
+                        m.decision == null ? null : json.writeValueAsString(m.decision), m.duelId, forfeiter,
+                        m.replay == null ? null : json.writeValueAsString(m.replay), m.id)
                 .update();
     }
 
@@ -628,10 +929,15 @@ public class Matches {
     }
 
     private static void check(Settings s) {
+        check(s, false);
+    }
+
+    private static void check(Settings s, boolean league) {
         range("Life Points", s.startingLp(), 1, MAX_LP);
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
-        if (s.bestOf() != 1 && s.bestOf() != 3) throw bad("A match is best of 1 or 3");
+        // A league match's length (YGO-192) is its rules', set by the server; others are best of 1 or 3.
+        if (!league && s.bestOf() != 1 && s.bestOf() != 3) throw bad("A match is best of 1 or 3");
         range("The Master Rule", s.masterRule(), 1, DuelSpec.Ruleset.CURRENT_MASTER_RULE);
         if (s.turnSeconds() != null && (s.turnSeconds() < MIN_TURN_SECONDS || s.turnSeconds() > MAX_TURN_SECONDS))
             throw bad("The turn clock is " + MIN_TURN_SECONDS + " seconds to " + MAX_TURN_SECONDS / 60 + " minutes");
