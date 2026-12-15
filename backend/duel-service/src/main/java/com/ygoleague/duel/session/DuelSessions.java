@@ -43,8 +43,12 @@ public class DuelSessions {
 
     private static final Logger log = LoggerFactory.getLogger(DuelSessions.class);
 
-    /** A player's open socket. {@code send} must be safe to call from any thread. */
+    /**
+     * A player's open socket, or a spectator's ({@link #watching}, YGO-193). {@code send} must be safe to call from any
+     * thread.
+     */
     public interface Connection {
+        /** 0 or 1; {@link DuelTokens#SPECTATOR} for a spectator. */
         int player();
 
         void send(JsonNode message);
@@ -55,6 +59,11 @@ public class DuelSessions {
         default boolean askEvery() {
             return false;
         }
+    }
+
+    /** Whether the connection is a spectator's (YGO-193): sent every state from a neutral seat, and never answers. */
+    static boolean watching(Connection c) {
+        return c.player() == DuelTokens.SPECTATOR;
     }
 
     /** The duel isn't there (or the player isn't in it). */
@@ -87,6 +96,10 @@ public class DuelSessions {
             Integer seconds = duel == null ? null : duel.spec().rules().turnSeconds();
             this.turnClock = seconds == null ? null : new TurnClock(Duration.ofSeconds(seconds));
             for (int p = 0; p < 2; p++) if (duel != null && !duel.isBot(p)) awaySince[p] = now;
+        }
+
+        boolean watched() {
+            return connections.stream().anyMatch(DuelSessions::watching);
         }
 
         boolean connected(int player) {
@@ -153,6 +166,11 @@ public class DuelSessions {
             throw new NotFound("player " + player + " is a bot");
     }
 
+    /** Checks the duel exists (so a spectator's token for it makes sense, YGO-193). */
+    public void requireDuel(UUID id) {
+        if (store.find(id).isEmpty()) throw new NotFound("no duel " + id);
+    }
+
     /**
      * Erases a duel: out of memory (anyone connected is told and disconnected), then its spec and every answer.
      *
@@ -181,6 +199,11 @@ public class DuelSessions {
             if (l.status == Status.VOID) {
                 c.send(Views.error(json, "this duel can't be resumed: the engine changed under it"));
                 c.close("void");
+                return;
+            }
+            if (watching(c)) {   // a spectator (YGO-193): the duel as it stands, and every change after it
+                tick(l);
+                c.send(state(l, c.player()));
                 return;
             }
             boolean wasAway = l.awaySince[c.player()] != null;
@@ -225,8 +248,10 @@ public class DuelSessions {
         synchronized (l) {
             if (!l.connections.remove(c)) return;   // told already
             l.lastActive = clock.instant();
+            if (watching(c)) return;   // a spectator leaving changes nothing for the players
             if (l.duel != null && !l.duel.isBot(c.player()) && !l.connected(c.player())) {
                 l.awaySince[c.player()] = clock.instant();
+                tick(l);   // the last person gone pauses the turn clock
                 if (!l.closed) tellOthers(l, c.player());   // their opponent sees they've gone (YGO-148)
             }
         }
@@ -375,10 +400,17 @@ public class DuelSessions {
         }
     }
 
-    /** Brings the turn clock up to now: the time so far to whoever was deciding, then it runs for whoever is now. */
+    /**
+     * Brings the turn clock up to now: the time so far to whoever was deciding, then it runs for whoever is now. It's
+     * paused while every person in the duel is away (Theo, 2026-12-15): with nobody there, no one can lose on time, and
+     * it goes on from where it stopped when one comes back. Spectators don't count. One player away doesn't pause it:
+     * their opponent can claim the win, and their own time runs.
+     */
     private void tick(Live l) {
         if (l.turnClock == null || l.duel == null) return;
-        Integer waiting = l.status == Status.ACTIVE
+        boolean someoneHere = false;
+        for (int p = 0; p < 2; p++) someoneHere |= !l.duel.isBot(p) && l.awaySince[p] == null;
+        Integer waiting = l.status == Status.ACTIVE && someoneHere
                 ? l.duel.waitingFor().filter(p -> !l.duel.isBot(p)).orElse(null) : null;
         l.turnClock.update(l.duel.turn(), waiting, clock.instant());
     }
@@ -623,6 +655,7 @@ public class DuelSessions {
      * screen passes it after a pause).
      */
     private JsonNode state(Live l, int player) {
+        if (player == DuelTokens.SPECTATOR) return spectatorState(l);
         tools.jackson.databind.node.ObjectNode s = Views.state(json, Views.Texts.of(engine.get()), l.id, l.duel, player, l.status.name(), l.result);
         int other = 1 - player;
         boolean human = !l.duel.isBot(other);
@@ -649,7 +682,38 @@ public class DuelSessions {
     }
 
     /**
-     * The bots' moves, one view per change (YGO-112): after each answer, each human player's view of the duel, kept when
+     * A spectator's state (YGO-193, {@link Views#spectatorState}), with the turn clock from player 0's side as a player's
+     * {@code clock} (me: player 0, opponent: player 1) and {@code away}: by player, how long a human has been away (ms,
+     * null while connected or once the duel is over).
+     */
+    private JsonNode spectatorState(Live l) {
+        tools.jackson.databind.node.ObjectNode s = Views.spectatorState(json, Views.Texts.of(engine.get()), l.id, l.duel,
+                l.status.name(), l.result);
+        boolean active = l.status == Status.ACTIVE;
+        s.put("opponentHuman", !l.duel.isBot(1));
+        Instant now = clock.instant();
+        if (l.turnClock != null) {
+            tools.jackson.databind.node.ObjectNode c = s.putObject("clock");
+            c.put("limit", l.turnClock.limitMs() / 1000);
+            c.put("me", l.turnClock.remainingMs(0, now));
+            c.put("opponent", l.turnClock.remainingMs(1, now));
+            Integer running = active ? l.turnClock.running() : null;
+            if (running == null) c.putNull("running");
+            else c.put("running", running == 0 ? "you" : "opponent");
+        }
+        var away = s.putArray("away");
+        for (int p = 0; p < 2; p++) {
+            Instant since = l.awaySince[p];
+            if (since == null || !active) away.addNull();
+            else away.add(Duration.between(since, now).toMillis());
+        }
+        s.put("passable", false);
+        return s;
+    }
+
+    /**
+     * The bots' moves, one view per change (YGO-112): after each answer, each human player's view of the duel (and a
+     * spectator's, YGO-193, when one is watching), kept when
      * something they can see changed (a card, LP, the phase, the chain, a new event such as an attack). Sent as one
      * {@code steps} message before the final state, so the screen plays the opponent's turn back instead of jumping to
      * its end. At most {@value #MAX_STEPS}, the latest.
@@ -666,6 +730,11 @@ public class DuelSessions {
                 byPlayer.put(p, new ArrayList<>());
                 last.put(p, signature(state(live, p)));
             }
+            // Spectators (YGO-193) see every move played back too, from their neutral seat.
+            if (live.watched()) {
+                byPlayer.put(DuelTokens.SPECTATOR, new ArrayList<>());
+                last.put(DuelTokens.SPECTATOR, signature(state(live, DuelTokens.SPECTATOR)));
+            }
         }
 
         @Override
@@ -673,7 +742,7 @@ public class DuelSessions {
             for (int p : byPlayer.keySet()) {
                 tools.jackson.databind.node.ObjectNode s = (tools.jackson.databind.node.ObjectNode) state(live, p);
                 s.putNull("prompt");   // a step is to watch, never to answer (a "respond?" passed for you may be open)
-                s.put("waitingFor", "opponent");
+                if (p != DuelTokens.SPECTATOR) s.put("waitingFor", "opponent");
                 String sig = signature(s);
                 if (sig.equals(last.get(p))) continue;
                 last.put(p, sig);

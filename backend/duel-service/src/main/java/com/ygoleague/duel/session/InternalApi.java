@@ -24,7 +24,8 @@ import java.util.UUID;
  * this authenticated call, so only the duel service can report them.
  * <ul>
  *   <li>{@code POST /internal/duels} with a DuelSpec: starts a duel, {@code 201 {"id": ...}}</li>
- *   <li>{@code POST /internal/duels/{id}/tokens} with {@code {"player": 0}}: a token for that player's socket</li>
+ *   <li>{@code POST /internal/duels/{id}/tokens} with {@code {"player": 0}}: a token for that player's socket; with
+ *   {@code {"spectator": true}}, a spectator's (YGO-193)</li>
  *   <li>{@code GET /internal/duels/{id}}: status and, once finished, the result</li>
  *   <li>{@code DELETE /internal/duels/{id}}: erases the duel and its answers (its players deleted it)</li>
  * </ul>
@@ -35,7 +36,8 @@ public class InternalApi {
 
     public record Created(UUID id) {}
 
-    public record TokenRequest(Integer player) {}
+    /** {@code player}: 0 or 1; or {@code spectator}: true for a spectator's token (YGO-193). */
+    public record TokenRequest(Integer player, Boolean spectator) {}
 
     public record Token(String token, Instant expiresAt) {}
 
@@ -58,9 +60,13 @@ public class InternalApi {
 
     @PostMapping("/{id}/tokens")
     public Token token(@PathVariable UUID id, @RequestBody TokenRequest request) {
+        DuelTokens t = tokens.orElseThrow(() -> new IllegalStateException("no secret configured"));
+        if (Boolean.TRUE.equals(request.spectator())) {
+            sessions.requireDuel(id);
+            return new Token(t.issue(id, DuelTokens.SPECTATOR, tokenTtl), Instant.now().plus(tokenTtl));
+        }
         int player = request.player() == null ? -1 : request.player();
         sessions.requireHuman(id, player);
-        DuelTokens t = tokens.orElseThrow(() -> new IllegalStateException("no secret configured"));
         return new Token(t.issue(id, player, tokenTtl), Instant.now().plus(tokenTtl));
     }
 

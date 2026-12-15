@@ -220,16 +220,29 @@ public class Matches {
     }
 
     /**
-     * A match by its lobby code, brought up to date (a game that ended is counted). 404 for an unknown code, or one
-     * the user isn't in once a guest has joined.
+     * A match by its lobby code, brought up to date (a game that ended is counted). 404 for an unknown code. Anyone
+     * signed in with the link sees it (YGO-193, Theo: anyone with the link can watch): someone not in it ({@code you}
+     * null) as a spectator, who sees no deck, and no rock-paper-scissors hand until both are shown. Only the player a
+     * challenge is for can accept it ({@link #join}).
      */
     @Transactional
     public View view(String code, CurrentUser user) {
         M m = refresh(lock(code));
-        Integer you = seat(m, user.userId());
-        // A lobby is open to anyone with its link; a challenge only to the player it's for.
-        if (you == null && (!"OPEN".equals(m.status) || m.guestId != null)) throw notFound();
-        return view(m, you);
+        return view(m, seat(m, user.userId()));
+    }
+
+    /**
+     * A spectator's connection to a game of the match (YGO-193): anyone signed in with the link, players included. 404
+     * unless {@code duelId} is one of the match's games.
+     */
+    @Transactional(readOnly = true)
+    public Duels.Connection watch(String code, UUID duelId, CurrentUser user) {
+        boolean game = db.sql("""
+                        select count(*) from player_duel d join duel_match m on m.id = d.match_id
+                        where m.code = ? and d.duel_id = ?""")
+                .params(code, duelId).query(Integer.class).single() > 0;
+        if (!game) throw notFound();
+        return duels.watch(duelId);
     }
 
     /** The codes of matches with a game on, for {@link MatchSweeper}. */

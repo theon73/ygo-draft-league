@@ -225,7 +225,7 @@ export function Matchups({ week, compact = false, where, selected, onSelect }: {
               <Player p={m.b!} />
             </div>
             {r && r.games.length > 0 && <GameLinks games={r.games} />}
-            <SiteNote site={m.site} />
+            <SiteNote site={m.site} player={m.mine} />
             <div className="matchup-status">
               <Status m={m} />
               {onSelect && <span className="matchup-actions">

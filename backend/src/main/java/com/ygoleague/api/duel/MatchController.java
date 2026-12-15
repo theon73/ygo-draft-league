@@ -108,6 +108,13 @@ public class MatchController {
         return matches.view(code, user);
     }
 
+    /** A spectator's connection to one of the match's games (YGO-193): anyone signed in with the link. */
+    @PostMapping("/{code}/games/{duelId}/watch")
+    public com.ygoleague.duels.Duels.Connection watch(@PathVariable String code, @PathVariable java.util.UUID duelId,
+                                                      @AuthenticationPrincipal CurrentUser user) {
+        return matches.watch(code, duelId, user);
+    }
+
     @PostMapping("/{code}/join")
     public Matches.View join(@PathVariable String code, @RequestBody Matches.JoinRequest body, @AuthenticationPrincipal CurrentUser user) {
         return matches.join(code, body, user);

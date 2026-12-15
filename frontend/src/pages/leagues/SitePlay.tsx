@@ -26,16 +26,32 @@ export function SiteButton({ site, canPlay, onPlay }: { site?: SiteMatchRef | nu
   return <button type="button" onClick={onPlay}>Play on the site</button>;
 }
 
-/** Under the tile's score: the match being played on the site, or the one the result came from (games and replays). */
-export function SiteNote({ site }: { site?: SiteMatchRef | null }) {
+/**
+ * Under the tile's score: the match being played on the site, or the one the result came from (games and replays).
+ * Anyone can watch one under way (YGO-193); its players open it instead (`player`: the match is the viewer's).
+ */
+export function SiteNote({ site, player = false }: { site?: SiteMatchRef | null; player?: boolean }) {
   if (!site) return null;
   const text = site.status === "OPEN" ? "Waiting to start on the site"
     : site.status === "FINISHED" ? "Played on the site" : "Being played on the site";
+  // One link for everyone (YGO-193): the match page shows its players their match and anyone else the games, live.
+  const label = site.status === "FINISHED" ? (player ? "games and replays" : "games")
+    : player ? "open" : site.status === "OPEN" ? "watch when it starts" : "watch";
   return (
     <p className="site-note small">
-      {text} · <Link to={`/duels/match/${site.code}`}>{site.status === "FINISHED" ? "games and replays" : "open"}</Link>
+      {text} · <Link to={matchLink(site)}>{label}</Link>
     </p>
   );
+}
+
+/** A site match's page (YGO-193: the one link, for players and spectators alike). */
+export function matchLink(site: SiteMatchRef): string {
+  return `/duels/match/${site.code}`;
+}
+
+/** A league match being played on the site right now (YGO-193): a game on, or who goes first being decided. */
+export function isLive(site?: SiteMatchRef | null): site is SiteMatchRef {
+  return site != null && (site.status === "PLAYING" || site.status === "DECIDING");
 }
 
 /**

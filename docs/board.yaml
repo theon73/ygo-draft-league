@@ -77,28 +77,6 @@ epics:
 
 items:
   # ---- Run the March 2017 league on the site ----
-  - id: YGO-189
-    title: Master Rule as a duel setting
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-15 - a duel setting under "More rules", always defaulting to the current rules (MR5); a league
-      setting later, once league matches are played on the site. MR3 for the March 2017 league. Also MR3's separate
-      Pendulum Zones on screen, and no Extra Monster Zones before MR4.
-    links: [docs/newer-cards.md]
-
-  - id: YGO-192
-    title: League matches played on the site
-    status: doing
-    epic: league-2017
-    notes: >
-      Play a league match from the schedule or bracket as a Player Duel: the league's best-of and Master Rule, both
-      decks must pass the league's deck check (re-checked before every game), games can span sittings, and the
-      result is recorded final as the match is decided. Reporting by hand still works, except while a site match is
-      under way. Replays: either player asks to replay the current or last game, the other agrees, and it doesn't
-      count (a finished regular-season match is reopened and its result withdrawn; playoffs go to the commissioner).
-    links: [docs/multiplayer-spike.md]
-
   - id: sorted-deck-search
     title: Deck searches list cards in a sorted order
     status: next
@@ -257,9 +235,9 @@ items:
       days close. League matches never expire (their result belongs to the league; one live per league match, and
       either player can open it). Tell the players when one closes.
 
-  - id: spectating
+  - id: YGO-193
     title: Watch a duel live from a neutral seat
-    status: idea
+    status: doing
     epic: league-extras
     needs: [YGO-192]
     notes: >
@@ -269,6 +247,19 @@ items:
       with match scheduling (others see when to tune in). Theo decided 2026-12-15: anyone with the link can watch. In a
       league there's a fast track too: a Watch button on the match in the schedule, and the league's home page shows
       the games being played right now, one click to spectate. Spectators see the duel live, with no delay.
+    links: [docs/multiplayer-spike.md]
+
+  - id: YGO-194
+    title: Watch a practice duel against the bot
+    status: next
+    epic: league-extras
+    needs: [YGO-193]
+    notes: >
+      Theo agreed 2026-12-15: a practice duel's own link (/duels/<id>) is the one to share. Its player plays; anyone
+      else signed in with the link watches from the neutral seat, the bot's moves played back like a person's. Hand
+      tests and admins' test duels stay private; a revealed duel's spectators still see only what's public. A "Copy
+      link to watch" on the player's duel screen. The duel service already supports it (YGO-193); the league app needs
+      a watch call for practice duels with both names, and the duel page picks the role.
     links: [docs/multiplayer-spike.md]
 
   - id: league-history
@@ -294,7 +285,3 @@ items:
     notes: Not a launch blocker (Theo, 2026-12-04); by email until then. What to keep and remove is in PLANNING.md.
 
   # ---- Tooling ----
-  - id: YGO-191
-    title: Epics on the sprint board
-    status: doing
-    notes: Epics with a goal and a when, items filed under them with what they need first; a By epic view.

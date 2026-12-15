@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiPost, apiPut } from "../../api/client";
 import { useConfirm } from "../../components/Feedback";
@@ -17,6 +17,8 @@ import PlayoffBracket from "./PlayoffBracket";
 import { Matchups, matchLength } from "./SchedulePage";
 import { DraftSummary, RecentPicks } from "./SeasonDraftPage";
 import { useSeason } from "./SeasonLayout";
+import { isLive, matchLink } from "./SitePlay";
+import type { SiteMatchRef } from "../../api/client";
 
 // The season's Overview tab (YGO-31): where a season opens. What's waiting on you first, then
 // what matters for the season's state:
@@ -265,8 +267,14 @@ function SeasonOverview({ base }: { base: string }) {
   const { league } = useLeague();
   const { season, messagesVersion } = useSeason();
   const navigate = useNavigate();
-  const schedule = useApi<Schedule>(`${base}/schedule`);
-  const playoffs = useApi<Playoffs>(`${base}/playoffs`);
+  // Looked at again every 30 seconds while the page is on screen, so "Live now" (YGO-193) stays current.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, LIVE_POLL_MS);
+    return () => clearInterval(t);
+  }, []);
+  const schedule = useApi<Schedule>(`${base}/schedule`, String(tick));
+  const playoffs = useApi<Playoffs>(`${base}/playoffs`, String(tick));
   const standings = useApi<SeasonStandings>(`${base}/standings`);
   const feed = useApi<SeasonTransaction[]>(`${base}/transactions`, String(messagesVersion));   // a trade can land live
   if (!schedule.data || !playoffs.data || !standings.data) return <Loading />;
@@ -292,6 +300,7 @@ function SeasonOverview({ base }: { base: string }) {
         </p>
       )}
       {complete && <WhatsNext />}
+      <LiveNow schedule={s} playoffs={p} />
 
       {bracket ? (
         <section className="overview-section">
@@ -336,6 +345,43 @@ function SeasonOverview({ base }: { base: string }) {
         </section>
       </div>
     </>
+  );
+}
+
+const LIVE_POLL_MS = 30_000;
+
+/**
+ * The league's matches being played on the site right now (YGO-193): one click to watch (anyone in the league; the
+ * players open their own). Regular season and playoffs alike, whatever their week.
+ */
+function LiveNow({ schedule, playoffs }: { schedule: Schedule; playoffs: Playoffs }) {
+  const live: { id: string; a: string; b: string; where: string; site: SiteMatchRef; mine: boolean }[] = [
+    ...schedule.weeks.flatMap((w) => w.matches.filter((m) => isLive(m.site)).map((m) => ({
+      id: m.id, a: m.a.name, b: m.b?.name ?? "?", where: `Week ${w.week}`, site: m.site!, mine: m.mine,
+    }))),
+    ...playoffs.matches.filter((m) => isLive(m.site)).map((m) => ({
+      id: m.id, a: m.a?.name ?? "?", b: m.b?.name ?? "?", where: m.label, site: m.site!, mine: m.mine,
+    })),
+  ];
+  if (live.length === 0) return null;
+  return (
+    <section className="overview-section live-now">
+      <div className="section-head">
+        <h4><span className="live-dot" aria-hidden="true" />Live now</h4>
+        <span className="muted small">being played on the site</span>
+      </div>
+      <ul className="live-list">
+        {live.map((g) => (
+          <li key={g.id}>
+            <span>
+              <strong>{g.a}</strong> vs <strong>{g.b}</strong>
+              <span className="muted small"> · {g.where} · {g.site.status === "DECIDING" ? "between games" : "game on"}</span>
+            </span>
+            <Link className="button sm primary" to={matchLink(g.site)}>{g.mine ? "Open match" : "Watch"}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

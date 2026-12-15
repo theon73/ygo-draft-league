@@ -32,6 +32,11 @@ public final class EngineDuel implements AutoCloseable {
     @SuppressWarnings("unchecked")
     private final List<Message>[] recentRevealed = new List[]{new ArrayList<>(), new ArrayList<>()};
     /**
+     * What a spectator may know (YGO-193), for {@link #neutralBoard}: the messages of the turn so far, as neither seat
+     * sees them privately. Nobody answers for a spectator, so the list starts again at each new turn instead.
+     */
+    private final List<Message> recentNeutral = new ArrayList<>();
+    /**
      * Turn counts on cards on the field (Wave-Motion Cannon; YGO-123), by place: the core announces them only in
      * messages, so the host keeps them (a replay announces them again). A card leaving its place loses its count.
      */
@@ -64,6 +69,8 @@ public final class EngineDuel implements AutoCloseable {
                     recent[1].add(Sight.of(m, 1));
                     recentRevealed[0].add(m);   // what both seats see between them: the core never names a card in a deck
                     recentRevealed[1].add(m);
+                    if (m instanceof NewTurn) recentNeutral.clear();
+                    recentNeutral.add(Sight.of(m, Sight.NEUTRAL));
                 }
                 switch (m) {
                     case Win w -> result = w;
@@ -192,6 +199,17 @@ public final class EngineDuel implements AutoCloseable {
         Board hidden = board(seat);
         return new Board(seat, hidden.turnPlayer(), hidden.phase(), hidden.turn(), hidden.lp(), hidden.me(),
                 side(1 - seat, 1 - seat), hidden.chain(), recentRevealed[seat]);
+    }
+
+    /**
+     * The duel as a spectator sees it (YGO-193): from {@code seat}'s side of the table, but knowing only what's public,
+     * as if they were neither player: both hands, face-down cards and Extra Decks hidden (but what an effect shows to
+     * everyone), the events of the turn so far in {@link Board#recent()}. Reads the duel, never changes it.
+     */
+    public Board neutralBoard(int seat) {
+        Board hidden = board(seat);
+        return new Board(seat, hidden.turnPlayer(), hidden.phase(), hidden.turn(), hidden.lp(), side(seat, Sight.NEUTRAL),
+                side(1 - seat, Sight.NEUTRAL), hidden.chain(), List.copyOf(recentNeutral));
     }
 
     /**

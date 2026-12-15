@@ -95,6 +95,34 @@ public final class Views {
     }
 
     /**
+     * A spectator's {@code state} (YGO-193): like a player's, from player 0's side ({@code seat} is theirs, {@code player}
+     * 0), with {@code "spectator": true}, never a prompt, and only what's public on the board ({@link
+     * LiveDuel#spectatorView}). {@code waitingFor} is "you" for player 0, "opponent" for player 1, as a player's would be
+     * from that side. A spectator sends nothing.
+     */
+    public static ObjectNode spectatorState(JsonMapper json, Texts texts, UUID id, LiveDuel duel, String status, DuelResult result) {
+        Board board = duel.spectatorView();
+        ObjectNode out = json.createObjectNode();
+        out.put("type", "state");
+        out.put("duel", id.toString());
+        out.put("seat", board.seat());
+        out.put("player", 0);
+        out.put("spectator", true);
+        out.put("seq", duel.answers());
+        out.put("revealed", false);
+        out.put("ruleset", duel.spec().rules().ruleset().name());
+        out.put("status", status);
+        out.set("board", board(json, board));
+        out.putNull("prompt");
+        Integer waiting = "ACTIVE".equals(status) ? duel.waitingFor().orElse(null) : null;
+        if (waiting == null) out.putNull("waitingFor");
+        else out.put("waitingFor", waiting == 0 ? "you" : "opponent");
+        out.set("result", result == null ? null : json.valueToTree(result));
+        label(out.get("board"), texts);
+        return out;
+    }
+
+    /**
      * Adds what a client shows to every card and effect in {@code node}: a card's {@code code} becomes its catalog
      * passcode with its {@code name}, a {@code description} gets its {@code descriptionText}, and an option list
      * ({@code options} of SelectOption) gets {@code optionTexts}. Hidden cards (code 0) stay nameless.

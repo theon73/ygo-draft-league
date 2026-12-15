@@ -1039,6 +1039,14 @@ p.start-playoffs { display: flex; align-items: center; gap: 0.75rem; flex-wrap: 
 .overview-section { margin: 0 0 1.5rem; }
 .overview-section > h4 { margin: 0 0 0.6rem; }
 .overview-section .section-head { margin-top: 0; }
+/* Live now (YGO-193): the league's matches being played on the site, each one click to watch. */
+.live-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.live-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.live-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--bad);
+  margin-right: 0.45rem; vertical-align: 0.05rem; animation: live-pulse 1.6s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 2rem; }
 ul.needs-you { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 ul.needs-you li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: var(--radius);
@@ -2305,6 +2313,9 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 .duel-hand { display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap; min-height: var(--zone); padding: 0.3rem 0; }
 .duel-hand-theirs { min-height: 0; gap: 0.2rem; }
+/* A spectator's bottom hand (YGO-193): card backs the size of a player's own hand. */
+.duel-hand-backs { gap: 0.3rem; align-items: center; }
+.duel-hand-backs > .duel-card-back { width: var(--card-w); }
 .duel-hand .duel-card { height: auto; padding: 0.15rem; }
 
 .duel-pile { width: var(--zone); height: var(--zone); flex: none; display: flex; flex-direction: column; align-items: center;
@@ -2351,7 +2362,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); padding: 0.25rem; }
 .duel-menu-title { font-size: 0.75rem; color: var(--text-2); padding: 0.25rem 0.55rem 0.3rem; border-bottom: 1px solid var(--border-soft);
   margin-bottom: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.duel-menu button { justify-content: flex-start; text-align: left; background: transparent; border: none; padding: 0.45rem 0.6rem; font-size: 0.92rem; }
+.duel-menu button { justify-content: flex-start; text-align: left; background: transparent; border: none; padding: 0.45rem 0.6rem; font-size: 0.92rem;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }   /* a long effect label wraps inside the menu */
 .duel-menu button:hover:not(:disabled), .duel-menu button:focus-visible { background: var(--accent-wash); color: var(--accent-strong); outline: none; }
 .duel-menu .duel-menu-cancel { color: var(--text-2); border-top: 1px solid var(--border-soft); margin-top: 0.2rem; font-size: 0.85rem; }
 

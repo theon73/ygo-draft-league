@@ -16,6 +16,9 @@ final class Sight {
 
     private Sight() {}
 
+    /** The "seat" of a spectator (YGO-193): no card is theirs, so they see only what's public. */
+    static final int NEUTRAL = -1;
+
     /** {@code m} as {@code seat} may see it: the same message, with codes blanked where the seat can't see the card. */
     static Message of(Message m, int seat) {
         return switch (m) {
