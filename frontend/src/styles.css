@@ -2177,6 +2177,10 @@ nav.tabs.lobby-tabs > button.active { color: var(--text); border-bottom-color: v
 .duel-replay-turn { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; color: var(--text-2); }
 .duel-turn { color: var(--text-2); font-size: 0.9rem; }
 .duel-concede { margin-left: auto; }
+/* A practice duel's "Copy link to watch" (YGO-194), at the right before Concede; a spectator's line saying whose duel. */
+.duel-share { margin-left: auto; }
+.duel-share + .duel-concede { margin-left: 0; }
+.duel-watching { color: var(--text-2); font-size: 0.9rem; }
 /* Against a person (YGO-148): the turn clock and a player who left. */
 .duel-clock { display: inline-flex; gap: 0.4rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; }
 .duel-clock-side { padding: 0.1rem 0.55rem; border: 1px solid var(--border); border-radius: 999px; color: var(--text-2); }

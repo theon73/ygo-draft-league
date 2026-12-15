@@ -115,7 +115,8 @@ Theo, 2026-12-15: anyone with a match's link can watch, live, with no delay; lea
 
 - **One link** (Theo): `/duels/match/<code>` is the link to share. Its players get their match; anyone else signed in
   watches it (an open lobby they could join offers "just watch" on the page). A game's own link (`/duels/<duelId>`,
-  what a player's address bar shows) opened by anyone else leads to its match; practice duels stay private.
+  what a player's address bar shows) opened by anyone else leads to its match; a practice duel's is watched where it is
+  (YGO-194).
 - **Watching a match**: the spectator's page shows the score, what's happening
   between games (waiting for an opponent, rock-paper-scissors, who chooses first or second), and the game being played,
   live, on the duel screen in a watch mode: the host's side at the bottom, both players named, nothing to answer. The
@@ -127,6 +128,12 @@ Theo, 2026-12-15: anyone with a match's link can watch, live, with no delay; lea
 - **The turn clock pauses while both players are away** (Theo, 2026-12-15; spectators don't count): before, whoever's
   move it was could lose on time with nobody there, or get the turn's time back once the idle duel left memory,
   depending on the clock's length. One player away still doesn't pause it (their opponent can claim the win).
+- **Practice duels against the bot** (YGO-194, Theo): a practice duel's own link (`/duels/<duelId>`) is the one to
+  share ("Copy link to watch" on its player's screen). Its player plays; anyone else signed in watches it there from the
+  same neutral seat, the player at the bottom and the bot's moves played out like a person's. A spectator never sees a
+  site admin's revealed view. Hand tests and admins' test duels stay private. League app: `Duels.watchable`
+  (`GET /api/duels/{id}/watchable`: a match's game names its match, a practice duel its player and the bot's deck) and
+  `Duels.watchPractice` (`POST /api/duels/{id}/watch`).
 - **Code**: duel service `EngineDuel.neutralBoard`, `Views.spectatorState`, spectator tokens (`DuelTokens.SPECTATOR`) and
   connections in `DuelSessions`; league app `Matches.watch` (`POST /api/duels/matches/{code}/games/{duelId}/watch`);
   frontend `WatchMatch` (MatchPage) and `WatchScreen` (DuelPage).

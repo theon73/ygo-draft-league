@@ -115,6 +115,16 @@ class PracticeApiTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
         // YGO-193: a practice duel is no match's game, so its link never leads anyone to a match to watch.
         send(get("/api/duels/" + practiceId + "/match"), kaiba, null).andExpect(status().isNotFound());
+        // YGO-194: anyone else with its link watches it: Yugi against the bot, from the neutral seat.
+        send(get("/api/duels/" + practiceId + "/watchable"), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.match").doesNotExist())
+                .andExpect(jsonPath("$.player").value("Yugi"))
+                .andExpect(jsonPath("$.opponent").isNotEmpty());
+        when(service.spectatorToken(UUID.fromString(practiceId))).thenReturn(new DuelServiceClient.Token("watch-token", java.time.Instant.now()));
+        send(post("/api/duels/" + practiceId + "/watch"), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("watch-token"));
+        send(get("/api/duels/" + UUID.randomUUID() + "/watchable"), kaiba, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + UUID.randomUUID() + "/watch"), kaiba, null).andExpect(status().isNotFound());
         ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
         verify(service).start(spec.capture());
         assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(89631139, 89631139, 89631139);
@@ -322,6 +332,9 @@ class PracticeApiTest {
                 .andExpect(jsonPath("$.cards[0].copies").value(3))
                 .andExpect(jsonPath("$.cards[1].copies").value(2));
         send(get("/api/duels/" + first + "/hand-test"), kaiba, null).andExpect(status().isNotFound());
+        // YGO-194: a hand test stays private: no one else watches it.
+        send(get("/api/duels/" + first + "/watchable"), kaiba, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + first + "/watch"), kaiba, null).andExpect(status().isNotFound());
         send(post("/api/duels/" + first + "/new-hand"), yugi, "{\"hand\": [%d, %d, %d], \"second\": true}".formatted(dragon, dragon, magician))
                 .andExpect(status().isCreated());
         ArgumentCaptor<DuelSpec> captor = ArgumentCaptor.forClass(DuelSpec.class);

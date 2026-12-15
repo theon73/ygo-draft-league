@@ -33,8 +33,11 @@ import { numberOptions } from "../../components/selectOptions";
  */
 export default function DuelPage({ replay = false }: { replay?: boolean }) {
   const { duelId = "" } = useParams();
+  // Someone else's practice duel against the bot (YGO-194): its link lets anyone signed in watch it.
+  const [watching, setWatching] = useState<{ duelId: string; watch: Watching } | null>(null);
+  if (!replay && watching?.duelId === duelId) return <WatchScreen duelId={duelId} watch={watching.watch} />;
   // Keyed by the duel, so moving to another (a hand test's "New hand") starts the screen afresh.
-  return <DuelScreen key={duelId} duelId={duelId} replay={replay} />;
+  return <DuelScreen key={duelId} duelId={duelId} replay={replay} onWatch={(watch) => setWatching({ duelId, watch })} />;
 }
 
 /**
@@ -52,12 +55,16 @@ const whose = (sides: Sides, mine: boolean) => (mine && !sides.spectator ? "Your
 /** The same inside a sentence: "your", "opponent's", "Alice's". */
 const whoseLower = (sides: Sides, mine: boolean) => (sides.spectator ? whose(sides, mine) : whose(sides, mine).toLowerCase());
 
-/** A spectator's screen (YGO-193): a game of match `code`, its host at the bottom. `after`: under the game's result. */
-export interface Watching { code: string; host: string; guest: string; after?: string }
+/**
+ * A spectator's screen (YGO-193): a game of match `code`, its host at the bottom. `after`: under the game's result. A
+ * practice duel against the bot (YGO-194) has no `code`: its player is the host, the bot the guest, `deck` the bot's deck.
+ */
+export interface Watching { code?: string; host: string; guest: string; after?: string; deck?: string }
 
 /**
  * A spectator's duel screen (YGO-193): a game of a match, live, from a neutral seat (the host's side at the bottom, no
- * hand or Set card shown), and nothing to answer. The watch page puts it under the match's score.
+ * hand or Set card shown), and nothing to answer. The watch page puts it under the match's score; a practice duel's own
+ * link shows it on its own (YGO-194).
  */
 export function WatchScreen({ duelId, watch }: { duelId: string; watch: Watching }) {
   return <DuelScreen key={duelId} duelId={duelId} replay={false} watch={watch} />;
@@ -67,7 +74,7 @@ export function WatchScreen({ duelId, watch }: { duelId: string; watch: Watching
  * A hand test (YGO-137): the duel's summary says so. Its "New hand" deals again from the same settings as a new duel
  * and moves the page there.
  */
-function useHandTest(duelId: string, replay: boolean, watching = false) {
+function useHandTest(duelId: string, replay: boolean, watching = false, onWatch?: (watch: Watching) => void) {
   const navigate = useNavigate();
   const toast = useToast();
   const [summary, setSummary] = useState<DuelSummary | null>(null);
@@ -78,9 +85,15 @@ function useHandTest(duelId: string, replay: boolean, watching = false) {
     let live = true;
     duelApi.get(duelId).then((d) => live && setSummary(d), (e) => {
       // Not your duel (YGO-193): a game of a match goes to the match's page, where anyone with the link watches. The
-      // match link is the one to share; a game's link copied from a player's address bar leads there too.
+      // match link is the one to share; a game's link copied from a player's address bar leads there too. A practice
+      // duel against the bot (YGO-194) is watched right here, on its own link (its replay is its player's alone).
       if (!(e instanceof ApiError && e.status === 404)) return;
-      duelApi.matchOf(duelId).then(({ code }) => { if (live) navigate(`/duels/match/${code}`, { replace: true }); }, () => {});
+      duelApi.watchable(duelId).then((w) => {
+        if (!live) return;
+        if (w.match) navigate(`/duels/match/${w.match}`, { replace: true });
+        else if (replay) navigate(`/duels/${duelId}`, { replace: true });
+        else onWatch?.({ host: w.player ?? "Player", guest: "Bot", deck: w.opponent ?? undefined });
+      }, () => {});
     });
     return () => { live = false; };
   }, [duelId, watching]);
@@ -99,11 +112,13 @@ function useHandTest(duelId: string, replay: boolean, watching = false) {
   return { handTest, dealing, newHand, summary };
 }
 
-function DuelScreen({ duelId, replay, watch }: { duelId: string; replay: boolean; watch?: Watching }) {
+function DuelScreen({ duelId, replay, watch, onWatch }: {
+  duelId: string; replay: boolean; watch?: Watching; onWatch?: (watch: Watching) => void;
+}) {
   useOwnTokenCards();   // which tokens are printed cards (YGO-146): shown as they are, the rest drawn as token cards
   const confirm = useConfirm();
   const watching = watch !== undefined;
-  const hand = useHandTest(duelId, replay, watching);
+  const hand = useHandTest(duelId, replay, watching, onWatch);
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
   const [volume, setVolume] = useVolumeSetting();
@@ -127,7 +142,7 @@ function DuelScreen({ duelId, replay, watch }: { duelId: string; replay: boolean
   // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other. A
   // spectator's socket (YGO-193) is the same, with a spectator's token.
   const live = useDuelSocket(duelId, speed, holdFor, !replay, respondMode !== "auto",
-    watch ? () => matchApi.watch(watch.code, duelId) : undefined);
+    watch ? () => (watch.code ? matchApi.watch(watch.code, duelId) : duelApi.watch(duelId)) : undefined);
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
@@ -389,6 +404,11 @@ function DuelScreen({ duelId, replay, watch }: { duelId: string; replay: boolean
     <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
         {!watching && <BackLink match={hand.summary?.match ?? null} person={person} />}
+        {watch && !watch.code && (
+          <span className="duel-watching">
+            Watching {watch.host} against the bot{watch.deck ? ` · the bot's deck: ${watch.deck.replace(/^\[Bot\]\s*/, "")}` : ""}
+          </span>
+        )}
         <span className="duel-turn">Turn {board.turn} · {watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "your turn" : person ? `${opponentName}'s turn` : "opponent's turn"}</span>
         {watching && !finished && <WatchBar state={state} sides={sides} />}
         {inSeat && !finished && <PersonBar state={state} name={opponentName} onClaim={async () => {
@@ -411,6 +431,7 @@ function DuelScreen({ duelId, replay, watch }: { duelId: string; replay: boolean
             </button>
           </span>
         )}
+        {inSeat && hand.summary?.purpose === "PRACTICE" && <WatchLink duelId={duelId} />}
         {!finished && inSeat && !hand.handTest && (
           <button type="button" className="link duel-concede"
             onClick={async () => {
@@ -859,6 +880,29 @@ function WatchResult({ state, watch }: { state: DuelState; watch: Watching }) {
       {r && <p className="muted">{how[r.reason]} · {r.turns} turn{r.turns === 1 ? "" : "s"}</p>}
       {watch.after && <p>{watch.after}</p>}
     </Dialog>
+  );
+}
+
+/**
+ * A practice duel's "Copy link to watch" (YGO-194): its own link, which anyone else signed in opens as a spectator
+ * (neither hand nor Set card shown; the bot's moves played out like a person's).
+ */
+function WatchLink({ duelId }: { duelId: string }) {
+  const toast = useToast();
+  const copy = async () => {
+    const link = `${location.origin}/duels/${duelId}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast("Link copied: anyone signed in who opens it watches this duel", "good");
+    } catch {
+      toast(`Couldn't copy: the link is ${link}`, "bad");
+    }
+  };
+  return (
+    <button type="button" className="link sm duel-share" onClick={() => void copy()}
+            title="Anyone signed in with the link can watch this duel live, without seeing your hand">
+      Copy link to watch
+    </button>
   );
 }
 

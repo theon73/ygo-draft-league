@@ -235,23 +235,9 @@ items:
       days close. League matches never expire (their result belongs to the league; one live per league match, and
       either player can open it). Tell the players when one closes.
 
-  - id: YGO-193
-    title: Watch a duel live from a neutral seat
-    status: doing
-    epic: league-extras
-    needs: [YGO-192]
-    notes: >
-      Anyone in the room beyond the two players watches the duel live from a neutral position (no hidden cards), as
-      Dueling Nexus does; for league matches when people are around, and for Player Duels in general. Plus a
-      Spectate button, so watchers can join a match before both players are ready and follow it game to game. Pairs
-      with match scheduling (others see when to tune in). Theo decided 2026-12-15: anyone with the link can watch. In a
-      league there's a fast track too: a Watch button on the match in the schedule, and the league's home page shows
-      the games being played right now, one click to spectate. Spectators see the duel live, with no delay.
-    links: [docs/multiplayer-spike.md]
-
   - id: YGO-194
     title: Watch a practice duel against the bot
-    status: next
+    status: doing
     epic: league-extras
     needs: [YGO-193]
     notes: >
