@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,6 +26,16 @@ class MessageParserTest {
         b.flip();
         assertThat(MessageParser.parse(Message.MSG_SELECT_CARD, b))
                 .isEqualTo(new SelectCard(1, true, 1, 2, java.util.List.of(new CardRef(89631139, 0, 0x02, 3, 0xa))));
+    }
+
+    @Test
+    void parsesConfirmedCards() {
+        // YGO-182: the core's MSG_CONFIRM_CARDS: the player shown, then each card's code, controller, location, sequence.
+        ByteBuffer b = ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN);
+        b.put((byte) 0).putInt(1).putInt(44095762).put((byte) 1).put((byte) 0x08).putInt(3);
+        b.flip();
+        assertThat(MessageParser.parse(Message.MSG_CONFIRM_CARDS, b))
+                .isEqualTo(new Message.Confirm(0, List.of(new CardRef(44095762, 1, 0x08, 3, 0))));
     }
 
     @Test

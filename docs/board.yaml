@@ -11,13 +11,21 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-181
-    title: Bot rules for the tier-3 cards on the fallback
+  - id: YGO-182
+    title: Bot rules for the tier-2 cards on the fallback
     status: doing
     notes: >
-      The 88 Gauntlet tier-3 cards the coverage report leaves to the generic fallback, grouped like YGO-143's tier
-      4-6 review. Proposal in docs/bot-card-rules.md ("Coverage review: tier 3"), decided by Theo as recommended (2026-12-14).
+      The 216 Gauntlet tier-2 cards the coverage report leaves to the generic fallback, grouped like YGO-181's tier 3.
+      Decided by Theo as recommended (2026-12-14), group 8 reworked so no card is dead (docs/bot-card-rules.md, "Coverage review: tier 2").
     links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
+
+  - id: revealed-cards
+    title: Show players the cards an effect reveals to them
+    status: idea
+    notes: >
+      Since YGO-182 the duel reads the core's "cards shown" message (Message.Confirm: Mind Haxorz, Seal of the Ancients, a
+      revealed hand card), but only the bots use it; the duel page ignores it, so a person who plays Mind Haxorz sees nothing.
+    links: [backend/duel-service/src/main/java/com/ygoleague/duel/engine/Message.java, frontend/src/pages/duel/DuelPage.tsx]
 
   - id: seat-handoff
     title: Hand a seat to another member

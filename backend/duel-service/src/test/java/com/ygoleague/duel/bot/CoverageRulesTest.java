@@ -274,8 +274,9 @@ class CoverageRulesTest {
     @Test
     void otherFlipSummonTriggersDontMakeFlipMonsters() {
         assertThat(rules.isFlipMonster(23401839)).isFalse();   // Senju of the Thousand Hands: also on its Normal Summon
-        // Turning face-down without a flip effect to use next turn: left to the fallback.
-        assertThat(coverage.cover(MID_SHIELD_GARDNA)).isNull();
+        // Turning face-down without a flip effect to use next turn: not group 6's rule. Since YGO-182 it's the tier 2
+        // review's (group 7: face-down in Main Phase 2).
+        assertThat(coverage.cover(MID_SHIELD_GARDNA)).isNotEqualTo(CoverageRules.Cover.FACE_DOWN).isEqualTo(CoverageRules.Cover.SACRIFICE);
     }
 
     // ---- the report

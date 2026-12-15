@@ -47,7 +47,12 @@ final class CoverageRules {
         BATTLE("battle response, at its moment"),
         TRAP_MONSTER("Trap monster: a blocker, or a Tribute at their End Phase"),
         SACRIFICE("its family rule, the sacrifice its cost"),
-        NEVER("never, unless a deck plan uses it");
+        NEVER("never, unless a deck plan uses it"),
+        // YGO-182, the tier 2 review (CoverageTier2).
+        FIELD_SPELL("Field Spell: when it helps the bot's monsters more, never over its own"),
+        BOOST("battle trick or boost: when it wins more battles"),
+        NARROW("narrow use: its one good moment"),
+        BLUFF("bluff: Set, never activated");
 
         final String label;
 
@@ -245,12 +250,14 @@ final class CoverageRules {
     private final Values values;
     private final Cards cards;
     final CoverageTier3 tier3;
+    final CoverageTier2 tier2;
 
     CoverageRules(CardRules rules, Cards cards) {
         this.rules = rules;
         this.values = rules.values();
         this.cards = cards;
         this.tier3 = new CoverageTier3(rules);
+        this.tier2 = new CoverageTier2(rules, this);
     }
 
     /**
@@ -259,6 +266,8 @@ final class CoverageRules {
      */
     Cover cover(int code) {
         Cover c = TABLE.get(code);
+        if (c != null) return c;
+        c = CoverageTier2.TABLE.get(code);   // YGO-182
         if (c != null) return c;
         boolean flips = values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip") || e.when().startsWith("trigger:flip"));
         return rules.turnsFaceDown(code) && flips ? Cover.FACE_DOWN : null;
@@ -285,6 +294,7 @@ final class CoverageRules {
         }
         if (code == ULTIMATE_OFFERING && isEffect(a, board)) offeringTributes = plannedOfferingTributes;
         tier3.commit();
+        tier2.commit(tier3);
     }
 
     // ---- verdicts
@@ -296,6 +306,7 @@ final class CoverageRules {
     CardRules.Verdict verdict(Activatable a, Board board, boolean response) {
         Cover cover = cover(a.card().code());
         if (cover == null) return CardRules.Verdict.no("not covered");
+        if (cover != Cover.WHENEVER && CoverageTier2.TABLE.containsKey(a.card().code())) return tier2.verdict(a, board, response);
         return switch (cover) {
             case WHENEVER -> new CardRules.Verdict(1, null, "fine whenever offered");
             case LOCK -> lock(a, board);
@@ -320,6 +331,7 @@ final class CoverageRules {
             case TRAP_MONSTER -> tier3.trapMonster(a, board);
             case SACRIFICE -> tier3.sacrifice(a, board, response);
             case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
+            case FIELD_SPELL, BOOST, NARROW, BLUFF -> CardRules.Verdict.no("a tier 2 card outside its table");
         };
     }
 
@@ -571,6 +583,10 @@ final class CoverageRules {
      * What a monster brought now is worth (rule 19): the battles it wins this turn (Main Phase 1) plus its body while
      * it stays, or its body alone when it holds the field; 0 when it does neither.
      */
+    int summonWorth(int attack, boolean attacks, boolean stays, Board board) {
+        return worth(attack, attacks, stays, board);
+    }
+
     private int worth(int attack, boolean attacks, boolean stays, Board board) {
         boolean main1 = board.myTurn() && board.phase() == MAIN1 && board.turn() > 1;
         int battle = attacks && main1 ? rules.battleGainWith(List.of(attack), List.of(), board) - rules.battleGainWith(List.of(), List.of(), board) : 0;

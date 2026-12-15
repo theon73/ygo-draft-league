@@ -30,6 +30,9 @@ final class Sight {
             }
             case Draw d -> d.player() == seat ? d : new Draw(d.player(), d.cards().stream()
                     .map(c -> (c.position() & Board.POS_FACEUP) != 0 ? c : blank(c)).toList());
+            // Cards shown to one player: the others learn only where they are, unless the cards are theirs (YGO-182).
+            case Message.Confirm c -> c.player() == seat ? c : new Message.Confirm(c.player(), c.cards().stream()
+                    .map(r -> r.controller() == seat || isPublic(r) ? r : blank(r)).toList());
             default -> m;
         };
     }

@@ -17,6 +17,16 @@ class SightTest {
     private static final int FACEUP_ATTACK = 0x1, FACEDOWN_DEFENSE = 0x8, FACEDOWN = 0xa, FACEUP = 0x5;
 
     @Test
+    void confirmedCardsAreSeenOnlyByThePlayerTheyreShownTo() {
+        // YGO-182: Mind Haxorz shows seat 0 the opponent's Set card; seat 1 owns it and sees it anyway.
+        Message.Confirm shown = new Message.Confirm(0, List.of(new CardRef(CODE, 1, SZONE, 2, 0)));
+        assertThat(Sight.of(shown, 0)).isEqualTo(shown);
+        assertThat(Sight.of(shown, 1)).isEqualTo(shown);
+        Message.Confirm theirs = new Message.Confirm(1, List.of(new CardRef(CODE, 1, HAND, 0, 0)));
+        assertThat(((Message.Confirm) Sight.of(theirs, 0)).cards().getFirst().code()).isZero();
+    }
+
+    @Test
     void aSearchIsHiddenFromTheOpponentButNotItsOwner() {
         Move search = new Move(new CardRef(CODE, 0, DECK, 10, FACEDOWN), new CardRef(CODE, 0, HAND, 3, FACEDOWN), 0x40);
         assertThat(Sight.of(search, 0)).isEqualTo(search);

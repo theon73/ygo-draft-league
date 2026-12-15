@@ -60,6 +60,13 @@ public final class Answers {
         return new byte[]{-1};
     }
 
+    /** Sort cards: each card's new place, in the order the prompt listed them (0 first: the top of the Deck). */
+    public static byte[] order(int[] places) {
+        byte[] out = new byte[places.length];
+        for (int i = 0; i < places.length; i++) out[i] = (byte) places[i];
+        return out;
+    }
+
     /** Announce race: the chosen {@code RACE_*} bits. */
     public static byte[] race(long bits) {
         return buffer(8).putLong(bits).array();
