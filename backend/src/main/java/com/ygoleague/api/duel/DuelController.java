@@ -139,6 +139,21 @@ public class DuelController {
         return duels.matchOf(id);
     }
 
+    /**
+     * What anyone signed in may watch of a duel that isn't theirs (YGO-194): its match (a match's game), or its player
+     * and the bot's deck (a practice duel). 404 for any other duel.
+     */
+    @GetMapping("/{id}/watchable")
+    public Duels.Watchable watchable(@PathVariable UUID id) {
+        return duels.watchable(id);
+    }
+
+    /** A spectator's token for a practice duel's socket (YGO-194): anyone signed in with its link; 404 for any other duel. */
+    @PostMapping("/{id}/watch")
+    public Duels.Connection watch(@PathVariable UUID id) {
+        return duels.watchPractice(id);
+    }
+
     @PostMapping("/{id}/connection")
     public Duels.Connection connect(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
         return duels.connect(id, user.userId());

@@ -148,6 +148,8 @@ class MatchApiTest {
         send(post("/api/duels/matches/" + code + "/games/" + UUID.randomUUID() + "/watch"), joey, null).andExpect(status().isNotFound());
         send(post("/api/duels/matches/nonsense/games/" + first + "/watch"), joey, null).andExpect(status().isNotFound());
         send(post("/api/duels/" + first + "/connection"), joey, null).andExpect(status().isNotFound());   // never a player's seat
+        send(get("/api/duels/" + first + "/watchable"), joey, null).andExpect(jsonPath("$.match").value(code));   // YGO-194
+        send(post("/api/duels/" + first + "/watch"), joey, null).andExpect(status().isNotFound());   // a match's game: through its match
         // A game's link opened by someone else leads to its match (YGO-193: the match link is the one to share).
         send(get("/api/duels/" + first + "/match"), joey, null).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
         send(get("/api/duels/" + UUID.randomUUID() + "/match"), joey, null).andExpect(status().isNotFound());

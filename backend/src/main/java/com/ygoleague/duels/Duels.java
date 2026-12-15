@@ -16,7 +16,8 @@ import java.util.UUID;
  * player ({@code player_duel}), hands a player a token for their socket, and reads results back. Only the duel
  * service decides results, and only this app can ask it (shared secret), so a browser can't forge one.
  * <p>
- * A user only ever sees their own duels: anyone else's answer 404, like leagues they aren't in.
+ * A user only ever plays and replays their own duels: anyone else's answer 404, like leagues they aren't in. Others may
+ * only watch: a match's games (YGO-193) and practice duels against the bot (YGO-194), never hand tests or test duels.
  */
 @Service
 public class Duels {
@@ -192,6 +193,35 @@ public class Duels {
                         select m.code from player_duel d join duel_match m on m.id = d.match_id where d.duel_id = ? limit 1""")
                 .param(duel).query(String.class).optional().map(MatchOf::new)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel"));
+    }
+
+    /**
+     * What someone opening a duel that isn't theirs may watch (YGO-194), for anyone signed in: a game of a match leads to
+     * the match ({@code match}, YGO-193); a practice duel against the bot is watched on its own link, with its player's
+     * name and the bot's deck ({@code player}, {@code opponent}). 404 for any other duel: hand tests and site admins' test
+     * duels stay private.
+     */
+    public record Watchable(String match, String player, String opponent) {}
+
+    public Watchable watchable(UUID duel) {
+        var match = db.sql("""
+                        select m.code from player_duel d join duel_match m on m.id = d.match_id where d.duel_id = ? limit 1""")
+                .param(duel).query(String.class).optional();
+        if (match.isPresent()) return new Watchable(match.get(), null, null);
+        return practiceDuel(duel).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel"));
+    }
+
+    /** A spectator's connection to a practice duel against the bot (YGO-194): anyone signed in with its link. */
+    public Connection watchPractice(UUID duel) {
+        if (practiceDuel(duel).isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel");
+        return watch(duel);
+    }
+
+    private java.util.Optional<Watchable> practiceDuel(UUID duel) {
+        return db.sql("""
+                        select u.display_name, d.opponent from player_duel d join app_user u on u.id = d.user_id
+                        where d.duel_id = ? and d.purpose = ? limit 1""")
+                .params(duel, PRACTICE).query((rs, n) -> new Watchable(null, rs.getString(1), rs.getString(2))).optional();
     }
 
     /** A spectator's token for a duel's socket (YGO-193); the caller checks they may watch it. */

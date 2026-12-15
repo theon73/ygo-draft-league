@@ -122,8 +122,13 @@ export const duelApi = {
   handTest: (id: string) => apiGet<HandTestView>(`/duels/${id}/hand-test`),
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
   replay: (id: string, turn: number) => apiGet<Replay>(`/duels/${id}/replay?turn=${turn}`),
-  /** The match a duel is a game of (YGO-193): its page is the one link to share; 404 for any other duel. */
-  matchOf: (id: string) => apiGet<{ code: string }>(`/duels/${id}/match`),
+  /**
+   * What you may watch of a duel that isn't yours (YGO-194): its match (a game of one), or its player and the bot's deck
+   * (a practice duel). 404 for any other duel.
+   */
+  watchable: (id: string) => apiGet<{ match: string | null; player: string | null; opponent: string | null }>(`/duels/${id}/watchable`),
+  /** A spectator's connection to a practice duel against the bot (YGO-194): anyone signed in with its link. */
+  watch: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/watch`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
 };
 
