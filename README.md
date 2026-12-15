@@ -23,6 +23,25 @@ Check: http://localhost:8080/api/health and http://localhost:5173 (use "Dev: log
 
 The dev profile also seeds demo leagues named `[Demo] …` (owned by alice), one per stage of a season: setup, draft in progress, mid-season, playoffs, complete, and a second season. They need the card catalog and ban lists, so on a fresh database run `syncCatalog` and `importBanLists` before the first `bootRun -Pdev`. If you started it without them, the log says the demos were skipped: run both commands and restart.
 
+### Duel service (for duels against bots or players)
+
+Duels run in a second Spring Boot app, `backend/duel-service`, on port 8090. The league app and the Vite dev server already point at it; it only needs a shared secret and the duel engine built once.
+
+1. Add a line to `backend/.env` (copy `backend/.env.example` first if you have none). Both apps read it, so they share the secret; restart the league app after adding it:
+   ```
+   DUEL_SERVICE_SECRET=any-long-string
+   ```
+2. Build the engine once (fetches the pinned core, card scripts and card data, then compiles the core; needs git and clang++ or g++):
+   ```bash
+   cd backend && ./gradlew :duel-service:buildEngineCore
+   ```
+3. Start it next to the league app:
+   ```bash
+   cd backend && ./gradlew :duel-service:bootRun     # :8090, same Postgres, schema `duel`
+   ```
+
+Check: http://localhost:8090/actuator/health. More in [backend/duel-service/README.md](backend/duel-service/README.md).
+
 ### Google sign-in (optional locally)
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, configure the OAuth consent screen (External, Testing; add yourself as a test user), then create an **OAuth client ID** of type *Web application*.

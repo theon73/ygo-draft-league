@@ -37,6 +37,13 @@ class SightTest {
     }
 
     @Test
+    void aSearchIntoAPublicHandIsSeen() {
+        // YGO-183: under Respect Play or Mind on Air the card arrives face-up, so the opponent learns it like the table does.
+        Move search = new Move(new CardRef(CODE, 0, DECK, 10, FACEDOWN), new CardRef(CODE, 0, HAND, 3, FACEUP), 0x40);
+        assertThat(Sight.of(search, 1)).isEqualTo(search);
+    }
+
+    @Test
     void aSetCardIsHiddenAndASummonIsNot() {
         Move set = new Move(new CardRef(CODE, 0, HAND, 1, FACEDOWN), new CardRef(CODE, 0, SZONE, 2, FACEDOWN), 0);
         assertThat(((Move) Sight.of(set, 1)).to().code()).isZero();

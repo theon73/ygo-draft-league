@@ -300,6 +300,9 @@ export type DuelEvent =
   // YGO-116: coins (1 heads, 0 tails; type 130) or dice (1-6; type 131), and a Deck shuffled.
   | { kind: "Toss"; type: number; player: number; results: number[] }
   | { kind: "ShuffleDeck"; player: number }
+  // YGO-183: cards an effect showed `player` (Mind Haxorz, Seal of the Ancients, a revealed hand card). Codes are 0
+  // where the cards were shown to the other player and you can't see them.
+  | { kind: "Confirm"; player: number; cards: CardRef[] }
   // YGO-121: a declaration (hint 6 a Type, 7 an Attribute: value is the bits; 8 a card: code and name; 9 a number).
   | { kind: "Hint"; hint: number; player: number; value: number; code: number; name?: string };
 

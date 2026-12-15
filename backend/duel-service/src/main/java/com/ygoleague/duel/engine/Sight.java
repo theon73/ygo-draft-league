@@ -9,7 +9,8 @@ import com.ygoleague.duel.engine.Message.PosChange;
  * What a seat may know of an event (YGO-115): the core sends every card's code to both players, and a client must not
  * learn the opponent's draws, searches or Set cards from them. A seat sees the code of a card that is or was its own,
  * and of the opponent's cards only where they are public: in the Graveyard, or face-up on the field, banished or in
- * the Extra Deck. Hands and decks are private; a card drawn face-up (the core's "public" draw) isn't.
+ * the Extra Deck. Hands and decks are private, except a hand card face-up because an effect keeps that hand public; a card drawn
+ * face-up (the core's "public" draw) isn't either.
  */
 final class Sight {
 
@@ -41,9 +42,11 @@ final class Sight {
     static boolean isPublic(CardRef c) {
         return switch (c.location()) {
             case Board.LOCATION_GRAVE -> true;
-            case Board.LOCATION_MZONE, Board.LOCATION_SZONE, Board.LOCATION_REMOVED, Board.LOCATION_EXTRA ->
+            // A hand card is face-up only while an effect keeps that hand public (YGO-183: Mind on Air, Respect Play).
+            case Board.LOCATION_MZONE, Board.LOCATION_SZONE, Board.LOCATION_REMOVED, Board.LOCATION_EXTRA,
+                 Board.LOCATION_HAND ->
                     (c.position() & Board.POS_FACEUP) != 0;
-            default -> false;   // hand, deck, Xyz material and anything else
+            default -> false;   // deck, Xyz material and anything else
         };
     }
 

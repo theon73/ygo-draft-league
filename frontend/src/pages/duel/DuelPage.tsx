@@ -129,6 +129,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const [attacking, setAttacking] = useState(false);
   const [attacker, setAttacker] = useState<string | null>(null);
   const log = useEventLog(state, replay ? replayed.controls.jumps : 0);
+  const [revealed, closeRevealed] = useRevealed(state, replay ? replayed.controls.jumps : 0);
   const [tab, setTab] = useState<SideTab>("card");
   /** The newest log line you've seen: the Log tab counts the ones after it. */
   const [seenId, setSeenId] = useState(-1);
@@ -323,6 +324,10 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
     // Called, not rendered, so a prompt answered on the board gives no dialog at all.
     const body = DialogBody({ prompt, board, answer, onHover: setHovered, declarable, searchDeclarable });
     if (body) dialog = <Dialog title={promptTitle(prompt, board)}>{body}</Dialog>;
+  }
+  // YGO-183: cards an effect showed you, once nothing else is asked over the board.
+  if (!dialog && !finished && revealed && !animating) {
+    dialog = <RevealedDialog cards={revealed} board={board} onHover={setHovered} onClose={closeRevealed} />;
   }
 
   const middle = (
@@ -1334,6 +1339,17 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
         : e.hint === 8 ? (e.name ?? "a card") : String(e.value);
       return { text: `${who(e.player)} declared: ${what}`, mine: e.player === board.seat };
     }
+    case "Confirm": {
+      // YGO-183: cards an effect showed one player.
+      const names = (cs: CardRef[]) => cs.map((c) => c.name ?? "a card").join(", ");
+      const own = e.cards.filter((c) => c.controller === board.seat), theirs = e.cards.filter((c) => c.controller !== board.seat);
+      if (e.player === board.seat) {
+        const parts = [theirs.length ? `the opponent's ${names(theirs)}` : "", own.length ? `your ${names(own)}` : ""].filter(Boolean);
+        return { text: `You saw ${parts.join(" and ")}`, mine: true };
+      }
+      const seen = own.length ? `your ${names(own)}` : `${theirs.length} of their own card${theirs.length === 1 ? "" : "s"}`;
+      return { text: `Opponent saw ${seen}`, mine: false };
+    }
     case "Attack": {
       const attacker = findCard(board, cardKey(e.attacker));
       const target = e.target ? findCard(board, cardKey(e.target)) : null;
@@ -1347,6 +1363,55 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
     default:
       return null;
   }
+}
+
+/**
+ * Cards an effect showed you (YGO-183: Mind Haxorz, Seal of the Ancients, a revealed hand card), one reveal at a time,
+ * oldest first, until you close it. Like the log, a replay's jump starts over from the step shown.
+ */
+function useRevealed(state: DuelState | null, resetKey = 0): [CardRef[] | null, () => void] {
+  const [queue, setQueue] = useState<CardRef[][]>([]);
+  const last = useRef<DuelEvent[] | null>(null);
+  const key = useRef(resetKey);
+  useEffect(() => {
+    if (!state) return;
+    if (key.current !== resetKey) {
+      key.current = resetKey;
+      last.current = state.board.recent;
+      setQueue([]);
+      return;
+    }
+    const fresh = freshEvents(last.current, state.board.recent);
+    last.current = state.board.recent;
+    const shown = fresh.flatMap((e) => (e.kind === "Confirm" && e.player === state.board.seat
+      && e.cards.some((c) => c.code && c.controller !== state.board.seat) ? [e.cards.filter((c) => c.code)] : []));
+    if (shown.length) setQueue((q) => [...q, ...shown]);
+  }, [state, resetKey]);
+  return [queue[0] ?? null, () => setQueue((q) => q.slice(1))];
+}
+
+/** The cards an effect showed you, with where each is; hover one to read it in the side panel. */
+function RevealedDialog({ cards, board, onHover, onClose }: {
+  cards: CardRef[]; board: Board; onHover: (c: CardRef) => void; onClose: () => void;
+}) {
+  return (
+    <Dialog title={cards.length === 1 ? "A card shown to you" : `${cards.length} cards shown to you`} hideable={false}>
+      <div className="duel-picker duel-chain-cards">
+        {cards.map((c) => (
+          <button key={cardKey(c)} type="button" className="duel-pick" onMouseEnter={() => onHover(c)} onFocus={() => onHover(c)}
+            onClick={() => onHover(c)}>
+            <CardFace card={c} />
+            <small>{c.name ?? "Card"}</small>
+            <small className="muted">{where(c, board)}</small>
+          </button>
+        ))}
+      </div>
+      <p className="muted">They go back where they were. The log keeps their names.</p>
+      <div className="duel-buttons">
+        <button type="button" className="primary" onClick={onClose}>Back to the duel</button>
+      </div>
+    </Dialog>
+  );
 }
 
 function EventLog({ entries }: { entries: LogEntry[] }) {

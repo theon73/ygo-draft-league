@@ -63,7 +63,8 @@ export default function Field(props: Props) {
   return (
     <div className="duel-field">
       {props.middle}
-      {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. */}
+      {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. So does a hand an
+          effect keeps public (YGO-183, Mind on Air), its hidden cards as backs. */}
       {board.opponent.hand.length > 0 ? (
         <div className="duel-hand duel-hand-theirs revealed" aria-label={`Opponent's hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
           {board.opponent.hand.map((c) => <CardSlot key={c.sequence} card={c} {...props} />)}
@@ -183,7 +184,8 @@ function CardSlot(props: Props & { card: BoardCard }) {
   const mark = props.marks.get(cardKey(card));
   const onField = card.location === LOCATION.MZONE || card.location === LOCATION.SZONE;
   const defense = onField && card.monster !== false && card.location === LOCATION.MZONE && isDefense(card.position);
-  const faceDown = onField && isFaceDown(card.position);
+  // An unknown card is a back too: the hidden rest of an opponent's hand that is partly public (YGO-183, Mind on Air).
+  const faceDown = (onField && isFaceDown(card.position)) || !card.known;
   // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
   const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
   // The animations find cards on the field by place (not in your hand: its cards shift as it changes).

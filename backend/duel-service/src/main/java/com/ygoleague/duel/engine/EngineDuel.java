@@ -206,12 +206,22 @@ public final class EngineDuel implements AutoCloseable {
         boolean mine = player == viewer;
         List<Board.Card> monsters = cards(player, Ocg.LOCATION_MZONE, mine);
         List<Board.Card> spells = cards(player, Ocg.LOCATION_SZONE, mine);
-        List<Board.Card> hand = mine ? cards(player, Ocg.LOCATION_HAND, true) : List.of();
+        List<Board.Card> hand = mine ? cards(player, Ocg.LOCATION_HAND, true) : publicHand(player);
         List<Board.Card> grave = cards(player, Ocg.LOCATION_GRAVE, true);
         List<Board.Card> banished = cards(player, Ocg.LOCATION_REMOVED, mine);
         List<Board.Card> extra = mine ? cards(player, Ocg.LOCATION_EXTRA, true) : List.of();   // YGO-123: your own only
         return new Board.Side(monsters, spells, hand, duel.count(player, Ocg.LOCATION_HAND), grave, banished,
                 duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA), extra);
+    }
+
+    /**
+     * The opponent's hand while any of it is public (YGO-183: Mind on Air, Respect Play and the like keep a hand revealed):
+     * every card in order, the public ones known and the rest unknown, so the hand shows where each one sits. Empty
+     * otherwise, the usual case, when only its size is known.
+     */
+    private List<Board.Card> publicHand(int player) {
+        List<Board.Card> hand = cards(player, Ocg.LOCATION_HAND, false);
+        return hand.stream().anyMatch(c -> c != null && c.known()) ? hand : List.of();
     }
 
     /** A location's cards by sequence ({@code null} for an empty zone), face-down ones hidden unless {@code seeAll}. */

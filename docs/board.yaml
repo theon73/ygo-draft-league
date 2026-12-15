@@ -19,13 +19,15 @@ items:
       Decided by Theo as recommended (2026-12-14), group 8 reworked so no card is dead (docs/bot-card-rules.md, "Coverage review: tier 2").
     links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
 
-  - id: revealed-cards
+  - id: YGO-183
     title: Show players the cards an effect reveals to them
-    status: idea
+    status: doing
     notes: >
-      Since YGO-182 the duel reads the core's "cards shown" message (Message.Confirm: Mind Haxorz, Seal of the Ancients, a
-      revealed hand card), but only the bots use it; the duel page ignores it, so a person who plays Mind Haxorz sees nothing.
-    links: [backend/duel-service/src/main/java/com/ygoleague/duel/engine/Message.java, frontend/src/pages/duel/DuelPage.tsx]
+      The duel page shows the cards an effect showed you (Mind Haxorz, Seal of the Ancients, a revealed hand card) in a
+      dialog once nothing else is asked, and logs every reveal ("You saw...", "Opponent saw your..."). Built on YGO-182's
+      Message.Confirm. A hand an effect keeps public (Mind on Air, Respect Play) shows face-up on the board, its hidden
+      cards as backs, and cards moving into it are named in the log.
+    links: [frontend/src/pages/duel/DuelPage.tsx, backend/duel-service/src/main/java/com/ygoleague/duel/engine/EngineDuel.java]
 
   - id: seat-handoff
     title: Hand a seat to another member
