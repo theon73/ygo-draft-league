@@ -102,6 +102,17 @@ class CoverageTier1Test {
     // ---- 2. archetype supports
 
     @Test
+    void aFullFieldWithAnExtraMonsterZoneLeavesNoFreeZone() {
+        // The personality bench (YGO-186) crashed here: five monsters plus one in an Extra Monster Zone counted -1 free.
+        List<Card> six = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) six.add(monster(ME, i, 1000, 1000, POS_FACEUP_ATTACK));
+        Card mustering = inHand(MUSTERING_OF_THE_DARK_SCORPIONS, 0, TYPE_SPELL);
+        Board board = board(ME, MAIN1, six, List.of(), List.of(mustering, inHand(HARPIE_LADY, 1, TYPE_MONSTER)));
+        assertThat(CoverageRules.freeZones(board.me())).isZero();
+        assertThat(verdict(mustering, board, false).use()).isFalse();
+    }
+
+    @Test
     void toonWorldOnlyWithAToonToSummon() {
         Card world = inHand(TOON_WORLD, 0, TYPE_SPELL | TYPE_CONTINUOUS);
         Card toon = new Card(BLUE_EYES, ME, LOCATION_HAND, 1, POS_FACEDOWN, true, TYPE_MONSTER | TYPE_TOON, 4, 0, 0, 1800, 1000);

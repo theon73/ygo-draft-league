@@ -25,9 +25,11 @@ Inside the generic bot, in order of authority:
    count, filters, costs), generated from the card scripts by `tools/card_tags.py`, with hand fixes in
    `pools/tag-overrides.jsonl`. The rules read cards through the tags, never by name, so they cover cards nobody
    wrote a rule for.
-4. **The board's value** (`Values`): one currency. 1000 per card, a monster its stat in its position, Life Points one
+4. **The personality** (`Personality`, YGO-186): a few settings over the rules' fixed numbers (face-down attacks, LP
+   margin, removal patience, bluffs); balanced by default. `docs/bot-personality.md`.
+5. **The board's value** (`Values`): one currency. 1000 per card, a monster its stat in its position, Life Points one
    to one, a lethal hit counts as losing, plus each card's threat (what it would take next turn).
-5. **The fallback** for anything no rule covers: use a card when the engine offers it (`pools/rule-coverage.md`
+6. **The fallback** for anything no rule covers: use a card when the engine offers it (`pools/rule-coverage.md`
    lists the cards that still fall through to it).
 
 Gameplay decisions (what a card is for, when to use it) are Theo's; how they're detected and built is recorded
@@ -61,6 +63,7 @@ All from `backend/`. Decks for simulations are `.ydk` files in `duel-service/src
 |---|---|---|
 | Bot duels | `./gradlew :duel-service:duelSim --args="a.ydk b.ydk duels=400 planA=<id> planB=<id>"` | Win rate with a 95% interval; same seeds every run. `paired=true`: each seed twice, first player swapped. `botA=search`: the search bot; `-PsearchTrace` prints its changed picks |
 | Branch-point test | `./gradlew :duel-service:branchBench --args="deck.ydk duels=1000 plan=<id> out=report.md show=<text>"` | Where the search bot's picks win or lose duels, ranked by kind and by card; `show=` prints the boards |
+| Personality bench | `./gradlew :duel-service:personalityBench --args="duels=100 pool=pools/tcg-2008-03-01.tsv out=report.md"` | Each personality preset against the balanced bot, deck by deck, with 95% intervals (YGO-186, `docs/bot-personality.md`) |
 | Rule coverage | `./gradlew :duel-service:botRuleCoverage` | `pools/rule-coverage.md`: cards left to the fallback |
 | Card tags | `cd duel-service && python3 tools/card_tags.py` | Regenerates the tags; doubtful ones in `pools/tags-review.md` |
 | Engine tests | `./gradlew :duel-service:engineTest` | Every engine scenario, bots included (needs the native core) |

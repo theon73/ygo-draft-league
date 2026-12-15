@@ -48,8 +48,6 @@ public final class GenericBot implements Bot {
     private static final int USES_PER_TURN = 2;
     /** Main and Battle Phase decisions in a turn before the bot moves on regardless. */
     private static final int ACTIONS_PER_TURN = 60;
-    /** A face-down monster's ATK or DEF is unknown: attack it only this strong. */
-    private static final int FACE_DOWN_ATTACK = 1500;
     /** What a card whose stats don't apply (a Spell, a Trap, a hidden card) is worth. */
     private static final int CARD_VALUE = 1000;
     /** What completing a pair in hand adds to a searched card (YGO-170): more than any card's own value. */
@@ -79,6 +77,10 @@ public final class GenericBot implements Bot {
     private List<CardRef> plannedTributes = List.of();
     /** Set after choosing an attacker: the attack's target selection follows. */
     private Integer attacker, plannedTarget;
+    /** The attack was forced (the Battle Phase couldn't end): its target prompt mustn't take it back. */
+    private boolean forcedAttack;
+    /** What an unknown face-down monster is taken to have, choosing a forced attack's target. */
+    private static final int FACE_DOWN_STAT = 1500;
 
     public GenericBot(long seed, Cards cards) {
         this(seed, cards, CardTags.shipped());
@@ -90,6 +92,12 @@ public final class GenericBot implements Bot {
         this.tags = tags;
         this.rules = new CardRules(new Values(tags, memory), cards, rng);
         this.coverage = new CoverageRules(rules, cards);
+    }
+
+    /** How bold it plays (YGO-186). */
+    public GenericBot personality(Personality p) {
+        rules.values().personality(p);
+        return this;
     }
 
     @Override
@@ -104,6 +112,7 @@ public final class GenericBot implements Bot {
             actions = 0;
             uses.clear();
             skippedAttackers.clear();
+            forcedAttack = false;
             rules.normalSummonUsed = false;
         }
         memory.update(board, tags, cards);
@@ -219,7 +228,7 @@ public final class GenericBot implements Bot {
                 if (!c.faceUp()) attack += rules.flipBoost(c.code());   // Slate Warrior's flip (YGO-167)
                 boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle()
                         && (attack > threat || destroysInBattle(attack, board));
-                boolean toDefense = c.inAttack() && c.faceUp() && attack < threat;
+                boolean toDefense = c.inAttack() && c.faceUp() && attack < threat * rules.values().personality().defenseAgainst();
                 // YGO-171: the turn ends with a low-DEF monster in Defense Position (Lei Lei and Goblin Attack Force
                 // after attacking): there it dies to anything; in Attack Position it holds against what it isn't
                 // outclassed by (branch-point test, search right 17 to 0).
@@ -251,7 +260,8 @@ public final class GenericBot implements Bot {
             }
             // YGO-182: a card with no good use is Set as a bluff, once nothing better is, as the turn ends.
             for (int i = 0; i < m.spellSettable().size(); i++) {
-                if (coverage.cover(m.spellSettable().get(i).code()) == CoverageRules.Cover.BLUFF && use("bluff:" + i))
+                if (rules.values().personality().bluffs()
+                        && coverage.cover(m.spellSettable().get(i).code()) == CoverageRules.Cover.BLUFF && use("bluff:" + i))
                     return Answers.command(SET_SPELL, i);
             }
         }
@@ -693,6 +703,20 @@ public final class GenericBot implements Bot {
             return Answers.command(ATTACK, bestIndex);
         }
         if (m.canMain2()) return Answers.command(TO_MAIN2, 0);
+        if (!m.canEnd() && !m.attackers().isEmpty()) {
+            // A monster that must attack if able (Berserk Gorilla): the Battle Phase can't end, so the strongest attacks
+            // the least bad target (YGO-186: ending it was refused and a random answer played instead).
+            int strongest = 0;
+            for (int i = 1; i < m.attackers().size(); i++) {
+                Card c = board.find(m.attackers().get(i).card()), s = board.find(m.attackers().get(strongest).card());
+                if (c != null && (s == null || c.attack() > s.attack())) strongest = i;
+            }
+            Card c = board.find(m.attackers().get(strongest).card());
+            attacker = c == null ? null : c.sequence();
+            plannedTarget = null;
+            forcedAttack = true;
+            return Answers.command(ATTACK, strongest);
+        }
         return Answers.command(BATTLE_END, 0);
     }
 
@@ -744,7 +768,7 @@ public final class GenericBot implements Bot {
         for (Card t : targets) {
             boolean good;
             if (!t.faceUp() && rules.values().memory().recall(t) != null) good = attack > rules.values().statToBeat(t);
-            else if (!t.known()) good = attack >= FACE_DOWN_ATTACK;
+            else if (!t.known()) good = attack >= rules.values().personality().faceDownAttack();
             else if (t.inAttack()) good = attack > t.attack() || (attack == t.attack() && t.attack() == strongest && attack > 0);
             else good = attack > t.defense();
             if (good && (best == null || targetWorth(attack, t, board) > targetWorth(attack, best, board))) best = t;
@@ -777,6 +801,21 @@ public final class GenericBot implements Bot {
         Card best = mine == null ? null : bestTarget(mine.attack(),
                 targets.stream().filter(c -> c != null && c.controller() != board.seat()).toList(), board);
         if (best != null) return Answers.cards(List.of(targets.indexOf(best)));
+        if (forcedAttack) {
+            // It must attack: the target it loses least to, the one with the lowest stat it battles.
+            forcedAttack = false;
+            int pick = -1, lowest = Integer.MAX_VALUE;
+            for (int i = 0; i < targets.size(); i++) {
+                Card t = targets.get(i);
+                if (t == null || t.controller() == board.seat()) continue;
+                int stat = !t.known() ? FACE_DOWN_STAT : t.inAttack() ? t.attack() : t.defense();
+                if (stat < lowest) {
+                    lowest = stat;
+                    pick = i;
+                }
+            }
+            if (pick >= 0) return Answers.cards(List.of(pick));
+        }
         skippedAttackers.add(who);
         if (m.cancelable()) return Answers.none();
         return selectCard(m, board);

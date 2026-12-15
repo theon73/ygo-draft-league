@@ -455,6 +455,16 @@ final class CoverageRules {
     }
 
     /**
+     * The free Main Monster Zones of {@code side}: never below 0, since a monster in an Extra Monster Zone counts on the
+     * field but takes none of the five (the bench found a 6th monster making Mustering of the Dark Scorpions' count -1).
+     */
+    static int freeZones(Board.Side side) {
+        int free = 0;
+        for (int i = 0; i < 5 && i < side.monsters().size(); i++) if (side.monsters().get(i) == null) free++;
+        return free;
+    }
+
+    /**
      * Wall of Revealing Light (one-sided): the LP paid in thousands sets which of the opponent's monsters can't attack.
      * The smallest payment that stops the most, among those the bot can pay out of lethal range of the monsters that
      * can still attack.
@@ -597,7 +607,7 @@ final class CoverageRules {
         if (code == DIMENSION_FUSION) return dimensionFusion(spends, board);
         CardRules.Verdict special = tier3Summon(a, code, spends, board);   // YGO-181
         if (special != null) return special;
-        int free = 5 - (int) board.me().fieldMonsters().count();
+        int free = CoverageRules.freeZones(board.me());
         List<Option> options = options(code, source, board);
         CardRules.Verdict best = CardRules.Verdict.no("brings nothing that wins a battle or holds the field");
         Option chosen = null;
@@ -775,7 +785,7 @@ final class CoverageRules {
                 return normal ? new CardRules.Verdict(1, null, "a Normal Monster in hand") : CardRules.Verdict.no("no Normal Monster in hand");
             }
             case FIENDS_SANCTUARY, STRAY_LAMBS -> {
-                if (5 - board.me().fieldMonsters().count() < (code == STRAY_LAMBS ? 2 : 1)) return CardRules.Verdict.no("no free Monster Zone");
+                if (freeZones(board.me()) < (code == STRAY_LAMBS ? 2 : 1)) return CardRules.Verdict.no("no free Monster Zone");
                 boolean attacked = board.me().fieldMonsters().findAny().isEmpty()
                         && board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack() && c.attack() > 0);
                 if (code == FIENDS_SANCTUARY) {
@@ -793,7 +803,7 @@ final class CoverageRules {
             }
             case RETURN_FROM_DD -> {
                 if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return CardRules.Verdict.no("in the bot's Main Phase 1");
-                int free = 5 - (int) board.me().fieldMonsters().count();
+                int free = CoverageRules.freeZones(board.me());
                 List<Integer> back = board.me().banished().stream().filter(Card::isMonster).map(Card::attack)
                         .sorted(Comparator.reverseOrder()).limit(Math.max(0, free)).toList();
                 if (back.isEmpty()) return CardRules.Verdict.no("nothing banished to bring back");
@@ -859,13 +869,13 @@ final class CoverageRules {
      * battle or holds the field) minus the opponent's.
      */
     private CardRules.Verdict dimensionFusion(boolean spends, Board board) {
-        int free = 5 - (int) board.me().fieldMonsters().count();
+        int free = CoverageRules.freeZones(board.me());
         List<Card> mine = board.me().banished().stream().filter(Card::isMonster)
                 .sorted(Comparator.comparingInt(Card::attack).reversed()).limit(Math.max(0, free)).toList();
         if (mine.stream().noneMatch(c -> worth(c.attack(), true, true, board) > 0))
             return CardRules.Verdict.no("brings nothing that wins a battle or holds the field");
         if (board.myLp() <= 2000 || !rules.lpSafe(2000, List.of(), mine.size(), board)) return CardRules.Verdict.no("2000 LP into lethal range");
-        int theirFree = 5 - (int) board.opponent().fieldMonsters().count();
+        int theirFree = CoverageRules.freeZones(board.opponent());
         int theirs = board.opponent().banished().stream().filter(c -> c.known() && c.isMonster())
                 .map(c -> Math.max(Values.CARD, c.attack())).sorted(Comparator.reverseOrder()).limit(Math.max(0, theirFree))
                 .mapToInt(Integer::intValue).sum();

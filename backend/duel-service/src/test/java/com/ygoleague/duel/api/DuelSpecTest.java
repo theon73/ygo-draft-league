@@ -44,6 +44,18 @@ class DuelSpecTest {
     }
 
     @Test
+    void aPlayerSavedBeforePersonalitiesPlaysBalanced() {
+        // YGO-186: specs saved before the field read without one; a blank one is none.
+        DuelSpec old = json.readValue("""
+                {"seed": 1, "players": [{"plan": "fiends"}, {"personality": " "}]}""", DuelSpec.class);
+        assertThat(old.players().get(0).personality()).isNull();
+        assertThat(old.players().get(1).personality()).isNull();
+        DuelSpec bold = json.readValue("""
+                {"seed": 1, "players": [{"personality": "aggressive"}, {}]}""", DuelSpec.class);
+        assertThat(bold.players().getFirst().personality()).isEqualTo("aggressive");
+    }
+
+    @Test
     void theTurnClockIsOptionalAndBounded() {
         // Rules saved before the clock (YGO-148) read without one.
         DuelSpec old = json.readValue("""

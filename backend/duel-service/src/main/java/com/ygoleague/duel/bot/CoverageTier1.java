@@ -674,7 +674,7 @@ final class CoverageTier1 {
     private CardRules.Verdict summon(Activatable a, Board board, boolean response) {
         int code = a.card().code();
         Card self = board.find(a.card());
-        int free = 5 - (int) board.me().fieldMonsters().count();
+        int free = CoverageRules.freeZones(board.me());
         boolean effect = isEffect(a, board);
         boolean spends = !effect && a.card().location() != LOCATION_MZONE;
         int card = spends ? Values.CARD : 0;
@@ -879,7 +879,7 @@ final class CoverageTier1 {
             return line > Values.CARD ? yes(line - Values.CARD, null, "a Tribute for the Tribute Summon it enables") : no("enables no Tribute Summon");
         }
         if (code == MUSTERING_OF_THE_DARK_SCORPIONS) {
-            int free = 5 - (int) board.me().fieldMonsters().count();
+            int free = CoverageRules.freeZones(board.me());
             int worth = hand(board).sorted(Comparator.comparingInt(Card::attack).reversed()).limit(free)
                     .mapToInt(c -> Math.max(0, coverage.summonWorth(c.attack(), true, true, board))).sum();
             return worth > card ? yes(worth - card, null, "its Dark Scorpions from the hand") : no("brings nothing that wins a battle or holds the field");
