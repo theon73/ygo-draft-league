@@ -36,6 +36,8 @@ public final class EngineDuel implements AutoCloseable {
      * messages, so the host keeps them (a replay announces them again). A card leaving its place loses its count.
      */
     private final java.util.Map<String, Integer> turnCounters = new java.util.HashMap<>();
+    /** Whether the decks are turned over (Convulsion of Nature), so each one's top card is face-up. */
+    private boolean decksReversed;
     /** The cards each link of the current chain targets (YGO-123), by link number, from the core's target messages. */
     private final java.util.Map<Integer, List<Message.CardRef>> linkTargets = new java.util.HashMap<>();
     private int lastLink;
@@ -70,6 +72,8 @@ public final class EngineDuel implements AutoCloseable {
                         turnPlayer = t.player();
                     }
                     case NewPhase p -> phase = p.phase();
+                    // Convulsion of Nature (YGO-183): the core turns both decks over and back with this message alone.
+                    case Message.Other o when o.type() == Message.MSG_REVERSE_DECK -> decksReversed = !decksReversed;
                     case Message.CardHint h when h.hint() == Message.CHINT_TURN ->
                             turnCounters.put(place(h.card().controller(), h.card().location(), h.card().sequence()), (int) h.value());
                     case Message.Move v -> turnCounters.remove(place(v.from().controller(), v.from().location(), v.from().sequence()));
@@ -211,7 +215,21 @@ public final class EngineDuel implements AutoCloseable {
         List<Board.Card> banished = cards(player, Ocg.LOCATION_REMOVED, mine);
         List<Board.Card> extra = mine ? cards(player, Ocg.LOCATION_EXTRA, true) : List.of();   // YGO-123: your own only
         return new Board.Side(monsters, spells, hand, duel.count(player, Ocg.LOCATION_HAND), grave, banished,
-                duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA), extra);
+                duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA), extra, deckTop(player));
+    }
+
+    /**
+     * The Main Deck's top card if it is face-up (YGO-183): Convulsion of Nature turns both decks over, and a few effects
+     * put one card face-up on top. Everyone sees it, as at the table; the rest of the deck stays unknown.
+     */
+    private Board.Card deckTop(int player) {
+        List<Board.Card> deck = cards(player, Ocg.LOCATION_DECK, true);   // bottom first: the last is drawn next
+        Board.Card top = deck.isEmpty() ? null : deck.getLast();
+        if (top == null || !(decksReversed || (top.position() & Ocg.POS_FACEUP) != 0)) return null;
+        // A turned-over deck's cards keep their face-down position in the core; the top one is face-up as players see it.
+        return new Board.Card(top.code(), top.controller(), top.location(), top.sequence(), Board.POS_FACEUP_DEFENSE, true,
+                top.type(), top.level(), top.attribute(), top.race(), top.attack(), top.defense(), top.counters(),
+                top.equippedTo(), top.targets(), top.turnCounter());
     }
 
     /**

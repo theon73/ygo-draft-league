@@ -144,10 +144,11 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Spell/Trap" {...props} />
       ))}
-      {/* The Deck (YGO-154): a count, and in a replay its cards in order. */}
-      <PileButton label="Deck" anchor={anchors.deck(seat)} cards={[]} count={side.deckCount} back
-        title={side.deck ? "Deck: see it in order" : "Deck"}
-        onClick={side.deck ? (e) => props.onPile(seat, "deck", e) : undefined} onHover={() => {}} />
+      {/* The Deck (YGO-154): a count, and in a replay its cards in order. Its top card when face-up (YGO-183, Convulsion
+          of Nature), read on hover. */}
+      <PileButton label="Deck" anchor={anchors.deck(seat)} cards={side.deckTop ? [side.deckTop] : []} count={side.deckCount}
+        back={!side.deckTop} title={side.deck ? "Deck: see it in order" : side.deckTop ? `Deck, ${side.deckTop.name ?? "top card"} on top` : "Deck"}
+        onClick={side.deck ? (e) => props.onPile(seat, "deck", e) : undefined} onHover={side.deckTop ? props.onHover : () => {}} />
       <span className="duel-zone-spacer" />
     </div>
   );

@@ -26,7 +26,8 @@ items:
       The duel page shows the cards an effect showed you (Mind Haxorz, Seal of the Ancients, a revealed hand card) in a
       dialog once nothing else is asked, and logs every reveal ("You saw...", "Opponent saw your..."). Built on YGO-182's
       Message.Confirm. A hand an effect keeps public (Mind on Air, Respect Play) shows face-up on the board, its hidden
-      cards as backs, and cards moving into it are named in the log.
+      cards as backs, and cards moving into it are named in the log. A face-up top card of a deck (Convulsion of Nature)
+      shows on the Deck pile for both players.
     links: [frontend/src/pages/duel/DuelPage.tsx, backend/duel-service/src/main/java/com/ygoleague/duel/engine/EngineDuel.java]
 
   - id: seat-handoff

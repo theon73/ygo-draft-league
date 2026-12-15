@@ -268,6 +268,7 @@ export interface Side {
   extra?: BoardCard[]; // your own Extra Deck (YGO-123); empty for the opponent
   /** Replays only (YGO-154): the Main Deck in order, catalog passcodes, bottom first (the last is drawn next). */
   deck?: number[];
+  deckTop?: BoardCard | null; // the Main Deck's top card while face-up (YGO-183: Convulsion of Nature)
 }
 
 /** A deck as a player brought it to the duel: catalog passcodes. */
