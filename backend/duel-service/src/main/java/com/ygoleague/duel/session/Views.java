@@ -52,7 +52,7 @@ public final class Views {
     /**
      * The {@code state} message: sent on connecting and after every change.
      *
-     * <pre>{"type": "state", "duel": id, "seat": 0|1, "seq": answers so far, "status": "ACTIVE"|"FINISHED",
+     * <pre>{"type": "state", "duel": id, "seat": 0|1, "seq": answers so far, "status": "ACTIVE"|"FINISHED", "ruleset": "MR5",
      *  "board": {...}, "prompt": {"kind": "SelectCard", ...} or null, "waitingFor": "you"|"opponent"|null,
      *  "result": {...} or null}</pre>
      * An answer must echo {@code seq}, so a resent or stale answer is refused rather than applied twice.
@@ -76,6 +76,9 @@ public final class Views {
         out.put("player", player);   // the spec's player: whose result is whose (YGO-148: a person's opponent may be player 0)
         out.put("seq", duel.answers());
         out.put("revealed", replay || duel.revealed(player));
+        // YGO-189: the rules preset (MR1..MR5, GOAT): which zones the field has (Extra Monster Zones from MR4, MR3's own
+        // Pendulum Zones).
+        out.put("ruleset", duel.spec().rules().ruleset().name());
         out.put("status", status);
         out.set("board", board(json, board));
         boolean active = "ACTIVE".equals(status);   // a conceded duel's engine still has a prompt waiting

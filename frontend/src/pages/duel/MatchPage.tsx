@@ -182,6 +182,7 @@ function rulesLine(m: MatchView): string {
   if (s.startingLp && s.startingLp !== 8000) parts.push(`${s.startingLp.toLocaleString()} LP`);
   if (s.startingHand != null && s.startingHand !== 5) parts.push(`${s.startingHand} cards to start`);
   if (s.drawPerTurn != null && s.drawPerTurn !== 1) parts.push(`${s.drawPerTurn} drawn per turn`);
+  if (s.masterRule != null && s.masterRule !== 5) parts.push(`Master Rule ${s.masterRule}`);
   parts.push(s.firstTurn === "COIN" ? "coin toss" : "rock-paper-scissors");
   return parts.join(" · ");
 }

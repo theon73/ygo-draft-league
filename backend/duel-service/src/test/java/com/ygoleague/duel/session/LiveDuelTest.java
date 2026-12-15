@@ -185,6 +185,8 @@ class LiveDuelTest {
             JsonMapper j = JSON;
             assertThat(Views.state(j, ViewsTest.TEXTS, java.util.UUID.randomUUID(), b, 0, "ACTIVE", null).get("revealed").booleanValue()).isTrue();
             assertThat(Views.state(j, ViewsTest.TEXTS, java.util.UUID.randomUUID(), a, 0, "ACTIVE", null).get("revealed").booleanValue()).isFalse();
+            assertThat(Views.state(j, ViewsTest.TEXTS, java.util.UUID.randomUUID(), a, 0, "ACTIVE", null).get("ruleset").stringValue())
+                    .as("YGO-189: the screen lays out the zones by it").isEqualTo("MR5");
         }
     }
 

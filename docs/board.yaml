@@ -11,15 +11,13 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-190
-    title: Summoning circle on the Extra Deck when a summon is possible
-    status: doing
-    notes: Theo, 2026-12-14 - like Dueling Nexus's ring; no number. Shown while the engine offers an Extra Deck summon.
-
   - id: YGO-189
-    title: Master Rule per league (the one of its format's time)
-    status: next
-    notes: Theo, 2026-12-14 - MR3 for the March 2017 league; older leagues keep MR5. Also MR3's separate Pendulum Zones on screen.
+    title: Master Rule as a duel setting
+    status: doing
+    notes: >
+      Theo, 2026-12-15 - a duel setting under "More rules", always defaulting to the current rules (MR5); a league
+      setting later, once league matches are played on the site. MR3 for the March 2017 league. Also MR3's separate
+      Pendulum Zones on screen, and no Extra Monster Zones before MR4.
     links: [docs/newer-cards.md]
 
   - id: bots-2017

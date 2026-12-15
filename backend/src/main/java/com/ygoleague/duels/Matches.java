@@ -67,10 +67,15 @@ public class Matches {
      *                    for none
      * @param firstTurn   RPS or COIN (CHOICE is only for later games)
      */
+    /**
+     * A match's rules. {@code masterRule} (YGO-189): the Master Rule its games play, 1 to 5; missing (matches from before,
+     * or not chosen) reads as the current one.
+     */
     public record Settings(Long banList, Integer startingLp, Integer startingHand, Integer drawPerTurn, Integer bestOf,
-                           Integer turnSeconds, Method firstTurn) {
+                           Integer turnSeconds, Method firstTurn, Integer masterRule) {
         public Settings {
             bestOf = bestOf == null ? 1 : bestOf;
+            masterRule = masterRule == null ? DuelSpec.Ruleset.CURRENT_MASTER_RULE : masterRule;
             firstTurn = firstTurn == null || firstTurn == Method.CHOICE ? Method.RPS : firstTurn;
         }
 
@@ -205,7 +210,7 @@ public class Matches {
     public View create(CreateRequest req, CurrentUser user) {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         if (req == null || req.deck() == null) throw bad("Choose a deck");
-        Settings s = req.settings() == null ? new Settings(null, null, null, null, null, null, null) : req.settings();
+        Settings s = req.settings() == null ? new Settings(null, null, null, null, null, null, null, null) : req.settings();
         check(s);
         practice.personDeck(user.userId(), req.deck(), s.banList(), "Your");
         return view(open(user.userId(), req.deck(), null, null, s, null, null), user);
@@ -222,8 +227,8 @@ public class Matches {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         if (req == null) throw bad("Choose your opponent");
         GauntletResults.Pairing p = results.pairing(req.gauntlet(), req.opponent(), user);
-        Settings asked = req.settings() == null ? new Settings(null, null, null, null, null, null, null) : req.settings();
-        Settings s = new Settings(null, null, null, null, asked.bestOf(), asked.turnSeconds(), asked.firstTurn());
+        Settings asked = req.settings() == null ? new Settings(null, null, null, null, null, null, null, null) : req.settings();
+        Settings s = new Settings(null, null, null, null, asked.bestOf(), asked.turnSeconds(), asked.firstTurn(), asked.masterRule());
         check(s);
         String mine = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.me()), theirs = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.opponent());
         practice.personDeck(user.userId(), mine, null, "Your");
@@ -433,7 +438,8 @@ public class Matches {
         DuelSpec.Deck hostDeck = practice.personDeck(m.hostId, m.hostDeck, m.settings.banList(), host ? "Your" : hostName + "'s");
         DuelSpec.Deck guestDeck = practice.personDeck(m.guestId, m.guestDeck, m.settings.banList(), host ? guestName + "'s" : "Your");
         Settings s = m.settings;
-        DuelSpec.Rules rules = new DuelSpec.Rules(null, s.startingLp(), s.startingHand(), s.drawPerTurn(), s.turnSeconds());
+        DuelSpec.Rules rules = new DuelSpec.Rules(DuelSpec.Ruleset.masterRule(s.masterRule()), s.startingLp(), s.startingHand(),
+                s.drawPerTurn(), s.turnSeconds());
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, hostDeck, null, null, null, null, null),
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, guestDeck, null, null, null, null, null)),
@@ -540,6 +546,7 @@ public class Matches {
         List<String> parts = new ArrayList<>();
         parts.add(s.bestOf() == 1 ? "Best of 1" : "Best of " + s.bestOf());
         if (s.turnSeconds() != null) parts.add(clock(s.turnSeconds()) + " per turn");
+        if (s.masterRule() != DuelSpec.Ruleset.CURRENT_MASTER_RULE) parts.add("Master Rule " + s.masterRule());
         parts.add(s.firstTurn() == Method.COIN ? "coin toss" : "rock-paper-scissors");
         return String.join(" · ", parts);
     }
@@ -625,6 +632,7 @@ public class Matches {
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
         if (s.bestOf() != 1 && s.bestOf() != 3) throw bad("A match is best of 1 or 3");
+        range("The Master Rule", s.masterRule(), 1, DuelSpec.Ruleset.CURRENT_MASTER_RULE);
         if (s.turnSeconds() != null && (s.turnSeconds() < MIN_TURN_SECONDS || s.turnSeconds() > MAX_TURN_SECONDS))
             throw bad("The turn clock is " + MIN_TURN_SECONDS + " seconds to " + MAX_TURN_SECONDS / 60 + " minutes");
     }

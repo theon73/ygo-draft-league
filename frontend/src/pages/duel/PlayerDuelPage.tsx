@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ExploreSummary } from "../../api/client";
-import { type MatchView, type PracticeCheck, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
+import { CURRENT_MASTER_RULE, type MatchView, type PracticeCheck, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
-import { DeckLine, EngineNotes, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
+import { DeckLine, EngineNotes, MasterRuleField, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
 import { matchStatusLine } from "./MatchPage";
 
 const DEFAULT_LP = 8000;
@@ -100,6 +100,8 @@ function NewMatch() {
   const [clock, setClock] = useState(false);
   const [clockSeconds, setClockSeconds] = useState(180);
   const [firstTurn, setFirstTurn] = useState<"RPS" | "COIN">("RPS");
+  const [masterRule, setMasterRule] = useState(CURRENT_MASTER_RULE);   // YGO-189
+  const [moreRules, setMoreRules] = useState(false);   // rarely changed, folded away like the bot lobby's
   const [check, setCheck] = useState<PracticeCheck | null>(null);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,7 +156,7 @@ function NewMatch() {
     try {
       const m = await matchApi.create(deck, {
         banList, startingLp: numbers.lp, startingHand: numbers.hand, drawPerTurn: numbers.draw, bestOf,
-        turnSeconds: clock ? clockSeconds : null, firstTurn,
+        turnSeconds: clock ? clockSeconds : null, firstTurn, masterRule,
       });
       navigate(`/duels/match/${m.code}`);
     } catch (e) {
@@ -217,10 +219,24 @@ function NewMatch() {
               options={CLOCK_CHOICES.map((s) => ({ value: String(s), label: `${s / 60} min per turn` }))} />
           )}
         </div>
-        <NumberField label="Life Points" value={lp} onChange={setLp} invalid={invalid.lp} min={1} max={MAX_LP} step={100} />
-        <NumberField label="Starting hand" value={hand} onChange={setHand} invalid={invalid.hand} min={0} max={MAX_HAND} />
-        <NumberField label="Cards drawn per turn" value={draw} onChange={setDraw} invalid={invalid.draw} min={0} max={MAX_DRAW} />
       </div>
+      {/* YGO-189: the rarely changed rules, folded away as in the bot lobby (YGO-159); open while a number is out of range. */}
+      <details className="lobby-more" open={moreRules || Object.values(invalid).some(Boolean)}
+               onToggle={(e) => setMoreRules(e.currentTarget.open)}>
+        <summary>
+          More rules:{" "}
+          <span className="muted small">
+            {lp} LP · {hand}-card hand · {draw} drawn per turn
+            {masterRule !== CURRENT_MASTER_RULE && ` · Master Rule ${masterRule}`}
+          </span>
+        </summary>
+        <div className="form-grid lobby-rules">
+          <NumberField label="Life Points" value={lp} onChange={setLp} invalid={invalid.lp} min={1} max={MAX_LP} step={100} />
+          <NumberField label="Starting hand" value={hand} onChange={setHand} invalid={invalid.hand} min={0} max={MAX_HAND} />
+          <NumberField label="Cards drawn per turn" value={draw} onChange={setDraw} invalid={invalid.draw} min={0} max={MAX_DRAW} />
+          <MasterRuleField value={masterRule} onChange={setMasterRule} />
+        </div>
+      </details>
 
       <div className="lobby-start">
         <button type="button" className="primary" disabled={!canOpen} onClick={() => void open()}>
