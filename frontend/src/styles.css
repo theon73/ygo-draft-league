@@ -2269,6 +2269,16 @@ ul.hand-test-cards .card-image-small { width: 100%; }
     repeating-linear-gradient(45deg, #2a2418 0 6px, #231e14 6px 12px); box-sizing: border-box; }
 .duel-card-back.small { width: calc(var(--card-w) * 0.6); }
 
+/* A card an effect just showed (YGO-183): it turns over, holds, and turns back (PEEK_MS in DuelPage). */
+.duel-peek { display: inline-grid; perspective: 600px; }
+.duel-peek-inner { display: grid; transform-style: preserve-3d; animation: duel-peek 2.4s ease-in-out both; }
+.duel-peek-side { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; backface-visibility: hidden; }
+.duel-peek-face { transform: rotateY(180deg); }
+@keyframes duel-peek { 0% { transform: rotateY(0); } 15%, 85% { transform: rotateY(180deg); } 100% { transform: rotateY(0); } }
+@media (prefers-reduced-motion: reduce) { .duel-peek-inner { animation: none; transform: rotateY(180deg); } }
+.duel-hand-peek { display: inline-flex; }
+.duel-hand-peek .duel-card-back, .duel-hand-peek .card-image-small { width: calc(var(--card-w) * 0.6); }
+
 .duel-hand { display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap; min-height: var(--zone); padding: 0.3rem 0; }
 .duel-hand-theirs { min-height: 0; gap: 0.2rem; }
 .duel-hand .duel-card { height: auto; padding: 0.15rem; }

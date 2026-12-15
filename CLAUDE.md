@@ -10,6 +10,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 ## Commands
 - DB: `docker compose up -d`
 - Backend: `cd backend && ./gradlew bootRun` (`-Pdev` for the dev profile: "log in as…" switcher, seeded test users and Dev League; never use `dev` outside local work)
+- Duel service: `cd backend && ./gradlew :duel-service:bootRun` (port 8090; needs `DUEL_SERVICE_SECRET` in `backend/.env`, shared with the league app, and the engine built once with `./gradlew :duel-service:buildEngineCore`). README.md "Duel service".
 - Google sign-in: set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (env or gitignored `backend/.env`); site admins via `APP_ADMINS=google:<subject>` (see `/api/auth/session` for your identity)
 - Backend tests: `cd backend && ./gradlew test` (repository tests use Testcontainers, so Docker must be running)
 - Card catalog: `cd backend && ./gradlew syncCatalog` (one-shot YGOPRODeck sync into the local DB; `-Pforce` re-imports an unchanged version)

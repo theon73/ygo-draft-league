@@ -268,6 +268,7 @@ export interface Side {
   extra?: BoardCard[]; // your own Extra Deck (YGO-123); empty for the opponent
   /** Replays only (YGO-154): the Main Deck in order, catalog passcodes, bottom first (the last is drawn next). */
   deck?: number[];
+  deckTop?: BoardCard | null; // the Main Deck's top card while face-up (YGO-183: Convulsion of Nature)
 }
 
 /** A deck as a player brought it to the duel: catalog passcodes. */
@@ -300,6 +301,9 @@ export type DuelEvent =
   // YGO-116: coins (1 heads, 0 tails; type 130) or dice (1-6; type 131), and a Deck shuffled.
   | { kind: "Toss"; type: number; player: number; results: number[] }
   | { kind: "ShuffleDeck"; player: number }
+  // YGO-183: cards an effect showed `player` (Mind Haxorz, Seal of the Ancients, a revealed hand card). Codes are 0
+  // where the cards were shown to the other player and you can't see them.
+  | { kind: "Confirm"; player: number; cards: CardRef[] }
   // YGO-121: a declaration (hint 6 a Type, 7 an Attribute: value is the bits; 8 a card: code and name; 9 a number).
   | { kind: "Hint"; hint: number; player: number; value: number; code: number; name?: string };
 

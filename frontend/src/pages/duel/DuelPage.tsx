@@ -129,6 +129,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const [attacking, setAttacking] = useState(false);
   const [attacker, setAttacker] = useState<string | null>(null);
   const log = useEventLog(state, replay ? replayed.controls.jumps : 0);
+  const peeks = usePeeks(state, replay ? replayed.controls.jumps : 0);
   const [tab, setTab] = useState<SideTab>("card");
   /** The newest log line you've seen: the Log tab counts the ones after it. */
   const [seenId, setSeenId] = useState(-1);
@@ -170,7 +171,8 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const passable = prompt?.kind === "SelectChain" && !prompt.forced && (prompt.chains.length === 0 || prompt.specialCount === 0);
   useEffect(() => {
     if (prompt?.kind !== "SelectChain" || prompt.forced) return;
-    if (quiet) {
+    const serverPasses = passable && respondMode === "auto";
+    if (quiet && !serverPasses) {
       send({ pass: true });
       return;
     }
@@ -179,7 +181,10 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
       const t = setTimeout(() => send({ pass: true }), BLUFF_MIN_MS + Math.random() * BLUFF_SPREAD_MS);
       return () => clearTimeout(t);
     }
-    send({ pass: true });
+    // Automatic: the duel service passes these itself, also the one waiting when you connect, so passing at once raced
+    // it and was refused as out of date (YGO-183). Only one it hasn't passed within a moment is passed from here.
+    const t = setTimeout(() => send({ pass: true }), AUTO_PASS_FALLBACK_MS);
+    return () => clearTimeout(t);
   }, [prompt, send, quiet, passable, respondMode]);
 
   const answer = useCallback((a: Answer) => {
@@ -324,6 +329,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
     const body = DialogBody({ prompt, board, answer, onHover: setHovered, declarable, searchDeclarable });
     if (body) dialog = <Dialog title={promptTitle(prompt, board)}>{body}</Dialog>;
   }
+  // YGO-183: cards an effect showed you, once nothing else is asked over the board.
 
   const middle = (
     <MiddleBar prompt={prompt} playing={playing} finished={finished}
@@ -375,7 +381,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
           <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <Field board={board} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
-            onHover={setHovered} onZone={onZone} middle={middle} links={fx.links}
+            onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />
           <LifeBar label="You" seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
@@ -1293,14 +1299,14 @@ function useEventLog(state: DuelState | null, resetKey = 0): LogEntry[] {
     }
     const fresh = freshEvents(last.current, state.board.recent);
     last.current = state.board.recent;
-    const lines = fresh.map((e) => describe(e, state.board)).filter((x): x is Omit<LogEntry, "id"> => x !== null);
+    const lines = fresh.map((e, i) => describe(e, state.board, fresh[i - 1])).filter((x): x is Omit<LogEntry, "id"> => x !== null);
     // The whole duel since the page opened: no cap (a long duel is a few hundred lines).
     if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es]);
   }, [state]);
   return entries;
 }
 
-function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
+function describe(e: DuelEvent, board: Board, previous?: DuelEvent): Omit<LogEntry, "id"> | null {
   const who = (seat: number) => (seat === board.seat ? "You" : "Opponent");
   switch (e.kind) {
     case "NewTurn":
@@ -1334,6 +1340,24 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
         : e.hint === 8 ? (e.name ?? "a card") : String(e.value);
       return { text: `${who(e.player)} declared: ${what}`, mine: e.player === board.seat };
     }
+    case "Confirm": {
+      // YGO-183: cards an effect showed one player.
+      const names = (cs: CardRef[]) => cs.map((c) => c.name ?? "a card").join(", ");
+      const own = e.cards.filter((c) => c.controller === board.seat), theirs = e.cards.filter((c) => c.controller !== board.seat);
+      // A draw from a turned-over deck (Convulsion of Nature): the core shows the drawn cards to the other player.
+      if (previous?.kind === "Draw" && previous.player !== e.player
+          && e.cards.every((c) => c.location === LOCATION.HAND && c.controller === previous.player)) {
+        return e.player === board.seat
+          ? { text: `Opponent drew ${names(theirs)} (face-up)`, mine: false }
+          : { text: `You drew ${names(own)} (face-up: the opponent saw it)`, mine: true };
+      }
+      if (e.player === board.seat) {
+        const parts = [theirs.length ? `the opponent's ${names(theirs)}` : "", own.length ? `your ${names(own)}` : ""].filter(Boolean);
+        return { text: `You saw ${parts.join(" and ")}`, mine: true };
+      }
+      const seen = own.length ? `your ${names(own)}` : `${theirs.length} of their own card${theirs.length === 1 ? "" : "s"}`;
+      return { text: `Opponent saw ${seen}`, mine: false };
+    }
     case "Attack": {
       const attacker = findCard(board, cardKey(e.attacker));
       const target = e.target ? findCard(board, cardKey(e.target)) : null;
@@ -1347,6 +1371,48 @@ function describe(e: DuelEvent, board: Board): Omit<LogEntry, "id"> | null {
     default:
       return null;
   }
+}
+
+/** How long a shown card stays turned over (YGO-183), turning included. */
+/** How long a "respond?" the duel service passes itself may wait before the page passes it (YGO-183). */
+const AUTO_PASS_FALLBACK_MS = 1500;
+
+const PEEK_MS = 2400;
+
+/**
+ * Face-down cards an effect just showed (YGO-183), by card key, for {@link PEEK_MS}: the opponent's cards shown to you
+ * (Mind Haxorz, Seal of the Ancients, a card they drew face-up), and your Set cards shown to them. The field turns them
+ * over for that long; the log keeps their names. Like the log, a replay's jump starts over from the step shown.
+ */
+function usePeeks(state: DuelState | null, resetKey = 0): Map<string, CardRef> {
+  const [peeks, setPeeks] = useState<Map<string, CardRef>>(() => new Map());
+  const last = useRef<DuelEvent[] | null>(null);
+  const key = useRef(resetKey);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => {
+    if (!state) return;
+    if (key.current !== resetKey) {
+      key.current = resetKey;
+      last.current = state.board.recent;
+      setPeeks(new Map());
+      return;
+    }
+    const fresh = freshEvents(last.current, state.board.recent);
+    last.current = state.board.recent;
+    const seat = state.board.seat;
+    const shown = fresh.flatMap((e) => e.kind !== "Confirm" ? [] : e.cards.filter((c) => c.code && (e.player === seat
+      ? c.controller !== seat
+      : c.controller === seat && (c.location === LOCATION.MZONE || c.location === LOCATION.SZONE))));
+    if (!shown.length) return;
+    setPeeks((m) => new Map([...m, ...shown.map((c) => [cardKey(c), c] as const)]));
+    timers.current.push(setTimeout(() => setPeeks((m) => {
+      const n = new Map(m);
+      for (const c of shown) if (n.get(cardKey(c)) === c) n.delete(cardKey(c));
+      return n;
+    }), PEEK_MS));
+  }, [state, resetKey]);
+  return peeks;
 }
 
 function EventLog({ entries }: { entries: LogEntry[] }) {

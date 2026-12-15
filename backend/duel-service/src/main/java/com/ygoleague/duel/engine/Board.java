@@ -73,12 +73,15 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
      *
      * @param monsters  the Monster Zones by sequence (5 Main, then 2 Extra), {@code null} where empty
      * @param spells    the Spell &amp; Trap Zones by sequence (5, then the Field Zone, then 2 Pendulum), {@code null} where empty
-     * @param hand      my hand; empty for the opponent's, whose size is {@code handCount}
+     * @param hand      my hand; for the opponent's, empty (its size is {@code handCount}) unless some of it is public
+     *                  (YGO-183), then every card, the hidden ones unknown
      * @param graveyard face-up, in order
      * @param banished  face-up ones; face-down banished cards of the opponent have no code
+     * @param deckTop   the Main Deck's top card while it is face-up (YGO-183: Convulsion of Nature turns the decks over),
+     *                  for both players to see; {@code null} the rest of the time
      */
     public record Side(List<Card> monsters, List<Card> spells, List<Card> hand, int handCount, List<Card> graveyard,
-                       List<Card> banished, int deckCount, int extraCount, List<Card> extra) {
+                       List<Card> banished, int deckCount, int extraCount, List<Card> extra, Card deckTop) {
 
         public Side {
             monsters = java.util.Collections.unmodifiableList(new java.util.ArrayList<>(monsters));
@@ -87,6 +90,12 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
             graveyard = List.copyOf(graveyard);
             banished = List.copyOf(banished);
             extra = List.copyOf(extra);
+        }
+
+        /** A side whose deck's top card is face-down, as it nearly always is. */
+        public Side(List<Card> monsters, List<Card> spells, List<Card> hand, int handCount, List<Card> graveyard,
+                    List<Card> banished, int deckCount, int extraCount, List<Card> extra) {
+            this(monsters, spells, hand, handCount, graveyard, banished, deckCount, extraCount, extra, null);
         }
 
         /** A side without its Extra Deck's cards (the opponent's, or a test's). */

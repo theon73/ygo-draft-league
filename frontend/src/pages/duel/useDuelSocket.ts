@@ -7,6 +7,8 @@ export type Connection = "connecting" | "open" | "reconnecting" | "closed";
 const STEP_MS = 550;
 
 const NOT_CONNECTED = "Not connected. Reconnecting…";
+/** The duel service's reply to an answer to a state that has moved on (DuelSessions.answer). */
+const STALE_ANSWER = "that answer is out of date";
 
 /**
  * A duel's socket (YGO-112). Asks the league app for a token, connects, and keeps the latest state. If the socket
@@ -111,7 +113,8 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
           } else if (m.type === "declarable") {
             setDeclarable({ query: m.query, cards: m.cards });
           } else if (m.type === "error") {
-            setError(m.message);
+            // A refused stale answer needs nothing from you: the fresh state comes right after it (YGO-183).
+            if (m.message !== STALE_ANSWER) setError(m.message);
           }
         };
         ws.onclose = (e) => {
