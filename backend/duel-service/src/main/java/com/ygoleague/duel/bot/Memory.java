@@ -7,6 +7,7 @@ import com.ygoleague.duel.engine.Message.CardRef;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,7 +22,12 @@ import static com.ygoleague.duel.engine.Board.*;
  *   <li>how long its own face-up Spells and Traps have been on the field (Wave-Motion Cannon's charge, rule 11);</li>
  *   <li>the opponent's monsters that have attacked this turn (rule 14: wait for the bigger attacker);</li>
  *   <li>whether the opponent has used Spell/Trap removal this duel (rule 11's bump to fire Wave-Motion Cannon);</li>
- *   <li>the opponent's face-down cards a card showed it (YGO-182: Mind Haxorz, Seal of the Ancients), until they move.</li>
+ *   <li>the opponent's face-down cards a card showed it (YGO-182: Mind Haxorz, Seal of the Ancients), until they move;</li>
+ *   <li>the cards it knows are in the opponent's hand (YGO-184): searched (the core shows a search to the other player),
+ *       taken back from the Graveyard, field or banished, shown (Mind Haxorz, The Forceful Sentry, a draw from a deck
+ *       turned over) or kept public (Mind on Air), until they leave it. A card Set from the hand could be any known one
+ *       that fits the zone, so each such one counts once fewer; when the whole hand was known and only one card fit,
+ *       the Set card is remembered as that card.</li>
  * </ul>
  * Updated from each board the bot is shown ({@link #update}), in order: the moves it was told about, then what it sees.
  */
@@ -34,6 +40,10 @@ final class Memory {
     private final Set<String> borrowed = new HashSet<>();
     private int attackTurn = -1;
     private boolean opponentRemovedSpellTraps;
+    /** The opponent's hand cards the bot knows are there (YGO-184), by code: at least that many copies. */
+    private final Map<Integer, Integer> knownHand = new HashMap<>();
+    /** The opponent's hand size as the messages go (from the last board, then each draw and move); -1 before any board. */
+    private int theirHand = -1;
 
     void update(Board board, CardTags tags) {
         update(board, tags, null);
@@ -46,9 +56,19 @@ final class Memory {
         }
         for (Message m : board.recent()) {
             switch (m) {
-                case Message.Move mv -> moved(mv.from(), mv.to());
+                case Message.Move mv -> {
+                    moved(mv.from(), mv.to());
+                    handMove(mv.from(), mv.to(), board, cards);
+                }
+                case Message.Draw d when d.player() != board.seat() -> {
+                    if (theirHand >= 0) theirHand += d.cards().size();
+                    for (CardRef r : d.cards()) if (r.code() != 0) knownHand.merge(r.code(), 1, Integer::sum);   // drawn face-up
+                }
                 case Message.Attack a -> attacked.add(key(a.attacker()));
-                case Message.Confirm c when c.player() == board.seat() && cards != null -> confirmed(c, board, cards);
+                case Message.Confirm c when c.player() == board.seat() -> {
+                    if (cards != null) confirmed(c, board, cards);
+                    shownInHand(c, board);
+                }
                 case Message.Chaining c when c.player() != board.seat() -> {
                     for (CardTags.Effect e : tags.effects(c.card().code())) {
                         if (e.when().startsWith("activate") && e.removes() && !"own".equals(e.side())
@@ -64,6 +84,116 @@ final class Memory {
             side.fieldSpells().filter(c -> c.known() && c.faceUp() && c.code() != 0).forEach(c -> seen.put(key(c), c));
         }
         board.me().fieldSpells().filter(Card::faceUp).forEach(c -> placedTurn.putIfAbsent(key(c), board.turn()));
+        settleHand(board);
+    }
+
+    // ---- the bot's own deck (YGO-185)
+
+    /** The bot's Main Deck as built, by code with its copies; null when it wasn't told (tests, older callers). */
+    private Map<Integer, Integer> deckList;
+
+    void knowDeck(List<Integer> main) {
+        deckList = new HashMap<>();
+        for (int code : main) deckList.merge(code, 1, Integer::sum);
+    }
+
+    /** Whether the bot knows its decklist. */
+    boolean knowsDeck() {
+        return deckList != null;
+    }
+
+    /** Whether the decklist holds {@code code} (anywhere: deck, hand, field...). */
+    boolean inDeckList(int code) {
+        return deckList != null && deckList.containsKey(code);
+    }
+
+    /**
+     * What the bot's Main Deck still holds, unordered, by code: the decklist less every card of its own it can see in
+     * hand, on the field, in the Graveyard and banished (a card face-down banished, or one the opponent took, it can't
+     * place, so the count can be a card or two high). Empty when the bot doesn't know its decklist.
+     */
+    Map<Integer, Integer> deckLeft(Board board) {
+        if (deckList == null) return Map.of();
+        Map<Integer, Integer> left = new HashMap<>(deckList);
+        java.util.function.Consumer<Card> out = c -> {
+            if (c != null && c.code() != 0) left.computeIfPresent(c.code(), (k, n) -> n > 1 ? n - 1 : null);
+        };
+        Board.Side me = board.me();
+        me.hand().forEach(out);
+        me.fieldMonsters().filter(c -> !borrowed(c)).forEach(out);
+        me.fieldSpells().forEach(out);
+        me.graveyard().forEach(out);
+        me.banished().forEach(out);
+        return left;
+    }
+
+    // ---- the opponent's hand (YGO-184)
+
+    /** The cards the bot knows are in the opponent's hand, by code, with how many copies at least. */
+    Map<Integer, Integer> opponentHand() {
+        return Map.copyOf(knownHand);
+    }
+
+    /** Opponent's hand cards a Confirm showed the bot: at least that many of each (a card already known isn't counted twice). */
+    private void shownInHand(Message.Confirm c, Board board) {
+        Map<Integer, Integer> shown = new HashMap<>();
+        for (CardRef r : c.cards())
+            if (r.code() != 0 && r.controller() != board.seat() && r.location() == LOCATION_HAND) shown.merge(r.code(), 1, Integer::sum);
+        shown.forEach((code, n) -> knownHand.merge(code, n, Math::max));
+    }
+
+    /** A card into or out of the opponent's hand: known when its name was shown, and gone when it leaves. */
+    private void handMove(CardRef from, CardRef to, Board board, Cards cards) {
+        int them = 1 - board.seat();
+        boolean in = to.controller() == them && to.location() == LOCATION_HAND;
+        boolean out = from.controller() == them && from.location() == LOCATION_HAND;
+        if (in == out) return;
+        if (in) {
+            if (theirHand >= 0) theirHand++;
+            if (to.code() != 0) knownHand.merge(to.code(), 1, Integer::sum);   // from the Graveyard, the field, banished
+            return;
+        }
+        int before = theirHand;
+        if (theirHand > 0) theirHand--;
+        if (from.code() != 0) {
+            forget(from.code());
+            return;
+        }
+        // Set (or sent face-down): any known card that fits the zone may be the one.
+        List<Integer> fits = knownHand.keySet().stream().filter(code -> fits(code, to, cards)).sorted().toList();
+        int known = knownHand.values().stream().mapToInt(Integer::intValue).sum();
+        if (fits.size() == 1 && known == before && onField(to.location()) && cards != null) {
+            int code = fits.getFirst();
+            cards.card(code).ifPresent(d -> seen.put(key(to), new Card(code, to.controller(), to.location(), to.sequence(),
+                    to.position(), true, d.type(), d.level(), d.attribute(), d.race(), d.attack(), d.defense())));
+        }
+        fits.forEach(this::forget);
+    }
+
+    /** Whether a known hand card could be the one that left for {@code to}: a Monster to a Monster Zone, a Spell or Trap to a Spell & Trap Zone. */
+    private static boolean fits(int code, CardRef to, Cards cards) {
+        if (cards == null || !onField(to.location())) return true;
+        int type = cards.card(code).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+        return (to.location() & LOCATION_MZONE) != 0 ? (type & TYPE_MONSTER) != 0 : (type & (TYPE_SPELL | TYPE_TRAP)) != 0;
+    }
+
+    private void forget(int code) {
+        knownHand.computeIfPresent(code, (k, n) -> n > 1 ? n - 1 : null);
+    }
+
+    /**
+     * After the messages: the hand as the board has it. A hand kept public adds its cards; more known cards than the hand
+     * holds means something was missed (the bot came in mid-duel), so it starts over.
+     */
+    private void settleHand(Board board) {
+        Map<Integer, Integer> open = new HashMap<>();
+        board.opponent().hand().stream().filter(c -> c != null && c.known() && c.code() != 0).forEach(c -> open.merge(c.code(), 1, Integer::sum));
+        open.forEach((code, n) -> knownHand.merge(code, n, Math::max));
+        theirHand = board.opponent().handCount();
+        if (knownHand.values().stream().mapToInt(Integer::intValue).sum() > theirHand) {
+            knownHand.clear();
+            open.forEach(knownHand::put);
+        }
     }
 
     /**

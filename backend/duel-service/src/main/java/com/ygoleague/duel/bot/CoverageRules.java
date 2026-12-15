@@ -52,7 +52,9 @@ final class CoverageRules {
         FIELD_SPELL("Field Spell: when it helps the bot's monsters more, never over its own"),
         BOOST("battle trick or boost: when it wins more battles"),
         NARROW("narrow use: its one good moment"),
-        BLUFF("bluff: Set, never activated");
+        BLUFF("bluff: Set, never activated"),
+        // YGO-185, the tier 1 review (CoverageTier1).
+        NOT_OFFERED("never offered: another card places it");
 
         final String label;
 
@@ -242,6 +244,45 @@ final class CoverageRules {
      */
     static final int UNSEEN_DECK_MONSTER = 1500;
 
+    // ---- the bot's own deck (YGO-185): its decklist, less what it can see, never the order
+
+    /** The monsters its Main Deck still holds, a copy each time, as card data; empty when it doesn't know its decklist. */
+    List<com.ygoleague.duel.engine.DuelEngine.CardData> deckMonsters(Board board) {
+        List<com.ygoleague.duel.engine.DuelEngine.CardData> out = new ArrayList<>();
+        values.memory().deckLeft(board).forEach((code, n) -> cards.card(code).filter(d -> (d.type() & TYPE_MONSTER) != 0)
+                .ifPresent(d -> { for (int i = 0; i < n; i++) out.add(d); }));
+        return out;
+    }
+
+    /**
+     * The ATK of the best monster a card can bring from the deck ({@code fits}): from the deck's contents when the bot
+     * knows its decklist (-1 when none fits), else {@link #UNSEEN_DECK_MONSTER}.
+     */
+    int bestInDeck(Board board, java.util.function.Predicate<com.ygoleague.duel.engine.DuelEngine.CardData> fits) {
+        if (!values.memory().knowsDeck()) return UNSEEN_DECK_MONSTER;
+        return deckMonsters(board).stream().filter(fits).mapToInt(com.ygoleague.duel.engine.DuelEngine.CardData::attack).max().orElse(-1);
+    }
+
+    /**
+     * The ATK a card that turns over the deck until a monster (Monster Gate, Reasoning) brings on average: the mean of
+     * the deck's monsters that {@code fits}, when the bot knows its decklist (-1 when none), else
+     * {@link #UNSEEN_DECK_MONSTER}.
+     */
+    int averageInDeck(Board board, java.util.function.Predicate<com.ygoleague.duel.engine.DuelEngine.CardData> fits) {
+        if (!values.memory().knowsDeck()) return UNSEEN_DECK_MONSTER;
+        return (int) deckMonsters(board).stream().filter(fits).mapToInt(com.ygoleague.duel.engine.DuelEngine.CardData::attack).average().orElse(-1);
+    }
+
+    /** Whether the bot knows its decklist and {@code code} is still in its deck. */
+    boolean inDeck(Board board, int code) {
+        return values.memory().deckLeft(board).containsKey(code);
+    }
+
+    /** Whether the bot knows its decklist. */
+    boolean knowsDeck() {
+        return values.memory().knowsDeck();
+    }
+
     private static final int TYPE_NORMAL = 0x10, TYPE_EFFECT = 0x20, TYPE_FUSION = 0x40, TYPE_RITUAL = 0x80, TYPE_UNION = 0x400;
     private static final long RACE_MACHINE = 0x20, RACE_FIEND = 0x8, RACE_DRAGON = 0x2000;
     private static final int ATTRIBUTE_DARK = 0x20, ATTRIBUTE_EARTH = 0x1;
@@ -251,6 +292,7 @@ final class CoverageRules {
     private final Cards cards;
     final CoverageTier3 tier3;
     final CoverageTier2 tier2;
+    final CoverageTier1 tier1;
 
     CoverageRules(CardRules rules, Cards cards) {
         this.rules = rules;
@@ -258,6 +300,11 @@ final class CoverageRules {
         this.cards = cards;
         this.tier3 = new CoverageTier3(rules);
         this.tier2 = new CoverageTier2(rules, this);
+        this.tier1 = new CoverageTier1(rules, this);
+    }
+
+    Cards cards() {
+        return cards;
     }
 
     /**
@@ -268,6 +315,8 @@ final class CoverageRules {
         Cover c = TABLE.get(code);
         if (c != null) return c;
         c = CoverageTier2.TABLE.get(code);   // YGO-182
+        if (c != null) return c;
+        c = CoverageTier1.TABLE.get(code);   // YGO-185
         if (c != null) return c;
         boolean flips = values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip") || e.when().startsWith("trigger:flip"));
         return rules.turnsFaceDown(code) && flips ? Cover.FACE_DOWN : null;
@@ -295,6 +344,7 @@ final class CoverageRules {
         if (code == ULTIMATE_OFFERING && isEffect(a, board)) offeringTributes = plannedOfferingTributes;
         tier3.commit();
         tier2.commit(tier3);
+        tier1.commit(tier3);
     }
 
     // ---- verdicts
@@ -307,6 +357,7 @@ final class CoverageRules {
         Cover cover = cover(a.card().code());
         if (cover == null) return CardRules.Verdict.no("not covered");
         if (cover != Cover.WHENEVER && CoverageTier2.TABLE.containsKey(a.card().code())) return tier2.verdict(a, board, response);
+        if (cover != Cover.WHENEVER && CoverageTier1.TABLE.containsKey(a.card().code())) return tier1.verdict(a, board, response);
         return switch (cover) {
             case WHENEVER -> new CardRules.Verdict(1, null, "fine whenever offered");
             case LOCK -> lock(a, board);
@@ -331,7 +382,7 @@ final class CoverageRules {
             case TRAP_MONSTER -> tier3.trapMonster(a, board);
             case SACRIFICE -> tier3.sacrifice(a, board, response);
             case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
-            case FIELD_SPELL, BOOST, NARROW, BLUFF -> CardRules.Verdict.no("a tier 2 card outside its table");
+            case FIELD_SPELL, BOOST, NARROW, BLUFF, NOT_OFFERED -> CardRules.Verdict.no("a tier 1 or 2 card outside its table");
         };
     }
 
@@ -614,9 +665,16 @@ final class CoverageRules {
                     if (best >= 0) out.add(new Option(m.ref(), best, Math.max(1, rules.tributeValue(m)), 0, true, true, 0));
                 }
             }
-            case MONSTER_GATE -> board.me().fieldMonsters().min(Comparator.comparingInt(rules::tributeValue))
-                    .ifPresent(m -> out.add(new Option(m.ref(), UNSEEN_DECK_MONSTER, Math.max(1, rules.tributeValue(m)), 0, true, true, 0)));
-            case LAST_WILL -> out.add(new Option(null, UNSEEN_DECK_MONSTER, 0, 0, true, true, 0));
+            // YGO-185: the monster it turns over is one of the deck's (the average, the order unknown).
+            case MONSTER_GATE -> {
+                int expected = averageInDeck(board, d -> d.level() <= 4 && (d.type() & (TYPE_FUSION | TYPE_RITUAL)) == 0);
+                if (expected >= 0) board.me().fieldMonsters().min(Comparator.comparingInt(rules::tributeValue))
+                        .ifPresent(m -> out.add(new Option(m.ref(), expected, Math.max(1, rules.tributeValue(m)), 0, true, true, 0)));
+            }
+            case LAST_WILL -> {
+                int best = bestInDeck(board, d -> d.attack() <= 1500);
+                if (best >= 0) out.add(new Option(null, best, 0, 0, true, true, 0));
+            }
             case ADVANCED_RITUAL_ART -> board.me().hand().stream().filter(c -> c.isMonster() && (c.type() & TYPE_RITUAL) != 0)
                     .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
             case OVERLOAD_FUSION -> extra.stream().filter(c -> (c.race() & RACE_MACHINE) != 0 && (c.attribute() & ATTRIBUTE_DARK) != 0)
@@ -663,7 +721,10 @@ final class CoverageRules {
                     .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
             case CoverageTier3.FRONTLINE_BASE -> hand(board).filter(c -> c.level() <= 4 && (c.type() & TYPE_UNION) != 0)
                     .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));
-            case REASONING -> out.add(new Option(null, UNSEEN_DECK_MONSTER, 0, 0, true, true, 0));
+            case REASONING -> {
+                int expected = averageInDeck(board, d -> (d.type() & (TYPE_FUSION | TYPE_RITUAL)) == 0);
+                if (expected >= 0) out.add(new Option(null, expected, 0, 0, true, true, 0));
+            }
             // An extra Normal Summon of a Normal Monster; its cost a monster of the Graveyard banished.
             case CRY_HAVOC -> hand(board).filter(c -> c.level() <= 4 && (c.type() & TYPE_NORMAL) != 0 && (c.type() & TYPE_EFFECT) == 0)
                     .forEach(c -> out.add(new Option(c.ref(), c.attack(), 0, 0, true, true, 0)));

@@ -1525,3 +1525,206 @@ memory), plus the confirm message in `MessageParserTest` and `SightTest`. Smoke 
 played 60 duels against each other with no refused answers or script errors. Against gauntlet-player-10 (200 paired
 duels each, same seeds), before and after: the first deck (summons, boosts, Field Spells) 9.0% to 8.5%, within noise;
 the second (locks, stoppers, narrow cards) 33.5% to 38.0%.
+
+## What the bot knows of the opponent's hand (YGO-184)
+
+The bot remembers the cards it knows are in the opponent's hand (`Memory.opponentHand`), from what it was shown only:
+
+- a search: the core shows the added card to the other player (`Confirm`), as at the table;
+- a card taken back to the hand from the Graveyard, the field or banished (its name was public);
+- a card an effect shows (Mind Haxorz, The Forceful Sentry, a draw from a deck Convulsion of Nature turned over), and a
+  hand kept public (Mind on Air, Respect Play).
+
+A card stops counting when it leaves the hand face-up. A card Set from the hand could be any known card that fits the
+zone (a Spell or Trap for the Spell & Trap Zone, a Monster for a Monster Zone), so each of those counts once fewer;
+when the whole hand was known and only one card fit, the Set card is remembered as that card (`recall`). More known
+cards than the hand holds (the bot joined mid-duel) starts the count over.
+
+What it does with it:
+
+- **Mind Crush, D.D. Designator** (a miss costs a random card of the bot's hand): played only when the bot knows a card
+  in the opponent's hand (Theo, 2026-12-14), and that card is named.
+- **Great Phantom Thief, Prohibition**: name a known hand card first (Prohibition is also played on one), else as before
+  (their most-shown card).
+- **Archfiend's Oath**: names the bot's own top card while the deck is turned over (`Side.deckTop`).
+
+## Coverage review: tier 1 (YGO-185)
+
+The coverage report's last tier: 268 tier-1 cards on the fallback (use it whenever the engine offers it), 75 of them
+with no tags. Most are archetype pieces (Crystal Beasts, Neo-Spacians, Aliens, Cloudians, Gladiator Beasts, Six Samurai,
+Ritual spells) that only work in their own deck. Grouped like tiers 2 and 3, reusing their kinds wherever one fits; the
+new tests are marked *new*. **Theo decided all as recommended** (2026-12-14). As in tier 2, no card is left dead: each
+gets its one good moment, or a bluff Set where its effect gives the bot nothing.
+
+1. **Fine whenever offered** (one-sided, free, or only offered at the right moment), 39:
+   - Summons that are only offered when they apply: Hero Signal, Destiny Signal, Byroad Sacrifice, Snake Whistle,
+     Double Tag Team, Reverse of Neos, Rise of the Snake Deity, Hunting Instinct, Desrook Archfiend, Destiny HERO -
+     Malicious, Branch!, Crystal Pair, Seismic Shockwave, Hero Counterattack.
+   - Battle and chain responses: Kazejin, Suijin, Sanga of the Thunder (only offered when attacked), White Hole (only on
+     Dark Hole), Fake Trap.
+   - One-sided: Minor Goblin Official, Introduction to Gallantry, Heavy Slump, Penalty Game! (skipping their draw),
+     Success Probability 0% (while their Extra Deck has Fusions), "A" Cell Breeding Device, Corruption Cell "A", "A" Cell
+     Incubator, Ojamagic (its search fires when it goes to the Graveyard), Eternal Dread (only on the bot's own Clock
+     Tower Prison).
+   - Knowledge for YGO-184's memory of their hand: Pikeru's Second Sight, The Inexperienced Spy.
+   - Draws and plus cards (rule 8): Gladiator Beast's Respite, Gladiator's Return, Fifth Hope, Convert Contact, Good
+     Goblin Housekeeping, Rare Value, Crystal Blessing, Pharaoh's Treasure (on the best card the bot has in the
+     Graveyard).
+2. **Archetype supports, placed whenever, never over the bot's own Field Spell** (tier 3's support kind), 27: Neo Space,
+   Skyscraper, Skyscraper 2 - Hero City, Shien's Castle of Mist, Otherworld - The "A" Zone (Field Spells); Swift Samurai
+   Storm!, Swiftstrike Armor, Spiral Spear Strike, Mokey Mokey Smackdown, Dark World Grimoire, Human-Wave Tactics, Cyber
+   Summon Blaster, Natural Disaster, Pyramid of Light, Crystal Tree (sent for its Crystal Beasts at 2 counters or more),
+   Pitch-Black Power Stone (moving its counters to the bot's own cards), Recycle, "7", Destiny Board, The First
+   Sarcophagus, Marshmallon Glasses (with Marshmallon up), Battle-Scarred (on the bot's Archfiend), Soul Devouring Bamboo
+   Sword (on its Bamboo Sword monster); with a check (*new*): Life Absorbing Machine and Spell Economics only when the
+   bot's deck list pays LP, Toon World (1000 LP) only with a Toon to summon and LP out of lethal range, Spiritual Energy
+   Settle Machine only with a Spirit monster up and a hand card worth less than it each End Phase.
+3. **Locks, only when they cost the opponent more** (tier 3's counted locks), 22:
+   - By counts of each side's cards (the bot's deck list, the opponent's shown cards): Bubble Crash and Spatial
+     Collapse (the cards each side loses), Narrow Pass (summons), Timidity (Set Spells and Traps; also chained to their
+     removal aimed at a Set card), Talisman of Spell Sealing and Talisman of Trap Sealing (Spells / Traps), Greed (effect
+     draws), Morale Boost (equips), Degenerate Circuit (bounces, its 500 a turn counted), Venom Swamp (non-Venom monsters),
+     Soul Demolition and Transmigration Break (Graveyard use; Transmigration Break chained to their Graveyard-to-Deck
+     card), Dragon Capture Jar (face-up Dragons).
+   - The Regulation of Tribe: declares the Type of their best attacker, kept while the Standby Tribute is worth less
+     than the attacks it stops.
+   - Non Aggression Area: at the bot's Standby Phase, when stopping their summons for a turn wins the bot the game or a
+     clear field (their field empty, the bot's attackers up), discarding its least useful card.
+   - Using what the bot knows of their hand (YGO-184): Abyssal Designator names the Type and Attribute of a known monster
+     in their hand (LP out of lethal range); The Eye of Truth and Respect Play only while the bot holds a card that uses a
+     known hand (Mind Crush, D.D. Designator, Great Phantom Thief, Prohibition, Abyssal Designator) (*new*).
+   - Negation on activation: Metal Detector, Mystic Probe, World Suppression only on the opponent's card, when their
+     Continuous / Field cards outweigh the bot's; Judgment of the Pharaoh (half its LP) as expensive negation (rule 16).
+4. **Position and attack stoppers, battle responses** (tier 3's swing test), 14: Shadow of Eyes (on their Set monster
+   the bot's attackers can then destroy); Mesmeric Control (when their Defense
+   Position monsters would turn and attack); Defensive Tactics on an attack that costs the bot a monster or 1000 or more;
+   D - Shield, Ninjitsu Art of Decoy, Charm of Shabti and Hero Ring on an attack that would destroy the bot's monster;
+   Jam Defender when Revival Jam takes the hit for a worse loss; Toon Defense when the direct damage is less than the
+   battle would cost; Cybernetic Hidden Technology when the attacker is worth more than the Cyber Dragon sent; Dramatic
+   Rescue as a dodge (rule 22); Pikeru's Circle of Enchantment on effect damage that is lethal or 2000 or more (like
+   Rainbow Life); Reverse Trap as a battle trick, chained to their ATK change when that flips a battle (rule 7); Prepare
+   to Strike Back only when every coin outcome costs the bot nothing (its attack-position monsters outclass theirs),
+   else a bluff Set.
+5. **Battle tricks and attack boosts** (rule 7: only when it flips a battle or wins one, the cost counted), 22:
+   Amazoness Spellcaster, Breakthrough!, Checkmate, Combination Attack, Feather Shot, Dreadscythe Harvester and The
+   Little Swordsman of Aile (their Tribute the cost), Winged Minion (on the bot's own Fiend), Kaminote Blow, Triangle
+   Power (when the battles won are worth more than the Level 1s destroyed at the End Phase), Power Capsule (Victory
+   Viper's effects), Goddess of Whim (only when the doubled ATK wins a battle and the halved one loses none it would
+   fight), Kiryu and Dark Scorpion Combination (the direct attacks: when they deal more than normal attacks would, or
+   are lethal), Super Robolady / Super Roboyarou (switching to the one that wins this turn's battles), Rainbow Dragon
+   (its ATK effect as a trick; its shuffle as a board wipe when the opponent's field is worth more, like rule 1), Rainbow
+   Dark Dragon (when the gain wins a battle, the revival targets lost counted); the Union monsters (Second Goblin,
+   Protective Soul Ailin) equipped to their partner when it holds the field; 8-Claws Scorpion and Giant Axe Mummy turn
+   face-down in Main Phase 2, like Golem Sentry.
+6. **Summon cards, by the summon rule** (rule 19 / YGO-145 group 4: the best monster it brings, used when it wins a
+   battle or holds the field), 80:
+   - Archetype summons: A Deal with Dark Ruler, Ancient Lamp, Attack Reflector Unit, Beast Soul Swap, Big Wave Small
+     Wave, Black Dragon's Chick, Bubble Shuffle, Chrysalis Chicky, Chrysalis Dolphin, Chrysalis Larva, Chrysalis Mole,
+     Chrysalis Pantail, Chrysalis Pinny, Cocoon Rebirth, Common Soul, Contact, Contact Out, Contract with Exodia, Crystal
+     Beacon, Crystal Promise, D - Spirit, Dimension Distortion, Elegant Egotist, Hand of Nephthys, Hero Flash!!, Insect
+     Imitation, Kaibaman, Level Up!, Machine Duplication, Magnet Circle LV2, Multiplication of Ants, Mustering of the Dark
+     Scorpions, NEX, Paladin of White Dragon, Phantasmal Martyrs, Release Restraint, Revoke Fusion (its End Phase loss
+     counted: for a Tribute or an attack this turn), Sage's Stone, Summon Cloud, Test Tiger, The League of Uniform
+     Nomenclature, Inferno Reckless Summon (when the bot's copies outnumber what the opponent's best monster brings
+     them), Transcendent Wings, Ultra Evolution Pill, Ninjitsu Art of Transformation, Crop Circles (only when the
+     deck holds the Alien it fetches), Fake Hero (only for a Tribute this turn), Formation Union, Roll Out!.
+   - Revival: Miraculous Descent, Release from Stone (revival rule 9).
+   - Enablers, only when they make a summon possible this turn (like Double Summon): Big Evolution Pill, Ancient Gear
+     Factory, Chain Summoning, Super Double Summon.
+   - Fusions: Cyberdark Impact!, Miracle Fusion, Vehicroid Connection Zone.
+   - Ritual spells (the summon rule with the Tributes counted, as Earth Chant): Black Illusion Ritual, Black Luster
+     Ritual, Black Magic Ritual, Commencement Dance, Contract with the Dark Master, Curse of the Masked Beast, Doriado's
+     Blessing, Emblem of the Awakening, End of the World, Final Ritual of the Ancients, Fortress Whale's Oath, Garma
+     Sword Oath, Hamburger Recipe, Incandescent Ordeal, Javelin Beetle Pact, Novox's Prayer, Revival of Dokurorider,
+     Shinato's Ark, Synthesis Spell, Turtle Oath, White Dragon Ritual, Zera Ritual.
+7. **Effects with a sacrifice, by their family rule** (tier 3's group 7), 23: removal with a cost of the bot's own
+   (Blaze Accelerator, Tri-Blaze Accelerator: the Pyro discard and the lost attacks counted; Rain Storm: the ATK lost;
+   Two-Pronged Attack: two of the bot's monsters worth less than theirs; Tail Swipe as bounce; "A" Cell Scatter Burst:
+   the Alien destroyed; Fog Control); Wild Fire as a board wipe on the net change (rule 1); Brainwashing Beam as a steal
+   (rule 10); Ruthless Denial when the monster sent is worth less than a card (a Token, or one about to be lost); Type
+   Zero Magic Crusher as burn (only lethal, or discarding a dead Spell); Primal Seed and Return of the Doomed as
+   recovery (the discard counted); the Graveyard fillers only when the bot's deck uses the Graveyard (revival, Dark
+   World): Fine and The Cheerful Coffin (discarding the cards worth least, or that gain from it), Next to be Lost, Snake
+   Rain (only with a Snake Deity in the deck); shuffling back like Magical Mallet, when the bot's deck is low or the
+   cards return to a searcher: Ray of Hope, The Graveyard in the Fourth Dimension, Volcanic Recharge, Fairy Guardian;
+   Crystal Beast Cobalt Eagle on a Crystal Beast about to be lost; Counter Gem when it brings 3 or more Crystal Beasts
+   and the bot can use them this turn.
+8. **Cards with a narrow use**, 16. Each gets the one moment it helps:
+   - Archfiend's Oath: only while the bot's deck top is face-up (Convulsion of Nature), naming it (YGO-184).
+   - Card Shuffle: shuffling a face-up deck top that helps the other side away (theirs, or the bot's own dead card).
+   - Counter Cleaner, Exhausting Spell: when the counters removed are more of the opponent's (A-Counters on the bot's
+     monsters, their Spell Counters).
+   - Pyro Clock of Destiny: on the bot's own countdown (Destiny Board, The First Sarcophagus, Final Countdown) or to end
+     the opponent's turn-limited lock early.
+   - Solomon's Lawbook: on a turn the bot's Standby Phase costs it (Desrook, Degenerate Circuit, The Regulation of Tribe).
+   - Life Equalizer: only offered at 8000 apart; when the bot is the one behind.
+   - Self-Destruct Button: desperation only, like Reversal Quiz (the bot loses next turn otherwise); a draw beats a loss.
+   - Super Rejuvenation, Lucky Cloud: when their condition already holds this turn (Dragons discarded or Tributed; two
+     same-name Cloudians summoned).
+   - Remove Brainwashing: when the opponent controls more of the bot's monsters than the bot of theirs (worth counted).
+   - Gift Card, Dark Cure: only with the bot's Bad Reaction to Simochi up (3000 burn / burn on their summons).
+   - Boss Rush: with a B.E.S. deck, after the bot's Normal Summon is spent for good.
+   - Bubble Illusion: when the bot holds a Trap in hand that a rule would play this turn.
+   - D. Tribe: when it makes a Dragon card of the bot's work this turn (Dragon's Mirror, Stamping Destruction...).
+9. **Set, never activated**, 19:
+   - Their effect fires when they're destroyed while Set (activating them wastes it): Statue of the Wicked, Dark Coffin,
+     Kozaky's Self-Destruct Button, Hero Medal, Spell Calling, Wonder Garage (*new*: these are only Set).
+   - Bluffs (their effect gives the bot nothing or hurts it): Arsenal Robber, Enervating Mist, Hieroglyph Lithograph,
+     Jade Insect Whistle, Pot of Generosity, Destruction of Destiny (damage to the bot), Destructive Draw (3000 if it
+     leaves), Judgment of the Desert, Spirit Elimination, The Mask of Remnants (it shuffles itself into the Deck), Spell
+     Chronicle (the whole hand as its cost), An Unfortunate Report (it gives the opponent a second Battle Phase),
+     Senet Switch (moving its own monsters between zones does nothing for the bot). Set in Main Phase 2 when a zone is free and nothing
+     better is Set, as in tier 2.
+10. **Never offered, no rule needed**, 6: Spirit Message "I", Spirit Message "N", Spirit Message "A", Spirit Message
+    "L", The Second Sarcophagus, The Third Sarcophagus (only Destiny Board / The First Sarcophagus place them; the
+    engine never offers them).
+
+Untagged cards (75 here) get tagged as in YGO-181.
+
+## Build notes (YGO-185)
+
+All 268 cards are in one table in `CoverageTier1`, which `CoverageRules` hands every tier 1 card to (but the "whenever"
+ones, which keep the generic play). The coverage report now has **no card left on the fallback**: every one of the
+1335 cards with an effect the bot activates is judged by a rule. Technical calls made while building, to revisit if
+play looks wrong:
+
+- **Kinds:** the groups reuse the existing ones (`SUPPORT`, `LOCK`, `POSITION_STOP`, `BOOST`, `SUMMON_SPELL`,
+  `SACRIFICE`, `NARROW`, `BLUFF`). Group 10 is a new kind, `NOT_OFFERED`, so the report doesn't call those six cards
+  "never, unless a deck plan uses it". Eternal Dread is listed in group 1 but built as `NARROW`, for its check on the
+  bot's own Clock Tower Prison.
+- **Set only:** the Traps that fire when destroyed while Set (Statue of the Wicked...) are `BLUFF`: Set like any Trap,
+  never activated. Spell Calling is Set by the bluff Set as the turn ends.
+- **Archetypes:** most of these cards are only offered when their archetype is there (Crystal Beacon with two Crystal
+  Beasts in the Spell & Trap Zone, the Chrysalis monsters with Neo Space), so the verdicts weigh what they bring, not
+  whether they can be played. A monster named on the card (Kaibaman's Blue-Eyes, Sage's Stone's Dark Magician) counts
+  its printed ATK, and only while it's in hand or still in the deck; one fetched from the deck is the best that fits of
+  what the deck holds (below); the Neo-Spacians their own small ATK, so the Chrysalis cards are rarely worth it. Without
+  the archetype codes in the card data, an archetype is read from the name ("Crystal Beast", "Harpie Lady", "Elemental
+  HERO", "Alien", "Ninja").
+- **Rituals:** the Ritual Monster in hand by the summon rule, a card per 4 Levels of Tributes plus the spell.
+- **Abyssal Designator** declares the Type and Attribute of the best monster the bot knows is in their hand
+  (YGO-184's memory): the verdict plans them, `GenericBot` answers the two declaration prompts with them.
+- **Hand knowledge:** The Eye of Truth and Respect Play count as using it when the bot holds Mind Crush, D.D.
+  Designator, Great Phantom Thief, Prohibition or Abyssal Designator.
+- **Simplified, for now:** Counter Gem counts the monsters in its Graveyard (the bot can't tell a Crystal Beast);
+  Remove Brainwashing answers their steal on the chain; Metal Detector, Mystic Probe and World Suppression negate any
+  card of theirs they're offered against; Judgment of the Pharaoh only when the bot's attacks are lethal this turn.
+- **Tags:** none changed. The table works by passcode, so the 75 untagged cards are covered as they are.
+- **The bot knows its own deck** (Theo, 2026-12-14: a player knows their decklist, never its order). Each bot is handed
+  its Main Deck as the duel starts (`Bot.knowDeck`, from the spec, in Bot Duels, simulations and the search bot's
+  tries), and `Memory.deckLeft` is what the deck still holds: the decklist less every card of its own it can see in
+  hand, on the field, in the Graveyard and banished (a card banished face-down, or one the opponent took, it can't
+  place). Used by every card that brings a monster from the deck: Crystal Beacon, Elegant Egotist, Hero Flash!!,
+  Insect Imitation, Ninjitsu Art of Transformation (the Tribute and the monster chosen together), Crop Circles (now
+  played, on a monster of the Level of an Alien the deck holds), A Deal with Dark Ruler, Sage's Stone, Paladin of White
+  Dragon and Hand of Nephthys (only while what they name is left), Snake Rain (a Snake Deity in the decklist), Next to
+  be Lost (a copy left); and from earlier tiers Lonefire Blossom (the best Plant left), Miracle Jurassic Egg, Last Will
+  (the best of 1500 or less), Monster Gate and Reasoning (the average of the deck's monsters, as they turn over the
+  deck). A bot not told its deck (unit tests) keeps the old guess, a Level 4 of 1500 ATK.
+
+Tests: `CoverageTier1Test` (one or more per group, the Set-only Trap, the bluff Set, Abyssal Designator's declaration,
+what the deck holds and a deck summon that depends on it).
+Smoke test: two 40-card decks of these cards played 60 duels against each other with no refused answers or script
+errors (the first run found Abyssal Designator's declarations answered with 0, now fixed). Against gauntlet-player-10
+(200 paired duels each, same seeds), before and after: the first deck (Kaibaman, battle tricks, locks, bluffs) 4.0% to
+8.0%; the second (summons, stoppers, hand knowledge) 29.0% to 37.0%.

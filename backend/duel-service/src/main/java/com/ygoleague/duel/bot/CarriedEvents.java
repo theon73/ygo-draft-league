@@ -31,6 +31,11 @@ final class CarriedEvents implements Bot {
     }
 
     @Override
+    public void knowDeck(List<Integer> main) {
+        bot.knowDeck(main);
+    }
+
+    @Override
     public byte[] answer(Prompt prompt, Board board) {
         if (board.turn() != turn) {
             turn = board.turn();

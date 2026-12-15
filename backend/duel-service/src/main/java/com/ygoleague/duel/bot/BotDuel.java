@@ -44,6 +44,8 @@ public final class BotDuel {
 
     /** Plays {@code spec} with {@code bot0} for its player 0 and {@code bot1} for player 1. */
     public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1) {
+        Bot.knowDeck(bot0, spec, 0);
+        Bot.knowDeck(bot1, spec, 1);
         Cards cards = Cards.of(engine);
         try (EngineDuel duel = engine.start(spec)) {
             Bot[] bySeat = new Bot[2];

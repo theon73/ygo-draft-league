@@ -239,6 +239,7 @@ public final class BranchBench {
             for (int seat = 0; seat < 2; seat++) {
                 int player = duel.playerAt(seat);
                 bySeat[seat] = Bots.create(Bots.GENERIC, spec.players().get(player).plan(), Bots.seed(spec, player), cards);
+                Bot.knowDeck(bySeat[seat], spec, player);
                 fallback[seat] = new RandomBot(Bots.seed(spec, player) ^ 0x5DEECE66DL, cards);
             }
             List<Message> messages = duel.advance();

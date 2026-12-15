@@ -699,7 +699,9 @@ final class CoverageTier3 {
     boolean dead(Card c, Board board) {
         if (c.code() == 0) return false;
         if (CoverageRules.TABLE.get(c.code()) == CoverageRules.Cover.NEVER
-                || CoverageTier2.TABLE.get(c.code()) == CoverageRules.Cover.NEVER) return true;
+                || CoverageTier2.TABLE.get(c.code()) == CoverageRules.Cover.NEVER
+                || CoverageTier1.TABLE.get(c.code()) == CoverageRules.Cover.BLUFF
+                || CoverageTier1.TABLE.get(c.code()) == CoverageRules.Cover.NOT_OFFERED) return true;
         if (!c.isMonster() || (c.type() & (0x40 | 0x80)) != 0) return false;
         int needed = c.level() >= 7 ? 2 : c.level() >= 5 ? 1 : 0;
         return needed > board.me().fieldMonsters().count();
