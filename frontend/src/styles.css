@@ -3159,6 +3159,20 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
 .dev-board-notes { margin: 0.3rem 0 0; color: var(--text-2); }
 .dev-board-links { margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .dev-board-column.done .dev-board-card { opacity: 0.85; }
+/* By epic (YGO-191): one section per epic, its open work in three lanes. */
+.dev-board-epics { display: grid; gap: 0.9rem; margin-top: 0.75rem; }
+.dev-board-epic { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.8rem; }
+.dev-board-epic.when-now { border-color: var(--accent-line); }
+.dev-board-epic-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.7rem; }
+.dev-board-epic-head h2 { font-size: 1.05rem; margin: 0; }
+.dev-board-epic-goal { margin: 0.3rem 0 0.6rem; color: var(--text-2); max-width: 80ch; }
+.dev-board-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.8fr); gap: 0.6rem; }
+@media (max-width: 760px) { .dev-board-lanes { grid-template-columns: 1fr; } }
+.dev-board-lane h3 { font-size: 0.85rem; margin: 0; }
+.dev-board-lane > p.small { margin: 0 0 0.4rem; }
+.dev-board-epic-tag { margin: 0.15rem 0 0; }
+.dev-board-waiting { margin: 0.3rem 0 0; color: var(--warn); }
+.dev-board-built-row { margin: 0 0 0.25rem; line-height: 1.35; }
 
 /* The Card Database's ban list table, collapsed by default (YGO-144). */
 details.banlist-table > summary { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; list-style: none; width: fit-content; }

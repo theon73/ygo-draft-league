@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class DevBoardController {
 
     /** The board. {@code warning}: what couldn't be read (no git, no board file), shown on the page. */
-    public record Board(List<DevBoard.Item> items, String currentBranch, String warning) {}
+    public record Board(List<DevBoard.Item> items, List<DevBoard.Epic> epics, String currentBranch, String warning) {}
 
     private final Path repo;
 
@@ -62,13 +62,16 @@ public class DevBoardController {
             warnings.add("Git couldn't be read: " + e.getMessage());
         }
         List<DevBoard.Item> fileItems;
+        List<DevBoard.Epic> epics;
         try {
             fileItems = DevBoard.fileItems(yaml);
+            epics = DevBoard.fileEpics(yaml);
         } catch (RuntimeException e) {
             warnings.add("The board file isn't valid YAML: " + e.getMessage());
             fileItems = List.of();
+            epics = List.of();
         }
-        return new Board(DevBoard.merge(fileItems, merged, unmerged, current), current,
+        return new Board(DevBoard.merge(fileItems, merged, unmerged, current), epics, current,
                 warnings.isEmpty() ? null : String.join(" ", warnings));
     }
 
