@@ -11,11 +11,10 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-188
-    title: Duel screen for Synchro, Xyz and Pendulum
+  - id: YGO-190
+    title: Summoning circle on the Extra Deck when a summon is possible
     status: doing
-    notes: Xyz materials, Pendulum Scales, the opponent's face-up Extra Deck, Rank in the card panel, browser playtest.
-    links: [docs/newer-cards.md]
+    notes: Theo, 2026-12-14 - like Dueling Nexus's ring; no number. Shown while the engine offers an Extra Deck summon.
 
   - id: YGO-189
     title: Master Rule per league (the one of its format's time)

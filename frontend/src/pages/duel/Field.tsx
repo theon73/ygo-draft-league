@@ -144,6 +144,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       <span className="duel-zone-spacer duel-phase-cell">{mine && props.phases}</span>
       <PileButton label="Extra" anchor={anchors.extra(seat)} cards={extraCards} count={side.extraCount} back
         mark={props.marks.get(`pile:${seat}:extra`)} title={extraOpens ? undefined : "Extra Deck"}
+        ring={mine && props.marks.get(`pile:${seat}:extra`) === "action"}
         onClick={extraOpens ? (e) => props.onPile(seat, "extra", e) : undefined} onHover={() => {}} />
       {order.map((i) => (
         <Zone key={i} card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Spell/Trap" {...props} />
@@ -285,7 +286,7 @@ function Peek({ card }: { card: CardRef }) {
   );
 }
 
-function PileButton({ label, anchor, cards, count = cards.length, mark, onClick, onHover, back, title }: {
+function PileButton({ label, anchor, cards, count = cards.length, mark, onClick, onHover, back, title, ring }: {
   label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick?: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
   /** How many cards it holds, when its cards aren't all sent (a Deck, the opponent's Extra Deck). */
   count?: number;
@@ -295,6 +296,8 @@ function PileButton({ label, anchor, cards, count = cards.length, mark, onClick,
    */
   back?: boolean;
   title?: string;
+  /** YGO-190: a summoning circle turning around it (the Extra Deck while something in it can be summoned). */
+  ring?: boolean;
 }) {
   const top = cards[cards.length - 1];
   const depth = count >= 20 ? 3 : count >= 6 ? 2 : count >= 2 ? 1 : 0;
@@ -306,6 +309,31 @@ function PileButton({ label, anchor, cards, count = cards.length, mark, onClick,
         : top && isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" />
         : top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
       <span className="duel-pile-label">{label} {count}</span>
+      {ring && <SummonRing />}
     </button>
+  );
+}
+
+/**
+ * A summoning circle (YGO-190): two rings, a six-pointed star and runes-like ticks, turning slowly and glowing, drawn
+ * around the Extra Deck while the engine offers a summon from it (an Xyz, Synchro or Fusion the board allows now).
+ */
+function SummonRing() {
+  const ticks = Array.from({ length: 24 }, (_, i) => i * 15);
+  return (
+    <span className="duel-summon-ring" aria-hidden="true">
+      <svg viewBox="-50 -50 100 100">
+        <g className="duel-summon-ring-outer">
+          <circle r="46" />
+          <circle r="41" />
+          {ticks.map((a) => <line key={a} x1="0" y1="-46" x2="0" y2={a % 45 === 0 ? -39 : -42.5} transform={`rotate(${a})`} />)}
+        </g>
+        <g className="duel-summon-ring-inner">
+          <polygon points="0,-41 35.5,20.5 -35.5,20.5" />
+          <polygon points="0,41 35.5,-20.5 -35.5,-20.5" />
+          <circle r="20.5" />
+        </g>
+      </svg>
+    </span>
   );
 }
