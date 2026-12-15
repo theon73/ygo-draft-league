@@ -87,6 +87,46 @@ final class Memory {
         settleHand(board);
     }
 
+    // ---- the bot's own deck (YGO-185)
+
+    /** The bot's Main Deck as built, by code with its copies; null when it wasn't told (tests, older callers). */
+    private Map<Integer, Integer> deckList;
+
+    void knowDeck(List<Integer> main) {
+        deckList = new HashMap<>();
+        for (int code : main) deckList.merge(code, 1, Integer::sum);
+    }
+
+    /** Whether the bot knows its decklist. */
+    boolean knowsDeck() {
+        return deckList != null;
+    }
+
+    /** Whether the decklist holds {@code code} (anywhere: deck, hand, field...). */
+    boolean inDeckList(int code) {
+        return deckList != null && deckList.containsKey(code);
+    }
+
+    /**
+     * What the bot's Main Deck still holds, unordered, by code: the decklist less every card of its own it can see in
+     * hand, on the field, in the Graveyard and banished (a card face-down banished, or one the opponent took, it can't
+     * place, so the count can be a card or two high). Empty when the bot doesn't know its decklist.
+     */
+    Map<Integer, Integer> deckLeft(Board board) {
+        if (deckList == null) return Map.of();
+        Map<Integer, Integer> left = new HashMap<>(deckList);
+        java.util.function.Consumer<Card> out = c -> {
+            if (c != null && c.code() != 0) left.computeIfPresent(c.code(), (k, n) -> n > 1 ? n - 1 : null);
+        };
+        Board.Side me = board.me();
+        me.hand().forEach(out);
+        me.fieldMonsters().filter(c -> !borrowed(c)).forEach(out);
+        me.fieldSpells().forEach(out);
+        me.graveyard().forEach(out);
+        me.banished().forEach(out);
+        return left;
+    }
+
     // ---- the opponent's hand (YGO-184)
 
     /** The cards the bot knows are in the opponent's hand, by code, with how many copies at least. */

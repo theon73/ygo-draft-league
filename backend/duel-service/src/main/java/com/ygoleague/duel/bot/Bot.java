@@ -17,4 +17,16 @@ import com.ygoleague.duel.engine.Message.Prompt;
 public interface Bot {
 
     byte[] answer(Prompt prompt, Board board);
+
+    /**
+     * The bot's own Main Deck as it was built, before the duel starts (YGO-185): a player knows their decklist, never
+     * its order. Bots that don't use it ignore it; wrappers hand it to the bot they wrap.
+     */
+    default void knowDeck(java.util.List<Integer> main) {}
+
+    /** {@link #knowDeck} from a spec's player, when it has a deck. */
+    static void knowDeck(Bot bot, com.ygoleague.duel.api.DuelSpec spec, int player) {
+        var deck = spec.players().get(player).deck();
+        if (deck != null && deck.main() != null) bot.knowDeck(deck.main());
+    }
 }

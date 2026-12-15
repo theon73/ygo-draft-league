@@ -11,29 +11,18 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-182
-    title: Bot rules for the tier-2 cards on the fallback
+  - id: YGO-185
+    title: Bot rules for the tier-1 cards on the fallback
     status: doing
     notes: >
-      The 216 Gauntlet tier-2 cards the coverage report leaves to the generic fallback, grouped like YGO-181's tier 3.
-      Decided by Theo as recommended (2026-12-14), group 8 reworked so no card is dead (docs/bot-card-rules.md, "Coverage review: tier 2").
+      The last 268 cards the coverage report leaves to the generic fallback (75 untagged), grouped like YGO-182's tier 2.
+      Built as recommended (Theo, 2026-12-14): no card is left on the fallback (docs/bot-card-rules.md, "Coverage review: tier 1").
+      Bots now know their own decklist, never its order (Theo): deck summons judge what the deck still holds.
     links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
-
-  - id: YGO-183
-    title: Show players the cards an effect reveals to them
-    status: doing
-    notes: >
-      Cards an effect shows (Mind Haxorz, Seal of the Ancients, a card drawn face-up) turn over on the field for a moment
-      and back (Theo: no dialog), and the log names every reveal ("You saw...", "Opponent drew X (face-up)"). Built on YGO-182's
-      Message.Confirm. A hand an effect keeps public (Mind on Air, Respect Play) shows face-up on the board, its hidden
-      cards as backs, and cards moving into it are named in the log. A face-up top card of a deck (Convulsion of Nature)
-      shows on the Deck pile for both players. In Automatic, the page leaves "respond?" passes to the duel service (it
-      raced it, "that answer is out of date"), with a fallback after 1.5 s.
-    links: [frontend/src/pages/duel/DuelPage.tsx, backend/duel-service/src/main/java/com/ygoleague/duel/engine/EngineDuel.java]
 
   - id: YGO-184
     title: Bots use what's revealed of the opponent's hand
-    status: doing
+    status: review
     notes: >
       The bot remembers cards it knows are in the opponent's hand (searched, taken back, shown, public) until they leave,
       and infers a Set card when only one known card fits. Mind Crush and D.D. Designator wait for a known card (Theo);

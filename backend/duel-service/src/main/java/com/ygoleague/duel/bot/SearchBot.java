@@ -80,6 +80,15 @@ public final class SearchBot implements Bot {
      * @param fallback the bot it plays as (GenericBot, with a game plan if any): every prompt but the searched ones
      * @param fresh    a new bot like the fallback, from a seed: plays the bot's prompts inside a try
      */
+    /** The bot's own Main Deck (YGO-185), handed to the fallback and to each try's fresh bot. */
+    private List<Integer> deck;
+
+    @Override
+    public void knowDeck(List<Integer> main) {
+        deck = main;
+        fallback.knowDeck(main);
+    }
+
     public SearchBot(Bot fallback, LongFunction<Bot> fresh, Cards cards, long seed) {
         this.fallback = fallback;
         this.fresh = fresh;
@@ -213,6 +222,7 @@ public final class SearchBot implements Bot {
             List<Message> messages = copy.answer(option);
             if (refused(messages)) return null;
             Bot mine = fresh.apply(trySeed), theirs = new PassiveBot(trySeed, cards);
+            if (deck != null) mine.knowDeck(deck);
             Bot forced = new RandomBot(trySeed ^ 0x5DEECE66DL, cards);
             for (int n = 0; n < MAX_TRY_ANSWERS && !copy.finished() && copy.turn() == turn; n++) {
                 Prompt p = copy.prompt().orElseThrow();

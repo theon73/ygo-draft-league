@@ -734,7 +734,7 @@ final class CoverageTier2 {
      * What raising {@code m}'s ATK to {@code attack} wins in the bot's battles this turn, {@code gone} of its monsters
      * no longer attacking.
      */
-    private int boostGain(Card m, int attack, List<Card> gone, Board board) {
+    int boostGain(Card m, int attack, List<Card> gone, Board board) {
         List<Card> attackers = board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).toList();
         List<Integer> before = attackers.stream().map(Card::attack).toList();
         List<Integer> after = attackers.stream().filter(c -> gone.stream().noneMatch(g -> CardRules.same(g, c)))
@@ -746,7 +746,7 @@ final class CoverageTier2 {
     }
 
     /** A monster's own Tribute boost (Gaia Soul): its cheapest matching other monster, when it wins more battles. */
-    private CardRules.Verdict selfBoost(Card self, Board board, boolean main1, Predicate<Card> fodder, int per, boolean destroyedAtEnd) {
+    CardRules.Verdict selfBoost(Card self, Board board, boolean main1, Predicate<Card> fodder, int per, boolean destroyedAtEnd) {
         if (self == null || !main1) return no("in Main Phase 1");
         Card cost = board.me().fieldMonsters().filter(c -> !CardRules.same(c, self)).filter(fodder)
                 .min(Comparator.comparingInt(rules::tributeValue)).orElse(null);
@@ -758,7 +758,7 @@ final class CoverageTier2 {
     }
 
     /** A boost mid-battle: what the battle becomes with {@code plus} more ATK on the bot's monster, less its cost. */
-    private CardRules.Verdict battleTrick(Card self, Card[] battle, int plus, int cost, Board board) {
+    CardRules.Verdict battleTrick(Card self, Card[] battle, int plus, int cost, Board board) {
         boolean attacking = CardRules.same(battle[0], self);
         Card other = attacking ? battle[1] : battle[0];
         if (other == null) {
@@ -785,7 +785,7 @@ final class CoverageTier2 {
      * Direct attacks for {@code direct} (Delta Attacker, Secret Pass, Shadow Delver): in the bot's Main Phase 1, when
      * they deal more than the normal attacks would win, or are lethal.
      */
-    private CardRules.Verdict direct(Board board, List<Card> direct, int cost) {
+    CardRules.Verdict direct(Board board, List<Card> direct, int cost) {
         if (!board.myTurn() || board.phase() != MAIN1 || board.turn() <= 1) return no("in the bot's Main Phase 1");
         List<Card> attackers = direct.stream().filter(Card::inAttack).toList();
         if (attackers.isEmpty()) return no("no monster to attack directly");
@@ -910,7 +910,9 @@ final class CoverageTier2 {
                 Card fodder = board.me().fieldMonsters().filter(c -> c.faceUp() && (c.race() & RACE_PLANT) != 0)
                         .min(Comparator.comparingInt(rules::tributeValue)).orElse(null);
                 if (fodder == null) return no("no Plant to Tribute");
-                int worth = coverage.summonWorth(CoverageRules.UNSEEN_DECK_MONSTER, true, true, board);
+                int plant = coverage.bestInDeck(board, d -> (d.race() & RACE_PLANT) != 0);
+                if (plant < 0) return no("no Plant left in the deck");
+                int worth = coverage.summonWorth(plant, true, true, board);
                 int gain = worth - rules.tributeValue(fodder);
                 if (gain <= 0) return no("worth " + gain);
                 plannedCostPick = fodder.ref();
@@ -927,7 +929,11 @@ final class CoverageTier2 {
             case MIRACLE_JURASSIC_EGG -> {
                 int counters = self == null ? 0 : self.counters().stream().mapToInt(Board.Counter::count).sum();
                 if (counters < 4) return no("waits for a Level 4 or higher");
-                int worth = coverage.summonWorth(CoverageRules.UNSEEN_DECK_MONSTER + 300 * Math.max(0, counters - 4), true, true, board);
+                int level = counters;
+                int dino = coverage.knowsDeck() ? coverage.bestInDeck(board, d -> (d.race() & RACE_DINOSAUR) != 0 && d.level() <= level)
+                        : CoverageRules.UNSEEN_DECK_MONSTER + 300 * Math.max(0, counters - 4);
+                if (dino < 0) return no("no Dinosaur of Level " + counters + " or lower left in the deck");
+                int worth = coverage.summonWorth(dino, true, true, board);
                 int gain = worth - (self == null ? 0 : values.value(self));
                 return gain > 0 ? yes(gain, null, "a Dinosaur of Level " + counters + " or lower") : no("worth " + gain);
             }
@@ -1201,7 +1207,7 @@ final class CoverageTier2 {
     }
 
     /** The monster the opponent just Set, if that's the last thing they did. */
-    private static Card lastSetOfTheirs(Board board) {
+    static Card lastSetOfTheirs(Board board) {
         Card set = null;
         for (var m : board.recent()) {
             if (m instanceof com.ygoleague.duel.engine.Message.Move mv && mv.to().controller() != board.seat()
@@ -1212,7 +1218,7 @@ final class CoverageTier2 {
     }
 
     /** The bot's most valuable monster destroyed in battle this turn (in its Graveyard now), or null. */
-    private Card lostInBattle(Board board) {
+    Card lostInBattle(Board board) {
         Card best = null;
         for (var m : board.recent()) {
             if (!(m instanceof com.ygoleague.duel.engine.Message.Move mv) || (mv.reason() & com.ygoleague.duel.engine.Message.REASON_BATTLE) == 0) continue;
@@ -1384,7 +1390,7 @@ final class CoverageTier2 {
     // ---- helpers
 
     /** A card in hand as a cost: a monster its better stat, a card the bot can't use (dead, bluff) nothing, else a card. */
-    private int deadWorth(Card c, Board board) {
+    int deadWorth(Card c, Board board) {
         if (c.code() == 0) return Values.CARD;
         if (coverage.tier3.dead(c, board) || TABLE.get(c.code()) == Cover.BLUFF) return 0;
         return handWorth(c);

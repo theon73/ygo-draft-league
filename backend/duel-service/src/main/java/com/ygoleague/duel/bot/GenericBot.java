@@ -93,6 +93,11 @@ public final class GenericBot implements Bot {
     }
 
     @Override
+    public void knowDeck(List<Integer> main) {
+        memory.knowDeck(main);
+    }
+
+    @Override
     public byte[] answer(Prompt p, Board board) {
         if (board.turn() != turn) {
             turn = board.turn();
@@ -121,8 +126,15 @@ public final class GenericBot implements Bot {
             case SelectPlace m -> place(m);
             case SelectPosition m -> position(m, board);
             case SortCards m -> sortCards(m, board);
-            case AnnounceRace m -> Answers.race(mostShown(board, m.count(), m.available(), true));
-            case AnnounceAttribute m -> Answers.attribute((int) mostShown(board, m.count(), Integer.toUnsignedLong(m.available()), false));
+            case AnnounceRace m -> {
+                long planned = declared(true, m.count(), m.available());
+                yield Answers.race(planned != 0 ? planned : mostShown(board, m.count(), m.available(), true));
+            }
+            case AnnounceAttribute m -> {
+                long available = Integer.toUnsignedLong(m.available());
+                long planned = declared(false, m.count(), available);
+                yield Answers.attribute((int) (planned != 0 ? planned : mostShown(board, m.count(), available, false)));
+            }
             case AnnounceCard m -> announceCard(m, board);
             case AnnounceNumber m -> announceNumber(m, board);
             case RockPaperScissors m -> Answers.index(1 + rng.nextInt(3));
@@ -1152,6 +1164,17 @@ public final class GenericBot implements Bot {
     }
 
     /** {@code count} bits of {@code available}: the Types (or Attributes) the opponent has shown most, then the lowest. */
+    /**
+     * The Type (or Attribute) planned with the card being resolved (Abyssal Designator, YGO-185: a monster the bot
+     * knows is in their hand), when one bit is asked for and it's available; else 0. Used once: the plan is cleared.
+     */
+    private long declared(boolean race, int count, long available) {
+        long planned = race ? coverage.tier1.declaredRace : coverage.tier1.declaredAttribute;
+        if (race) coverage.tier1.declaredRace = 0;
+        else coverage.tier1.declaredAttribute = 0;
+        return count == 1 ? Long.lowestOneBit(planned & available) : 0;
+    }
+
     private static long mostShown(Board board, int count, long available, boolean race) {
         Map<Long, Integer> shown = new HashMap<>();
         shownCards(board).filter(Card::isMonster).forEach(c -> {
