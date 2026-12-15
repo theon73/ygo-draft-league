@@ -47,6 +47,8 @@ interface Props {
   linked?: Set<string>;
   /** Cards the chain's links target, by card key: the link numbers (YGO-123). */
   targeted?: Map<string, number[]>;
+  /** Face-down cards an effect just showed (YGO-183), by card key: they turn over for a moment, then back. */
+  peeks?: Map<string, CardRef>;
 }
 
 /**
@@ -69,7 +71,7 @@ export default function Field(props: Props) {
         <div className="duel-hand duel-hand-theirs revealed" aria-label={`Opponent's hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
           {board.opponent.hand.map((c) => <CardSlot key={c.sequence} card={c} {...props} />)}
         </div>
-      ) : <HandBacks count={board.opponent.handCount} seat={them} />}
+      ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover} />}
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       <div className="duel-row duel-extra-zones">
         {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
@@ -187,6 +189,7 @@ function CardSlot(props: Props & { card: BoardCard }) {
   const defense = onField && card.monster !== false && card.location === LOCATION.MZONE && isDefense(card.position);
   // An unknown card is a back too: the hidden rest of an opponent's hand that is partly public (YGO-183, Mind on Air).
   const faceDown = (onField && isFaceDown(card.position)) || !card.known;
+  const peek = faceDown ? props.peeks?.get(cardKey(card)) : undefined;
   // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
   const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
   // The animations find cards on the field by place (not in your hand: its cards shift as it changes).
@@ -203,11 +206,11 @@ function CardSlot(props: Props & { card: BoardCard }) {
       className={`duel-card ${mark ?? ""} ${defense ? "defense" : ""} ${linked ? "linked" : ""}`}
       data-anchor={anchor}
       onClick={(e) => props.onCard(card, e)}
-      onMouseEnter={() => props.onHover(card)}
-      onFocus={() => props.onHover(card)}
+      onMouseEnter={() => props.onHover(peek ?? card)}
+      onFocus={() => props.onHover(peek ?? card)}
       aria-label={label}
     >
-      {faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
+      {peek ? <Peek card={peek} /> : faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">
           <span className="duel-stat-atk">{card.attack}</span>/<span className="duel-stat-def">{card.defense}</span>
@@ -240,13 +243,33 @@ export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: n
   );
 }
 
-function HandBacks({ count, seat }: { count: number; seat: number }) {
+function HandBacks({ count, seat, peeks, onHover }: {
+  count: number; seat: number; peeks?: Map<string, CardRef>; onHover: (c: CardRef) => void;
+}) {
   return (
     <div className="duel-hand duel-hand-theirs" aria-label={`Opponent's hand: ${count} cards`} data-anchor={`hand:${seat}`}>
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i} className="duel-card-back small" />
-      ))}
+      {Array.from({ length: count }, (_, i) => {
+        const peek = peeks?.get(placeKey(seat, LOCATION.HAND, i));
+        return peek
+          ? <span key={i} className="duel-hand-peek" onMouseEnter={() => onHover(peek)}><Peek card={peek} /></span>
+          : <span key={i} className="duel-card-back small" />;
+      })}
     </div>
+  );
+}
+
+/**
+ * A face-down card an effect just showed (YGO-183: Mind Haxorz, Seal of the Ancients, a card drawn face-up): it turns
+ * over to show its face, holds, and turns back, as a player shows a card at the table. The log keeps its name.
+ */
+function Peek({ card }: { card: CardRef }) {
+  return (
+    <span className="duel-peek" aria-label={`${card.name ?? "A card"}, shown for a moment`}>
+      <span className="duel-peek-inner">
+        <span className="duel-peek-side"><span className="duel-card-back" /></span>
+        <span className="duel-peek-side duel-peek-face"><CardFace card={card} /></span>
+      </span>
+    </span>
   );
 }
 
