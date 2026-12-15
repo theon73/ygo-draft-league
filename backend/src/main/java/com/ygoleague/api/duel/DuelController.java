@@ -133,6 +133,12 @@ public class DuelController {
         return duels.replay(id, user.userId(), turn);
     }
 
+    /** The match a duel is a game of (YGO-193): anyone signed in; 404 unless it's a match's game. */
+    @GetMapping("/{id}/match")
+    public Duels.MatchOf match(@PathVariable UUID id) {
+        return duels.matchOf(id);
+    }
+
     @PostMapping("/{id}/connection")
     public Duels.Connection connect(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
         return duels.connect(id, user.userId());

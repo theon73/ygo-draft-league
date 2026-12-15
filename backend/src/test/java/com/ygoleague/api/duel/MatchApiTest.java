@@ -101,8 +101,13 @@ class MatchApiTest {
                 .andExpect(jsonPath("$.decision.method").value("RPS"));
         assertThat(jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'DUEL_JOINED'",
                 Integer.class, yugi.getId())).isOne();
-        // The match is the two of theirs now.
-        send(get("/api/duels/matches/" + code), joey, null).andExpect(status().isNotFound());
+        // The match is the two of theirs now; anyone else with the link watches it (YGO-193): no deck, no hand.
+        send(get("/api/duels/matches/" + code), joey, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.you").doesNotExist())
+                .andExpect(jsonPath("$.yourDeck").doesNotExist())
+                .andExpect(jsonPath("$.yourDeckId").doesNotExist())
+                .andExpect(jsonPath("$.guest.name").value("Kaiba"));
+        send(post("/api/duels/matches/" + code + "/join"), joey, "{\"deck\": \"x\"}").andExpect(status().is4xxClientError());
 
         // Rock-paper-scissors: a hand stays hidden until both have played; a tie plays again.
         play(yugi, code, "ROCK").andExpect(jsonPath("$.decision.yours").value("ROCK"));
@@ -135,6 +140,17 @@ class MatchApiTest {
         assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(46986414, 46986414, 46986414);
         assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(89631139, 89631139, 89631139);
         String first = JsonPath.read(send(get("/api/duels/matches/" + code), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId");
+        // YGO-193: anyone signed in with the link gets a spectator's token for a game of the match, and only of its games.
+        when(service.spectatorToken(UUID.fromString(first))).thenReturn(new DuelServiceClient.Token("watch-token", java.time.Instant.now()));
+        send(post("/api/duels/matches/" + code + "/games/" + first + "/watch"), joey, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("watch-token"))
+                .andExpect(jsonPath("$.socketPath").value("/duel-socket"));
+        send(post("/api/duels/matches/" + code + "/games/" + UUID.randomUUID() + "/watch"), joey, null).andExpect(status().isNotFound());
+        send(post("/api/duels/matches/nonsense/games/" + first + "/watch"), joey, null).andExpect(status().isNotFound());
+        send(post("/api/duels/" + first + "/connection"), joey, null).andExpect(status().isNotFound());   // never a player's seat
+        // A game's link opened by someone else leads to its match (YGO-193: the match link is the one to share).
+        send(get("/api/duels/" + first + "/match"), joey, null).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
+        send(get("/api/duels/" + UUID.randomUUID() + "/match"), joey, null).andExpect(status().isNotFound());
         // Both players have the game in their duels, against each other, and may connect to their own seat.
         send(get("/api/duels"), kaiba, null).andExpect(jsonPath("$[0].opponent").value("Yugi"))
                 .andExpect(jsonPath("$[0].player").value(1))

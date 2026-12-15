@@ -185,7 +185,7 @@ function MatchTile({ m, showLabel, selected, flash, onSelect }: {
         {side(m.b, m.seedB, m.bFrom)}
       </div>
       {r && r.games.length > 0 && <GameLinks games={r.games} />}
-      <SiteNote site={m.site} />
+      <SiteNote site={m.site} player={m.mine} />
       <div className="matchup-status">
         <BracketStatus m={m} />
         <span className="matchup-actions">

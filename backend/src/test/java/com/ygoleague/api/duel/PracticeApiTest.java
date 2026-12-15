@@ -111,7 +111,10 @@ class PracticeApiTest {
         String mine = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");
         String other = editorDeck(yugi, "Elves", "2 Gemini Elf");
 
-        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}").andExpect(status().isCreated());
+        String practiceId = com.jayway.jsonpath.JsonPath.read(send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // YGO-193: a practice duel is no match's game, so its link never leads anyone to a match to watch.
+        send(get("/api/duels/" + practiceId + "/match"), kaiba, null).andExpect(status().isNotFound());
         ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
         verify(service).start(spec.capture());
         assertThat(spec.getValue().players().get(0).deck().main()).containsExactly(89631139, 89631139, 89631139);

@@ -1,10 +1,10 @@
-import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useConfirm, useToast } from "../../components/Feedback";
-import { apiGet, type CardDetail } from "../../api/client";
+import { ApiError, apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt,
-  RACES, bitNames, counterLabel, duelApi, isFaceDown, materialNames, phaseName,
+  RACES, bitNames, counterLabel, duelApi, isFaceDown, matchApi, materialNames, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
@@ -38,20 +38,52 @@ export default function DuelPage({ replay = false }: { replay?: boolean }) {
 }
 
 /**
+ * Who the screen's two sides are, for its wording (YGO-193): to a player, "You" at the bottom and "Opponent" at the top;
+ * to a spectator, the two players' names (the host at the bottom). `me` and `them` start a sentence ("You attacked",
+ * "Alice attacked").
+ */
+export interface Sides { me: string; them: string; spectator: boolean }
+const PLAYER_SIDES: Sides = { me: "You", them: "Opponent", spectator: false };
+const SidesContext = createContext<Sides>(PLAYER_SIDES);
+/** The bottom (`mine`) or top side's name, to start a sentence. */
+const whoIs = (sides: Sides, mine: boolean) => (mine ? sides.me : sides.them);
+/** Its possessive, to start a sentence: "Your", "Opponent's", "Alice's". */
+const whose = (sides: Sides, mine: boolean) => (mine && !sides.spectator ? "Your" : `${whoIs(sides, mine)}'s`);
+/** The same inside a sentence: "your", "opponent's", "Alice's". */
+const whoseLower = (sides: Sides, mine: boolean) => (sides.spectator ? whose(sides, mine) : whose(sides, mine).toLowerCase());
+
+/** A spectator's screen (YGO-193): a game of match `code`, its host at the bottom. `after`: under the game's result. */
+export interface Watching { code: string; host: string; guest: string; after?: string }
+
+/**
+ * A spectator's duel screen (YGO-193): a game of a match, live, from a neutral seat (the host's side at the bottom, no
+ * hand or Set card shown), and nothing to answer. The watch page puts it under the match's score.
+ */
+export function WatchScreen({ duelId, watch }: { duelId: string; watch: Watching }) {
+  return <DuelScreen key={duelId} duelId={duelId} replay={false} watch={watch} />;
+}
+
+/**
  * A hand test (YGO-137): the duel's summary says so. Its "New hand" deals again from the same settings as a new duel
  * and moves the page there.
  */
-function useHandTest(duelId: string, replay: boolean) {
+function useHandTest(duelId: string, replay: boolean, watching = false) {
   const navigate = useNavigate();
   const toast = useToast();
   const [summary, setSummary] = useState<DuelSummary | null>(null);
   const handTest = !replay && summary?.purpose === "HAND_TEST";
   const [dealing, setDealing] = useState(false);
   useEffect(() => {
+    if (watching) return;   // a spectator's (YGO-193): the duel isn't theirs, and the watch page has the names
     let live = true;
-    duelApi.get(duelId).then((d) => live && setSummary(d), () => {});
+    duelApi.get(duelId).then((d) => live && setSummary(d), (e) => {
+      // Not your duel (YGO-193): a game of a match goes to the match's page, where anyone with the link watches. The
+      // match link is the one to share; a game's link copied from a player's address bar leads there too.
+      if (!(e instanceof ApiError && e.status === 404)) return;
+      duelApi.matchOf(duelId).then(({ code }) => { if (live) navigate(`/duels/match/${code}`, { replace: true }); }, () => {});
+    });
     return () => { live = false; };
-  }, [duelId]);
+  }, [duelId, watching]);
   /** Deals again: the same settings, or with the chosen hand or turn order changed (the Hand test tab). */
   const newHand = async (deal: { hand?: number[]; second?: boolean } = {}) => {
     setDealing(true);
@@ -67,10 +99,11 @@ function useHandTest(duelId: string, replay: boolean) {
   return { handTest, dealing, newHand, summary };
 }
 
-function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
+function DuelScreen({ duelId, replay, watch }: { duelId: string; replay: boolean; watch?: Watching }) {
   useOwnTokenCards();   // which tokens are printed cards (YGO-146): shown as they are, the rest drawn as token cards
   const confirm = useConfirm();
-  const hand = useHandTest(duelId, replay);
+  const watching = watch !== undefined;
+  const hand = useHandTest(duelId, replay, watching);
   const [speed, setSpeed] = useSpeed();
   const [motion, setMotion] = useMotionSetting();
   const [volume, setVolume] = useVolumeSetting();
@@ -86,11 +119,15 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
     (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
   // Against a person (YGO-148): how you're asked "respond?" (Automatic, Manual or Bluff), and their name.
   const [respond, setRespond] = useRespondSetting();
-  const person = hand.summary?.purpose === "PERSON";
-  const respondMode: RespondMode = person && !replay ? respond : "auto";
-  const opponentName = person ? hand.summary?.opponent ?? "Opponent" : "Opponent";
-  // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other.
-  const live = useDuelSocket(duelId, speed, holdFor, !replay, respondMode !== "auto");
+  const person = watching || hand.summary?.purpose === "PERSON";
+  const inSeat = !replay && !watching;   // you play this duel: you can answer, concede, claim
+  const respondMode: RespondMode = person && inSeat ? respond : "auto";
+  const opponentName = watch ? watch.guest : person ? hand.summary?.opponent ?? "Opponent" : "Opponent";
+  const sides: Sides = watch ? { me: watch.host, them: watch.guest, spectator: true } : PLAYER_SIDES;
+  // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other. A
+  // spectator's socket (YGO-193) is the same, with a spectator's token.
+  const live = useDuelSocket(duelId, speed, holdFor, !replay, respondMode !== "auto",
+    watch ? () => matchApi.watch(watch.code, duelId) : undefined);
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
@@ -129,7 +166,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   /** You just declared an attack: the card prompt that follows is the attack's target. */
   const [attacking, setAttacking] = useState(false);
   const [attacker, setAttacker] = useState<string | null>(null);
-  const log = useEventLog(state, replay ? replayed.controls.jumps : 0);
+  const log = useEventLog(state, replay ? replayed.controls.jumps : 0, sides);
   const peeks = usePeeks(state, replay ? replayed.controls.jumps : 0);
   const [tab, setTab] = useState<SideTab>("card");
   /** The newest log line you've seen: the Log tab counts the ones after it. */
@@ -152,7 +189,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const inBattle = board !== null && board.phase >= 0x8 && board.phase <= 0x80;
   const battle = board && inBattle ? battleState(log, board) : null;
   const quiet = quietBattle !== null && quietBattle === battle && (board?.chain.length ?? 0) === 0;
-  const banner = useTurnBanner(board, sfx);
+  const banner = useTurnBanner(board, sfx, sides);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
@@ -289,7 +326,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   let dialog: ReactNode = null;
   if (finished) {
     // After the last moves and Victory / Defeat have played (YGO-116).
-    if (!animating) dialog = <ResultDialog state={state} match={hand.summary?.match ?? null}
+    if (!animating) dialog = <ResultDialog state={state} match={hand.summary?.match ?? null} watch={watch}
       onNewHand={hand.handTest ? () => void hand.newHand() : undefined} />;
   } else if (prompt?.kind === "SelectChain" && !chainPicking && !quiet
       && (!passable || respondMode === "manual")) {
@@ -340,7 +377,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   const middle = (
     <MiddleBar prompt={prompt} playing={playing} finished={finished}
       error={error} clearError={clearError}>
-      <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
+      <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
         openActions={openActions} />
@@ -348,11 +385,13 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   );
 
   return (
-    <div className="duel-page">
+    <SidesContext.Provider value={sides}>
+    <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
-        <BackLink match={hand.summary?.match ?? null} person={person} />
-        <span className="duel-turn">Turn {board.turn} · {myTurn ? "your turn" : person ? `${opponentName}'s turn` : "opponent's turn"}</span>
-        {!replay && !finished && <PersonBar state={state} name={opponentName} onClaim={async () => {
+        {!watching && <BackLink match={hand.summary?.match ?? null} person={person} />}
+        <span className="duel-turn">Turn {board.turn} · {watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "your turn" : person ? `${opponentName}'s turn` : "opponent's turn"}</span>
+        {watching && !finished && <WatchBar state={state} sides={sides} />}
+        {inSeat && !finished && <PersonBar state={state} name={opponentName} onClaim={async () => {
           if (await confirm({ title: "Claim the win?", message: `${opponentName} left the duel. It counts as a win for you.`,
             confirmLabel: "Claim the win" })) live.claim();
         }} />}
@@ -372,7 +411,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
             </button>
           </span>
         )}
-        {!finished && !replay && !hand.handTest && (
+        {!finished && inSeat && !hand.handTest && (
           <button type="button" className="link duel-concede"
             onClick={async () => {
               if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
@@ -386,11 +425,11 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
           <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
-          <Field board={board} ruleset={state.ruleset} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
+          <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />
-          <LifeBar label="You" seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
+          <LifeBar label={sides.me} seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
             pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <div className="duel-fx" ref={fxRef} aria-hidden="true" />
           {pile && (
@@ -422,13 +461,22 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
           {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
-            respond={person && !replay ? { mode: respond, set: setRespond } : undefined}
+            respond={person && inSeat ? { mode: respond, set: setRespond } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
     </div>
+    </SidesContext.Provider>
   );
+}
+
+/** The middle bar's line for a spectator (YGO-193): whose move it is. */
+function watchLine(state: DuelState, playing: boolean, sides: Sides): string {
+  const board = state.board;
+  if (playing) return `${whoIs(sides, board.turnPlayer === board.seat)} plays…`;
+  if (state.waitingFor === null) return "";
+  return `${whoIs(sides, state.waitingFor === "you")} to play…`;
 }
 
 /**
@@ -552,10 +600,13 @@ function MiddleText(props: {
   openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
   /** A replay (YGO-125): the bar says what just happened instead of waiting for anyone. */
   replayLine?: string;
+  /** A spectator (YGO-193): the bar says whose move it is. */
+  watchLine?: string;
 }) {
   const { prompt, board, answer } = props;
   if (props.finished) return <strong>Duel over</strong>;
   if (props.replayLine !== undefined) return <span className="muted">{props.replayLine || "Replay"}</span>;
+  if (props.watchLine !== undefined) return <span className="muted">{props.watchLine}</span>;
   if (props.playing) return <span className="muted">{board.turnPlayer === board.seat ? "Your opponent responds…" : "Your opponent's move…"}</span>;
   if (!prompt) return <span className="muted">Waiting for your opponent…</span>;
   if (props.hasDialog) return <span className="muted">{promptTitle(prompt, board, props.attacking)}</span>;
@@ -663,6 +714,7 @@ function MiddleText(props: {
  * itself may have come in an earlier update) and when.
  */
 function ChainContext({ board, last }: { board: Board; last?: string }) {
+  const sides = useContext(SidesContext);
   if (board.chain.length) {
     return (
       <ol className="duel-chain">
@@ -670,13 +722,13 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
           <li key={i}>
             <span className="muted">Chain Link {i + 1}:</span> {c.player === board.seat ? "you" : "opponent"} ·{" "}
             <strong>{c.name ?? "a card"}</strong>{c.descriptionText ? ` (${c.descriptionText})` : ""}
-            {c.targets && c.targets.length > 0 && <span className="duel-chain-targets"> → {c.targets.map((t) => named(board, t)).join(", ")}</span>}
+            {c.targets && c.targets.length > 0 && <span className="duel-chain-targets"> → {c.targets.map((t) => named(board, t, sides)).join(", ")}</span>}
           </li>
         ))}
       </ol>
     );
   }
-  const when = `${board.turnPlayer === board.seat ? "Your" : "Opponent's"} ${phaseName(board.phase)}`;
+  const when = `${whose(sides, board.turnPlayer === board.seat)} ${phaseName(board.phase)}`;
   return <p className="duel-context">{last ? `${last}. ` : ""}<span className="muted">{when}.</span></p>;
 }
 
@@ -686,7 +738,7 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
  * "Your turn" / "Opponent's turn" across the board for a moment when the turn changes (not when the page opens). Its
  * key restarts the CSS animation if turns change quickly (a skip).
  */
-function useTurnBanner(board: Board | null, sfx: Sfx): { text: string; mine: boolean; key: number } | null {
+function useTurnBanner(board: Board | null, sfx: Sfx, sides: Sides = PLAYER_SIDES): { text: string; mine: boolean; key: number } | null {
   const [banner, setBanner] = useState<{ text: string; mine: boolean; key: number } | null>(null);
   const seen = useRef<number | null>(null);
   const turn = board?.turn ?? null;
@@ -697,11 +749,11 @@ function useTurnBanner(board: Board | null, sfx: Sfx): { text: string; mine: boo
     if (seen.current === turn) return;
     seen.current = turn;
     if (first) return;
-    setBanner({ text: mine ? "Your turn" : "Opponent's turn", mine, key: turn });
+    setBanner({ text: `${whose(sides, mine)} turn`, mine, key: turn });
     sfx.play(mine ? "yourTurn" : "theirTurn");
     const t = setTimeout(() => setBanner(null), BANNER_MS);
     return () => clearTimeout(t);
-  }, [turn, mine, sfx]);
+  }, [turn, mine, sfx, sides]);
   return banner;
 }
 
@@ -710,11 +762,12 @@ function useTurnBanner(board: Board | null, sfx: Sfx): { text: string; mine: boo
  * it is in the corner. The log keeps the results.
  */
 function TossStrip({ toss, mine }: { toss: Toss; mine: boolean }) {
+  const sides = useContext(SidesContext);
   const n = toss.results.length;
   const what = toss.coins ? (n === 1 ? "Coin toss" : `${n} coin tosses`) : (n === 1 ? "Die roll" : `${n} dice`);
   return (
     <div key={toss.id} className="duel-toss" role="status" style={{ "--toss-ms": `${toss.ms}ms` } as CSSProperties}>
-      <span className="duel-toss-title">{mine ? "Your" : "Opponent's"} {what.toLowerCase()}</span>
+      <span className="duel-toss-title">{whose(sides, mine)} {what.toLowerCase()}</span>
       <span className="duel-toss-items">
         {toss.results.map((r, i) => (
           <span key={i} className={`duel-toss-item ${toss.coins ? (r ? "heads" : "tails") : "die"}`}
@@ -729,10 +782,13 @@ function TossStrip({ toss, mine }: { toss: Toss; mine: boolean }) {
 
 /** "Victory" / "Defeat" across the board when the duel ends, before the result dialog (YGO-116). */
 function EndOverlay({ state }: { state: DuelState }) {
+  const sides = useContext(SidesContext);
   const r = state.result;
   const you = state.player ?? 0;
-  const text = !r ? "Duel over" : r.winner === null ? "Draw" : r.winner === you ? "Victory" : "Defeat";
-  const kind = !r || r.winner === null ? "draw" : r.winner === you ? "win" : "lose";
+  // A spectator (YGO-193) sees who won: the host is player 0, at the bottom.
+  const text = !r ? "Duel over" : r.winner === null ? "Draw" : sides.spectator ? `${whoIs(sides, r.winner === 0)} wins`
+    : r.winner === you ? "Victory" : "Defeat";
+  const kind = !r || r.winner === null || sides.spectator ? "draw" : r.winner === you ? "win" : "lose";
   return (
     <div className={`duel-end ${kind}`} aria-live="polite">
       <span>{text}</span>
@@ -787,6 +843,25 @@ function useCountTo(target: number, ms: number): number {
   return value;
 }
 
+/** How a game ended, for a spectator (YGO-193): who won and how, then what comes next (the watch page's `after`). */
+function WatchResult({ state, watch }: { state: DuelState; watch: Watching }) {
+  const r = state.result;
+  const name = (player: number) => (player === 0 ? watch.host : watch.guest);
+  const winner = r?.winner ?? null;
+  const loser = winner === null ? null : name(1 - winner);
+  const heading = !r ? "Game over" : winner === null ? "Draw" : `${name(winner)} wins`;
+  const how: Record<string, string> = {
+    LP: "Life Points ran out", DECK_OUT: "couldn't draw", CARD_EFFECT: "a card's own win condition", DRAW: "a draw",
+    CONCEDED: `${loser} conceded`, TIMEOUT: `${loser} ran out of time`, ABANDONED: `${loser} left the duel`,
+  };
+  return (
+    <Dialog title={heading}>
+      {r && <p className="muted">{how[r.reason]} · {r.turns} turn{r.turns === 1 ? "" : "s"}</p>}
+      {watch.after && <p>{watch.after}</p>}
+    </Dialog>
+  );
+}
+
 /**
  * Back to where the duel came from: a game of a match against a person goes back to its match page (YGO-148), any other
  * duel against a person to Player Duel, the rest to the bot's Duels page.
@@ -797,8 +872,11 @@ function BackLink({ match, person }: { match: string | null; person: boolean }) 
   return <Link to="/duels">← Duels</Link>;
 }
 
-function ResultDialog({ state, match, onNewHand }: { state: DuelState; match: string | null; onNewHand?: () => void }) {
+function ResultDialog({ state, match, onNewHand, watch }: {
+  state: DuelState; match: string | null; onNewHand?: () => void; watch?: Watching;
+}) {
   const r = state.result;
+  if (watch && state.status !== "VOID") return <WatchResult state={state} watch={watch} />;
   if (state.status === "VOID") {
     return (
       <Dialog title="This duel can't go on" hideable={false}>
@@ -838,6 +916,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
   /** A replay's deck (YGO-154): saves the deck as brought to the duel. */
   onSave?: () => void;
 }) {
+  const sides = useContext(SidesContext);
   const side = seat === board.seat ? board.me : board.opponent;
   const xyz = pile === "materials" ? side.monsters.find((c) => c && cardKey(c) === of) ?? null : null;
   const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : pile === "deck"
@@ -848,7 +927,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
   const hidden = pile === "extra" && seat !== board.seat ? Math.max(0, side.extraCount - cards.length) : 0;
   const ownExtra = pile === "extra" && seat === board.seat;
   const title = pile === "materials" ? `Xyz Materials of ${xyz?.name ?? "a monster"} (${cards.length})`
-    : `${seat === board.seat ? "Your" : "Opponent's"} ${what} (${cards.length + hidden})`;
+    : `${whose(sides, seat === board.seat)} ${what} (${cards.length + hidden})`;
   const ownActions = (c: CardRef) =>
     actions.filter((a) => spotOf(a.card, board).kind === "pile" && cardKey(a.card) === cardKey(c));
   const anyActions = cards.some((c) => ownActions(c).length > 0);
@@ -923,6 +1002,7 @@ function deckCards(codes: number[], seat: number, names: Record<string, string>)
  * Face-down cards: yours show their face here (only you see it), the opponent's stay a card back.
  */
 function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
+  const sides = useContext(SidesContext);
   const [detail, setDetail] = useState<CardDetail | null>(null);
   const code = card?.code ?? 0;
   useEffect(() => {
@@ -954,7 +1034,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   const shown = detail && detail.passcodes.includes(code) ? detail : null;
   const live = onField && !set ? findCard(board, cardKey(card)) : null;
   const now = live && live.monster && shown ? changedStats(live, shown) : [];
-  const relations = live ? cardRelations(board, live) : [];
+  const relations = live ? cardRelations(board, live, sides) : [];
   return (
     <section className="duel-preview">
       {drawnAsToken(live) ? <TokenFace card={live!} detailed /> : <CardImage passcode={code} size="full" alt={card.name ?? "Card"} />}
@@ -990,19 +1070,19 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
  * What's on and around a card on the field (YGO-123): its counters, its turn count, the monster it's equipped to or
  * the Equip Cards on it, its continuing targets and what targets it, and chain links aimed at it.
  */
-function cardRelations(board: Board, card: BoardCard): string[] {
+function cardRelations(board: Board, card: BoardCard, sides: Sides = PLAYER_SIDES): string[] {
   const out: string[] = [];
   const key = cardKey(card);
   if (card.counters?.length) out.push(`Counters: ${card.counters.map(counterLabel).join(", ")}`);
   if (card.turnCounter) out.push(`Turn count: ${card.turnCounter}`);
   if (card.materials?.length) out.push(`Xyz Materials (${card.materials.length}): ${materialNames(card)}`);
-  if (card.equippedTo) out.push(`Equipped to ${named(board, card.equippedTo)}`);
+  if (card.equippedTo) out.push(`Equipped to ${named(board, card.equippedTo, sides)}`);
   const field = fieldCards(board);
   const equips = field.filter((c) => c.equippedTo && cardKey(c.equippedTo) === key);
-  if (equips.length) out.push(`Equipped with ${equips.map((c) => named(board, c)).join(", ")}`);
-  if (card.targets?.length) out.push(`Targets ${card.targets.map((t) => named(board, t)).join(", ")}`);
+  if (equips.length) out.push(`Equipped with ${equips.map((c) => named(board, c, sides)).join(", ")}`);
+  if (card.targets?.length) out.push(`Targets ${card.targets.map((t) => named(board, t, sides)).join(", ")}`);
   const by = field.filter((c) => c.targets?.some((t) => cardKey(t) === key));
-  if (by.length) out.push(`Targeted by ${by.map((c) => named(board, c)).join(", ")}`);
+  if (by.length) out.push(`Targeted by ${by.map((c) => named(board, c, sides)).join(", ")}`);
   board.chain.forEach((l, i) => {
     if (l.targets?.some((t) => cardKey(t) === key)) out.push(`Targeted by Chain Link ${i + 1} (${l.name ?? "a card"})`);
   });
@@ -1015,12 +1095,12 @@ function fieldCards(board: Board): BoardCard[] {
 }
 
 /** A card named for a sentence: its name where you can see it, else what and whose it is ("opponent's Set card"). */
-function named(board: Board, ref: CardRef): string {
+function named(board: Board, ref: CardRef, sides: Sides = PLAYER_SIDES): string {
   const c = findCard(board, cardKey(ref));
   if (c?.known && c.code) return c.name ?? "a card";
-  const whose = ref.controller === board.seat ? "your" : "opponent's";
-  if ((ref.location & 0x7f) === LOCATION.SZONE) return `${whose} Set card`;
-  if ((ref.location & 0x7f) === LOCATION.MZONE) return `${whose} face-down monster`;
+  const owner = whoseLower(sides, ref.controller === board.seat);
+  if ((ref.location & 0x7f) === LOCATION.SZONE) return `${owner} Set card`;
+  if ((ref.location & 0x7f) === LOCATION.MZONE) return `${owner} face-down monster`;
   return where(ref, board);
 }
 
@@ -1181,6 +1261,34 @@ function clockText(ms: number) {
 }
 
 /**
+ * A spectator's bar (YGO-193): both players' turn clocks, the running one counting down, and who has left the duel and
+ * how long ago (their opponent can claim the win after a while).
+ */
+function WatchBar({ state, sides }: { state: DuelState; sides: Sides }) {
+  const now = useNow(500);
+  const [received, setReceived] = useState(() => Date.now());
+  useEffect(() => setReceived(Date.now()), [state]);
+  const since = now - received;
+  const c = state.clock;
+  const host = c ? c.me - (c.running === "you" ? since : 0) : 0;
+  const guest = c ? c.opponent - (c.running === "opponent" ? since : 0) : 0;
+  const names = [sides.me, sides.them];
+  const gone = (state.away ?? []).map((ms, player) => (ms == null ? null : { name: names[player], ms: ms + since }))
+    .filter((x): x is { name: string; ms: number } => x !== null);
+  return (
+    <>
+      {c && (
+        <span className="duel-clock" title={`The turn clock: ${clockText(c.limit * 1000)} each per turn; running out loses the duel`}>
+          <span className={`duel-clock-side ${c.running === "you" ? "running" : ""}`}>{sides.me} {clockText(host)}</span>
+          <span className={`duel-clock-side ${c.running === "opponent" ? "running" : ""}`}>{sides.them} {clockText(guest)}</span>
+        </span>
+      )}
+      {gone.map((g) => <span key={g.name} className="duel-away">{g.name} left {clockText(g.ms)} ago</span>)}
+    </>
+  );
+}
+
+/**
  * Against a person (YGO-148): the turn clock, each side's time left this turn, the running one counting down; and
  * when they've left, how long ago, with "Claim the win" once they've been away long enough.
  */
@@ -1306,7 +1414,7 @@ interface LogEntry {
  * The duel so far (since this page opened; a reload starts it again), as lines: turns, summons, activations and attacks. Each state carries the events since you last
  * answered (`board.recent`), a list that grows until you answer; only what's new since the last state is added.
  */
-function useEventLog(state: DuelState | null, resetKey = 0): LogEntry[] {
+function useEventLog(state: DuelState | null, resetKey = 0, sides: Sides = PLAYER_SIDES): LogEntry[] {
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const last = useRef<DuelEvent[] | null>(null);
   const nextId = useRef(0);
@@ -1328,18 +1436,18 @@ function useEventLog(state: DuelState | null, resetKey = 0): LogEntry[] {
     }
     const fresh = freshEvents(last.current, state.board.recent);
     last.current = state.board.recent;
-    const lines = fresh.map((e, i) => describe(e, state.board, fresh[i - 1])).filter((x): x is Omit<LogEntry, "id"> => x !== null);
+    const lines = fresh.map((e, i) => describe(e, state.board, fresh[i - 1], sides)).filter((x): x is Omit<LogEntry, "id"> => x !== null);
     // The whole duel since the page opened: no cap (a long duel is a few hundred lines).
     if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es]);
   }, [state]);
   return entries;
 }
 
-function describe(e: DuelEvent, board: Board, previous?: DuelEvent): Omit<LogEntry, "id"> | null {
-  const who = (seat: number) => (seat === board.seat ? "You" : "Opponent");
+function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides = PLAYER_SIDES): Omit<LogEntry, "id"> | null {
+  const who = (seat: number) => whoIs(sides, seat === board.seat);
   switch (e.kind) {
     case "NewTurn":
-      return { text: `Turn ${board.turn} · ${e.player === board.seat ? "Your" : "Opponent's"} turn`, mine: e.player === board.seat, turn: true };
+      return { text: `Turn ${board.turn} · ${whose(sides, e.player === board.seat)} turn`, mine: e.player === board.seat, turn: true };
     case "Summoning": {
       const how = e.type === 62 ? "Special Summoned" : e.type === 64 ? "Flip Summoned" : "summoned";
       return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}`, mine: e.card.controller === board.seat };
@@ -1351,9 +1459,9 @@ function describe(e: DuelEvent, board: Board, previous?: DuelEvent): Omit<LogEnt
       };
     case "LifePoints": {
       const you = e.player === board.seat;
-      const text = e.type === MSG.RECOVER ? `${you ? "You" : "Opponent"} gained ${e.amount} LP`
-        : e.type === MSG.PAY_LPCOST ? `${you ? "You" : "Opponent"} paid ${e.amount} LP`
-        : `${you ? "You" : "Opponent"} took ${e.amount} damage`;
+      const text = e.type === MSG.RECOVER ? `${whoIs(sides, you)} gained ${e.amount} LP`
+        : e.type === MSG.PAY_LPCOST ? `${whoIs(sides, you)} paid ${e.amount} LP`
+        : `${whoIs(sides, you)} took ${e.amount} damage`;
       return { text, mine: you };
     }
     case "Toss": {
@@ -1372,6 +1480,10 @@ function describe(e: DuelEvent, board: Board, previous?: DuelEvent): Omit<LogEnt
     case "Confirm": {
       // YGO-183: cards an effect showed one player.
       const names = (cs: CardRef[]) => cs.map((c) => c.name ?? "a card").join(", ");
+      // A spectator (YGO-193) knows only what was public: who was shown how many cards.
+      if (sides.spectator) {
+        return { text: `${who(e.player)} was shown ${e.cards.length} card${e.cards.length === 1 ? "" : "s"}`, mine: e.player === board.seat };
+      }
       const own = e.cards.filter((c) => c.controller === board.seat), theirs = e.cards.filter((c) => c.controller !== board.seat);
       // A draw from a turned-over deck (Convulsion of Nature): the core shows the drawn cards to the other player.
       if (previous?.kind === "Draw" && previous.player !== e.player

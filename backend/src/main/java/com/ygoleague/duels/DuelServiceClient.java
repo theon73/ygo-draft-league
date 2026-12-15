@@ -32,7 +32,8 @@ public class DuelServiceClient {
 
     public record Summary(UUID id, String status, DuelResult result, int answers) {}
 
-    private record TokenRequest(int player) {}
+    /** {@code spectator}: a spectator's token (YGO-193), for no player. */
+    private record TokenRequest(Integer player, Boolean spectator) {}
 
     private final RestClient http;
     private final boolean configured;
@@ -80,7 +81,13 @@ public class DuelServiceClient {
 
     public Token token(UUID duel, int player) {
         return call(() -> http.post().uri("/internal/duels/{id}/tokens", duel).contentType(MediaType.APPLICATION_JSON)
-                .body(new TokenRequest(player)).retrieve().body(Token.class));
+                .body(new TokenRequest(player, null)).retrieve().body(Token.class));
+    }
+
+    /** A token for a spectator's socket (YGO-193): they're sent the duel as neither player sees it, and can't play. */
+    public Token spectatorToken(UUID duel) {
+        return call(() -> http.post().uri("/internal/duels/{id}/tokens", duel).contentType(MediaType.APPLICATION_JSON)
+                .body(new TokenRequest(null, true)).retrieve().body(Token.class));
     }
 
     public Summary get(UUID duel) {

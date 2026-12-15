@@ -29,13 +29,27 @@ export default function AccountMenu() {
     }
   };
 
+  /**
+   * Dev "log in as": a full reload once signed in as them, so the whole page starts again as the new user. Refreshing
+   * only the session left pages showing what they had loaded for the last user (their data, their open duel socket).
+   */
+  const switchTo = async (subject: string) => {
+    setBusy(true);
+    try {
+      await apiPost("/dev/login", { subject });
+      window.location.reload();
+    } catch {
+      setBusy(false);
+    }
+  };
+
   const user = session.user;
   const devItems: HeaderMenuItem[] = session.devLogin && devUsers.length > 0 ? [
     { kind: "divider" },
     { kind: "heading", label: "Dev: log in as" },
     ...devUsers.filter((u) => u.subject !== user?.identity?.replace(/^dev:/, ""))
       .map((u): HeaderMenuItem => ({ kind: "button", label: u.displayName, hint: u.admin ? "admin" : undefined, disabled: busy,
-        onClick: () => void run(() => apiPost("/dev/login", { subject: u.subject })) })),
+        onClick: () => void switchTo(u.subject) })),
   ] : [];
   return (
     <div className="account">

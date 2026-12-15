@@ -113,8 +113,8 @@ class GauntletDuelApiTest {
         Map<String, Object> note = jdbc.queryForMap("select title, detail, link from notification where user_id = ? and kind = 'DUEL_INVITE'", kaiba.getId());
         assertThat(note.get("title")).isEqualTo("Yugi challenged you to a Gauntlet duel");
         assertThat(note.get("detail")).isEqualTo("Battle City: Best of 1 · rock-paper-scissors");
-        // Only Kaiba sees it, and can't be invited away from.
-        send(get("/api/duels/matches/" + code), mai, null).andExpect(status().isNotFound());
+        // Only Kaiba can accept it; anyone else with the link may watch it (YGO-193).
+        send(get("/api/duels/matches/" + code), mai, null).andExpect(status().isOk()).andExpect(jsonPath("$.you").doesNotExist());
         send(post("/api/duels/matches/" + code + "/join"), mai, "{\"deck\": \"x\"}").andExpect(status().isNotFound());
         send(get("/api/duels/matches/" + code), kaiba, null).andExpect(jsonPath("$.you").value(1))
                 .andExpect(jsonPath("$.yourDeck").value(org.hamcrest.Matchers.startsWith("Kaiba - Gauntlet ")));

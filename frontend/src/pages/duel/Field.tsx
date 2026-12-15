@@ -55,6 +55,8 @@ interface Props {
    * Extra Monster Zones from Master Rule 4, and Master Rule 3's own Pendulum Zones.
    */
   ruleset?: string;
+  /** A spectator's field (YGO-193): the bottom hand is hidden too, card backs like the top one's; names say whose it is. */
+  spectator?: { bottom: string; top: string };
 }
 
 /** Master Rule 4 and 5 have Extra Monster Zones (YGO-189). */
@@ -79,10 +81,11 @@ export default function Field(props: Props) {
       {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. So does a hand an
           effect keeps public (YGO-183, Mind on Air), its hidden cards as backs. */}
       {board.opponent.hand.length > 0 ? (
-        <div className="duel-hand duel-hand-theirs revealed" aria-label={`Opponent's hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
+        <div className="duel-hand duel-hand-theirs revealed" aria-label={`${props.spectator ? `${props.spectator.top}'s` : "Opponent's"} hand: ${board.opponent.handCount} cards`} data-anchor={`hand:${them}`}>
           {board.opponent.hand.map((c) => <CardSlot key={c.sequence} card={c} {...props} />)}
         </div>
-      ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover} />}
+      ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover}
+            label={`${props.spectator ? `${props.spectator.top}'s` : "Opponent's"} hand`} />}
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {hasExtraMonsterZones(props.ruleset) ? (
         <div className="duel-row duel-extra-zones">
@@ -113,12 +116,18 @@ export default function Field(props: Props) {
         <div className="duel-row duel-middle-phases">{props.phases}</div>
       )}
       <SideRows side={board.me} seat={me} mine {...props} />
-      <div className="duel-hand" aria-label="Your hand" data-anchor={`hand:${me}`}>
-        {board.me.hand.map((c) => (
-          <CardSlot key={c.sequence} card={c} {...props} />
-        ))}
-        {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
-      </div>
+      {props.spectator && board.me.hand.length === 0 ? (
+        // A spectator (YGO-193) sees neither hand: the bottom one is backs too, full-size like a player's own hand.
+        <HandBacks count={board.me.handCount} seat={me} peeks={props.peeks} onHover={props.onHover} bottom
+          label={`${props.spectator.bottom}'s hand`} />
+      ) : (
+        <div className="duel-hand" aria-label={props.spectator ? `${props.spectator.bottom}'s hand` : "Your hand"} data-anchor={`hand:${me}`}>
+          {board.me.hand.map((c) => (
+            <CardSlot key={c.sequence} card={c} {...props} />
+          ))}
+          {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
+        </div>
+      )}
     </div>
   );
 }
@@ -278,16 +287,19 @@ export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: n
   );
 }
 
-function HandBacks({ count, seat, peeks, onHover }: {
+function HandBacks({ count, seat, peeks, onHover, label = "Opponent's hand", bottom = false }: {
   count: number; seat: number; peeks?: Map<string, CardRef>; onHover: (c: CardRef) => void;
+  label?: string;
+  /** The bottom hand of a spectator's field (YGO-193): the size of a player's own hand. */
+  bottom?: boolean;
 }) {
   return (
-    <div className="duel-hand duel-hand-theirs" aria-label={`Opponent's hand: ${count} cards`} data-anchor={`hand:${seat}`}>
+    <div className={`duel-hand ${bottom ? "duel-hand-backs" : "duel-hand-theirs"}`} aria-label={`${label}: ${count} cards`} data-anchor={`hand:${seat}`}>
       {Array.from({ length: count }, (_, i) => {
         const peek = peeks?.get(placeKey(seat, LOCATION.HAND, i));
         return peek
           ? <span key={i} className="duel-hand-peek" onMouseEnter={() => onHover(peek)}><Peek card={peek} /></span>
-          : <span key={i} className="duel-card-back small" />;
+          : <span key={i} className={`duel-card-back ${bottom ? "" : "small"}`} />;
       })}
     </div>
   );

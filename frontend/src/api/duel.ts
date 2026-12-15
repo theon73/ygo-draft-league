@@ -122,6 +122,8 @@ export const duelApi = {
   handTest: (id: string) => apiGet<HandTestView>(`/duels/${id}/hand-test`),
   /** One turn of a finished duel of yours as you saw it (YGO-125). */
   replay: (id: string, turn: number) => apiGet<Replay>(`/duels/${id}/replay?turn=${turn}`),
+  /** The match a duel is a game of (YGO-193): its page is the one link to share; 404 for any other duel. */
+  matchOf: (id: string) => apiGet<{ code: string }>(`/duels/${id}/match`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),
 };
 
@@ -201,6 +203,10 @@ export interface MatchView {
 export const matchApi = {
   mine: () => apiGet<MatchView[]>("/duels/matches"),
   get: (code: string) => apiGet<MatchView>(`/duels/matches/${encodeURIComponent(code)}`),
+  /** A spectator's connection to one of the match's games (YGO-193): anyone signed in with the link. */
+  watch: (code: string, duelId: string) =>
+    apiPost<{ socketPath: string; token: string; expiresAt: string }>(
+      `/duels/matches/${encodeURIComponent(code)}/games/${encodeURIComponent(duelId)}/watch`),
   create: (deck: string, settings: MatchSettings) => apiPost<MatchView>("/duels/matches", { deck, settings }),
   /** A Gauntlet duel (YGO-149): {@code opponent} is their Gauntlet player id. */
   challenge: (gauntlet: string, opponent: string, settings: MatchSettings) =>
@@ -413,6 +419,13 @@ export interface DuelState {
   claimAfter?: number;
   /** The prompt is a "respond?" that Automatic would pass: your Bluff setting passes it after a pause. */
   passable?: boolean;
+  /**
+   * A spectator's state (YGO-193): from player 0's side (a match's host), only what's public, never a prompt. "you" and
+   * "me" in `waitingFor` and `clock` are player 0, "opponent" player 1.
+   */
+  spectator?: boolean;
+  /** For a spectator: by player, how long each has been away (ms, when sent); null while connected. */
+  away?: (number | null)[];
 }
 
 /** The opponent's moves, your view after each, to play back before the state that follows (YGO-112). */

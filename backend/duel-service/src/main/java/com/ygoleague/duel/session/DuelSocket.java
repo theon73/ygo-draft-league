@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * A player's socket: {@code /duel-socket?token=...}, the token from the league app (it names the duel and the
- * player). The service sends {@code state} messages ({@link Views}) and {@code error}s; the player sends
+ * player, or a spectator: YGO-193, who is sent the states and steps and may send nothing). The service sends {@code state} messages ({@link Views}) and {@code error}s; the player sends
  * <pre>{"type": "answer", "seq": n, "answer": {...}}</pre> (the answer's shape: {@link AnswerCodec}) or
  * <pre>{"type": "concede"}</pre> or, for a "declare a card name" prompt, <pre>{"type": "declarable", "query": "pot"}</pre>
  * Against a person (YGO-148): <pre>{"type": "respond", "every": true}</pre> to be asked every "respond?" (Manual or Bluff;
@@ -118,6 +118,10 @@ public class DuelSocket extends TextWebSocketHandler {
             return;
         }
         String type = m.path("type").asString("");
+        if (c.player == DuelTokens.SPECTATOR) {   // YGO-193: a spectator watches; nothing they send changes the duel
+            c.send(Views.error(json, "spectators can't play in the duel"));
+            return;
+        }
         switch (type) {
             case "answer" -> {
                 JsonNode seq = m.get("seq");

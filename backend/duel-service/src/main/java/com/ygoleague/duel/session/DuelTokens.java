@@ -12,13 +12,21 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Tokens that let a browser connect to one duel as one player: {@code base64url("duel:player:expiry").base64url(HMAC)}.
+ * Tokens that let a browser connect to one duel as one player, or as a spectator ({@link #SPECTATOR}, YGO-193): {@code base64url("duel:player:expiry").base64url(HMAC)}.
  * The league app asks for one (internal API) when the player opens the duel, and hands it to the browser; it's only
  * needed to connect, so it's short-lived, and a returning player gets a fresh one.
  */
 public final class DuelTokens {
 
-    public record Claims(UUID duel, int player, Instant expires) {}
+    /** {@code player}: 0 or 1, or {@link #SPECTATOR} for someone watching (YGO-193). */
+    public record Claims(UUID duel, int player, Instant expires) {
+        public boolean spectator() {
+            return player == SPECTATOR;
+        }
+    }
+
+    /** The player of a spectator's token (YGO-193): they watch, from no seat. */
+    public static final int SPECTATOR = -1;
 
     private static final Base64.Encoder ENC = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder DEC = Base64.getUrlDecoder();

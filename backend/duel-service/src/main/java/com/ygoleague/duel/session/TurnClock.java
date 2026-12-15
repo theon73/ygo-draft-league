@@ -7,8 +7,9 @@ import java.time.Instant;
  * The turn clock (YGO-148): each human player may spend {@code limit} deciding in each turn, counted only while the
  * duel waits for them; both start fresh when a new turn begins. Running out loses the duel (Theo, 2026-12-09).
  * <p>
- * Kept in memory only: a duel replayed from its log (after every player left, or a deploy) starts the turn's time
- * again. Not thread-safe: used under the duel's lock.
+ * Paused while every person in the duel is away ({@link DuelSessions}, Theo 2026-12-15). Kept in memory only: a duel
+ * replayed from its log (dropped after everyone left for {@code app.sessions.idle}, or a deploy) starts the turn's
+ * time again. Not thread-safe: used under the duel's lock.
  */
 final class TurnClock {
 

@@ -25,7 +25,10 @@ const STALE_ANSWER = "that answer is out of date";
  * setting). Sent on the socket's address when connecting, so it holds from the first prompt, and again when it changes.
  */
 export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number,
-  enabled = true, respondEvery = false) {
+  enabled = true, respondEvery = false, connector?: () => Promise<{ socketPath: string; token: string }>) {
+  // Where the token comes from: your own seat's, or a spectator's (YGO-193: the match's watch call).
+  const getConnection = useRef(connector ?? (() => duelApi.connection(duelId)));
+  getConnection.current = connector ?? (() => duelApi.connection(duelId));
   const every = useRef(respondEvery);
   every.current = respondEvery;
   const stepMs = useRef(STEP_MS);
@@ -89,7 +92,7 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
 
     async function connect() {
       try {
-        const { socketPath, token } = await duelApi.connection(duelId);
+        const { socketPath, token } = await getConnection.current();
         if (stopped) return;
         const scheme = location.protocol === "https:" ? "wss" : "ws";
         const respond = every.current ? "&respond=every" : "";

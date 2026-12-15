@@ -351,6 +351,14 @@ public final class LiveDuel implements AutoCloseable {
         return replay || revealed(player) ? duel.revealedBoard(seat) : duel.board(seat);
     }
 
+    /**
+     * What a spectator is shown (YGO-193): the duel from player 0's side of the table (a match's host, so the view doesn't
+     * flip between games), knowing only what's public ({@link EngineDuel#neutralBoard}).
+     */
+    public Board spectatorView() {
+        return duel.neutralBoard(duel.seatOf(0));
+    }
+
     /** {@code player}'s Main Deck in order, bottom first ({@link EngineDuel#deckOrder}): replays only (YGO-154). */
     public List<Integer> deckOrder(int player) {
         return duel.deckOrder(duel.seatOf(player));

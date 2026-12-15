@@ -93,7 +93,8 @@ like a bot's. Nothing else changes in the protocol; these are added:
 
 - **The turn clock:** `rules.turnSeconds` (30 to 3600, absent for none) is how long each human may spend deciding in
   each turn, counted only while the duel waits for them; both start afresh at a new turn. Running out loses the duel
-  (`result.reason` TIMEOUT). Kept in memory: a duel replayed from its log starts the turn's time again. The state
+  (`result.reason` TIMEOUT). Paused while both people are away (spectators don't count; Theo, 2026-12-15), so nobody
+  loses on time with no one there. Kept in memory: a duel replayed from its log starts the turn's time again. The state
   carries `clock`: `limit` (seconds), `me` and `opponent` (ms left this turn, as sent) and `running` (you / opponent / null).
 - **Away and claiming the win:** a human with no socket open is away; the opponent's state carries `opponentAway` (ms,
   null while connected) and `claimAfter` (seconds). After `APP_SESSIONS_CLAIM_AFTER` they may send `{"type": "claim"}`:
@@ -107,6 +108,18 @@ like a bot's. Nothing else changes in the protocol; these are added:
   (views only; the duel is the same).
 - **The state** carries `player` (your player in the spec, for the result; a person's opponent may be player 0) and
   `opponentHuman`.
+
+### Spectators (YGO-193)
+
+`POST /internal/duels/{id}/tokens` with `{"spectator": true}` gives a spectator's token (the league app hands one to
+anyone signed in with a match's link). A spectator's socket gets the same `state` and `steps` messages as a player's,
+from player 0's side of the table (`seat` is theirs, `player` 0), marked `spectator: true`, but knowing only what's
+public: neither hand (only its size, or the cards an effect keeps public), no Set or face-down card, the Extra Decks'
+face-up cards only. Its `board.recent` holds the events of the turn so far (nobody answers for a spectator, so the list
+starts again at each new turn). Never a `prompt`; `waitingFor` is "you" for player 0 and "opponent" for player 1, as
+is `clock`'s `me`/`opponent`/`running`; `away` gives, by player, how long each has been away (ms, null while connected).
+Anything a spectator sends gets an `error`. Spectators don't count as players: one leaving changes nothing, and they
+don't make a player "back".
 
 ## Bots and bot duels
 

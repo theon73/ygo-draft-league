@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { type Hand, type MatchDecision, type MatchPerson, type MatchView, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
@@ -8,6 +8,7 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, lastUsed } from "./DuelLobby";
 import RpsIcon from "./RpsIcon";
+import { WatchScreen } from "./DuelPage";
 
 /** How often an unfinished match is looked at again, for the other player's moves. */
 const POLL_MS = 2000;
@@ -59,6 +60,8 @@ export default function MatchPage() {
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Someone at an open lobby chose to watch rather than join (YGO-193). */
+  const [justWatch, setJustWatch] = useState(false);
 
   const load = useCallback(() => {
     matchApi.get(code).then((m) => { setMatch(m); setMissing(false); }).catch((e) => {
@@ -111,6 +114,9 @@ export default function MatchPage() {
   if (!match) return <div className="page"><Loading what="the match" /></div>;
 
   const m = match;
+  // YGO-193: the match link is the one to share. Its players get their match; anyone else watches it, except at an open
+  // lobby they could join, which offers joining or watching.
+  if (m.you === null && (justWatch || !(m.status === "OPEN" && !m.challenge))) return <WatchMatch key={m.code} m={m} />;
   const you = m.you;
   const other = you === 0 ? m.guest : you === 1 ? m.host : null;
   const title = m.status === "OPEN"
@@ -134,6 +140,12 @@ export default function MatchPage() {
       {m.status === "OPEN" && you === 0 && (m.challenge ? <Challenged m={m} busy={busy} act={act} /> : <Waiting m={m} busy={busy} act={act} />)}
       {m.status === "OPEN" && you === 1 && m.challenge && (m.league ? <LeagueJoin m={m} busy={busy} act={act} /> : <Accept m={m} busy={busy} act={act} />)}
       {m.status === "OPEN" && you === null && <JoinForm m={m} busy={busy} act={act} />}
+      {m.status === "OPEN" && you === null && (
+        <p className="muted small">
+          Or <button type="button" className="link" onClick={() => setJustWatch(true)}>just watch</button>: the games show
+          live once someone joins.
+        </p>
+      )}
       {m.status === "DECIDING" && you !== null && other && (
         <Deciding m={m} you={you} other={other} busy={busy} act={act} />
       )}
@@ -154,6 +166,93 @@ export default function MatchPage() {
       {m.games.length > 0 && <Games m={m} />}
     </div>
   );
+}
+
+/** An old spectator link (YGO-193, `/duels/match/<code>/watch`): the match link does it all now. */
+export function WatchRedirect() {
+  const { code = "" } = useParams();
+  return <Navigate to={`/duels/match/${code}`} replace />;
+}
+
+/**
+ * Watching a match (YGO-193): its score and rules, what's going on between games, and the game being played, live, from
+ * a neutral seat (the host's side at the bottom). The last game stays on screen with its result until the next one
+ * starts. The page polls the match like a player's, so a new game appears by itself.
+ */
+function WatchMatch({ m }: { m: MatchView }) {
+  const navigate = useNavigate();
+  // The game on screen: the one being played, else the last one watched (its result shows until the next starts).
+  const [shown, setShown] = useState<string | null>(m.status === "PLAYING" ? m.duelId : null);
+  useEffect(() => {
+    if (m.status === "PLAYING" && m.duelId) setShown(m.duelId);
+  }, [m.status, m.duelId]);
+  // "Play again" makes a new match (a challenge from whoever asked). Asked while you watch, the page follows it after a
+  // moment, so the final result can still be read; a finished match opened later links to its rematch instead.
+  const rematchAtOpen = useRef(m.rematch);
+  const following = m.rematch !== null && rematchAtOpen.current === null;
+  useEffect(() => {
+    if (!following || !m.rematch) return;
+    const t = setTimeout(() => navigate(`/duels/match/${m.rematch}`), FOLLOW_REMATCH_MS);
+    return () => clearTimeout(t);
+  }, [following, m.rematch, navigate]);
+  const guest = m.guest;
+  const title = guest ? `${m.host.name} vs ${guest.name}` : `${m.host.name}'s lobby`;
+  const players = guest ? [m.host.name, guest.name] : [m.host.name, "?"];
+  const between = waitingLine(m, players);
+  const after = m.status === "FINISHED"
+    ? (m.winner === null ? "The match is over." : `${players[m.winner]} wins the match ${Math.max(m.hostWins, m.guestWins)}–${Math.min(m.hostWins, m.guestWins)}.`)
+    : m.status === "CANCELLED" ? "The match was closed." : "The next game shows here when it starts.";
+  return (
+    <div className="page match-page watch-page">
+      <p className="crumbs">
+        {m.league ? <Link to={scheduleLink(m)}>{m.league.league} · {m.league.where}</Link>
+          : m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>}
+      </p>
+      <div className="section-head page-head">
+        <h1>{title}</h1>
+        <span className="duel-badge" title="You see what both players see of each other: no hands, no Set cards">Watching</span>
+        <span className="muted small">{matchStatusLine(m)}</span>
+      </div>
+      {guest && m.status !== "OPEN" && <Scoreboard m={m} />}
+      <p className="muted small">{rulesLine(m)}</p>
+      {between && <p className="panel">{between}</p>}
+      {m.rematch && (
+        <p className="panel">
+          {following ? "They're playing again: following the rematch…" : "They played again:"}{" "}
+          <Link to={`/duels/match/${m.rematch}`}>{following ? "go now" : "watch the rematch"}</Link>
+        </p>
+      )}
+      {shown && guest && (
+        <WatchScreen duelId={shown} watch={{ code: m.code, host: m.host.name, guest: guest.name,
+          after: m.status === "PLAYING" && m.duelId !== shown ? undefined : after }} />
+      )}
+      {m.games.length > 0 && <Games m={m} />}
+    </div>
+  );
+}
+
+/** How long a spectator's page waits before following a rematch asked for while they watch (YGO-193). */
+const FOLLOW_REMATCH_MS = 4000;
+
+/** What a spectator is waiting for between games (YGO-193), or null while a game is on. */
+function waitingLine(m: MatchView, players: string[]): string | null {
+  switch (m.status) {
+    case "OPEN":
+      return m.challenge ? `Waiting for ${players[1]} to accept. The first game shows here when it starts.`
+        : `Waiting for an opponent to join. The first game shows here when it starts.`;
+    case "DECIDING": {
+      const d = m.decision;
+      if (d?.chooser != null && d.first == null) return `${players[d.chooser]} chooses to go first or second…`;
+      if (d?.method === "COIN") return `${players[0]} calls the coin toss…`;
+      return "Rock-paper-scissors for who goes first…";
+    }
+    case "FINISHED":
+      return m.forfeitedBy !== null ? `${players[m.forfeitedBy]} forfeited the match.` : null;
+    case "CANCELLED":
+      return m.declined ? `${players[1]} declined.` : "This match was closed.";
+    default:
+      return null;
+  }
 }
 
 function name(p: MatchPerson, mine: boolean) {
@@ -791,8 +890,8 @@ function Games({ m }: { m: MatchView }) {
             <li key={g.duelId} className="duel-list-item">
               <div><strong>Game {i + 1}</strong><span className="muted"> · {line}</span></div>
               <div className="duel-row-actions">
-                {!over && g.status === "ACTIVE" && <Link to={`/duels/${g.duelId}`} className="button sm primary">Go to the duel</Link>}
-                {over && <Link to={`/duels/${g.duelId}/replay`} className="button sm">Watch replay</Link>}
+                {!over && g.status === "ACTIVE" && m.you !== null && <Link to={`/duels/${g.duelId}`} className="button sm primary">Go to the duel</Link>}
+                {over && m.you !== null && <Link to={`/duels/${g.duelId}/replay`} className="button sm">Watch replay</Link>}
               </div>
             </li>
           );

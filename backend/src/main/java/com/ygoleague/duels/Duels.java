@@ -179,6 +179,27 @@ public class Duels {
         return new Connection("/duel-socket", t.token(), t.expiresAt());
     }
 
+    /** The match a duel is a game of (YGO-193). */
+    public record MatchOf(String code) {}
+
+    /**
+     * The match a duel is a game of, for anyone signed in (YGO-193): a game's link opened by someone who isn't one of its
+     * players leads to the match, which anyone with the link may watch. 404 for a duel that isn't a match's game
+     * (practice duels stay private).
+     */
+    public MatchOf matchOf(UUID duel) {
+        return db.sql("""
+                        select m.code from player_duel d join duel_match m on m.id = d.match_id where d.duel_id = ? limit 1""")
+                .param(duel).query(String.class).optional().map(MatchOf::new)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel"));
+    }
+
+    /** A spectator's token for a duel's socket (YGO-193); the caller checks they may watch it. */
+    Connection watch(UUID duel) {
+        DuelServiceClient.Token t = service.spectatorToken(duel);
+        return new Connection("/duel-socket", t.token(), t.expiresAt());
+    }
+
     /**
      * One turn of a finished duel of the user's, as they saw it (YGO-125): the duel service's replay JSON.
      *

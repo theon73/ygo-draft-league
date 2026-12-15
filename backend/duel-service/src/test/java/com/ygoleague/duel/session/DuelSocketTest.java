@@ -335,6 +335,90 @@ class DuelSocketTest {
     }
 
     @Test
+    void aSpectatorWatchesBothPlayersLiveWithoutSeeingEitherHand() throws Exception {
+        // YGO-193: a spectator's socket gets every state and step, from player 0's side, knowing only what's public.
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman()), 201).get("id").asString();
+        internal("POST", "/internal/duels/" + java.util.UUID.randomUUID() + "/tokens", "{\"spectator\": true}", 404);
+        Client[] clients = {connect(id, 0), connect(id, 1)};
+        JsonNode[] states = {clients[0].next("state"), clients[1].next("state")};
+        Client spectator = watch(id);
+        JsonNode watched = spectator.next("state");
+        assertThat(watched.get("spectator").booleanValue()).isTrue();
+        assertThat(watched.get("seat").intValue()).isEqualTo(states[0].get("seat").intValue());   // player 0's side
+        assertThat(watched.get("prompt").isNull()).isTrue();
+        assertThat(watched.get("waitingFor").asString()).isEqualTo(states[0].get("waitingFor").asString());
+        assertThat(watched.at("/board/me/handCount").intValue()).isEqualTo(5);
+        assertThat(watched.at("/board/me/hand").size()).isZero();   // even player 0's own hand is hidden
+        assertThat(watched.at("/board/opponent/hand").size()).isZero();
+        assertPublicOnly(watched);
+
+        // Nothing a spectator sends changes the duel.
+        spectator.send(answerMessage(watched.get("seq").intValue(), answerTo(states[0].get("prompt"))));
+        assertThat(spectator.next("error").get("message").asString()).contains("spectators");
+        spectator.send("{\"type\": \"concede\"}");
+        assertThat(spectator.next("error").get("message").asString()).contains("spectators");
+
+        int answers = 0, watchedSteps = 0, turns = 0;
+        while (!finished(states[0]) || !finished(states[1])) {
+            int mover = "you".equals(states[0].path("waitingFor").asString("")) ? 0 : 1;
+            int seq = states[mover].get("seq").intValue();
+            clients[mover].send(answerMessage(seq, answerTo(states[mover].get("prompt"))));
+            answers++;
+            states[mover] = stateAfter(clients[mover], seq, new int[1]);
+            states[1 - mover] = stateAfter(clients[1 - mover], seq, new int[1]);
+            // The spectator: each step and the state after it, all public only.
+            while (true) {
+                JsonNode m = spectator.next(null);
+                if (m.get("type").asString().equals("steps")) {
+                    for (JsonNode step : m.get("steps")) assertPublicOnly(step);
+                    watchedSteps += m.get("steps").size();
+                    continue;
+                }
+                assertThat(m.get("type").asString()).isEqualTo("state");
+                if (m.get("seq").intValue() <= seq && !finished(m)) continue;   // a resend (someone connected)
+                watched = m;
+                break;
+            }
+            assertPublicOnly(watched);
+            assertThat(watched.get("seq")).isEqualTo(states[0].get("seq"));
+            assertThat(watched.at("/board/lp")).isEqualTo(states[0].at("/board/lp"));
+            // The events of the turn so far: a new turn starts them again.
+            JsonNode recent = watched.at("/board/recent");
+            if (watched.at("/board/turn").intValue() > 1 && !recent.isEmpty())
+                assertThat(recent.get(0).get("kind").asString()).isEqualTo("NewTurn");
+            turns = watched.at("/board/turn").intValue();
+            assertThat(answers).isLessThan(2000);
+        }
+        assertThat(watchedSteps).isPositive();
+        assertThat(turns).isGreaterThan(1);
+        assertThat(finished(watched)).isTrue();
+        assertThat(watched.get("result")).isEqualTo(states[0].get("result"));
+        // A spectator leaving changes nothing for the players.
+        spectator.close();
+        for (Client c : clients) c.close();
+    }
+
+    /** Every card a spectator's board names (code not 0) is one everyone may see: face-up, or in a Graveyard. */
+    static void assertPublicOnly(JsonNode state) {
+        for (String side : new String[] {"me", "opponent"}) {
+            JsonNode s = state.at("/board/" + side);
+            for (String place : new String[] {"hand", "monsters", "spells", "banished", "extra"}) {
+                for (JsonNode c : s.path(place)) {
+                    if (c.isNull() || c.path("code").intValue() == 0) continue;
+                    assertThat(c.get("position").intValue() & 0x5).as("%s %s: %s", side, place, c).isNotZero();   // face-up
+                }
+            }
+        }
+    }
+
+    Client watch(String id) throws Exception {
+        String token = internal("POST", "/internal/duels/" + id + "/tokens", "{\"spectator\": true}", 200).get("token").asString();
+        Client c = new Client();
+        c.ws = http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket?token=" + token), c).join();
+        return c;
+    }
+
+    @Test
     void eitherHumanMayConcede() throws Exception {
         String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman()), 201).get("id").asString();
         Client first = connect(id, 0), second = connect(id, 1);
@@ -368,6 +452,37 @@ class DuelSocketTest {
         assertThat(internal("GET", "/internal/duels/" + id, null, 200).at("/result/reason").asString()).isEqualTo("TIMEOUT");
         first.close();
         second.close();
+    }
+
+    @Test
+    void theTurnClockPausesWhileBothPlayersAreAway() throws Exception {
+        // Theo, 2026-12-15: with both players gone nobody loses on time; the clock goes on from where it stopped.
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(humanVsHuman(60)), 201).get("id").asString();
+        Client first = connect(id, 0), second = connect(id, 1);
+        first.next("state");
+        second.next("state");
+        Client spectator = watch(id);   // stays, and doesn't keep the clock running
+        spectator.next("state");
+        time.advance(java.time.Duration.ofSeconds(20));   // 20 s of player 0's 60 used
+        first.close();
+        second.close();
+        JsonNode seen = spectator.next("state");
+        while (!seen.at("/away/0").isNumber() || !seen.at("/away/1").isNumber()) seen = spectator.next("state");
+        assertThat(seen.at("/clock/running").isNull()).isTrue();
+
+        time.advance(java.time.Duration.ofMinutes(5));
+        sessions.checkClocks();
+        assertThat(internal("GET", "/internal/duels/" + id, null, 200).get("status").asString()).isEqualTo("ACTIVE");
+
+        Client back = connect(id, 0);   // the clock runs again, with the time left when they went
+        JsonNode state = back.next("state");
+        assertThat(state.at("/clock/running").asString()).isEqualTo("you");
+        assertThat(state.at("/clock/me").longValue()).isBetween(35_000L, 40_500L);
+        time.advance(java.time.Duration.ofSeconds(41));
+        sessions.checkClocks();
+        assertThat(finishedState(back).at("/result/reason").asString()).isEqualTo("TIMEOUT");
+        back.close();
+        spectator.close();
     }
 
     @Test
