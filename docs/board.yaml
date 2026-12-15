@@ -11,17 +11,9 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-187
-    title: Newer cards audit (March 2017 format)
-    status: doing
-    notes: >
-      Next league likely March 2017 (pre-Link). The 2017 card list is in pools/ and all 7,887 cards load; 14,000 bot
-      duels (poolCheck) with no crash, refused answer or script error. Gaps and tickets in docs/newer-cards.md.
-    links: [docs/newer-cards.md]
-
   - id: YGO-188
     title: Duel screen for Synchro, Xyz and Pendulum
-    status: next
+    status: doing
     notes: Xyz materials, Pendulum Scales, the opponent's face-up Extra Deck, Rank in the card panel, browser playtest.
     links: [docs/newer-cards.md]
 

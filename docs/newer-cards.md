@@ -60,6 +60,15 @@ since none of them has card tags yet.
    chosen by hand, attaching and detaching, Synchro material picks. The prompts are the generic ones the screen
    already handles, so they should work; a playtest of each in the browser is part of the ticket.
 
+**Done in YGO-188 (gaps 1–4, most of 7).** The board carries each monster's Xyz materials and each card's Pendulum
+Scales (`Board.Card.materials`, `lscale`/`rscale`); a face-up monster with materials has them drawn layered under it,
+clicking it offers "View Xyz Materials" (a dialog of the cards, top first) and its card panel lists them, a Pendulum card in a Spell & Trap Zone shows `◂Scale▸`. The panel says Rank for Xyz, LINK-n for Link,
+adds the Scale and drops DEF for Links. The opponent's face-up Extra Deck cards are sent and shown (face-down ones stay
+a count); Xyz materials are public wherever they sit. Your own Extra Deck now shows every card's face, the face-up ones
+marked. A Pendulum Zone's summon is labelled "Pendulum Summon". Played in the browser: activating Scales, a Pendulum
+Summon of three monsters, an Xyz Summon with hand-picked materials, a Pendulum monster returning face-up to the Extra
+Deck. Not played by hand yet: a Synchro Summon and detaching materials (the engine test plays both kinds of deck).
+
 ### For bots (later)
 
 8. **No card tags for the 5,172 new cards.** `tools/card_tags.py` reads every pool, so rerunning it covers them; its

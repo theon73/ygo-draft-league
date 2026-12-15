@@ -213,7 +213,9 @@ public final class EngineDuel implements AutoCloseable {
         List<Board.Card> hand = mine ? cards(player, Ocg.LOCATION_HAND, true) : publicHand(player);
         List<Board.Card> grave = cards(player, Ocg.LOCATION_GRAVE, true);
         List<Board.Card> banished = cards(player, Ocg.LOCATION_REMOVED, mine);
-        List<Board.Card> extra = mine ? cards(player, Ocg.LOCATION_EXTRA, true) : List.of();   // YGO-123: your own only
+        // YGO-123: your own Extra Deck; YGO-188: of the opponent's, the face-up cards (Pendulum Monsters), public to both.
+        List<Board.Card> extra = mine ? cards(player, Ocg.LOCATION_EXTRA, true)
+                : cards(player, Ocg.LOCATION_EXTRA, false).stream().filter(c -> c != null && c.known()).toList();
         return new Board.Side(monsters, spells, hand, duel.count(player, Ocg.LOCATION_HAND), grave, banished,
                 duel.count(player, Ocg.LOCATION_DECK), duel.count(player, Ocg.LOCATION_EXTRA), extra, deckTop(player));
     }
@@ -253,8 +255,10 @@ public final class EngineDuel implements AutoCloseable {
             } else if (seeAll || (q.position() & Ocg.POS_FACEUP) != 0) {
                 int level = q.rank() > 0 ? q.rank() : q.level();
                 int turns = turnCounters.getOrDefault(place(player, location, seq), 0);
+                List<Board.Material> materials = q.materials().stream().map(Board.Material::new).toList();
                 out.add(new Board.Card(q.code(), player, location, seq, q.position(), true, q.type(), level,
-                        q.attribute(), q.race(), q.attack(), q.defense(), q.counters(), q.equippedTo(), q.targets(), turns));
+                        q.attribute(), q.race(), q.attack(), q.defense(), q.counters(), q.equippedTo(), q.targets(), turns,
+                        materials, q.lscale(), q.rscale()));
             } else {
                 int type = location == Ocg.LOCATION_MZONE ? Board.TYPE_MONSTER : 0;
                 out.add(new Board.Card(0, player, location, seq, q.position(), false, type, 0, 0, 0, 0, 0));

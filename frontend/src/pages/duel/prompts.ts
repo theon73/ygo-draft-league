@@ -22,7 +22,9 @@ export function cardActions(prompt: Prompt | null): Action[] {
     cards.forEach((card, index) => out.push({ label, card, answer: { action, index } }));
   if (prompt.kind === "SelectIdleCmd") {
     add(prompt.summonable, "Normal Summon", 0);
-    add(prompt.specialSummonable, "Special Summon", 1);
+    // A card in a Pendulum Zone offered as a Special Summon is the Pendulum Summon (YGO-188): the core puts it on a Scale.
+    prompt.specialSummonable.forEach((card, index) => out.push({
+      label: card.location === LOCATION.SZONE ? "Pendulum Summon" : "Special Summon", card, answer: { action: 1, index } }));
     add(prompt.repositionable, "Change position", 2);
     add(prompt.monsterSettable, "Set", 3);
     add(prompt.spellSettable, "Set", 4);

@@ -25,7 +25,9 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
     public static final int DRAW = 0x1, STANDBY = 0x2, MAIN1 = 0x4, BATTLE_START = 0x8, BATTLE_STEP = 0x10,
             DAMAGE = 0x20, DAMAGE_CALCULATION = 0x40, BATTLE = 0x80, MAIN2 = 0x100, END = 0x200;
     public static final int LOCATION_DECK = 0x01, LOCATION_HAND = 0x02, LOCATION_MZONE = 0x04, LOCATION_SZONE = 0x08,
-            LOCATION_GRAVE = 0x10, LOCATION_REMOVED = 0x20, LOCATION_EXTRA = 0x40;
+            LOCATION_GRAVE = 0x10, LOCATION_REMOVED = 0x20, LOCATION_EXTRA = 0x40,
+            /** An Xyz material: this bit with its monster's location; the sequence is the monster's (YGO-188). */
+            LOCATION_OVERLAY = 0x80;
     public static final int POS_FACEUP_ATTACK = 0x1, POS_FACEDOWN_ATTACK = 0x2, POS_FACEUP_DEFENSE = 0x4,
             POS_FACEDOWN_DEFENSE = 0x8, POS_FACEUP = 0x5, POS_FACEDOWN = 0xa, POS_ATTACK = 0x3, POS_DEFENSE = 0xc;
     public static final int TYPE_MONSTER = 0x1, TYPE_SPELL = 0x2, TYPE_TRAP = 0x4, TYPE_QUICKPLAY = 0x10000;
@@ -121,11 +123,21 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
      */
     public record Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
                        int level, int attribute, long race, int attack, int defense, List<Counter> counters,
-                       CardRef equippedTo, List<CardRef> targets, int turnCounter) {
+                       CardRef equippedTo, List<CardRef> targets, int turnCounter, List<Material> materials,
+                       int lscale, int rscale) {
 
         public Card {
             counters = List.copyOf(counters);
             targets = List.copyOf(targets);
+            materials = materials == null ? List.of() : List.copyOf(materials);
+        }
+
+        /** A card without Xyz materials or Pendulum Scales. */
+        public Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
+                    int level, int attribute, long race, int attack, int defense, List<Counter> counters,
+                    CardRef equippedTo, List<CardRef> targets, int turnCounter) {
+            this(code, controller, location, sequence, position, known, type, level, attribute, race, attack, defense,
+                    counters, equippedTo, targets, turnCounter, List.of(), 0, 0);
         }
 
         /** A card without counters, equip target, continuous targets or turn count. */
@@ -165,6 +177,12 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
      * {@code count} how many.
      */
     public record Counter(int type, int count) {}
+
+    /**
+     * One of an Xyz Monster's materials (YGO-188), top first as the core keeps them. Public: everyone sees which cards
+     * are attached, as at the table.
+     */
+    public record Material(int code) {}
 
     /** A link of the chain: the card, the player who activated it, and the cards it targets (places only; YGO-123). */
     public record Link(int code, int player, long description, List<CardRef> targets) {

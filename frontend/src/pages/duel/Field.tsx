@@ -1,7 +1,8 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import CardImage from "../../components/CardImage";
 import { TokenFace, drawnAsToken } from "./TokenCard";
-import { type Board, type BoardCard, type CardRef, LOCATION, type Side, counterLabel, isDefense, isFaceDown } from "../../api/duel";
+import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, counterLabel, isDefense, isFaceDown,
+  scaleLabel } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
 
@@ -122,7 +123,8 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   // mirrored in CSS (.duel-side-theirs .duel-row): their zone 0, Field Zone and Graveyard all land on the other side.
   const order = [0, 1, 2, 3, 4];
   const extraCards = side.extra ?? [];
-  // Your Extra Deck (YGO-123), and the opponent's when revealed (YGO-151), open to their cards; otherwise just a count.
+  // Your Extra Deck (YGO-123), and the opponent's when revealed (YGO-151) or holding face-up cards (YGO-188: Pendulum
+  // Monsters), open to their cards; otherwise just a count.
   const extraOpens = mine || extraCards.length > 0;
   const monsters = (
     <div className="duel-row">
@@ -200,6 +202,9 @@ function CardSlot(props: Props & { card: BoardCard }) {
   const counters = !faceDown ? card.counters ?? [] : [];
   const total = counters.reduce((n, c) => n + c.count, 0);
   const turns = !faceDown && card.turnCounter ? card.turnCounter : 0;
+  // YGO-188: an Xyz Monster's materials, a Pendulum card's Scale while it is a Scale (in a Spell & Trap or Pendulum Zone).
+  const materials = !faceDown && card.location === LOCATION.MZONE ? card.materials ?? [] : [];
+  const scale = !faceDown && card.location === LOCATION.SZONE && (card.type & TYPE.PENDULUM) !== 0;
   return (
     <button
       type="button"
@@ -210,6 +215,12 @@ function CardSlot(props: Props & { card: BoardCard }) {
       onFocus={() => props.onHover(peek ?? card)}
       aria-label={label}
     >
+      {/* YGO-188: an Xyz Monster's materials, layered under it (up to 3 drawn; the list is top first, painted last). */}
+      {materials.slice(0, 3).map((m, i) => ({ m, layer: i + 1 })).reverse().map(({ m, layer }) => (
+        <span key={layer} className="duel-xyz-under" style={{ "--layer": layer } as CSSProperties} aria-hidden="true">
+          <CardImage passcode={m.code} size="small" alt="" />
+        </span>
+      ))}
       {peek ? <Peek card={peek} /> : faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">
@@ -222,10 +233,11 @@ function CardSlot(props: Props & { card: BoardCard }) {
           ◎{targetedBy.join(",")}
         </span>
       )}
-      {(total > 0 || turns > 0) && (
+      {(total > 0 || turns > 0 || scale) && (
         <span className="duel-badges">
           {total > 0 && <span className="duel-counter" title={counters.map(counterLabel).join(", ")}>●{total}</span>}
           {turns > 0 && <span className="duel-turns" title={`Turn count: ${turns}`}>Turn {turns}</span>}
+          {scale && <span className="duel-scale" title={`Pendulum Scale ${scaleLabel(card)}`}>◂{scaleLabel(card)}▸</span>}
         </span>
       )}
     </button>

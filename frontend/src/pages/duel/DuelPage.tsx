@@ -4,11 +4,11 @@ import { useConfirm, useToast } from "../../components/Feedback";
 import { apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt,
-  RACES, bitNames, counterLabel, duelApi, isFaceDown, phaseName,
+  RACES, bitNames, counterLabel, duelApi, isFaceDown, materialNames, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
-import ActionMenu, { type MenuAt, menuAt } from "./ActionMenu";
+import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
 import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
 import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptDialog";
@@ -100,7 +100,8 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
     { sfx, shake });
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
-  const [pile, setPile] = useState<{ seat: number; pile: Pile } | null>(null);
+  // "materials": an Xyz Monster's materials (YGO-188), the monster by place in `of`.
+  const [pile, setPile] = useState<{ seat: number; pile: Pile | "materials"; of?: string } | null>(null);
   const togglePile = (seat: number, p: Pile) =>
     setPile((cur) => (cur && cur.seat === seat && cur.pile === p ? null : { seat, pile: p }));
   const navigate = useNavigate();
@@ -229,10 +230,10 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
   }
   const elsewhere = actions.filter((a) => spotOf(a.card, board).kind === "none");
 
-  function openActions(card: CardRef, e: MouseEvent, list: Action[]) {
-    if (!list.length) return;
+  function openActions(card: CardRef, e: MouseEvent, list: Action[], extra: MenuItem[] = []) {
+    if (!list.length && !extra.length) return;
     const name = card.code ? card.name ?? "Card" : "Face-down card";
-    setMenu(menuAt(e, name, list.map((a) => ({
+    setMenu(menuAt(e, name, [...list.map((a) => ({
       label: a.label,
       onSelect: () => {
         if (a.attack) {
@@ -241,7 +242,7 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
         }
         answer(a.answer);
       },
-    }))));
+    })), ...extra]));
   }
 
   function onCard(card: BoardCard, e: MouseEvent) {
@@ -264,7 +265,12 @@ function DuelScreen({ duelId, replay }: { duelId: string; replay: boolean }) {
       else if (u >= 0) answer({ card: unselect.select.length + u });
       return;
     }
-    openActions(card, e, actions.filter((a) => cardKey(a.card) === key));
+    // YGO-188: an Xyz Monster's materials can always be looked at, yours or the opponent's, with or without a move to make.
+    const materials = card.location === LOCATION.MZONE && !isFaceDown(card.position) ? card.materials ?? [] : [];
+    const look: MenuItem[] = materials.length
+      ? [{ label: `View Xyz Materials (${materials.length})`, onSelect: () => setPile({ seat: card.controller, pile: "materials", of: key }) }]
+      : [];
+    openActions(card, e, actions.filter((a) => cardKey(a.card) === key), look);
   }
 
   function onZone(key: string) {
@@ -824,8 +830,8 @@ function ResultDialog({ state, match, onNewHand }: { state: DuelState; match: st
 }
 
 /** A Graveyard or banished pile, over the board: hover a card to read it; one with a gold outline has actions. */
-function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, openActions, names = {}, onSave }: {
-  board: Board; seat: number; pile: Pile; actions: Action[]; actionMark: Mark; onClose: () => void;
+function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHover, openActions, names = {}, onSave }: {
+  board: Board; seat: number; pile: Pile | "materials"; of?: string; actions: Action[]; actionMark: Mark; onClose: () => void;
   onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
   /** A replay's card names by passcode, for its decks' cards (YGO-154). */
   names?: Record<string, string>;
@@ -833,10 +839,16 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
   onSave?: () => void;
 }) {
   const side = seat === board.seat ? board.me : board.opponent;
+  const xyz = pile === "materials" ? side.monsters.find((c) => c && cardKey(c) === of) ?? null : null;
   const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : pile === "deck"
-    ? deckCards(side.deck ?? [], seat, names) : side.extra ?? [];
-  const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : pile === "deck" ? "Deck" : "Extra Deck";
-  const title = `${seat === board.seat ? "Your" : "Opponent's"} ${what} (${cards.length})`;
+    ? deckCards(side.deck ?? [], seat, names) : pile === "materials" ? materialCards(xyz) : side.extra ?? [];
+  const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : pile === "deck" ? "Deck"
+    : "Extra Deck";
+  // The opponent's Extra Deck shows its face-up cards only (YGO-188: Pendulum Monsters); the count is the whole pile's.
+  const hidden = pile === "extra" && seat !== board.seat ? Math.max(0, side.extraCount - cards.length) : 0;
+  const ownExtra = pile === "extra" && seat === board.seat;
+  const title = pile === "materials" ? `Xyz Materials of ${xyz?.name ?? "a monster"} (${cards.length})`
+    : `${seat === board.seat ? "Your" : "Opponent's"} ${what} (${cards.length + hidden})`;
   const ownActions = (c: CardRef) =>
     actions.filter((a) => spotOf(a.card, board).kind === "pile" && cardKey(a.card) === cardKey(c));
   const anyActions = cards.some((c) => ownActions(c).length > 0);
@@ -853,6 +865,8 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
           <button type="button" className="link" onClick={onClose}>Close</button>
         </header>
         {pile === "deck" && cards.length > 0 && <p className="muted small">In order: the first card is drawn next.</p>}
+        {pile === "materials" && cards.length > 1 && <p className="muted small">The top material first.</p>}
+        {hidden > 0 && <p className="muted small">Face-up cards only: {hidden} face-down {hidden === 1 ? "card stays" : "cards stay"} hidden.</p>}
         {cards.length === 0 ? <p className="muted">Empty.</p> : (
           <div className="duel-picker">
             {[...cards].reverse().map((c) => {
@@ -860,9 +874,11 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
               return (
                 <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
-                  {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. */}
-                  {isFaceDown(c.position) && pile !== "deck" ? <span className="duel-card-back" /> : <CardFace card={c} />}
-                  <small>{c.known ? `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}` : "Face-down card"}</small>
+                  {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. Your own
+                      Extra Deck shows every card's face, the face-up ones (Pendulum Monsters, YGO-188) marked. */}
+                  {isFaceDown(c.position) && pile !== "deck" && !ownExtra ? <span className="duel-card-back" /> : <CardFace card={c} />}
+                  <small>{!c.known ? "Face-down card" : ownExtra ? `${c.name}${isFaceDown(c.position) ? "" : " (face-up)"}`
+                    : `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}`}</small>
                 </button>
               );
             })}
@@ -882,6 +898,16 @@ function PileDialog({ board, seat, pile, actions, actionMark, onClose, onHover, 
       </section>
     </div>
   );
+}
+
+/** An Xyz Monster's materials (YGO-188) as pile cards, bottom first like a pile (the dialog lists the top first). */
+function materialCards(xyz: BoardCard | null): BoardCard[] {
+  if (!xyz) return [];
+  return (xyz.materials ?? []).map((m, i) => ({
+    code: m.code, name: m.name ?? "Card", controller: xyz.controller, location: LOCATION.MZONE | 0x80, sequence: i,
+    position: 0x1, known: true,
+    type: 0, level: 0, attribute: 0, race: 0, attack: 0, defense: 0, monster: true, spell: false, trap: false,
+  })).reverse();
 }
 
 /** A replay's deck order (YGO-154), passcodes bottom first, as pile cards (the dialog lists a pile top first). */
@@ -942,7 +968,9 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
           <>
             <p className="muted">
               {shown.cardType}{shown.attribute ? ` · ${shown.attribute}` : ""}{shown.race ? ` · ${shown.race}` : ""}
-              {shown.level ? ` · Level ${shown.level}` : ""}{shown.atk !== null ? ` · ATK ${shown.atk} / DEF ${shown.def ?? "?"}` : ""}
+              {shown.rank ? ` · Rank ${shown.rank}` : shown.linkRating ? ` · LINK-${shown.linkRating}` : shown.level ? ` · Level ${shown.level}` : ""}
+              {shown.pendulumScale !== null && shown.pendulumScale !== undefined ? ` · Scale ${shown.pendulumScale}` : ""}
+              {shown.atk !== null ? ` · ATK ${shown.atk}${shown.linkRating ? "" : ` / DEF ${shown.def ?? "?"}`}` : ""}
             </p>
             {now.length > 0 && <p className="duel-preview-now">Now: {now.join(" · ")}</p>}
             {relations.length > 0 && (
@@ -967,6 +995,7 @@ function cardRelations(board: Board, card: BoardCard): string[] {
   const key = cardKey(card);
   if (card.counters?.length) out.push(`Counters: ${card.counters.map(counterLabel).join(", ")}`);
   if (card.turnCounter) out.push(`Turn count: ${card.turnCounter}`);
+  if (card.materials?.length) out.push(`Xyz Materials (${card.materials.length}): ${materialNames(card)}`);
   if (card.equippedTo) out.push(`Equipped to ${named(board, card.equippedTo)}`);
   const field = fieldCards(board);
   const equips = field.filter((c) => c.equippedTo && cardKey(c.equippedTo) === key);
