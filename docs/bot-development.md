@@ -64,6 +64,7 @@ All from `backend/`. Decks for simulations are `.ydk` files in `duel-service/src
 | Bot duels | `./gradlew :duel-service:duelSim --args="a.ydk b.ydk duels=400 planA=<id> planB=<id>"` | Win rate with a 95% interval; same seeds every run. `paired=true`: each seed twice, first player swapped. `botA=search`: the search bot; `-PsearchTrace` prints its changed picks |
 | Branch-point test | `./gradlew :duel-service:branchBench --args="deck.ydk duels=1000 plan=<id> out=report.md show=<text>"` | Where the search bot's picks win or lose duels, ranked by kind and by card; `show=` prints the boards |
 | Personality bench | `./gradlew :duel-service:personalityBench --args="duels=100 pool=pools/tcg-2008-03-01.tsv out=report.md"` | Each personality preset against the balanced bot, deck by deck, with 95% intervals (YGO-186, `docs/bot-personality.md`) |
+| Pool check | `./gradlew :duel-service:poolCheck --args="pool=pools/tcg-2017-03-31.tsv duels=5000 ruleset=MR3 out=report.md"` | Random-deck bot duels from one card list: crashes (with seeds), refused answers by prompt, script errors, Special Summons by kind (YGO-187, `docs/newer-cards.md`) |
 | Rule coverage | `./gradlew :duel-service:botRuleCoverage` | `pools/rule-coverage.md`: cards left to the fallback |
 | Card tags | `cd duel-service && python3 tools/card_tags.py` | Regenerates the tags; doubtful ones in `pools/tags-review.md` |
 | Engine tests | `./gradlew :duel-service:engineTest` | Every engine scenario, bots included (needs the native core) |

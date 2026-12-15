@@ -196,7 +196,8 @@ docker compose exec -T db psql -U ygoleague -At -F $'\t' -c "select passcodes[1]
   where tcg_date <= '2008-03-01' and card_type <> 'Token' order by name" > backend/duel-service/pools/tcg-2008-03-01.tsv
 ```
 
-then run `checkEngineCoverage`. A card it reports with no engine data is usually a prize or promo card that
+then run `checkEngineCoverage`, and `poolCheck` (YGO-187: thousands of bot duels with random decks from the new pool,
+reporting crashes, refused answers and script errors; `docs/newer-cards.md`). A card it reports with no engine data is usually a prize or promo card that
 YGOPRODeck numbers differently from BabelCDB: map it in `src/main/resources/engine/passcodes.tsv`.
 
 **Our own card scripts** (YGO-168): `src/main/resources/card-scripts/c<code>.lua` load ahead of CardScripts'

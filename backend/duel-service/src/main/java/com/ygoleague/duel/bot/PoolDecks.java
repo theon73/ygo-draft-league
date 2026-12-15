@@ -12,7 +12,7 @@ import java.util.Random;
 
 /**
  * Random decks from a card pool (a {@code pools/*.tsv}: passcode, kind, name): 40 Main Deck cards drawn with
- * replacement and 15 Fusions. Stand-ins for drafted decks: every kind of card and prompt, no synergy. Used by the
+ * replacement and 15 Extra Deck cards. Stand-ins for drafted decks: every kind of card and prompt, no synergy. Used by the
  * engine tests and the branch-point test (YGO-167).
  */
 public record PoolDecks(List<Integer> main, List<Integer> extra) {
@@ -21,9 +21,18 @@ public record PoolDecks(List<Integer> main, List<Integer> extra) {
         List<Integer> main = new ArrayList<>(), extra = new ArrayList<>();
         for (String line : Files.readAllLines(tsv)) {
             String[] f = line.split("\t");
-            (f[1].equals("fusion") ? extra : main).add(Integer.parseInt(f[0]));
+            (extraDeck(f[1]) ? extra : main).add(Integer.parseInt(f[0]));
         }
         return new PoolDecks(List.copyOf(main), List.copyOf(extra));
+    }
+
+    /**
+     * Whether a frame type (the catalog's: "fusion", "xyz_pendulum"...) is an Extra Deck card: Fusion, Synchro, Xyz and
+     * Link, Pendulum or not (YGO-187: before, only Fusions were, as the 2008 pool has nothing else).
+     */
+    static boolean extraDeck(String frame) {
+        String base = frame.replace("_pendulum", "");
+        return base.equals("fusion") || base.equals("synchro") || base.equals("xyz") || base.equals("link");
     }
 
     public Deck random(Random rng) {
