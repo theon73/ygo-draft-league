@@ -35,9 +35,19 @@ public final class Bots {
      * answering even after passing on an empty "respond?" window ({@link CarriedEvents}, YGO-162).
      */
     public static Bot create(String profile, String plan, long seed, Cards cards) {
+        return create(profile, plan, null, seed, cards);
+    }
+
+    /**
+     * As {@link #create(String, String, long, Cards)}, playing with the personality preset {@code personality} (YGO-186;
+     * null or unknown: balanced). Only the generic bot has one; the others ignore it.
+     */
+    public static Bot create(String profile, String plan, String personality, long seed, Cards cards) {
         if (SEARCH.equals(profile))
-            return new SearchBot(create(GENERIC, plan, seed, cards), s -> create(GENERIC, plan, s, cards), cards, seed);
+            return new SearchBot(create(GENERIC, plan, personality, seed, cards),
+                    s -> create(GENERIC, plan, personality, s, cards), cards, seed);
         Bot bot = create(profile, seed, cards);
+        if (bot instanceof GenericBot g) g.personality(Personality.of(personality));
         if (plan == null) return new CarriedEvents(bot);
         return new CarriedEvents(com.ygoleague.duel.bot.plans.Plans.layer(plan, cards)
                 .<Bot>map(layer -> new LayeredBot(List.of(layer), bot))

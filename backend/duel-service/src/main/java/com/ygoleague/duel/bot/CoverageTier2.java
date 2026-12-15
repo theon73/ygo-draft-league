@@ -822,7 +822,7 @@ final class CoverageTier2 {
         int code = a.card().code();
         Card self = board.find(a.card());
         boolean main = board.myTurn() && (board.phase() == MAIN1 || board.phase() == MAIN2);
-        int free = 5 - (int) board.me().fieldMonsters().count();
+        int free = CoverageRules.freeZones(board.me());
         boolean placed = self != null && self.faceUp() && a.card().location() == LOCATION_SZONE;
         switch (code) {
             case PHYSICAL_DOUBLE -> {

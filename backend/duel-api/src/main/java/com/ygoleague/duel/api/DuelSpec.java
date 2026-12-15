@@ -80,14 +80,23 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
      * @param startingBoard cards on the field (or in the hand, Graveyard, banished) before the duel starts
      * @param plan          a bot's game plan for its deck (YGO-152), by the duel service's id, over its profile; absent:
      *                      none. An id the duel service doesn't know plays without one, so old duels still replay.
+     * @param personality   a generic bot's personality preset (YGO-186: "aggressive", "cautious"...), by the duel
+     *                      service's id; absent or unknown: balanced, the bot as it played before personalities.
      */
     public record Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
-                         Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard, String plan) {
+                         Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard, String plan,
+                         String personality) {
+
+        /** A player with the balanced personality. */
+        public Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
+                      Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard, String plan) {
+            this(controller, bot, deck, startingLp, startingHand, drawPerTurn, effects, startingBoard, plan, null);
+        }
 
         /** A player without a game plan. */
         public Player(Controller controller, String bot, Deck deck, Integer startingLp, Integer startingHand,
                       Integer drawPerTurn, List<String> effects, List<BoardCard> startingBoard) {
-            this(controller, bot, deck, startingLp, startingHand, drawPerTurn, effects, startingBoard, null);
+            this(controller, bot, deck, startingLp, startingHand, drawPerTurn, effects, startingBoard, null, null);
         }
 
         public Player {
@@ -99,6 +108,7 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
             effects = effects == null ? List.of() : List.copyOf(effects);
             startingBoard = startingBoard == null ? List.of() : List.copyOf(startingBoard);
             plan = plan == null || plan.isBlank() ? null : plan;
+            personality = personality == null || personality.isBlank() ? null : personality;
         }
 
         public int startingLp(Rules rules) {

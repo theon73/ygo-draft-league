@@ -274,6 +274,15 @@ final class CardRules {
         int lossFromMine = mine.stream().mapToInt(values::value).sum();
         int gain = gainFromThem - lossFromMine - cost;
         String why = "removes " + gainFromThem + ", loses " + lossFromMine + ", costs " + cost;
+        // YGO-186: a patient bot holds removal for a bigger gain; an impatient one uses it even at a small loss.
+        int bar = values.personality().removalBar();
+        if (bar > 0 && gain > 0 && gain <= bar) {
+            gain = 0;
+            why += "; held for a bigger target (gain " + bar + " wanted)";
+        } else if (bar < 0 && gain <= 0 && gain > bar) {
+            gain = 1;
+            why += "; used anyway (impatient)";
+        }
         if (gain <= 0 && values.lethalNextTurn(board) && !stillLethalAfter(theirs, mine, board)) {
             gain = 1;   // rule 1: the bot would otherwise lose
             why = "desperation: lethal next turn otherwise";
@@ -289,7 +298,7 @@ final class CardRules {
     /** What removing one of the opponent's cards is worth: its value and threat; a bounce leaves them the card. */
     int worthToRemove(CardTags.Effect e, Card c, Board board) {
         int w = values.worth(c, board);
-        if (!c.faceUp() && c.location() == LOCATION_SZONE && aboutToAttack(board)) w += Values.SET_CARD_BEFORE_ATTACK;
+        if (!c.faceUp() && c.location() == LOCATION_SZONE && aboutToAttack(board)) w += values.personality().setCardBeforeAttack();
         if (e.does("bounce") && !extraDeckMonster(c)) w -= Values.CARD;   // they keep the card (rule 3)
         return w;
     }
@@ -302,7 +311,7 @@ final class CardRules {
             cost += board.me().fieldMonsters().mapToInt(values::value).sorted().limit(e.tributes()).sum();
         }
         int lp = e.lpCost();
-        cost += lp < 0 ? board.myLp() / 2 : lp;
+        cost += (int) Math.round((lp < 0 ? board.myLp() / 2 : lp) * values.personality().lpWeight());
         return cost;
     }
 
@@ -819,7 +828,9 @@ final class CardRules {
         if (lp <= 0) return true;
         List<Card> attackers = board.opponent().fieldMonsters().filter(c -> gone.stream().noneMatch(g -> same(g, c))).toList();
         int blockers = (int) board.me().fieldMonsters().count() + added;
-        return board.myLp() - lp > Values.damageNextTurn(attackers, blockers);
+        // YGO-186: a bolder personality keeps a smaller share of that damage as its margin.
+        double margin = values.personality().lethalMargin() * Values.damageNextTurn(attackers, blockers);
+        return board.myLp() - lp > margin;
     }
 
     /** The monsters in hand that need Tributes, with their stats. */
@@ -1813,17 +1824,14 @@ final class CardRules {
 
     // ---- rule 26: effects instead of attacking (YGO-122)
 
-    /** What each of the opponent's Set Spells/Traps takes off an attack's value (Theo: a flat penalty, tunable). */
-    static final double SET_CARD_RISK = 0.25;
-
     /**
      * A monster's removal that stops it attacking this turn (Black Luster Soldier - Envoy, Chaos Sorcerer), against the
      * attack (rule 26): the removal is worth the cards it takes plus the bot's other attacks on the field left; the
-     * attack is the bot's attacks as they are. Both sides' attacks lose {@link #SET_CARD_RISK} per Set card of the
+     * attack is the bot's attacks as they are. Both sides' attacks lose {@link Personality#setCardRisk} (0.25) per Set card of the
      * opponent's, so the safe effect can win over an attack into Set cards.
      */
     private Verdict insteadOfAttacking(CardTags.Effect e, Card source, List<Card> theirs, Board board) {
-        double risk = Math.max(0, 1 - SET_CARD_RISK * setCards(board));
+        double risk = Math.max(0, 1 - values.personality().setCardRisk() * setCards(board));
         List<Integer> all = new ArrayList<>(myAttackers(board));
         List<Integer> others = new ArrayList<>(all);
         others.remove(Integer.valueOf(source.attack()));

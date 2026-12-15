@@ -81,7 +81,7 @@ public final class LiveDuel implements AutoCloseable {
         for (int p = 0; p < 2; p++) {
             DuelSpec.Player player = spec.players().get(p);
             if (player.controller() == DuelSpec.Controller.BOT) {
-                bots[p] = Bots.create(player.bot(), player.plan(), Bots.seed(spec, p), cards);
+                bots[p] = Bots.create(player.bot(), player.plan(), player.personality(), Bots.seed(spec, p), cards);
                 com.ygoleague.duel.bot.Bot.knowDeck(bots[p], spec, p);
                 fallbacks[p] = new RandomBot(Bots.seed(spec, p) ^ 0x5DEECE66DL, cards);
             }

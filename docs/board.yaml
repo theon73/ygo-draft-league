@@ -11,23 +11,15 @@
 # Items listed for a ticket git already knows add their notes and links to its card.
 
 items:
-  - id: YGO-185
-    title: Bot rules for the tier-1 cards on the fallback
+  - id: YGO-186
+    title: Bot personalities, measured
     status: doing
     notes: >
-      The last 268 cards the coverage report leaves to the generic fallback (75 untagged), grouped like YGO-182's tier 2.
-      Built as recommended (Theo, 2026-12-14): no card is left on the fallback (docs/bot-card-rules.md, "Coverage review: tier 1").
-      Bots now know their own decklist, never its order (Theo): deck summons judge what the deck still holds.
-    links: [docs/bot-card-rules.md, backend/duel-service/pools/rule-coverage.md]
-
-  - id: YGO-184
-    title: Bots use what's revealed of the opponent's hand
-    status: review
-    notes: >
-      The bot remembers cards it knows are in the opponent's hand (searched, taken back, shown, public) until they leave,
-      and infers a Set card when only one known card fits. Mind Crush and D.D. Designator wait for a known card (Theo);
-      Great Phantom Thief and Prohibition name one; Archfiend's Oath names a turned-over deck's top card.
-    links: [backend/duel-service/src/main/java/com/ygoleague/duel/bot/Memory.java, docs/bot-card-rules.md]
+      Presets (balanced, aggressive, cautious, control, reckless) over a few settings the general rules read; balanced is
+      the bot as it was. personalityBench measured each against balanced: no preset helps the premade bot decks by more
+      than about 2 points, so no editor setting (Theo, 2026-12-14); the settings and bench stay for experiments. Also
+      fixes the free-zone crash (YGO-185) and Berserk Gorilla's forced attack (docs/bot-personality.md).
+    links: [docs/bot-personality.md]
 
   - id: seat-handoff
     title: Hand a seat to another member
@@ -43,16 +35,6 @@ items:
       Designed in docs/ai-tools.md section 2: OAuth sign-in and Connected apps, then the tools (search_pool, roster,
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
-
-  - id: bot-personality
-    title: Bot personality knobs per bot deck
-    status: idea
-    notes: Aggression, LP risk, removal patience, recklessness; stored per bot deck, applied by the existing rules.
-
-  - id: coverage-ranking
-    title: Rank fallback cards by how often bot duels use them
-    status: idea
-    notes: Part 2 of the coverage report (YGO-143, merged), if its list is too long to review in order.
 
   - id: card-power-sim
     title: Card-power sim for Gauntlet rating calibration

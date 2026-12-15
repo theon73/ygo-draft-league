@@ -174,6 +174,18 @@ tasks.register('branchBench', JavaExec) {
     systemProperty 'duel.engine.vendor', file('vendor').path
 }
 
+tasks.register('personalityBench', JavaExec) {
+    group = 'duel engine'
+    description = 'Each bot personality preset against the balanced bot (YGO-186): --args="duels=40 pool=pools/tcg-2008-03-01.tsv out=report.md"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.PersonalityBench'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 tasks.register('duelSim', JavaExec) {
     group = 'duel engine'
     description = 'Run bot-vs-bot duels between two .ydk decks: --args="a.ydk b.ydk duels=200 botA=generic botB=random"'

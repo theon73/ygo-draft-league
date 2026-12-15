@@ -25,8 +25,8 @@ final class Values {
 
     /** One card: a Spell, a Trap, a hidden card, a card in hand, and the least a monster card is worth. */
     static final int CARD = 1000;
-    /** What a face-down Spell or Trap is worth when the bot is about to attack into it (rule 4: it may be Mirror Force). */
-    static final int SET_CARD_BEFORE_ATTACK = 500;
+    // What a face-down Spell or Trap adds when the bot is about to attack into it (rule 4: it may be Mirror Force):
+    // Personality#setCardBeforeAttack, 500 for the balanced bot (YGO-186).
 
     /** A lethal hit, counted as losing (or winning): far beyond any board. */
     static final int LETHAL = 100_000;
@@ -49,6 +49,17 @@ final class Values {
 
     Memory memory() {
         return memory;
+    }
+
+    /** How bold the bot plays (YGO-186); {@link Personality#BALANCED} unless its duel says otherwise. */
+    private Personality personality = Personality.BALANCED;
+
+    Personality personality() {
+        return personality;
+    }
+
+    void personality(Personality p) {
+        personality = p == null ? Personality.BALANCED : p;
     }
 
     /**
