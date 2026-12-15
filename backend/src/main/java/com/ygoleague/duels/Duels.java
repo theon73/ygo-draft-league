@@ -187,7 +187,7 @@ public class Duels {
     public String replay(UUID duel, long userId, int turn) {
         View v = view(duel, userId);   // refreshes the status from the duel service
         if ("VOID".equals(v.status()))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed: the duel engine changed since");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel didn't finish: it was stopped to be played again, or the duel engine changed since");
         if (!"FINISHED".equals(v.status()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
         return service.replay(duel, v.player(), turn);

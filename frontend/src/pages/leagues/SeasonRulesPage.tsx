@@ -9,6 +9,7 @@ import { useSeason } from "./SeasonLayout";
 import { Loading } from "../../components/Feedback";
 import Select from "../../components/Select";
 import { numberOptions } from "../../components/selectOptions";
+import { CURRENT_MASTER_RULE, MASTER_RULES } from "../../api/duel";
 
 const dayLabel = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
 // The same description the server gives (PlayoffService.shape), live while editing.
@@ -81,6 +82,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   const roundRobin = format === "ROUND_ROBIN";
   const [cutoff, setCutoff] = useState(rules.format.tcgCutoff ?? "");
   const [banList, setBanList] = useState(rules.format.banList?.revisionId.toString() ?? "");
+  const [masterRule, setMasterRule] = useState(String(rules.format.masterRule ?? CURRENT_MASTER_RULE));   // YGO-192
   const [faPerWeek, setFaPerWeek] = useState(rules.transactions.freeAgencyPerWeek?.toString() ?? "");
   const [tradesPerWeek, setTradesPerWeek] = useState(rules.transactions.tradesPerWeek?.toString() ?? "");
   const [deadline, setDeadline] = useState(rules.transactions.tradeDeadlineWeek?.toString() ?? "");
@@ -101,7 +103,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
   const [offWeeks, setOffWeeks] = useState<number[]>(rules.calendar.offWeeks);
   const [offPick, setOffPick] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => setMessage(null), [startDate, weeks, offWeeks, cutoff, banList, fromWeek, format, cycles, bestOf, playAll, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
+  useEffect(() => setMessage(null), [startDate, weeks, offWeeks, cutoff, banList, masterRule, fromWeek, format, cycles, bestOf, playAll, faPerWeek, tradesPerWeek, deadline, approval, confirmHours, tiebreakers, poOn, direct, playIn, poOwnBo, poBo, piOwnBo, piBo]);
 
   const save = async () => {
     try {
@@ -116,6 +118,7 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
         // (Unless the cutoff isn't on screen, e.g. an earlier step of the setup wizard: then it stays unset.)
         tcgCutoff: cutoff || (show("format") ? today(rules.calendar.timeZone) : null),
         banListRevisionId: banList ? Number(banList) : null,
+        masterRule: Number(masterRule),
         freeAgencyPerWeek: faPerWeek === "" ? null : Number(faPerWeek),
         tradesPerWeek: tradesPerWeek === "" ? null : Number(tradesPerWeek),
         tradeDeadlineWeek: deadline === "" ? null : Number(deadline),
@@ -260,6 +263,13 @@ function RulesForm({ rules, banLists, base, onSaved, sections, saveLabel, extraF
           Picking a ban list sets it to the list's date; change it for a different cutoff. Left empty, it's set to today when you save.
         </InfoTip></span>
           <input type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} disabled={!edit} />
+        </label>
+        <label><span className="label-text">Master Rule <InfoTip>
+          The game rules the league's matches are played under on the site. Pick the one of the format's time: Master Rule 3
+          for a 2014 to 2017 format, before Link Monsters.
+        </InfoTip></span>
+          <Select value={masterRule} onChange={setMasterRule} disabled={!edit}
+            options={MASTER_RULES.map((r) => ({ value: String(r.value), label: r.label, hint: r.hint }))} />
         </label>
       </div>
       {pinnedIsOld && pinned && (
@@ -527,6 +537,7 @@ function RulesSummary({ rules: r, onEdit }: { rules: SeasonRules; onEdit?: () =>
                 : r.format.banList.name}</strong></>
             : "No ban list: up to 3 copies of anything",
           r.format.tcgCutoff ? <>Released in the TCG by <strong>{fmtDay(r.format.tcgCutoff)}</strong></> : "No cutoff yet",
+          <>Matches on the site play <strong>Master Rule {r.format.masterRule ?? CURRENT_MASTER_RULE}</strong></>,
           "One owner per card; house rules per card are on the Pool tab",
         ])}
         {card("Trades and free agents", [

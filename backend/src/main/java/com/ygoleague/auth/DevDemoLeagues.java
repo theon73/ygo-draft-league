@@ -356,7 +356,7 @@ class DevDemoLeagues implements ApplicationRunner {
         rules.save(run.demo().leagueId(), run.seasonId(), new SeasonRulesService.RulesUpdate(start, null, LocalDate.of(2008, 3, 1), banList,
                 SeasonRulesDocument.CompetitionFormat.ROUND_ROBIN, 1, 3, null,
                 2, 2, tradeDeadlineWeek, false, 48, null,
-                true, directQualifiers, playIn, 3, playIn > 0 ? 1 : null, true, null), run.demo().alice());   // every game played, as in Theo's league
+                true, directQualifiers, playIn, 3, playIn > 0 ? 1 : null, true, null, null), run.demo().alice());   // every game played, as in Theo's league
     }
 
     /** Generates the pool, saves a snake draft of {@code rounds} and starts it. */

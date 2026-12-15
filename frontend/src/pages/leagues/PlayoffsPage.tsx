@@ -2,7 +2,8 @@ import { useState } from "react";
 import PlayoffBracket from "./PlayoffBracket";
 import { Navigate } from "react-router-dom";
 import { apiPost, type BracketMatch, type Playoffs, type SchedulePlayer } from "../../api/client";
-import { GameLinks, Player, ResultForm, type Action } from "./SchedulePage";
+import { GameLinks, Player, ResultForm, matchLength, type Action } from "./SchedulePage";
+import { PlayForm, SiteButton, SiteNote } from "./SitePlay";
 import { useSeason } from "./SeasonLayout";
 import { useLeague } from "./LeagueLayout";
 import { useConfirm, type ConfirmOptions } from "../../components/Feedback";
@@ -141,7 +142,11 @@ export function PlayoffsSection({ playoffs: p, base, onChanged }: { playoffs: Pl
                              onSelect={(action) => setSelected({ id: m.id, action })} />
                 ))}
               </ul>
-              {chosen && chosen.a && chosen.b && selected && c.matches.some((m) => m.id === chosen.id) && (
+              {chosen && chosen.a && chosen.b && selected && selected.action === "play" && c.matches.some((m) => m.id === chosen.id) && (
+                <PlayForm matchId={chosen.id} opponent={chosen.a.you ? chosen.b.name : chosen.a.name} length={matchLength(chosen.bestOf)}
+                          onClose={() => setSelected(null)} />
+              )}
+              {chosen && chosen.a && chosen.b && selected && selected.action !== "play" && c.matches.some((m) => m.id === chosen.id) && (
                 <ResultForm key={`${chosen.id}-${selected.action}`} match={{ id: chosen.id, a: chosen.a, b: chosen.b, result: chosen.result }}
                             bestOf={chosen.bestOf} action={selected.action} base={base} bracket onClose={() => setSelected(null)}
                             onDone={() => { setSelected(null); onChanged(); reloadSeason(); }} />
@@ -180,9 +185,11 @@ function MatchTile({ m, showLabel, selected, flash, onSelect }: {
         {side(m.b, m.seedB, m.bFrom)}
       </div>
       {r && r.games.length > 0 && <GameLinks games={r.games} />}
+      <SiteNote site={m.site} />
       <div className="matchup-status">
         <BracketStatus m={m} />
         <span className="matchup-actions">
+          <SiteButton site={m.site} canPlay={m.canPlay} onPlay={() => onSelect("play")} />
           {m.canConfirm && <button className="primary" onClick={() => onSelect("confirm")}>Confirm…</button>}
           {m.canReport && !m.canConfirm && <button onClick={() => onSelect("report")}>{r?.status === "PENDING" ? "Change report" : "Report"}</button>}
           {m.canEnter && (!m.mine || final || r?.status === "DISPUTED") && <button onClick={() => onSelect("enter")}>{r ? "Correct" : "Enter result"}</button>}

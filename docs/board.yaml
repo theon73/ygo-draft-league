@@ -87,17 +87,27 @@ items:
       Pendulum Zones on screen, and no Extra Monster Zones before MR4.
     links: [docs/newer-cards.md]
 
-  - id: league-matches
+  - id: YGO-192
     title: League matches played on the site
+    status: doing
+    epic: league-2017
+    notes: >
+      Play a league match from the schedule or bracket as a Player Duel: the league's best-of and Master Rule, both
+      decks must pass the league's deck check (re-checked before every game), games can span sittings, and the
+      result is recorded final as the match is decided. Reporting by hand still works, except while a site match is
+      under way. Replays: either player asks to replay the current or last game, the other agrees, and it doesn't
+      count (a finished regular-season match is reopened and its result withdrawn; playoffs go to the commissioner).
+    links: [docs/multiplayer-spike.md]
+
+  - id: sorted-deck-search
+    title: Deck searches list cards in a sorted order
     status: next
     epic: league-2017
-    needs: [YGO-189]
     notes: >
-      Today a league match is played elsewhere and reported. Wanted: open the week's match as a Player Duel from the
-      schedule, with the league's ban list and a Master Rule in the league's rules (missing = 5), decks checked
-      against your roster, and the games and replays recorded as the match's result. Rules for Theo: must a deck pass
-      the check to join, best-of from the league, what happens to a match reported by hand.
-    links: [docs/multiplayer-spike.md, docs/newer-cards.md]
+      Choosing a card from your Deck (Manju, Sangan, Foolish Burial…) lists it in the engine's card order: the Deck's
+      starting shuffle, fixed for the duel. Not a real leak (the core shuffles the Deck whenever a card leaves it from
+      anywhere but the top), but it looks like the Deck's order and is hard to scan. Theo agreed 2026-12-15: sort Deck
+      choices monsters, spells, traps, then by name, copies together, in the duel screen.
 
   # ---- Bot duels for March 2008 ----
   - id: bot-decks-2008
@@ -236,6 +246,30 @@ items:
     status: idea
     epic: league-extras
     notes: The two players agree a time in the app, shown to the league so others can watch (PLANNING.md section 4).
+
+  - id: match-expiry
+    title: Old Player Duel matches close on their own
+    status: idea
+    epic: league-extras
+    notes: >
+      Today nothing expires: a challenge stays open until withdrawn or declined, and a half-played match stays forever.
+      Theo agreed 2026-12-15: Player Duel challenges nobody accepted close after 7 days, and matches with no game for 30
+      days close. League matches never expire (their result belongs to the league; one live per league match, and
+      either player can open it). Tell the players when one closes.
+
+  - id: spectating
+    title: Watch a duel live from a neutral seat
+    status: idea
+    epic: league-extras
+    needs: [YGO-192]
+    notes: >
+      Anyone in the room beyond the two players watches the duel live from a neutral position (no hidden cards), as
+      Dueling Nexus does; for league matches when people are around, and for Player Duels in general. Plus a
+      Spectate button, so watchers can join a match before both players are ready and follow it game to game. Pairs
+      with match scheduling (others see when to tune in). Theo decided 2026-12-15: anyone with the link can watch. In a
+      league there's a fast track too: a Watch button on the match in the schedule, and the league's home page shows
+      the games being played right now, one click to spectate. Spectators see the duel live, with no delay.
+    links: [docs/multiplayer-spike.md]
 
   - id: league-history
     title: All-time records and card stats

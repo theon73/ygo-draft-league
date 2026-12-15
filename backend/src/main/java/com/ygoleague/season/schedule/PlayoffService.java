@@ -63,7 +63,7 @@ public class PlayoffService {
     public record BracketMatch(String id, String stage, int round, String label, Integer seedA, Integer seedB, PlayerRef a, PlayerRef b,
                                String aFrom, String bFrom, int bestOf, Instant readyAt, Instant deadline, boolean overdue,
                                ResultView result, PlayerRef winner, boolean mine, boolean canReport, boolean canConfirm, boolean canEnter,
-                               SlotSource aSource, SlotSource bSource) {}
+                               SlotSource aSource, SlotSource bSource, SiteMatches.SiteRef site, boolean canPlay) {}
 
     /**
      * Where a bracket slot's player comes from, as data for drawing the bracket (YGO-30): a seed
@@ -159,7 +159,7 @@ public class PlayoffService {
             out.add(new BracketMatch("preview-" + i, playIn ? "PLAY_IN" : "PLAYOFFS", m.round(), m.label(), seedA, seedB,
                     seedPlayer(seeds, seedA), seedPlayer(seeds, seedB), previewFrom(m.a(), layout), previewFrom(m.b(), layout),
                     playIn ? p.playInBestOf(regular) : p.playoffBestOf(regular), null, null, false, null, null, false, false, false, false,
-                    previewSource(m.a()), previewSource(m.b())));
+                    previewSource(m.a()), previewSource(m.b()), null, false));
         }
         return out;
     }
@@ -236,6 +236,8 @@ public class PlayoffService {
         Instant now = Instant.now();
         // A deleted league kept read-only (YGO-103) offers no buttons, as if the season were over.
         boolean active = season.getStatus() == SeasonStatus.ACTIVE && !season.getLeague().isArchived();
+        Map<Long, SiteMatches.SiteRef> sites = SiteMatches.of(jdbc, season.getId());
+        java.util.Set<Long> accounts = SiteMatches.withAccounts(jdbc, season.getId());
         List<BracketMatch> out = new ArrayList<>();
         for (Row r : rows) {
             PlayerRef a = r.a() == null ? null : players.get(r.a());
@@ -253,10 +255,12 @@ public class PlayoffService {
                     r.a() == null ? null : seedOf.get(r.a()), r.b() == null ? null : seedOf.get(r.b()), a, b,
                     describe(r.slotA(), labels), describe(r.slotB(), labels), r.bestOf(), r.ready(), r.deadline(),
                     ready && !"CONFIRMED".equals(status) && r.deadline() != null && r.deadline().isBefore(now), r.result(), winner, mine,
-                    active && ready && mine && !"CONFIRMED".equals(status) && !("PENDING".equals(status) && !reportedByMe),
+                    active && ready && mine && !"CONFIRMED".equals(status) && !("PENDING".equals(status) && !reportedByMe)
+                            && !SiteMatches.underWay(sites.get(r.id())),
                     active && ready && mine && "PENDING".equals(status) && !reportedByMe,
                     commissioner && active && ready,
-                    source(r.slotA()), source(r.slotB())));
+                    source(r.slotA()), source(r.slotB()), sites.get(r.id()),
+                    SiteMatches.canPlay(active, mine, ready, accounts.contains(r.id()), status)));
         }
         return out;
     }

@@ -41,6 +41,10 @@ import org.springframework.web.server.ResponseStatusException;
  *       for its own week whenever it's reported.
  *   <li>Reports are append-only history: a new report or a correction supersedes the live one.
  *   <li>Final results post to Discord under the {@link NotificationEvent#RESULTS} event.
+ *   <li><b>Played on the site</b> (YGO-192): a match played as a duel match ({@code duels.Matches}) records its own
+ *       result, final at once (the site saw every game), unless a final one is there already. While one is under way,
+ *       the players can't report by hand. If both agree to replay the game that decided it, the result is withdrawn
+ *       and the match plays on (regular season only: a playoff result has moved the bracket on).
  * </ul>
  */
 @Service
@@ -108,6 +112,7 @@ public class ResultService {
         Match m = match(season, matchId);
         Long me = playerOf(m, caller);
         if (me == null) throw forbidden("Only the two players report a match; a commissioner can enter it for them");
+        if (playingOnSite(m.id())) throw conflict("This match is being played on the site, which records the result itself");
         open(season);
         checkStage(season, m);
         if (req == null || req.gamesA() == null || req.gamesB() == null) throw bad("Enter the games each player won");
@@ -261,6 +266,126 @@ public class ResultService {
                     m.where() + ": " + score(d.b(), d.a(), m.aName()) + ", confirmed with no answer in time.");
         }
         return done;
+    }
+
+    // ---- Played on the site (YGO-192) ---------------------------------------------------------
+
+    /**
+     * A league match as a site match plays it: its two players (users), and its length and Master Rule as the league's
+     * rules set them for its week. {@code you}: the caller's side, "A" or "B" (null when read without a caller).
+     */
+    public record SiteMatch(long id, long seasonId, String leagueId, String seasonPublicId, String matchPublicId, String where,
+                            String league, long aUser, long bUser, String aName, String bName, String you, int bestOf,
+                            boolean playAll, int masterRule) {
+        public long opponentOf(long userId) { return userId == aUser ? bUser : aUser; }
+
+        SiteMatch withYou(String side) {
+            return new SiteMatch(id, seasonId, leagueId, seasonPublicId, matchPublicId, where, league, aUser, bUser, aName, bName,
+                    side, bestOf, playAll, masterRule);
+        }
+    }
+
+    /**
+     * A league match the caller can play on the site now: they're one of its two players, the league is under way, the
+     * match has both players (with accounts), and it has no final result. 403 / 409 otherwise.
+     */
+    @Transactional(readOnly = true)
+    public SiteMatch playable(String leagueId, String seasonId, String matchId, CurrentUser caller) {
+        Season season = access.member(leagueId, seasonId, caller).season();
+        Match m = match(season, matchId);
+        if (playerOf(m, caller) == null) throw forbidden("Only the two players can play this match");
+        SiteMatch site = siteMatch(season, m);
+        if (live(m).filter(r -> r.status().equals("CONFIRMED")).isPresent()) throw conflict("This match's result is final");
+        return site.withYou(caller.userId() == site.aUser() ? "A" : "B");
+    }
+
+    /** A league match by its internal id, for a site match linked to it; empty if it can't be played now. */
+    @Transactional(readOnly = true)
+    public Optional<SiteMatch> siteMatch(long matchId) {
+        Long seasonId = jdbc.sql("select season_id from season_match where id = :m").param("m", matchId).query(Long.class).optional().orElse(null);
+        if (seasonId == null) return Optional.empty();
+        Season season = seasons.findById(seasonId).orElseThrow();
+        Match m = matchById(season, matchId);
+        if (season.getStatus() != SeasonStatus.ACTIVE || m.b() == null || m.aUser() == null || m.bUser() == null) return Optional.empty();
+        if (!m.bracket() && playoffsStarted(season)) return Optional.empty();
+        return Optional.of(siteMatch(season, m));
+    }
+
+    private SiteMatch siteMatch(Season season, Match m) {
+        open(season);
+        checkStage(season, m);
+        if (m.b() == null) throw bad(m.bracket() ? "Both players aren't known yet" : "A bye isn't played");
+        if (m.aUser() == null || m.bUser() == null) throw conflict("Both players need an account on the site to play here");
+        var inEffect = m.week() == null ? rules.latest(season) : rules.inEffect(season, m.week());
+        return new SiteMatch(m.id(), season.getId(), publicIds.encode(PublicIdType.LEAGUE, season.getLeague().getId()),
+                publicIds.encode(PublicIdType.SEASON, season.getId()), publicIds.encode(PublicIdType.MATCH, m.id()), m.where(),
+                season.title(), m.aUser(), m.bUser(), m.aName(), m.bName(), null, bestOf(season, m), playAll(season, m),
+                inEffect.format().masterRule());
+    }
+
+    /**
+     * Records the result of a league match played on the site ({@code duelMatchId}), final at once, from the games each
+     * user won. Skipped (false) when the match has a final result already (reported by hand, or entered by a
+     * commissioner, while it was being played) or can't take one any more (the league ended, the playoffs started).
+     */
+    @Transactional
+    public boolean recordPlayed(long matchId, long duelMatchId, long reportingUser, java.util.Map<Long, Integer> gamesByUser) {
+        Long seasonId = jdbc.sql("select season_id from season_match where id = :m").param("m", matchId).query(Long.class).optional().orElse(null);
+        if (seasonId == null) return false;
+        Season season = seasons.findById(seasonId).orElseThrow();
+        lock(season);
+        Match m = matchById(season, matchId);
+        if (season.getStatus() != SeasonStatus.ACTIVE || m.b() == null || m.aUser() == null || m.bUser() == null) return false;
+        if (!m.bracket() && playoffsStarted(season)) return false;
+        Optional<Report> live = live(m);
+        if (live.filter(r -> r.status().equals("CONFIRMED")).isPresent()) return false;
+        live.ifPresent(r -> supersede(r.id()));
+        int a = gamesByUser.getOrDefault(m.aUser(), 0), b = gamesByUser.getOrDefault(m.bUser(), 0);
+        long reporter = reportingUser == m.aUser() ? m.a() : m.b();
+        jdbc.sql("""
+                        insert into match_report (match_id, season_id, games_a, games_b, status, reported_by, reported_player,
+                                                  confirmed_at, duel_match_id)
+                        values (:m, :s, :a, :b, 'CONFIRMED', :u, :p, now(), :d)""")
+                .param("m", m.id()).param("s", season.getId()).param("a", a).param("b", b).param("u", reportingUser)
+                .param("p", reporter).param("d", duelMatchId).update();
+        announceFinal(season, m, a, b, null, " (played on the site)");
+        if (m.bracket()) playoffs.advance(season);
+        tell(season, m.aUser(), Kind.RESULT_CONFIRMED, null, "Your match result is in", m.where() + ": " + score(a, b, m.bName()) + ". It's final.");
+        tell(season, m.bUser(), Kind.RESULT_CONFIRMED, null, "Your match result is in", m.where() + ": " + score(b, a, m.aName()) + ". It's final.");
+        return true;
+    }
+
+    /**
+     * Withdraws the result {@link #recordPlayed} recorded from {@code duelMatchId}, so its last game can be replayed. 409
+     * when that result isn't the match's live one any more (a commissioner corrected it), for a playoff match (the
+     * bracket has moved on: a commissioner corrects it), or once the league can't take results.
+     */
+    @Transactional
+    public void withdrawPlayed(long matchId, long duelMatchId) {
+        long seasonId = jdbc.sql("select season_id from season_match where id = :m").param("m", matchId).query(Long.class).single();
+        Season season = seasons.findById(seasonId).orElseThrow();
+        lock(season);
+        Match m = matchById(season, matchId);
+        open(season);
+        if (m.bracket()) throw conflict("A playoff result has moved the bracket on: ask a commissioner to correct it");
+        checkStage(season, m);
+        Long report = jdbc.sql("select id from match_report where match_id = :m and status = 'CONFIRMED' and duel_match_id = :d")
+                .param("m", matchId).param("d", duelMatchId).query(Long.class).optional()
+                .orElseThrow(() -> conflict("This match's result was changed since: ask a commissioner"));
+        supersede(report);
+        announcer.announce(season, NotificationEvent.RESULTS, "results", m.where() + ": **" + DiscordText.escape(m.aName()) + "** vs **"
+                + DiscordText.escape(m.bName()) + "**: the result is withdrawn while a game is replayed.");
+    }
+
+    /** A site match for this league match is past its lobby: both players are in it. */
+    private boolean playingOnSite(long matchId) {
+        return jdbc.sql("select exists (select 1 from duel_match where season_match_id = :m and status in ('DECIDING', 'PLAYING'))")
+                .param("m", matchId).query(Boolean.class).single();
+    }
+
+    private boolean playoffsStarted(Season season) {
+        return jdbc.sql("select exists (select 1 from stage where season_id = :s and kind = 'PLAYOFFS')")
+                .param("s", season.getId()).query(Boolean.class).single();
     }
 
     // ---- Notifications (YGO-82) ---------------------------------------------------------------

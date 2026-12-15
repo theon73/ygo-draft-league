@@ -10,12 +10,13 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import { hasPlayoffsSection, PlayoffsSection } from "./PlayoffsPage";
 import Select from "../../components/Select";
 import { numberOptions } from "../../components/selectOptions";
+import { PlayForm, SiteButton, SiteNote } from "./SitePlay";
 
 // The Schedule tab (YGO-25): this week's matchups first, then every week. Drawn automatically when
 // the draft completes; commissioners can draw again until week 1 begins. Results (YGO-26) are
 // reported, confirmed, disputed and (by commissioners) entered from the match tiles.
 
-export type Action = "report" | "confirm" | "enter";
+export type Action = "report" | "confirm" | "enter" | "play";
 interface Selected { matchId: string; action: Action; where: "current" | "all" }
 export default function SchedulePage() {
   const { league } = useLeague();
@@ -224,9 +225,11 @@ export function Matchups({ week, compact = false, where, selected, onSelect }: {
               <Player p={m.b!} />
             </div>
             {r && r.games.length > 0 && <GameLinks games={r.games} />}
+            <SiteNote site={m.site} />
             <div className="matchup-status">
               <Status m={m} />
               {onSelect && <span className="matchup-actions">
+                <SiteButton site={m.site} canPlay={m.canPlay} onPlay={() => onSelect({ matchId: m.id, action: "play", where })} />
                 {m.canConfirm && <button className="primary" onClick={() => onSelect({ matchId: m.id, action: "confirm", where })}>Confirm…</button>}
                 {m.canReport && !m.canConfirm && (
                   <button onClick={() => onSelect({ matchId: m.id, action: "report", where })}>{r?.status === "PENDING" ? "Change report" : "Report"}</button>
@@ -270,6 +273,9 @@ function Panel({ week, where, selected, base, onClose, onDone }: {
 }) {
   const m = selected && selected.where === where ? week.matches.find((x) => x.id === selected.matchId) : undefined;
   if (!m || !m.b || !selected) return null;
+  if (selected.action === "play") {
+    return <PlayForm matchId={m.id} opponent={m.a.you ? m.b.name : m.a.name} length={matchLength(week.bestOf, week.playAllGames)} onClose={onClose} />;
+  }
   return <ResultForm key={`${m.id}-${selected.action}`} match={m} bestOf={week.bestOf} playAll={week.playAllGames} action={selected.action} base={base} onClose={onClose} onDone={onDone} />;
 }
 

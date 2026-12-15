@@ -292,6 +292,24 @@ public class DeckService {
                 copies.apply(list.get(Section.EXTRA)), copies.apply(list.get(Section.SIDE))));
     }
 
+    /**
+     * A deck or variant of the user's (by the variant's public id) checked against a league's rules as that player sees
+     * them (YGO-192: their roster, the pool, the limits); empty if it isn't theirs.
+     */
+    @Transactional(readOnly = true)
+    public java.util.Optional<List<DeckCheck.Problem>> seasonCheck(long userId, String variantPublicId, DeckCheck.SeasonRules rules) {
+        java.util.Optional<Long> vid = ids.decode(PublicIdType.DECK_VARIANT, variantPublicId);
+        if (vid.isEmpty()) return java.util.Optional.empty();
+        java.util.Optional<Long> deckId = jdbc.sql("""
+                        select d.id from deck_variant v join deck d on d.id = v.deck_id
+                        where v.id = :v and d.user_id = :u and d.deleted_at is null""")
+                .param("v", vid.get()).param("u", userId).query(Long.class).optional();
+        if (deckId.isEmpty()) return java.util.Optional.empty();
+        DeckRow d = requireRow(deckId.get(), userId, false);
+        VariantRow v = variantRows(d.id).stream().filter(x -> x.id == vid.get()).findFirst().orElseThrow();
+        return java.util.Optional.of(DeckCheck.check(checkRows(listOf(d, v)), DeckCheck.Rules.season(rules)));
+    }
+
     // ---- Variants (YGO-131) ----------------------------------------------------------------------------------------
 
     private record VariantRow(long id, String name, boolean base) {}

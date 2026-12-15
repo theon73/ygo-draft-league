@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 // A dropdown in the app's own style (YGO-139), in place of the browser's <select>, whose open list can't be styled.
 // Options can carry an icon (e.g. a player's avatar) and a hint. It follows the ARIA "select-only combobox" pattern
@@ -34,6 +34,10 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
   const [active, setActive] = useState(0);
   const [up, setUp] = useState(false); // opens upwards when there's no room below
   const [left, setLeft] = useState(false); // lines up with the button's right edge when there's no room on the right
+  // Where the open list goes, in the window (YGO-192). It's position: fixed, so a scrolling box around the Select (a
+  // dialog, a panel) can't clip it: inside a dialog that scrolls, the list's bottom used to sit behind the dialog's own
+  // scroll, two scroll bars deep.
+  const [place, setPlace] = useState<CSSProperties>({});
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -49,17 +53,51 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
     return () => window.removeEventListener("pointerdown", close);
   }, [open]);
 
+  // Closes when the page or a box around it scrolls (the list would stay put while the button moved), or the window resizes.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(false); };
+    const resize = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", resize);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", resize); };
+  }, [open]);
+
+  // Fixed positions are relative to the window unless an ancestor has a transform (a sliding sheet): then the list lands
+  // offset by that ancestor's position, so measure where it went and move it back by the difference, once.
+  useLayoutEffect(() => {
+    const l = list.current, b = button.current;
+    if (!open || !l || !b || place.translate) return;
+    const lr = l.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const dx = (left ? br.right - lr.right : br.left - lr.left);
+    const dy = (up ? br.top - 5 - lr.bottom : br.bottom + 5 - lr.top);
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) setPlace((p) => ({ ...p, translate: `${dx}px ${dy}px` }));
+  }, [open, place, up, left]);
+
   // Keeps the highlighted option in view as it moves.
   useLayoutEffect(() => {
-    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+    // Scrolls only the list (scrollIntoView could scroll the page or dialog too, which closes the list).
+    const l = list.current, o = document.getElementById(`${id}-${active}`);
+    if (!open || !l || !o) return;
+    if (o.offsetTop < l.scrollTop) l.scrollTop = o.offsetTop;
+    else if (o.offsetTop + o.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = o.offsetTop + o.offsetHeight - l.clientHeight;
   }, [open, active, id]);
 
   const enabled = (i: number) => !!options[i] && !options[i].disabled;
   const show = () => {
     if (disabled || options.length === 0) return;
     const r = button.current!.getBoundingClientRect();
-    setUp(window.innerHeight - r.bottom < 280 && r.top > window.innerHeight - r.bottom);
-    setLeft(window.innerWidth - r.left < 360 && r.right > window.innerWidth - r.left);
+    const below = window.innerHeight - r.bottom;
+    const goUp = below < 280 && r.top > below;
+    const goLeft = window.innerWidth - r.left < 360 && r.right > window.innerWidth - r.left;
+    setUp(goUp);
+    setLeft(goLeft);
+    const room = (goUp ? r.top : below) - 12;
+    setPlace({
+      position: "fixed", minWidth: r.width, maxHeight: `min(16rem, ${Math.max(120, room)}px)`,
+      top: goUp ? "auto" : r.bottom + 5, bottom: goUp ? window.innerHeight - r.top + 5 : "auto",
+      left: goLeft ? "auto" : r.left, right: goLeft ? window.innerWidth - r.right : "auto",
+    });
     const at = options.findIndex((o) => o.value === value);
     setActive(at >= 0 ? at : Math.max(0, options.findIndex((o) => !o.disabled)));
     setOpen(true);
@@ -108,7 +146,7 @@ export default function Select({ value, options, onChange, placeholder, ariaLabe
         <span className="select-caret" aria-hidden="true" />
       </button>
       {open && (
-        <ul className={`select-list${up ? " up" : ""}${left ? " left" : ""}`} role="listbox" id={`${id}-list`} ref={list} aria-label={ariaLabel}>
+        <ul className={`select-list${up ? " up" : ""}${left ? " left" : ""}`} style={place} role="listbox" id={`${id}-list`} ref={list} aria-label={ariaLabel}>
           {options.map((o, i) => [
             o.group && o.group !== options[i - 1]?.group
               ? <li key={`group-${i}`} role="presentation" className="select-group">{o.group}</li> : null,

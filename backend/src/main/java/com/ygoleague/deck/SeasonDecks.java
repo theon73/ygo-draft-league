@@ -56,8 +56,11 @@ public class SeasonDecks {
     private final SeasonRepository seasons;
     private final PublicIds ids;
     private final JdbcClient jdbc;
+    private final com.ygoleague.league.LeagueMemberRepository members;
 
-    public SeasonDecks(SeasonAccess access, SeasonRulesService rules, SeasonRepository seasons, PublicIds ids, JdbcClient jdbc) {
+    public SeasonDecks(SeasonAccess access, SeasonRulesService rules, SeasonRepository seasons, PublicIds ids, JdbcClient jdbc,
+                       com.ygoleague.league.LeagueMemberRepository members) {
+        this.members = members;
         this.access = access;
         this.rules = rules;
         this.seasons = seasons;
@@ -200,6 +203,17 @@ public class SeasonDecks {
         return new DeckRules(ids.encode(PublicIdType.LEAGUE, season.getLeague().getId()), season.getLeague().getName(),
                 ids.encode(PublicIdType.SEASON, s), season.getName(), season.getStatus(), banList, me != null, pool, limits,
                 statuses, mine, others);
+    }
+
+    /**
+     * The season's rules for {@link DeckCheck} as one of its members sees them (YGO-192: checking a player's deck for a
+     * league game, whoever's turn it is to act); empty if the user isn't in the league.
+     */
+    @Transactional(readOnly = true)
+    public Optional<DeckCheck.SeasonRules> rulesFor(long seasonId, long userId) {
+        Season season = seasons.findById(seasonId).orElseThrow();
+        return members.findByLeagueIdAndUserId(season.getLeague().getId(), userId)
+                .map(m -> checkRules(rulesOf(new SeasonRef(m, season, false))));
     }
 
     /** The rules for {@link DeckCheck}: ownership only for a player in the season. */

@@ -94,9 +94,15 @@ public record SeasonRulesDocument(CalendarRules calendar, FormatRules format, Co
      * @param tcgCutoff         cards released in the TCG on or before this date make up the dated pool
      * @param banListRevisionId the exact ban list revision in force (a list's later revisions don't
      *                          change it); null for no ban list
+     * @param masterRule        YGO-192: the Master Rule the league's matches are played under on the site, 1 to 5;
+     *                          missing (rules from before) reads as the current one
      */
-    public record FormatRules(LocalDate tcgCutoff, Long banListRevisionId) {
-        public static final FormatRules EMPTY = new FormatRules(null, null);
+    public record FormatRules(LocalDate tcgCutoff, Long banListRevisionId, Integer masterRule) {
+        public static final FormatRules EMPTY = new FormatRules(null, null, null);
+
+        public FormatRules {
+            masterRule = masterRule == null ? com.ygoleague.duel.api.DuelSpec.Ruleset.CURRENT_MASTER_RULE : masterRule;
+        }
     }
 
     /**

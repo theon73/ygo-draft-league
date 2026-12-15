@@ -490,6 +490,7 @@ export interface SeasonRules {
   };
   format: {
     tcgCutoff: string | null;
+    masterRule?: number; // YGO-192: the Master Rule of the league's matches played on the site; absent from older servers (5)
     banList: { revisionId: number; listId: number; name: string; revision: number; official: boolean; latestRevision: number; latestRevisionId: number } | null;
   };
   competition: {
@@ -712,7 +713,12 @@ export interface ScheduleMatch {
   canReport: boolean;
   canConfirm: boolean; // also: can dispute
   canEnter: boolean; // commissioners: enter or correct the result
+  site?: SiteMatchRef | null; // YGO-192: the match played on the site, under way or recorded
+  canPlay?: boolean; // the viewer can play it on the site (start it, or open the one under way)
 }
+
+/** A league match's match on the site (YGO-192): its page is /duels/match/{code}. */
+export interface SiteMatchRef { code: string; status: "OPEN" | "DECIDING" | "PLAYING" | "FINISHED" }
 
 export type Tiebreaker = "GAME_DIFF" | "GAMES_WON" | "HEAD_TO_HEAD";
 
@@ -789,6 +795,8 @@ export interface BracketMatch {
   canEnter: boolean;
   aSource: SlotSource | null; // where a / b come from, as data (YGO-30); null only from an older server
   bSource: SlotSource | null;
+  site?: SiteMatchRef | null; // YGO-192: the match played on the site, under way or recorded
+  canPlay?: boolean;
 }
 
 /** A bracket slot's origin: a seed, or the winner / loser of an earlier match. */
