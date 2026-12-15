@@ -59,6 +59,60 @@ class DevBoardTest {
     }
 
     @Test
+    void epicsGroupItemsAndNeedsSayWhatsReady() {
+        String yaml = """
+                epics:
+                  - id: league
+                    title: Run the next league
+                    goal: Everything a league needs.
+                    when: now
+                    built: [YGO-139]
+                  - id: someday
+                    title: Someday
+                items:
+                  - id: matches
+                    title: League matches on the site
+                    epic: league
+                    needs: [YGO-140, YGO-141]
+                  - id: dry-run
+                    epic: league
+                    needs: [ygo-139]
+                  - id: unknown-need
+                    needs: [nothing-by-this-name]
+                """;
+        Map<Integer, DevBoard.GitTicket> unmerged =
+                DevBoard.ticketsInLog("YGO-141: Bot fixes\u001f2026-12-09T13:00:00-08:00", "ygo-141-bot-fixes");
+        List<Item> board = DevBoard.merge(DevBoard.fileItems(yaml), DevBoard.ticketsInLog(MAIN_LOG, null), unmerged, "main");
+
+        assertThat(DevBoard.fileEpics(yaml)).extracting(DevBoard.Epic::id, DevBoard.Epic::when).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("league", DevBoard.When.NOW),
+                org.assertj.core.groups.Tuple.tuple("someday", DevBoard.When.LATER));
+        assertThat(DevBoard.fileEpics(yaml).getFirst().built()).containsExactly("YGO-139");
+        Item matches = item(board, "matches");
+        assertThat(matches.epic()).isEqualTo("league");
+        assertThat(matches.waitingOn()).containsExactly("YGO-141");   // merged YGO-140 is met; YGO-141 is only pushed
+        assertThat(item(board, "dry-run").waitingOn()).isEmpty();      // ids match case-blind
+        assertThat(item(board, "unknown-need").waitingOn()).containsExactly("nothing-by-this-name");
+    }
+
+    @Test
+    void aFileFromBeforeEpicsStillReads() {
+        List<Item> items = DevBoard.fileItems("""
+                items:
+                  - id: card-power-sim
+                    title: Card-power sim
+                    status: idea
+                """);
+        assertThat(items.getFirst().epic()).isNull();
+        assertThat(items.getFirst().needs()).isEmpty();
+        assertThat(DevBoard.fileEpics("items: []")).isEmpty();
+    }
+
+    private static Item item(List<Item> board, String id) {
+        return board.stream().filter(i -> i.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @Test
     void anEmptyOrOddFileGivesNoItems() {
         assertThat(DevBoard.fileItems(null)).isEmpty();
         assertThat(DevBoard.fileItems("just: text")).isEmpty();

@@ -6,54 +6,261 @@
 #   id:      YGO-<n> for a ticket, or a short key for an idea without a number yet
 #   title:   one line
 #   status:  idea | next | doing | review | done   (git overrides review and done)
+#   epic:    optional, the id of the epic it belongs to
+#   needs:   optional, ids that must be done first; until they are, the item shows as waiting on them
 #   notes:   optional, a few lines
 #   links:   optional, files or docs sections
 # Items listed for a ticket git already knows add their notes and links to its card.
+#
+# Epics (YGO-191) are the initiatives the work belongs to:
+#   id, title, goal (a line or two), when: now | soon | later, built: finished tickets that belong to it (git has
+#   no epics, so this is the record).
+# When a ticket gets its number, rename the item's key to YGO-<n> and update any needs that name it.
+
+epics:
+  - id: league-2017
+    title: Run the March 2017 league on the site
+    when: now
+    goal: >
+      The next league (early 2027, March 2017 format, Master Rule 3) drafted, managed and played entirely on the site:
+      draft, rosters, trades, and its matches played as duels here with results recorded. The top priority.
+    built: [YGO-148, YGO-174, YGO-175, YGO-180, YGO-187, YGO-188, YGO-190]
+
+  - id: bot-duels-2008
+    title: Bot duels for March 2008, rounded out
+    when: soon
+    goal: >
+      Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
+      repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186]
+
+  - id: gauntlet-2008
+    title: Gauntlet March 2008, calibrated
+    when: soon
+    goal: >
+      The 2008 Gauntlet is built; its tiers come from judgement. Measure them instead (simulated card power, real pick
+      rates) and re-rate where the evidence disagrees.
+    built: [YGO-44, YGO-46, YGO-49, YGO-54, YGO-58, YGO-76, YGO-78, YGO-126]
+
+  - id: bots-2017
+    title: Bots for the March 2017 pool
+    when: later
+    goal: >
+      Bots that play Synchro, Xyz and Pendulum decks with judgement rather than taking whatever the engine offers.
+      After the league's own needs; today they play every 2017 card through the generic fallback.
+    built: [YGO-187]
+
+  - id: gauntlet-2017
+    title: Gauntlet March 2017
+    when: later
+    goal: >
+      A Gauntlet of its own for the 2017 pool, separate from 2008's: new ratings (the 2008 cards re-rated against power
+      creep), bundles and starters, and Extra Deck picks for Synchros and Xyz. Only if a 2017 Gauntlet is wanted.
+
+  - id: bot-research
+    title: Smarter bots (experiments)
+    when: later
+    goal: >
+      Bigger bot experiments beyond hand-written rules: search, learned evaluation, benchmarks. Theo is open to
+      investing here once the products above are in place.
+    built: [YGO-165, YGO-166, YGO-167, YGO-171, YGO-178]
+
+  - id: league-extras
+    title: League features after the next league
+    when: later
+    goal: Backlog from PLANNING.md section 4 that a league can run without.
+
+  - id: platform
+    title: Platform and integrations
+    when: later
+    goal: Accounts, notifications and outside tools, beyond any one product.
 
 items:
+  # ---- Run the March 2017 league on the site ----
   - id: YGO-189
     title: Master Rule as a duel setting
     status: doing
+    epic: league-2017
     notes: >
       Theo, 2026-12-15 - a duel setting under "More rules", always defaulting to the current rules (MR5); a league
       setting later, once league matches are played on the site. MR3 for the March 2017 league. Also MR3's separate
       Pendulum Zones on screen, and no Extra Monster Zones before MR4.
     links: [docs/newer-cards.md]
 
-  - id: bots-2017
-    title: Bot support for the March 2017 pool
+  - id: league-matches
+    title: League matches played on the site
+    status: next
+    epic: league-2017
+    needs: [YGO-189]
+    notes: >
+      Today a league match is played elsewhere and reported. Wanted: open the week's match as a Player Duel from the
+      schedule, with the league's ban list and a Master Rule in the league's rules (missing = 5), decks checked
+      against your roster, and the games and replays recorded as the match's result. Rules for Theo: must a deck pass
+      the check to join, best-of from the league, what happens to a match reported by hand.
+    links: [docs/multiplayer-spike.md, docs/newer-cards.md]
+
+  # ---- Bot duels for March 2008 ----
+  - id: bot-decks-2008
+    title: More bot decks for March 2008
+    status: next
+    epic: bot-duels-2008
+    notes: >
+      Only 5 in [Bot Decks]. Theo's league decklists into the format folder; a game plan in code (the YGO-152 template)
+      where the general rules misplay a deck, each checked with a short duelSim, no long benches.
+    links: [docs/bot-development.md]
+
+  # ---- Gauntlet March 2008, calibrated ----
+  - id: card-power-sim
+    title: Card-power sim on the 2008 pool
     status: idea
-    notes: Card tags for the new cards, Extra Deck summon rules, coverage review; Gauntlet ratings only if wanted.
+    epic: gauntlet-2008
+    notes: >
+      Bot-vs-bot duels with Gauntlet-style decks measuring each card's win rate when drawn, against its tier. Ready for
+      2008 now that no card is left to the fallback. Also: balancing draft packages, bot regression checks.
+
+  - id: gauntlet-pick-rates
+    title: Cards whose pick rate disagrees with their tier
+    status: idea
+    epic: gauntlet-2008
+    notes: >
+      An admin report from the offers already stored: how often each card is taken when shown, by tier, flagging the
+      outliers (hosting-readiness's "Later" item). No new data needed.
+    links: [docs/hosting-readiness.md]
+
+  - id: gauntlet-2008-rerate
+    title: Re-rating pass from the evidence
+    status: idea
+    epic: gauntlet-2008
+    needs: [card-power-sim, gauntlet-pick-rates]
+    notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
+
+  - id: solo-gauntlet
+    title: Solo Gauntlet, a bot drafting beside you
+    status: idea
+    epic: gauntlet-2008
+    notes: >
+      Theo, 2026-12-07: a bot drafts from the same pool (draft rules written with Theo), so a Gauntlet can be played
+      alone against it.
+    links: [docs/duel-sim-plan.md]
+
+  # ---- Bots for the March 2017 pool ----
+  - id: bots-2017-tags
+    title: Card tags and rule coverage for the 2017 pool
+    status: idea
+    epic: bots-2017
+    notes: >
+      Rerun card_tags.py (covers the 5,172 new cards), review its doubtful list and the overrides, measure the 2008
+      bots before and after (nextTurnBaseline moves), and botRuleCoverage for tcg-2017-03-31.
     links: [docs/newer-cards.md]
 
-  - id: YGO-186
-    title: Bot personalities, measured
-    status: doing
-    notes: >
-      Presets (balanced, aggressive, cautious, control, reckless) over a few settings the general rules read; balanced is
-      the bot as it was. personalityBench measured each against balanced: no preset helps the premade bot decks by more
-      than about 2 points, so no editor setting (Theo, 2026-12-14); the settings and bench stay for experiments. Also
-      fixes the free-zone crash (YGO-185) and Berserk Gorilla's forced attack (docs/bot-personality.md).
-    links: [docs/bot-personality.md]
+  - id: bots-2017-extra-deck
+    title: Extra Deck decisions for bots
+    status: idea
+    epic: bots-2017
+    needs: [bots-2017-tags]
+    notes: Which Synchro or Xyz to make and when, detaching materials, setting Scales and Pendulum Summons.
 
+  - id: bots-2017-card-rules
+    title: Card rules for the 2017 fallback cards
+    status: idea
+    epic: bots-2017
+    needs: [bots-2017-tags]
+    notes: >
+      Like YGO-181/182/185, highest impact first. 2017 has no Gauntlet tiers to order by, so a staples list or play
+      rate instead.
+
+  - id: bot-decks-2017
+    title: Bot decks for March 2017
+    status: idea
+    epic: bots-2017
+    needs: [bots-2017-extra-deck]
+
+  - id: card-power-sim-2017
+    title: Card-power sim on the 2017 pool
+    status: idea
+    epic: bots-2017
+    needs: [card-power-sim, bots-2017-extra-deck, bots-2017-card-rules]
+    notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
+
+  # ---- Gauntlet March 2017 ----
+  - id: gauntlet-extra-deck-picks
+    title: Extra Deck picks in Gauntlet (Synchro, Xyz)
+    status: idea
+    epic: gauntlet-2017
+    notes: >
+      Today only bundles bring Extra Deck cards (fusions, free). Synchro and Xyz decks need Extra Deck picks; the
+      settings already keep room for them (a count after the Main Deck picks, 0 so far). Design with Theo.
+    links: [docs/gauntlet-design.md]
+
+  - id: gauntlet-2017-ratings
+    title: Ratings for the 2017 pool
+    status: idea
+    epic: gauntlet-2017
+    notes: >
+      Tiers for every 2017 card, re-rating the 2008 cards against power creep: they're a different game here, so
+      2008's tiers aren't carried over. The 2017 card-power sim can inform it once it exists.
+
+  - id: gauntlet-2017-bundles
+    title: Bundles, starters and unlock rules for 2017
+    status: idea
+    epic: gauntlet-2017
+    needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
+
+  # ---- Smarter bots (experiments) ----
+  - id: narrow-search
+    title: Narrow search, rules propose and search checks
+    status: idea
+    epic: bot-research
+    notes: >
+      From the search spike: the rules choose the plays and a search only checks what they can't, like whether a line
+      is lethal; never overriding a game plan's own picks.
+    links: [docs/search-bot-spike.md]
+
+  # ---- League features after the next league ----
   - id: seat-handoff
     title: Hand a seat to another member
     status: idea
+    epic: league-extras
     notes: >
       A player who quits mid-league: the commissioner gives their seat (roster, remaining matches, history) to another
       member. Theo, 2026-12-14: not important for a while.
 
+  - id: trading-block
+    title: Trading block
+    status: idea
+    epic: league-extras
+    notes: Players list cards they want to move; others answer with offers or comments (PLANNING.md section 4).
+
+  - id: match-scheduling
+    title: Match scheduling
+    status: idea
+    epic: league-extras
+    notes: The two players agree a time in the app, shown to the league so others can watch (PLANNING.md section 4).
+
+  - id: league-history
+    title: All-time records and card stats
+    status: idea
+    epic: league-extras
+    notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
+
+  # ---- Platform and integrations ----
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
     status: idea
+    epic: platform
     notes: >
       Designed in docs/ai-tools.md section 2: OAuth sign-in and Connected apps, then the tools (search_pool, roster,
       schedule...). Waiting on Theo's three questions there.
     links: [docs/ai-tools.md]
 
-  - id: card-power-sim
-    title: Card-power sim for Gauntlet rating calibration
+  - id: account-deletion
+    title: Self-service account deletion
     status: idea
-    notes: |
-      Bot-vs-bot duels measuring each card's win rate when drawn, to suggest tier changes. Also: balancing draft
-      packages, bot regression checks. Deprioritized; after the coverage report, since bot misplays skew it.
+    epic: platform
+    notes: Not a launch blocker (Theo, 2026-12-04); by email until then. What to keep and remove is in PLANNING.md.
+
+  # ---- Tooling ----
+  - id: YGO-191
+    title: Epics on the sprint board
+    status: doing
+    notes: Epics with a goal and a when, items filed under them with what they need first; a By epic view.
