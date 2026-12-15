@@ -96,7 +96,7 @@ public final class GenericBot implements Bot {
             skippedAttackers.clear();
             rules.normalSummonUsed = false;
         }
-        memory.update(board, tags);
+        memory.update(board, tags, cards);
         if (board.myTurn() && normalSummonSeen(board)) rules.normalSummonUsed = true;
         if (!(p instanceof SelectCard)) attacker = null;
         return switch (p) {
@@ -115,7 +115,7 @@ public final class GenericBot implements Bot {
             case SelectCounter m -> counter(m);
             case SelectPlace m -> place(m);
             case SelectPosition m -> position(m, board);
-            case SortCards m -> Answers.defaultOrder();
+            case SortCards m -> sortCards(m, board);
             case AnnounceRace m -> Answers.race(mostShown(board, m.count(), m.available(), true));
             case AnnounceAttribute m -> Answers.attribute((int) mostShown(board, m.count(), Integer.toUnsignedLong(m.available()), false));
             case AnnounceCard m -> announceCard(m, board);
@@ -231,6 +231,11 @@ public final class GenericBot implements Bot {
                 if (settable && holdingWipe && !rules.neededNextTurn(code, board)) continue;
                 if (settable && !overLimit && !rules.payableWhenSet(code, board)) continue;
                 if (settable) return Answers.command(SET_SPELL, i);
+            }
+            // YGO-182: a card with no good use is Set as a bluff, once nothing better is, as the turn ends.
+            for (int i = 0; i < m.spellSettable().size(); i++) {
+                if (coverage.cover(m.spellSettable().get(i).code()) == CoverageRules.Cover.BLUFF && use("bluff:" + i))
+                    return Answers.command(SET_SPELL, i);
             }
         }
         if (m.canEnd()) return Answers.command(END_TURN, 0);
@@ -1219,6 +1224,21 @@ public final class GenericBot implements Bot {
                 .max(Map.Entry.<Integer, Integer>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
                 .map(e -> Answers.index(e.getKey()))
                 .orElseGet(() -> Answers.index(ok.get(rng.nextInt(ok.size()))));
+    }
+
+    /**
+     * The order of its own next draws (YGO-182: Fruits of Kozaky's Studies, Spellbook Organization), by
+     * {@link CoverageTier2#drawOrder}. Any other sort (a chain's order, another player's cards) keeps the default.
+     */
+    private byte[] sortCards(SortCards m, Board board) {
+        if (m.chain() || m.cards().isEmpty() || m.cards().stream().anyMatch(r -> r.controller() != board.seat() || r.location() != LOCATION_DECK || r.code() == 0))
+            return Answers.defaultOrder();
+        List<Card> top = m.cards().stream().map(r -> {
+            CardData d = data(r.code());
+            return new Card(r.code(), r.controller(), r.location(), r.sequence(), POS_FACEDOWN, true, d.type(), d.level(),
+                    d.attribute(), d.race(), d.attack(), d.defense());
+        }).toList();
+        return Answers.order(coverage.tier2.drawOrder(top, board));
     }
 
     /** The opponent's cards the bot has seen: face-up on the field, in the Graveyard, banished face-up. */

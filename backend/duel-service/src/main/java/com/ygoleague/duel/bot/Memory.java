@@ -20,7 +20,8 @@ import static com.ygoleague.duel.engine.Board.*;
  *       (rules 3 and 17);</li>
  *   <li>how long its own face-up Spells and Traps have been on the field (Wave-Motion Cannon's charge, rule 11);</li>
  *   <li>the opponent's monsters that have attacked this turn (rule 14: wait for the bigger attacker);</li>
- *   <li>whether the opponent has used Spell/Trap removal this duel (rule 11's bump to fire Wave-Motion Cannon).</li>
+ *   <li>whether the opponent has used Spell/Trap removal this duel (rule 11's bump to fire Wave-Motion Cannon);</li>
+ *   <li>the opponent's face-down cards a card showed it (YGO-182: Mind Haxorz, Seal of the Ancients), until they move.</li>
  * </ul>
  * Updated from each board the bot is shown ({@link #update}), in order: the moves it was told about, then what it sees.
  */
@@ -35,6 +36,10 @@ final class Memory {
     private boolean opponentRemovedSpellTraps;
 
     void update(Board board, CardTags tags) {
+        update(board, tags, null);
+    }
+
+    void update(Board board, CardTags tags, Cards cards) {
         if (board.turn() != attackTurn) {
             attackTurn = board.turn();
             attacked.clear();
@@ -43,6 +48,7 @@ final class Memory {
             switch (m) {
                 case Message.Move mv -> moved(mv.from(), mv.to());
                 case Message.Attack a -> attacked.add(key(a.attacker()));
+                case Message.Confirm c when c.player() == board.seat() && cards != null -> confirmed(c, board, cards);
                 case Message.Chaining c when c.player() != board.seat() -> {
                     for (CardTags.Effect e : tags.effects(c.card().code())) {
                         if (e.when().startsWith("activate") && e.removes() && !"own".equals(e.side())
@@ -58,6 +64,20 @@ final class Memory {
             side.fieldSpells().filter(c -> c.known() && c.faceUp() && c.code() != 0).forEach(c -> seen.put(key(c), c));
         }
         board.me().fieldSpells().filter(Card::faceUp).forEach(c -> placedTurn.putIfAbsent(key(c), board.turn()));
+    }
+
+    /**
+     * The opponent's face-down cards on the field shown to the bot (YGO-182): remembered as if seen face-up, so a Set
+     * monster is judged by its DEF ({@link #recall}) and a Set card is known for what it is.
+     */
+    private void confirmed(Message.Confirm c, Board board, Cards cards) {
+        for (CardRef r : c.cards()) {
+            if (r.code() == 0 || r.controller() == board.seat() || !onField(r.location())) continue;
+            Card here = board.find(new CardRef(0, r.controller(), r.location(), r.sequence(), 0));
+            if (here == null || here.faceUp()) continue;
+            cards.card(r.code()).ifPresent(d -> seen.put(key(r), new Card(d.code(), r.controller(), r.location(), r.sequence(),
+                    here.position(), true, d.type(), d.level(), d.attribute(), d.race(), d.attack(), d.defense())));
+        }
     }
 
     private void moved(CardRef from, CardRef to) {

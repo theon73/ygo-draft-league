@@ -72,6 +72,7 @@ final class MessageParser {
                 yield new Toss(type, player, List.copyOf(results));
             }
             case MSG_SHUFFLE_DECK -> new ShuffleDeck(u8(b));
+            case MSG_CONFIRM_CARDS -> new Confirm(u8(b), list(b, MessageParser::cardSeq32));
             case MSG_HINT -> {
                 int hint = u8(b), player = u8(b);
                 long value = b.getLong();

@@ -1375,3 +1375,153 @@ Tests: `CoverageTier3Test` (one or more per group). Smoke test: two 40-card deck
 sacrifices with Normal Monsters; locks, stoppers and Trap monsters) played 60 duels against each other with no refused
 answers or script errors. Against gauntlet-player-10 (200 paired duels each, same seeds), before and after: the first
 deck 61.5% to 71.5%, the second 42.5% to 49.5%.
+
+## Coverage review: tier 2 (YGO-182)
+
+The coverage report's tier 2 after YGO-181: 216 cards on the fallback (use it whenever the engine offers it), 127 of
+them Continuous or Field cards the bot just places. Grouped below like tier 3, reusing its kinds wherever one fits;
+**Theo decided all as recommended** (2026-12-14), after asking that no card be left dead: group 8, first "never", now gives
+each of its cards the one moment it helps, and a bluff Set where its effect gives the bot nothing.
+
+1. **Fine whenever offered** (one-sided, free, or only offered at the right moment), 49: Appropriate, Backfire, Bad
+   Reaction to Simochi, Banner of Courage, Blessings of the Nile, Gem Flash Energy, Graverobber's Retribution, Poison
+   Fangs, Magical Thorn, Ominous Fortunetelling, Solemn Wishes, Spell Absorption, Spring of Rebirth, Veil of Darkness,
+   Infinite Cards, Dice Re-Roll, Clock Tower Prison, Continuous Destruction Punch, Kishido Spirit, Spirit Barrier, Ring
+   of Defense, Energy-Absorbing Monolith, Trap of Board Eraser, Robbin' Zombie, Synthetic Seraphim, Dimensional
+   Inversion, Sinister Seeds, Insect Barrier, Needle Wall (it hits only their zones), Samsara, Cocoon of Evolution, Flint
+   Lock, Dark Nephthys, Phantom Beast Thunder-Pegasus, Unleash Your Power!, Ancient Gear Drill, Centrifugal Field, Aqua
+   Chorus, The A. Forces, Yellow Luster Shield, Dust Barrier, Impenetrable Formation, Lightforce Sword, Muko (on their
+   draw effects), Lekunga, Hidden Soldiers, Fairy's Hand Mirror, Cloudian Squall, Tornado Wall.
+2. **Field Spells, never over the bot's own** (tier 3's support kind), 20. The ones that change stats by Type or
+   Attribute for both sides (Umi, Yami, Forest, Mountain, Sogen, Wasteland, Gaia Power, Molten Destruction, Mystic
+   Plasma Zone, Rising Air Current, Umiiruka, Luminous Spark, Acidic Downpour, Jurassic World, Chorus of Sanctuary)
+   only when the change helps the bot's monsters (field and hand) more than theirs (*new*). The others whenever: Dark
+   City, Colosseum - Cage of the Gladiator Beasts, Canyon, Kaiser Colosseum, The Sanctuary in the Sky.
+3. **Locks, only when they cost the opponent more** (tier 3's counted locks), 23:
+   - By counts of shown cards: Anti-Spell Fragrance and Tower of Babel (Spells), Non-Fusion Area (Fusion Monsters),
+     Non-Spellcasting Area (non-Effect Monsters), Light- and Shadow-Imprisoning Mirror (LIGHT / DARK Effect Monsters),
+     Infinite Dismissal (Level 3 or lower), Goblin Fan (Level 2 or lower flips), The Emperor's Holiday and Armored
+     Glass (equips), Rivalry of Warlords (the monsters each side would send away).
+   - By the attacks they stop (YGO-145's test): Toll (with its LP), D.D. Borderline (while the bot's Graveyard has no
+     Spell), Elemental Absorber (their attackers of the banished monster's Attribute).
+   - Fatal Abacus, Skull Invitation: only while ahead on LP (like Dark Snake Syndrome). Yu-Jo Friendship: only while
+     behind. Frozen Soul: like Thunder of Ruler (their attacks would cost the bot 1500 or more).
+   - Declarations: Prohibition names the card the opponent has shown most often, Array of Revealing Light their most
+     shown Type; not used before they've shown one (*new*).
+   - Xing Zhen Hu on two of their Set cards. Pole Position only when the highest ATK on the field is the bot's.
+     Gorgon's Eye on their turn when it negates more of their Defense Position effects than the bot's.
+4. **Position and attack stoppers** (tier 3's swing test), 14: No Entry!!, Zero Gravity, Curse of Fiend, Shield &
+   Sword, Level Limit - Area A, Labyrinth of Nightmare (net change); Desert Sunlight on an attack that costs the bot
+   more than its monsters in Defense would; Staunch Defender and Taunt when a bot monster beats their attackers;
+   Astral Barrier when the monster saved is worth more than the damage, out of lethal range; A Feint Plan when it saves
+   a face-down monster; Flashbang after a direct attack while more attacks are to come; Forced Ceasefire in Main Phase
+   1 when they have Set cards and the bot has attacks to make (the discard counted); Shift as Call of the Earthbound.
+5. **Battle tricks and attack boosts** (rule 7: only when it flips a battle or wins one, the cost counted), 19:
+   Covering Fire, Gift of the Martyr, Double Attack, Spirit Ryu, Gaia Soul, Dark Crusader, Bazoo the Soul-Eater,
+   Chaosrider Gustaph, Cú Chulainn the Awakened, Weapon Change, Cybernetic Zone, Thousand Energy, Phantom of Chaos
+   (a bigger ATK from the Graveyard); the direct attacks (Delta Attacker, Secret Pass to the Treasures, Shadow Delver,
+   Diffusion Wave-Motion) when they deal more than normal attacks would, or are lethal; Relieve Monster and
+   Interdimensional Matter Transporter as dodges (rule 22: when the attacked or targeted monster would be lost).
+6. **Summon cards, by the summon rule** (rule 19 / YGO-145 group 4), 31: Avalanching Aussa, Blazing Hiita, Raging
+   Eria, Storming Wynn (a same-Attribute Tribute as the cost), Blockman, Call of the Mummy, Celestial Transformation
+   (this turn's battles only), Chosen One (at its odds), D.D.M., Dimension Explosion (like Dimension Fusion), Escape
+   from the Dark Dimension, Lonefire Blossom, Magical Dimension (plus its removal), Miracle Jurassic Egg, Physical
+   Double (as a blocker on their attack), Rescue Cat, Soul Rope, Superancient Deepsea King Coelacanth, The Agent of
+   Creation - Venus, The Creator Incarnate, the three Hex-Sealed Fusions, The Flute of Summoning Dragon, Tribute Doll,
+   Triggered Summon (when the bot has a Level 4 to bring), Polymerization, Super Polymerization, Dark Calling; Ritual
+   Foregone and Jam Breeding Machine only when they make a Tribute Summon possible (rule 9).
+7. **Effects with a sacrifice, by their family rule** (tier 3's group 7), 26: removal with a cost of the bot's own
+   (Different Dimension Gate, Offering to the Snake Deity, D.D. Trap Hole, Order to Smash, Skull Lair, Share the Pain);
+   Mass Driver as burn (only when lethal); Mask of Dispel, Shattered Axe and Elemental HERO Dark Neos aimed at the
+   opponent's best card; Rare Metalmorph and Magic Reflector on the bot's own; Beckoning Light and Soul Reversal when
+   what comes back is worth more than what goes; Lighten the Load and Reload shuffling only cards the bot can't use
+   soon (like Magical Mallet); Lady Panther and Crimson Sentry when the monster returned is worth more than them;
+   Generation Shift on a monster about to be lost anyway; Dark Deal on a Normal Spell of theirs that would cost the bot,
+   out of lethal range; the monsters that turn themselves face-down (Crystal Beast Emerald Tortoise after attacking;
+   Mid Shield Gardna, Moai Interceptor Cannons, Great Spirit, Cobraman Sakuzy, Wandering Mummy in Main Phase 2, like
+   Golem Sentry).
+8. **Cards with a narrow use** (Theo, 2026-12-14: none of them dead), 34. Each gets the one moment it helps:
+   - Forced Requisition: whenever offered (only offered when the bot discards; one-sided).
+   - The Dragon's Bead: when the Dragon it saves is worth more than the discard.
+   - Mind Haxorz, Seal of the Ancients: Main Phase 1 before the attacks, when they have face-down monsters or Set
+     cards, LP out of lethal range. The bot's memory learns the revealed cards (*new*: it reads the engine's
+     confirmations), so it attacks a face-down monster knowing its DEF, as after a flip today.
+   - Fruits of Kozaky's Studies, Spellbook Organization: order the bot's next draws (*new*: the bot answers the sort
+     prompt): what it lacks first (a monster when it has none, removal when they have a threat), else the most valuable.
+     At their End Phase or in the bot's Main Phase 2.
+   - Final Countdown: when 2000 LP is out of lethal range and the bot holds the field (an attack lock of its own up, or
+     their attacks cost it nothing).
+   - Reversal Quiz: desperation only: the bot loses next turn otherwise and the opponent has more LP; it calls Monster.
+   - Level Conversion Lab: on a Level 7+ in hand the field can't Tribute for, the Normal Summon unused.
+   - Royal Writ of Taxation: when their LP are 1000 or less (lethal if it lands) and the bot's aren't.
+   - Serial Spell: chained to the bot's own Normal Spell a rule chose, when the rest of the hand is empty or dead.
+   - Spell Reclamation, Trap Reclamation: chained to the bot's own removal or draw card, for a discard worth less.
+   - Simultaneous Loss: when it leaves the opponent no card to draw next turn and the bot some.
+   - Monster Recovery: like Magical Mallet, when most of the hand is dead and the monster is worth a card or less.
+   - Hidden Spellbook: when the bot's deck is down to 5 cards, or two Graveyard Spells are worth more than a card each.
+   - Miracle Dig: when the bot holds a revival card and a banished monster beats its Graveyard's best.
+   - Alchemy Cycle: on their attack that destroys a bot monster anyway: a draw for it (not when the ATK it loses makes
+     the damage lethal).
+   - All-Out Attacks: when the bot's strongest monster beats all of theirs (their Special Summons must attack it).
+   - Light of Intervention: a lock (flips and face-down monsters each side, like Royal Command).
+   - Ground Collapse: when they have 2 or more monsters, on their empty zones (it caps their field).
+   - Chain Material: in Main Phase 2 with a Fusion spell whose Fusion Monster holds the field, when the materials are
+     missing from hand and field (it can't attack that turn anyway).
+   - Assault on GHQ: on a bot monster about to be lost anyway (their removal targets it, their attack destroys it).
+   - Dimensionhole: a dodge (rule 22).
+   - Guard Penalty: on a bot monster the bot is about to turn to Defense Position: a draw for it.
+   - Ectoplasmer: when the burn at the bot's next End Phase is lethal.
+   - The Secret of the Bandit: Main Phase 1, on the bot's monster that will deal battle damage this turn.
+   - **Set as a bluff, never activated:** Ancient Telescope, Inspection, Senri Eye, Convulsion of Nature, Shifting
+     Shadows, Mind Wipe, Absolute End. Their effects give the bot nothing it can use (it doesn't plan around the
+     opponent's hand or deck, and Absolute End only turns their attacks direct), so they're Set in Main Phase 2 when a
+     Spell/Trap Zone is free and nothing better is Set: a face-down card the opponent may spend removal on (*new* for
+     the Spells; Traps are Set today).
+
+Untagged cards (55 here) get tagged as in YGO-181.
+
+## Build notes (YGO-182)
+
+All 216 cards are in one table in `CoverageTier2`, which `CoverageRules` hands every tier 2 card to (but the "whenever"
+ones, which keep the generic play). The coverage report has no tier 2 card left on the fallback: 268 cards left, all
+tier 1. Technical calls made while building, to revisit if play looks wrong:
+
+- **Field Spells:** a stat Field Spell's net is each monster's change in its position (ATK in Attack Position or in
+  hand, DEF in Defense Position): the bot's face-up monsters and hand against the opponent's face-up monsters.
+- **Locks:** Toll by the attackers each side has (500 each); Rivalry of Warlords by the monsters each side would send
+  away. Xing Zhen Hu before the bot's attacks (its Main Phase 1, when it has attackers) or at their End Phase, with two
+  of their Set cards; the bot aims at one, the prompt's default picks the other. Gorgon's Eye counts the bot's
+  face-down Defense monsters against it (it can't know they're not Effect Monsters). Prohibition and Array of
+  Revealing Light use the declarations the bot already makes (the card or Type the opponent has shown most).
+- **Position stoppers:** Curse of Fiend is a Standby Phase card, so `CoverageTier3.swing` can now count the turn's
+  battles from before Main Phase 1. Level Limit - Area A's real text is "Level 3 or lower to Attack Position" (the
+  review said so loosely); the net test is the same. Desert Sunlight counts the bot's face-down flip monsters it flips.
+  Shift uses Call of the Earthbound's redirect (now `CoverageTier3.redirect`), only on attacks. Forced Ceasefire is
+  worth the smaller of their Set cards and the bot's battles, less its discard. Astral Barrier, as decided, takes the
+  damage only when the monster is worth more: in the value model a monster is worth its stat, so this is rare.
+- **Boosts:** each judged by the battles it wins this turn with the new ATK, less its cost: a discard its card, a
+  Graveyard banish a quarter card. Phantom of Chaos counts only the monster it destroys (it deals no battle damage).
+  Cybernetic Zone is a dodge in Main Phase 2 for a Machine Fusion in danger. Weapon Change is placed whenever; its
+  Standby swap when the DEF as ATK wins more than its 700 LP.
+- **Summons:** the summon rule is YGO-145's (`CoverageRules.summonWorth`). Costs asked before the pick (Avalanching
+  Aussa's Tribute, Tribute Doll's, Different Dimension Gate's own monster, Share the Pain, Mass Driver, Gift of the
+  Martyr, Dark Crusader, Gaia Soul, D.D.M.'s Spell, Coelacanth's discard) go through tier 3's cost pick. Rescue Cat,
+  Coelacanth and Venus count the Tribute Summon they make possible (rule 9), or blockers for a near-empty field. Chosen
+  One at its odds: a third of the monster's worth, less two thirds of the monster and the two other cards (a dead card
+  counts nothing). **Jam Breeding Machine is scrapped** (Theo, 2026-12-14: never, unless a deck plan uses it): its own
+  lock stops the Normal Summon its Tokens would be Tributed for, so the review's "when it enables a Tribute Summon"
+  never happens.
+- **Narrow use:** Mind Haxorz and Seal of the Ancients make the core show the bot the cards; the duel now reads that
+  message (`Message.Confirm`; only the player shown sees the codes) and `Memory` keeps the opponent's face-down cards it
+  showed, so a Set monster is then judged by its DEF. Fruits of Kozaky's Studies and Spellbook Organization: the bot
+  answers the order prompt (`CoverageTier2.drawOrder`): a monster first when it has none on the field, removal when they
+  have a threat, else the most valuable.
+- **Bluffs** (Ancient Telescope, Inspection, Senri Eye, Convulsion of Nature, Shifting Shadows, Mind Wipe) are Set as the
+  turn ends, after the Traps; Absolute End is a Trap and Set like any. Never activated.
+- **Tags:** none changed. The table works by passcode, so the 55 untagged cards are covered as they are.
+
+Tests: `CoverageTier2Test` (one or more per group, the bluff Set, the draw order, what a confirm teaches the bot's
+memory), plus the confirm message in `MessageParserTest` and `SightTest`. Smoke test: two 40-card decks of these cards
+played 60 duels against each other with no refused answers or script errors. Against gauntlet-player-10 (200 paired
+duels each, same seeds), before and after: the first deck (summons, boosts, Field Spells) 9.0% to 8.5%, within noise;
+the second (locks, stoppers, narrow cards) 33.5% to 38.0%.

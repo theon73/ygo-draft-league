@@ -146,7 +146,7 @@ final class CoverageTier3 {
     }
 
     /** The card codes a lock counts on a side: its cards the bot can see. */
-    private static List<Card> shown(Side side, boolean own) {
+    static List<Card> shown(Side side, boolean own) {
         List<Card> out = new ArrayList<>();
         side.fieldMonsters().filter(c -> c.known() && c.code() != 0).forEach(out::add);
         side.fieldSpells().filter(c -> c.known() && c.code() != 0).forEach(out::add);
@@ -297,11 +297,19 @@ final class CoverageTier3 {
      * next attacks count too; else only their attacks still to come this turn (on their turn).
      */
     int swing(Board board, UnaryOperator<Card> theirs, UnaryOperator<Card> mine, boolean lasting) {
+        return swing(board, theirs, mine, lasting, false);
+    }
+
+    /**
+     * {@link #swing}, with the bot's battles counted before its Main Phase 1 too ({@code battlesAhead}: Curse of Fiend in
+     * the Standby Phase, YGO-182).
+     */
+    int swing(Board board, UnaryOperator<Card> theirs, UnaryOperator<Card> mine, boolean lasting, boolean battlesAhead) {
         List<Card> t0 = board.opponent().fieldMonsters().toList(), m0 = board.me().fieldMonsters().toList();
         List<Card> t1 = t0.stream().map(c -> c.faceUp() ? theirs.apply(c) : c).toList();
         List<Card> m1 = mine == null ? m0 : m0.stream().map(c -> c.faceUp() ? mine.apply(c) : c).toList();
         int gain = 0;
-        if (board.myTurn() && board.phase() == MAIN1 && board.turn() > 1) {
+        if (board.myTurn() && (board.phase() == MAIN1 || battlesAhead && board.phase() < MAIN1) && board.turn() > 1) {
             List<Integer> before = m0.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).toList();
             // The bot turns its own monsters back to Attack Position where it may (the idle loop does), except those
             // locked by the change (Curse of Anubis): they're the ones that changed and stay in Defense.
@@ -403,21 +411,7 @@ final class CoverageTier3 {
         int cost = rules.attackCost(attacker, target, board);
         int damage = damage(attacker, target);
         return switch (code) {
-            case CALL_OF_THE_EARTHBOUND -> {
-                Card best = null;
-                int now = cost - (target == null ? 0 : battleWin(attacker, target, board));
-                int bestCost = now;
-                for (Card m : board.me().fieldMonsters().toList()) {
-                    if (target != null && CardRules.same(m, target)) continue;
-                    int c = rules.attackCost(attacker, m, board) - battleWin(attacker, m, board);
-                    if (c < bestCost) {
-                        best = m;
-                        bestCost = c;
-                    }
-                }
-                yield best == null ? CardRules.Verdict.no("no better target for the attack")
-                        : new CardRules.Verdict(now - bestCost, best.ref(), "redirects the attack");
-            }
+            case CALL_OF_THE_EARTHBOUND -> redirect(attacker, target, board);
             case DIMENSION_WALL -> damage >= DIMENSION_WALL_DAMAGE
                     ? new CardRules.Verdict(Math.min(Values.LETHAL, 2 * damage) - Values.CARD, null, "reflects " + damage)
                     : CardRules.Verdict.no("only " + damage + " damage");
@@ -433,6 +427,27 @@ final class CoverageTier3 {
             }
             default -> CardRules.Verdict.no("not a battle response");
         };
+    }
+
+    /**
+     * Call of the Earthbound (and Shift, YGO-182): the attack redirected to the bot's monster where it costs least, the
+     * attacker's loss in battle counted, when that's less than it costs now.
+     */
+    CardRules.Verdict redirect(Card attacker, Card target, Board board) {
+        int cost = rules.attackCost(attacker, target, board);
+        Card best = null;
+        int now = cost - (target == null ? 0 : battleWin(attacker, target, board));
+        int bestCost = now;
+        for (Card m : board.me().fieldMonsters().toList()) {
+            if (target != null && CardRules.same(m, target)) continue;
+            int c = rules.attackCost(attacker, m, board) - battleWin(attacker, m, board);
+            if (c < bestCost) {
+                best = m;
+                bestCost = c;
+            }
+        }
+        return best == null ? CardRules.Verdict.no("no better target for the attack")
+                : new CardRules.Verdict(now - bestCost, best.ref(), "redirects the attack");
     }
 
     /** The battle damage an attack would deal the bot. */
@@ -660,7 +675,7 @@ final class CoverageTier3 {
     }
 
     /** Whether a face-up monster of the opponent's would destroy {@code mine} in battle. */
-    private static boolean inDanger(Card mine, Board board) {
+    static boolean inDanger(Card mine, Board board) {
         int stat = mine.inAttack() ? mine.attack() : mine.defense();
         return board.opponent().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack() && c.attack() > stat);
     }
@@ -681,9 +696,10 @@ final class CoverageTier3 {
      * A card in hand the bot can't use soon (Magical Mallet): a monster needing more Tributes than its field holds, or a
      * card the bot never uses ({@link CoverageRules.Cover#NEVER}).
      */
-    private boolean dead(Card c, Board board) {
+    boolean dead(Card c, Board board) {
         if (c.code() == 0) return false;
-        if (CoverageRules.TABLE.get(c.code()) == CoverageRules.Cover.NEVER) return true;
+        if (CoverageRules.TABLE.get(c.code()) == CoverageRules.Cover.NEVER
+                || CoverageTier2.TABLE.get(c.code()) == CoverageRules.Cover.NEVER) return true;
         if (!c.isMonster() || (c.type() & (0x40 | 0x80)) != 0) return false;
         int needed = c.level() >= 7 ? 2 : c.level() >= 5 ? 1 : 0;
         return needed > board.me().fieldMonsters().count();
