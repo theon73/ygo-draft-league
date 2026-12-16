@@ -540,12 +540,15 @@ final class CardRules {
     Verdict equip(int code, Board board) {
         Optional<CardTags.Card> card = values.tags().card(code);
         if (card.isEmpty()) return Verdict.no("untagged equip");
-        int atk = 0;
-        boolean cannotAttack = false, lpMorph = false;
+        int atk = 0, def = 0;
+        boolean cannotAttack = false, lpMorph = false, battleProof = false, pierce = false;
         for (CardTags.Effect e : card.get().effects()) {
             if (!"equip".equals(e.when())) continue;
             if (e.atk() != null) atk += e.atk();
+            if (e.def() != null) def += e.def();
             if (e.does("cannot-attack")) cannotAttack = true;
+            if (e.does("battle-protect")) battleProof = true;
+            if (e.does("pierce")) pierce = true;
             if (LP_MORPH.equals(e.statVaries())) lpMorph = true;
         }
         if (lpMorph) {
@@ -556,12 +559,96 @@ final class CardRules {
         }
         int counted = countedEquip(code, board);
         if (counted > 0) return equipPlaced(m -> counted, false, card.get(), board);
-        if (atk == 0 && !cannotAttack) return Verdict.no("an equip the rules don't value yet");
+        if (atk == 0 && !cannotAttack) {   // YGO-209: equips that don't add ATK
+            if (battleProof) return battleProofEquip(card.get(), board);
+            if (pierce) return piercingEquip(card.get(), board);
+            if (code == NITRO_UNIT) return nitroUnit(board);
+            if (def > 0) return defenseEquip(def, card.get(), board);
+            return Verdict.no("an equip the rules don't value yet");
+        }
         final int fixed = atk;
         return equipPlaced(m -> fixed, cannotAttack, card.get(), board);
     }
 
     static final int MAGE_POWER = 83746708, UNITED_WE_STAND = 56747793;
+
+    // ---- equips that don't add ATK (YGO-209: never played before, docs/card-power.md "Drawn but never played")
+
+    static final int NITRO_UNIT = 23842445;
+
+    /**
+     * An equip that keeps a monster from being destroyed by battle (Mist Body, Heart of Clear Water): on the bot's most
+     * valuable face-up monster that the opponent's strongest attacker would destroy next turn, in Main Phase 2 (or Main
+     * Phase 1 when the bot has nothing to battle with), worth that monster less the card.
+     */
+    private Verdict battleProofEquip(CardTags.Card card, Board board) {
+        if (!protectPhase(board)) return Verdict.no("protection waits for Main Phase 2");
+        int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        Card best = null;
+        for (Card m : board.me().fieldMonsters().filter(Card::faceUp).filter(m -> Values.passes(card.equipFilter(), m, m)).toList()) {
+            int stat = m.inAttack() ? m.attack() : m.defense();
+            if (stat >= theirBest) continue;   // not in danger
+            if (best == null || values.value(m) > values.value(best)) best = m;
+        }
+        if (best == null) return Verdict.no("no monster of the bot's in danger");
+        return new Verdict(values.value(best) - Values.CARD, best.ref(), "keeps it from being destroyed by their " + theirBest);
+    }
+
+    /**
+     * A DEF boost (Horn of Light, Rod of Silence - Kay'est): on a Defense Position monster of the bot's it makes safe
+     * from the opponent's strongest attacker, as {@link #battleProofEquip} judges protection.
+     */
+    private Verdict defenseEquip(int def, CardTags.Card card, Board board) {
+        if (!protectPhase(board)) return Verdict.no("protection waits for Main Phase 2");
+        int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        Card best = null;
+        for (Card m : board.me().fieldMonsters().filter(c -> c.faceUp() && !c.inAttack())
+                .filter(m -> Values.passes(card.equipFilter(), m, m)).toList()) {
+            if (m.defense() >= theirBest || m.defense() + def < theirBest) continue;   // safe already, or still not
+            if (best == null || values.value(m) > values.value(best)) best = m;
+        }
+        if (best == null) return Verdict.no("no Defense Position monster it makes safe");
+        return new Verdict(values.value(best) - Values.CARD, best.ref(), "its DEF holds against their " + theirBest);
+    }
+
+    private boolean protectPhase(Board board) {
+        return board.myTurn() && (board.phase() != MAIN1 || board.me().fieldMonsters().noneMatch(m -> m.faceUp() && m.inAttack()));
+    }
+
+    /**
+     * Piercing (Fairy Meteor Crush), in Main Phase 1: on the bot's attacker that beats one of their face-up Defense
+     * Position monsters, worth the damage it adds this turn (all of it when that's lethal) and half a card for the turns
+     * after, less the card.
+     */
+    private Verdict piercingEquip(CardTags.Card card, Board board) {
+        if (!myMain1(board)) return Verdict.no("piercing is for Main Phase 1");
+        Verdict best = Verdict.no("no Defense Position monster to pierce");
+        for (Card m : board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack())
+                .filter(m -> Values.passes(card.equipFilter(), m, m)).toList()) {
+            for (Card t : board.opponent().fieldMonsters().filter(c -> c.faceUp() && !c.inAttack()).toList()) {
+                if (punishesAttack(t) || m.attack() <= t.defense()) continue;
+                int damage = m.attack() - t.defense();
+                int gain = damage >= board.opponentLp() ? Values.LETHAL : damage + Values.CARD / 2 - Values.CARD;
+                if (gain > best.gain()) best = new Verdict(gain, m.ref(), "pierces for " + damage);
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Nitro Unit, in Main Phase 1: on the opponent's monster the bot destroys in battle this turn, which then deals its
+     * ATK to them: worth that damage (all of it when it's lethal) less the card.
+     */
+    private Verdict nitroUnit(Board board) {
+        if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
+        Verdict best = Verdict.no("no monster of theirs the bot destroys in battle");
+        for (Card t : beatableInBattle(board)) {
+            if (!t.faceUp() || t.attack() <= 0) continue;
+            int gain = t.attack() >= board.opponentLp() ? Values.LETHAL : t.attack() - Values.CARD;
+            if (gain > best.gain()) best = new Verdict(gain, t.ref(), "their " + t.attack() + " back at them");
+        }
+        return best;
+    }
 
     /**
      * The ATK an equip that counts the bot's field would add now (YGO-197; the tags only say "it varies"): Mage Power
@@ -692,6 +779,94 @@ final class CardRules {
 
     static long setCards(Board board) {
         return board.opponent().fieldSpells().filter(c -> !c.faceUp()).count();
+    }
+
+    // ---- Main Phase tricks (YGO-209)
+
+    static final int RIRYOKU = 34016756, WILD_NATURES_RELEASE = 61166988;
+
+    /**
+     * A stat trick that's a Normal Spell (YGO-209: Riryoku, Wild Nature's Release were never played; rule 7 weighs tricks
+     * when an attack is declared, where a Normal Spell can't be activated). In the bot's Main Phase 1, used when it lets
+     * one of the bot's attackers destroy a monster it couldn't (worth that monster less the card, and less anything the
+     * trick destroys of the bot's), or makes the attacks lethal. Quick-Play Spells and Traps wait for the battle.
+     */
+    Verdict mainPhaseTrick(int code, Board board) {
+        boolean normalSpell = cards.card(code).map(d -> (d.type() & TYPE_SPELL) != 0 && (d.type() & TYPE_QUICKPLAY) == 0).orElse(false);
+        if (!normalSpell) return Verdict.no("a trick for the battle");
+        if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
+        if (code == RIRYOKU) {
+            RiryokuPlan p = riryokuPlan(board);
+            return p == null ? Verdict.no("no battle it wins") : new Verdict(p.gain(), p.halved().ref(), p.why());
+        }
+        int boost = 0;
+        for (CardTags.Effect e : values.tags().effects(code))
+            if (e.when().startsWith("activate") && e.untilEndOfTurn() && e.atk() != null && e.atk() > 0) boost = e.atk();
+        boolean wild = code == WILD_NATURES_RELEASE;
+        if (boost == 0 && !wild) return Verdict.no("a trick the rules don't value in Main Phase 1");
+        Verdict best = Verdict.no("no battle it wins");
+        for (Card m : board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).toList()) {
+            int add = boost;
+            if (wild) {   // gains its DEF, and is destroyed at the End Phase
+                boolean beast = Values.raceBit("BEAST|BEASTWARRIOR").map(b -> (m.race() & b) != 0).orElse(false);
+                if (!beast || m.defense() <= 0) continue;
+                add = m.defense();
+            }
+            int lost = wild ? values.value(m) : 0;
+            Verdict v = trickOn(m, add, lost, board);
+            if (v.gain() > best.gain()) best = v;
+        }
+        return best;
+    }
+
+    /** {@link #mainPhaseTrick}'s worth of {@code add} ATK on the bot's attacker {@code m}, which costs {@code lost} more. */
+    private Verdict trickOn(Card m, int add, int lost, Board board) {
+        boolean theirsEmpty = board.opponent().fieldMonsters().findAny().isEmpty();
+        int direct = Values.directDamage(board.me().fieldMonsters());
+        if (theirsEmpty && direct < board.opponentLp() && direct + add >= board.opponentLp())
+            return new Verdict(Values.LETHAL, m.ref(), "makes the attacks lethal");
+        Card newly = newlyBeats(m.attack(), m.attack() + add, board);
+        if (newly == null) return Verdict.no("no battle it wins");
+        return new Verdict(values.worth(newly, board) - Values.CARD - lost, m.ref(), "wins a battle against " + newly.code());
+    }
+
+    /** Riryoku's targets: the monster whose ATK it halves and the bot's attacker that gains it, and what that's worth. */
+    record RiryokuPlan(Card halved, Card gainer, int gain, String why) {}
+
+    /**
+     * Riryoku in the bot's Main Phase 1: half of an opponent's monster's ATK moved to one of the bot's attackers, when
+     * the attacker then destroys a monster it couldn't (the halved one included: in Attack Position it fights at half);
+     * or, with their field empty, half of a bot's monster that won't attack moved to one that will, when that's lethal.
+     * Null when no pair wins anything.
+     */
+    RiryokuPlan riryokuPlan(Board board) {
+        if (!myMain1(board)) return null;
+        List<Card> attackers = board.me().fieldMonsters().filter(c -> c.faceUp() && c.inAttack()).toList();
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        RiryokuPlan best = null;
+        for (Card m : attackers) {
+            if (theirs.isEmpty()) {
+                int direct = Values.directDamage(board.me().fieldMonsters());
+                for (Card s : board.me().fieldMonsters().filter(c -> c.faceUp() && !c.inAttack()).toList())
+                    if (direct < board.opponentLp() && direct + s.attack() / 2 >= board.opponentLp())
+                        return new RiryokuPlan(s, m, Values.LETHAL, "makes the attacks lethal");
+                continue;
+            }
+            for (Card s : theirs) {
+                if (!s.faceUp()) continue;
+                int half = s.attack() / 2;
+                for (Card t : theirs) {
+                    if (punishesAttack(t)) continue;
+                    int stat = same(t, s) && t.inAttack() ? s.attack() - half : statToBeat(t);
+                    int before = statToBeat(t);
+                    if (m.attack() > before || m.attack() + half <= stat) continue;
+                    int gain = values.worth(t, board) - Values.CARD;
+                    if (best == null || gain > best.gain())
+                        best = new RiryokuPlan(s, m, gain, "wins a battle against " + t.code());
+                }
+            }
+        }
+        return best;
     }
 
     // ---- rule 7: battle tricks

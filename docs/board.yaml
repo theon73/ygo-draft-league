@@ -86,20 +86,18 @@ items:
     notes: >
       From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
       Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
-      (docs/card-power.md "Drawn but never played") that YGO-208 leaves: Main Phase stat tricks never weighed
-      (Riryoku), non-ATK equips, Tribute-dependent burns, Tribute walls. Rerun whyNotPlayed and cardPower after a fix.
+      (docs/card-power.md "Drawn but never played") that YGO-208 and YGO-209 leave: Tribute-dependent burns, Tribute
+      walls. Rerun whyNotPlayed and cardPower after a fix.
 
-  - id: YGO-208
-    title: Bots play Tribute flip monsters and hand disruption
+  - id: YGO-209
+    title: Bots play Main Phase tricks and equips that don't add ATK
     status: doing
     epic: bot-duels-2008
     notes: >
-      Theo, 2026-12-16: "start the flip monster and hand disruption fixes" (items 1 and 2 of docs/card-power.md
-      "Drawn but never played"). A flip monster needing a Tribute is Set when its flip would take more from their
-      field than the Tributes cost; a card taken from their hand is worth a card, half a card more when the bot picks
-      it, plus a card for the disruption (Theo: Duo and Confiscation "should be played most of the time"). Played
-      when offered: Sentry 100%, Confiscation 94%, Duo 85%, Hade-Hane 18%, Guardian Sphinx 25%, Nobleman-Eater Bug 36%.
-    links: [docs/card-power.md]
+      Theo, 2026-12-16: "start the Riryoku trick and non-ATK equip fixes". Normal Spell tricks (Riryoku, Wild Nature's
+      Release) judged in Main Phase 1; battle protection, DEF, piercing and Nitro Unit equips valued; Germ Infection
+      retagged. All went from 0% to 2-41% played when offered (docs/bot-card-rules.md, last section).
+
 
   # ---- Gauntlet March 2008, calibrated ----
 

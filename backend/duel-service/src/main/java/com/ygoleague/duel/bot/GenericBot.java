@@ -75,6 +75,8 @@ public final class GenericBot implements Bot {
     private boolean summonOwnWay;
     /** The Tributes the last summon was worked out with (the Garzetts, YGO-157), for the Tribute prompt; else none. */
     private List<CardRef> plannedTributes = List.of();
+    /** Two targets chosen together (Riryoku: the monster it halves, then the one that gains), for the next selection. */
+    private List<CardRef> pairTargets = List.of();
     /** Set after choosing an attacker: the attack's target selection follows. */
     private Integer attacker, plannedTarget;
     /** The attack was forced (the Battle Phase couldn't end): its target prompt mustn't take it back. */
@@ -150,6 +152,7 @@ public final class GenericBot implements Bot {
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
             case SelectOption m -> Answers.index(option(m));
             // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
+            case SelectCard m when !pairTargets.isEmpty() && m.min() == pairTargets.size() -> pair(m, board);
             case SelectCard m -> attacker != null ? attackTarget(m, board) : (m.min() <= 1 ? costPicked(m.cards()).or(() -> intended(m.cards())) : java.util.Optional.<Integer>empty())
                     .map(i -> Answers.cards(List.of(i))).orElseGet(() -> selectCard(m, board));
             case SelectUnselectCard m -> unselect(m, board);
@@ -183,6 +186,7 @@ public final class GenericBot implements Bot {
         boolean tired = ++actions > ACTIONS_PER_TURN;
         int threat = threat(board);
         intent = null;
+        pairTargets = List.of();
         coverage.tier3.costPick = null;   // an unused cost pick doesn't outlive its card's prompts
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
@@ -242,13 +246,12 @@ public final class GenericBot implements Bot {
             Integer flip = flipSummon(m.repositionable(), board);
             if (flip != null) return Answers.command(REPOSITION, flip);
 
-            for (CardRules.Family f : List.of(CardRules.Family.EQUIP, CardRules.Family.POSITION, CardRules.Family.RECOVER)) {
+            // Tricks here are the Normal Spells (YGO-209: Riryoku); Quick-Plays and Traps wait for the battle (rule 7).
+            for (CardRules.Family f : List.of(CardRules.Family.EQUIP, CardRules.Family.POSITION, CardRules.Family.TRICK,
+                    CardRules.Family.RECOVER)) {
                 Integer chosen = best(m.activatable(), board, f);
                 if (chosen != null) return Answers.command(ACTIVATE, chosen);
             }
-            if (explain != null)   // rule 7 weighs tricks in a battle only, where a Normal Spell (Riryoku) can't go
-                for (Activatable a : m.activatable())
-                    if (rules.family(a, board) == CardRules.Family.TRICK) why(a, "trick: weighed only during a battle");
 
             // After the Struggle before any position change: its attacker would otherwise go to Defense Position.
             Integer struggle = afterTheStruggle(m.activatable(), board);
@@ -441,6 +444,10 @@ public final class GenericBot implements Bot {
         Activatable a = options.get(best);
         use("activate:" + a.card().code() + ":" + a.description());
         intent = bestVerdict.target();
+        if (a.card().code() == CardRules.RIRYOKU) {   // two targets, then the one to halve (YGO-209)
+            CardRules.RiryokuPlan plan = rules.riryokuPlan(board);
+            pairTargets = plan == null ? List.of() : List.of(plan.halved().ref(), plan.gainer().ref());
+        }
         if (tags.effects(a.card().code()).stream().anyMatch(e -> e.does("tribute-theirs"))) {
             rules.soulTarget = bestVerdict.target();   // Soul Exchange: its target is a Tribute this turn (YGO-126)
             rules.soulTurn = board.turn();
@@ -540,7 +547,7 @@ public final class GenericBot implements Bot {
         return switch (family) {
             case DRAW_SEARCH -> rules.drawSearch(e, board);
             case REMOVAL -> rules.removal(e, source, !monsterOnField, event, board);
-            case TRICK -> rules.trick(e, event, other, board);
+            case TRICK -> event == null && other == null ? rules.mainPhaseTrick(a.card().code(), board) : rules.trick(e, event, other, board);
             case REVIVAL -> rules.revival(e, spends, event, board);
             case STEAL -> rules.steal(e, false, spends, board);
             case BURN -> rules.burn(e, source, spends, board);
@@ -567,6 +574,22 @@ public final class GenericBot implements Bot {
             }
         }
         return java.util.Optional.empty();
+    }
+
+    /** The planned pair of targets (Riryoku's), then the first of them (the one it halves) for the prompt that follows. */
+    private byte[] pair(SelectCard m, Board board) {
+        List<Integer> chosen = new ArrayList<>();
+        for (CardRef want : pairTargets)
+            for (int i = 0; i < m.cards().size(); i++) {
+                CardRef r = m.cards().get(i);
+                if (r.controller() == want.controller() && (r.location() & 0x7f) == (want.location() & 0x7f)
+                        && r.sequence() == want.sequence() && !chosen.contains(i)) { chosen.add(i); break; }
+            }
+        CardRef halved = pairTargets.getFirst();
+        pairTargets = List.of();
+        if (chosen.size() != m.min()) return selectCard(m, board);   // the board moved on: choose as usual
+        intent = halved;
+        return Answers.cards(chosen);
     }
 
     /**
