@@ -1005,6 +1005,7 @@ enables, Rope of Life and Hand Destruction all use it. Every other card keeps th
 | Destiny HERO - Dreadmaster | original ATK of its owner's face-up Destiny HEROes |
 | Megarock Dragon | Rock monsters in its owner's Graveyard x 700 (it banishes them all) |
 | Great Maju Garzett / Maju Garzett | unchanged: each set of Tributes is its own line (YGO-157) |
+| Hunter Owl | face-up WIND monsters its owner controls, itself included, x 500 (YGO-196) |
 
 **Estimates where a choice is still to come** (confirmed by Theo, 2026-12-11):
 
@@ -1018,6 +1019,9 @@ enables, Rope of Life and Hand Destruction all use it. Every other card keeps th
 | Chimeratech Overdragon | 800 x the Machines in hand and face-up on the field (at least 2) |
 | Evil HERO Dark Gaia | the best Fiend plus the best Rock in hand or on the field |
 | UFOroid Fighter | UFOroid's 1200 plus the best Warrior in hand or on the field |
+
+Topaz Tiger (YGO-196, Theo 2026-12-15: "effectively a 2000 ATK monster during your turn"): its +400 when it attacks
+counts in the bot's battle math on its own turn (Main Phase 1 and the Battle Phase), not when it's attacked.
 
 Left alone: monsters with real printed ATK that gain more (Rainbow Dragon, Gaia Soul), and Cocoon of Evolution (its
 stats only matter equipped to Petit Moth). None of the 8 saved bot decks (`src/spike/decks`) play these cards, so

@@ -1972,12 +1972,26 @@ final class CardRules {
 
     /** A monster's ATK for the bot's battle plans: with its boost while the bot can pay it. */
     int battleAttack(Card c, Board board) {
-        return c.attack() + (c.faceUp() && canBoost(c.code(), board) ? battleBoost(c.code()).atk() : 0);
+        return c.attack() + (c.faceUp() && canBoost(c.code(), board) ? battleBoost(c.code()).atk() : 0)
+                + (c.faceUp() && c.controller() == board.seat() ? attackingBoost(c.code(), board) : 0);
     }
 
     /** The same for a monster in hand (its printed ATK), for summons and their position. */
     int battleAttack(int code, int attack, Board board) {
-        return attack + (canBoost(code, board) ? battleBoost(code).atk() : 0);
+        return attack + (canBoost(code, board) ? battleBoost(code).atk() : 0) + attackingBoost(code, board);
+    }
+
+    static final int TOPAZ_TIGER = 95600067;
+
+    /**
+     * YGO-196 (Theo, 2026-12-15): Crystal Beast Topaz Tiger gains 400 when it attacks a monster, "effectively a 2000 ATK
+     * monster during your turn". Counted in the bot's own Main Phase 1 and Battle Phase, where its attacks are planned;
+     * not later in the turn, so the End Phase position still sees the 1600 it defends with.
+     */
+    static int attackingBoost(int code, Board board) {
+        if (code != TOPAZ_TIGER || !board.myTurn()) return 0;
+        int p = board.phase();
+        return p == MAIN1 || p >= BATTLE_START && p <= BATTLE ? 400 : 0;
     }
 
     /**

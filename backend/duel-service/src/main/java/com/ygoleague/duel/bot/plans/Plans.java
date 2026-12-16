@@ -48,7 +48,12 @@ public final class Plans {
                     "A Monarch every turn off cheap Tributes: Sets Gravekeeper's Spy and floats it into another, Instant "
                             + "Fusion only as a Tribute, Soul Exchange to Tribute the opponent's best monster "
                             + "(docs/deck-plans/monarchs.md)", "deck"),
-                    MonarchsPlan::new));
+                    MonarchsPlan::new),
+            new Entry(new Info(HarpiesPlan.ID, "Harpies",
+                    "Creature Swap on Flying Kamakiri #1, then attacks it to float a Hunter Owl; Icarus Attack on two of "
+                            + "the opponent's cards at the first chance on their turn; Harpies' Hunting Ground after the "
+                            + "Harpie's summon unless they have a Spell or Trap to hit (docs/deck-plans/harpies.md)", "deck"),
+                    HarpiesPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));
