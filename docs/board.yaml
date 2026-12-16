@@ -97,22 +97,22 @@ items:
     notes: >
       From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
       Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
-      (docs/card-power.md "Drawn but never played"): Tribute flip monsters never Set (Hade-Hane, Guardian Sphinx),
-      hand disruption valued as nothing (Forceful Sentry, Delinquent Duo), Main Phase stat tricks never weighed
+      (docs/card-power.md "Drawn but never played") that YGO-208 leaves: Main Phase stat tricks never weighed
       (Riryoku), non-ATK equips, Tribute-dependent burns, Tribute walls. Rerun whyNotPlayed and cardPower after a fix.
+
+  - id: YGO-208
+    title: Bots play Tribute flip monsters and hand disruption
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-16: "start the flip monster and hand disruption fixes" (items 1 and 2 of docs/card-power.md
+      "Drawn but never played"). A flip monster needing a Tribute is Set when its flip would take more from their
+      field than the Tributes cost; a card taken from their hand is worth a card, half a card more when the bot picks
+      it, plus a card for the disruption (Theo: Duo and Confiscation "should be played most of the time"). Played
+      when offered: Sentry 100%, Confiscation 94%, Duo 85%, Hade-Hane 18%, Guardian Sphinx 25%, Nobleman-Eater Bug 36%.
     links: [docs/card-power.md]
 
   # ---- Gauntlet March 2008, calibrated ----
-  - id: YGO-207
-    title: Card-power sim on the 2008 pool
-    status: doing
-    epic: gauntlet-2008
-    notes: >
-      Bot-vs-bot duels with Gauntlet-style decks measuring each card's win rate when drawn, against its tier. Ready for
-      2008 now that no card is left to the fallback. Also: balancing draft packages, bot regression checks.
-      Built (Theo, 2026-12-16: "go ahead"): `cardPower`, Gauntlet-style decks, improvement-when-drawn per card against
-      its tier's average, shrunk, suggested tier; docs/card-power.md. First run: 200,000 duels, every card measured;
-      monster tiers 1-3 order well, spell and trap tiers barely; 66 flagged up, 144 down (pools/card-power-2008.md).
 
   - id: gauntlet-pick-rates
     title: Cards whose pick rate disagrees with their tier
@@ -226,17 +226,6 @@ items:
     epic: league-extras
     notes: The two players agree a time in the app, shown to the league so others can watch (PLANNING.md section 4).
 
-  - id: YGO-205
-    title: Old Player Duel matches close on their own
-    status: doing
-    epic: league-extras
-    notes: >
-      Today nothing expires: a challenge stays open until withdrawn or declined, and a half-played match stays forever.
-      Theo agreed 2026-12-15: Player Duel challenges nobody accepted close after 7 days, and matches with no game for 30
-      days close; shortened 2026-12-16 to a day and 7 days. League matches never expire (their result belongs to the
-      league; one live per league match, and either player can open it). Tell the players when one closes. Built: the match sweeper closes them every minute;
-      an unaccepted lobby or challenge is cancelled, an idle match between games is finished with no winner (its games
-      and replays stay, Gauntlet games already count), both players get a note; `duel_match.expired_at` marks them.
 
   - id: league-history
     title: All-time records and card stats

@@ -100,11 +100,12 @@ Ordered by how much a fix would matter:
 
 1. **Tribute flip monsters are never played.** Rule 18 says to Set a flip monster rather than summon it, but the Set
    rule only Sets monsters that need no Tribute, so these never reach the field: **Hade-Hane, Nobleman-Eater Bug,
-   Guardian Sphinx**. A plain bug between two rules.
+   Guardian Sphinx**. A plain bug between two rules. *Fixed in YGO-208.*
 2. **Hand disruption counts as removal and finds "nothing to hit".** The removal rule only looks at the opponent's
    field, so discarding from their hand is worth nothing: **The Forceful Sentry, Delinquent Duo, Confiscation, Dragged
    Down into the Grave, Card Destruction**. They need their own value: a card out of the opponent's hand (Delinquent
    Duo is two of them for one card and 1000 LP), plus what was seen (Forceful Sentry and Confiscation show the hand).
+   *Fixed in YGO-208* (`docs/bot-card-rules.md`).
 3. **Main Phase stat tricks are only weighed during a battle.** Rule 7 judges "until end of turn" ATK changes when an
    attack is declared, but a Normal Spell can't be played then: **Riryoku, Wild Nature's Release**. They need a
    Main Phase 1 rule like the equips': play it when it lets an attack win a battle it would lose, or makes the attack

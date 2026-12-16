@@ -49,3 +49,9 @@
 {"code":29549364,"name":"Mask of Restrict","kind":"trap","effects":[{"when":"continuous","actions":["no-tribute"],"side":"both"}]}
 {"code":34002992,"name":"Rainbow Life","kind":"trap","effects":[{"when":"activate","actions":["damage-to-recover"],"side":"own","untilEndOfTurn":true,"cost":["discard:1"]}]}
 {"code":36562627,"name":"Second Coin Toss","kind":"spell","effects":[{"when":"continuous","actions":["redo-coin"],"side":"own"}]}
+# YGO-208, hand disruption (docs/card-power.md "Drawn but never played"): the reader took "look at the hand" for the
+# whole hand. The Forceful Sentry and Confiscation take 1 card of the player's choice; Delinquent Duo takes 2 (1 at
+# random, then 1 the opponent picks).
+{"code":42829885,"name":"The Forceful Sentry","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"opp","zone":"hand","scope":"choose","count":1}]}
+{"code":17375316,"name":"Confiscation","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"choose","count":1,"cost":["lp:1000"]}]}
+{"code":44763025,"name":"Delinquent Duo","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"pick","pick":"random","count":2,"cost":["lp:1000"]}]}

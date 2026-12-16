@@ -1192,7 +1192,7 @@
 {"code":94192409,"name":"Compulsory Evacuation Device","kind":"trap","effects":[{"when":"activate","actions":["bounce"],"side":"both","zone":"monster","scope":"target","count":1}]}
 {"code":83602069,"name":"Comrade Swordsman of Landstar","kind":"effect","effects":[{"when":"continuous","actions":["stat"],"stat":{"atk":400},"side":"own","zone":"monster","scope":"all","filter":["race:WARRIOR"]}]}
 {"code":68018709,"name":"Condemned Maiden","kind":"effect","effects":[]}
-{"code":17375316,"name":"Confiscation","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"all","cost":["lp:1000"]}]}
+{"code":17375316,"name":"Confiscation","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"choose","count":1,"cost":["lp:1000"]}],"reviewed":true}
 {"code":15721123,"name":"Confronting the \"C\"","kind":"effect","effects":[{"when":"trigger:spsummon","actions":["specialsummon"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":67630339,"name":"Confusion Chaff","kind":"trap","effects":[],"sets":["SET_FUSION","SET_POLYMERIZATION"]}
 {"code":31000575,"name":"Conscription","kind":"trap","effects":[{"when":"activate","actions":["search","tograve","specialsummon"],"side":"event","zone":"monster","scope":"event"}]}
@@ -1710,7 +1710,7 @@
 {"code":36995273,"name":"Degenerate Circuit","kind":"spell","effects":[{"when":"continuous","actions":["destroy","upkeep"],"side":"own","zone":"self","scope":"self","cost":["lp:500"],"oncePerTurn":true,"conditional":true}]}
 {"code":87621407,"name":"Dekoichi the Battlechanted Locomotive","kind":"effect","effects":[{"when":"flip","actions":["draw"],"amounts":[{"draw":"?","to":"own"}],"review":["draw amount depends on the duel: d"]}]}
 {"code":85718645,"name":"Delg the Dark Monarch","kind":"effect","effects":[{"when":"trigger:summon","actions":["banish"],"side":"opp","zone":"grave","scope":"target","count":2},{"when":"trigger:spsummon","actions":["banish"],"side":"opp","zone":"grave","scope":"target","count":2},{"when":"continuous","actions":["cannot-attack"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"continuous","actions":["cannot-attack"],"side":"own","zone":"self","scope":"self","untilEndOfTurn":true},{"when":"continuous","actions":["cannot-attack"]}]}
-{"code":44763025,"name":"Delinquent Duo","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"pick","pick":"random","cost":["lp:1000"]}]}
+{"code":44763025,"name":"Delinquent Duo","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"pick","pick":"random","count":2,"cost":["lp:1000"]}],"reviewed":true}
 {"code":39719977,"name":"Delta Attacker","kind":"spell","effects":[{"when":"activate","actions":["direct-attack"],"side":"own","zone":"monster","scope":"all","filter":["faceup"],"untilEndOfTurn":true},{"when":"continuous","actions":["direct-attack"]}]}
 {"code":59839761,"name":"Delta Crow - Anti Reverse","kind":"trap","effects":[{"when":"activate","actions":["destroy"],"side":"opp","zone":"spelltrap","scope":"all","filter":["facedown"],"conditional":true}]}
 {"code":57568840,"name":"Delta Flyer","kind":"effect","effects":[]}
@@ -6957,7 +6957,7 @@
 {"code":43973174,"name":"The Flute of Summoning Dragon","kind":"spell","effects":[{"when":"activate","actions":["specialsummon"],"side":"own","zone":"hand","scope":"choose","filter":["monster","race:DRAGON"]}]}
 {"code":20065322,"name":"The Flute of Summoning Kuriboh","kind":"spell","effects":[{"when":"activate","actions":["search","specialsummon"],"side":"own","zone":"deck","scope":"choose","count":1,"filter":["code:57116033"]}],"sets":["SET_KURIBOH"]}
 {"code":94861297,"name":"The Forceful Checkpoint","kind":"trap","effects":[{"when":"activate:attack","actions":["tograve","negate-attack"],"side":"opp","zone":"hand","scope":"choose","conditional":true}]}
-{"code":42829885,"name":"The Forceful Sentry","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"opp","zone":"hand","scope":"all"}]}
+{"code":42829885,"name":"The Forceful Sentry","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"opp","zone":"hand","scope":"choose","count":1}],"reviewed":true}
 {"code":29826127,"name":"The Forces of Darkness","kind":"trap","effects":[{"when":"activate","actions":["search"],"side":"own","zone":"grave","scope":"target","count":2,"filter":["monster","set:SET_DARK_WORLD"]}]}
 {"code":84080938,"name":"The Forgiving Maiden","kind":"effect","effects":[{"when":"ignition","actions":["search"],"side":"own","zone":"grave","scope":"target","count":1,"filter":["monster"],"cost":["tribute-self"]}]}
 {"code":92223641,"name":"The Fountain in the Sky","kind":"spell","effects":[{"when":"trigger:destroyed-by-battle","actions":["recover"],"side":"own","zone":"self","scope":"self","amounts":[{"recover":"?","to":"own"}],"cost":["banish"],"review":["recover amount depends on the duel: d"]}]}

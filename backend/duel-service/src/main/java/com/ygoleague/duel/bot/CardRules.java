@@ -270,6 +270,7 @@ final class CardRules {
      * monster or the attacker), or null.
      */
     Verdict removal(CardTags.Effect e, Card source, boolean spendsCard, Card event, Board board) {
+        if ("hand".equals(e.zone()) && !"own".equals(e.side())) return handDisruption(e, spendsCard, board);
         Side opp = board.opponent(), me = board.me();
         List<Card> theirs = new ArrayList<>();
         List<Card> mine = new ArrayList<>();
@@ -336,6 +337,38 @@ final class CardRules {
         }
         return new Verdict(gain, target, why);
     }
+
+    /**
+     * Hand disruption (YGO-208: The Forceful Sentry, Delinquent Duo and Confiscation found nothing to hit, the field
+     * removal above never looking at the hand): each card taken from the opponent's hand is worth a card, and one the bot
+     * picks after seeing the hand half a card more (it takes their best), plus {@link #DISRUPTION} for the play itself
+     * (Theo, 2026-12-16: Delinquent Duo and Confiscation "should be played most of the time because of their intangible
+     * disruption value"), against the cost (the card itself, LP) as any removal. An LP cost must leave the bot out of
+     * lethal range (rule 13). Cards that give both players a new hand (Card Destruction) or trade a card each and draw
+     * (Dragged Down into the Grave) gain the bot nothing by themselves.
+     */
+    Verdict handDisruption(CardTags.Effect e, boolean spendsCard, Board board) {
+        int inHand = board.opponent().handCount();
+        if (inHand == 0) return Verdict.no("their hand is empty");
+        if (e.does("draw")) return Verdict.no("a hand trade: both players draw back what they lose");
+        boolean all = "all".equals(e.scope());
+        int taken = all ? inHand : Math.min(inHand, e.count() == null ? 1 : Math.max(1, e.count()));
+        boolean chosen = !all && !"pick".equals(e.scope());   // the bot looks and picks (choose, target)
+        if (!lpSafe(Math.max(0, e.lpCost()), List.of(), 0, board)) return Verdict.no("its LP cost would leave the bot in lethal range");
+        int worth = taken * Values.CARD + (chosen ? HAND_PICK : 0) + DISRUPTION;
+        int cost = cost(e, spendsCard, board);
+        return new Verdict(worth - cost, null, "takes " + taken + " from their hand: worth " + worth + ", costs " + cost);
+    }
+
+    /** What picking the card to take from a hand the bot has seen adds to taking one blind: half a card (YGO-208). */
+    static final int HAND_PICK = Values.CARD / 2;
+
+    /**
+     * What taking cards from the opponent's hand is worth beyond the cards (YGO-208): the plan it breaks and the hand
+     * the bot gets to see. A card, so Delinquent Duo and Confiscation (even and half a card short without it, at the
+     * balanced bot's price of a card for 1000 LP) are played.
+     */
+    static final int DISRUPTION = Values.CARD;
 
     /**
      * What an effect's further targets (YGO-199, {@link CardTags.Target}) take or cost: the opponent's cards it removes
@@ -995,6 +1028,26 @@ final class CardRules {
      */
     private boolean isFlip(CardTags.Effect e, int code) {
         return e.when().equals("flip") || e.when().equals("trigger:flipsummon") && turnsFaceDown(code);
+    }
+
+    /**
+     * What a flip monster's flip would take from the opponent's field as it stands (YGO-208): the monsters (or cards)
+     * its removal hits, the most valuable first, as rule 1 counts them; 0 for a flip that removes nothing of theirs
+     * (draws, searches). Used to decide whether a flip monster is worth a Tribute to Set (Hade-Hane, Nobleman-Eater Bug,
+     * Guardian Sphinx).
+     */
+    int flipWorth(int code, Board board) {
+        for (CardTags.Effect e : values.tags().effects(code)) {
+            if (!isFlip(e, code) || family(e, "effect") != Family.REMOVAL) continue;
+            List<Card> options = new ArrayList<>(values.affected(e, board.opponent(), null));
+            options.sort(Comparator.comparingInt((Card c) -> worthToRemove(e, c, board)).reversed());
+            if (!"all".equals(e.scope())) {
+                int n = e.count() == null ? 1 : Math.max(1, e.count());
+                options = options.subList(0, Math.min(n, options.size()));
+            }
+            return options.stream().mapToInt(c -> Math.max(0, worthToRemove(e, c, board))).sum();
+        }
+        return 0;
     }
 
     /**

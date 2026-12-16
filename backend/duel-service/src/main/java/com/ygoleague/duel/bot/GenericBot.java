@@ -235,7 +235,7 @@ public final class GenericBot implements Bot {
             SummonPlan best = bestSummon(m.summonable(), board, -1);
             int wall = wall(m.summonable(), board);
             if (wall >= 0) return summon(SUMMON, wall);   // rule 25: Cyber Valley against attackers it can't stop otherwise
-            int set = bestSet(m.monsterSettable());
+            int set = bestSet(m.monsterSettable(), board);
             if (set >= 0) return summon(SET_MONSTER, set);
             if (best != null) return summon(best, m.summonable());
 
@@ -734,15 +734,29 @@ public final class GenericBot implements Bot {
 
     /**
      * The monster to Set, or -1: the highest DEF that needs no tribute, plus what a flip monster does (rule 18) or a
-     * floater brings when it's destroyed (rule 24: Sangan's search); never a wall, which works only face-up.
+     * floater brings when it's destroyed (rule 24: Sangan's search); never a wall, which works only face-up. A flip
+     * monster that needs Tributes (YGO-208: Hade-Hane, Nobleman-Eater Bug, Guardian Sphinx were never played) is Set
+     * when what its flip would take from the opponent's field now beats the Tributes it costs, the cheapest ones.
      */
-    private int bestSet(List<CardRef> settable) {
+    private int bestSet(List<CardRef> settable, Board board) {
         int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
-            if (d.level() >= 5) whySummon(d.code(), "only monsters that need no Tribute are Set");
-            if (d.level() >= 5 || rules.isWall(d.code())) continue;
-            int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code());
+            int extra = 0;
+            if (d.level() >= 5) {
+                if (!rules.isFlipMonster(d.code())) { whySummon(d.code(), "only monsters that need no Tribute are Set"); continue; }
+                int tributes = d.level() >= 7 ? 2 : 1;
+                List<Integer> mine = board.me().fieldMonsters().map(rules::tributeValue).sorted().toList();
+                if (mine.size() < tributes) continue;   // the engine wouldn't offer the Set
+                int cost = mine.subList(0, tributes).stream().mapToInt(Integer::intValue).sum();
+                int worth = rules.flipWorth(d.code(), board);
+                if (worth <= cost) {
+                    whySummon(d.code(), "its flip would take " + worth + ", less than its Tributes' " + cost);
+                    continue;
+                }
+                extra = worth - cost;
+            } else if (rules.isWall(d.code())) continue;
+            int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code()) + extra;
             if (score > bestScore) {
                 best = i;
                 bestScore = score;
