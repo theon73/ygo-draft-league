@@ -43,8 +43,8 @@ export function matchStatusLine(m: MatchView): string {
     case "OPEN": return m.challenge ? (m.you === 1 ? `waiting for you to accept · ${bestOf}` : `waiting for ${m.guest!.name} to accept · ${bestOf}`) : `waiting for an opponent · ${bestOf}`;
     case "DECIDING": return `deciding who goes first · ${bestOf}`;
     case "PLAYING": return `game ${m.games.length} in progress · ${bestOf}`;
-    case "FINISHED": return m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
-    default: return m.declined ? "declined" : "closed";
+    case "FINISHED": return m.expired ? `closed: no game in 7 days · ${bestOf}` : m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
+    default: return m.declined ? "declined" : m.expired ? "closed: not accepted within a day" : "closed";
   }
 }
 
@@ -154,6 +154,7 @@ export default function MatchPage() {
       {m.status === "CANCELLED" && (
         <p className="panel">
           {m.declined ? (you === 1 ? "You declined this challenge." : `${m.guest!.name} declined.`)
+            : m.expired ? (m.guest ? "This challenge closed: it wasn't accepted within a day." : "This lobby closed: nobody joined within a day.")
             : m.challenge || m.guest ? "This challenge was withdrawn." : "This lobby was closed."}
         </p>
       )}
@@ -256,9 +257,10 @@ function waitingLine(m: MatchView, players: string[]): string | null {
       return "Rock-paper-scissors for who goes first…";
     }
     case "FINISHED":
-      return m.forfeitedBy !== null ? `${players[m.forfeitedBy]} forfeited the match.` : null;
+      return m.expired ? "The match closed: no game was played in 7 days."
+        : m.forfeitedBy !== null ? `${players[m.forfeitedBy]} forfeited the match.` : null;
     case "CANCELLED":
-      return m.declined ? `${players[1]} declined.` : "This match was closed.";
+      return m.declined ? `${players[1]} declined.` : m.expired ? "This challenge closed: nobody accepted it in time." : "This match was closed.";
     default:
       return null;
   }
@@ -876,11 +878,12 @@ function Finished({ m, busy, act, onGo }: { m: MatchView; busy: boolean; act: Ac
   const players = [m.host, m.guest!];
   const winner = m.winner === null ? null : players[m.winner];
   const other = m.you === 0 ? m.guest! : m.host;
-  const heading = m.winner === m.you ? "You won the match" : winner ? `${winner.name} won the match` : "Match over";
+  const heading = m.expired ? "Match closed" : m.winner === m.you ? "You won the match" : winner ? `${winner.name} won the match` : "Match over";
   return (
     <section className="panel match-panel">
       <h2>{heading}</h2>
       {m.forfeitedBy !== null && <p className="muted">{m.forfeitedBy === m.you ? "You" : players[m.forfeitedBy].name} forfeited.</p>}
+      {m.expired && <p className="muted">No game was played in 7 days, so it closed with no winner.</p>}
       {m.gauntlet && (
         <p className="muted small">
           {m.games.length === 1 ? "The game is" : "The games are"} in <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link>'s results.

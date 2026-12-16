@@ -64,7 +64,7 @@ function MatchItem({ m }: { m: MatchView }) {
   const title = `vs ${other?.name ?? "?"}`;
   const won = m.winner === m.you;
   const mine = m.you === 1 ? [m.guestWins, m.hostWins] : [m.hostWins, m.guestWins];
-  const outcome = m.winner === null ? "Draw" : `${won ? "Won" : "Lost"}${m.settings.bestOf > 1 ? ` ${mine[0]}–${mine[1]}` : ""}`;
+  const outcome = m.expired ? "Closed" : m.winner === null ? "Draw" : `${won ? "Won" : "Lost"}${m.settings.bestOf > 1 ? ` ${mine[0]}–${mine[1]}` : ""}`;
   const games = m.games.filter((g) => g.status === "FINISHED");
   return (
     <li className="duel-list-item">

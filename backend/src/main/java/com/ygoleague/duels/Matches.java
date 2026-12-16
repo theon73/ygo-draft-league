@@ -62,12 +62,28 @@ import java.util.UUID;
  * Statuses: OPEN (waiting for a guest; with {@code guest_id} set, a challenge waiting for that player), DECIDING (who goes first in the next game), PLAYING (a game is on: {@code
  * duel_id}), FINISHED, CANCELLED (the host closed the lobby before anyone joined, or the challenged player declined:
  * {@code forfeited_by} is then the guest).
+ * <p>
+ * <b>Old matches close on their own</b> (YGO-205; Theo, 2026-12-15), so open lists don't fill with matches nobody will
+ * play: a lobby or challenge nobody accepted in {@link #OPEN_DAYS} days is closed (CANCELLED), and a match with no game
+ * for {@link #IDLE_DAYS} days is closed between games (FINISHED with no winner; its games and replays stay, and in a
+ * Gauntlet the games played count as recorded). Both players are told. A league match never expires: its result belongs
+ * to the league. {@code expired_at} marks a match closed this way ({@link MatchSweeper} runs {@link #expire}).
  */
 @Service
 public class Matches {
 
     /** Open lobbies a user may have at once. */
     static final int MAX_OPEN = 10;
+    /** YGO-205: days a lobby or challenge waits for someone to accept, and days a match may go without a game. */
+    static final int OPEN_DAYS = 1, IDLE_DAYS = 7;   // Theo, 2026-12-16
+    /**
+     * The matches that have gone stale (YGO-205): open for {@link #OPEN_DAYS} days, or between games with nothing done
+     * for {@link #IDLE_DAYS} days (a game ending, a hand played, a deck changed all count). Never a league match's.
+     */
+    private static final String STALE = """
+            season_match_id is null and ((status = 'OPEN' and created_at < now() - make_interval(days => %d))
+                                         or (status = 'DECIDING' and updated_at < now() - make_interval(days => %d)))"""
+            .formatted(OPEN_DAYS, IDLE_DAYS);
     static final int MAX_LP = 100_000, MAX_HAND = 20, MAX_DRAW = 5;
     /** The turn clock's choices are free within these (DuelSpec.Rules checks the same). */
     static final int MIN_TURN_SECONDS = DuelSpec.Rules.MIN_TURN_SECONDS, MAX_TURN_SECONDS = DuelSpec.Rules.MAX_TURN_SECONDS;
@@ -167,13 +183,14 @@ public class Matches {
      * the guest declined it. {@code rematch}: the code of the match asked for from this one with "Play again", if any.
      * {@code league}: the league match it plays (YGO-192). {@code replay}: a request to replay a game, waiting for an
      * answer. {@code canReplay}: a game can be asked to be replayed now. {@code yourDeckId}: your deck (as decks are
-     * chosen; a Gauntlet player in a Gauntlet duel), for changing it between games.
+     * chosen; a Gauntlet player in a Gauntlet duel), for changing it between games. {@code expired} (YGO-205): closed
+     * because nobody accepted it in time (CANCELLED) or no game was played for too long (FINISHED, no winner).
      */
     public record View(String code, String status, Person host, Person guest, Integer you, Settings settings,
                        String banListName, String yourDeck, int hostWins, int guestWins, DecisionView decision,
                        UUID duelId, List<Game> games, Integer winner, Integer forfeitedBy, Instant createdAt,
                        GauntletRef gauntlet, boolean challenge, boolean declined, String rematch, LeagueRef league,
-                       ReplayRequest replay, boolean canReplay, String yourDeckId) {}
+                       ReplayRequest replay, boolean canReplay, String yourDeckId, boolean expired) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -258,6 +275,50 @@ public class Matches {
     @Transactional
     public void sweep(String code) {
         if (service.configured()) refresh(lock(code));
+    }
+
+    /** The codes of matches gone stale (YGO-205), oldest first, for {@link MatchSweeper} to {@link #expire}. */
+    @Transactional(readOnly = true)
+    public List<String> stale() {
+        return db.sql("select code from duel_match where " + STALE + " order by updated_at").query(String.class).list();
+    }
+
+    /**
+     * Closes a match gone stale (YGO-205), checked again under its lock (someone may have just joined or played): an open
+     * lobby or challenge is cancelled, a match between games finished with no winner. Both players are told. False if it
+     * wasn't stale after all.
+     */
+    @Transactional
+    public boolean expire(String code) {
+        M m = lock(code);
+        boolean stale = db.sql("select exists (select 1 from duel_match where id = ? and " + STALE + ")")
+                .param(m.id).query(Boolean.class).single();
+        if (!stale) return false;
+        boolean open = "OPEN".equals(m.status);
+        m.status = open ? "CANCELLED" : "FINISHED";
+        m.replay = null;
+        m.expired = true;
+        save(m);
+        db.sql("update duel_match set expired_at = now() where id = ?").param(m.id).update();
+        String where = m.gauntletId != null ? gauntletName(m.gauntletId) + ": " : "";
+        if (open && m.guestId == null) {
+            inbox.send(m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, null, "Your duel lobby closed",
+                    "Nobody joined it within " + days(OPEN_DAYS) + ".", link(m)));
+        } else if (open) {
+            String host = name(m.hostId), guest = name(m.guestId);
+            inbox.send(m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, null, "Your challenge to " + guest + " closed",
+                    where + guest + " didn't accept it within " + days(OPEN_DAYS) + ".", link(m)));
+            inbox.send(m.guestId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, null, host + "'s challenge closed",
+                    where + "You didn't accept it within " + days(OPEN_DAYS) + ".", link(m)));
+        } else {
+            String host = name(m.hostId), guest = name(m.guestId);
+            boolean played = m.hostWins + m.guestWins > 0;
+            String detail = where + "No game in " + days(IDLE_DAYS) + (played ? "; it stopped at " + host + " " + m.hostWins + ", "
+                    + guest + " " + m.guestWins + (m.gauntletId != null ? " (those games count in the Gauntlet)" : "") : "") + ".";
+            inbox.send(m.hostId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, null, "Your match with " + guest + " closed", detail, link(m)));
+            inbox.send(m.guestId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, null, "Your match with " + host + " closed", detail, link(m)));
+        }
+        return true;
     }
 
     /** People you can invite: your friends, then people you share a Gauntlet or league with. */
@@ -759,7 +820,7 @@ public class Matches {
      * came after it (a forfeit isn't a game). Null in a Gauntlet duel, whose games are recorded as they end.
      */
     private UUID replayable(M m) {
-        if (m.gauntletId != null || m.guestId == null) return null;
+        if (m.gauntletId != null || m.guestId == null || m.expired) return null;
         if ("PLAYING".equals(m.status)) return m.duelId;
         if (!"DECIDING".equals(m.status) && !"FINISHED".equals(m.status)) return null;
         if (m.forfeitedBy != null) return null;
@@ -800,7 +861,7 @@ public class Matches {
         String yourDeck = you == null ? null
                 : you == 0 ? practice.deckLabel(m.hostId, m.hostDeck) : practice.deckLabel(m.guestId, m.guestDeck);
         Integer winner = null;
-        if ("FINISHED".equals(m.status)) {
+        if ("FINISHED".equals(m.status) && !m.expired) {
             winner = m.forfeitedBy != null ? 1 - m.forfeitedBy : m.hostWins > m.guestWins ? 0 : 1;
         }
         GauntletRef gauntlet = m.gauntletId == null ? null
@@ -811,7 +872,7 @@ public class Matches {
                 banListName, yourDeck, m.hostWins, m.guestWins, decisionView(m.decision, you), m.duelId, games, winner,
                 declined ? null : m.forfeitedBy, m.createdAt, gauntlet, "OPEN".equals(m.status) && m.guestId != null, declined,
                 "FINISHED".equals(m.status) ? rematchOf(m.id) : null, league, m.replay,
-                you != null && replayable(m) != null, you == null ? null : you == 0 ? m.hostDeck : m.guestDeck);
+                you != null && replayable(m) != null, you == null ? null : you == 0 ? m.hostDeck : m.guestDeck, m.expired);
     }
 
     /** The league match's ids and labels, for the match page's link back to the schedule. */
@@ -860,6 +921,11 @@ public class Matches {
         return String.join(" · ", parts);
     }
 
+    /** "a day", "7 days". */
+    private static String days(int n) {
+        return n == 1 ? "a day" : n + " days";
+    }
+
     private static String clock(int seconds) {
         return seconds % 60 == 0 ? seconds / 60 + " min" : seconds + " s";
     }
@@ -883,12 +949,14 @@ public class Matches {
         Long gauntletId;
         Long seasonMatchId;
         ReplayRequest replay;
+        boolean expired;
     }
 
     private M lock(String code) {
         return db.sql("""
                         select id, code, host_id, guest_id, host_deck, guest_deck, settings::text, status, host_wins, guest_wins,
-                               decision::text, duel_id, forfeited_by, created_at, gauntlet_id, season_match_id, replay_request::text
+                               decision::text, duel_id, forfeited_by, created_at, gauntlet_id, season_match_id, replay_request::text,
+                               expired_at is not null
                         from duel_match where code = ? for update""")
                 .param(code)
                 .query((rs, n) -> {
@@ -911,6 +979,7 @@ public class Matches {
                     m.gauntletId = (Long) rs.getObject(15);
                     m.seasonMatchId = (Long) rs.getObject(16);
                     m.replay = rs.getString(17) == null ? null : json.readValue(rs.getString(17), ReplayRequest.class);
+                    m.expired = rs.getBoolean(18);
                     return m;
                 })
                 .optional().orElseThrow(Matches::notFound);
