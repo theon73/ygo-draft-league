@@ -1893,3 +1893,26 @@ engine (`pools/tag-audit-2017.md`: 1,410 targeting cards, 414 reached, 25 differ
 Still open for the 2017 card rules (bots-2017-card-rules): 1,463 cards the bot leaves to the fallback (148 untagged:
 `pools/rule-coverage.md`), 19 cards with targets in two places no rule weighs yet (`FurtherTargetsTest.NOT_COUNTED`),
 and 1,357 cards on the review list.
+
+## Hand disruption and Tribute flip monsters (YGO-208)
+
+From the card-power run's "drawn but never played" list (`docs/card-power.md`), the two gaps Theo picked first
+(2026-12-16):
+
+- **Hand disruption** (rule 3's removal, the opponent's hand). The removal rule counted only the field, so The
+  Forceful Sentry, Delinquent Duo and Confiscation always found "nothing to hit". Now each card taken from their hand
+  is worth a card, and a card the bot picks after seeing the hand (Sentry, Confiscation) half a card more
+  (`CardRules.HAND_PICK`: it takes their best), plus a card for the disruption itself (`CardRules.DISRUPTION`: the
+  plan it breaks, the hand it shows; Theo: Delinquent Duo and Confiscation "should be played most of the time because
+  of their intangible disruption value"); against the usual cost (the card itself, LP at rule 13's price). Not with
+  an empty hand, nor when the LP cost would leave the bot in lethal range (rule 13's safety limit). Card Destruction and Dragged Down into the Grave give both players cards back, so they gain
+  nothing by themselves and stay unplayed. The tags took "look at the hand" for the whole hand: Sentry and
+  Confiscation now take 1 card the player chooses, Delinquent Duo 2 (`pools/tag-overrides.jsonl`).
+- **Flip monsters that need a Tribute** (rule 18 with rule 19). Rule 18 Sets flip monsters rather than summon them,
+  but only monsters needing no Tribute were ever Set, so Hade-Hane, Nobleman-Eater Bug and Guardian Sphinx never
+  reached the field. Now one is Set when what its flip would take from the opponent's field as it stands (rule 1's
+  worth of the monsters it bounces or destroys) beats its Tributes, the cheapest by rule 19.
+
+Measured with `whyNotPlayed` (200 duels a card), played in the duels they're offered: The Forceful Sentry 100%,
+Confiscation 94%, Delinquent Duo 85% (all 0% before); Hade-Hane 18%, Guardian Sphinx 25%, Nobleman-Eater Bug 36% (all
+about 0% before; the rest are prompts where the opponent has no monster to hit).
