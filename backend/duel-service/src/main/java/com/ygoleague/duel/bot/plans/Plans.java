@@ -53,7 +53,18 @@ public final class Plans {
                     "Creature Swap on Flying Kamakiri #1, then attacks it to float a Hunter Owl; Icarus Attack on two of "
                             + "the opponent's cards at the first chance on their turn; Harpies' Hunting Ground after the "
                             + "Harpie's summon unless they have a Spell or Trap to hit (docs/deck-plans/harpies.md)", "deck"),
-                    HarpiesPlan::new));
+                    HarpiesPlan::new),
+            new Entry(new Info(ZombiesPlan.ID, "Zombies",
+                    "Pyramid Turtle into Ryu Kokki; Zombie Master sends the Level 5+ Zombies stuck in hand for Book of "
+                            + "Life and Il Blud and revives Pyramid Turtle or Spirit Reaper; Goblin Zombie fetches Zombie "
+                            + "Master; Spirit Reaper always Set; under Patrician the attacks go to Spirit Reaper or Pyramid "
+                            + "Turtle (docs/deck-plans/zombies.md)", "deck"),
+                    ZombiesPlan::new),
+            new Entry(new Info(LegendaryOceanPlan.ID, "Legendary Ocean",
+                    "A Legendary Ocean first so the Level 5s come out without Tributes; Levia-Dragon - Daedalus wipes the "
+                            + "field unless the bot is ahead; Fenrir and Mother Grizzly as Tributes; Nobleman of "
+                            + "Extermination on any Set card (docs/deck-plans/legendary-ocean.md)", "deck"),
+                    LegendaryOceanPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));

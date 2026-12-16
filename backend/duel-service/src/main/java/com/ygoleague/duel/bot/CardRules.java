@@ -470,9 +470,27 @@ final class CardRules {
             boolean doubles = board.myLp() < board.opponentLp();
             return equipPlaced(m -> (doubles ? 2 * originalAttack(m) : originalAttack(m) / 2) - m.attack(), false, card.get(), board);
         }
+        int counted = countedEquip(code, board);
+        if (counted > 0) return equipPlaced(m -> counted, false, card.get(), board);
         if (atk == 0 && !cannotAttack) return Verdict.no("an equip the rules don't value yet");
         final int fixed = atk;
         return equipPlaced(m -> fixed, cannotAttack, card.get(), board);
+    }
+
+    static final int MAGE_POWER = 83746708, UNITED_WE_STAND = 56747793;
+
+    /**
+     * The ATK an equip that counts the bot's field would add now (YGO-197; the tags only say "it varies"): Mage Power
+     * 500 per Spell/Trap the bot controls, itself included once it's out; United We Stand 800 per face-up monster the
+     * bot controls. 0 for any other equip.
+     */
+    static int countedEquip(int code, Board board) {
+        if (code == MAGE_POWER) {
+            long others = board.me().fieldSpells().filter(c -> c.faceUp() || c.code() != MAGE_POWER).count();
+            return 500 * (int) (others + 1);
+        }
+        if (code == UNITED_WE_STAND) return 800 * (int) board.me().fieldMonsters().filter(Card::faceUp).count();
+        return 0;
     }
 
     /** Megamorph's {@code statVaries} tag: ATK doubled or halved by the LP (YGO-178). */

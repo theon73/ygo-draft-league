@@ -1768,3 +1768,17 @@ the Mummy and Spellbinding Circle for 2 Card of Safe Return; Legendary Ocean wit
 The edited lists play cleanly too (1,200 duels, no refused answers or script errors).
 
 Tests: `BotDecks2008Test`.
+
+## Equips that count the field (YGO-197)
+
+The branch-point test on the Zombies and Legendary Ocean decks found the bot never equipping United We Stand or Mage
+Power (search right 15 to 5 and 10 to 1 on "battle -> equip"): their tags say only that the boost varies, so the equip
+rules passed them as "an equip the rules don't value yet". Now `CardRules.countedEquip` works it out from the board and
+the equip rules (5 and 6) judge it like a fixed boost:
+
+| Equip | Boost |
+|---|---|
+| Mage Power | 500 x the Spells and Traps the bot controls, the Field Spell and Mage Power itself included |
+| United We Stand | 800 x the face-up monsters the bot controls |
+
+Not done: the summon rules' "an equip still to come this turn" (`GenericBot.equipBoost`) still counts these two as 0.

@@ -32,7 +32,7 @@ epics:
     goal: >
       Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
       repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
-    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186]
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195]
 
   - id: gauntlet-2008
     title: Gauntlet March 2008, calibrated
@@ -99,16 +99,6 @@ items:
     links: [docs/ux-guidelines.md]
 
   # ---- Bot duels for March 2008 ----
-  - id: YGO-195
-    title: More bot decks for March 2008
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo's Harpies, Zombies, Legendary Ocean and Crystal Beasts as sim decks, triaged (duelSim round robin and the
-      branch-point test), plus the two general rules Theo agreed 2026-12-15: no discarding a card to search for one
-      already held, and a summon counts the field's boosts. Theo publishes the decks on the Bot Decks page.
-    links: [docs/bot-card-rules.md, docs/bot-development.md]
-
   - id: YGO-196
     title: Harpies game plan, Hunter Owl and Topaz Tiger stats
     status: doing
@@ -120,16 +110,26 @@ items:
       Topaz Tiger 2000 on its own turn, for every deck.
     links: [docs/deck-plans/harpies.md]
 
-  - id: plans-2008-decks
-    title: Game plans for Zombies, Legendary Ocean and Crystal Beasts
-    status: next
+  - id: YGO-197
+    title: Zombies and Legendary Ocean game plans; Mage Power and United We Stand valued
+    status: doing
     epic: bot-duels-2008
     needs: [YGO-196]
     notes: >
-      Theo's play notes 2026-12-15. Zombies (Pyramid Turtle into Ryu Kokki, Zombie Master's discards and revivals,
-      Spirit Reaper Set) with Legendary Ocean (Level 5s free under the Ocean, Daedalus's wipe, Fenrir as a Tribute);
-      then Crystal Beasts on its own (the longest list). Each plan checked with the branch-point test and one short
-      before/after run.
+      From Theo's notes 2026-12-15: Pyramid Turtle into Ryu Kokki, Zombie Master's sends and revivals, Spirit Reaper
+      Set, Patrician's attack targets; the Ocean first, Daedalus's wipe unless ahead, Fenrir and Mother Grizzly as
+      Tributes, Nobleman of Extermination on any Set card. For every deck: Mage Power and United We Stand count the field.
+    links: [docs/deck-plans/zombies.md, docs/deck-plans/legendary-ocean.md]
+
+  - id: plans-2008-decks
+    title: Crystal Beasts game plan
+    status: next
+    epic: bot-duels-2008
+    needs: [YGO-197]
+    notes: >
+      Theo's play notes 2026-12-15 (the longest list): Pegasus first, Crystal Promise on Ruby Carbuncle, keep Spell/Trap
+      Zones free, Ancient City - Rainbow Ruins, Rainbow Dragon's seven names. Checked with the branch-point test and one
+      short before/after run.
     links: [docs/deck-plans/TEMPLATE.md]
 
   # ---- Gauntlet March 2008, calibrated ----
