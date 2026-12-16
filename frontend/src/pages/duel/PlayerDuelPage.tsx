@@ -9,7 +9,7 @@ import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, EngineNotes, MasterRuleField, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
-import { matchStatusLine, shortDate } from "./MatchPage";
+import { ByDay, MatchKind, isOpenMatch, openMatchState, opponentOf, timeOfDay } from "./duelLists";
 import { useWorkspace } from "../../hooks/useWorkspace";
 
 const DEFAULT_LP = 8000;
@@ -43,8 +43,9 @@ export default function PlayerDuelPage() {
     );
   }
 
-  const going = matches?.filter((m) => m.status !== "FINISHED") ?? [];
-  const over = matches?.filter((m) => m.status === "FINISHED") ?? [];
+  // YGO-203: the matches still open (lobbies, challenges, deciding, playing); finished ones and their replays are on
+  // your profile.
+  const open = matches?.filter(isOpenMatch) ?? [];
   return (
     <div className="page duels-page">
       <h1>Player Duel</h1>
@@ -52,16 +53,18 @@ export default function PlayerDuelPage() {
       <div className="duels-columns">
         <div className="duels-main"><NewMatch /></div>
         <section className="duels-side">
-          <h2>Your matches</h2>
+          <h2>Open matches</h2>
           <div className="duels-side-list">
             {matches === null ? <Loading what="your matches" />
-              : matches.length === 0 ? <p className="muted">No matches yet: open a lobby and send its link to your opponent.</p>
-              : (
-                <ul className="duel-list">
-                  {[...going, ...over].map((m) => <MatchRow key={m.code} match={m} />)}
-                </ul>
-              )}
+              : open.length === 0 ? <p className="muted">No open matches: open a lobby and send its link to your opponent.</p>
+              : <ByDay items={open} when={(m) => m.createdAt} keyOf={(m) => m.code} label="Open matches"
+                       render={(m) => <MatchRow key={m.code} match={m} />} />}
           </div>
+          {session?.user?.userId && (
+            <p className="muted small duels-side-foot">
+              Finished matches and their replays are on <Link to={`/players/${session.user.userId}?tab=replays`}>your profile</Link>.
+            </p>
+          )}
         </section>
       </div>
     </div>
@@ -69,22 +72,22 @@ export default function PlayerDuelPage() {
 }
 
 function MatchRow({ match: m }: { match: MatchView }) {
-  const other = m.you === 0 ? m.guest : m.host;
+  const other = opponentOf(m);
   const title = other ? `vs ${other.name}` : "Open lobby";
-  const score = m.you === 1 ? `${m.guestWins}–${m.hostWins}` : `${m.hostWins}–${m.guestWins}`;
-  const outcome = m.status === "FINISHED" ? (m.winner === m.you ? "Won" : "Lost") : null;
+  const state = openMatchState(m);
   return (
     <li className="duel-list-item">
       <div>
-        <strong>{title}</strong>
-        <span className="muted duel-list-meta">{matchStatusLine(m)}</span>
+        <strong className="duel-list-name" title={title}>{title}</strong> <MatchKind m={m} />
+        <span className={`duel-list-meta ${state.yours ? "duel-list-yours" : "muted"}`}>{state.text}</span>
       </div>
-      <span className="muted duel-list-date">{shortDate(m.createdAt)}</span>
-      {m.guest && <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome ?? score}</span>}
+      {m.guest && m.status !== "OPEN" && m.settings.bestOf > 1 && (
+        <span className="duel-outcome" title="Games won">{m.you === 1 ? `${m.guestWins}–${m.hostWins}` : `${m.hostWins}–${m.guestWins}`}</span>
+      )}
+      <span className="muted duel-list-date">{timeOfDay(m.createdAt)}</span>
       <div className="duel-row-actions">
-        <Link to={`/duels/match/${m.code}`} className={`button sm ${m.status === "FINISHED" ? "" : "primary"}`}>
-          {m.status === "FINISHED" ? "View" : "Open"}
-        </Link>
+        {/* The word says why it's gold (YGO-203): Play when the match waits on you, View while it waits on them. */}
+        <Link to={`/duels/match/${m.code}`} className={`button sm ${state.yours ? "primary" : ""}`}>{state.yours ? "Play" : "View"}</Link>
       </div>
     </li>
   );

@@ -57,23 +57,28 @@ export function HistoryTable({ entries }: { entries: Entry[] }) {
   );
 }
 
-const HEIGHT = 200;
+const DEFAULT_HEIGHT = 200, MIN_HEIGHT = 110, MAX_HEIGHT = 360;
 const PAD = { top: 14, right: 16, bottom: 26, left: 44 };
 
 /**
  * The rating after each result, oldest to newest, as one line (one point per result, evenly spaced: results come in
  * bursts, so a time axis would bunch them). A dashed line marks the starting rating. Hover or tap a point for its result.
  */
-export function RatingChart({ entries, start }: { entries: Entry[]; start: number }) {
+export function RatingChart({ entries, start, fill = false }: { entries: Entry[]; start: number; fill?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
+  // `fill` (YGO-203, the profile fitting the window): as tall as the space its box is given, within limits; without it,
+  // or where the box isn't given a height (a phone, where the page scrolls), the usual HEIGHT.
+  const [boxHeight, setBoxHeight] = useState(0);
+  const HEIGHT = fill && boxHeight >= MIN_HEIGHT ? Math.min(boxHeight, MAX_HEIGHT) : DEFAULT_HEIGHT;
   const [hover, setHover] = useState<number | null>(null);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => { setWidth(el.clientWidth); setBoxHeight(el.clientHeight); });
     ro.observe(el);
     setWidth(el.clientWidth);
+    setBoxHeight(el.clientHeight);
     return () => ro.disconnect();
   }, []);
 
@@ -98,8 +103,8 @@ export function RatingChart({ entries, start }: { entries: Entry[]; start: numbe
   const e = hover !== null ? entries[hover - 1] : null;
 
   return (
-    <figure className="rating-chart" aria-label="Rating after each result">
-      <div ref={box} className="rating-chart-box" onMouseMove={(ev) => onMove(ev.clientX)} onMouseLeave={() => setHover(null)}
+    <figure className={`rating-chart ${fill ? "fill" : ""}`} aria-label="Rating after each result">
+      <div ref={box} className={`rating-chart-box ${fill ? "fill" : ""}`} onMouseMove={(ev) => onMove(ev.clientX)} onMouseLeave={() => setHover(null)}
            onTouchStart={(ev) => onMove(ev.touches[0].clientX)}>
         <svg width={width} height={HEIGHT} role="img" aria-label={`Rating from ${start} to ${values[values.length - 1]} over ${entries.length} results`}>
           {ticks.map((t) => (

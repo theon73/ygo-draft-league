@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { apiPut, type MyProfile, type PlayerProfile, type WinRecord } from "../api/client";
 import AvatarPicker from "../components/AvatarPicker";
 import { useSession } from "../auth/session";
@@ -11,6 +11,8 @@ import { FriendButton } from "./FriendsPage";
 import { HistoryTable, RatingChart } from "./gauntlet/PlayerHistoryPage";
 import { UsernameField } from "./AccountPage";
 import MyDiscordWidget from "../components/MyDiscord";
+import DuelHistory from "./duel/DuelHistory";
+import { useWorkspace } from "../hooks/useWorkspace";
 
 // A player's profile (YGO-84; Theo 2026-12-03): widgets rather than one long page. Who they are (their first and last
 // name only for friends); their Gauntlet stats with the rating chart and results; their top 3 most-picked cards; the
@@ -19,6 +21,9 @@ import MyDiscordWidget from "../components/MyDiscord";
 // username and name are edited in place (Theo, 2026-12-04): click one; a username change asks to confirm.
 
 const RECENT = 5;
+
+type ProfileTab = "overview" | "replays" | "discord";
+const PROFILE_TABS: [ProfileTab, string][] = [["overview", "Overview"], ["replays", "Replays"], ["discord", "Discord"]];
 
 function since(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -40,6 +45,9 @@ export default function ProfilePage() {
   const user = session?.user;
   const profile = useApi<PlayerProfile>(user ? `/players/${userId}` : null, `${user?.identity}-${userId}`);
   const [allResults, setAllResults] = useState(false);
+  const [params] = useSearchParams();
+  // YGO-203: the profile fits the window from tablet width up (its panels scroll on their own), with tabs on your own.
+  useWorkspace();
 
   if (!session) return <Loading />;
   if (!user) return <section><h1>Player</h1><p>Sign in to see players' profiles.</p></section>;
@@ -50,6 +58,10 @@ export default function ProfilePage() {
   const h = p.header;
   const ladder = p.gauntlet.ladder;
   const entries = ladder.entries;
+  // Your own profile has tabs (YGO-203): the overview, your finished duels and matches with their replays, and your
+  // Discord pings.
+  const asked = params.get("tab");
+  const tab: ProfileTab = h.you && (asked === "replays" || asked === "discord") ? asked : "overview";
 
   return (
     <section className="profile">
@@ -69,7 +81,23 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <div className="profile-grid">
+      {h.you && (
+        <nav className="tabs profile-tabs" aria-label="Your profile">
+          {PROFILE_TABS.map(([id, label]) => (
+            <Link key={id} to={id === "overview" ? "?" : `?tab=${id}`} replace className={tab === id ? "active" : ""}
+                  aria-current={tab === id ? "page" : undefined}>{label}</Link>
+          ))}
+        </nav>
+      )}
+
+      {tab === "replays" && (
+        <section className="panel widget widget-duels duels-side profile-tab-panel">
+          <DuelHistory />
+        </section>
+      )}
+      {tab === "discord" && <section className="panel widget widget-discord profile-tab-panel"><MyDiscordWidget /></section>}
+
+      {tab === "overview" && <div className="profile-grid">
         {/* Gauntlet stats: the numbers, then the rating chart. */}
         <section className="panel widget widget-gauntlet">
           <h2>Gauntlet</h2>
@@ -80,7 +108,7 @@ export default function ProfilePage() {
             <div className="stat"><span className="stat-value">{p.gauntlet.decks}</span><span className="stat-label">{p.gauntlet.decks === 1 ? "deck" : "decks"} drafted</span></div>
             <div className="stat"><span className="stat-value">{p.gauntlet.averageScore?.toFixed(1) ?? "–"}</span><span className="stat-label">avg deck score</span></div>
           </div>
-          {entries.length > 0 ? <RatingChart entries={[...entries].reverse()} start={ladder.start} />
+          {entries.length > 0 ? <RatingChart entries={[...entries].reverse()} start={ladder.start} fill />
             : <p className="muted small">No confirmed Gauntlet games yet.</p>}
         </section>
 
@@ -156,7 +184,7 @@ export default function ProfilePage() {
         {/* Gauntlet results, newest first: the latest few, or all. */}
         {entries.length > 0 && (
           <section className="panel widget widget-results">
-            <h2>Gauntlet results <span className="muted">{entries.length}</span></h2>
+            <h2>Gauntlet results</h2>
             <HistoryTable entries={allResults ? entries : entries.slice(0, RECENT)} />
             {entries.length > RECENT && (
               <button className="link small" onClick={() => setAllResults((a) => !a)}>{allResults ? "Show fewer" : `Show all ${entries.length}`}</button>
@@ -164,9 +192,7 @@ export default function ProfilePage() {
           </section>
         )}
 
-        {/* Your Discord pings (YGO-139), only on your own profile. */}
-        {h.you && <section className="panel widget widget-discord"><MyDiscordWidget /></section>}
-      </div>
+      </div>}
     </section>
   );
 }
