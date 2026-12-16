@@ -161,7 +161,11 @@ final class Values {
     /** Whether a card passes an effect's filters, as far as this seat can see it or remembers it. */
     boolean passes(CardTags.Effect e, Card c) {
         Card seen = c.known() && c.faceUp() ? c : memory.recall(c);
-        Card stats = seen == null ? c : seen;
+        return passes(e, c, seen == null ? c : seen);
+    }
+
+    /** {@link #passes(CardTags.Effect, Card)} with the card's stats as given (the tag audit, YGO-199, sees every card). */
+    static boolean passes(CardTags.Effect e, Card c, Card stats) {
         for (String f : e.filter()) {
             boolean ok = switch (f) {
                 case "faceup" -> c.faceUp();
@@ -170,7 +174,12 @@ final class Values {
                 case "defense" -> !c.inAttack();
                 case "facedown-defense" -> !c.faceUp() && !c.inAttack();
                 case "spelltrap" -> c.location() == LOCATION_SZONE;
-                case "monster" -> c.location() == LOCATION_MZONE;
+                // On the field a monster is what's in a Monster Zone (a Crystal Beast in a Spell & Trap Zone isn't);
+                // in the Graveyard or banished, it's the card's kind (YGO-199: Burial from a Different Dimension).
+                case "monster" -> c.location() == LOCATION_MZONE || c.location() != LOCATION_SZONE && (c.isMonster() || !c.known());
+                case "normal" -> c.isMonster() && (c.type() & 0x10) != 0 || !c.known();
+                case "continuous" -> (c.type() & 0x20000) != 0 || !c.known();
+                case "fusion" -> (c.type() & 0x40) != 0 || !c.known();
                 case "spell" -> c.isSpell() || !c.known();
                 case "trap" -> c.isTrap() || !c.known();
                 case "token" -> isToken(c);

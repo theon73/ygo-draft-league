@@ -1095,7 +1095,7 @@ final class CoverageTier1 {
 
     private static CardTags.Effect destroyOne() {
         return new CardTags.Effect("activate", List.of("destroy"), "opp", "monster", "target", 1, null, List.of(), List.of(),
-                null, null, false, false, false, List.of(), false, false, null, false);
+                null, null, false, false, false, List.of(), false, false, null, false, List.of());
     }
 
     private int handWorth(Card c) {

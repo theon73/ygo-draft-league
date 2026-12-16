@@ -174,6 +174,20 @@ tasks.register('branchBench', JavaExec) {
     systemProperty 'duel.engine.vendor', file('vendor').path
 }
 
+// The tag audit (YGO-199): the engine's targets against the card tags' for every targeting card; pools/tag-audit.md.
+tasks.register('tagAudit', JavaExec) {
+    group = 'verification'
+    description = 'Compare the card tags with the targets the engine offers (YGO-199): --args="pool=pools/tcg-2008-03-01.tsv out=pools/tag-audit.md cards=<code,code>"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.TagAudit'
+    if (project.hasProperty('tagAuditDebug')) systemProperty 'tagaudit.debug', 'true'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 tasks.register('poolCheck', JavaExec) {
     group = 'duel engine'
     description = 'Bot duels with random decks from a card pool, reporting crashes, refused answers and script errors (YGO-187): --args="pool=pools/x.tsv duels=1000 ruleset=MR5"'

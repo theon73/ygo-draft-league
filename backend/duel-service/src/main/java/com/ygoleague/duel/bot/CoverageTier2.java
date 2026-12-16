@@ -405,7 +405,7 @@ final class CoverageTier2 {
     /** A lock that stops every attack of a side ("opp" or "both"), for {@link CardRules#lockWorth}. */
     private static CardTags.Effect stopAll(String side) {
         return new CardTags.Effect("continuous", List.of("cannot-attack"), side, "monster", "all", null, null, List.of(), List.of(),
-                null, null, false, false, false, List.of(), false, false, null, false);
+                null, null, false, false, false, List.of(), false, false, null, false, List.of());
     }
 
     /**
