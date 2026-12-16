@@ -26,6 +26,26 @@ class ViewsTest {
     };
 
     @Test
+    void aPromptsCardsGetTheirTypeAndBoardCardsKeepTheirs() {
+        // YGO-201: a Deck search lists monsters, Spells and Traps apart, so the prompt's cards say which they are
+        Views.Texts typed = new Views.Texts() {
+            public int catalogCode(int code) { return code; }
+            public String name(int code) { return "card " + code; }
+            public String describe(long description) { return null; }
+            public Integer type(int code) { return code == 12580477 ? 0x2 : 0x21; }
+        };
+        JsonNode node = JSON.readTree("""
+                {"kind": "SelectCard", "cards": [
+                  {"code": 12580477, "controller": 0, "location": 1, "sequence": 3},
+                  {"code": 0, "controller": 0, "location": 1, "sequence": 4}],
+                 "board": {"code": 46986414, "type": 17, "location": 4}}""");
+        Views.label(node, typed);
+        assertThat(node.at("/cards/0/type").intValue()).isEqualTo(0x2);
+        assertThat(node.at("/cards/1/type").isMissingNode()).as("a hidden card stays hidden").isTrue();
+        assertThat(node.at("/board/type").intValue()).as("a board card's own type stays").isEqualTo(17);
+    }
+
+    @Test
     void cardsGetNamesAndTheCatalogsNumbersEffectsTheirText() {
         JsonNode node = JSON.readTree("""
                 {"kind": "SelectChain", "chains": [

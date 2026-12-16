@@ -1,4 +1,4 @@
-import { type Answer, type Board, type CardRef, LOCATION, type Prompt } from "../../api/duel";
+import { type Answer, type Board, type CardRef, LOCATION, type Prompt, TYPE } from "../../api/duel";
 import { cardKey, placeKey } from "./Field";
 
 /** Something you can do with a card now: a menu item's label and the answer it sends. */
@@ -290,3 +290,27 @@ function sumValue(param: number): string {
 }
 
 export { cardKey };
+
+// ---- the order choices are shown in
+
+/** Monsters, then Spells, then Traps; a card of unknown kind last. */
+function kindRank(c: CardRef): number {
+  const t = c.type ?? 0;
+  return t & TYPE.MONSTER ? 0 : t & TYPE.SPELL ? 1 : t & TYPE.TRAP ? 2 : 3;
+}
+
+/**
+ * The order to show a choice's cards in, as indices into {@code cards} (YGO-201). The engine lists a Deck search in the
+ * Deck's own order: its starting shuffle, which looks like a leak and is hard to scan. Cards from the Deck are shown
+ * sorted instead: monsters, then Spells, then Traps, each by name, so copies sit together. Cards from anywhere else
+ * keep the engine's order and come first (a search of "your hand or Deck" shows the hand's cards, then the Deck's).
+ */
+export function shownOrder(cards: CardRef[]): number[] {
+  const indices = cards.map((_, i) => i);
+  const fromDeck = (i: number) => cards[i].location === LOCATION.DECK;
+  const deck = indices.filter(fromDeck).sort((a, b) => {
+    const x = cards[a], y = cards[b];
+    return kindRank(x) - kindRank(y) || (x.name ?? "").localeCompare(y.name ?? "") || a - b;
+  });
+  return [...indices.filter((i) => !fromDeck(i)), ...deck];
+}

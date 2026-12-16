@@ -251,6 +251,8 @@ export interface HandTestView {
 export interface CardRef {
   code: number; // the catalog passcode; 0 when you can't see the card
   name?: string;
+  /** The card's type bits (TYPE), on a prompt's cards since YGO-201; absent from older duel services. */
+  type?: number;
   controller: number;
   location: number;
   sequence: number;

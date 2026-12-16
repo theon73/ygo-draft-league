@@ -4,7 +4,7 @@ import {
 } from "../../api/duel";
 import CardImage from "../../components/CardImage";
 import { CardFace } from "./Field";
-import { type PickSpec, togglePick } from "./prompts";
+import { type PickSpec, shownOrder, togglePick } from "./prompts";
 
 /**
  * A question over the board (YGO-114): yes/no, options, positions, declarations, and choosing cards that aren't on the
@@ -149,7 +149,7 @@ export function CardPicker({ spec, picked, setPicked, board, answer, onHover }: 
   return (
     <>
       <div className="duel-picker">
-        {spec.cards.map((c, i) => (
+        {shownOrder(spec.cards).map((i) => [spec.cards[i], i] as const).map(([c, i]) => (
           <button key={i} type="button" className={`duel-pick ${picked.includes(i) ? "picked" : ""}`}
             onClick={() => setPicked(togglePick(picked, i, spec.max))} onMouseEnter={() => onHover(c)}>
             <CardFace card={c} />
@@ -174,7 +174,7 @@ export function UnselectPicker({ prompt, board, answer, onHover }: {
   return (
     <>
       <div className="duel-picker">
-        {prompt.select.map((c, i) => (
+        {shownOrder(prompt.select).map((i) => [prompt.select[i], i] as const).map(([c, i]) => (
           <button key={`s${i}`} type="button" className="duel-pick" onClick={() => answer({ card: i })} onMouseEnter={() => onHover(c)}>
             <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">{where(c, board)}</small>
           </button>
