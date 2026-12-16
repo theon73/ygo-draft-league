@@ -55,3 +55,6 @@
 {"code":42829885,"name":"The Forceful Sentry","kind":"spell","effects":[{"when":"activate","actions":["todeck"],"side":"opp","zone":"hand","scope":"choose","count":1}]}
 {"code":17375316,"name":"Confiscation","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"choose","count":1,"cost":["lp:1000"]}]}
 {"code":44763025,"name":"Delinquent Duo","kind":"spell","effects":[{"when":"activate","actions":["tograve"],"side":"opp","zone":"hand","scope":"pick","pick":"random","count":2,"cost":["lp:1000"]}]}
+# YGO-209, equips that don't add ATK: Germ Infection takes 300 ATK at each of its monster's controller's Standby
+# Phases (the reader found no amount): tagged as the first 300, on a monster that isn't a Machine.
+{"code":24668830,"name":"Germ Infection","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":-300}}],"equip":"any","equipFilter":["race!:MACHINE"]}

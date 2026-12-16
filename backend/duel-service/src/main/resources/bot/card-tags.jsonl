@@ -2881,7 +2881,7 @@
 {"code":54635862,"name":"Gentlemander","kind":"effect","effects":[{"when":"trigger:attack","actions":["specialsummon"],"side":"own","zone":"self","scope":"self","conditional":true}]}
 {"code":33972299,"name":"Geo Genex","kind":"synchro","effects":[],"sets":["SET_GENEX"]}
 {"code":56704140,"name":"Geomancer of the Ice Barrier","kind":"effect","effects":[],"sets":["SET_ICE_BARRIER"]}
-{"code":24668830,"name":"Germ Infection","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":0}}],"equip":"any","review":["equip filter not understood"]}
+{"code":24668830,"name":"Germ Infection","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":-300}}],"equip":"any","equipFilter":["race!:MACHINE"],"reviewed":true}
 {"code":77936940,"name":"Gernia","kind":"effect","effects":[{"when":"trigger:standby","actions":["specialsummon"],"side":"own","zone":"self","scope":"self","forced":true,"conditional":true}]}
 {"code":111000561,"name":"Get Your Game On!","kind":"spell","effects":[],"review":["no script"]}
 {"code":21887179,"name":"Getsu Fuhma","kind":"effect","effects":[{"when":"trigger:damage-step-end","actions":["destroy"],"side":"event","zone":"monster","scope":"event","forced":true,"conditional":true}]}

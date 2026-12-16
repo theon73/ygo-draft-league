@@ -1916,3 +1916,38 @@ From the card-power run's "drawn but never played" list (`docs/card-power.md`), 
 Measured with `whyNotPlayed` (200 duels a card), played in the duels they're offered: The Forceful Sentry 100%,
 Confiscation 94%, Delinquent Duo 85% (all 0% before); Hade-Hane 18%, Guardian Sphinx 25%, Nobleman-Eater Bug 36% (all
 about 0% before; the rest are prompts where the opponent has no monster to hit).
+
+## Main Phase tricks and equips that don't add ATK (YGO-209)
+
+The next two gaps from `docs/card-power.md` "Drawn but never played" (Theo, 2026-12-16: "start the Riryoku trick and
+non-ATK equip fixes"):
+
+- **Main Phase tricks** (rule 7's family, Normal Spells only). Rule 7 judges a trick when an attack is declared, where
+  a Normal Spell can't be activated, so Riryoku and Wild Nature's Release were never weighed. In the bot's Main Phase
+  1 they're now used when they let one of its attackers destroy a monster it couldn't (worth that monster less the
+  card), or make the attacks lethal; Quick-Plays and Traps still wait for the battle. **Riryoku** halves an opponent's
+  monster and gives the half to the bot's attacker (the halved monster in Attack Position fights at half, so it's
+  often the one beaten); with their field empty it moves half of a monster that won't attack onto one that will, when
+  that's lethal. Its two targets are chosen together, then the one to halve. **Wild Nature's Release** (a Beast or
+  Beast-Warrior gains its DEF, and is destroyed at the End Phase) also costs that monster's value. A fixed "+ATK until
+  end of turn" Normal Spell is judged the same way.
+- **Equips that don't add ATK**, by what they do:
+  - *Battle protection* (Mist Body, Heart of Clear Water): on the bot's most valuable face-up monster the opponent's
+    strongest attacker would destroy; Main Phase 2, or Main Phase 1 when nothing of the bot's will attack (as rule 5's
+    protection). Worth that monster less the card.
+  - *DEF* (Horn of Light, Rod of Silence - Kay'est): on a face-up Defense Position monster it lifts above their
+    strongest attacker, the same timing and worth.
+  - *Piercing* (Fairy Meteor Crush): in Main Phase 1, on an attacker that beats a face-up Defense Position monster,
+    worth the damage it adds plus half a card for later turns, less the card (so from about 500 damage); all when it's
+    lethal.
+  - *Nitro Unit*: in Main Phase 1, on the opponent's monster the bot destroys in battle this turn; worth its ATK
+    (dealt to them) less the card.
+  - *Germ Infection*: tagged as -300 ATK on a non-Machine (`pools/tag-overrides.jsonl`), so rule 6 places it like
+    any weakener.
+  - Not valued: Rainbow Veil, Amulet of Ambition, Necklace of Command, Phalanx Pike, Raregold Armor, Rod of the Mind's
+    Eye, Scroll of Bewitchment (niche), Ring of Magnetism (weakens the bot's own monster).
+
+Measured with `whyNotPlayed` (200 duels a card), played in the duels they're offered, all 0% before: Nitro Unit 41%,
+Riryoku 35%, Germ Infection 23%, Fairy Meteor Crush 16%, Mist Body and Heart of Clear Water 11%, Horn of Light 5%,
+Rod of Silence 2%, Wild Nature's Release 2%. The rest are boards where the card has nothing to do (the bot's monsters
+Set face-down leave the DEF equips nothing to go on).

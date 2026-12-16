@@ -109,12 +109,15 @@ Ordered by how much a fix would matter:
 3. **Main Phase stat tricks are only weighed during a battle.** Rule 7 judges "until end of turn" ATK changes when an
    attack is declared, but a Normal Spell can't be played then: **Riryoku, Wild Nature's Release**. They need a
    Main Phase 1 rule like the equips': play it when it lets an attack win a battle it would lose, or makes the attack
-   lethal.
+   lethal. *Fixed in YGO-209.*
 4. **Equips that don't add ATK aren't valued.** The equip rules weigh ATK boosts; protection, piercing, effect-negating
    or drawback equips get "an equip the rules don't value yet": **Mist Body, Heart of Clear Water, Rainbow Veil, Germ
    Infection, Fairy Meteor Crush, Horn of Light, Amulet of Ambition, Necklace of Command, Nitro Unit, Phalanx Pike,
    Raregold Armor, Rod of Silence - Kay'est, Rod of the Mind's Eye, Scroll of Bewitchment**; and Ring of Magnetism,
-   Cestus of Dagla find "no placement worth it".
+   Cestus of Dagla find "no placement worth it". *YGO-209 values* battle protection (Mist Body, Heart of Clear Water),
+   DEF (Horn of Light, Rod of Silence), piercing (Fairy Meteor Crush), Nitro Unit and Germ Infection; the rest are
+   niche (Rainbow Veil, Amulet of Ambition, Necklace of Command, Phalanx Pike, Raregold Armor, Rod of the Mind's Eye,
+   Scroll of Bewitchment) or rightly unplayed (Ring of Magnetism weakens the bot's own monster; Cestus needs a Fairy).
 5. **Burns whose damage depends on a Tribute or a card are read as "no damage to deal"**, because the tags have no
    fixed amount: **Castle Gate, Linear Accelerator Cannon, Soul of Fire, Thunder Crash**. The damage can be worked out
    from the monster Tributed or banished.
