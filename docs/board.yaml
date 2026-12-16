@@ -104,6 +104,19 @@ items:
       scrolls on its own; a match's own screens (lobby, who goes first, between games) get the same one-line header.
     links: [docs/ux-guidelines.md]
 
+  - id: YGO-203
+    title: Open duels on the duel pages, finished ones and replays on your profile
+    status: doing
+    epic: league-2017
+    notes: >
+      Theo, 2026-12-16: the duel pages are for open matches; replays get their own place on the profile. Bot Duel lists
+      open bot duels and hand tests (games against people sit under their match), Player Duel open matches with whose
+      move it is ("Your move: go first or second?", "Waiting for Bob") and a League or Gauntlet badge naming it on
+      hover; both by day, rows kept small (long names end in "…"), Delete in a ⋯ menu. Your profile's "Your duels" lists
+      finished duels and matches newest first with their replays (one button per game for a best-of-3). Theo, same day:
+      the profile got long, so it has tabs (Overview, Replays, Discord on your own) and fits the window, each panel
+      scrolling on its own; the duel pages link to ?tab=replays; the rating chart takes its panel's height. Gold Play / grey View on open matches.
+
   # ---- Bot duels for March 2008 ----
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim

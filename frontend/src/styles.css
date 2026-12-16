@@ -3584,3 +3584,45 @@ h1.watch-score .match-score-games { font-size: 1.1rem; }
   /* A match's own page (its lobby, who goes first, between games): what doesn't fit scrolls inside the page. */
   html.workspace .match-page:not(.watch-game) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 }
+
+/* ---- Duel lists (YGO-203): open duels on the duel pages, finished ones on your profile -------------------------------- */
+.duel-list .duel-list-day { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); }
+.duel-list .duel-list-day::after { content: ""; flex: 1; border-top: 1px solid var(--border-soft); }
+.duel-list .duel-list-day:first-child { margin-top: 0; }
+/* A long name ends in "…" (in full on hover) rather than wrapping. */
+.duel-list-name { display: inline-block; max-width: calc(100% - 5rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  vertical-align: bottom; }
+.pill.kind-pill { font-size: 0.68rem; padding: 0 0.45rem; vertical-align: middle; cursor: default; }
+.duel-list-yours { color: var(--accent); }
+.duels-side-foot { margin: 0.6rem 0 0; }
+.widget-duels { grid-column: span 12; }
+.widget-duels .duel-list { margin: 0 0 0.5rem; }
+
+/* ---- The profile fits the window (YGO-203) -----------------------------------------------------------------------------
+   From tablet width up: the header, your tabs, then the panels filling the rest, each scrolling on its own. The overview
+   is two rows: the Gauntlet and most-picked cards, then the record against them (someone else's profile), the leagues and
+   the Gauntlet results (the last one takes the spare column). A phone stacks and scrolls as before. */
+.profile-tabs { margin: 0.6rem 0 0.9rem; }
+@media (min-width: 761px) {
+  html.workspace section.profile { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.workspace section.profile > * { flex: none; }
+  html.workspace section.profile > .profile-grid, html.workspace section.profile > .profile-tab-panel { flex: 1; min-height: 0; }
+  html.workspace .profile-grid { margin-top: 0.75rem; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
+  html.workspace .profile-tabs + .profile-grid { margin-top: 0; }
+  html.workspace .profile-grid > .widget { grid-column: auto; overflow-y: auto; overscroll-behavior: contain; }
+  html.workspace .profile-grid > .widget-gauntlet { grid-column: span 2; }
+  html.workspace .profile-grid > .widget:last-child:nth-child(4) { grid-column: span 2; }
+  html.workspace .profile-grid > .widget:last-child:nth-child(3) { grid-column: span 3; }
+  html.workspace .profile-tab-panel { margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+  /* The rating chart takes the Gauntlet panel's height left under the numbers (no scrollbar for it). */
+  html.workspace .profile-grid > .widget-gauntlet { display: flex; flex-direction: column; overflow: hidden; }
+  html.workspace .widget-gauntlet > :not(.rating-chart) { flex: none; }
+  html.workspace .rating-chart.fill { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+  html.workspace .rating-chart-box.fill { flex: 1; min-height: 0; overflow: hidden; }
+  /* Someone else's profile has your record against them too: it goes under their most-picked cards, beside the Gauntlet. */
+  html.workspace .profile-grid:has(> .widget-h2h) { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
+  html.workspace .profile-grid:has(> .widget-h2h) > .widget-gauntlet { grid-row: span 2; }
+  html.workspace .profile-grid > .widget-h2h ~ .widget:last-child:nth-child(5) { grid-column: span 2; }
+}

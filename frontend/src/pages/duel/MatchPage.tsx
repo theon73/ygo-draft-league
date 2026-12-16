@@ -36,11 +36,6 @@ function lostBy(reason: string, loser: string): string {
   return REASON[reason] ?? reason;
 }
 
-/** When a duel or match was made, short, for lists (YGO-202): "12/16/26, 2:12 AM". */
-export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
-}
-
 /** A match's state in a few words, for lists. */
 export function matchStatusLine(m: MatchView): string {
   const bestOf = m.settings.playAll ? `${m.settings.bestOf} games` : m.settings.bestOf === 1 ? "best of 1" : `best of ${m.settings.bestOf}`;
