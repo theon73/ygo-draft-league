@@ -220,7 +220,44 @@ final class CardRules {
         boolean drawsForThem = e.amounts().stream().anyMatch(x -> "draw".equals(x.kind()) && !"own".equals(x.to()));
         if (drawsForThem && board.me().hand().size() >= board.opponent().handCount())
             return Verdict.no("they'd draw as much or more");
+        if (searchesWhatsHeld(e, board)) return Verdict.no("discards itself for a card the bot already has");
         return new Verdict(1, null, "draw or search first");
+    }
+
+    /**
+     * YGO-195 (Theo, 2026-12-15): a card isn't discarded to search a card the bot already has, in hand or on its field
+     * (Harpie Queen for a second Harpies' Hunting Ground, Warrior of Atlantis for a second A Legendary Ocean): the
+     * branch-point test found summoning it won more (Harpie Queen: search right 58 to 17). Only fixed searches, those
+     * naming their card by passcode ({@code code:} filters); one of several cards still missing is worth the search.
+     */
+    /**
+     * The same for a monster's effect activated from the hand (Harpie Queen, Warrior of Atlantis): those aren't a rule
+     * family's (an ignition effect counts on the field only), so the fallback would use them whenever offered.
+     */
+    boolean discardsForWhatsHeld(Activatable a, Board board) {
+        if (a.card().location() != LOCATION_HAND) return false;
+        return values.tags().effects(a.card().code()).stream()
+                .anyMatch(e -> "ignition".equals(e.when()) && searchesWhatsHeld(e, board));
+    }
+
+    static boolean searchesWhatsHeld(CardTags.Effect e, Board board) {
+        if (!e.does("search") || !e.cost().contains("discard-self")) return false;
+        List<Integer> wanted = new ArrayList<>();
+        for (String f : e.filter()) {
+            if (!f.startsWith("code:")) continue;
+            try {
+                wanted.add(Integer.parseInt(f.substring(5)));
+            } catch (NumberFormatException x) {
+                return false;   // a name the script spells as a constant or "id": not known here
+            }
+        }
+        if (wanted.isEmpty()) return false;
+        Side me = board.me();
+        java.util.Set<Integer> held = new java.util.HashSet<>();
+        me.hand().forEach(c -> held.add(c.code()));
+        me.fieldMonsters().filter(Card::known).forEach(c -> held.add(c.code()));
+        me.fieldSpells().filter(Card::known).forEach(c -> held.add(c.code()));
+        return held.containsAll(wanted);
     }
 
     // ---- rules 1-4: removal

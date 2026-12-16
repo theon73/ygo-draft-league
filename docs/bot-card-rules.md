@@ -1728,3 +1728,39 @@ Smoke test: two 40-card decks of these cards played 60 duels against each other 
 errors (the first run found Abyssal Designator's declarations answered with 0, now fixed). Against gauntlet-player-10
 (200 paired duels each, same seeds), before and after: the first deck (Kaibaman, battle tricks, locks, bluffs) 4.0% to
 8.0%; the second (summons, stoppers, hand knowledge) 29.0% to 37.0%.
+
+## From Theo's March 2008 league decks (YGO-195)
+
+Theo added four league decks (Harpies, Zombies, Legendary Ocean, Crystal Beasts; `duel-service/src/spike/decks/`).
+Every card was already judged by a rule, and 10,400 bot duels (each against the five plan decks and each other, 400
+paired) gave no refused answers or script errors. The branch-point test (200 duels each) found the search right 78% of
+the decisive branch points on Harpies, 67% on Legendary Ocean, 78% on Crystal Beasts, 53% on Zombies. Two patterns
+appeared in more than one deck; Theo agreed 2026-12-15 to make them general rules.
+
+**Don't discard a card to search for one the bot already has.** A search whose cost discards the card itself, for a
+card named by passcode, isn't used when that card is already in the bot's hand or on its field (the opponent's copy
+doesn't count). Harpie Queen fetched a second Harpies' Hunting Ground and Warrior of Atlantis a second A Legendary Ocean
+while the summon won (search right 58 to 17 and 20 to 7). `CardRules.searchesWhatsHeld`, checked in rule 8 and, for a
+monster's effect from the hand (which no rule family claims), before the fallback uses it.
+
+**A monster about to be summoned counts the field's boosts.** Off the field a monster was judged by printed ATK, so
+Cyber Harpie Lady (1800, 2000 under Hunting Ground) looked outclassed by a 1900 and was Set where summoning her won;
+Hydrogeddon the same under A Legendary Ocean. Now the summon rules add the boosts of face-up cards on either side that
+reach the bot's monsters (`GenericBot.fieldBoost`): only those the tags fully describe (side, and a race, an attribute
+or every monster) and that don't depend on a condition, so Necrovalley's Gravekeeper's-only boost isn't counted for
+others. The tag reader now records a continuous boost's side and target (`Mountain`: `race:DRAGON|WINGEDBEAST|THUNDER`,
+both sides) and a fixed search's card (`Duel.GetFirstMatchingCard`, `IsOriginalCode`). Filters naming several races or
+attributes (`race:WARRIOR|SPELLCASTER`) were never read before and let every monster through; they're read now (7 cards).
+
+Measured (same seeds, 400 paired duels, before and after): Harpies +3 to +6 points against every deck (Fiends 39.0% to
+45.0%, Zombies 38.0% to 44.3%), Legendary Ocean +2 to +4 against most (Fiends 51.7% to 56.0%, Zombies 53.3% to
+57.5%); Zombies and Crystal Beasts, with no boosting Field Spell, unchanged. Branch-point rerun: Warrior of Atlantis's
+search gone (net +13 to 0), Set Hydrogeddon +9 to +2, Set Cyber Harpie Lady +7 to +2. Harpie Queen's search still nets
++22 (from +41), now where Hunting Ground isn't held: whether to search or summon then is a Harpies plan question, with
+Hunter Owl's Set (its ATK grows with the other face-up WIND monsters) and summoning before activating Hunting Ground.
+
+The numbers are from the decks as first sent; Theo then edited two (Zombies: a Vampire Lord for a Ryu Kokki, Call of
+the Mummy and Spellbinding Circle for 2 Card of Safe Return; Legendary Ocean without Ocean Dragon Lord - Neo-Daedalus).
+The edited lists play cleanly too (1,200 duels, no refused answers or script errors).
+
+Tests: `BotDecks2008Test`.
