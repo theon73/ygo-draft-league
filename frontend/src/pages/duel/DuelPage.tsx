@@ -23,6 +23,7 @@ import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
 import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
+import { useWorkspace } from "../../hooks/useWorkspace";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
@@ -66,8 +67,8 @@ export interface Watching { code?: string; host: string; guest: string; after?: 
  * hand or Set card shown), and nothing to answer. The watch page puts it under the match's score; a practice duel's own
  * link shows it on its own (YGO-194).
  */
-export function WatchScreen({ duelId, watch }: { duelId: string; watch: Watching }) {
-  return <DuelScreen key={duelId} duelId={duelId} replay={false} watch={watch} />;
+export function WatchScreen({ duelId, watch, head }: { duelId: string; watch: Watching; head?: ReactNode }) {
+  return <DuelScreen key={duelId} duelId={duelId} replay={false} watch={watch} head={head} />;
 }
 
 /**
@@ -112,10 +113,14 @@ function useHandTest(duelId: string, replay: boolean, watching = false, onWatch?
   return { handTest, dealing, newHand, summary };
 }
 
-function DuelScreen({ duelId, replay, watch, onWatch }: {
-  duelId: string; replay: boolean; watch?: Watching; onWatch?: (watch: Watching) => void;
+/** `head`: the watch page's line about the match (YGO-202), first in the screen's top line. */
+function DuelScreen({ duelId, replay, watch, onWatch, head }: {
+  duelId: string; replay: boolean; watch?: Watching; onWatch?: (watch: Watching) => void; head?: ReactNode;
 }) {
   useOwnTokenCards();   // which tokens are printed cards (YGO-146): shown as they are, the rest drawn as token cards
+  // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
+  // board's zones size to the space left, so nothing scrolls but the side panel.
+  useWorkspace();
   const confirm = useConfirm();
   const watching = watch !== undefined;
   const hand = useHandTest(duelId, replay, watching, onWatch);
@@ -254,6 +259,7 @@ function DuelScreen({ duelId, replay, watch, onWatch }: {
   if (!state || !board) {
     return (
       <div className="duel-page">
+        {head && <div className="duel-topline">{head}</div>}
         <p className="muted">{connection === "reconnecting" ? "Can't reach the duel. Retrying…" : "Connecting to the duel…"}</p>
         {error && <p className="bad">{error}</p>}
       </div>
@@ -403,6 +409,7 @@ function DuelScreen({ duelId, replay, watch, onWatch }: {
     <SidesContext.Provider value={sides}>
     <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
+        {head}
         {!watching && <BackLink match={hand.summary?.match ?? null} person={person} />}
         {watch && !watch.code && (
           <span className="duel-watching">

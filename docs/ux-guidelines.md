@@ -66,7 +66,7 @@ a plain button whose confirm dialog is `danger`.
 - **Notes:** `muted small` for supporting text under a control. Keep it to one or two lines; longer explanations go in
   an `InfoTip`.
 - **Workspaces fit the window** (YGO-176). A screen you work in rather than read (the deck editor, the live draft
-  (YGO-177); later the duel screen) fills the window from tablet width up: the top bar slims down, the footer goes, the page never
+  (YGO-177), the duel screen (YGO-202)) fills the window from tablet width up: the top bar slims down, the footer goes, the page never
   scrolls, and each panel scrolls on its own. Its header is one toolbar row. **Its sections keep a fixed size**: the
   space each takes comes from the window alone, never from what it holds, so nothing moves as you work; a crowded
   section overlaps its items instead of growing (the deck editor: 10 cards wide by 5 rows, 4 for the Main Deck and one
@@ -74,6 +74,9 @@ a plain button whose confirm dialog is `danger`.
   as you scroll ("All") rather than all at once. **One layout for every device:** a phone gets the same parts stacked,
   never a separate page, so the two can't drift apart (Theo, YGO-177). Switch it on with the `workspace` class on `<html>`
   while the screen is open (`useWorkspace` in `DeckPage`). On a phone, a workspace stacks and scrolls like any page.
+  The duel board sizes its zones to the space it has, width and height (a size container), and a window taller than
+  wide puts the side panel under the board. A page around a workspace (the watch page of a match) joins its header to
+  the workspace's top line rather than stacking above it.
 - **Cards are shown as cards.** Where you pick cards (search results, the deck), the art leads and the name sits under
   it; a compact list with stats is an option, not the default.
 - **Phones (390px) are a first-class layout.** Everything wraps, nothing scrolls sideways except wide tables (inside

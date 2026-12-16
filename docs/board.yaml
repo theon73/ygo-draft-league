@@ -87,15 +87,18 @@ items:
       anywhere but the top), but it looks like the Deck's order and is hard to scan. Theo agreed 2026-12-15: sort Deck
       choices monsters, spells, traps, then by name, copies together, in the duel screen.
 
-  - id: duel-board-fits-window
+  - id: YGO-202
     title: Duel screen fits the window, no page scrolling
-    status: idea
+    status: doing
     epic: league-2017
     notes: >
       Theo, 2026-12-15: do for the duel board what YGO-161/YGO-176 did for the deck editor (and the draft room):
       the screen fills the window from tablet width up, sized from the window, with scrolling only inside panels
       that need it. The likely rework is the taller header in league matches and Gauntlet duels (match code,
-      players, game score, watch link) compared with a practice duel; keep it to one slim line there.
+      players, game score, watch link) compared with a practice duel; keep it to one slim line there. Built: the duel
+      screen is a workspace; the board's zones size to its width and height, a hand too long for its row squeezes
+      instead of wrapping, a window taller than wide puts the side panel under the board, and a spectator's match line
+      (where from, score, Watching, rules tip) opens the duel's own top line.
     links: [docs/ux-guidelines.md]
 
   # ---- Bot duels for March 2008 ----

@@ -4,6 +4,7 @@ import { ApiError } from "../../api/client";
 import { type Hand, type MatchDecision, type MatchPerson, type MatchView, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
+import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, lastUsed } from "./DuelLobby";
@@ -202,29 +203,52 @@ function WatchMatch({ m }: { m: MatchView }) {
   const after = m.status === "FINISHED"
     ? (m.winner === null ? "The match is over." : `${players[m.winner]} wins the match ${Math.max(m.hostWins, m.guestWins)}–${Math.min(m.hostWins, m.guestWins)}.`)
     : m.status === "CANCELLED" ? "The match was closed." : "The next game shows here when it starts.";
+  const crumb = m.league ? <Link to={scheduleLink(m)}>{m.league.league} · {m.league.where}</Link>
+    : m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>;
+  const badge = <span className="duel-badge" title="You see what both players see of each other: no hands, no Set cards">Watching</span>;
+  const board = !!shown && !!guest;
+  const rematch = m.rematch && (
+    <>
+      {following ? "They're playing again: following the rematch…" : "They played again:"}{" "}
+      <Link to={`/duels/match/${m.rematch}`}>{following ? "go now" : "watch the rematch"}</Link>
+    </>
+  );
   return (
-    <div className="page match-page watch-page">
-      <p className="crumbs">
-        {m.league ? <Link to={scheduleLink(m)}>{m.league.league} · {m.league.where}</Link>
-          : m.gauntlet ? <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link> : <Link to="/duels/players">Player Duel</Link>}
-      </p>
-      <div className="section-head page-head">
-        <h1>{title}</h1>
-        <span className="duel-badge" title="You see what both players see of each other: no hands, no Set cards">Watching</span>
-        <span className="muted small">{matchStatusLine(m)}</span>
-      </div>
-      {guest && m.status !== "OPEN" && <Scoreboard m={m} />}
-      <p className="muted small">{rulesLine(m)}</p>
-      {between && <p className="panel">{between}</p>}
-      {m.rematch && (
-        <p className="panel">
-          {following ? "They're playing again: following the rematch…" : "They played again:"}{" "}
-          <Link to={`/duels/match/${m.rematch}`}>{following ? "go now" : "watch the rematch"}</Link>
-        </p>
+    <div className={`page match-page watch-page ${board ? "watch-game" : ""}`}>
+      {!board && (
+        <>
+          <p className="crumbs">{crumb}</p>
+          <div className="section-head page-head">
+            <h1>{title}</h1>
+            {badge}
+            <span className="muted small">{matchStatusLine(m)}</span>
+          </div>
+          {guest && m.status !== "OPEN" && <Scoreboard m={m} />}
+          <p className="muted small">{rulesLine(m)}</p>
+        </>
       )}
+      {!board && between && <p className="panel">{between}</p>}
+      {!board && rematch && <p className="panel">{rematch}</p>}
       {shown && guest && (
+        // A game on screen (YGO-202): the duel is a workspace, so the match's header joins the duel's own top line.
         <WatchScreen duelId={shown} watch={{ code: m.code, host: m.host.name, guest: guest.name,
-          after: m.status === "PLAYING" && m.duelId !== shown ? undefined : after }} />
+          after: m.status === "PLAYING" && m.duelId !== shown ? undefined : after }} head={(
+          <span className="watch-line">
+            <span className="crumbs">{crumb}</span>
+            <h1 className="watch-score">
+              <PlayerAvatar name={m.host.name} passcode={m.host.avatarPasscode} />
+              <span>{m.host.name}</span>
+              <strong className="match-score-games">{m.hostWins} – {m.guestWins}</strong>
+              <span>{guest.name}</span>
+              <PlayerAvatar name={guest.name} passcode={guest.avatarPasscode} />
+            </h1>
+            {badge}
+            <span className="muted small">{matchStatusLine(m)}</span>
+            <InfoTip label="The match's rules">{rulesLine(m)}</InfoTip>
+            {between && <span className="watch-note">{between}</span>}
+            {rematch && <span className="watch-note">{rematch}</span>}
+          </span>
+        )} />
       )}
       {m.games.length > 0 && <Games m={m} />}
     </div>
@@ -875,7 +899,7 @@ function Finished({ m, busy, act, onGo }: { m: MatchView; busy: boolean; act: Ac
 function Games({ m }: { m: MatchView }) {
   const players = [m.host, m.guest!];
   return (
-    <section>
+    <section className="match-games">
       <h2>Games</h2>
       <ul className="duel-list">
         {m.games.map((g, i) => {
