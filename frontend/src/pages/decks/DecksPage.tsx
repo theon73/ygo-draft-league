@@ -10,6 +10,7 @@ import { FolderBanListDialog } from "../duel/BotDeckDialogs";
 import { useDeckActions } from "./useDeckActions";
 import Select from "../../components/Select";
 import { getDeckLibrary, setDeckLibrary, type LibraryChoice } from "../../api/client";
+import { useWorkspace } from "../../hooks/useWorkspace";
 
 // The deck library (YGO-128): your decks in folders. Folders nest (a tree on the left; a drop-down on phones). Decks
 // show as tiles with their cover art, or as a list. Select with the tick on a tile or shift-click, then move or delete
@@ -33,6 +34,7 @@ function store(key: string, value: string) {
 }
 
 export default function DecksPage() {
+  useWorkspace();   // YGO-204: the library fits the window; its folders and its decks scroll on their own
   const { session } = useSession();
   const navigate = useNavigate();
   const toast = useToast();
@@ -338,7 +340,7 @@ export default function DecksPage() {
           ]} />
         </label>
 
-        <section className="deck-main" aria-label={title}>
+        <section className={`deck-main${place.kind === "deleted" ? " deck-main-scrolls" : ""}`} aria-label={title}>
           {place.kind === "deleted" ? (
             <DeletedList decks={lib.deleted} folders={lib.folders} onRestore={async (d) => {
               try {
@@ -384,6 +386,9 @@ export default function DecksPage() {
                 </div>
               )}
 
+              {/* YGO-204: from tablet width up the page is the window's height; only the decks (and subfolders) scroll, under
+                  the toolbar, beside the folders. */}
+              <div className="deck-scroll">
               {subfolders.length > 0 && (
                 <ul className="subfolders">
                   {subfolders.map((f) => (
@@ -446,6 +451,7 @@ export default function DecksPage() {
                   </tbody>
                 </table>
               )}
+              </div>
               {lib.decks.length > 0 && selected.size === 0 && (
                 <p className="muted small deck-hint">Shift-click or tick decks to select several; drag them onto a folder to move them.</p>
               )}

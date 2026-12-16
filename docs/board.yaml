@@ -116,6 +116,15 @@ items:
       the profile got long, so it has tabs (Overview, Replays, Discord on your own) and fits the window, each panel
       scrolling on its own; the duel pages link to ?tab=replays; the rating chart takes its panel's height. Gold Play / grey View on open matches.
 
+  - id: YGO-204
+    title: The deck library fits the window
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-16, after YGO-203: on /decks the decks scroll on their own, under the heading's buttons and the
+      toolbar (search, sort, layout) and beside the folders, which scroll on their own too. From tablet width up; a phone
+      scrolls the page as before.
+
   # ---- Bot duels for March 2008 ----
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
