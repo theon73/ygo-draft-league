@@ -24,7 +24,7 @@ public interface Cards {
         return catalogPasscode;
     }
 
-    static Cards of(DuelEngine engine) {
+    public static Cards of(DuelEngine engine) {
         return new Cards() {
             public Optional<CardData> card(int code) {
                 return engine.card(code);

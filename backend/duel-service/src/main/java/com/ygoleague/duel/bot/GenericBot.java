@@ -105,6 +105,30 @@ public final class GenericBot implements Bot {
         memory.knowDeck(main);
     }
 
+    /**
+     * Hears why the bot didn't activate a card the engine offered in its Main Phase (YGO-207: the card-power run's
+     * "why not played" report). The reason is the rule's own words, or which filter passed it over.
+     */
+    public interface Explain {
+        void declined(int code, String reason);
+    }
+
+    private Explain explain;
+
+    /** Reports to {@code explain} why offered cards aren't activated; null (the default) for no reports. */
+    public GenericBot explain(Explain explain) {
+        this.explain = explain;
+        return this;
+    }
+
+    private void whySummon(int code, String reason) {
+        if (explain != null) explain.declined(code, reason);
+    }
+
+    private void why(Activatable a, String reason) {
+        if (explain != null) explain.declined(a.card().code(), reason);
+    }
+
     @Override
     public byte[] answer(Prompt p, Board board) {
         if (board.turn() != turn) {
@@ -163,6 +187,7 @@ public final class GenericBot implements Bot {
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
 
+        if (tired) for (Activatable a : m.activatable()) why(a, "the bot's limit of actions for the turn");
         if (!tired) {
             // Rule 20's order: draw and search; removal and steals (before summoning: a wipe mustn't take the bot's own
             // new monster); revival; burn when it's lethal or after the attacks; the cards the rules don't cover yet;
@@ -175,12 +200,12 @@ public final class GenericBot implements Bot {
             for (int i = 0; i < m.activatable().size(); i++) {
                 Activatable a = m.activatable().get(i);
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
-                if (rules.neverUsed(a)) continue;   // rule 25: Cyber Valley is a wall only
-                if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
+                if (rules.neverUsed(a)) { why(a, "a rule never uses it (rule 25)"); continue; }   // Cyber Valley is a wall only
+                if (rules.isStandingTrap(a.card().code())) { why(a, "kept for the opponent's turn"); continue; }   // YGO-123
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
-                if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
-                if (rules.discardsForWhatsHeld(a, board)) continue;   // Harpie Queen for a second Hunting Ground (YGO-195)
-                if (rules.curseCost(a, board) > 0) continue;   // unvalued: not worth Curse of Darkness's 1000 (YGO-167)
+                if (rules.redundantCopy(a, board)) { why(a, "a copy is already active"); continue; }   // a second Skill Drain (YGO-141)
+                if (rules.discardsForWhatsHeld(a, board)) { why(a, "would discard what it's for"); continue; }   // YGO-195
+                if (rules.curseCost(a, board) > 0) { why(a, "not worth Curse of Darkness's 1000"); continue; }   // YGO-167
                 Integer covered = covered(a, i, board, false, "activate:");
                 if (covered != null) {
                     if (covered >= 0) return Answers.command(ACTIVATE, covered);
@@ -188,8 +213,12 @@ public final class GenericBot implements Bot {
                 }
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
-                if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) continue;   // rule 25
+                if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) {   // rule 25
+                    why(a, "its mill would send nothing");
+                    continue;
+                }
                 if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
+                why(a, "already used this turn");
             }
             for (int i = 0; i < m.specialSummonable().size(); i++) {
                 if (use("special:" + m.specialSummonable().get(i).code())) return Answers.command(SPECIAL_SUMMON, i);
@@ -217,6 +246,9 @@ public final class GenericBot implements Bot {
                 Integer chosen = best(m.activatable(), board, f);
                 if (chosen != null) return Answers.command(ACTIVATE, chosen);
             }
+            if (explain != null)   // rule 7 weighs tricks in a battle only, where a Normal Spell (Riryoku) can't go
+                for (Activatable a : m.activatable())
+                    if (rules.family(a, board) == CardRules.Family.TRICK) why(a, "trick: weighed only during a battle");
 
             // After the Struggle before any position change: its attacker would otherwise go to Defense Position.
             Integer struggle = afterTheStruggle(m.activatable(), board);
@@ -333,7 +365,14 @@ public final class GenericBot implements Bot {
         CoverageRules.Cover cover = coverage.cover(a.card().code());
         if (cover == null || cover == CoverageRules.Cover.WHENEVER) return null;
         CardRules.Verdict v = rules.underCurse(a, null, coverage.verdict(a, board, response), board);
-        if (!v.use() || !use(key + a.card().code() + ":" + a.description())) return -1;
+        if (!v.use()) {
+            if (!response) why(a, "its card rule: " + v.why());
+            return -1;
+        }
+        if (!use(key + a.card().code() + ":" + a.description())) {
+            if (!response) why(a, "already used this turn");
+            return -1;
+        }
         intent = v.target();
         coverage.commit(a, board);
         return index;
@@ -389,11 +428,14 @@ public final class GenericBot implements Bot {
             Activatable a = options.get(i);
             if (rules.family(a, board) != family) continue;
             CardRules.Verdict v = rules.underCurse(a, family, judge(a, family, board, null, null), board);
-            if (v.use() && (bestVerdict == null || v.rank() > bestVerdict.rank())
-                    && uses.getOrDefault("activate:" + a.card().code() + ":" + a.description(), 0) < USES_PER_TURN) {
+            String name = family.name().toLowerCase(java.util.Locale.ROOT).replace('_', '/');
+            if (!v.use()) why(a, name + ": " + v.why());
+            else if (uses.getOrDefault("activate:" + a.card().code() + ":" + a.description(), 0) >= USES_PER_TURN) why(a, "already used this turn");
+            else if (bestVerdict == null || v.rank() > bestVerdict.rank()) {
+                if (best != null) why(options.get(best), "a better " + name + " play was offered");
                 best = i;
                 bestVerdict = v;
-            }
+            } else why(a, "a better " + name + " play was offered");
         }
         if (best == null) return null;
         Activatable a = options.get(best);
@@ -558,7 +600,10 @@ public final class GenericBot implements Bot {
         int boost = threat >= 0 ? equipBoost(board) : 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;   // Set (rule 18), or a wall (rule 25)
+            if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) {   // Set (rule 18), or a wall (rule 25)
+                whySummon(d.code(), rules.isWall(d.code()) ? "a wall: summoned only when outclassed, Level 4 or lower (rule 25)" : "a flip monster: Set, not summoned (rule 18)");
+                continue;
+            }
             if (CardRules.atkFromTributes(d.code())) {
                 // The Garzetts (YGO-157): their ATK comes from their Tributes' original ATK, so each set is its own line.
                 for (CardRules.TributeLine t : rules.tributeLines(d.code(), board)) {
@@ -581,10 +626,17 @@ public final class GenericBot implements Bot {
                 int line = way.leaves() ? rules.oneTurnSummonLine(attack, way.selfDamage(), board)
                         : rules.summonLine(d.code(), attack, way.tributes(), way.effect(), board);
                 // A Tribute, or a monster gone at the End Phase, costs a card: only when it beats summoning nothing.
-                if (line == Integer.MIN_VALUE || (way.tributes() > 0 || way.leaves()) && line <= none) continue;
-                if (line <= bestLine) continue;
+                if (line == Integer.MIN_VALUE || (way.tributes() > 0 || way.leaves()) && line <= none) {
+                    whySummon(d.code(), way.tributes() > 0 ? "its Tribute Summon is worth less than summoning nothing (rule 19)"
+                            : "summoning it is worth less than summoning nothing (rule 19)");
+                    continue;
+                }
+                if (line <= bestLine) { whySummon(d.code(), "a better summon was offered"); continue; }
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
-                if (threat >= 0 && attack + boost < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) continue;
+                if (threat >= 0 && attack + boost < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) {
+                    whySummon(d.code(), "wouldn't hold the field against their monsters");
+                    continue;
+                }
                 best = new SummonPlan(i, attack, way, clears, List.of());
                 bestLine = line;
             }
@@ -688,6 +740,7 @@ public final class GenericBot implements Bot {
         int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
+            if (d.level() >= 5) whySummon(d.code(), "only monsters that need no Tribute are Set");
             if (d.level() >= 5 || rules.isWall(d.code())) continue;
             int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code());
             if (score > bestScore) {

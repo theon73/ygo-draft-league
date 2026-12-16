@@ -389,8 +389,10 @@ final class CardRules {
         return w;
     }
 
+    /** What using the effect costs: the card if it's spent, discards, a skipped draw, Tributes. {@code e} null: just the card. */
     private int cost(CardTags.Effect e, boolean spendsCard, Board board) {
         int cost = spendsCard ? Values.CARD : 0;
+        if (e == null) return cost;   // YGO-207: Brainwashing Beam's steal has no tagged effect (seed 92560 crashed here)
         cost += e.discards() * Values.CARD;
         if (e.does("skip-draw")) cost += Values.CARD;   // Offerings to the Doomed: the bot's next draw (YGO-123)
         if (e.tributes() > 0) {
