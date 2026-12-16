@@ -5,6 +5,8 @@ import { type DuelSummary, duelApi } from "../../api/duel";
 import { useSession } from "../../auth/session";
 import { useConfirm, useToast } from "../../components/Feedback";
 import DuelLobby, { type LobbyTab } from "./DuelLobby";
+import { useWorkspace } from "../../hooks/useWorkspace";
+import { shortDate } from "./MatchPage";
 
 type Tab = "ongoing" | "finished";
 
@@ -20,6 +22,7 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
  */
 export default function DuelsPage() {
   const { session } = useSession();
+  useWorkspace();
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const lobbyTab: LobbyTab | null = tabParam === "gauntlet" || tabParam === "decks" ? tabParam : null;
@@ -55,30 +58,37 @@ export default function DuelsPage() {
   return (
     <div className="page duels-page">
       <h1>Bot Duel</h1>
-      <DuelLobby initialDeck={params.get("deck")} tab={lobbyTab}
-                 onTab={(t) => setParams((p) => { p.set("tab", t); return p; }, { replace: true })} />
-
-      <section>
-        <h2>Your duels</h2>
-        <nav className="tabs small" aria-label="Your duels">
-          {TABS.map((t) => (
-            <button key={t.id} type="button" className={t.id === tab ? "active" : ""} aria-pressed={t.id === tab}
-              onClick={() => setChosenTab(t.id)}>
-              {t.label}{lists[t.id].length > 0 && <span className="tab-count">{lists[t.id].length}</span>}
-            </button>
-          ))}
-        </nav>
-        {duels === null ? <p className="muted">Loading…</p>
-          : shown.length === 0 ? <p className="muted">{TABS.find((t) => t.id === tab)!.empty}</p>
-          : <ul className="duel-list">{shown.map((d) => <DuelRow key={d.id} duel={d} onChange={reload} />)}</ul>}
-      </section>
-      {session?.user?.admin && (
-        <div className="admin-tools small">
-          <span className="pill">Admin</span>
-          <Link to="/decks" onClick={() => setDeckLibrary("bots")}>Bot decks</Link>
-          <span className="muted">the [Bot Decks] library: its top-level folders are the formats</span>
+      {/* YGO-202: from tablet width up, the form on the left and your duels in a narrower column on the right, the page
+          the window's height and each column scrolling on its own; a phone stacks them. */}
+      <div className="duels-columns">
+        <div className="duels-main">
+          <DuelLobby initialDeck={params.get("deck")} tab={lobbyTab}
+                     onTab={(t) => setParams((p) => { p.set("tab", t); return p; }, { replace: true })} />
+          {session?.user?.admin && (
+            <div className="admin-tools small">
+              <span className="pill">Admin</span>
+              <Link to="/decks" onClick={() => setDeckLibrary("bots")}>Bot decks</Link>
+              <span className="muted">the [Bot Decks] library: its top-level folders are the formats</span>
+            </div>
+          )}
         </div>
-      )}
+        <section className="duels-side">
+          <h2>Your duels</h2>
+          <nav className="tabs small" aria-label="Your duels">
+            {TABS.map((t) => (
+              <button key={t.id} type="button" className={t.id === tab ? "active" : ""} aria-pressed={t.id === tab}
+                onClick={() => setChosenTab(t.id)}>
+                {t.label}{lists[t.id].length > 0 && <span className="tab-count">{lists[t.id].length}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="duels-side-list">
+            {duels === null ? <p className="muted">Loading…</p>
+              : shown.length === 0 ? <p className="muted">{TABS.find((t) => t.id === tab)!.empty}</p>
+              : <ul className="duel-list">{shown.map((d) => <DuelRow key={d.id} duel={d} onChange={reload} />)}</ul>}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
@@ -122,8 +132,8 @@ function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }
     <li className="duel-list-item">
       <div>
         <strong>{title}</strong>
-        <span className="muted"> · {new Date(duel.createdAt).toLocaleString()}</span>
       </div>
+      <span className="muted duel-list-date">{shortDate(duel.createdAt)}</span>
       <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome}</span>
       <div className="duel-row-actions">
         {/* A duel in progress resumes; a finished one can be watched again (YGO-125). */}
