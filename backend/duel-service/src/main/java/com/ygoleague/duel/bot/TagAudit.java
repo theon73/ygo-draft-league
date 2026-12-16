@@ -84,14 +84,21 @@ public final class TagAudit {
         Path pool = Path.of(opts.getOrDefault("pool", "pools/tcg-2008-03-01.tsv"));
         CardTags tags = CardTags.shipped();
         int threads = Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors())));
-        List<Result> results = audit(engine, pool, tags,
-                c -> !opts.containsKey("cards") || List.of(opts.get("cards").split(",")).contains(String.valueOf(c.code())), threads);
-        List<CardTags.Card> triggerOnly = tags.all().stream().filter(c -> !targets(c) && c.effects().stream()
+        Set<Integer> inPool = poolCodes(pool);
+        List<Result> results = audit(engine, pool, tags, c -> inPool.contains(c.code())
+                && (!opts.containsKey("cards") || List.of(opts.get("cards").split(",")).contains(String.valueOf(c.code()))), threads);
+        List<CardTags.Card> triggerOnly = tags.all().stream().filter(c -> inPool.contains(c.code()) && !targets(c) && c.effects().stream()
                 .anyMatch(e -> "target".equals(e.scope()))).sorted(Comparator.comparing(CardTags.Card::name)).toList();
         Set<Integer> corrected = corrected(Path.of("pools/tag-overrides.jsonl"));
         String report = report(pool, results, triggerOnly, corrected);
         System.out.print(report);
         if (opts.containsKey("out")) Files.writeString(Path.of(opts.get("out")), report);
+    }
+
+    /** The passcodes in a pool's card list (YGO-200: the tags cover every pool, the audit one at a time). */
+    static Set<Integer> poolCodes(Path pool) throws java.io.IOException {
+        return Files.readAllLines(pool).stream().map(l -> l.split("\t")[0]).filter(c -> c.matches("\\d+"))
+                .map(Integer::valueOf).collect(Collectors.toSet());
     }
 
     /** Probes every tagged card with a targeting effect the bot starts itself, that {@code which} lets through. */
@@ -341,6 +348,13 @@ public final class TagAudit {
             candidates.add(e);
             for (CardTags.Target t : e.also()) candidates.add(e.on(t));   // a further target's own prompt
         }
+        if (card.equip() != null) {   // an Equip Spell's activation targets the monster it equips (YGO-200)
+            List<String> fit = new ArrayList<>(card.equipFilter());
+            if (!fit.contains("faceup")) fit.add("faceup");
+            String side = switch (card.equip()) { case "own" -> "own"; case "opp" -> "opp"; default -> "both"; };
+            candidates.add(new CardTags.Effect("activate", List.of("equip"), side, "monster", "target", 1, null, fit,
+                    List.of(), null, null, false, false, false, List.of(), false, false, null, false, List.of()));
+        }
         for (CardTags.Effect e : candidates) {
             List<Card> admitted = cards.stream().filter(c -> admits(e, c, seat, card.code(), start)).toList();
             Prompted p = new Prompted(offered, admitted, e, cards, seat, card.code());
@@ -361,7 +375,7 @@ public final class TagAudit {
         String zone = e.zone();
         boolean inZone = switch (c.location()) {
             case LOCATION_MZONE -> zone.contains("monster") || zone.equals("field");
-            case LOCATION_SZONE -> zone.contains("spelltrap") || zone.equals("field");
+            case LOCATION_SZONE -> zone.contains("spelltrap") || zone.equals("field") || zone.contains("fieldzone") && c.sequence() == 5;
             case LOCATION_GRAVE -> zone.contains("grave");
             case LOCATION_REMOVED -> zone.contains("banished");
             default -> false;

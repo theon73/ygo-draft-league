@@ -130,7 +130,8 @@ def effect_blocks(src):
 
 LOC = {"LOCATION_MZONE": "monster", "LOCATION_SZONE": "spelltrap", "LOCATION_ONFIELD": "field",
        "LOCATION_HAND": "hand", "LOCATION_GRAVE": "grave", "LOCATION_DECK": "deck", "LOCATION_REMOVED": "banished",
-       "LOCATION_EXTRA": "extra", "LOCATION_FZONE": "fieldzone", "LOCATION_PZONE": "pzone"}
+       "LOCATION_EXTRA": "extra", "LOCATION_FZONE": "fieldzone", "LOCATION_PZONE": "pzone",
+       "LOCATION_STZONE": "spelltrap"}   # with the stzone filter: not the Field Zone (YGO-200)
 
 
 def zones(expr):
@@ -170,11 +171,19 @@ FILTERS = [  # (pattern in a filter body, tag)
     (r"IsPosition\(POS_FACEUP\)", "faceup"), (r"IsPosition\(POS_FACEDOWN\)", "facedown"),
     (r"IsPosition\(POS_ATTACK\)", "attack"), (r"IsPosition\(POS_DEFENSE\)", "defense"),
     (r"IsCanTurnSet\(", "faceup"), (r"HasNonZero(?:Attack|Defense)\(", "faceup"),
+    (r"HasNonZeroAttack\(", "atk>=1"), (r"HasNonZeroDefense\(", "def>=1"),   # YGO-200: Catnipped Kitty, DEF to 0
     (r"IsContinuousSpellTrap\(", "faceup"), (r"IsContinuousSpellTrap\(", "continuous"), (r"IsCanBeSpecialSummoned\(", "monster"), (r"IsType\(TYPE_NORMAL\)", "normal"),
     (r"IsSpellTrap\(\)", "spelltrap"), (r"IsMonster\(\)", "monster"), (r"IsSpell\(\)", "spell"), (r"IsTrap\(\)", "trap"),
     (r"IsSummonType\(SUMMON_TYPE_SPECIAL\)|IsSpecialSummoned\(\)", "specialsummoned"), (r"IsType\(TYPE_TOKEN\)", "token"),
     (r"GetEquipCount\(\)\s*>\s*0|GetEquipGroup", "equipped"), (r"IsType\(TYPE_EQUIP\)", "equipspell"),
     (r"IsType\(TYPE_CONTINUOUS\)", "continuous"), (r"IsType\(TYPE_FIELD\)", "fieldspell"),
+    (r"GetSequence\(\)\s*<\s*5", "stzone"),
+    # YGO-200: the Extra Deck kinds and Tuners (the 2017 pool), and effects that can be negated (face-up)
+    (r"IsType\(TYPE_TUNER\)", "tuner"), (r"IsType\(TYPE_SYNCHRO\)", "synchro"), (r"IsType\(TYPE_XYZ\)", "xyz"),
+    (r"IsType\(TYPE_PENDULUM\)", "pendulum"), (r"IsType\(TYPE_RITUAL\)|IsRitualMonster\(", "ritual"),
+    (r"IsType\(TYPE_EFFECT\)", "effect"), (r"IsNegatable\(", "faceup"), (r"IsNegatable\(", "has-effect"),
+    (r"IsNegatableSpellTrap\(", "faceup"), (r"IsNegatableSpellTrap\(", "spelltrap"),
+    (r"IsNegatableMonster\(", "faceup"), (r"IsNegatableMonster\(", "has-effect"), (r"IsNegatableMonster\(", "monster"),   # YGO-200: Tornado: a Spell & Trap Zone, not the Field Zone
     (r"IsContinuousSpell\(", "continuous"), (r"IsContinuousSpell\(", "spell"),
     (r"IsContinuousTrap\(", "continuous"), (r"IsContinuousTrap\(", "trap"), (r"IsType\(TYPE_FUSION\)", "fusion"),
 ]
@@ -182,6 +191,7 @@ VALUE_FILTERS = [  # (method, tag prefix): IsRace(RACE_MACHINE) -> race:MACHINE,
     ("IsRace", "race:"), ("IsAttribute", "attribute:"), ("IsLevelBelow", "level<="), ("IsLevelAbove", "level>="),
     ("IsAttackBelow", "atk<="), ("IsAttackAbove", "atk>="), ("IsDefenseBelow", "def<="), ("IsDefenseAbove", "def>="),
     ("IsCode", "code:"), ("IsOriginalCode", "code:"), ("IsSetCard", "set:"),
+    ("IsAttributeExcept", "attribute!:"), ("IsRaceExcept", "race!:"),   # YGO-200: Evilswarm Golem, not DARK
 ]
 
 
@@ -221,9 +231,9 @@ def filter_tags(fn_name, fns, seen=None):
             tags += t
             ok = ok and k
         return sorted(set(tags)), ok
-    m = re.match(r"Card\.(\w+)$", fn_name)
-    if m:
-        body = m.group(1) + "()"
+    m = re.match(r"Card\.(\w+)(?:\((.*)\))?$", fn_name, re.S)
+    if m:   # YGO-200: Card.IsPosition with SelectTarget's extra argument (D2 Shield's POS_FACEUP_DEFENSE)
+        body = "c:" + m.group(1) + "(" + (m.group(2) or "") + ")"
     else:
         m = re.match(r"aux\.FaceupFilter\((.*)\)$", fn_name)
         if m:
@@ -253,10 +263,26 @@ def body_tags(body, fns, seen):
     for method, prefix in VALUE_FILTERS:
         for a in calls(body, ":" + method) + calls(body, "Card." + method):
             if a:
-                v = a[-1] if method in ("IsCode", "IsOriginalCode", "IsSetCard") else a[0]
+                v = a[-1] if method in ("IsCode", "IsOriginalCode") else a[0]
+                if not v.strip():
+                    continue   # Card.IsCode passed as a filter, its code an argument the reader didn't see
                 if prefix.endswith("=") and not re.fullmatch(r"\s*\d+\s*", v):
                     continue   # YGO-199: Cyber Laser Dragon's IsAttackAbove(atk), a number from the duel, was tagged atk>=atk
+                if prefix in ("race:", "attribute:", "set:", "race!:", "attribute!:") and not CONSTANTS.fullmatch(v.strip()):
+                    continue   # YGO-200: Genex Ally Duradark's IsAttribute(att), an Attribute from the duel
                 tags.append(prefix + clean_const(v))
+    # YGO-200: comparisons written out (Level Eater's c:GetLevel()>=5), with a plain number only, and only in a filter
+    # with no `if` (Agido's guard and Blind Destruction's die roll compare in one case of several).
+    for stat, key in [] if re.search(r"\bif\b", body) else (("GetLevel", "level"), ("GetRank", "level"), ("GetAttack", "atk"), ("GetDefense", "def"),
+                      ("GetBaseAttack", "atk"), ("GetBaseDefense", "def"), ("GetOriginalLevel", "level")):
+        for op, n in re.findall(r"\b" + stat + r"\(\)\s*(>=|<=|>|<|==)\s*(\d+)\b(?!\s*[*/+-])", body):
+            n = int(n)
+            if op in (">=", ">"):
+                tags.append(f"{key}>={n + (1 if op == '>' else 0)}")
+            elif op in ("<=", "<"):
+                tags.append(f"{key}<={n - (1 if op == '<' else 0)}")
+            elif n > 0:
+                tags += [f"{key}>={n}", f"{key}<={n}"]
     # Calls to other s.filters inside: follow them.
     for inner in re.findall(r"s\.(\w+filter\w*)\(", body):
         t, _ = filter_tags("s." + inner, fns, seen)
@@ -294,6 +320,50 @@ def or_group(body):
     return None
 
 
+def guarded_tags(body, fns, seen):
+    """
+    YGO-200: a filter with guard clauses. `if not X then return false end` requires X (Level Up!); `if X then return
+    false end` requires X's opposite where it has one (Metalfoes Silverd's `if c:IsFacedown()`: face-up), else nothing;
+    other `if` blocks (Silverd's free-zone count) say nothing. Then whatever the filter's last return requires.
+    """
+    tags = []
+    for cond in re.findall(r"\bif\s+((?:(?!\bthen\b)[\s\S])*?)\s+then\s+return\s+false\b", body):
+        # `if not A or not B then return false`: A and B are both required (Level Up!); so are A, B and C in
+        # `if not (A and B and C)` (Level Down!?)
+        m = re.fullmatch(r"\s*not\s*\(([\s\S]*)\)\s*", cond)
+        if m and len(split_top(" " + m.group(1) + " ")) == 1:
+            cond = " or ".join("not " + p.strip() for p in split_top(" " + m.group(1) + " ", "and"))
+        for part in split_top(" " + cond + " "):
+            m = re.fullmatch(r"\s*(not\s+)?([\w.]+:(\w+)\((?:[^()]|\([^()]*\))*\))\s*", part)
+            if not m:
+                continue
+            call, method = m.group(2), m.group(3)
+            if m.group(1):
+                tags += body_tags(call, fns, set(seen))
+            elif method in OPPOSITE:
+                tags += body_tags(call.replace(method, OPPOSITE[method]), fns, set(seen))
+    rest = body
+    while True:   # the if blocks out, innermost first
+        shorter = re.sub(r"\bif\b(?:(?!\bif\b)[\s\S])*?\bend\b", " ", rest, count=1)
+        if shorter == rest:
+            break
+        rest = shorter
+    def returned(text):
+        out = []
+        for r in re.findall(r"\breturn\b([\s\S]*?)(?=\breturn\b|\bend\b|\belse(?:if)?\b|$)", text):
+            if not re.fullmatch(r"\s*(?:true|false|nil)?\s*", r):
+                out.append(set(alternatives_tags(without_negations(r), fns, set(seen))))
+        return out
+    final = returned(rest)
+    if final:
+        tags += sorted(final[-1])
+    else:   # every return inside a branch (Blind Destruction's die roll): what all of them require
+        branches = returned(body)
+        if branches:
+            tags += sorted(set.intersection(*branches))
+    return tags
+
+
 def alternatives_tags(body, fns, seen):
     """
     YGO-199: a check joined by `or` was read as if joined by `and` (De-Spell's `c:IsFacedown() or c:IsSpell()` became
@@ -301,7 +371,7 @@ def alternatives_tags(body, fns, seen):
     both a and b make, and so does a filter that is `a or b` as a whole. Guard clauses are read as before.
     """
     if re.search(r"then\s+return\b", body):
-        return body_tags(body, fns, seen)
+        return guarded_tags(body, fns, seen)
     common = []
     while True:
         g = or_group(body)
@@ -327,8 +397,68 @@ def value_filter(method, rest):
     return ["?" + method], False
 
 
+# One constant or several (`RACE_FIEND|RACE_ZOMBIE`, `{SET_PHOTON,SET_GALAXY}`): not a variable from the duel.
+CONSTANTS = re.compile(r"\{?\s*(?:[A-Z][A-Z0-9_]*|0x[0-9a-fA-F]+)(?:\s*[|,+]\s*(?:[A-Z][A-Z0-9_]*|0x[0-9a-fA-F]+))*\s*\}?")
+
+
 def clean_const(v):
-    return "|".join(re.sub(r"^(RACE|ATTRIBUTE|TYPE)_", "", x.strip()) for x in v.split("|"))
+    parts = re.split(r"[|,+]", v.strip().strip("{}"))
+    out = []
+    for x in parts:
+        x = re.sub(r"^(RACE|ATTRIBUTE|TYPE)_", "", x.strip())
+        if re.fullmatch(r"0x[0-9a-fA-F]+", x):   # a set code written as a number: its name (YGO-200)
+            x = SET_NAMES.get(int(x, 16), x)
+        elif x.startswith("CARD_") and x in CARD_CODES:   # a card named by constant: its code (YGO-200)
+            x = str(CARD_CODES[x])
+        out.append(x)
+    return "|".join(out)
+
+
+# ---- archetypes (YGO-200): each pool card's, so the bot can tell which cards a `set:` filter admits
+
+def archetype_constants():
+    """SET_X = 0x... from the scripts' archetype list."""
+    out = {}
+    path = SCRIPTS / "archetype_setcode_constants.lua"
+    if path.exists():
+        for name, val in re.findall(r"^(SET_\w+)\s*=\s*(0x[0-9a-fA-F]+)", path.read_text(errors="ignore"), re.M):
+            out[name] = int(val, 16)
+    return out
+
+
+SETS = archetype_constants()
+
+
+def card_constants():
+    """CARD_X = <code> from the scripts' constants (CARD_JINZO = 77585513)."""
+    out = {}
+    for path in SCRIPTS.glob("*.lua"):
+        for name, val in re.findall(r"^(CARD_\w+)\s*=\s*(\d+)", path.read_text(errors="ignore"), re.M):
+            out.setdefault(name, int(val))
+    return out
+
+
+CARD_CODES = card_constants()
+SET_NAMES = {v: k for k, v in SETS.items()}
+
+
+def in_archetype(card_setcode, set_value):
+    """The engine's rule (IsSetCard): the base archetype matches, and a sub-archetype's bits must all be there."""
+    return (card_setcode & 0xfff) == (set_value & 0xfff) and (card_setcode & 0xf000 & set_value) == (set_value & 0xf000)
+
+
+def card_sets(codes):
+    """Every archetype name each card belongs to, from its set codes in the card database."""
+    out = {}
+    for db in sorted((ROOT / "vendor" / "BabelCDB").glob("*.cdb")):
+        con = sqlite3.connect(db)
+        for code, setcode in con.execute("select id, setcode from datas"):
+            if code in codes and code not in out:
+                own = [(setcode >> (16 * i)) & 0xffff for i in range(4)]
+                names = sorted(n for n, v in SETS.items() if any(sc and in_archetype(sc, v) for sc in own))
+                out[code] = names
+        con.close()
+    return out
 
 
 def first_number(expr):
@@ -437,6 +567,15 @@ HINT_ACTIONS = {"DESTROY": "destroy", "REMOVE": "banish", "CONTROL": "control", 
 HARMFUL = {"destroy", "banish", "bounce", "todeck", "tograve", "control"}
 
 
+def with_extra(a):
+    """A SelectTarget's filter, with the argument passed after `nil` when it's a Card method (Card.IsPosition,
+    POS_FACEUP_ATTACK): the check it makes."""
+    f = a[1].strip()
+    if re.fullmatch(r"Card\.\w+", f) and len(a) > 8 and re.fullmatch(r"[A-Z][A-Z0-9_|]*|0x[0-9a-fA-F]+|\d+", a[8].strip()):
+        return f + "(" + a[8].strip() + ")"
+    return f
+
+
 def target_groups(bodies, sel, fns):
     """
     YGO-199: the cards an effect targets, one group per Duel.SelectTarget: Mystic Box targets one of the opponent's
@@ -457,7 +596,9 @@ def target_groups(bodies, sel, fns):
         if len(b) < 6:
             continue
         side, zone = side_and_zone(b[3], b[4])
-        filt, known = filter_tags(b[1], fns)
+        filt, known = filter_tags(with_extra(b), fns)
+        if "LOCATION_STZONE" in b[3] + b[4] and "stzone" not in filt:
+            filt = sorted(filt + ["stzone"])
         if "grave" in zone and "SpElimFilter" in fns.get(b[1].strip().replace("s.", ""), ""):
             zone = zone.replace("grave+monster", "grave")
         groups.append({"side": side, "zone": zone, "count": first_number(b[6]) if len(b) > 6 else None,
@@ -472,9 +613,12 @@ def main_group(groups):
     Attack's two monsters) and another reaches the opponent's: then the effect is removal with a price."""
     first = groups[0]
     if first["side"] == "own" and first["action"] in HARMFUL:
-        for i, g in enumerate(groups):
-            if g["side"] == "opp":
-                return i
+        for want in (lambda g: g["side"] == "opp",
+                     lambda g: g["side"] == "both" and g["action"] in HARMFUL,   # Diamond Dire Wolf: any card (YGO-200)
+                     lambda g: g["side"] == "own" and g["action"] == "specialsummon"):   # Baxia: a revival for a price
+            for i, g in enumerate(groups):
+                if i and want(g):
+                    return i
     return 0
 
 
@@ -498,7 +642,9 @@ def target_info(e, fns):
             info["side"], info["zone"] = side_and_zone(a[3], a[4])
             info["scope"] = "target"
             info["count"] = first_number(a[6]) if len(a) > 6 else None
-            info["filter"], info["filterKnown"] = filter_tags(a[1], fns)
+            info["filter"], info["filterKnown"] = filter_tags(with_extra(a), fns)
+            if "LOCATION_STZONE" in a[3] + a[4] and "stzone" not in info["filter"]:
+                info["filter"] = sorted(info["filter"] + ["stzone"])
             # YGO-199: aux.SpElimFilter lets a monster on the field count only under Spirit Elimination: the Graveyard.
             if "grave" in info["zone"] and "SpElimFilter" in fns.get(a[1].strip().replace("s.", ""), ""):
                 info["zone"] = info["zone"].replace("grave+monster", "grave")
@@ -770,12 +916,21 @@ def read_card(code, name, kind):
     card = {"code": code, "name": name, "kind": kind, "effects": []}
     if "aux.AddEquipProcedure" in src:
         card["equip"] = equip_target(src)
+        fit = equip_filter(src, fns)
+        if fit:
+            card["equipFilter"] = fit
+        elif fit is None:
+            card.setdefault("review", []).append("equip filter not understood")
     summons = tribute_summons(src) if kind not in ("spell", "trap") else []
     if summons:
         card["tributeSummons"] = summons
     for e in effect_blocks(src):
         eff = read_effect(e, fns, kind)
         if eff:
+            # YGO-200: `id` is the card's own code (local s,id=GetID()): "a copy of this card"
+            for holder in [eff] + eff.get("also", []):
+                if "filter" in holder:
+                    holder["filter"] = [f"code:{code}" if f == "code:id" else f for f in holder["filter"]]
             card["effects"].append(eff)
     return card
 
@@ -831,6 +986,20 @@ def equip_target(src):
     m = re.search(r"aux\.AddEquipProcedure\(c(?:,([^,)]*))?(?:,([^,)]*))?", src)
     who = (m.group(1) or "").strip() if m else ""
     return {"0": "own", "1": "opp", "nil": "any", "": "any"}.get(who, "any")
+
+
+def equip_filter(src, fns):
+    """YGO-200: what a monster must be to take the equip (Wattcube: a Thunder monster), from AddEquipProcedure's
+    filter: [] for any, None when the reader can't follow it."""
+    calls_ = calls(src, "aux.AddEquipProcedure")
+    if not calls_ or len(calls_[0]) < 3 or calls_[0][2].strip() in ("nil", ""):
+        return []
+    f = calls_[0][2].strip()
+    m = re.fullmatch(r"aux\.FilterBoolFunction\((Card\.\w+)\s*(?:,\s*(.*))?\)", f, re.S)
+    if m:
+        f = m.group(1) + ("(" + m.group(2).strip() + ")" if m.group(2) else "")
+    tags, known = filter_tags(f, fns)
+    return tags if known else None
 
 # ---- the pools, the output and the review list
 
@@ -922,7 +1091,8 @@ def text_reasons(card, desc):
         words = filter_words(f)
         if words and not any(w.lower() in flat.lower() for w in words):
             out.append(f"text: the tag's {f} isn't in the card text")
-    have = {f for e in targets for f in e.get("filter", [])}
+    have = {f for e in targets for f in e.get("filter", [])} | {f for e in targets for t in e.get("also", [])
+                                                                  for f in t.get("filter", [])}
     clauses = " ".join(m.group(0) for m in re.finditer(r"\b[Tt]arget (?:\d+|up to \d+|one|any number of)[^;:.]*", flat))
     for f, word in (("faceup", "face-up"), ("facedown", "face-down"), ("attack", "Attack Position"),
                     ("defense", "Defense Position")):
@@ -993,10 +1163,13 @@ def main():
         sys.exit(f"no pool card {a.card}")
     fixed = overrides()
     texts = card_texts(set(pool))
+    archetypes = card_sets(set(pool))
     rows, review = [], []
     for code, (name, kind) in sorted(pool.items(), key=lambda x: x[1][0]):
         card = fixed.get(code) or read_card(code, name, kind)
         card.setdefault("name", name)
+        if archetypes.get(code):
+            card["sets"] = archetypes[code]
         if code in fixed:
             card["reviewed"] = True
         rows.append(card)

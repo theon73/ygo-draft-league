@@ -1,6 +1,6 @@
 # Tag audit (YGO-199)
 
-Pool `pools/tcg-2008-03-01.tsv`. 301 cards with a targeting effect the bot starts itself; 146 activated on the audit's boards; 10 where the engine's targets and the tag's differ.
+Pool `pools/tcg-2008-03-01.tsv`. 301 cards with a targeting effect the bot starts itself; 146 activated on the audit's boards; 8 where the engine's targets and the tag's differ.
 
 Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/tag-audit.md"`.
 
@@ -23,17 +23,6 @@ Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/
   - the tag admits, the engine doesn't offer: theirs: 3134241 face-up Attack monster L4 1500/800 race 0x800 attr 0x8; theirs: 4035199 face-up Defense monster L5 1200/1700 race 0x20 attr 0x20
 - tag: ignition [destroy], side opp, zone monster, filter [faceup]
   - the tag admits, the engine doesn't offer: theirs: 32626733 face-up Attack monster L8 2900/2900 race 0x40000 attr 0x2
-
-### Crystal Beast Cobalt Eagle (21698716)
-
-- tag: ignition [todeck], side own, zone field, filter [faceup, set:SET_CRYSTAL_BEAST]
-  - the tag admits, the engine doesn't offer: mine: 32864 face-up Attack monster L3 1200/900 race 0x10 attr 0x20; mine: 549481 face-up Defense monster L4 500/2000 race 0x4000 attr 0x1; mine: 80604091 face-up Trap
-- tag: ignition [todeck], side own, zone field, filter [faceup, set:SET_CRYSTAL_BEAST]
-  - the tag admits, the engine doesn't offer: mine: 3134241 face-up Attack monster L4 1500/800 race 0x800 attr 0x8; mine: 4035199 face-up Defense monster L5 1200/1700 race 0x20 attr 0x20; mine: 80604091 face-up Trap
-- tag: ignition [todeck], side own, zone field, filter [faceup, set:SET_CRYSTAL_BEAST]
-  - the tag admits, the engine doesn't offer: mine: 15480588 face-up Attack monster L4 1500/1200 race 0x80000 attr 0x1; mine: 15510988 face-up Defense monster L2 900/800 race 0x1000 attr 0x8; mine: 80604091 face-up Trap
-- tag: ignition [todeck], side own, zone field, filter [faceup, set:SET_CRYSTAL_BEAST]
-  - the tag admits, the engine doesn't offer: mine: 7459013 face-up Attack monster L4 1800/1500 race 0x8 attr 0x20; mine: 31477025 face-up Defense monster L5 2100/1300 race 0x80 attr 0x4; mine: 80604091 face-up Trap
 
 ### Cyber Laser Dragon (4162088)
 
@@ -96,17 +85,6 @@ Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/
   - the engine offers, the tag rules out: mine: 26976414 Set Defense monster L2 1400/0 race 0x40000 attr 0x2
 - tag: activate [tograve], side own, zone monster, filter [faceup]
   - the engine offers, the tag rules out: mine: 11761845 Set Defense monster L6 2400/2150 race 0x8 attr 0x20
-
-### Tornado (61068510)
-
-- tag: activate [destroy], side opp, zone spelltrap, filter []
-  - the tag admits, the engine doesn't offer: theirs: 50913601 Field Spell
-- tag: activate [destroy], side opp, zone spelltrap, filter []
-  - the tag admits, the engine doesn't offer: theirs: 50913601 Field Spell
-- tag: activate [destroy], side opp, zone spelltrap, filter []
-  - the tag admits, the engine doesn't offer: theirs: 50913601 Field Spell
-- tag: activate [destroy], side opp, zone spelltrap, filter []
-  - the tag admits, the engine doesn't offer: theirs: 50913601 Field Spell
 
 Hand-corrected in `pools/tag-overrides.jsonl`, so the difference is meant: Acid Trap Hole.
 

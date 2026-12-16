@@ -141,6 +141,7 @@ final class Values {
         String zone = e.zone() == null ? "" : e.zone();
         if (zone.contains("monster") || zone.equals("field")) side.fieldMonsters().forEach(pool::add);
         if (zone.contains("spelltrap") || zone.equals("field")) side.fieldSpells().forEach(pool::add);
+        else if (zone.contains("fieldzone")) side.fieldSpells().filter(c -> c.sequence() == 5).forEach(pool::add);   // YGO-200
         pool.removeIf(c -> source != null && c.controller() == source.controller() && c.location() == source.location()
                 && c.sequence() == source.sequence());
         pool.removeIf(c -> !passes(e, c));
@@ -166,7 +167,12 @@ final class Values {
 
     /** {@link #passes(CardTags.Effect, Card)} with the card's stats as given (the tag audit, YGO-199, sees every card). */
     static boolean passes(CardTags.Effect e, Card c, Card stats) {
-        for (String f : e.filter()) {
+        return passes(e.filter(), c, stats);
+    }
+
+    /** Whether {@code c} passes every filter (an effect's, or the monsters an Equip Spell fits, YGO-200). */
+    static boolean passes(List<String> filter, Card c, Card stats) {
+        for (String f : filter) {
             boolean ok = switch (f) {
                 case "faceup" -> c.faceUp();
                 case "facedown" -> !c.faceUp();
@@ -180,6 +186,14 @@ final class Values {
                 case "normal" -> c.isMonster() && (c.type() & 0x10) != 0 || !c.known();
                 case "continuous" -> (c.type() & 0x20000) != 0 || !c.known();
                 case "fusion" -> (c.type() & 0x40) != 0 || !c.known();
+                case "tuner" -> (c.type() & 0x1000) != 0 || !c.known();
+                case "synchro" -> (c.type() & 0x2000) != 0 || !c.known();
+                case "xyz" -> (c.type() & 0x800000) != 0 || !c.known();
+                case "pendulum" -> (c.type() & 0x1000000) != 0 || !c.known();
+                case "ritual" -> (c.type() & 0x80) != 0 || !c.known();
+                case "effect" -> (c.type() & 0x20) != 0 || !c.known();
+                case "has-effect" -> !c.isMonster() || (c.type() & 0x20) != 0 || !c.known();   // IsNegatable
+                case "stzone" -> c.location() != LOCATION_SZONE || c.sequence() < 5;   // not the Field Zone (YGO-200)
                 case "spell" -> c.isSpell() || !c.known();
                 case "trap" -> c.isTrap() || !c.known();
                 case "token" -> isToken(c);
@@ -203,9 +217,20 @@ final class Values {
         } catch (NumberFormatException e) {
             return true;   // a filter written as an expression: don't rule the card out
         }
+        if (f.startsWith("race!:")) return raceBit(f.substring(6)).map(b -> (c.race() & b) == 0).orElse(true);
+        if (f.startsWith("attribute!:")) return attributeBit(f.substring(11)).map(b -> (c.attribute() & b) == 0).orElse(true);
         if (f.startsWith("race:")) return raceBit(f.substring(5)).map(b -> (c.race() & b) != 0).orElse(true);
         if (f.startsWith("attribute:")) return attributeBit(f.substring(10)).map(b -> (c.attribute() & b) != 0).orElse(true);
-        return true;   // unknown filters (set codes, special states) don't rule a card out
+        if (f.startsWith("code:")) {   // YGO-200: one card or several by code; a name the reader didn't resolve passes
+            for (String code : f.substring(5).split("\\|")) {
+                if (!code.matches("\\d+")) return true;
+                if (Integer.parseInt(code) == c.code()) return true;
+            }
+            return false;
+        }
+        // YGO-200: archetypes, from each pool card's set codes (card_tags.py); a card outside the pools might pass
+        if (f.startsWith("set:")) return CardTags.shipped().inArchetype(c.code(), f.substring(4)).orElse(true);
+        return true;   // unknown filters (special states) don't rule a card out
     }
 
     // ---- the battle ahead
