@@ -76,7 +76,8 @@ a plain button whose confirm dialog is `danger`.
   while the screen is open (`useWorkspace` in `DeckPage`). On a phone, a workspace stacks and scrolls like any page.
   The duel board sizes its zones to the space it has, width and height (a size container), and a window taller than
   wide puts the side panel under the board. A page around a workspace (the watch page of a match) joins its header to
-  the workspace's top line rather than stacking above it.
+  the workspace's top line rather than stacking above it. A lobby with a history (Bot Duel, Player Duel) is a workspace
+  too: its form on the left, the history in a narrower column on the right that scrolls on its own.
 - **Cards are shown as cards.** Where you pick cards (search results, the deck), the art leads and the name sits under
   it; a compact list with stats is an option, not the default.
 - **Phones (390px) are a first-class layout.** Everything wraps, nothing scrolls sideways except wide tables (inside

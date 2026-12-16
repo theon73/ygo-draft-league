@@ -98,7 +98,9 @@ items:
       players, game score, watch link) compared with a practice duel; keep it to one slim line there. Built: the duel
       screen is a workspace; the board's zones size to its width and height, a hand too long for its row squeezes
       instead of wrapping, a window taller than wide puts the side panel under the board, and a spectator's match line
-      (where from, score, Watching, rules tip) opens the duel's own top line.
+      (where from, score, Watching, rules tip) opens the duel's own top line. Then (Theo, same day): Bot Duel and Player
+      Duel fit the window too, the form on the left and your duels or matches in a narrower column on the right that
+      scrolls on its own; a match's own screens (lobby, who goes first, between games) get the same one-line header.
     links: [docs/ux-guidelines.md]
 
   # ---- Bot duels for March 2008 ----

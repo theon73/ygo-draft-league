@@ -3551,3 +3551,36 @@ h1.watch-score .match-score-games { font-size: 1.1rem; }
   html.workspace .watch-page.watch-game { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   html.workspace .watch-page.watch-game > .match-games { display: none; }
 }
+
+/* ---- Bot Duel and Player Duel as workspaces (YGO-202) --------------------------------------------------------------------
+   The new duel's form on the left, your duels or matches in a narrower column on the right; from tablet width up the
+   page is the window's height and each column scrolls on its own. A phone stacks them (the list under the form). */
+.duel-list-meta::before { content: " · "; }
+.duel-list-date { font-size: 0.82rem; white-space: nowrap; }
+/* The list beside the form (and under it on a phone) is narrow: each duel is two rows, its name (and state) with the
+   outcome or score on the right, then its date with the buttons on the right. */
+.duels-side .duel-list-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main outcome" "date actions";
+  gap: 0.3rem 0.6rem; padding: 0.55rem 0.7rem; align-items: center; }
+.duels-side .duel-list-item > div:first-child { grid-area: main; }
+.duels-side .duel-list-item > .duel-outcome { grid-area: outcome; align-self: start; justify-self: end; }
+.duels-side .duel-list-item > .duel-list-date { grid-area: date; }
+.duels-side .duel-list-item > .duel-row-actions { grid-area: actions; flex-wrap: nowrap; }
+.duels-side .duel-list-meta { display: block; font-size: 0.82rem; }
+.duels-side .duel-list-meta::before { content: none; }
+.duels-side h2 { margin-bottom: 0.5rem; }
+.match-head { margin-bottom: 1rem; }
+@media (min-width: 761px) {
+  html.workspace .duels-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.workspace .duels-page > h1 { flex: none; margin-bottom: 0.6rem; }
+  html.workspace .duels-columns { flex: 1; min-height: 0; display: grid; gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 26vw, 23rem); grid-template-rows: minmax(0, 1fr); }
+  html.workspace .duels-main, html.workspace .duels-side-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html.workspace .duels-side { min-height: 0; display: flex; flex-direction: column; }
+  html.workspace .duels-side > * { flex: none; }
+  html.workspace .duels-side > .duels-side-list { flex: 1; }
+  html.workspace .duels-side h2 { margin-top: 0; }
+  html.workspace .duels-main .admin-tools { margin-top: 1rem; }
+  html.workspace .duels-side .duel-list { margin: 0; }
+  /* A match's own page (its lobby, who goes first, between games): what doesn't fit scrolls inside the page. */
+  html.workspace .match-page:not(.watch-game) { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}

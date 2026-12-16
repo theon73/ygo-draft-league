@@ -9,7 +9,8 @@ import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, EngineNotes, MasterRuleField, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
-import { matchStatusLine } from "./MatchPage";
+import { matchStatusLine, shortDate } from "./MatchPage";
+import { useWorkspace } from "../../hooks/useWorkspace";
 
 const DEFAULT_LP = 8000;
 // The backend's limits (Matches.MAX_LP and friends).
@@ -25,6 +26,7 @@ const CLOCK_CHOICES = [60, 120, 180, 300, 600];
  */
 export default function PlayerDuelPage() {
   const { session } = useSession();
+  useWorkspace();
   const [matches, setMatches] = useState<MatchView[] | null>(null);
 
   useEffect(() => {
@@ -46,17 +48,22 @@ export default function PlayerDuelPage() {
   return (
     <div className="page duels-page">
       <h1>Player Duel</h1>
-      <NewMatch />
-      <section>
-        <h2>Your matches</h2>
-        {matches === null ? <Loading what="your matches" />
-          : matches.length === 0 ? <p className="muted">No matches yet: open a lobby above and send its link to your opponent.</p>
-          : (
-            <ul className="duel-list">
-              {[...going, ...over].map((m) => <MatchRow key={m.code} match={m} />)}
-            </ul>
-          )}
-      </section>
+      {/* YGO-202: the form on the left, your matches in a narrower column on the right (stacked on a phone). */}
+      <div className="duels-columns">
+        <div className="duels-main"><NewMatch /></div>
+        <section className="duels-side">
+          <h2>Your matches</h2>
+          <div className="duels-side-list">
+            {matches === null ? <Loading what="your matches" />
+              : matches.length === 0 ? <p className="muted">No matches yet: open a lobby and send its link to your opponent.</p>
+              : (
+                <ul className="duel-list">
+                  {[...going, ...over].map((m) => <MatchRow key={m.code} match={m} />)}
+                </ul>
+              )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
@@ -70,8 +77,9 @@ function MatchRow({ match: m }: { match: MatchView }) {
     <li className="duel-list-item">
       <div>
         <strong>{title}</strong>
-        <span className="muted"> · {matchStatusLine(m)} · {new Date(m.createdAt).toLocaleString()}</span>
+        <span className="muted duel-list-meta">{matchStatusLine(m)}</span>
       </div>
+      <span className="muted duel-list-date">{shortDate(m.createdAt)}</span>
       {m.guest && <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome ?? score}</span>}
       <div className="duel-row-actions">
         <Link to={`/duels/match/${m.code}`} className={`button sm ${m.status === "FINISHED" ? "" : "primary"}`}>
