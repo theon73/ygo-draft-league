@@ -179,6 +179,7 @@ public final class GenericBot implements Bot {
                 if (rules.isStandingTrap(a.card().code())) continue;   // on the opponent's turn (YGO-123)
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
                 if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
+                if (rules.discardsForWhatsHeld(a, board)) continue;   // Harpie Queen for a second Hunting Ground (YGO-195)
                 if (rules.curseCost(a, board) > 0) continue;   // unvalued: not worth Curse of Darkness's 1000 (YGO-167)
                 Integer covered = covered(a, i, board, false, "activate:");
                 if (covered != null) {
@@ -622,7 +623,51 @@ public final class GenericBot implements Bot {
         int boost = rules.millBoost(d.code());
         int base = rules.stats().attack(d.code(), board.seat(), board);
         int attack = boost == 0 ? base : base + boost * rules.millCount(base, boost, board);
-        return rules.battleAttack(d.code(), attack, board);   // Injection Fairy Lily's boost (YGO-141)
+        return rules.battleAttack(d.code(), attack, board) + fieldBoost(d, board);   // Injection Fairy Lily's boost (YGO-141)
+    }
+
+    /**
+     * YGO-195: the ATK a monster summoned now would get from the face-up cards' boosts to monsters on the field
+     * (Harpies' Hunting Ground: Winged Beasts +200, either side's; A Legendary Ocean: WATER +200). Judged by printed ATK
+     * alone, Cyber Harpie Lady (1800) looked outclassed by a 1900 and was Set where summoning her won (the branch-point
+     * test: Set lost to the summon in Harpies, Legendary Ocean and Crystal Beasts decks). Only boosts the tags fully
+     * describe (side, and a race or attribute, or every monster) and that don't depend on a condition.
+     */
+    private int fieldBoost(CardData d, Board board) {
+        int boost = 0;
+        for (Board.Side side : List.of(board.me(), board.opponent())) {
+            boolean mine = side == board.me();
+            for (Card c : java.util.stream.Stream.concat(side.fieldSpells(), side.fieldMonsters()).toList()) {
+                if (!c.faceUp() || !c.known()) continue;
+                for (CardTags.Effect e : tags.card(c.code()).map(CardTags.Card::effects).orElse(List.of())) {
+                    if (!"continuous".equals(e.when()) || !e.does("stat") || e.atk() == null || e.conditional()) continue;
+                    if (!"all".equals(e.scope()) || !"monster".equals(e.zone()) || e.side() == null) continue;
+                    boolean reaches = switch (e.side()) {
+                        case "both" -> true;
+                        case "own" -> mine;    // the boosting card's controller's monsters: the bot's when it's the bot's
+                        case "opp" -> !mine;
+                        default -> false;
+                    };
+                    if (reaches && boostsMonster(e.filter(), d)) boost += e.atk();
+                }
+            }
+        }
+        return boost;
+    }
+
+    /** Whether a boost's filters take the monster {@code d}: race and attribute only; anything else, not counted. */
+    private static boolean boostsMonster(List<String> filters, CardData d) {
+        for (String f : filters) {
+            if (f.equals("faceup")) continue;   // summoned face-up
+            if (f.startsWith("race:")) {
+                if (Values.raceBit(f.substring(5)).map(b -> (d.race() & b) == 0).orElse(true)) return false;
+            } else if (f.startsWith("attribute:")) {
+                if (Values.attributeBit(f.substring(10)).map(b -> (d.attribute() & b) == 0).orElse(true)) return false;
+            } else {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A wall to summon face-up (rule 25: Cyber Valley) when the opponent's attackers outclass the bot's board, or -1. */

@@ -172,7 +172,7 @@ FILTERS = [  # (pattern in a filter body, tag)
 VALUE_FILTERS = [  # (method, tag prefix): IsRace(RACE_MACHINE) -> race:MACHINE, IsLevelBelow(4) -> level<=4
     ("IsRace", "race:"), ("IsAttribute", "attribute:"), ("IsLevelBelow", "level<="), ("IsLevelAbove", "level>="),
     ("IsAttackBelow", "atk<="), ("IsAttackAbove", "atk>="), ("IsDefenseBelow", "def<="), ("IsDefenseAbove", "def>="),
-    ("IsCode", "code:"), ("IsSetCard", "set:"),
+    ("IsCode", "code:"), ("IsOriginalCode", "code:"), ("IsSetCard", "set:"),
 ]
 
 
@@ -212,7 +212,7 @@ def filter_tags(fn_name, fns, seen=None):
     for method, prefix in VALUE_FILTERS:
         for a in calls(body, ":" + method) + calls(body, "Card." + method):
             if a:
-                v = a[-1] if method in ("IsCode", "IsSetCard") else a[0]
+                v = a[-1] if method in ("IsCode", "IsOriginalCode", "IsSetCard") else a[0]
                 tags.append(prefix + clean_const(v))
     # Calls to other s.filters inside: follow them.
     for inner in re.findall(r"s\.(\w+filter\w*)\(", body):
@@ -235,7 +235,7 @@ def value_filter(method, rest):
 
 
 def clean_const(v):
-    return re.sub(r"^(RACE|ATTRIBUTE|TYPE)_", "", v.strip())
+    return "|".join(re.sub(r"^(RACE|ATTRIBUTE|TYPE)_", "", x.strip()) for x in v.split("|"))
 
 
 def first_number(expr):
@@ -348,6 +348,9 @@ def target_info(e, fns):
     sel = calls(bodies, "Duel.SelectTarget")
     grp = calls(bodies, "Duel.GetMatchingGroup") + calls(bodies, "Duel.GetFieldGroup")
     choose = calls(bodies, "Duel.SelectMatchingCard")
+    # YGO-195: Duel.GetFirstMatchingCard(filter, tp, mine, theirs, ex): the one card a fixed search takes (Harpie Queen's
+    # Harpies' Hunting Ground), so the bot can tell when it already holds it.
+    first = calls(bodies, "Duel.GetFirstMatchingCard")
     if sel:
         a = sel[0]
         if len(a) >= 6:
@@ -384,6 +387,11 @@ def target_info(e, fns):
             info["scope"] = "choose"
             info["count"] = first_number(a[6]) if len(a) > 6 else None
             info["filter"], info["filterKnown"] = filter_tags(a[1], fns)
+    elif first and len(first[0]) >= 4:
+        a = first[0]
+        info["side"], info["zone"] = side_and_zone(a[2], a[3])
+        info["scope"], info["count"] = "choose", 1
+        info["filter"], info["filterKnown"] = filter_tags(a[0], fns)
     elif re.search(r"\beg\b", bodies) and re.search(r"Duel\.(Destroy|Remove|SendtoHand|SendtoDeck|NegateSummon|ChangePosition)\(\s*(eg|g|tc|sg)\b", bodies):
         info["side"], info["zone"], info["scope"] = "event", "monster", "event"
         for a in calls(bodies, "eg:Filter") + calls(bodies, "eg:IsExists"):
@@ -518,6 +526,27 @@ def read_effect(e, fns, card_kind):
             review.append(f"stat change depends on the duel: {stat}")
         else:
             out["statVaries"] = stat
+    # YGO-195: a Field Spell's or Continuous card's boost to monsters on the field (Harpies' Hunting Ground: Winged
+    # Beasts +200, both sides): which side and which monsters, so a monster in hand is judged with the boost it would get.
+    if stat is not None and "stat" in out and "EFFECT_TYPE_FIELD" in (e.get("Type") or "") and e.get("TargetRange"):
+        rng = [x.strip() for x in e.get("TargetRange").split(",")]
+        if len(rng) == 2 and all(x in ("0", "LOCATION_MZONE") for x in rng) and rng != ["0", "0"]:
+            out["side"] = {("LOCATION_MZONE", "LOCATION_MZONE"): "both", ("LOCATION_MZONE", "0"): "own",
+                           ("0", "LOCATION_MZONE"): "opp"}[tuple(rng)]
+            out["zone"], out["scope"] = "monster", "all"
+            target = (e.get("Target") or "").strip()
+            m = re.fullmatch(r"aux\.TargetBoolFunction\(Card\.(\w+),\s*([\w|]+)\)", target) or \
+                re.fullmatch(r"function\(e,\s*c\)\s*return\s+c:(\w+)\(([\w|]+)\)\s*end", target)
+            if not target:
+                out["filter"] = []
+            elif m:
+                out["filter"], known = value_filter(m.group(1), [m.group(2)])
+                if not known:
+                    review.append("boost target not understood: " + target)
+            else:
+                out["filter"], known = filter_tags(target, fns)
+                if not known:
+                    review.append("boost target not understood: " + target)
     for m in re.finditer(r"SetCode\((EFFECT_UPDATE_(?:ATTACK|DEFENSE))\)[\s\S]{0,200}?SetValue\(\s*(-?\d+)\s*\)", bodies):
         out.setdefault("stat", {})["atk" if "ATTACK" in m.group(1) else "def"] = int(m.group(2))
     if re.search(r"RESET_PHASE\s*\+\s*PHASE_END|RESETS_STANDARD_PHASE_END", bodies):

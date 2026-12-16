@@ -305,7 +305,29 @@ final class Values {
 
     // ---- races and attributes, by name (the tags write RACE_MACHINE as race:MACHINE)
 
-    private static java.util.Optional<Long> raceBit(String name) {
+    /** A race filter's bits: one race, or several joined by {@code |} (YGO-195: Mountain's DRAGON|WINGEDBEAST|THUNDER). */
+    static java.util.Optional<Long> raceBit(String name) {
+        long bits = 0;
+        for (String one : name.split("\\|")) {
+            java.util.Optional<Long> b = oneRace(one);
+            if (b.isEmpty()) return java.util.Optional.empty();
+            bits |= b.get();
+        }
+        return java.util.Optional.of(bits);
+    }
+
+    /** An attribute filter's bits: one attribute, or several joined by {@code |}. */
+    static java.util.Optional<Integer> attributeBit(String name) {
+        int bits = 0;
+        for (String one : name.split("\\|")) {
+            java.util.Optional<Integer> b = oneAttribute(one);
+            if (b.isEmpty()) return java.util.Optional.empty();
+            bits |= b.get();
+        }
+        return java.util.Optional.of(bits);
+    }
+
+    private static java.util.Optional<Long> oneRace(String name) {
         String[] races = {"WARRIOR", "SPELLCASTER", "FAIRY", "FIEND", "ZOMBIE", "MACHINE", "AQUA", "PYRO", "ROCK",
                 "WINGEDBEAST", "PLANT", "INSECT", "THUNDER", "DRAGON", "BEAST", "BEASTWARRIOR", "DINOSAUR", "FISH",
                 "SEASERPENT", "REPTILE", "PSYCHIC", "DIVINE", "CREATORGOD", "WYRM", "CYBERSE"};
@@ -313,7 +335,7 @@ final class Values {
         return java.util.Optional.empty();
     }
 
-    private static java.util.Optional<Integer> attributeBit(String name) {
+    private static java.util.Optional<Integer> oneAttribute(String name) {
         String[] attributes = {"EARTH", "WATER", "FIRE", "WIND", "LIGHT", "DARK", "DIVINE"};
         for (int i = 0; i < attributes.length; i++) if (attributes[i].equals(name)) return java.util.Optional.of(1 << i);
         return java.util.Optional.empty();

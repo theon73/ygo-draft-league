@@ -88,14 +88,29 @@ items:
       choices monsters, spells, traps, then by name, copies together, in the duel screen.
 
   # ---- Bot duels for March 2008 ----
-  - id: bot-decks-2008
+  - id: YGO-195
     title: More bot decks for March 2008
-    status: next
+    status: doing
     epic: bot-duels-2008
     notes: >
-      Only 5 in [Bot Decks]. Theo's league decklists into the format folder; a game plan in code (the YGO-152 template)
-      where the general rules misplay a deck, each checked with a short duelSim, no long benches.
-    links: [docs/bot-development.md]
+      Theo's Harpies, Zombies, Legendary Ocean and Crystal Beasts as sim decks, triaged (duelSim round robin and the
+      branch-point test), plus the two general rules Theo agreed 2026-12-15: no discarding a card to search for one
+      already held, and a summon counts the field's boosts. Theo publishes the decks on the Bot Decks page.
+    links: [docs/bot-card-rules.md, docs/bot-development.md]
+
+  - id: plans-2008-decks
+    title: Game plans for the 2008 league decks (Harpies and Zombies first)
+    status: next
+    epic: bot-duels-2008
+    needs: [YGO-195]
+    notes: >
+      Theo sent play notes for all four decks 2026-12-15. Proposed order: two stat fixes every deck shares (Topaz Tiger
+      2000 on its own turn, Hunter Owl's ATK from the face-up WIND monsters) with the Harpies plan (Creature Swap on
+      Flying Kamakiri, Icarus Attack, Hunting Ground after the summon); then Zombies (Pyramid Turtle into Ryu Kokki,
+      Zombie Master's discards and revivals, Spirit Reaper Set) with Legendary Ocean (Level 5s free under the Ocean,
+      Daedalus's wipe, Fenrir as a Tribute); then Crystal Beasts on its own (the longest list). Each plan checked with
+      the branch-point test and one short before/after run.
+    links: [docs/deck-plans/TEMPLATE.md]
 
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
