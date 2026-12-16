@@ -32,6 +32,7 @@ cards have an effect the script reader couldn't fully follow. Correct one by add
 | Blast Sphere | 26302522 | effect | damage amount depends on the duel: atk |
 | Blast with Chain | 98239899 | trap | cost not understood: ?aux.RemainFieldCost |
 | Blaze Accelerator | 69537999 | spell | cost not understood: ?other |
+| Blazewing Butterfly | 16984449 | effect | filter not understood:  |
 | Block Attack | 25880422 | spell | filter not understood:  |
 | Brain Crusher | 81919143 | effect | filter not understood:  |
 | Brain Jacker | 40267580 | effect | filter not understood: ?aux.CheckStealEquip |
@@ -90,7 +91,6 @@ cards have an effect the script reader couldn't fully follow. Correct one by add
 | Deck Devastation Virus | 35027493 | trap | no target or group found |
 | Dekoichi the Battlechanted Locomotive | 87621407 | effect | draw amount depends on the duel: d |
 | Des Koala | 69579761 | effect | damage amount depends on the duel: dam |
-| Desert Sunlight | 93747864 | trap | filter not understood:  |
 | Desert Twister | 81977953 | effect | cost not understood: ?Cost.Discard |
 | Destiny HERO - Diamond Dude | 13093792 | effect | no target or group found |
 | Destiny HERO - Doom Lord | 41613948 | effect | cost not understood: ?other |

@@ -64,7 +64,13 @@ public final class Plans {
                     "A Legendary Ocean first so the Level 5s come out without Tributes; Levia-Dragon - Daedalus wipes the "
                             + "field unless the bot is ahead; Fenrir and Mother Grizzly as Tributes; Nobleman of "
                             + "Extermination on any Set card (docs/deck-plans/legendary-ocean.md)", "deck"),
-                    LegendaryOceanPlan::new));
+                    LegendaryOceanPlan::new),
+            new Entry(new Info(CrystalBeastsPlan.ID, "Crystal Beasts",
+                    "Sapphire Pegasus first, placing the Crystal Beast it lacks without filling the last Spell/Trap Zone; "
+                            + "Crystal Promise on Ruby Carbuncle; Crystal Tree at 2 counters; Crystal Beacon, Abundance and "
+                            + "Shield Crush when they pay; Rainbow Ruins halves only the biggest hit "
+                            + "(docs/deck-plans/crystal-beasts.md)", "deck"),
+                    CrystalBeastsPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));

@@ -1782,3 +1782,13 @@ the equip rules (5 and 6) judge it like a fixed boost:
 | United We Stand | 800 x the face-up monsters the bot controls |
 
 Not done: the summon rules' "an equip still to come this turn" (`GenericBot.equipBoost`) still counts these two as 0.
+
+## Negated filters in the tags (YGO-198)
+
+The tag reader matched a check in a script's filter whether or not it was negated, so `not c:IsAttackPos()` (Shield
+Crush: a Defense Position monster) was tagged `attack`, and `not c:IsCode(id)` ("another card than this one", 10
+Gladiator Beasts, Night Assailant) `code:id`. Now a negated position or face check is read as its opposite and any
+other negated check is dropped (`card_tags.py` `without_negations`), except in a guard clause (`if not c:IsX() then
+return false end`, Level Up!), where the check is a requirement. 18 cards' tags changed, all checked by hand: Shield
+Crush now `defense`; the Gladiator Beasts, Night Assailant, Burst Return and Blazewing Butterfly lose a wrong `code:`
+filter; Recycle, Cloudian - Eye of the Typhoon and Destiny HERO - Dreadmaster a wrong `monster` or `set:` filter.
