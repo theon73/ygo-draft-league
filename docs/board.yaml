@@ -77,6 +77,17 @@ epics:
 
 items:
   # ---- Run the March 2017 league on the site ----
+  - id: YGO-206
+    title: A March 2017 league run end to end, as a test
+    status: doing
+    epic: league-2017
+    notes: >
+      Theo, 2026-12-16: a manual walkthrough in dev is too much work, so an automated one instead
+      (League2017RehearsalTest, runs in CI): March 2017 cutoff, the official list and Master Rule 3; a pool and draft
+      with Synchro, Xyz, Fusion, Pendulum and their crossings (a later Link and tokens left out, a Forbidden card not
+      draftable); editor decks sorting each kind into Main or Extra; the league deck check (Limited copies, rosters); a
+      trade moving an Xyz; a league match started under MR3 with the right Main and Extra Decks, its result recorded.
+      Passed as first written; a broken Xyz sort makes it fail.
   # ---- Bot duels for March 2008 ----
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
