@@ -181,6 +181,20 @@ NEUTRAL = re.compile(r"Is(?:AbleTo\w+|Destructable|CanBe\w+|Releasable\w*|Contro
                      r"RelateTo\w+|Location|OnField|HasLevel|Status|Previous\w*|Reason)\(|GetSequence\(|IsSSetable\(")
 
 
+OPPOSITE = {"IsAttackPos": "IsDefensePos", "IsDefensePos": "IsAttackPos", "IsFaceup": "IsFacedown", "IsFacedown": "IsFaceup"}
+
+
+def without_negations(body):
+    """A filter body with its negated checks read right (YGO-198: Shield Crush's `not c:IsAttackPos()` was tagged
+    "attack"): a negated position or face check becomes its opposite, any other negated check is dropped. Not in a
+    guard clause."""
+    if re.search(r"then\s+return\s+false", body):
+        return body   # `if not c:IsX() then return false end` is a guard: the check is a requirement (Level Up!)
+    body = re.sub(r"not\s+([\w.]+):(IsAttackPos|IsDefensePos|IsFaceup|IsFacedown)\(\)",
+                  lambda m: m.group(1) + ":" + OPPOSITE[m.group(2)] + "()", body)
+    return re.sub(r"not\s+[\w.]+:Is\w+\((?:[^()]|\([^()]*\))*\)", "true", body)
+
+
 def filter_tags(fn_name, fns, seen=None):
     """What a filter function (or Card.IsX / aux.TRUE / aux.FaceupFilter(...)) requires of a card."""
     seen = seen or set()
@@ -208,6 +222,7 @@ def filter_tags(fn_name, fns, seen=None):
             return ["?" + fn_name], False
         seen.add(name)
         body = fns[name]
+    body = without_negations(body)
     tags = [t for p, t in FILTERS if re.search(p, body)]
     for method, prefix in VALUE_FILTERS:
         for a in calls(body, ":" + method) + calls(body, "Card." + method):
