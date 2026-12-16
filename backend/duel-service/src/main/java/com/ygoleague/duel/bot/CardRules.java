@@ -559,6 +559,7 @@ final class CardRules {
         if (!"opp".equals(who)) {
             // Strongest first, so ties keep the strongest (Theo); a weaker one only wins on a strictly better gain.
             List<Card> mine = board.me().fieldMonsters().filter(Card::faceUp)
+                    .filter(m -> Values.passes(card.equipFilter(), m, m))   // YGO-200: Wattcube fits Thunder monsters only
                     .sorted(Comparator.comparingInt(Card::attack).reversed()).toList();
             for (Card m : mine) {
                 int atk = change.applyAsInt(m);
@@ -605,7 +606,7 @@ final class CardRules {
         // when the bot has nothing to battle with (it then ends its turn from Main Phase 1, YGO-178).
         boolean protectNow = !main1 || board.me().fieldMonsters().noneMatch(m -> m.faceUp() && m.inAttack());
         if (!"own".equals(who)) {
-            for (Card t : board.opponent().fieldMonsters().filter(Card::faceUp).toList()) {
+            for (Card t : board.opponent().fieldMonsters().filter(Card::faceUp).filter(m -> Values.passes(card.equipFilter(), m, m)).toList()) {
                 int atk = change.applyAsInt(t);
                 int gain = Integer.MIN_VALUE / 2;
                 String why = "";

@@ -1834,7 +1834,7 @@ Dragon LV5, Cyber Laser Dragon, Double Attack, Thunder Giant), the cost chosen f
 Gift of the Martyr), and what the matcher can't say (archetypes: Cobalt Eagle; Tornado's Field Zone; De-Spell's "a
 Spell, or face-down"). 155 cards never reach their target prompt on the audit's boards (they need a Fusion, counters,
 a monster sent this turn...); passes 2 and 3 cover them. `theOtherTaggedPoolsToo` audits every other pool once it's
-tagged (the 2017 pool after bots-2017-tags).
+tagged (the 2017 pool since YGO-200).
 
 ### Targets in two places
 
@@ -1859,3 +1859,37 @@ as the pools grow.
   `FurtherTargetsTest.everyCardWithFurtherTargetsIsWeighedByARuleThatCountsThem` fails when a newly tagged card's
   further targets land in a family whose rule ignores them, until a rule counts them or a reason is written down
   (Bubble Shuffle, Tailor of the Fickle: the fallback plays them).
+
+## The 2017 pool's tags (YGO-200)
+
+`card_tags.py` now tags both pools: 7,887 cards. The 2008 cards' tags and the next-turn baseline (1900) didn't move
+with it, and the 2008 bots' win rates are the same (1,000 paired duels each: Crystal Beasts v Monarchs 31.6% before,
+32.2% after; Harpies v Zombies and Ocean v Fiends identical). The tag audit (YGO-199) checked the 2017 tags against the
+engine (`pools/tag-audit-2017.md`: 1,410 targeting cards, 414 reached, 25 differences left, each explained in
+`TagAuditEngineTest.KNOWN`); what it found was fixed in the reader for both pools:
+
+- **Archetypes.** `set:` filters were never checked (the matcher let every card through: Cobalt Eagle in 2008, 20
+  cards in 2017). Each pool card's row now lists its archetypes (`sets`, from its set codes in the card database and
+  the scripts' archetype list, sub-archetypes by the engine's rule), and `set:SET_X|SET_Y` filters are matched
+  against them. `code:` filters are matched too, with `CARD_X` names and `id` (the card itself) resolved.
+- **Equip Spells' monsters.** `aux.AddEquipProcedure`'s filter (Wattcube: a Thunder monster; Sword of the Soul-Eater:
+  a Level 3 or lower Normal Monster) is the card's `equipFilter`; the equip rule only places an Equip Spell on a
+  monster it fits. 112 Equip Spells have one; 18 the reader can't follow are on the review list.
+- **Checks it didn't read**: `Card.IsPosition` and the like passed with SelectTarget's extra argument (D2 Shield's
+  face-up Defense Position); comparisons written out with a plain number (Level Eater's `c:GetLevel()>=5`, only in a
+  filter without `if`); `IsAttributeExcept` / `IsRaceExcept` (Evilswarm Golem, not DARK); Tuner, Synchro, Xyz,
+  Pendulum, Ritual, Effect; `IsNegatable` (no vanilla Normal Monsters); `HasNonZeroDefense` (DEF 1 or more).
+- **Variables** in race, Attribute and archetype filters (Genex Ally Duradark's `IsAttribute(att)`) are dropped like
+  numbers from the duel.
+- **The Field Zone.** `LOCATION_STZONE` and `c:GetSequence()<5` (Tornado) mean the Spell & Trap Zones without the
+  Field Zone: the `stzone` filter.
+- **Guard clauses** are read case by case: `if not A or not B then return false` (or `if not (A and B)`) requires A
+  and B; `if X then return false` requires X's opposite where it has one (Metalfoes Silverd's `if c:IsFacedown()`:
+  face-up, before tagged face-down), else nothing; other `if` blocks say nothing; then what the last return requires,
+  or what every return requires when they all sit in branches (Blind Destruction).
+- **Targets in two places**: the main group is also the one reaching any card when the first only costs the player
+  their own (Diamond Dire Wolf), or the revival such a cost pays for (Baxia, Circle of the Fire Kings).
+
+Still open for the 2017 card rules (bots-2017-card-rules): 1,463 cards the bot leaves to the fallback (148 untagged:
+`pools/rule-coverage.md`), 19 cards with targets in two places no rule weighs yet (`FurtherTargetsTest.NOT_COUNTED`),
+and 1,357 cards on the review list.

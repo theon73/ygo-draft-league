@@ -152,9 +152,29 @@ class FurtherTargetsTest {
             CardRules.Family.REVIVAL, CardRules.Family.STEAL);
 
     /** Cards with further targets that a rule doesn't weigh, and why that's acceptable. */
-    static final java.util.Map<String, String> NOT_COUNTED = java.util.Map.of(
-            "Bubble Shuffle", "a Bubbleman combo card, played by the fallback when offered",
-            "Tailor of the Fickle", "moves an Equip Spell between monsters; the fallback");
+    static final java.util.Map<String, String> NOT_COUNTED = java.util.Map.ofEntries(
+            java.util.Map.entry("Bubble Shuffle", "a Bubbleman combo card, played by the fallback when offered"),
+            java.util.Map.entry("Tailor of the Fickle", "moves an Equip Spell between monsters; the fallback"),
+            // the 2017 pool (YGO-200): their rules come with bots-2017-card-rules, which takes this list as its start
+            java.util.Map.entry("Performapal Radish Horse", "2017: ATK moved from theirs to yours; a trick rule for both sides"),
+            java.util.Map.entry("Vision HERO Adoration", "2017: ATK moved from theirs to yours"),
+            java.util.Map.entry("Blind Spot Strike", "2017: ATK moved from theirs to yours"),
+            java.util.Map.entry("Nordic Relic Brisingamen", "2017: ATK moved from theirs to yours"),
+            java.util.Map.entry("Cubic Wave", "2017: ATK halved on theirs, doubled on yours"),
+            java.util.Map.entry("Stand-Off", "2017: effects negated on both"),
+            java.util.Map.entry("Prevention Star", "2017: an attack lock that equips"),
+            java.util.Map.entry("Madolche Baaple", "2017: positions changed on both"),
+            java.util.Map.entry("Equip Shot", "2017: an Equip Spell moved to their monster, then a battle"),
+            java.util.Map.entry("Noble Knight Bedwyr", "2017: Equip Spells moved between monsters"),
+            java.util.Map.entry("Swords at Dawn", "2017: Equip Spells from the Graveyard"),
+            java.util.Map.entry("Vylon Stigma", "2017: an Equip Spell moved to another monster"),
+            java.util.Map.entry("Black Luster Soldier - Sacred Soldier", "2017: banishes theirs for each of yours banished"),
+            java.util.Map.entry("Musto, Oracle of Gusto", "2017: a Gusto from the Graveyard to the Deck, a monster with it"),
+            java.util.Map.entry("Aquamirror Cycle", "2017: Gishki recycling"),
+            java.util.Map.entry("Arcana Call", "2017: an Arcana Force monster's effect borrowed"),
+            java.util.Map.entry("Monster Slots", "2017: a draw for a Level match"),
+            java.util.Map.entry("Fusion Fright Waltz", "2017: burn from destroying two monsters"),
+            java.util.Map.entry("Solitaire Magician", "2017: its first target's action isn't hinted"));
 
     @Test
     void everyCardWithFurtherTargetsIsWeighedByARuleThatCountsThem() {

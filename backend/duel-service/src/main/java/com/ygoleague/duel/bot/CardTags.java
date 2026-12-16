@@ -154,9 +154,19 @@ public final class CardTags {
      * A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, its effects, and its own Tribute
      * Summons.
      */
-    public record Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons) {
+    public record Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
+                       List<String> sets, List<String> equipFilter) {
+        public Card {
+            sets = sets == null ? List.of() : List.copyOf(sets);
+            equipFilter = equipFilter == null ? List.of() : List.copyOf(equipFilter);
+        }
+
+        public Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons) {
+            this(code, name, kind, equip, effects, tributeSummons, List.of(), List.of());
+        }
+
         public Card(int code, String name, String kind, String equip, List<Effect> effects) {
-            this(code, name, kind, equip, effects, List.of());
+            this(code, name, kind, equip, effects, List.of(), List.of(), List.of());
         }
     }
 
@@ -192,6 +202,17 @@ public final class CardTags {
 
     public Optional<Card> card(int code) {
         return Optional.ofNullable(cards.get(code));
+    }
+
+    /**
+     * Whether the card with {@code code} belongs to one of the archetypes in {@code names} ("SET_BLACKWING", or
+     * "SET_PHOTON|SET_GALAXY"), sub-archetypes resolved by card_tags.py (YGO-200); empty for a card not in the pools.
+     */
+    public Optional<Boolean> inArchetype(int code, String names) {
+        Card c = cards.get(code);
+        if (c == null) return Optional.empty();
+        for (String n : names.split("\\|")) if (c.sets().contains(n.trim())) return Optional.of(true);
+        return Optional.of(false);
     }
 
     /** Every tagged card (the tag audit, YGO-199). */
@@ -242,7 +263,8 @@ public final class CardTags {
                         t.has("atk") ? t.path("atk").asInt() : null, t.path("leaves").asBoolean(false), t.path("selfDamage").asInt(0),
                         t.path("alone").asBoolean(false)));
             cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
-                    n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons)));
+                    n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons), strings(n.path("sets")),
+                    strings(n.path("equipFilter"))));
         }
         return new CardTags(cards, baseline);
     }

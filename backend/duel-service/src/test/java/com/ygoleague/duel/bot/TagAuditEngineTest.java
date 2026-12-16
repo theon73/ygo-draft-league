@@ -34,9 +34,27 @@ class TagAuditEngineTest {
             Map.entry("Elemental HERO Tempest", "the cost: any other card you control"),
             Map.entry("Gift of the Martyr", "the cost: any monster you control"),
             // what the filter matcher can't say
-            Map.entry("Crystal Beast Cobalt Eagle", "archetypes (set:) aren't matched"),
-            Map.entry("Tornado", "zone spelltrap includes the Field Zone"),
-            Map.entry("De-Spell", "\"a Spell, or face-down\" reads as no filter"));
+            Map.entry("De-Spell", "\"a Spell, or face-down\" reads as no filter"),
+            // the 2017 pool (YGO-200): more comparisons with the duel's numbers
+            Map.entry("Attention!", "a Level another face-up monster doesn't have"),
+            Map.entry("Fabled Gallabas", "DEF up to this card's ATK"),
+            Map.entry("Freed the Brave Wanderer", "ATK above this card's"),
+            Map.entry("Genex Ally Duradark", "this card's Attribute"),
+            Map.entry("Makiu, the Magical Mist", "Summoned Skull or a Thunder, with an opponent's DEF below its ATK"),
+            Map.entry("Mind Pollutant", "the Level of the discarded monster"),
+            Map.entry("Monster Slots", "the Level of the other target"),
+            Map.entry("Number 36: Chronomaly Chateau Huyuk", "ATK not its original"),
+            Map.entry("Performapal Cheermole", "ATK not its original"),
+            Map.entry("Predaplant Pterapenthes", "Level up to this card's"),
+            Map.entry("Tragoedia", "the Level of the monster sent from the hand"),
+            Map.entry("Xyz Reception", "the Level of a monster in the hand"),
+            Map.entry("Lightray Daedalus", "the second target: any card but the first"),
+            // the cost is chosen first, and can't be the target
+            Map.entry("Golden Dragon Summoner", "the cost card can't be the target"),
+            Map.entry("Parallel Twister", "the Spell/Trap sent as the cost can't be the target"),
+            Map.entry("Vermillion Dragon Mech", "the Tuner banished as the cost can't be the target"),
+            // a Trap that stays attached to a monster: its activation's target isn't in the tags
+            Map.entry("Phantom Knights' Sword", "its activation targets the monster it attaches to"));
 
     /**
      * Cards whose tags were wrong before YGO-198/199: each must reach the target prompt and match, the second-target
@@ -49,8 +67,10 @@ class TagAuditEngineTest {
     @Test
     void theEngineAndTheTagsAgreeOnTargets() throws Exception {
         CardTags tags = CardTags.shipped();
-        List<TagAudit.Result> results = TagAudit.audit(TestEngine.get(), Path.of("pools/tcg-2008-03-01.tsv"), tags,
-                c -> true, Runtime.getRuntime().availableProcessors());
+        Path pool = Path.of("pools/tcg-2008-03-01.tsv");
+        Set<Integer> inPool = TagAudit.poolCodes(pool);
+        List<TagAudit.Result> results = TagAudit.audit(TestEngine.get(), pool, tags,
+                c -> inPool.contains(c.code()), Runtime.getRuntime().availableProcessors());
         Set<Integer> corrected = TagAudit.corrected(Path.of("pools/tag-overrides.jsonl"));
 
         Set<String> differ = TagAudit.differences(results, corrected).stream().map(r -> r.card().name())
@@ -79,8 +99,7 @@ class TagAuditEngineTest {
         try (var files = java.nio.file.Files.list(Path.of("pools"))) {
             for (Path pool : files.filter(p -> p.toString().endsWith(".tsv")).sorted().toList()) {
                 if (pool.getFileName().toString().equals("tcg-2008-03-01.tsv")) continue;   // the test above
-                Set<Integer> codes = java.nio.file.Files.readAllLines(pool).stream().map(l -> l.split("\t")[0])
-                        .filter(c -> c.matches("\\d+")).map(Integer::valueOf).collect(Collectors.toSet());
+                Set<Integer> codes = TagAudit.poolCodes(pool);
                 if (codes.stream().filter(tagged::contains).count() < codes.size() * 9 / 10) continue;   // not tagged yet
                 List<TagAudit.Result> results = TagAudit.audit(TestEngine.get(), pool, tags,
                         c -> codes.contains(c.code()), Runtime.getRuntime().availableProcessors());

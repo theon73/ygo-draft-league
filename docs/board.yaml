@@ -32,7 +32,7 @@ epics:
     goal: >
       Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
       repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
-    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198]
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198, YGO-199]
 
   - id: gauntlet-2008
     title: Gauntlet March 2008, calibrated
@@ -99,24 +99,6 @@ items:
     links: [docs/ux-guidelines.md]
 
   # ---- Bot duels for March 2008 ----
-  - id: YGO-199
-    title: Audit the card tags without needing the card in a deck
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-16, after Shield Crush's `not c:IsAttackPos()` turned out tagged "attack": find tag misreads
-      across the whole pool, not one deck at a time. Three passes: (1) the engine as ground truth: for each targeting
-      card, build boards in the real core and compare the targets it offers with the tag's filter (side, zone,
-      position, face, race/attribute, ATK/DEF bounds); (2) scan the scripts for what the reader skips or flattens
-      (`not`, `~=`, `or` between checks, guard clauses, negated conditions, helper functions it can't follow) and list
-      the cards affected; (3) compare each tag with the card's text in the catalog (e.g. text says "Defense Position",
-      tag says attack). Every mismatch fixed in card_tags.py or tag-overrides.jsonl, or listed for Theo. The engine
-      check stays as a test so a reader change can't bring one back. Covers the 2017 pool's tags too (once
-      bots-2017-tags tags it: `tagAudit --args="pool=pools/tcg-2017-03-31.tsv"`). Built: all three passes, reports in
-      pools/tag-audit.md and pools/tag-reader-gaps.md, TagAuditEngineTest. Theo, same day: targets in two places
-      (Mystic Box, Two-Pronged Attack...) tagged and weighed in full, with guards for cards tagged later.
-    links: [backend/duel-service/tools/card_tags.py, backend/duel-service/pools/tag-audit.md, docs/bot-card-rules.md]
-
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
     title: Card-power sim on the 2008 pool
@@ -152,30 +134,37 @@ items:
     links: [docs/duel-sim-plan.md]
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-tags
+  - id: YGO-200
     title: Card tags and rule coverage for the 2017 pool
-    status: idea
+    status: doing
     epic: bots-2017
     notes: >
-      Rerun card_tags.py (covers the 5,172 new cards), review its doubtful list and the overrides, measure the 2008
-      bots before and after (nextTurnBaseline moves), and botRuleCoverage for tcg-2017-03-31.
-    links: [docs/newer-cards.md]
+      Theo, 2026-12-16 (a bigger ticket while away for an hour). All 7,887 cards tagged; the 2008 tags and the
+      next-turn baseline (1900) unchanged by it, the 2008 bots' win rates the same. Checked with the YGO-199 audit
+      (25 differences left, each with its reason in TagAuditEngineTest.KNOWN), which found reader gaps fixed for both
+      pools: archetypes (`set:` matched from each card's set codes), Equip Spells' monster filters, Card.IsPosition and
+      similar with SelectTarget's argument, written-out Level/ATK comparisons, Tuner/Synchro/Xyz/Pendulum/Ritual,
+      `IsAttributeExcept`, `IsNegatable`, Spell & Trap Zones without the Field Zone, guard clauses read case by case
+      (Metalfoes Silverd's face-up was tagged face-down).
+    links: [docs/bot-card-rules.md, backend/duel-service/pools/tag-audit-2017.md, backend/duel-service/pools/rule-coverage.md]
 
   - id: bots-2017-extra-deck
     title: Extra Deck decisions for bots
     status: idea
     epic: bots-2017
-    needs: [bots-2017-tags]
+    needs: [YGO-200]
     notes: Which Synchro or Xyz to make and when, detaching materials, setting Scales and Pendulum Summons.
 
   - id: bots-2017-card-rules
     title: Card rules for the 2017 fallback cards
     status: idea
     epic: bots-2017
-    needs: [bots-2017-tags]
+    needs: [YGO-200]
     notes: >
       Like YGO-181/182/185, highest impact first. 2017 has no Gauntlet tiers to order by, so a staples list or play
-      rate instead.
+      rate instead. Starting points from YGO-200: pools/rule-coverage.md's 2017 section (1,463 fallback cards, 148
+      untagged), the 19 cards with targets in two places that no rule weighs yet (FurtherTargetsTest.NOT_COUNTED), and
+      the review list (pools/tags-review.md).
 
   - id: bot-decks-2017
     title: Bot decks for March 2017
@@ -254,19 +243,6 @@ items:
       Theo agreed 2026-12-15: Player Duel challenges nobody accepted close after 7 days, and matches with no game for 30
       days close. League matches never expire (their result belongs to the league; one live per league match, and
       either player can open it). Tell the players when one closes.
-
-  - id: YGO-194
-    title: Watch a practice duel against the bot
-    status: doing
-    epic: league-extras
-    needs: [YGO-193]
-    notes: >
-      Theo agreed 2026-12-15: a practice duel's own link (/duels/<id>) is the one to share. Its player plays; anyone
-      else signed in with the link watches from the neutral seat, the bot's moves played back like a person's. Hand
-      tests and admins' test duels stay private; a revealed duel's spectators still see only what's public. A "Copy
-      link to watch" on the player's duel screen. The duel service already supports it (YGO-193); the league app needs
-      a watch call for practice duels with both names, and the duel page picks the role.
-    links: [docs/multiplayer-spike.md]
 
   - id: league-history
     title: All-time records and card stats
