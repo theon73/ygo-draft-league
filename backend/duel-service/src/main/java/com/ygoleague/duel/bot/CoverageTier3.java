@@ -711,7 +711,7 @@ final class CoverageTier3 {
 
     private static CardTags.Effect effect(String side, String zone, String scope, Integer count) {
         return new CardTags.Effect("activate", List.of("destroy"), side, zone, scope, count, null, List.of(), List.of(),
-                null, null, false, false, false, List.of(), false, false, null, false);
+                null, null, false, false, false, List.of(), false, false, null, false, List.of());
     }
 
     /** The Wicked Eraser's: every card on the field destroyed. */

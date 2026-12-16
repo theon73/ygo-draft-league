@@ -1792,3 +1792,70 @@ other negated check is dropped (`card_tags.py` `without_negations`), except in a
 return false end`, Level Up!), where the check is a requirement. 18 cards' tags changed, all checked by hand: Shield
 Crush now `defense`; the Gladiator Beasts, Night Assailant, Burst Return and Blazewing Butterfly lose a wrong `code:`
 filter; Recycle, Cloudian - Eye of the Typhoon and Destiny HERO - Dreadmaster a wrong `monster` or `set:` filter.
+
+## The tag audit (YGO-199)
+
+Shield Crush's wrong tag (YGO-198) was found only because a deck played it. The audit finds such misreads across the
+whole pool, in three passes:
+
+1. **The engine as judge** (`./gradlew :duel-service:tagAudit`, report in `pools/tag-audit.md`; `TagAudit`). Every
+   tagged card with a targeting effect the bot starts itself is activated in the real core on boards that hold
+   monsters of every Type and Attribute in the pool's Normal Monsters, in every position, plus Set and face-up Spells
+   and Traps, a Field Spell and cards in both Graveyards and banished. The cards the engine offers as targets are
+   compared with what the tag admits on the same board. On the 2008 pool: 301 cards, 146 reach their target prompt,
+   15 differ, each for a known reason (below). `TagAuditEngineTest` reruns it (5 seconds) and fails on any new
+   difference, and on a wrong tag for the cards that were misread before (Shield Crush, Book of Moon, Block Attack...).
+2. **What the reader skips** (`pools/tag-reader-gaps.md`, written by `card_tags.py`): every check in a target filter
+   that the reader neither turns into a tag nor knows to be harmless, and the constructs it reads only partly
+   (`not`, `~=`, guard clauses). Mostly numbers from the duel, which a tag can't hold.
+3. **The card text** (`card_tags.py`, in `pools/tags-review.md` as `text:` reasons): a tag filter the card text never
+   mentions (a race, an Attribute, face-down, a position), or a word in the text's "target N ..." clause (face-up,
+   face-down, Attack or Defense Position) no target tag has. Shield Crush's old tag fails it.
+
+What the audit changed in the reader (`card_tags.py`) and the matcher (`Values.passes`):
+
+- **`or` between checks** was read as `and`: De-Spell's `c:IsFacedown() or c:IsSpell()` became "face-down and a
+  Spell". Now only what every alternative requires is kept, both for a filter that is `a or b` and for a bracketed
+  `(a or b)` inside one; guard clauses are read as before.
+- **Checks it didn't know**: `IsPosition(POS_...)` (Block Attack, B.E.S. Crystal Core: face-up Attack Position),
+  `IsCanTurnSet` (Book of Moon: face-up), `IsCanBeSpecialSummoned` (220 revival cards: a monster), `IsType(TYPE_NORMAL)`,
+  `HasNonZeroAttack`, `IsContinuousSpellTrap` / `IsContinuousSpell` / `IsContinuousTrap` (Mei-Kou, Nubian Guard),
+  `IsType(TYPE_FUSION)` (De-Fusion, Anti-Fusion Device), and `aux.AND(...)` (Spiritualism). New matcher words:
+  `normal`, `continuous`, `fusion`.
+- **Numbers from the duel**: `IsAttackAbove(atk)` (Cyber Laser Dragon) was tagged `atk>=atk`; a value filter now needs
+  a plain number.
+- **Graveyard revivals** (`aux.SpElimFilter`) were tagged zone `grave+monster`; now `grave`.
+- **Targets in two places** were tagged by the first only (below).
+- The `monster` filter now admits an unknown card outside the Spell & Trap Zone (a face-down card in the Graveyard
+  is still a monster to a revival).
+
+The 10 differences left (`TagAuditEngineTest.KNOWN`): a comparison with this duel's numbers (A Rival Appears!, Armed
+Dragon LV5, Cyber Laser Dragon, Double Attack, Thunder Giant), the cost chosen from more cards than the target (Tempest,
+Gift of the Martyr), and what the matcher can't say (archetypes: Cobalt Eagle; Tornado's Field Zone; De-Spell's "a
+Spell, or face-down"). 155 cards never reach their target prompt on the audit's boards (they need a Fusion, counters,
+a monster sent this turn...); passes 2 and 3 cover them. `theOtherTaggedPoolsToo` audits every other pool once it's
+tagged (the 2017 pool after bots-2017-tags).
+
+### Targets in two places
+
+Mystic Box targets one of the opponent's monsters (destroyed) and one of yours (given to them). The tags held only
+the first, so the bot read it as Fissure; Two-Pronged Attack, Different Dimension Gate and Offering to the Snake Deity
+held only the own-side half, and read as pure self-harm. Theo, 2026-12-16: fix them, and keep supporting such effects
+as the pools grow.
+
+- **The tags**: an effect's further targets are its `also` list, each with its own actions, side, zone, count and
+  filter (`CardTags.Target`). `card_tags.py` writes it from the script: one group per `Duel.SelectTarget`, its action
+  from the selection hint the player sees (`HINTMSG_DESTROY`, `_CONTROL`, `_REMOVE`, `_SPSUMMON`...). The effect's own
+  side and zone are its main target's: the first, unless that one only costs the player their own cards and another
+  reaches the opponent's (Two-Pronged Attack: one of theirs, and two of yours as the price). Selections in different
+  `if`/`else` branches are modes, not targets (Orca, Formation Union): the first is kept and the card listed for review;
+  a group with no hint gets the effect's actions and is listed too.
+- **The rules**: `CardRules.further` weighs the further targets for removal and revival: the bot's own cards they
+  cost (the cheapest that qualify, as the bot picks them), a monster it gives away counted twice (it loses it, they
+  gain it), more of the opponent's cards taken, a Graveyard banish worth a quarter card (Book of Life). The steal rule
+  reads an own-side control target as a swap (Interdimensional Warp), like Creature Swap. So Mystic Box trades an 800
+  for a 3500 but not a 2400 for an 1800, and Two-Pronged Attack's three cards go for a boss only.
+- **The guards**: the tag audit judges each further target's prompt against the engine;
+  `FurtherTargetsTest.everyCardWithFurtherTargetsIsWeighedByARuleThatCountsThem` fails when a newly tagged card's
+  further targets land in a family whose rule ignores them, until a rule counts them or a reason is written down
+  (Bubble Shuffle, Tailor of the Fickle: the fallback plays them).

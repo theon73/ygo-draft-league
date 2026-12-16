@@ -294,6 +294,11 @@ final class CardRules {
             }
         }
         if (theirs.isEmpty()) return Verdict.no("nothing of the opponent's to hit");
+        CardRef target = theirs.size() == 1 ? theirs.getFirst().ref() : null;
+        Further further = further(e, source, theirs, board);
+        if (further == null) return Verdict.no("a further target is missing");
+        theirs.addAll(further.theirs());
+        mine.addAll(further.mine());
 
         if (e.noAttackAfter() && source != null && source.controller() == board.seat() && source.faceUp()
                 && source.inAttack() && myMain1(board)) return insteadOfAttacking(e, source, theirs, board);
@@ -309,8 +314,9 @@ final class CardRules {
             gainFromThem += worthToRemove(e, c, board);
         }
         int lossFromMine = mine.stream().mapToInt(values::value).sum();
-        int gain = gainFromThem - lossFromMine - cost;
-        String why = "removes " + gainFromThem + ", loses " + lossFromMine + ", costs " + cost;
+        int gain = gainFromThem - lossFromMine - cost + further.extra();
+        String why = "removes " + gainFromThem + ", loses " + lossFromMine + ", costs " + cost
+                + (further.extra() != 0 ? ", further targets " + further.extra() : "");
         // YGO-186: a patient bot holds removal for a bigger gain; an impatient one uses it even at a small loss.
         int bar = values.personality().removalBar();
         if (bar > 0 && gain > 0 && gain <= bar) {
@@ -328,8 +334,51 @@ final class CardRules {
             gain = 1;   // rule 2: clearing the field opens lethal direct damage
             why = "opens lethal";
         }
-        CardRef target = theirs.size() == 1 ? theirs.getFirst().ref() : null;
         return new Verdict(gain, target, why);
+    }
+
+    /**
+     * What an effect's further targets (YGO-199, {@link CardTags.Target}) take or cost: the opponent's cards it removes
+     * (the most valuable left, after {@code taken}), the bot's own cards it costs (the cheapest that qualify: the bot
+     * picks them), and {@code extra}: what the plain card lists don't say. A monster the bot gives away (Mystic Box)
+     * counts once more, since the opponent gains it; one of theirs taken from the Graveyard is a revival denied (a
+     * quarter of a card). Null when a group can't be filled (the engine wouldn't offer the card then either).
+     */
+    record Further(List<Card> theirs, List<Card> mine, int extra) {}
+
+    Further further(CardTags.Effect e, Card source, List<Card> taken, Board board) {
+        List<Card> theirs = new ArrayList<>(), mine = new ArrayList<>();
+        int extra = 0;
+        for (CardTags.Target t : e.also()) {
+            CardTags.Effect g = e.on(t);
+            int n = t.count() == null ? 1 : Math.max(1, t.count());
+            boolean own = "own".equals(t.side());
+            Side side = own ? board.me() : board.opponent();
+            List<Card> options = new ArrayList<>(values.affected(g, side, source));
+            String zone = t.zone() == null ? "" : t.zone();
+            if (zone.contains("grave")) side.graveyard().stream().filter(c -> values.passes(g, c)).forEach(options::add);
+            options.removeIf(c -> taken.stream().anyMatch(x -> same(x, c)) || mine.stream().anyMatch(x -> same(x, c))
+                    || theirs.stream().anyMatch(x -> same(x, c)));
+            if (options.size() < n) return null;
+            boolean harms = g.removes() || g.does("control");
+            if (own) {
+                options.sort(Comparator.comparingInt(values::value));
+                if (!harms) continue;
+                for (Card c : options.subList(0, n)) {
+                    if (c.location() == LOCATION_GRAVE) continue;   // the bot's own Graveyard: nothing lost
+                    mine.add(c);
+                    if (g.does("control")) extra -= values.value(c);   // theirs now
+                }
+            } else {
+                options.sort(Comparator.comparingInt((Card c) -> worthToRemove(g, c, board)).reversed());
+                if (!harms) continue;
+                for (Card c : options.subList(0, n)) {
+                    if (c.location() == LOCATION_GRAVE) extra += Values.CARD / 4;
+                    else theirs.add(c);
+                }
+            }
+        }
+        return new Further(theirs, mine, extra);
     }
 
     /** What removing one of the opponent's cards is worth: its value and threat; a bounce leaves them the card. */
@@ -1017,6 +1066,11 @@ final class CardRules {
         boolean theirEnd = !board.myTurn() && board.phase() == END;
         int tribute = tributeLine(board);
         Verdict best = Verdict.no("no monster worth reviving");
+        Further further = further(e, null, List.of(), board);   // Book of Life banishes one of theirs (YGO-199)
+        if (further == null) return Verdict.no("a further target is missing");
+        int also = further.theirs().stream().mapToInt(c -> worthToRemove(e, c, board)).sum()
+                - further.mine().stream().mapToInt(values::value).sum() + further.extra();
+        cost -= also;
         for (Card c : options) {
             int atk = c.attack(), body = Math.max(Values.CARD, atk);
             boolean holds = atk > theirBest && atk >= baseline;
@@ -1060,6 +1114,17 @@ final class CardRules {
         if (e != null && e.does("tribute-theirs")) return soulExchange(e, spendsCard, board);
         List<Card> theirs = board.opponent().fieldMonsters().toList();
         if (theirs.isEmpty()) return Verdict.no("nothing to take");
+        boolean gives = e != null && e.also().stream().anyMatch(t -> "own".equals(t.side()) && t.does("control"));
+        if (gives) {   // YGO-199, Interdimensional Warp: their monster for one of the bot's, both targeted
+            List<Card> mine = board.me().fieldMonsters().toList();
+            if (mine.isEmpty()) return Verdict.no("nothing to give");
+            Card best = theirs.stream().filter(c -> values.passes(e, c))
+                    .max(Comparator.comparingInt(c -> values.worth(c, board))).orElse(null);
+            if (best == null) return Verdict.no("nothing to take");
+            int myLeast = mine.stream().mapToInt(this::tributeValue).min().orElse(0);
+            int theirs2 = values.worth(best, board);
+            return new Verdict(2 * (theirs2 - myLeast) - Values.CARD, best.ref(), "swaps " + theirs2 + " for " + myLeast);
+        }
         if (e != null && "own".equals(e.side()) && "choose".equals(e.scope())) {   // Creature Swap
             List<Card> mine = board.me().fieldMonsters().toList();
             if (mine.isEmpty()) return Verdict.no("nothing to give");

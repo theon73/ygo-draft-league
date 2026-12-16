@@ -46,10 +46,31 @@ public final class CardTags {
      * @param statVaries a stat change that isn't a fixed number, as the script writes it (Card Trooper: {@code ct*500})
      * @param forced  a mandatory trigger (Zaborg the Thunder Monarch must destroy a monster, its controller's if need be)
      */
+    /**
+     * One more group of cards an effect targets besides its main one (YGO-199): Mystic Box destroys one of the
+     * opponent's monsters (the effect's own side, zone and filter) and gives one of yours away (a Target: own monster,
+     * control).
+     */
+    public record Target(List<String> actions, String side, String zone, Integer count, List<String> filter) {
+        public boolean does(String action) {
+            return actions.contains(action);
+        }
+    }
+
     public record Effect(String when, List<String> actions, String side, String zone, String scope, Integer count,
                          String pick, List<String> filter, List<String> cost, Integer atk, Integer def,
                          boolean untilEndOfTurn, boolean oncePerTurn, boolean conditional, List<Amount> amounts,
-                         boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced) {
+                         boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced, List<Target> also) {
+
+        public Effect {
+            also = also == null ? List.of() : List.copyOf(also);
+        }
+
+        /** The effect as it acts on one of its further targets: that group's actions, side, zone, count and filter. */
+        public Effect on(Target t) {
+            return new Effect(when, t.actions(), t.side(), t.zone(), "target", t.count(), null, t.filter(), List.of(),
+                    null, null, untilEndOfTurn, oncePerTurn, conditional, List.of(), doubtful, false, null, forced, List.of());
+        }
 
         public boolean does(String action) {
             return actions.contains(action);
@@ -173,6 +194,11 @@ public final class CardTags {
         return Optional.ofNullable(cards.get(code));
     }
 
+    /** Every tagged card (the tag audit, YGO-199). */
+    public java.util.Collection<Card> all() {
+        return cards.values();
+    }
+
     /** A card's effects, or none. */
     public List<Effect> effects(int code) {
         Card c = cards.get(code);
@@ -241,7 +267,16 @@ public final class CardTags {
                 e.path("untilEndOfTurn").asBoolean(false), e.path("oncePerTurn").asBoolean(false),
                 e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"),
                 e.path("noAttackAfter").asBoolean(false), e.path("statVaries").asString(null),
-                e.path("forced").asBoolean(false));
+                e.path("forced").asBoolean(false), targets(e.path("also")));
+    }
+
+    private static List<Target> targets(JsonNode also) {
+        List<Target> out = new ArrayList<>();
+        for (JsonNode t : also) {
+            out.add(new Target(strings(t.path("actions")), t.path("side").asString(null), t.path("zone").asString(null),
+                    t.has("count") && t.get("count").isInt() ? t.get("count").asInt() : null, strings(t.path("filter"))));
+        }
+        return out;
     }
 
     private static List<String> strings(JsonNode array) {

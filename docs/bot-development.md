@@ -66,7 +66,8 @@ All from `backend/`. Decks for simulations are `.ydk` files in `duel-service/src
 | Personality bench | `./gradlew :duel-service:personalityBench --args="duels=100 pool=pools/tcg-2008-03-01.tsv out=report.md"` | Each personality preset against the balanced bot, deck by deck, with 95% intervals (YGO-186, `docs/bot-personality.md`) |
 | Pool check | `./gradlew :duel-service:poolCheck --args="pool=pools/tcg-2017-03-31.tsv duels=5000 ruleset=MR3 out=report.md"` | Random-deck bot duels from one card list: crashes (with seeds), refused answers by prompt, script errors, Special Summons by kind (YGO-187, `docs/newer-cards.md`) |
 | Rule coverage | `./gradlew :duel-service:botRuleCoverage` | `pools/rule-coverage.md`: cards left to the fallback |
-| Card tags | `cd duel-service && python3 tools/card_tags.py` | Regenerates the tags; doubtful ones in `pools/tags-review.md` |
+| Card tags | `cd duel-service && python3 tools/card_tags.py` | Regenerates the tags; doubtful ones in `pools/tags-review.md`, checks it skips in `pools/tag-reader-gaps.md` |
+| Tag audit | `./gradlew :duel-service:tagAudit --args="out=pools/tag-audit.md"` | The real engine's targets against the tags', card by card (YGO-199; `cards=<code,code>` for some, `-PtagAuditDebug` prints prompts) |
 | Engine tests | `./gradlew :duel-service:engineTest` | Every engine scenario, bots included (needs the native core) |
 
 Details of each: `backend/duel-service/README.md`. Deck plans: start from `docs/deck-plans/TEMPLATE.md`.

@@ -140,7 +140,10 @@ equip +1000 ATK...; whose cards, which zone, all or a target or a card-picked on
 card scripts by `tools/card_tags.py`, with the pool's next-turn baseline (the ATK that beats 95% of its Level 1-4
 monsters). Regenerate after a pool or script change, from `backend/duel-service`: `python3 tools/card_tags.py`
 (`--card "Dark Hole"` prints one card). Effects it can't fully follow are listed in `pools/tags-review.md`; corrections
-go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and survive regeneration). The rules that use them
+go in `pools/tag-overrides.jsonl` (they replace a card's generated tags and survive regeneration). The tag audit
+(YGO-199, docs/bot-card-rules.md) checks them against the real engine: from `backend/`,
+`./gradlew :duel-service:tagAudit --args="out=pools/tag-audit.md"` (also `pool=`, `cards=<code,code>`, `threads=`);
+`TagAuditEngineTest` runs it in `engineTest`. The rules that use them
 (docs/bot-card-rules.md) are `CardRules`, judged by `Values`; `Memory` is what the bot remembers of the duel (cards it
 saw before they were turned face-down, Wave-Motion Cannon's charge, which monsters attacked this turn).
 

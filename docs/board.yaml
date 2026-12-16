@@ -32,7 +32,7 @@ epics:
     goal: >
       Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
       repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
-    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197]
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198]
 
   - id: gauntlet-2008
     title: Gauntlet March 2008, calibrated
@@ -99,21 +99,10 @@ items:
     links: [docs/ux-guidelines.md]
 
   # ---- Bot duels for March 2008 ----
-  - id: YGO-198
-    title: Crystal Beasts game plan; negated filters in the card tags
+  - id: YGO-199
+    title: Audit the card tags without needing the card in a deck
     status: doing
     epic: bot-duels-2008
-    notes: >
-      From Theo's notes 2026-12-15: Pegasus first and its placement (room, diversity, tiers), Crystal Promise on Ruby
-      Carbuncle, Crystal Tree at 2 counters, Beacon, Abundance and Shield Crush, Rainbow Ruins halving the biggest hit.
-      For every deck: the tag reader reads `not c:IsAttackPos()` and the like right (Shield Crush).
-    links: [docs/deck-plans/crystal-beasts.md]
-
-  - id: tag-audit
-    title: Audit the card tags without needing the card in a deck
-    status: next
-    epic: bot-duels-2008
-    needs: [YGO-198]
     notes: >
       Theo, 2026-12-16, after Shield Crush's `not c:IsAttackPos()` turned out tagged "attack": find tag misreads
       across the whole pool, not one deck at a time. Three passes: (1) the engine as ground truth: for each targeting
@@ -122,8 +111,11 @@ items:
       (`not`, `~=`, `or` between checks, guard clauses, negated conditions, helper functions it can't follow) and list
       the cards affected; (3) compare each tag with the card's text in the catalog (e.g. text says "Defense Position",
       tag says attack). Every mismatch fixed in card_tags.py or tag-overrides.jsonl, or listed for Theo. The engine
-      check stays as a test so a reader change can't bring one back. Covers the 2017 pool's tags too.
-    links: [backend/duel-service/tools/card_tags.py, backend/duel-service/pools/tags-review.md, docs/bot-card-rules.md]
+      check stays as a test so a reader change can't bring one back. Covers the 2017 pool's tags too (once
+      bots-2017-tags tags it: `tagAudit --args="pool=pools/tcg-2017-03-31.tsv"`). Built: all three passes, reports in
+      pools/tag-audit.md and pools/tag-reader-gaps.md, TagAuditEngineTest. Theo, same day: targets in two places
+      (Mystic Box, Two-Pronged Attack...) tagged and weighed in full, with guards for cards tagged later.
+    links: [backend/duel-service/tools/card_tags.py, backend/duel-service/pools/tag-audit.md, docs/bot-card-rules.md]
 
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
