@@ -1,0 +1,92 @@
+package com.ygoleague.duel.bot.plans;
+
+import com.ygoleague.duel.api.DuelSpec.BoardCard;
+import com.ygoleague.duel.engine.Board;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static com.ygoleague.duel.bot.plans.HarpiesPlan.*;
+import static com.ygoleague.duel.bot.plans.PlanTurns.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Theo's Harpies plan in the real engine (YGO-196, docs/deck-plans/harpies.md): a position per rule, on the plan's
+ * turn. Needs the native core: ./gradlew :duel-service:engineTest
+ */
+@Tag("engine")
+class HarpiesPlanEngineTest {
+
+    static final int BIRDFACE = 45547649, SILPHEED = 73001017;
+
+    static Turn play(List<BoardCard> mine, List<Integer> deck, List<BoardCard> theirs) {
+        return PlanTurns.play(ID, mine, deck, theirs);
+    }
+
+    static List<Integer> deck(Integer... first) {
+        return PlanTurns.deck(MOKEY, first);
+    }
+
+    static List<Integer> spells(Board.Side side) {
+        return side.fieldSpells().map(Board.Card::code).toList();
+    }
+
+    @Test
+    void creatureSwapGivesTheKamakiriThenTheBotAttacksItAndItFloatsAHunterOwl() {
+        Turn t = play(List.of(monster(KAMAKIRI, 0), monster(CYBER_HARPIE, 1), hand(CREATURE_SWAP)), deck(HUNTER_OWL),
+                List.of(monster(BLUE_EYES, 0)));
+        assertThat(t.chained()).contains(CREATURE_SWAP);
+        assertThat(t.field()).contains(BLUE_EYES, HUNTER_OWL, CYBER_HARPIE).doesNotContain(KAMAKIRI);
+        assertThat(t.grave()).contains(KAMAKIRI);
+    }
+
+    @Test
+    void theSwapWaitsWithoutAMonsterThatBeatsTheKamakiri() {
+        Turn t = play(List.of(monster(KAMAKIRI, 0), hand(CREATURE_SWAP)), deck(HUNTER_OWL), List.of(monster(BLUE_EYES, 0)));
+        assertThat(t.chained()).doesNotContain(CREATURE_SWAP);
+        assertThat(t.hand()).contains(CREATURE_SWAP);
+    }
+
+    @Test
+    void theSwapSummonsABeaterFirstWhenOneIsInHand() {
+        Turn t = play(List.of(monster(KAMAKIRI, 0), hand(CREATURE_SWAP), hand(CYBER_HARPIE)), deck(HUNTER_OWL),
+                List.of(monster(BLUE_EYES, 0)));
+        assertThat(t.summoned()).startsWith(CYBER_HARPIE);
+        assertThat(t.chained()).contains(CREATURE_SWAP);
+        assertThat(t.field()).contains(BLUE_EYES, HUNTER_OWL);
+    }
+
+    @Test
+    void huntingGroundComesAfterTheHarpieWhenTheyHaveNoSpellOrTrap() {
+        Turn t = play(List.of(hand(HUNTING_GROUND), hand(CYBER_HARPIE)), deck(), List.of());
+        assertThat(t.summoned()).contains(CYBER_HARPIE);
+        assertThat(spells(t.me())).contains(HUNTING_GROUND);   // its trigger never had to hit itself
+    }
+
+    @Test
+    void huntingGroundComesFirstToHitTheirSetCard() {
+        Turn t = play(List.of(hand(HUNTING_GROUND), hand(CYBER_HARPIE)), deck(), List.of(set(MIRROR_FORCE, 0)));
+        assertThat(t.summoned()).contains(CYBER_HARPIE);
+        assertThat(spells(t.them())).doesNotContain(MIRROR_FORCE);
+        assertThat(spells(t.me())).contains(HUNTING_GROUND);
+    }
+
+    @Test
+    void icarusAttackFiresOnTheirTurnTributingTheWeakestWingedBeast() {
+        // The opponent's turn comes first here: Icarus Attack goes off in it, at its first chance (their End Phase,
+        // where the passive opponent first lets the bot respond), on Blue-Eyes and the Set Mirror Force.
+        Turn t = play(List.of(monster(BIRDFACE, 0), monster(SILPHEED, 1), set(ICARUS, 0)), deck(),
+                List.of(monster(BLUE_EYES, 0), set(MIRROR_FORCE, 0)));
+        assertThat(t.them().fieldMonsters().toList()).isEmpty();
+        assertThat(spells(t.them())).doesNotContain(MIRROR_FORCE);
+        assertThat(t.grave()).contains(ICARUS, BIRDFACE).doesNotContain(SILPHEED);   // Birdface 1600 before Silpheed 1700
+    }
+
+    @Test
+    void icarusAttackWaitsWithOnlyOneCardOfTheirs() {
+        Turn t = play(List.of(monster(BIRDFACE, 0), set(ICARUS, 0)), deck(), List.of(set(MIRROR_FORCE, 0)));
+        assertThat(spells(t.me())).contains(ICARUS);
+        assertThat(t.grave()).doesNotContain(BIRDFACE);
+    }
+}

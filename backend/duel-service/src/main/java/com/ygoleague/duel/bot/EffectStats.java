@@ -35,18 +35,18 @@ final class EffectStats {
             THOUSAND_EYES_RESTRICT = 63519819, RELINQUISHED = 64631466, COPYCAT = 26376390, PHANTOM_OF_CHAOS = 30312361,
             MARS = 91123920, SANCTUARY_IN_THE_SKY = 56433456, GRADIUS_OPTION = 14291024, GRADIUS = 10992251,
             MEGAROCK_DRAGON = 71544954, CHIMERATECH_OVERDRAGON = 64599569, DARK_GAIA = 58332301,
-            UFOROID_FIGHTER = 32752319, UFOROID = 7602840;
+            UFOROID_FIGHTER = 32752319, UFOROID = 7602840, HUNTER_OWL = 51962254;
 
     /** The monsters this knows, for the coverage list and tests. */
     static final List<Integer> CODES = List.of(CHAOS_NECROMANCER, DOOMSDAY_HORROR, GREN_MAJU, HELIOS, HELIOS_DUO,
             KING_OF_SKULL_SERVANTS, LOST_GUARDIAN, TYRANNO_INFINITY, CALCULATOR, WICKED_AVATAR, WICKED_ERASER, GOBLIN_KING,
             PARASITIC_TICKY, URIA, VENNOMINAGA, VENNOMINON, BATTERYMAN_AA, BATTERYMAN_C, DREADMASTER,
             THOUSAND_EYES_RESTRICT, RELINQUISHED, COPYCAT, PHANTOM_OF_CHAOS, MARS, GRADIUS_OPTION, MEGAROCK_DRAGON,
-            CHIMERATECH_OVERDRAGON, DARK_GAIA, UFOROID_FIGHTER);
+            CHIMERATECH_OVERDRAGON, DARK_GAIA, UFOROID_FIGHTER, HUNTER_OWL);
 
     static final long RACE_WARRIOR = 0x1, RACE_FIEND = 0x8, RACE_MACHINE = 0x20, RACE_ROCK = 0x100,
             RACE_DINOSAUR = 0x10000, RACE_REPTILE = 0x80000;
-    static final int ATTRIBUTE_DARK = 0x20, TYPE_EFFECT = 0x20, TYPE_CONTINUOUS = 0x20000, TYPE_TOKEN = 0x4000;
+    static final int ATTRIBUTE_WIND = 0x8, ATTRIBUTE_DARK = 0x20, TYPE_EFFECT = 0x20, TYPE_CONTINUOUS = 0x20000, TYPE_TOKEN = 0x4000;
 
     private final Cards cards;
 
@@ -109,6 +109,9 @@ final class EffectStats {
             case CHIMERATECH_OVERDRAGON -> both(800 * Math.max(2, (int) material(own).filter(c -> isRace(c, RACE_MACHINE)).count()));
             case DARK_GAIA -> new Stats(best(own, RACE_FIEND) + best(own, RACE_ROCK), def);
             case UFOROID_FIGHTER -> both(Math.max(0, data(UFOROID).attack()) + best(own, RACE_WARRIOR));
+            // YGO-196: 500 for each face-up WIND monster its controller has, itself included (prints 1000).
+            case HUNTER_OWL -> new Stats(500 * (1 + count(own.fieldMonsters().toList(),
+                    c -> c.faceUp() && (attribute(c) & ATTRIBUTE_WIND) != 0)), def);
             default -> new Stats(atk, def);
         };
     }
