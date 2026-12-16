@@ -78,14 +78,30 @@ epics:
 items:
   # ---- Run the March 2017 league on the site ----
   # ---- Bot duels for March 2008 ----
-  # ---- Gauntlet March 2008, calibrated ----
-  - id: card-power-sim
-    title: Card-power sim on the 2008 pool
+  - id: card-power-misplays
+    title: Bot misplays the card-power run found
     status: idea
+    epic: bot-duels-2008
+    needs: [YGO-207]
+    notes: >
+      From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
+      Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
+      (docs/card-power.md "Drawn but never played"): Tribute flip monsters never Set (Hade-Hane, Guardian Sphinx),
+      hand disruption valued as nothing (Forceful Sentry, Delinquent Duo), Main Phase stat tricks never weighed
+      (Riryoku), non-ATK equips, Tribute-dependent burns, Tribute walls. Rerun whyNotPlayed and cardPower after a fix.
+    links: [docs/card-power.md]
+
+  # ---- Gauntlet March 2008, calibrated ----
+  - id: YGO-207
+    title: Card-power sim on the 2008 pool
+    status: doing
     epic: gauntlet-2008
     notes: >
       Bot-vs-bot duels with Gauntlet-style decks measuring each card's win rate when drawn, against its tier. Ready for
       2008 now that no card is left to the fallback. Also: balancing draft packages, bot regression checks.
+      Built (Theo, 2026-12-16: "go ahead"): `cardPower`, Gauntlet-style decks, improvement-when-drawn per card against
+      its tier's average, shrunk, suggested tier; docs/card-power.md. First run: 200,000 duels, every card measured;
+      monster tiers 1-3 order well, spell and trap tiers barely; 66 flagged up, 144 down (pools/card-power-2008.md).
 
   - id: gauntlet-pick-rates
     title: Cards whose pick rate disagrees with their tier
@@ -100,7 +116,7 @@ items:
     title: Re-rating pass from the evidence
     status: idea
     epic: gauntlet-2008
-    needs: [card-power-sim, gauntlet-pick-rates]
+    needs: [YGO-207, gauntlet-pick-rates]
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   - id: solo-gauntlet
@@ -141,7 +157,7 @@ items:
     title: Card-power sim on the 2017 pool
     status: idea
     epic: bots-2017
-    needs: [card-power-sim, bots-2017-extra-deck, bots-2017-card-rules]
+    needs: [YGO-207, bots-2017-extra-deck, bots-2017-card-rules]
     notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
 
   # ---- Gauntlet March 2017 ----

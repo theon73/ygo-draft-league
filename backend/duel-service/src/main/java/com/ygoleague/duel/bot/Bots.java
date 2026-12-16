@@ -57,6 +57,17 @@ public final class Bots {
                 }));
     }
 
+    /**
+     * The generic bot with the balanced personality and no plan, as {@link #create} makes it, reporting why it passes
+     * over the cards it's offered to {@code explain} (YGO-207).
+     */
+    public static Bot generic(long seed, Cards cards, GenericBot.Explain explain) {
+        GenericBot g = new GenericBot(seed, cards);
+        g.personality(Personality.of(null));
+        g.explain(explain);
+        return new CarriedEvents(g);
+    }
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(Bots.class);
 
     /** A new bot for one seat of one duel. {@code null} is the default profile. */

@@ -56,17 +56,35 @@ public final class BotDuel {
         return "other";
     }
 
+    /**
+     * Sees every message of a duel as it happens, with the duel to map seats to players (YGO-207: the card-power run
+     * records which cards each player drew and played).
+     */
+    public interface Watcher {
+        void seen(List<Message> messages, EngineDuel duel);
+    }
+
     /** Plays {@code spec} with the bots its players name ({@link Bots}). */
     public static Outcome play(DuelEngine engine, DuelSpec spec) {
+        return play(engine, spec, (Watcher) null);
+    }
+
+    /** {@link #play(DuelEngine, DuelSpec)}, every message shown to {@code watcher} (null for none). */
+    public static Outcome play(DuelEngine engine, DuelSpec spec, Watcher watcher) {
         Cards cards = Cards.of(engine);
         Bot[] bots = new Bot[2];
         for (int p = 0; p < 2; p++) bots[p] = Bots.create(spec.players().get(p).bot(), spec.players().get(p).plan(), spec.players().get(p).personality(),
                 Bots.seed(spec, p), cards);
-        return play(engine, spec, bots[0], bots[1]);
+        return play(engine, spec, bots[0], bots[1], watcher);
     }
 
     /** Plays {@code spec} with {@code bot0} for its player 0 and {@code bot1} for player 1. */
     public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1) {
+        return play(engine, spec, bot0, bot1, null);
+    }
+
+    /** {@link #play(DuelEngine, DuelSpec, Bot, Bot)}, every message shown to {@code watcher} (null for none). */
+    public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1, Watcher watcher) {
         Bot.knowDeck(bot0, spec, 0);
         Bot.knowDeck(bot1, spec, 1);
         Cards cards = Cards.of(engine);
@@ -81,6 +99,7 @@ public final class BotDuel {
             List<byte[]> history = new java.util.ArrayList<>();   // every answer sent: a SearchBot replays them (YGO-165)
             for (Bot b : bySeat) if (b instanceof SearchBot s) s.attach(engine, spec, history);
             List<Message> messages = duel.advance();
+            if (watcher != null) watcher.seen(messages, duel);
             int answers = 0, refused = 0;
             List<String> refusedPrompts = new java.util.ArrayList<>();
             java.util.Map<String, Integer> summons = new java.util.TreeMap<>();
@@ -97,6 +116,7 @@ public final class BotDuel {
                 byte[] answer = bot.answer(p, duel.board(p.player()));
                 history.add(answer);
                 messages = duel.answer(answer);
+                if (watcher != null) watcher.seen(messages, duel);
                 countSummons(messages, cards, summons);
                 answers++;
             }

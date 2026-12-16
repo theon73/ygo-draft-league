@@ -321,6 +321,15 @@ class CardRulesTest {
                 .isNotEqualTo(Answers.command(ACTIVATE, 0));
     }
 
+    @Test
+    void aStealWithNoTaggedEffectIsWeighedWithoutOne() {
+        // YGO-207: Brainwashing Beam asks for a steal with no effect (seed 92560 of the card-power run crashed on its cost).
+        CardRules rules = new CardRules(new Values(CardTags.shipped()), CARDS);
+        Card theirs = monster(THEM, 0, 1800, 1000, POS_FACEUP_ATTACK);
+        Board board = board(ME, MAIN1, List.of(), List.of(theirs), List.of(), List.of());
+        assertThat(rules.steal(null, false, true, board).gain()).isPositive();
+    }
+
     // ---- boards
 
     static Card monster(int controller, int seq, int attack, int defense, int position) {
