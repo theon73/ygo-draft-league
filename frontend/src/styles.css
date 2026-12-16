@@ -3626,3 +3626,19 @@ h1.watch-score .match-score-games { font-size: 1.1rem; }
   html.workspace .profile-grid:has(> .widget-h2h) > .widget-gauntlet { grid-row: span 2; }
   html.workspace .profile-grid > .widget-h2h ~ .widget:last-child:nth-child(5) { grid-column: span 2; }
 }
+
+/* ---- The deck library fits the window (YGO-204) ------------------------------------------------------------------------
+   From tablet width up: the heading and its buttons, then the folders on the left and the decks on the right, each
+   scrolling on its own; the deck toolbar (search, sort, layout), the place's title and the selection bar stay put. */
+@media (min-width: 761px) {
+  html.workspace .decks-page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  html.workspace .decks-page > * { flex: none; }
+  html.workspace .decks-page > .decks-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  html.workspace .deck-folders { position: static; max-height: none; min-height: 0; }
+  html.workspace .deck-main { min-height: 0; display: flex; flex-direction: column; }
+  html.workspace .deck-main > * { flex: none; }
+  html.workspace .deck-main > .deck-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0.25rem 0.35rem 0.5rem 0.1rem; margin: -0.25rem -0.35rem 0 -0.1rem; }
+  html.workspace .deck-main.deck-main-scrolls { overflow-y: auto; overscroll-behavior: contain; }
+  html.workspace .deck-main .deck-hint { margin: 0.5rem 0 0; }
+}
