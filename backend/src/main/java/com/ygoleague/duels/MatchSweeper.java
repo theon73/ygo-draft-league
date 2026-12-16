@@ -13,7 +13,8 @@ import org.springframework.stereotype.Component;
 /**
  * Counts games of matches against a person that ended while nobody had the match open (YGO-149): a match learns a
  * game's result when it's looked at, so without this a Gauntlet game both players closed the tab on would never be
- * recorded. Every minute, each match with a game on is brought up to date ({@link Matches#sweep}). Off with
+ * recorded. Every minute, each match with a game on is brought up to date ({@link Matches#sweep}), and old matches
+ * nobody plays are closed (YGO-205, {@link Matches#expire}). Off with
  * {@code app.duels.match-sweep.enabled=false} (tests that drive games themselves).
  */
 @Component
@@ -36,6 +37,13 @@ class MatchSweeper {
                         matches.sweep(code);
                     } catch (RuntimeException e) {
                         log.warn("Couldn't bring match {} up to date", code, e);   // the next one still goes
+                    }
+                }
+                for (String code : matches.stale()) {
+                    try {
+                        if (matches.expire(code)) log.info("Closed match {}: unaccepted or unplayed for too long", code);
+                    } catch (RuntimeException e) {
+                        log.warn("Couldn't close match {}", code, e);
                     }
                 }
             } catch (RuntimeException e) {

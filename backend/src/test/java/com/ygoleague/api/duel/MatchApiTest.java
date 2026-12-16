@@ -55,6 +55,7 @@ class MatchApiTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired com.ygoleague.deck.DeckService decks;
     @Autowired com.ygoleague.common.PublicIds ids;
+    @Autowired com.ygoleague.duels.Matches matches;
     @MockitoBean CardImageService images;
     @MockitoBean DuelServiceClient service;
 
@@ -271,6 +272,63 @@ class MatchApiTest {
                 .andExpect(jsonPath("$.settings.bestOf").value(1))
                 .andExpect(jsonPath("$.settings.firstTurn").value("RPS"))
                 .andExpect(jsonPath("$.yourDeck").value("Magicians"));
+    }
+
+    @Test
+    void oldMatchesCloseOnTheirOwn() throws Exception {
+        // YGO-205: a lobby nobody joined within a day closes; one 23 hours old stays open.
+        String old = create(yugi, yugiDeck, "{}"), recent = create(yugi, yugiDeck, "{\"bestOf\": 3}");
+        age(old, "created_at", 25);
+        age(recent, "created_at", 23);
+        assertThat(matches.stale()).containsExactly(old);
+        assertThat(matches.expire(old)).isTrue();
+        assertThat(matches.expire(recent)).as("checked again under the lock").isFalse();
+        send(get("/api/duels/matches/" + old), yugi, null).andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.expired").value(true));
+        send(get("/api/duels/matches/" + recent), yugi, null).andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.expired").value(false));
+        assertThat(notes(yugi)).containsExactly("Your duel lobby closed: Nobody joined it within a day.");
+
+        // A match with a game played, then nothing for 7 days, closes between games: finished, no winner, games kept.
+        send(post("/api/duels/matches/" + recent + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}");
+        play(yugi, recent, "PAPER");
+        play(kaiba, recent, "ROCK");
+        choose(yugi, recent, true);
+        finish(JsonPath.read(send(get("/api/duels/matches/" + recent), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId"), 0);
+        send(get("/api/duels/matches/" + recent), yugi, null).andExpect(jsonPath("$.status").value("DECIDING"));
+        age(recent, "updated_at", 6 * 24);
+        assertThat(matches.stale()).isEmpty();
+        age(recent, "updated_at", 8 * 24);
+        assertThat(matches.expire(recent)).isTrue();
+        send(get("/api/duels/matches/" + recent), kaiba, null).andExpect(jsonPath("$.status").value("FINISHED"))
+                .andExpect(jsonPath("$.expired").value(true))
+                .andExpect(jsonPath("$.winner").doesNotExist())
+                .andExpect(jsonPath("$.hostWins").value(1))
+                .andExpect(jsonPath("$.games.length()").value(1))
+                .andExpect(jsonPath("$.canReplay").value(false));
+        assertThat(notes(kaiba)).contains("Your match with Yugi closed: No game in 7 days; it stopped at Yugi 1, Kaiba 0.");
+        // It stays in your duels, and can still be played again.
+        send(get("/api/duels/matches"), yugi, null).andExpect(jsonPath("$[0].code").value(recent));
+        String again = JsonPath.read(send(post("/api/duels/matches/" + recent + "/rematch"), yugi, null)
+                .andExpect(jsonPath("$.challenge").value(true)).andReturn().getResponse().getContentAsString(), "$.code");
+
+        // A challenge nobody accepted within a day: both players are told.
+        age(again, "created_at", 25);
+        assertThat(matches.expire(again)).isTrue();
+        assertThat(notes(yugi)).contains("Your challenge to Kaiba closed: Kaiba didn't accept it within a day.");
+        assertThat(notes(kaiba)).contains("Yugi's challenge closed: You didn't accept it within a day.");
+        send(post("/api/duels/matches/" + again + "/join"), kaiba, "{}").andExpect(status().isConflict());
+    }
+
+    /** Sets a match's {@code column} (created_at or updated_at) {@code hours} back. */
+    void age(String code, String column, int hours) {
+        jdbc.update("update duel_match set " + column + " = now() - make_interval(hours => ?) where code = ?", hours, code);
+    }
+
+    /** The notifications {@code user} got about closed matches, as "title: detail". */
+    List<String> notes(AppUser user) {
+        return jdbc.queryForList("select title || ': ' || detail from notification where user_id = ? and title like '%closed' order by id",
+                String.class, user.getId());
     }
 
     // ---- helpers

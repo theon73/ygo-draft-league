@@ -59,6 +59,7 @@ class LeagueDuelApiTest {
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
     @Autowired DeckService decks;
+    @Autowired com.ygoleague.duels.Matches matches;
     @MockitoBean CardImageService images;
     @MockitoBean DuelServiceClient service;
 
@@ -172,6 +173,16 @@ class LeagueDuelApiTest {
         assertThat((Object) scheduleMatch(joey, match, "$.canPlay")).isEqualTo(false);
         start(joey, match, joeyDeck).andExpect(status().isConflict());
         send(post("/api/duels/matches/" + code + "/rematch"), kaiba, null).andExpect(status().isConflict());
+    }
+
+    @Test
+    void leagueMatchesNeverExpire() throws Exception {
+        // YGO-205: a league match's result belongs to the league, so it stays open however long it waits.
+        String code = read(start(kaiba, kaibaJoey(), kaibaDeck), "$.code");
+        jdbc.update("update duel_match set created_at = now() - interval '90 days', updated_at = now() - interval '90 days' where code = ?", code);
+        assertThat(matches.stale()).isEmpty();
+        assertThat(matches.expire(code)).isFalse();
+        send(get("/api/duels/matches/" + code), joey, null).andExpect(jsonPath("$.status").value("OPEN"));
     }
 
     @Test

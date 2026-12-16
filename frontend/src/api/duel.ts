@@ -203,6 +203,8 @@ export interface MatchView {
   replay?: { by: number; duel: string } | null;   // a request to replay a game, waiting for the other player's answer
   canReplay?: boolean;           // a game can be asked to be replayed now (the one being played, or the last one)
   yourDeckId?: string | null;    // your deck, to change it between games (YGO-192)
+  // YGO-205: closed because nobody accepted it within a day (CANCELLED) or no game was played in 7 days (FINISHED, no winner)
+  expired?: boolean;
 }
 
 export const matchApi = {

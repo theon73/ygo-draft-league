@@ -77,55 +77,6 @@ epics:
 
 items:
   # ---- Run the March 2017 league on the site ----
-  - id: YGO-201
-    title: Deck searches list cards in a sorted order
-    status: doing
-    epic: league-2017
-    notes: >
-      Choosing a card from your Deck (Manju, Sangan, Foolish Burial…) lists it in the engine's card order: the Deck's
-      starting shuffle, fixed for the duel. Not a real leak (the core shuffles the Deck whenever a card leaves it from
-      anywhere but the top), but it looks like the Deck's order and is hard to scan. Theo agreed 2026-12-15: sort Deck
-      choices monsters, spells, traps, then by name, copies together, in the duel screen. Built: the duel service
-      labels a prompt's cards with their type; the pickers show Deck cards sorted (others first, as the engine lists).
-
-  - id: YGO-202
-    title: Duel screen fits the window, no page scrolling
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-15: do for the duel board what YGO-161/YGO-176 did for the deck editor (and the draft room):
-      the screen fills the window from tablet width up, sized from the window, with scrolling only inside panels
-      that need it. The likely rework is the taller header in league matches and Gauntlet duels (match code,
-      players, game score, watch link) compared with a practice duel; keep it to one slim line there. Built: the duel
-      screen is a workspace; the board's zones size to its width and height, a hand too long for its row squeezes
-      instead of wrapping, a window taller than wide puts the side panel under the board, and a spectator's match line
-      (where from, score, Watching, rules tip) opens the duel's own top line. Then (Theo, same day): Bot Duel and Player
-      Duel fit the window too, the form on the left and your duels or matches in a narrower column on the right that
-      scrolls on its own; a match's own screens (lobby, who goes first, between games) get the same one-line header.
-    links: [docs/ux-guidelines.md]
-
-  - id: YGO-203
-    title: Open duels on the duel pages, finished ones and replays on your profile
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-16: the duel pages are for open matches; replays get their own place on the profile. Bot Duel lists
-      open bot duels and hand tests (games against people sit under their match), Player Duel open matches with whose
-      move it is ("Your move: go first or second?", "Waiting for Bob") and a League or Gauntlet badge naming it on
-      hover; both by day, rows kept small (long names end in "…"), Delete in a ⋯ menu. Your profile's "Your duels" lists
-      finished duels and matches newest first with their replays (one button per game for a best-of-3). Theo, same day:
-      the profile got long, so it has tabs (Overview, Replays, Discord on your own) and fits the window, each panel
-      scrolling on its own; the duel pages link to ?tab=replays; the rating chart takes its panel's height. Gold Play / grey View on open matches.
-
-  - id: YGO-204
-    title: The deck library fits the window
-    status: doing
-    epic: platform
-    notes: >
-      Theo, 2026-12-16, after YGO-203: on /decks the decks scroll on their own, under the heading's buttons and the
-      toolbar (search, sort, layout) and beside the folders, which scroll on their own too. From tablet width up; a phone
-      scrolls the page as before.
-
   # ---- Bot duels for March 2008 ----
   # ---- Gauntlet March 2008, calibrated ----
   - id: card-power-sim
@@ -162,20 +113,6 @@ items:
     links: [docs/duel-sim-plan.md]
 
   # ---- Bots for the March 2017 pool ----
-  - id: YGO-200
-    title: Card tags and rule coverage for the 2017 pool
-    status: doing
-    epic: bots-2017
-    notes: >
-      Theo, 2026-12-16 (a bigger ticket while away for an hour). All 7,887 cards tagged; the 2008 tags and the
-      next-turn baseline (1900) unchanged by it, the 2008 bots' win rates the same. Checked with the YGO-199 audit
-      (25 differences left, each with its reason in TagAuditEngineTest.KNOWN), which found reader gaps fixed for both
-      pools: archetypes (`set:` matched from each card's set codes), Equip Spells' monster filters, Card.IsPosition and
-      similar with SelectTarget's argument, written-out Level/ATK comparisons, Tuner/Synchro/Xyz/Pendulum/Ritual,
-      `IsAttributeExcept`, `IsNegatable`, Spell & Trap Zones without the Field Zone, guard clauses read case by case
-      (Metalfoes Silverd's face-up was tagged face-down).
-    links: [docs/bot-card-rules.md, backend/duel-service/pools/tag-audit-2017.md, backend/duel-service/pools/rule-coverage.md]
-
   - id: bots-2017-extra-deck
     title: Extra Deck decisions for bots
     status: idea
@@ -262,15 +199,17 @@ items:
     epic: league-extras
     notes: The two players agree a time in the app, shown to the league so others can watch (PLANNING.md section 4).
 
-  - id: match-expiry
+  - id: YGO-205
     title: Old Player Duel matches close on their own
-    status: idea
+    status: doing
     epic: league-extras
     notes: >
       Today nothing expires: a challenge stays open until withdrawn or declined, and a half-played match stays forever.
       Theo agreed 2026-12-15: Player Duel challenges nobody accepted close after 7 days, and matches with no game for 30
-      days close. League matches never expire (their result belongs to the league; one live per league match, and
-      either player can open it). Tell the players when one closes.
+      days close; shortened 2026-12-16 to a day and 7 days. League matches never expire (their result belongs to the
+      league; one live per league match, and either player can open it). Tell the players when one closes. Built: the match sweeper closes them every minute;
+      an unaccepted lobby or challenge is cancelled, an idle match between games is finished with no winner (its games
+      and replays stay, Gauntlet games already count), both players get a note; `duel_match.expired_at` marks them.
 
   - id: league-history
     title: All-time records and card stats
