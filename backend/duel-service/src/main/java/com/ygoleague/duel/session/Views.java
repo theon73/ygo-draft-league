@@ -32,6 +32,11 @@ public final class Views {
         /** An effect description's text, or null. */
         String describe(long description);
 
+        /** The card's type bits (monster, spell, trap...), or null when unknown (YGO-201: sorting a Deck search). */
+        default Integer type(int engineCode) {
+            return null;
+        }
+
         static Texts of(com.ygoleague.duel.engine.DuelEngine engine) {
             return new Texts() {
                 public int catalogCode(int code) {
@@ -44,6 +49,10 @@ public final class Views {
 
                 public String describe(long description) {
                     return engine.describe(description).orElse(null);
+                }
+
+                public Integer type(int code) {
+                    return engine.card(code).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(null);
                 }
             };
         }
@@ -124,7 +133,9 @@ public final class Views {
 
     /**
      * Adds what a client shows to every card and effect in {@code node}: a card's {@code code} becomes its catalog
-     * passcode with its {@code name}, a {@code description} gets its {@code descriptionText}, and an option list
+     * passcode with its {@code name} (and its {@code type}, where the card doesn't carry one: a prompt's cards, so a
+     * Deck search can list monsters, Spells and Traps apart; YGO-201), a {@code description} gets its
+     * {@code descriptionText}, and an option list
      * ({@code options} of SelectOption) gets {@code optionTexts}. Hidden cards (code 0) stay nameless.
      */
     static void label(JsonNode node, Texts texts) {
@@ -137,8 +148,10 @@ public final class Views {
         JsonNode code = o.get("code");
         if (code != null && code.isIntegralNumber() && code.intValue() != 0) {
             String name = texts.name(code.intValue());
+            Integer type = o.has("type") ? null : texts.type(code.intValue());
             o.put("code", texts.catalogCode(code.intValue()));
             if (name != null) o.put("name", name);
+            if (type != null) o.put("type", type);
         }
         JsonNode description = o.get("description");
         if (description != null && description.isIntegralNumber()) {

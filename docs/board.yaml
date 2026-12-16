@@ -77,15 +77,16 @@ epics:
 
 items:
   # ---- Run the March 2017 league on the site ----
-  - id: sorted-deck-search
+  - id: YGO-201
     title: Deck searches list cards in a sorted order
-    status: next
+    status: doing
     epic: league-2017
     notes: >
       Choosing a card from your Deck (Manju, Sangan, Foolish Burial…) lists it in the engine's card order: the Deck's
       starting shuffle, fixed for the duel. Not a real leak (the core shuffles the Deck whenever a card leaves it from
       anywhere but the top), but it looks like the Deck's order and is hard to scan. Theo agreed 2026-12-15: sort Deck
-      choices monsters, spells, traps, then by name, copies together, in the duel screen.
+      choices monsters, spells, traps, then by name, copies together, in the duel screen. Built: the duel service
+      labels a prompt's cards with their type; the pickers show Deck cards sorted (others first, as the engine lists).
 
   - id: duel-board-fits-window
     title: Duel screen fits the window, no page scrolling
