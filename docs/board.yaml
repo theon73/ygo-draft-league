@@ -86,17 +86,19 @@ items:
     notes: >
       From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
       Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
-      (docs/card-power.md "Drawn but never played") that YGO-208 and YGO-209 leave: Tribute-dependent burns, Tribute
-      walls. Rerun whyNotPlayed and cardPower after a fix.
+      (docs/card-power.md "Drawn but never played") that YGO-208 to YGO-210 leave: effect-led Tribute monsters
+      (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7), Soul of Fire, the niche equips. Rerun whyNotPlayed and
+      cardPower after a fix: the card-power numbers predate YGO-208 to YGO-210.
 
-  - id: YGO-209
-    title: Bots play Main Phase tricks and equips that don't add ATK
+  - id: YGO-210
+    title: Bots play Tribute burns and Tribute walls
     status: doing
     epic: bot-duels-2008
     notes: >
-      Theo, 2026-12-16: "start the Riryoku trick and non-ATK equip fixes". Normal Spell tricks (Riryoku, Wild Nature's
-      Release) judged in Main Phase 1; battle protection, DEF, piercing and Nitro Unit equips valued; Germ Infection
-      retagged. All went from 0% to 2-41% played when offered (docs/bot-card-rules.md, last section).
+      Theo, 2026-12-16: "start the Tribute burn and Tribute wall fixes". Castle Gate and Linear Accelerator Cannon
+      weigh each possible Tribute's damage (rule 11) and Tribute the counted one; Labyrinth Wall, Millennium Shield,
+      Castle Gate are Set with a Tribute when the bot is outclassed and their DEF holds. 20-29% played when offered.
+
 
 
   # ---- Gauntlet March 2008, calibrated ----
