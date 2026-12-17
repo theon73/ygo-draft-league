@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { rememberPendingPath } from "../auth/pendingPath";
 import { apiPatch, apiPost, apiPut, type InvitePreview, type LeagueDetail, type SeasonDetail } from "../api/client";
 import AvatarPicker from "../components/AvatarPicker";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -7,40 +8,6 @@ import { MyDiscordPings } from "./leagues/LeagueSettings";
 import { useSession } from "../auth/session";
 import { useApi } from "../hooks/useApi";
 import { Loading } from "../components/Feedback";
-
-// Google sign-in leaves the app and comes back to "/", which would lose the invite. So before
-// sending someone to Google we remember the invite code in sessionStorage (per browser tab), and
-// PendingInviteRedirect brings them back here after they sign in.
-const PENDING_KEY = "pendingInvite";
-
-/**
- * Remembers a page to come back to after Google sign-in (e.g. a Gauntlet invite, YGO-43). The key
- * holds either a league invite code (as before) or a path starting with "/".
- */
-export function rememberPendingPath(path: string) {
-  try {
-    sessionStorage.setItem(PENDING_KEY, path);
-  } catch {
-    /* storage unavailable: they'll just need to reopen the link after signing in */
-  }
-}
-
-export function PendingInviteRedirect() {
-  const { session } = useSession();
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (!session?.user) return;
-    let code: string | null = null;
-    try {
-      code = sessionStorage.getItem(PENDING_KEY);
-      sessionStorage.removeItem(PENDING_KEY);
-    } catch {
-      /* storage unavailable: nothing to resume */
-    }
-    if (code) navigate(code.startsWith("/") ? code : `/invite/${code}`, { replace: true });
-  }, [session?.user, navigate]);
-  return null;
-}
 
 const STATUS_TEXT = {
   EXPIRED: "This invite has expired. Ask the league owner for a new link.",
@@ -84,13 +51,7 @@ export default function InvitePage() {
     }
   };
 
-  const rememberInvite = () => {
-    try {
-      sessionStorage.setItem(PENDING_KEY, code);
-    } catch {
-      /* storage unavailable: they'll just need to reopen the link after signing in */
-    }
-  };
+  const rememberInvite = () => rememberPendingPath(code);
 
   return (
     <section>

@@ -2,6 +2,7 @@
 //   - www.ygodraftduel.com/...  -> 301 to ygodraftduel.com/... (one canonical host, which Google's sign-in needs)
 //   - /api/...                  -> forwarded to the backend on Railway (BACKEND_ORIGIN), streamed both ways
 //   - /duel-socket              -> a duel's WebSocket, forwarded to the duel service on Railway (DUEL_ORIGIN, YGO-111)
+//   - /assets/...               -> the build's script and style files, cached for a year (YGO-213; see assetFile)
 //   - everything else           -> the built frontend (dist/), with index.html for app routes like /leagues/abc
 //
 // Serving the API under the site's own domain is what keeps the session cookie first-party and needs no CORS,
@@ -23,9 +24,30 @@ export default {
     }
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return toBackend(request, url, env);
     if (url.pathname === "/duel-socket") return toDuelService(request, url, env);
+    if (url.pathname.startsWith("/assets/")) return assetFile(request, env);
     return env.ASSETS.fetch(request);
   },
 };
+
+// Vite names every file under /assets/ by a hash of its contents, so a given address never changes: browsers may keep
+// it for a year without asking again (the default made them check on every visit). index.html itself keeps the
+// default, so a deploy is picked up on the next visit.
+//
+// A file this deploy doesn't have (one from an earlier build, asked for by a tab opened before the deploy) is a 404.
+// The single-page fallback would otherwise answer with index.html, which the browser can't run as a script; the
+// 404 lets the app notice and reload (lazyPages.tsx).
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+async function assetFile(request: Request, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  if (res.headers.get("content-type")?.startsWith("text/html")) {
+    return new Response("Not found", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
+  }
+  if (res.status !== 200 && res.status !== 304) return res;
+  const out = new Response(res.body, res);
+  out.headers.set("cache-control", IMMUTABLE);
+  return out;
+}
 
 function toBackend(request: Request, url: URL, env: Env): Promise<Response> {
   const headers = new Headers(request.headers);

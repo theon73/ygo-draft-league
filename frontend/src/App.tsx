@@ -1,56 +1,26 @@
-import BundleWorkshopPage from "./pages/gauntlet/BundleWorkshopPage";
-import CardReviewPage from "./pages/gauntlet/CardReviewPage";
+import { Suspense } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
-import DevBoardPage from "./pages/DevBoardPage";
 import Placeholder from "./pages/Placeholder";
 import AccountMenu from "./auth/AccountMenu";
-import Explore from "./pages/explore/Explore";
-import CardView from "./pages/explore/CardView";
-import BanListView from "./pages/explore/BanListView";
-import MyLeagues from "./pages/leagues/MyLeagues";
-import LeagueLayout from "./pages/leagues/LeagueLayout";
-import LeagueHome, { LeagueRedirect } from "./pages/leagues/LeagueHome";
-import LeagueSettings from "./pages/leagues/LeagueSettings";
-import SeasonLayout, { SeasonIndex } from "./pages/leagues/SeasonLayout";
-import SeasonSetup from "./pages/leagues/SeasonSetup";
-import SeasonRulesPage from "./pages/leagues/SeasonRulesPage";
-import SeasonPoolPage from "./pages/leagues/SeasonPoolPage";
-import SeasonDraftPage from "./pages/leagues/SeasonDraftPage";
-import OverviewPage from "./pages/leagues/OverviewPage";
-import SetupWizard from "./pages/leagues/SetupWizard";
-import NewLeagueWizard from "./pages/leagues/NewLeagueWizard";
-import RostersPage from "./pages/leagues/RostersPage";
-import RosterPage from "./pages/leagues/RosterPage";
-import FreeAgentsPage from "./pages/leagues/FreeAgentsPage";
-import SeasonCardPage from "./pages/leagues/SeasonCardPage";
-import TransactionsPage from "./pages/leagues/TransactionsPage";
-import { MessagesRedirect } from "./pages/leagues/MessagesPage";
-import SchedulePage from "./pages/leagues/SchedulePage";
-import StandingsPage from "./pages/leagues/StandingsPage";
-import PlayoffsRedirect from "./pages/leagues/PlayoffsPage";
-import InvitePage, { PendingInviteRedirect } from "./pages/InvitePage";
-import GauntletsPage from "./pages/gauntlet/GauntletsPage";
-import StatsPage from "./pages/gauntlet/StatsPage";
-import PlayerHistoryPage from "./pages/gauntlet/PlayerHistoryPage";
-import NewGauntletPage from "./pages/gauntlet/NewGauntletPage";
-import GauntletPage from "./pages/gauntlet/GauntletPage";
-import GauntletInvitePage from "./pages/gauntlet/GauntletInvitePage";
-import RatingsPage, { BundleRatingsPage, RatingSetsPage } from "./pages/gauntlet/RatingsPage";
-import FriendsPage, { FriendLinkPage } from "./pages/FriendsPage";
+import { PendingInviteRedirect } from "./auth/pendingPath";
 import AccountPage, { ChooseUsername } from "./pages/AccountPage";
-import ProfilePage from "./pages/ProfilePage";
-import PrivacyPage from "./pages/PrivacyPage";
 import SiteFooter from "./components/SiteFooter";
-import DuelsPage from "./pages/duel/DuelsPage";
-import DuelPage from "./pages/duel/DuelPage";
-import PlayerDuelPage from "./pages/duel/PlayerDuelPage";
-import MatchPage, { WatchRedirect } from "./pages/duel/MatchPage";
-import DecksPage from "./pages/decks/DecksPage";
-import DeckPage from "./pages/decks/DeckPage";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 import HeaderMenu from "./components/HeaderMenu";
+import {
+  BundleWorkshopPage, CardReviewPage, DevBoardPage, Explore, CardView, BanListView,
+  MyLeagues, LeagueLayout, LeagueHome, LeagueRedirect, LeagueSettings, SeasonLayout,
+  SeasonIndex, SeasonSetup, SeasonRulesPage, SeasonPoolPage, SeasonDraftPage, OverviewPage,
+  SetupWizard, NewLeagueWizard, RostersPage, RosterPage, FreeAgentsPage, SeasonCardPage,
+  TransactionsPage, MessagesRedirect, SchedulePage, StandingsPage, PlayoffsRedirect, GauntletsPage,
+  StatsPage, PlayerHistoryPage, NewGauntletPage, GauntletPage, GauntletInvitePage, RatingsPage,
+  BundleRatingsPage, RatingSetsPage, FriendsPage, FriendLinkPage, ProfilePage, PrivacyPage,
+  DuelsPage, DuelPage, PlayerDuelPage, MatchPage, WatchRedirect, DecksPage,
+  DeckPage, InvitePage,
+} from "./lazyPages";
+import { Loading } from "./components/Feedback";
 
 // The main nav (YGO-144): "Play" (the game modes besides leagues, in a drop-down) first, then Leagues, then your tools. Home is the
 // logo; Friends, your account and Sign out are in the avatar menu (AccountMenu).
@@ -92,6 +62,8 @@ export default function App() {
         <PendingInviteRedirect />
         {/* A new player picks a username before anything else (YGO-83). */}
         {mustChooseUsername && session?.user ? <ChooseUsername suggested={session.user.displayName} /> : (
+        // Shown while the first page of a visit loads its code (lazyPages); later navigations keep the old page up instead.
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/leagues" element={<MyLeagues />} />
@@ -163,6 +135,7 @@ export default function App() {
           <Route path="/dev/board" element={<DevBoardPage />} />
           <Route path="*" element={<Placeholder title="Not found" />} />
         </Routes>
+        </Suspense>
         )}
       </main>
       <SiteFooter />

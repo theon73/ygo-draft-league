@@ -216,6 +216,34 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
+  - id: YGO-213
+    title: Faster page loads (code splitting, asset caching, image preconnect)
+    status: doing
+    epic: platform
+    notes: >
+      From the 2026-12-16 speed investigation. Page code loads per area (entry script 317 KB -> 97 KB gzipped), hashed
+      files cached for a year, a missing /assets/ file is a 404 so a tab open across a deploy reloads, and the page
+      connects to cards. early. Mobile Lighthouse on /cards: first paint 3.3 s -> 1.8 s.
+
+  - id: parallel-api-loads
+    title: League pages load their data in parallel, and keep it between views
+    status: idea
+    epic: platform
+    needs: [YGO-213]
+    notes: >
+      Speed investigation items 3 and 4. A cold league page waits on four API calls in a row (session, league, season,
+      the tab's data): start them together (about -40-50% time to data). And useApi has no cache, so going back or
+      switching tabs shows Loading again: keep the last answer and refresh it in the background.
+
+  - id: webp-card-images
+    title: Card images as WebP
+    status: idea
+    epic: platform
+    notes: >
+      Measured on sample cards: thumbnails -11 to -30%, full cards -27 to -44%. Needs a WebP encoder in the backend (the
+      JDK has none), new image keys and a re-warm of the bucket. Worth it mainly on slow mobile connections.
+      Also: Cloudflare's Smart Tiered Cache (a free dashboard switch) halves the first load of an image at a cold
+      location, and styles.css (230 KB, one file) could be split per page like the scripts.
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
     status: idea
