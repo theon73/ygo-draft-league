@@ -1951,3 +1951,24 @@ Measured with `whyNotPlayed` (200 duels a card), played in the duels they're off
 Riryoku 35%, Germ Infection 23%, Fairy Meteor Crush 16%, Mist Body and Heart of Clear Water 11%, Horn of Light 5%,
 Rod of Silence 2%, Wild Nature's Release 2%. The rest are boards where the card has nothing to do (the bot's monsters
 Set face-down leave the DEF equips nothing to go on).
+
+## Tribute burns and Tribute walls (YGO-210)
+
+The last two gaps from `docs/card-power.md` "Drawn but never played" (Theo, 2026-12-16: "start the Tribute burn and
+Tribute wall fixes"):
+
+- **Tribute burns** (rule 11's Tribute burn: used when the damage beats the Tribute). Castle Gate (a Level 5 or lower
+  monster's original ATK) and Linear Accelerator Cannon (half of any monster's) read as "no damage to deal", the tags
+  having no amount. Now each of the bot's monsters is weighed as the Tribute: lethal with the cheapest Tribute that's
+  enough, at any time; otherwise after the attacks (Main Phase 2), the trade with the best damage less the Tribute's
+  value by rule 19 (and less the card for the Cannon). The bot then Tributes that monster. In practice Castle Gate fires
+  on monsters worth less than their ATK (in Defense Position, spent flip monsters, tokens) and for lethal; the Cannon
+  mostly for lethal. Soul of Fire and Thunder Crash are left out (see `docs/card-power.md`).
+- **Tribute walls** (rule 25's wall, for monsters that need a Tribute). A monster that needs a Tribute was never Set,
+  and its Tribute Summon is weighed by ATK, so Labyrinth Wall and Millennium Shield (0 ATK, 3000 DEF) never reached
+  the field. Now one is Set with the cheapest Tribute when the opponent's attackers outclass the bot's board (rule 25's
+  test), its DEF holds against their strongest attacker (or battle can't destroy it: Castle Gate), and it's worth more
+  than the Tribute.
+
+Measured with `whyNotPlayed` (200 duels a card), played in the duels they're offered: Castle Gate 29%, Labyrinth Wall
+24%, Linear Accelerator Cannon 22%, Millennium Shield 20% (0 to 3% before).

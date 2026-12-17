@@ -1480,6 +1480,7 @@ final class CardRules {
      * pick the monster the damage was counted from.
      */
     Verdict burn(CardTags.Effect e, Card source, boolean spendsCard, Board board) {
+        if (source != null && isTributeBurn(source.code())) return tributeBurn(source.code(), spendsCard, board);
         int dmg = damage(e, "opp", source, null, null, board);
         if (dmg <= 0) return Verdict.no("no damage to deal");
         Card counted = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
@@ -1495,6 +1496,40 @@ final class CardRules {
             return new Verdict(dmg - tribute, null, "damage beats the Tribute");
         }
         return new Verdict(dmg, target, "burn");
+    }
+
+    static final int CASTLE_GATE = 36931229, LINEAR_ACCELERATOR_CANNON = 64238008;
+
+    /** A burn whose damage is the ATK of the monster it Tributes (YGO-209's list: the tags only say "it varies"). */
+    static boolean isTributeBurn(int code) {
+        return code == CASTLE_GATE || code == LINEAR_ACCELERATOR_CANNON;
+    }
+
+    /**
+     * Castle Gate (a Level 5 or lower monster's original ATK) and Linear Accelerator Cannon (half any monster's), by
+     * rule 11's Tribute burn (YGO-210; they read as "no damage to deal" before): lethal with any Tribute that's enough;
+     * otherwise after the attacks, when the damage beats the Tribute (and the card, for the Cannon). The verdict's target
+     * is the monster to Tribute, the best trade.
+     */
+    Verdict tributeBurn(int code, boolean spendsCard, Board board) {
+        boolean gate = code == CASTLE_GATE;
+        Verdict lethal = null, best = Verdict.no("no Tribute worth its damage");
+        for (Card c : board.me().fieldMonsters().toList()) {
+            var d = cards.card(c.code()).orElse(null);
+            if (d == null || c.code() == code || gate && d.level() > 5) continue;
+            int dmg = gate ? d.attack() : d.attack() / 2;
+            if (dmg <= 0) continue;
+            if (dmg >= board.opponentLp()) {
+                if (lethal == null || tributeValue(c) < lethal.gain()) lethal = new Verdict(tributeValue(c), c.ref(), "lethal burn");
+                continue;
+            }
+            int gain = dmg - tributeValue(c) - (spendsCard ? Values.CARD : 0);
+            if (gain > 0 && gain > best.gain()) best = new Verdict(gain, c.ref(), dmg + " damage beats the Tribute");
+        }
+        if (lethal != null) return new Verdict(Values.LETHAL, lethal.target(), "lethal burn");   // the cheapest Tribute that's lethal
+        boolean later = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
+        if (!later && best.use()) return Verdict.no("attacks first, burn after");
+        return best;
     }
 
     /**
@@ -2166,6 +2201,21 @@ final class CardRules {
      * Whether the opponent's attackers outclass the bot's board (rule 25: when a wall is worth summoning): their
      * strongest face-up attacker beats every monster of the bot's, or the bot has none and they have one.
      */
+    /**
+     * Why a monster that needs a Tribute isn't Set as a wall now, or null when it is (YGO-210: Labyrinth Wall and
+     * Millennium Shield, 0 ATK and 3000 DEF, were never played; the summon rules weigh ATK): when the opponent's
+     * attackers outclass the bot's board, its DEF holds against their strongest (or battle can't destroy it: Castle
+     * Gate), and it's worth more than the Tributes ({@code cost}, the cheapest).
+     */
+    String tributeWall(com.ygoleague.duel.engine.DuelEngine.CardData d, int cost, Board board) {
+        if (!outclassed(board)) return "a Tribute wall is Set only when their attackers outclass the bot";
+        int threat = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
+        boolean battleProof = values.tags().effects(d.code()).stream().anyMatch(e -> e.does("battle-protect") && "continuous".equals(e.when()));
+        if (d.defense() <= threat && !battleProof) return "its DEF doesn't hold against their " + threat;
+        if (Math.max(d.defense(), Values.CARD) <= cost) return "not worth its Tributes";
+        return null;
+    }
+
     boolean outclassed(Board board) {
         int threat = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         boolean theyHaveOne = board.opponent().fieldMonsters().findAny().isPresent();
