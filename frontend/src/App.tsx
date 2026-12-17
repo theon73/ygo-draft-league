@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect } from "react";
+import { Suspense, useLayoutEffect, useState } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
 import Placeholder from "./pages/Placeholder";
@@ -22,6 +22,7 @@ import {
 } from "./lazyPages";
 import { Loading } from "./components/Feedback";
 import { prefetchFor } from "./api/prefetch";
+import { signedInHint } from "./auth/signedInHint";
 
 // The main nav (YGO-144): "Play" (the game modes besides leagues, in a drop-down) first, then Leagues, then your tools. Home is the
 // logo; Friends, your account and Sign out are in the avatar menu (AccountMenu).
@@ -38,6 +39,9 @@ const NAV = [
 export default function App() {
   const { session } = useSession();
   const { pathname } = useLocation();
+  // Until the session answers, the nav guesses from the last visit (YGO-216), so a returning player's links don't pop in.
+  const [wasSignedIn] = useState(() => signedInHint() !== null);
+  const signedIn = session ? !!session.user : wasSignedIn;
   // Each page's API calls start together, as soon as its address is known (api/prefetch.ts, YGO-214). A layout effect
   // runs before the pages' own effects, so their useApi calls find these requests already on their way.
   useLayoutEffect(() => prefetchFor(pathname), [pathname]);
@@ -51,10 +55,10 @@ export default function App() {
           <nav className="topnav" aria-label="Main">
             <HeaderMenu label="Play" trigger={<>Play <span className="menu-caret" aria-hidden="true" /></>}
                         active={PLAY.some((p) => pathname.startsWith(p.to))}
-                        items={PLAY.filter((p) => !p.signedIn || session?.user)
+                        items={PLAY.filter((p) => !p.signedIn || signedIn)
                           .map((p) => ({ kind: "link" as const, to: p.to, label: p.label, hint: p.hint, active: pathname.startsWith(p.to) }))} />
             <NavLink to="/leagues">Leagues</NavLink>
-            {NAV.filter((n) => !n.signedIn || session?.user).map((n) => (
+            {NAV.filter((n) => !n.signedIn || signedIn).map((n) => (
               <NavLink key={n.to} to={n.to}>{n.label}</NavLink>
             ))}
           </nav>

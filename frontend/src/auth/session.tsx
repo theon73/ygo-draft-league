@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { type Session } from "../api/client";
 import { clearApiCache, fetchShared } from "../api/cache";
+import { rememberSignedIn } from "./signedInHint";
 
 // The signed-in user is needed all over the app (header, admin buttons, later league pages), so
 // it's loaded once and shared through React context instead of each page fetching it.
@@ -28,6 +29,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const who = s.user?.identity ?? null;
       if (identity.current !== undefined && identity.current !== who) clearApiCache();
       identity.current = who;
+      rememberSignedIn(s.user?.displayName ?? null);
       setSession(s);
       setError(null);
     } catch (e) {

@@ -228,17 +228,16 @@ items:
       and warn "prefetch missed" for a league call TAB_CALLS doesn't know; any change marks kept answers stale;
       Vitest tests for the cache (npm test, in CI); rules in CLAUDE.md "Frontend data".
 
-  - id: page-loading-polish
+  - id: YGO-216
     title: Pages appear smoothly instead of popping in
-    status: idea
+    status: doing
     epic: platform
     notes: >
-      Theo, 2026-12-16: the home page takes a moment, then its sections pop in. Causes found: until the session loads,
-      Home renders the signed-out hero (so a signed-in player sees it flash before the dashboard), and each dashboard
-      section shows a spinner, then appears at once. Ideas: render nothing (or a skeleton) until the session is known;
-      skeletons shaped like each section (cards, rows) instead of spinners; a short fade-in as content arrives (with
-      prefers-reduced-motion respected); start Home's calls (/me/needs-you, /leagues) from api/prefetch.ts like the
-      league pages. Same pattern for other pages that show "Loading…" first.
+      Theo, 2026-12-16: the home page takes a moment, then its sections pop in. Built: a "signed in last time" hint
+      (auth/signedInHint.ts) draws the dashboard's outline and the signed-in nav before the session answers, and starts
+      Home's calls before React; the dashboard shows skeletons until both sections are in, then fades them in together;
+      site-wide, pages fade in and "Loading…" waits 0.3 s. Later, if wanted: skeletons on other landing pages (My
+      leagues, a league's Overview) that still show "Loading…" on a cold visit.
 
   - id: YGO-215
     title: Card images as WebP

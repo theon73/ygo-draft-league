@@ -1,5 +1,6 @@
 import type { LeagueDetail, SeasonDetail, SeasonStatus } from "./client";
 import { peek, prefetch } from "./cache";
+import { signedInHint } from "../auth/signedInHint";
 
 // Starts the API calls a page will make, from its address alone (YGO-214), so they run side by side instead of each
 // waiting for the one before. A league page nests: the session, then the league (LeagueLayout), then the season
@@ -60,6 +61,11 @@ const started = (s: SeasonStatus | null) => s === null || s === "ACTIVE" || s ==
 
 export function prefetchFor(pathname: string) {
   void prefetch("/auth/session");
+  // Home's dashboard (YGO-216), for a browser that was signed in last time: a wrong guess costs two refused requests.
+  if (pathname === "/" && signedInHint()) {
+    void prefetch("/me/needs-you");
+    void prefetch("/leagues");
+  }
   const m = pathname.match(/^\/leagues\/([^/]+)(?:\/seasons\/([^/]+)(?:\/([^/]+)(?:\/([^/]+))?)?)?\/?$/);
   ahead = import.meta.env.DEV && m && m[1] !== "new" ? { at: Date.now(), paths: new Set() } : null;
   if (!m || m[1] === "new") return;
