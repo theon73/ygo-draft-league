@@ -3,6 +3,8 @@ import { apiGet, apiPost, apiPut, type DevUser } from "../api/client";
 import AvatarPicker from "../components/AvatarPicker";
 import PlayerAvatar from "../components/PlayerAvatar";
 import { useSession } from "./session";
+import { Skeleton } from "../components/Feedback";
+import { signedInHint } from "./signedInHint";
 import HeaderMenu, { type HeaderMenuItem } from "../components/HeaderMenu";
 
 // Header widget: signed in, your avatar opens the account menu; signed out, sign in. Under the dev profile, both offer
@@ -17,7 +19,8 @@ export default function AccountMenu() {
     if (session?.devLogin) apiGet<DevUser[]>("/dev/users").then(setDevUsers).catch(() => setDevUsers([]));
   }, [session?.devLogin]);
 
-  if (!session) return null;
+  // Before the session answers: the avatar's place, for a browser that was signed in last time (YGO-216).
+  if (!session) return signedInHint() ? <div className="account"><Skeleton className="skeleton-avatar" /></div> : null;
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);

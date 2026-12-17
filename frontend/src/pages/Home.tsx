@@ -1,18 +1,26 @@
+import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { LeagueSummary, NeedsYouItem } from "../api/client";
 import { useSession } from "../auth/session";
-import { EmptyState, Loading } from "../components/Feedback";
+import { EmptyState, Skeleton } from "../components/Feedback";
+import { firstName, signedInHint } from "../auth/signedInHint";
 import NeedsYou from "../components/NeedsYou";
 import { useApi } from "../hooks/useApi";
 import LeagueCards from "./leagues/LeagueCards";
 
 // The landing page: signed out, what the site is; signed in, a dashboard (YGO-31) of what needs
 // you across your leagues, then the leagues themselves.
+//
+// Until the session answers (YGO-216), a browser that was signed in last time gets the dashboard's outline rather than
+// the signed-out page for a moment; one that wasn't gets the signed-out page at once.
 export default function Home() {
   const { session } = useSession();
   const [params] = useSearchParams();
   const user = session?.user;
-  if (user) return <Dashboard name={user.displayName} identity={user.identity} />;
+  // One Dashboard for both, so the session's answer updates it in place rather than drawing it again.
+  if (user) return <Dashboard first={firstName(user.displayName)} identity={user.identity} />;
+  const hint = session === null ? signedInHint() : null;
+  if (hint) return <Dashboard first={hint.firstName} identity={null} />;
 
   return (
     <section>
@@ -41,30 +49,68 @@ export default function Home() {
   );
 }
 
-function Dashboard({ name, identity }: { name: string; identity: string }) {
+/** `identity` null: the session hasn't answered yet (only a hint says who), so just the outline. */
+function Dashboard({ first, identity }: { first: string; identity: string | null }) {
   // Keyed on the identity so the dev switcher's "log in as…" refetches.
-  const needs = useApi<NeedsYouItem[]>("/me/needs-you", identity);
-  const leagues = useApi<LeagueSummary[]>("/leagues", identity);
-  const first = name.split(/\s+/)[0];
+  const needs = useApi<NeedsYouItem[]>(identity && "/me/needs-you", identity ?? undefined);
+  const leagues = useApi<LeagueSummary[]>(identity && "/leagues", identity ?? undefined);
+  // Both sections appear together (YGO-216): they load side by side, so waiting for the slower one costs little, and
+  // the page fills in once instead of section by section.
+  if (identity === null || needs.loading || leagues.loading) return <DashboardFrame first={first}><DashboardSkeleton /></DashboardFrame>;
+  return (
+    <DashboardFrame first={first}>
+      <div className="appear">
+        <h4>Needs you</h4>
+        {needs.error ? <p className="bad">Couldn't load what needs you ({needs.error})</p>
+          : needs.data!.length === 0 ? <p className="muted all-clear">Nothing needs you right now.</p>
+          : <NeedsYouSections items={needs.data!} onChanged={needs.reload} />}
+
+        <LeaguesHead />
+        {leagues.error ? <p className="bad">Couldn't load your leagues ({leagues.error})</p>
+          : leagues.data!.every((l) => l.archivedAt) ? (
+            <EmptyState title="No leagues yet" actions={<Link className="button primary" to="/leagues/new">Create a league</Link>}>
+              <p>Create one, or ask a league owner for an invite link.</p>
+            </EmptyState>
+          ) : <LeagueCards leagues={leagues.data!.filter((l) => !l.archivedAt)} />}
+      </div>
+    </DashboardFrame>
+  );
+}
+
+/** The dashboard's heading, the same while it loads and once it has, so nothing above the content moves. */
+function DashboardFrame({ first, children }: { first: string; children: ReactNode }) {
   return (
     <section className="dashboard">
       <h1>Welcome back, {first}</h1>
-      <h4>Needs you</h4>
-      {needs.error ? <p className="bad">Couldn't load what needs you ({needs.error})</p>
-        : !needs.data ? <Loading />
-        : needs.data.length === 0 ? <p className="muted all-clear">Nothing needs you right now.</p>
-        : <NeedsYouSections items={needs.data} onChanged={needs.reload} />}
-
-      <div className="section-head">
-        <h4>Your leagues</h4>
-        <Link className="button sm" to="/leagues/new">Create a league</Link>
-      </div>
-      {leagues.data && (leagues.data.every((l) => l.archivedAt) ? (
-        <EmptyState title="No leagues yet" actions={<Link className="button primary" to="/leagues/new">Create a league</Link>}>
-          <p>Create one, or ask a league owner for an invite link.</p>
-        </EmptyState>
-      ) : <LeagueCards leagues={leagues.data.filter((l) => !l.archivedAt)} />)}
+      {children}
     </section>
+  );
+}
+
+function LeaguesHead() {
+  return (
+    <div className="section-head">
+      <h4>Your leagues</h4>
+      <Link className="button sm" to="/leagues/new">Create a league</Link>
+    </div>
+  );
+}
+
+/** The dashboard's outline while it loads: two Needs you rows and two league cards. */
+function DashboardSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading your dashboard">
+      <h4>Needs you</h4>
+      <div className="skeleton-list">
+        <Skeleton className="skeleton-row" />
+        <Skeleton className="skeleton-row" />
+      </div>
+      <LeaguesHead />
+      <ul className="league-cards">
+        <li><Skeleton className="skeleton-card" /></li>
+        <li><Skeleton className="skeleton-card" /></li>
+      </ul>
+    </div>
   );
 }
 

@@ -104,6 +104,15 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   );
 }
 
+/**
+ * A placeholder shaped like content on its way (YGO-216): a soft block that shimmers, for where the content's shape is
+ * known (a list's rows, a grid's cards). Size it with a class. Elsewhere, Loading.
+ */
+export function Skeleton({ className }: { className?: string }) {
+  return <span className={`skeleton ${className ?? ""}`} aria-hidden="true" />;
+}
+
+/** "Loading…" with a spinner. It shows only after a moment (styles.css), so an answer that comes quickly never flashes it. */
 export function Loading({ what }: { what?: string }) {
   return <div className="loading"><span className="spinner" aria-hidden="true" />Loading{what ? ` ${what}` : ""}…</div>;
 }
