@@ -1972,3 +1972,48 @@ Tribute wall fixes"):
 
 Measured with `whyNotPlayed` (200 duels a card), played in the duels they're offered: Castle Gate 29%, Labyrinth Wall
 24%, Linear Accelerator Cannon 22%, Millennium Shield 20% (0 to 3% before).
+
+## Cards played at a loss, and effect-led cards (YGO-217)
+
+From the card-power rerun (YGO-211, `pools/card-power-2008.md`): cards the bots played whenever offered and lost by,
+and the effect-led monsters `docs/card-power.md` left for later. Each was read from the engine's own script, which is
+the card's current text (Theo, 2026-12-17: era-accurate texts aren't wanted). Theo's rules (2026-12-17):
+
+- **Mystik Wok, Altar for Tribute** (LP for one of the bot's monsters; -17 and -15 points when drawn). Only when the LP
+  keep the bot out of lethal range of the opponent's monsters (the cheapest monster that does it, after the bot's
+  attacks if it has any), or when the monster is lost anyway: the opponent's chain link destroys or takes it, or their
+  attack under way destroys it. Mystik Wok gains the higher of its monster's ATK and DEF; Altar for Tribute its original
+  ATK. `CardPowerRules`, through the coverage rules (these were on the fallback).
+- **Destruction Ring** (destroy one of the bot's face-up monsters; 1000 damage to each player; -17). Only when the 1000
+  wins and the bot survives it, or for a monster lost anyway with the bot out of lethal range after the 1000. Judged
+  there too, not by the burn rule, which saw only 1000 damage to deal.
+- **Card of Sanctity** (banish every other card in the bot's hand and field, draw until it holds 2; -25). Only when it
+  banishes a single card, never a monster on the field.
+- **Grinder Golem** (goes to the opponent's field at 3000 ATK; the bot gets two 0 ATK Tokens and no Normal Summon that
+  turn; -34). Only when the bot can take it straight back and keep it with a Spell in hand: Snatch Steal always;
+  Creature Swap only when the Golem is their only monster (they choose what to give); a control-for-the-turn card
+  (Change of Heart, Brain Control) only when the Golem's direct attack is lethal, since at the End Phase it goes back to
+  face the Tokens. (Theo agreed "a steal in hand"; that a turn's control hands it back, and the swap's choice is
+  theirs, came out of the engine test.)
+
+The effect-led cards "drawn, hardly ever played", once their scripts were read:
+
+- **Allure Queen LV7**: its equip-steal works only when Allure Queen LV5's effect Special Summons it; from the hand it
+  is a 1500 for two Tributes. Rightly held; its tier is the re-rating's question, not the bot's.
+- **Darkblaze Dragon** (1200/1000, two Tributes): Special Summoned from the Graveyard it doubles to 2400/2000. Kept in
+  hand, rightly; the revival rule now weighs it at its doubled ATK (`CardRules.revivedAttack`).
+- **Satellite Cannon** (Level 5, 0/0; battle can't destroy it with a Level 7 or lower monster): rule 25's Tribute wall
+  now counts a monster battle can't destroy as holding back their strongest attacker, against what its protection
+  covers (`pools/tag-overrides.jsonl`: `level<=7`). It is Set as a wall when their attackers outclass the bot. Its End
+  Phase ATK gain needs it face-up, so a Set Cannon stays a wall.
+- **Soul of Fire** (banish a Pyro from the Deck for half its ATK; the opponent draws 1; no attacks that turn): the
+  damage now comes from the strongest Pyro the bot's decklist still holds (never the order). Lethal at any time;
+  otherwise after the attacks, when the damage beats the card they draw (a Pyro over 2000 ATK). In decks without Pyros
+  the engine never offers it.
+
+Measured with `whyNotPlayed` (200 duels a card), played in the bot's Main Phase when offered: Grinder Golem 2% (95%
+before: only with a steal in hand), Card of Sanctity 0% (97%: it would banish 4 to 6 cards), Mystik Wok, Altar for
+Tribute and Destruction Ring 0% (91 to 92%: they wait for lethal range, a win or a monster lost anyway, which this tool
+doesn't watch on the opponent's turn); Soul of Fire 19% (0.2%), Satellite Cannon 15% (2.3%). Darkblaze Dragon (2%)
+and Allure Queen LV7 (7%) stay in hand, as decided. The engine tests (`CardPowerMisplaysEngineTest`) play the Golem
+with Snatch Steal, and Mystik Wok's Tribute for its DEF.
