@@ -64,6 +64,10 @@ public final class GenericBot implements Bot {
     }
     private final CardRules rules;
     private final CoverageRules coverage;
+    /** Synchro, Xyz and Pendulum decisions (YGO-220). */
+    private final ExtraDeckRules extraDeck;
+    /** A Pendulum Summon the bot chose is being made: its card picks follow (YGO-220). */
+    private boolean pendulumSummoning;
     /** The card a rule chose for the activation just made: the selection prompt that follows picks it. */
     private CardRef intent;
 
@@ -94,6 +98,7 @@ public final class GenericBot implements Bot {
         this.tags = tags;
         this.rules = new CardRules(new Values(tags, memory), cards, rng);
         this.coverage = new CoverageRules(rules, cards);
+        this.extraDeck = new ExtraDeckRules(rules, cards, tags);
     }
 
     /** How bold it plays (YGO-186). */
@@ -187,6 +192,7 @@ public final class GenericBot implements Bot {
         int threat = threat(board);
         intent = null;
         pairTargets = List.of();
+        pendulumSummoning = false;
         coverage.tier3.costPick = null;   // an unused cost pick doesn't outlive its card's prompts
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
@@ -209,6 +215,14 @@ public final class GenericBot implements Bot {
             for (int i = 0; i < m.activatable().size(); i++) {
                 Activatable a = m.activatable().get(i);
                 if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules, not worth it now
+                if (extraDeck.isScaleActivation(a)) {   // YGO-220: a Scale only when the range brings monsters
+                    Card pendulum = board.find(a.card());
+                    String not = pendulum == null ? "not on the board" : extraDeck.scaleVerdict(pendulum, board);
+                    if (not != null) { why(a, "Scale: " + not); continue; }
+                    if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
+                    continue;
+                }
+                if (xyzWithoutRule(a, board)) { why(a, "detaches a material for an effect no rule weighs (YGO-220)"); continue; }
                 if (rules.neverUsed(a)) { why(a, "a rule never uses it (rule 25)"); continue; }   // Cyber Valley is a wall only
                 if (rules.isStandingTrap(a.card().code())) { why(a, "kept for the opponent's turn"); continue; }   // YGO-123
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
@@ -229,8 +243,22 @@ public final class GenericBot implements Bot {
                 if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
                 why(a, "already used this turn");
             }
+            // YGO-220: a Pendulum Summon when the range brings something; the best Synchro or Xyz worth its materials.
             for (int i = 0; i < m.specialSummonable().size(); i++) {
-                int code = m.specialSummonable().get(i).code();
+                if (extraDeck.isPendulumSummon(m.specialSummonable().get(i)) && extraDeck.pendulumWorthIt(board)
+                        && use("special:pendulum")) {
+                    pendulumSummoning = true;
+                    return Answers.command(SPECIAL_SUMMON, i);
+                }
+            }
+            ExtraDeckRules.Pick extra = extraDeck.bestExtraDeck(m.specialSummonable(), board,
+                    (i, why) -> whySummon(m.specialSummonable().get(i).code(), why));
+            if (extra != null && use("special:" + m.specialSummonable().get(extra.index()).code()))
+                return Answers.command(SPECIAL_SUMMON, extra.index());
+            for (int i = 0; i < m.specialSummonable().size(); i++) {
+                CardRef ref = m.specialSummonable().get(i);
+                int code = ref.code();
+                if (extraDeck.isExtraDeckSummon(ref) || extraDeck.isPendulumSummon(ref)) continue;
                 // YGO-217: Grinder Golem goes to the opponent's field, only when the bot can take it straight back.
                 if (code == CardPowerRules.GRINDER_GOLEM && !coverage.cardPower.takesBackGolem(board)) continue;
                 if (use("special:" + code)) return Answers.command(SPECIAL_SUMMON, i);
@@ -421,7 +449,25 @@ public final class GenericBot implements Bot {
      * drawing" (YGO-169), taken only when it's worth more than the draw.
      */
     private boolean effectYes(SelectEffectYesNo m, Board board) {
-        return !insteadOfDrawing(m.card()) || rules.takeBackInsteadOfDrawing(m.card().code(), board);
+        if (insteadOfDrawing(m.card())) return rules.takeBackInsteadOfDrawing(m.card().code(), board);
+        // YGO-220: an optional trigger that wipes both sides (Black Rose Dragon's) is judged as the wipe it is (rules
+        // 1-4): only when the opponent loses more than the bot.
+        Card source = board.find(m.card());
+        for (CardTags.Effect e : tags.effects(m.card().code())) {
+            if (e.when().startsWith("trigger") && e.removes() && "both".equals(e.side()) && "all".equals(e.scope())
+                    && !rules.removal(e, source, false, null, board).use()) return false;
+        }
+        return true;
+    }
+
+    /**
+     * An effect of the bot's Xyz Monster on the field that no rule weighs (YGO-220): its cost is a material, and nothing
+     * says the effect is worth one (Abyss Dweller's, used just after its summon).
+     */
+    private boolean xyzWithoutRule(Activatable a, Board board) {
+        Card source = board.find(a.card());
+        return source != null && source.location() == LOCATION_MZONE && source.controller() == board.seat()
+                && (source.type() & ExtraDeckRules.TYPE_XYZ) != 0 && rules.family(a, board) == CardRules.Family.OTHER;
     }
 
     /** Magical Blast in the Graveyard, offering itself instead of the bot's draw. */
@@ -1020,6 +1066,10 @@ public final class GenericBot implements Bot {
                 continue;
             }
             if (rules.family(a, board) != CardRules.Family.OTHER) continue;   // judged by the rules: not worth it now
+            // YGO-220: an Xyz's material only against an attack (Utopia), not for an effect no rule weighs.
+            Card[] battle = CardRules.lastAttack(board);
+            boolean theirAttack = battle != null && battle[0].controller() != board.seat();
+            if (xyzWithoutRule(a, board) && !theirAttack) continue;
             if (rules.isDodge(a, board) && !rules.threatened(board.find(a.card()), board)) continue;   // Winged Rhynos
             if (rules.redundantCopy(a, board)) continue;   // a second Skill Drain (YGO-141)
             Integer covered = covered(a, i, board, true, "chain:");
@@ -1204,6 +1254,13 @@ public final class GenericBot implements Bot {
 
     private byte[] unselect(SelectUnselectCard m, Board board) {
         int picked = m.unselect().size();
+        if (pendulumSummoning) {
+            // YGO-220: everything in range but a hand trap, the strongest first. The Pendulum procedure asks one card at a
+            // time until the bot stops, and offers only what the free zones still allow.
+            List<Integer> picks = extraDeck.pendulumPicks(m.select(), board);
+            if (!picks.isEmpty()) return Answers.pickOne(picks.getFirst());
+            if (m.finishable() || m.cancelable()) return Answers.none();
+        }
         List<Integer> order = byPreference(m.select(), board);
         boolean canStop = m.finishable() || m.cancelable();
         if (order.isEmpty()) return Answers.none();

@@ -18,7 +18,7 @@ Inside the generic bot, in order of authority:
 
 1. **The deck's game plan**, if it has one: the deck owner's own rules, written in `docs/deck-plans/<plan>.md` and
    built in `bot/plans/<Name>Plan.java`. They win over the general rules for that deck.
-2. **The card rules** (`CardRules`, `CoverageRules`, `CoverageTier3`, `CoverageTier2`, `CoverageTier1`, `CardPowerRules`): about 26 rules over families of cards (board wipes, targeted
+2. **The card rules** (`CardRules`, `CoverageRules`, `CoverageTier3`, `CoverageTier2`, `CoverageTier1`, `CardPowerRules`, `ExtraDeckRules`): about 26 rules over families of cards (board wipes, targeted
    removal, equips, revival, summon effects, floaters and so on), each decided with Theo and recorded in
    `docs/bot-card-rules.md`.
 3. **Card tags** (`src/main/resources/bot/card-tags.jsonl`): what each card's effects do (actions, side, zone, scope,

@@ -77,6 +77,12 @@ public final class DuelEngine {
                 c.attribute(), c.race(), c.attack(), c.defense()));
     }
 
+    /** A Pendulum card's printed left Scale (YGO-220); 0 for any other card. */
+    public int scale(int code) {
+        CardDb.Card c = db.get(code);
+        return c == null ? 0 : c.lscale();
+    }
+
     /**
      * The cards that may be declared for an {@link Message.AnnounceCard} prompt (its {@code opcodes}), by engine code.
      * Always in the same order, so a bot picking from it stays deterministic.
