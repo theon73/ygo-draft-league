@@ -52,7 +52,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @Import({PostgresTestConfig.class, CardImageApiTest.FakeUpstream.class})
 class CardImageApiTest {
 
-    static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, 42, (byte) 0xFF, (byte) 0xD9};
+    /** A real (small) JPEG: WebPs are made from it (YGO-215). */
+    static final byte[] JPEG = WebpEncoderTest.jpeg(40, 58);
 
     @TempDir static Path imageDir;
 
@@ -73,7 +74,7 @@ class CardImageApiTest {
 
     static class FakeSource implements ImageSource {
         final Map<ImageKey, AtomicInteger> calls = new ConcurrentHashMap<>();
-        final Map<Long, String> behaviour = new ConcurrentHashMap<>();   // passcode -> "404" | "fail"
+        final Map<Long, String> behaviour = new ConcurrentHashMap<>();   // passcode -> "404" | "fail" | "junk"
         volatile CountDownLatch gate;
 
         @Override
@@ -86,6 +87,7 @@ class CardImageApiTest {
             return switch (behaviour.getOrDefault(key.passcode(), "ok")) {
                 case "404" -> Optional.empty();
                 case "fail" -> throw new ImageUnavailableException("upstream down");
+                case "junk" -> Optional.of(new byte[] {(byte) 0xFF, (byte) 0xD8, 42});   // a JPEG nothing can decode
                 default -> Optional.of(JPEG);
             };
         }
@@ -220,11 +222,13 @@ class CardImageApiTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.queued").value(3));   // both Dark Magician artworks + Pot of Greed; not the 2010 card
 
-        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.jpg")); i++) Thread.sleep(100);
-        assertTrue(Files.exists(imageDir.resolve("small/46986414.jpg")));
-        assertTrue(Files.exists(imageDir.resolve("small/46986415.jpg")));
-        assertTrue(Files.exists(imageDir.resolve("small/55144522.jpg")));
-        assertFalse(Files.exists(imageDir.resolve("small/11111111.jpg")));
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.webp")); i++) Thread.sleep(100);
+        // The WebPs pages load, each with its JPEG (YGO-215).
+        for (long p : List.of(46986414L, 46986415L, 55144522L)) {
+            assertTrue(Files.exists(imageDir.resolve("small/" + p + ".webp")), p + " as WebP");
+            assertTrue(Files.exists(imageDir.resolve("small/" + p + ".jpg")), p + " as JPEG");
+        }
+        assertFalse(Files.exists(imageDir.resolve("small/11111111.webp")));
 
         // Running it again queues nothing: everything is cached.
         mvc.perform(post("/api/admin/card-images/prefetch").param("tcgCutoff", "2008-03-01").with(csrf()).with(as(true)))
@@ -248,8 +252,8 @@ class CardImageApiTest {
 
             upstream.gate.countDown();
             pageView.get(5, TimeUnit.SECONDS);
-            for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.jpg")); i++) Thread.sleep(100);
-            assertTrue(Files.exists(imageDir.resolve("small/55144522.jpg")));
+            for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.webp")); i++) Thread.sleep(100);
+            assertTrue(Files.exists(imageDir.resolve("small/55144522.webp")));
         } finally {
             viewer.shutdownNow();
         }
@@ -265,11 +269,12 @@ class CardImageApiTest {
                 .andExpect(jsonPath("$.full.wanted").value(3));
 
         assertEquals(6, warmer.warmAll());   // three thumbnails, three full cards
-        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("full/11111111.jpg")); i++) Thread.sleep(100);
-        assertTrue(Files.exists(imageDir.resolve("small/46986414.jpg")));
-        assertTrue(Files.exists(imageDir.resolve("full/55144522.jpg")));
-        assertTrue(Files.exists(imageDir.resolve("full/11111111.jpg")));
-        assertFalse(Files.exists(imageDir.resolve("small/46986415.jpg")), "alternate artworks only on demand");
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("full/11111111.webp")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("small/46986414.webp")));
+        assertTrue(Files.exists(imageDir.resolve("full/55144522.webp")));
+        assertTrue(Files.exists(imageDir.resolve("full/11111111.webp")));
+        assertTrue(Files.exists(imageDir.resolve("full/11111111.jpg")), "with its JPEG, the master copy");
+        assertFalse(Files.exists(imageDir.resolve("small/46986415.webp")), "alternate artworks only on demand");
 
         mvc.perform(get("/api/admin/card-images/status").with(as(true)))
                 .andExpect(jsonPath("$.small.cached").value(3))
@@ -285,15 +290,73 @@ class CardImageApiTest {
         long cardId = jdbc.queryForObject("select id from card where name = 'Pot of Greed'", Long.class);
         CurrentUser picker = new CurrentUser(userId, "avatar-picker", null, "dev", "avatar-picker", false);
         avatars.setProfileAvatar(new com.ygoleague.league.AvatarService.AvatarRequest(cardId, null), picker);
-        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/55144522.jpg")); i++) Thread.sleep(100);
-        assertTrue(Files.exists(imageDir.resolve("art/55144522.jpg")), "fetched straight away, without anyone viewing it");
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/55144522.webp")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("art/55144522.webp")), "fetched straight away, without anyone viewing it");
 
         // Someone chose an artwork before this existed (or it was lost): the warm-up fetches it.
         jdbc.update("update app_user set avatar_passcode = 46986415 where id = ?", userId);
         assertTrue(warmer.warmAll() >= 1);
-        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/46986415.jpg")); i++) Thread.sleep(100);
-        assertTrue(Files.exists(imageDir.resolve("art/46986415.jpg")), "an alternate artwork, because it's someone's avatar");
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("art/46986415.webp")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("art/46986415.webp")), "an alternate artwork, because it's someone's avatar");
         jdbc.update("update app_user set avatar_card_id = null, avatar_passcode = null where id = ?", userId);
+    }
+
+    /** YGO-215: pages load WebP, made from the JPEG, which is fetched once and kept as the master copy. */
+    @Test
+    void aWebpIsMadeFromTheJpegAndBothAreKept() throws Exception {
+        byte[] webp = mvc.perform(get("/api/card-images/small/46986414.webp"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/webp"))
+                .andExpect(header().string("Cache-Control", "max-age=31536000, public, immutable"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertEquals("RIFF", new String(webp, 0, 4, java.nio.charset.StandardCharsets.US_ASCII));
+        assertEquals(1, upstream.calls(ImageVariant.SMALL, 46986414L));
+        assertTrue(Files.isRegularFile(imageDir.resolve("small/46986414.webp")));
+        assertTrue(Files.isRegularFile(imageDir.resolve("small/46986414.jpg")), "the master copy, kept");
+
+        // Both now come from the store; the JPEG is still served to anything that asks for it.
+        mvc.perform(get("/api/card-images/small/46986414.webp")).andExpect(status().isOk()).andExpect(content().bytes(webp));
+        mvc.perform(get("/api/card-images/small/46986414.jpg")).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/jpeg")).andExpect(content().bytes(JPEG));
+        assertEquals(1, upstream.calls(ImageVariant.SMALL, 46986414L));
+    }
+
+    /** A store already full of JPEGs (production before YGO-215) gets its WebPs without asking YGOPRODeck again. */
+    @Test
+    void aStoredJpegBecomesAWebpWithoutGoingUpstream() throws Exception {
+        Files.createDirectories(imageDir.resolve("full"));
+        Files.write(imageDir.resolve("full/55144522.jpg"), JPEG);
+
+        mvc.perform(get("/api/card-images/full/55144522.webp")).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/webp"));
+        assertEquals(0, upstream.calls(ImageVariant.FULL, 55144522L));
+
+        // The warm-up likewise: what's missing is the WebP, and it's made from the stored JPEG.
+        Files.createDirectories(imageDir.resolve("small"));
+        Files.write(imageDir.resolve("small/55144522.jpg"), JPEG);
+        assertEquals(1, images.prefetch(List.of(55144522L), ImageVariant.SMALL));
+        for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("small/55144522.webp")); i++) Thread.sleep(100);
+        assertTrue(Files.exists(imageDir.resolve("small/55144522.webp")));
+        assertEquals(0, upstream.calls(ImageVariant.SMALL, 55144522L));
+    }
+
+    @Test
+    void aTokenStandInWorksAsWebpToo() throws Exception {
+        card("Phantom Skyblaster", 12958919L, null, "2005-05-26");
+        mvc.perform(get("/api/card-images/small/12958920.webp")).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/webp"));
+        assertTrue(Files.isRegularFile(imageDir.resolve("small/12958920.webp")), "stored under the token, for the bucket");
+    }
+
+    /** A JPEG the encoder can't read: the WebP is "unavailable, retry" (pages then fall back to the JPEG), not stored. */
+    @Test
+    void aJpegThatCantBeEncodedIsUnavailableAsWebpButStillServedAsJpeg() throws Exception {
+        upstream.behaviour.put(55144522L, "junk");
+        mvc.perform(get("/api/card-images/small/55144522.webp"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        assertFalse(Files.exists(imageDir.resolve("small/55144522.webp")));
+        mvc.perform(get("/api/card-images/small/55144522.jpg")).andExpect(status().isOk());
     }
 
     private void card(String name, long passcode, Long altPasscode, String tcgDate) {

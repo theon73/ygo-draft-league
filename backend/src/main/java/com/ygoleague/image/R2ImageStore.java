@@ -24,7 +24,7 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /**
- * Images in a Cloudflare R2 bucket (YGO-88), keyed by {@link ImageKey#path()} ({@code small/46986414.jpg}), through
+ * Images in a Cloudflare R2 bucket (YGO-88), keyed by {@link ImageKey#path()} ({@code small/46986414.webp}), through
  * R2's S3-compatible API. Production's store: a container's disk is wiped on every deploy ({@link ImageStoreGuard}).
  *
  * <p>The same bucket is served publicly at {@code cards.<domain>} behind Cloudflare's cache, so browsers load images
@@ -91,20 +91,23 @@ class R2ImageStore implements ImageStore {
         }
     }
 
-    /** Lists the bucket under {@code <size>/}: up to 1,000 names per request, so a few requests for a whole pool. */
+    /**
+     * Lists the bucket under {@code <size>/}: up to 1,000 names per request, so a few requests for a whole pool. Both
+     * formats share the folder, so a size's full listing is about twice as long once WebPs are stored.
+     */
     @Override
-    public Set<Long> stored(ImageVariant variant) {
+    public Set<Long> stored(ImageVariant variant, ImageFormat format) {
         Set<Long> out = new HashSet<>();
         s3.listObjectsV2Paginator(r -> r.bucket(bucket).prefix(variant.path() + "/")).contents()
-                .forEach(o -> ImageKey.passcodeOf(o.key().substring(o.key().lastIndexOf('/') + 1)).ifPresent(out::add));
+                .forEach(o -> ImageKey.passcodeOf(o.key().substring(o.key().lastIndexOf('/') + 1), format).ifPresent(out::add));
         return out;
     }
 
     /** One PUT: an object store write is atomic, so readers never see part of an image. */
     @Override
-    public void put(ImageKey key, byte[] jpeg) {
-        s3.putObject(r -> r.bucket(bucket).key(key.path()).contentType("image/jpeg").cacheControl(CACHE_CONTROL),
-                RequestBody.fromBytes(jpeg));
+    public void put(ImageKey key, byte[] image) {
+        s3.putObject(r -> r.bucket(bucket).key(key.path()).contentType(key.format().contentType()).cacheControl(CACHE_CONTROL),
+                RequestBody.fromBytes(image));
     }
 
     @PreDestroy

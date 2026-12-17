@@ -42,12 +42,12 @@ class LocalDiskImageStore implements ImageStore {
     }
 
     @Override
-    public Set<Long> stored(ImageVariant variant) {
+    public Set<Long> stored(ImageVariant variant, ImageFormat format) {
         Path dir = root.resolve(variant.path());
         if (!Files.isDirectory(dir)) return Set.of();
         Set<Long> out = new HashSet<>();
         try (Stream<Path> files = Files.list(dir)) {
-            files.forEach(f -> ImageKey.passcodeOf(f.getFileName().toString()).ifPresent(out::add));
+            files.forEach(f -> ImageKey.passcodeOf(f.getFileName().toString(), format).ifPresent(out::add));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -55,14 +55,14 @@ class LocalDiskImageStore implements ImageStore {
     }
 
     @Override
-    public void put(ImageKey key, byte[] jpeg) {
+    public void put(ImageKey key, byte[] image) {
         Path target = file(key);
         try {
             Files.createDirectories(target.getParent());
             // Write to a temp file in the same folder, then rename: the rename is atomic.
             Path tmp = Files.createTempFile(target.getParent(), ".incoming-", ".tmp");
             try {
-                Files.write(tmp, jpeg);
+                Files.write(tmp, image);
                 Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 Files.deleteIfExists(tmp);

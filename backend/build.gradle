@@ -22,6 +22,8 @@ dependencies {
     implementation project(':duel-api')   // DuelSpec and DuelResult, shared with the duel service (YGO-111)
     implementation 'org.flywaydb:flyway-database-postgresql'
     implementation 'org.sqids:sqids:0.1.0'
+    // WebP card images (YGO-215): an ImageIO plugin around libwebp, its native code inside the jar for Linux and macOS.
+    implementation 'com.github.usefulness:webp-imageio:0.10.0'
     runtimeOnly 'org.postgresql:postgresql'
 
     // Card images in Cloudflare R2 through its S3-compatible API (image.R2ImageStore). The JDK's own HTTP client,
@@ -51,16 +53,21 @@ dependencies {
 // A fixed name, so the Dockerfile can find the jar whatever the version is.
 tasks.named('bootJar') {
     archiveFileName = 'app.jar'
+    // The WebP encoder (YGO-215) loads native code: allowed up front, or Java 25 warns about it (and a later Java
+    // refuses). The manifest covers `java -jar app.jar` (the Docker image); bootRun and tests set the flag below.
+    manifest { attributes 'Enable-Native-Access': 'ALL-UNNAMED' }
 }
 
 // ./gradlew bootRun -Pdev  runs with the dev profile: dev login, seeded test users and league.
 tasks.named('bootRun') {
     // A system property, not an arg: `--args=...` on the command line replaces args, which would drop it.
     if (project.hasProperty('dev')) systemProperty 'spring.profiles.active', 'dev'
+    jvmArgs '--enable-native-access=ALL-UNNAMED'   // the WebP encoder (bootJar above)
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+    jvmArgs '--enable-native-access=ALL-UNNAMED'   // the WebP encoder (bootJar above)
     // Never load a developer's backend/.env (real OAuth secrets) into tests.
     systemProperty 'app.env-file', 'build/tests-have-no-env-file'
     // Tests swap catalog cards between tests: never trust a remembered catalog version (catalog.CatalogVersion).
