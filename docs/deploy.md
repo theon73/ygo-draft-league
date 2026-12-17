@@ -107,10 +107,12 @@ A separate client from the dev one, so its secret rotates on its own and it neve
 
 Redeploy the frontend the same way after frontend changes. YGO-93 moves this into CI.
 
+**Caching and deploys (YGO-213).** Each page's code is its own file under `/assets/`, named by a hash of its contents, and loaded when the page is first opened (`frontend/src/lazyPages.tsx`). The Worker serves those files with a one-year immutable `Cache-Control`; `index.html` is rechecked on every visit, so a deploy reaches everyone on their next page load. A deploy removes the previous build's files: a tab opened before it gets a 404 for a page it hasn't loaded yet, and reloads once to pick up the new build.
+
 ## 5. Smoke test
 
 **Automated (YGO-101):** `scripts/smoke-test.sh` checks the live site from outside in a few seconds and changes nothing, so run it whenever something feels off. It covers:
-- the redirects (http, www.), the app and its app routes, and the script bundle being a production build;
+- the redirects (http, www.), the app and its app routes, and the script bundle being a production build, cached for a year (its name changes with every build), with a missing script file answering 404 (YGO-213);
 - the API through the Worker: health, signed-out session, dev login off, sign-in required where it should be, and the Google sign-in redirect coming back to `ygodraftduel.com` (the forwarded headers) with a Secure, HttpOnly cookie;
 - the data: catalog loaded, last sync succeeded, every official ban list in the repo imported, and Railway's database health check;
 - card images: the backend serves one, `cards.` serves it cached for a year, a missing image is a 404 that isn't cached (step 1b). Skipped in text-only mode.

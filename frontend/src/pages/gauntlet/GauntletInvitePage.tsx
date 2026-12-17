@@ -6,7 +6,7 @@ import { Loading } from "../../components/Feedback";
 import { rulesSentence } from "./settingsSummary";
 import { useApi } from "../../hooks/useApi";
 import { fmtDay } from "../explore/Explore";
-import { rememberPendingPath } from "../InvitePage";
+import { rememberPendingPath } from "../../auth/pendingPath";
 
 // A Gauntlet's invite link (YGO-43). The preview works signed out; joining needs an account. If
 // you've already joined, it just takes you there.

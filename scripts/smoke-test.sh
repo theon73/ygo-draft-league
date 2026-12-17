@@ -142,6 +142,12 @@ if [ -n "$bundle" ]; then
   check "Script bundle loads and was built for production (images from $CARDS)" \
     "expected 200 JavaScript containing $CARDS (.env.production), $(got), $(header content-type)" \
     eval 'is "$CODE" 200 && contains "$(header content-type)" javascript && body_has "$CARDS"'
+  check "…and is cached for a year (its name changes with its contents)" \
+    "expected cache-control with immutable, got: $(header cache-control)" contains "$(header cache-control)" immutable
+  # A tab opened before a deploy asks for files the new build doesn't have: a 404 lets it reload (YGO-213), where the
+  # single-page fallback would send index.html as the "script".
+  req "$SITE/assets/smoke-test-missing.js"
+  check "A missing script file is a 404, not the app page" "expected 404, $(got)" is "$CODE" 404
 else
   check "Home page links a script bundle" "no /assets/*.js in the home page" false
 fi

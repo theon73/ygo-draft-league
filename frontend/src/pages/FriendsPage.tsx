@@ -8,7 +8,7 @@ import { Loading, useConfirm, useToast } from "../components/Feedback";
 import PlayerAvatar from "../components/PlayerAvatar";
 import { useApi } from "../hooks/useApi";
 import { copyText } from "./leagues/InviteList";
-import { rememberPendingPath } from "./InvitePage";
+import { rememberPendingPath } from "../auth/pendingPath";
 
 // Friends (YGO-81). No search by name (Theo, 2026-12-03): display names aren't unique, and strangers could send requests.
 // Instead you share your friend link (whoever opens it becomes your friend at once, since you gave it to them), or press
