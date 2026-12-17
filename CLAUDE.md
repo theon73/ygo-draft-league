@@ -23,7 +23,7 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Duel engine: `cd backend && ./gradlew :duel-service:checkEngineCoverage :duel-service:engineTest` (fetches the pinned core, scripts and card data, builds the core with the local C++ compiler, then fails if a card in `duel-service/pools/*.tsv` can't be played, and runs the tests that play real duels; needs git and clang++/g++). See `backend/duel-service/README.md`.
 - Production image: `cd backend && docker build -t ygo-draft-duel .` (runs with the `prod` profile; required env vars are listed in `application-prod.yml`)
 - Frontend: `cd frontend && npm install && npm run dev`
-- Frontend typecheck/build: `npm run build`
+- Frontend typecheck/build: `npm run build`. Frontend tests (Vitest, `src/**/*.test.ts`): `npm test`; CI runs both.
 - Hosting: see `docs/deploy.md` (Cloudflare Worker in `frontend/worker` + `frontend/wrangler.jsonc`, Railway settings in `.railway/railway.ts`: Railway's Infrastructure as Code, applied with `railway config plan` / `apply`; variables stay in the dashboard). Frontend deploys from CI on `main` (the Deploy frontend job); by hand: `cd frontend && npm run deploy`. Nightly database backups: `backup/` (Railway cron service, `pg_dump` to the private R2 bucket `db-backups`, 30 days)
 - Production smoke test: `scripts/smoke-test.sh` (read-only checks of the live site; `--commit <sha>` waits for a deploy; also runs in CI after the frontend deploy and every 6 hours, `.github/workflows/smoke-test.yml`). See `docs/deploy.md` §5.
 - CI: `.github/workflows/ci.yml` runs the backend tests, the Docker image build and the frontend build on every PR and push to `main`.
@@ -35,6 +35,13 @@ General-purpose web app for running Yu-Gi-Oh draft leagues, fantasy-football sty
 - Everything is league-scoped: season data hangs off a `League`. A league is a group of people: one `OWNER` and `MEMBER`s. Commissioner and player are **per-season** roles (the owner commissions every season). Every league-scoped endpoint starts with `LeagueAccess.require(publicId, user, minimumRole)` (non-members get 404, not 403); season endpoints go through `SeasonAccess.member` / `SeasonAccess.commissioner` (403 for members who don't commission that season). Never query league data by id without these.
 - State changes (picks, trades, FA, results) are append-only events; ownership is derived from them.
 - Keep domain logic (e.g. `draft/SnakeOrder`) free of Spring so it's unit-testable.
+- **Frontend data (YGO-214).** GETs that pages show go through `useApi`; its answers are kept for the tab (`api/cache.ts`) and shared between pages.
+  - Never change an object from `useApi` in place: copy it, then sort or edit the copy. Dev builds freeze them, so it throws there.
+  - After a change, `reload()` what the page shows. Other pages refresh on their own: any POST, PUT, PATCH or DELETE marks every kept answer stale.
+  - A new league tab (or a new call on one): add its calls to `TAB_CALLS` in `api/prefetch.ts`, with exactly the paths the page uses, or to `NOT_AHEAD` if they can't be known from the address. Then open the tab in dev: a "prefetch missed" console warning names any call in neither.
+  - An answer that depends on more than its path (a header, like the deck library) must say so in `requestKey` (`api/client.ts`).
+  - Before an action that can't be undone, the backend's own check is what counts; a page may show an answer a moment old.
+  - Changing `api/cache.ts`: keep `cache.test.ts` passing (`npm test`) and add a test for the new behaviour.
 - **Backwards compatible by default:** a new feature must work on leagues and seasons created before it.
   - **Stored JSON** (`season_rules`, draft config, `draft.result`): every new field must read correctly when it's missing. Use boxed types (`Boolean`, `Integer`) normalized in the record's compact constructor, never a bare primitive (Jackson refuses `null` into `boolean`). Add a test that reads the old shape.
   - **Migrations:** new columns get a default or are nullable, and existing rows get sensible values.

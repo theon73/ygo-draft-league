@@ -216,24 +216,17 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-213
-    title: Faster page loads (code splitting, asset caching, image preconnect)
+  - id: YGO-214
+    title: League pages load their data in parallel, and keep it between views
     status: doing
     epic: platform
     notes: >
-      From the 2026-12-16 speed investigation. Page code loads per area (entry script 317 KB -> 97 KB gzipped), hashed
-      files cached for a year, a missing /assets/ file is a 404 so a tab open across a deploy reloads, and the page
-      connects to cards. early. Mobile Lighthouse on /cards: first paint 3.3 s -> 1.8 s.
-
-  - id: parallel-api-loads
-    title: League pages load their data in parallel, and keep it between views
-    status: idea
-    epic: platform
-    needs: [YGO-213]
-    notes: >
-      Speed investigation items 3 and 4. A cold league page waits on four API calls in a row (session, league, season,
-      the tab's data): start them together (about -40-50% time to data). And useApi has no cache, so going back or
-      switching tabs shows Loading again: keep the last answer and refresh it in the background.
+      Speed investigation items 3 and 4. api/prefetch.ts starts a page's calls from its address (session, league,
+      season and the tab's data together, not one by one); api/cache.ts keeps answers for the tab, so going back
+      shows the page at once and refreshes it in the background. Measured with 150 ms added per call over HTTP/2:
+      cold league page 1.3 s -> 0.53 s, back to Overview 200 ms -> 12 ms. Safeguards: dev builds freeze kept answers
+      and warn "prefetch missed" for a league call TAB_CALLS doesn't know; any change marks kept answers stale;
+      Vitest tests for the cache (npm test, in CI); rules in CLAUDE.md "Frontend data".
 
   - id: webp-card-images
     title: Card images as WebP

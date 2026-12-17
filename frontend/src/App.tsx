@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useLayoutEffect } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import Home from "./pages/Home";
 import Placeholder from "./pages/Placeholder";
@@ -21,6 +21,7 @@ import {
   DeckPage, InvitePage,
 } from "./lazyPages";
 import { Loading } from "./components/Feedback";
+import { prefetchFor } from "./api/prefetch";
 
 // The main nav (YGO-144): "Play" (the game modes besides leagues, in a drop-down) first, then Leagues, then your tools. Home is the
 // logo; Friends, your account and Sign out are in the avatar menu (AccountMenu).
@@ -37,6 +38,9 @@ const NAV = [
 export default function App() {
   const { session } = useSession();
   const { pathname } = useLocation();
+  // Each page's API calls start together, as soon as its address is known (api/prefetch.ts, YGO-214). A layout effect
+  // runs before the pages' own effects, so their useApi calls find these requests already on their way.
+  useLayoutEffect(() => prefetchFor(pathname), [pathname]);
   // The privacy page is readable before anything else, even by a new player who hasn't picked a username yet.
   const mustChooseUsername = session?.user && session.user.usernameChosen === false && pathname !== "/privacy";
   return (

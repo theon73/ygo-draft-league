@@ -1,4 +1,4 @@
-// Thin fetch wrapper. Swap in TanStack Query hooks once there's more than a couple of endpoints.
+// Thin fetch wrapper. GETs that pages show go through api/cache.ts (shared requests, last answers kept, YGO-214).
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -21,9 +21,19 @@ function libraryHeader(path: string): Record<string, string> {
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
+  return JSON.parse(await apiGetText(path)) as T;
+}
+
+/** A GET's body as text: api/cache.ts compares it with the last answer, to keep the same object when nothing changed. */
+export async function apiGetText(path: string): Promise<string> {
   const res = await fetch(`/api${path}`, { credentials: "include", headers: libraryHeader(path) });
   if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
+  return res.text();
+}
+
+/** What identifies a GET's answer: its path, plus the deck library header when the backend reads it. */
+export function requestKey(path: string): string {
+  return libraryHeader(path)["X-Deck-Library"] ? `${path}#bots` : path;
 }
 
 // Spring Security's SPA CSRF mode: the backend sets a readable XSRF-TOKEN cookie, and every
@@ -52,7 +62,23 @@ export async function apiDelete(path: string, body?: unknown): Promise<void> {
   return apiSend<void>("DELETE", path, body);
 }
 
+// Told after every change (POST, PUT, PATCH, DELETE) the backend answered, whether it worked or not: api/cache.ts
+// then refreshes every kept answer before showing it again (YGO-214). A refused change can still mean the page's data
+// was out of date.
+const changeListeners: Array<() => void> = [];
+export function onApiChange(listener: () => void) {
+  changeListeners.push(listener);
+}
+
 async function apiSend<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
+  try {
+    return await apiSendOnce<T>(method, path, body, keepalive);
+  } finally {
+    changeListeners.forEach((l) => l());
+  }
+}
+
+async function apiSendOnce<T>(method: string, path: string, body: unknown, keepalive: boolean): Promise<T> {
   const token = csrfToken();
   const res = await fetch(`/api${path}`, {
     method,
