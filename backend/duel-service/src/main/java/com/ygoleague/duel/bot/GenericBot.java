@@ -1353,12 +1353,18 @@ public final class GenericBot implements Bot {
         return out.toByteArray();
     }
 
+    /** Cloning's "Clone Token" (Cloning is 86871614). */
+    static final int CLONE_TOKEN = 86871615;
+
     private byte[] position(SelectPosition m, Board board) {
         int allowed = m.positions();
         CardData d = data(m.code());
         // The Garzetts' ATK comes from their Tributes, which are still on the field when the core asks (YGO-162: Great
         // Maju was Set face-down at 0 DEF over a Giant Orc that made him 4400).
-        int printed = CardRules.atkFromTributes(d.code())
+        // YGO-218: Cloning's token prints 0 ATK; it takes the original ATK of the monster the opponent just summoned.
+        int printed = d.code() == CLONE_TOKEN && memory.theirLastSummon() != 0
+                ? Math.max(0, data(memory.theirLastSummon()).attack())
+                : CardRules.atkFromTributes(d.code())
                 ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0)
                 : rules.stats().attack(d.code(), board.seat(), board);   // YGO-164: stats from effects
         int atk = rules.battleAttack(d.code(), printed, board);

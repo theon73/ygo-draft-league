@@ -1023,6 +1023,11 @@ enables, Rope of Life and Hand Destruction all use it. Every other card keeps th
 Topaz Tiger (YGO-196, Theo 2026-12-15: "effectively a 2000 ATK monster during your turn"): its +400 when it attacks
 counts in the bot's battle math on its own turn (Main Phase 1 and the Battle Phase), not when it's attacked.
 
+Cloning's Clone Token (YGO-218, Theo 2026-12-17): its card data prints 0 ATK, and Cloning gives it the copied stats as
+it resolves, so the bot chose its position as if it were 0 ATK and put a 2400 copy in Defense. Choosing the position, it
+now counts the original ATK of the monster the opponent last Normal or Flip Summoned, so a copy that matches their
+strongest attacker goes in Attack Position and trades.
+
 Left alone: monsters with real printed ATK that gain more (Rainbow Dragon, Gaia Soul), and Cocoon of Evolution (its
 stats only matter equipped to Petit Moth). None of the 8 saved bot decks (`src/spike/decks`) play these cards, so
 there's no win-rate comparison; it shows in drafted decks and in library decks that use them.

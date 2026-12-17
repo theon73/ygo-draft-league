@@ -146,4 +146,23 @@ class BotMisplaysEngineTest {
                 new Side(List.of(monster(GEMINI, 0))), false, 2);
         assertThat(d.chained()).doesNotContain(REBORN);
     }
+
+    // ---- YGO-218: Cloning's token, Theo 2026-12-17
+
+    static final int CLONING = 86871614, SUMMONED_SKULL = 70781052;
+
+    @Test
+    void cloningsTokenTakesAttackPositionWhenItMatchesTheirSummon() {
+        // Their Summoned Skull (2500, Tributing Mokey); the bot answers with Cloning. Its 0 ATK card data put the copy in
+        // Defense (1200 DEF), so the Skull destroyed it without a trade.
+        Side bot = new Side(List.of(set(CLONING, 0)));
+        Side them = new Side(List.of(monster(MOKEY, 0), hand(SUMMONED_SKULL)));
+        Duel duel = play(bot, them, false, 1);
+
+        assertThat(duel.chained()).contains(CLONING);
+        Board.Card token = duel.onField(GenericBot.CLONE_TOKEN);
+        assertThat(token).isNotNull();
+        assertThat(token.attack()).isEqualTo(2500);
+        assertThat(token.position()).isEqualTo(Board.POS_FACEUP_ATTACK);
+    }
 }
