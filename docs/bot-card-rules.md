@@ -2022,3 +2022,30 @@ Tribute and Destruction Ring 0% (91 to 92%: they wait for lethal range, a win or
 doesn't watch on the opponent's turn); Soul of Fire 19% (0.2%), Satellite Cannon 15% (2.3%). Darkblaze Dragon (2%)
 and Allure Queen LV7 (7%) stay in hand, as decided. The engine tests (`CardPowerMisplaysEngineTest`) play the Golem
 with Snatch Steal, and Mystik Wok's Tribute for its DEF.
+
+## Extra Deck and Pendulum (YGO-220)
+
+Theo, 2026-12-17: Synchro and Xyz Summons "pretty eager"; the Pendulum rules as proposed. `ExtraDeckRules`, tested
+from set boards under Master Rule 3 in `ExtraDeckEngineTest`. Before this the bot took any Special Summon the engine
+offered, at once: the first Synchro or Xyz in the list (Abyss Dweller over Utopia and Gem-Knight Pearl), every Scale
+it could set, and a Pendulum Summon of the one cheapest monster.
+
+- **Synchro and Xyz:** made when the monster is stronger (ATK) than each of the materials it would take, the least
+  valuable that fit (for an Xyz, as many of its Rank's Level as its script's `Xyz.AddProcedure` asks, 2 when it doesn't
+  say; for a Synchro, the cheapest Tuner and non-Tuners whose Levels add up). Of those offered, one that beats the
+  opponent's strongest monster first, then the highest ATK. Card-specific material conditions aren't read; the engine
+  only offers a summon there are materials for.
+  - Their effects aren't weighed yet. Most 2017 Xyz effects cost a material, which the tags don't understand
+    (`?Cost.DetachFromSelf`, 235 cards), so the removal rules read them as free: Castel and Diamond Dire Wolf looked
+    worth making for their effects and then weren't used. That has a ticket of its own (`bots-2017-xyz-effects` on the board).
+- **An Xyz's material** is spent only on an effect a rule weighs (removal, a search...) or against the opponent's attack
+  (Utopia's negation); an effect no rule weighs keeps its materials (Abyss Dweller's, used just after its summon).
+- **A both-sides wipe on a summon** (Black Rose Dragon's "you can destroy all cards on the field") is judged as the wipe
+  it is (rules 1-4): only when the opponent loses more. Black Rose no longer wipes a board where only it would go.
+- **Scales:** a Pendulum monster goes to a Scale only when the range lets the bot Pendulum Summon: with the other Scale
+  set, one monster in range is enough; setting both, the pair has to bring two (the pair that brings most, the weaker
+  monsters on ties). A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
+  instead. Planning a pair uses printed Scales (Stargazer Magician reads 4 alone in a Pendulum Zone, its own effect).
+- **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (an effect that
+  sends or discards itself as a quick effect or trigger: Ghost Ogre & Snow Rabbit, Effect Veiler), strongest first.
+  Hand traps whose tags say nothing (Maxx "C", Droll & Lock Bird) aren't recognised yet.

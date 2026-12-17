@@ -25,28 +25,40 @@ final class BothSides {
 
     private BothSides() {}
 
-    /** One side's set-up: its starting board (hand included), deck, LP and game plan (or null). */
-    record Side(List<BoardCard> board, List<Integer> deck, int lp, String plan) {
+    /**
+     * One side's set-up: its starting board (hand included), deck, LP, game plan (or null) and Extra Deck (YGO-220). The
+     * bot's side's {@code ruleset} is the duel's (null: the default).
+     */
+    record Side(List<BoardCard> board, List<Integer> deck, int lp, String plan, List<Integer> extra, DuelSpec.Ruleset ruleset) {
         Side(List<BoardCard> board) {
-            this(board, BothSides.deck(MOKEY), 8000, null);
+            this(board, BothSides.deck(MOKEY), 8000, null, List.of(), null);
         }
 
         Side withDeck(Integer... first) {
-            return new Side(board, BothSides.deck(MOKEY, first), lp, plan);
+            return new Side(board, BothSides.deck(MOKEY, first), lp, plan, extra, ruleset);
         }
 
         Side withFiller(int filler) {
             List<Integer> d = new ArrayList<>(deck);
             d.replaceAll(c -> c == MOKEY ? filler : c);
-            return new Side(board, d, lp, plan);
+            return new Side(board, d, lp, plan, extra, ruleset);
         }
 
         Side withLp(int lp) {
-            return new Side(board, deck, lp, plan);
+            return new Side(board, deck, lp, plan, extra, ruleset);
         }
 
         Side withPlan(String plan) {
-            return new Side(board, deck, lp, plan);
+            return new Side(board, deck, lp, plan, extra, ruleset);
+        }
+
+        Side withExtra(Integer... cards) {
+            return new Side(board, deck, lp, plan, List.of(cards), ruleset);
+        }
+
+        /** Master Rule 3, the March 2017 league's: Pendulum Zones of their own. */
+        Side masterRule3() {
+            return new Side(board, deck, lp, plan, extra, DuelSpec.Ruleset.MR3);
         }
     }
 
@@ -86,10 +98,11 @@ final class BothSides {
      * 2); else the opponent goes first.
      */
     static Duel play(Side bot, Side opponent, boolean botFirst, int turns) {
-        Player p0 = new Player(DuelSpec.Controller.BOT, null, new Deck(bot.deck(), null), bot.lp(), 0, null, null, bot.board(), bot.plan());
-        Player p1 = new Player(DuelSpec.Controller.BOT, null, new Deck(opponent.deck(), null), opponent.lp(), 0, null, null,
+        Player p0 = new Player(DuelSpec.Controller.BOT, null, new Deck(bot.deck(), extra(bot)), bot.lp(), 0, null, null, bot.board(), bot.plan());
+        Player p1 = new Player(DuelSpec.Controller.BOT, null, new Deck(opponent.deck(), extra(opponent)), opponent.lp(), 0, null, null,
                 opponent.board(), opponent.plan());
-        DuelSpec spec = new DuelSpec(7L, null, List.of(p0, p1), botFirst ? 0 : 1);
+        DuelSpec.Rules rules = bot.ruleset() == null ? null : new DuelSpec.Rules(bot.ruleset(), null, null, null);
+        DuelSpec spec = new DuelSpec(7L, rules, List.of(p0, p1), botFirst ? 0 : 1);
         try (EngineDuel duel = TestEngine.get().start(spec)) {
             Bot[] bots = {Bots.create(null, bot.plan(), 1, TestEngine.cards()), Bots.create(null, opponent.plan(), 2, TestEngine.cards())};
             List<Message> all = new ArrayList<>(duel.advance());
@@ -101,6 +114,10 @@ final class BothSides {
             Board b = duel.board(duel.seatOf(0));
             return new Duel(all, duel.seatOf(0), b.me(), b.opponent(), b.myLp(), b.opponentLp());
         }
+    }
+
+    private static List<Integer> extra(Side side) {
+        return side.extra().isEmpty() ? null : side.extra();
     }
 
     static BoardCard hand(int code) {

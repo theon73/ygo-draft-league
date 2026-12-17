@@ -125,36 +125,102 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-extra-deck
+  - id: YGO-220
     title: Extra Deck decisions for bots
-    status: idea
+    status: doing
     epic: bots-2017
-    needs: [YGO-200]
-    notes: Which Synchro or Xyz to make and when, detaching materials, setting Scales and Pendulum Summons.
+    notes: >
+      Built (Theo: "pretty eager"): a Synchro or Xyz when stronger than each material, the strongest offered; an
+      Xyz's material only for an effect a rule weighs or against an attack; Black Rose's wipe judged as a wipe;
+      Scales only when the range brings monsters; Pendulum Summon of everything in range but hand traps. Theo,
+      2026-12-17: no bot-duel testing until a series of fixes for known gaps lands (the items below, in order).
+
+  - id: bots-2017-xyz-effects
+    title: Xyz effects worth a material
+    status: next
+    epic: bots-2017
+    needs: [YGO-220]
+    notes: >
+      The tags read "detach a material" (?Cost.DetachFromSelf, 235 cards) as a free cost, and YGO-220 blocks every
+      Xyz effect no rule weighs, so most Xyz are bodies. Tag the cost (detach:N), count a material as a small real
+      cost (the last one more, where the Xyz loses something without it), use effects that beat it, and weigh
+      effects again when choosing which Xyz to make. Engine tests: Castel, Diamond Dire Wolf, Abyss Dweller, Utopia.
+
+  - id: bots-2017-material-setup
+    title: Summon toward a Synchro or Xyz
+    status: next
+    epic: bots-2017
+    needs: [bots-2017-xyz-effects]
+    notes: >
+      The bot makes a Synchro or Xyz only when the engine happens to offer one. Look one summon ahead: Normal Summon
+      the Tuner or the second monster of a Level when the Extra Deck then has one worth making, rather than the
+      strongest monster in hand; don't spend those materials first (Tributes, costs). A Pendulum monster is a cheap
+      material (it comes back from the Extra Deck).
+
+  - id: bots-2017-hand-traps
+    title: Hand traps, used on purpose
+    status: next
+    epic: bots-2017
+    needs: [YGO-220]
+    notes: >
+      The fallback uses a monster's quick effect at the first chance, so a hand trap goes on whatever comes first.
+      Recognise them all (Maxx "C" and Droll & Lock Bird aren't, their tags don't describe them), keep them out of
+      summons, Tributes and discard costs, and use each on a play worth stopping (Veiler on a key effect, Maxx "C"
+      when they start special summoning, Droll on a search).
+
+  - id: bots-2017-pendulum-effects
+    title: Pendulum effects and Scales over time
+    status: next
+    epic: bots-2017
+    needs: [YGO-220]
+    notes: >
+      A Scale's own Pendulum effect goes to the fallback (used whenever offered; 36 Pendulum fallback cards). Judge
+      them like other effects; replace a Scale when a better range is in hand; a Pendulum monster's destruction isn't
+      a loss the way other monsters' is (it returns to the Extra Deck to be Pendulum Summoned again).
+
+  - id: bots-2017-tag-reader
+    title: Tag reader for 2017 scripts
+    status: next
+    epic: bots-2017
+    notes: >
+      Before card rules can judge 2017 cards, the tags have to describe them: 148 fallback cards untagged, 196 with
+      doubtful tags, 458 that "place themselves" with no tagged activation (Continuous and Field cards), 25 tag-audit
+      differences (pools/tag-audit-2017.md). Extend tools/card_tags.py, highest-count patterns first.
 
   - id: bots-2017-card-rules
     title: Card rules for the 2017 fallback cards
-    status: idea
+    status: next
     epic: bots-2017
-    needs: [YGO-200]
+    needs: [bots-2017-tag-reader]
     notes: >
       Like YGO-181/182/185, highest impact first. 2017 has no Gauntlet tiers to order by, so a staples list or play
       rate instead. Starting points from YGO-200: pools/rule-coverage.md's 2017 section (1,463 fallback cards, 148
       untagged), the 19 cards with targets in two places that no rule weighs yet (FurtherTargetsTest.NOT_COUNTED), and
       the review list (pools/tags-review.md).
+      The Xyz detach cost, hand traps and Pendulum effects have their own items above; this is the rest.
 
   - id: bot-decks-2017
     title: Bot decks for March 2017
     status: idea
     epic: bots-2017
-    needs: [bots-2017-extra-deck]
+    needs: [YGO-220]
 
   - id: card-power-sim-2017
     title: Card-power sim on the 2017 pool
     status: idea
     epic: bots-2017
-    needs: [YGO-207, bots-2017-extra-deck, bots-2017-card-rules]
+    needs: [YGO-207, YGO-220, bots-2017-card-rules]
     notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
+
+  - id: bots-2017-misplay-sweep
+    title: Misplay sweep before Theo tests 2017 bot duels
+    status: next
+    epic: bots-2017
+    needs: [bots-2017-xyz-effects, bots-2017-material-setup, bots-2017-hand-traps, bots-2017-pendulum-effects]
+    notes: >
+      Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
+      with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each
+      pattern found becomes a fix or a ticket; then Theo tests.
 
   # ---- Gauntlet March 2017 ----
   - id: gauntlet-extra-deck-picks

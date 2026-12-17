@@ -19,6 +19,14 @@ public interface Cards {
         return Optional.empty();
     }
 
+    /**
+     * A Pendulum card's printed Scale (YGO-220: Stargazer Magician's is 1, though it reads 4 alone in a Pendulum Zone);
+     * 0 when unknown.
+     */
+    default int scale(int code) {
+        return 0;
+    }
+
     /** The engine's code for a catalog passcode (they differ for a few prize cards); the same number otherwise. */
     default int engineCode(int catalogPasscode) {
         return catalogPasscode;
@@ -40,6 +48,10 @@ public interface Cards {
 
             public Optional<String> script(int code) {
                 return engine.script(code);
+            }
+
+            public int scale(int code) {
+                return engine.scale(code);
             }
         };
     }
