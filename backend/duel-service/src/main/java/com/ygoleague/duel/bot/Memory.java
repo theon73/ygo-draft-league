@@ -45,6 +45,13 @@ final class Memory {
     /** The opponent's hand size as the messages go (from the last board, then each draw and move); -1 before any board. */
     private int theirHand = -1;
 
+    /** The code of the opponent's last Normal or Flip Summon (YGO-218: what Cloning's token copies); 0 before any. */
+    private int theirLastSummon;
+
+    int theirLastSummon() {
+        return theirLastSummon;
+    }
+
     void update(Board board, CardTags tags) {
         update(board, tags, null);
     }
@@ -65,6 +72,9 @@ final class Memory {
                     for (CardRef r : d.cards()) if (r.code() != 0) knownHand.merge(r.code(), 1, Integer::sum);   // drawn face-up
                 }
                 case Message.Attack a -> attacked.add(key(a.attacker()));
+                case Message.Summoning su when su.card().controller() != board.seat() && su.card().code() != 0
+                        && (su.type() == Message.MSG_SUMMONING || su.type() == Message.MSG_FLIPSUMMONING) ->
+                        theirLastSummon = su.card().code();
                 case Message.Confirm c when c.player() == board.seat() -> {
                     if (cards != null) confirmed(c, board, cards);
                     shownInHand(c, board);

@@ -74,6 +74,7 @@ epics:
     title: Platform and integrations
     when: later
     goal: Accounts, notifications and outside tools, beyond any one product.
+    built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
   # ---- Run the March 2017 league on the site ----
@@ -102,6 +103,15 @@ items:
       cardPower after a fix: the card-power numbers predate YGO-208 to YGO-210.
 
 
+
+  - id: YGO-218
+    title: Bot summons Cloning's token in Attack Position
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-17: the bot put its 2400 ATK Clone Token in Defense, so his 2400 attacker destroyed it without a
+      trade. The token's card data prints 0 ATK (Cloning gives it the copied stats as it resolves); the position chooser
+      now reads the copied monster's stats.
 
   # ---- Gauntlet March 2008, calibrated ----
 
@@ -216,38 +226,15 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-214
-    title: League pages load their data in parallel, and keep it between views
-    status: doing
+  - id: loading-leftovers
+    title: Loading polish leftovers
+    status: idea
     epic: platform
     notes: >
-      Speed investigation items 3 and 4. api/prefetch.ts starts a page's calls from its address (session, league,
-      season and the tab's data together, not one by one); api/cache.ts keeps answers for the tab, so going back
-      shows the page at once and refreshes it in the background. Measured with 150 ms added per call over HTTP/2:
-      cold league page 1.3 s -> 0.53 s, back to Overview 200 ms -> 12 ms. Safeguards: dev builds freeze kept answers
-      and warn "prefetch missed" for a league call TAB_CALLS doesn't know; any change marks kept answers stale;
-      Vitest tests for the cache (npm test, in CI); rules in CLAUDE.md "Frontend data".
+      From YGO-215 and YGO-216: skeletons on other landing pages (My leagues, a league's Overview) that still show
+      "Loading..." on a cold visit; Cloudflare's Smart Tiered Cache (a free dashboard switch, halves an image's first
+      load at a cold location); styles.css (230 KB, one file) split per page like the scripts.
 
-  - id: YGO-216
-    title: Pages appear smoothly instead of popping in
-    status: doing
-    epic: platform
-    notes: >
-      Theo, 2026-12-16: the home page takes a moment, then its sections pop in. Built: a "signed in last time" hint
-      (auth/signedInHint.ts) draws the dashboard's outline and the signed-in nav before the session answers, and starts
-      Home's calls before React; the dashboard shows skeletons until both sections are in, then fades them in together;
-      site-wide, pages fade in and "Loading…" waits 0.3 s. Later, if wanted: skeletons on other landing pages (My
-      leagues, a league's Overview) that still show "Loading…" on a cold visit.
-
-  - id: YGO-215
-    title: Card images as WebP
-    status: doing
-    epic: platform
-    notes: >
-      Measured on sample cards: thumbnails -11 to -30%, full cards -27 to -44%. Needs a WebP encoder in the backend (the
-      JDK has none), new image keys and a re-warm of the bucket. Worth it mainly on slow mobile connections.
-      Also: Cloudflare's Smart Tiered Cache (a free dashboard switch) halves the first load of an image at a cold
-      location, and styles.css (230 KB, one file) could be split per page like the scripts.
   - id: ai-connector
     title: Claude connector (MCP server, read-only)
     status: idea
