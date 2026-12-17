@@ -20,8 +20,10 @@ import com.ygoleague.catalog.CatalogSyncedEvent;
  * the CDN instead of waiting on first fetches, whatever format a league or Gauntlet uses.
  *
  * <p>Every card's first artwork, oldest release first (so the classic formats fill before newer cards), thumbnails
- * before full cards. That's ~14k cards, about 2.6 GB and an hour and a half of fetching the first time; after that
- * only the weekly sync's new cards. Art crops go first, but only for the avatars people have chosen (YGO-98): a
+ * before full cards. That's ~14k cards, about 2.6 GB of JPEGs and 1.6 GB of WebPs, and an hour and a half of fetching
+ * the first time; after that only the weekly sync's new cards. What's warmed is the WebP pages load (YGO-215), which
+ * brings its JPEG along: for a store already full of JPEGs (production before YGO-215) that's only encoding, with no
+ * requests to YGOPRODeck. Art crops go first, but only for the avatars people have chosen (YGO-98): a
  * handful, and a new one is fetched as soon as it's chosen ({@code AvatarService}). Other alternate artworks and art
  * crops stay on demand.
  *
@@ -35,7 +37,7 @@ public class ImageWarmer {
 
     private static final Logger log = LoggerFactory.getLogger(ImageWarmer.class);
 
-    /** How much of the catalog is in the store, per size, and how many images are still queued. */
+    /** How much of the catalog is in the store as WebP (what pages load), per size, and how many images are still queued. */
     public record Status(boolean enabled, Coverage small, Coverage full, int queued) {}
 
     public record Coverage(int wanted, int cached) {}
@@ -86,7 +88,7 @@ public class ImageWarmer {
     }
 
     private Coverage coverage(Set<Long> wanted, ImageVariant variant) {
-        Set<Long> stored = wanted.isEmpty() ? Set.of() : store.stored(variant);
+        Set<Long> stored = wanted.isEmpty() ? Set.of() : store.stored(variant, ImageFormat.WEBP);
         return new Coverage(wanted.size(), (int) wanted.stream().filter(stored::contains).count());
     }
 

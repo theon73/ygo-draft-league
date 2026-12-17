@@ -11,11 +11,11 @@ public interface ImageStore {
     boolean exists(ImageKey key);
 
     /**
-     * The passcodes stored at this size: one listing, so the warmer can tell what's missing without asking about
-     * each image (YGO-90). Only names ending in {@code .jpg} count.
+     * The passcodes stored at this size in this format: one listing, so the warmer can tell what's missing without
+     * asking about each image (YGO-90).
      */
-    Set<Long> stored(ImageVariant variant);
+    Set<Long> stored(ImageVariant variant, ImageFormat format);
 
-    /** Stores the image. Writers must make it appear atomically: readers never see a partial file. */
-    void put(ImageKey key, byte[] jpeg);
+    /** Stores the image, in the key's format. Writers must make it appear atomically: readers never see a partial file. */
+    void put(ImageKey key, byte[] image);
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "../auth/session";
 
-// Card images are addressed as {size}/{passcode}.jpg under one base URL. In dev the base is the
+// Card images are addressed as {size}/{passcode}.webp under one base URL. In dev the base is the
 // backend's cache endpoint. In production (YGO-88) VITE_CARD_IMAGE_BASE, set at build time, points at
 // the R2 bucket's public domain (cards.<domain>), so browsers load images from Cloudflare's cache and
 // never touch the backend. See PLANNING.md "Card images".
@@ -9,6 +9,10 @@ import { useSession } from "../auth/session";
 // The bucket only has images someone has asked for before. When one isn't there yet, the retry goes to
 // the backend's endpoint instead, which fetches it from YGOPRODeck, stores it in the bucket for next time,
 // and serves it.
+//
+// WebP (YGO-215): about 40% smaller than the JPEG at the same look. The backend keeps each image's JPEG as
+// its master copy and makes the WebP from it. Every browser the site supports shows WebP; the last retries
+// ask for the JPEG, in case making a WebP is what failed.
 const API_BASE = "/api/card-images";
 const BASE = (import.meta.env.VITE_CARD_IMAGE_BASE ?? API_BASE).replace(/\/$/, "");
 /** True when images load from the bucket first (production): a miss there only means "not stored yet". */
@@ -18,12 +22,15 @@ export const FROM_BUCKET = BASE !== API_BASE;
 export type CardImageSize = "small" | "full" | "art" | "cover";
 
 export function cardImageUrl(passcode: number, size: CardImageSize): string {
-  return `${BASE}/${size}/${passcode}.jpg`;
+  return `${BASE}/${size}/${passcode}.webp`;
 }
 
-/** A retry's URL: always the backend, which can fill the cache, and never the cached failure. */
+/**
+ * A retry's URL: always the backend, which can fill the cache, and never the cached failure. The first
+ * retry asks for the WebP again; later ones for the JPEG.
+ */
 export function cardImageRetryUrl(passcode: number, size: CardImageSize, attempt: number): string {
-  return `${API_BASE}/${size}/${passcode}.jpg?retry=${attempt}`;
+  return `${API_BASE}/${size}/${passcode}.${attempt <= 1 ? "webp" : "jpg"}?retry=${attempt}`;
 }
 
 /**

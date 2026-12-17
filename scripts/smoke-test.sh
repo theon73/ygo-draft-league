@@ -252,11 +252,19 @@ else
     check "$CARDS serves it, cached for a year" \
       "expected 200 image/jpeg with immutable caching, $(got), cache-control: $(header cache-control)" \
       eval 'is "$CODE" 200 && is "$(header content-type)" image/jpeg && contains "$(header cache-control)" immutable'
+    # YGO-215: pages load the WebP, made from that JPEG.
+    req "$SITE/api/card-images/small/$passcode.webp"
+    check "Backend serves it as WebP" "expected 200 image/webp, $(got)" \
+      eval 'is "$CODE" 200 && is "$(header content-type)" image/webp'
+    req "$CARDS/small/$passcode.webp"
+    check "$CARDS serves the WebP, cached for a year" \
+      "expected 200 image/webp with immutable caching, $(got), cache-control: $(header cache-control)" \
+      eval 'is "$CODE" 200 && is "$(header content-type)" image/webp && contains "$(header cache-control)" immutable'
   fi
 
   # Step 1b's cache rule: an image the bucket doesn't have yet must not be cached as missing, or it would stay
   # broken after the backend stores it.
-  req "$CARDS/small/1.jpg"
+  req "$CARDS/small/1.webp"
   check "A missing image is a 404 that isn't cached" \
     "expected 404, no max-age, cf-cache-status not HIT; $(got), cache-control: $(header cache-control), cf-cache-status: $(header cf-cache-status)" \
     eval 'is "$CODE" 404 && ! contains "$(header cache-control)" max-age && ! is "$(header cf-cache-status)" HIT'

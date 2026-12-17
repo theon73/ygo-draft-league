@@ -36,6 +36,10 @@ import org.springframework.stereotype.Service;
  *       from a queue and wait while anyone is waiting on an image, so page views always go first.
  *   <li>A caller waits at most {@link #MAX_WAIT}; after that it gets "unavailable, retry" while the
  *       fetch carries on and lands in the cache.
+ *   <li><b>WebP</b> (YGO-215): pages load WebP, made from the stored JPEG ({@link WebpEncoder}) the first time it's
+ *       asked for and stored next to it. The JPEG stays the master copy: only it is ever fetched from YGOPRODeck, so
+ *       making WebPs of images already stored costs no upstream requests. Background fetches queue the WebP (which
+ *       brings its JPEG along).
  *   <li><b>Tokens</b> (YGO-146): a token the catalog has no image of shows the picture of a card standing in for it
  *       (usually the card that creates it; {@link TokenStandIns}), stored under the token's own passcode.
  *   <li><b>Text-only mode</b> ({@code app.images.enabled=false}, YGO-88): no image is served or fetched, and the
@@ -74,7 +78,7 @@ public class CardImageService {
     }
 
     /**
-     * @return the JPEG, or empty if the passcode isn't in the catalog or YGOPRODeck has no image
+     * @return the image in the key's format, or empty if the passcode isn't in the catalog or YGOPRODeck has no image
      * @throws ImageUnavailableException if it couldn't be fetched (yet); worth retrying
      */
     public Optional<byte[]> image(ImageKey key) {
@@ -87,7 +91,7 @@ public class CardImageService {
         // stored under the token's passcode so the bucket serves it from then on.
         for (long code : standIns) {
             if (!inCatalog(code)) continue;
-            ImageKey candidate = new ImageKey(key.variant(), code);
+            ImageKey candidate = new ImageKey(key.variant(), code, key.format());
             Optional<byte[]> found = code == key.passcode() ? fetchWaiting(key) : store.get(candidate).or(() -> fetchWaiting(candidate));
             if (found.isPresent()) {
                 if (code != key.passcode()) store.put(key, found.get());
@@ -137,17 +141,18 @@ public class CardImageService {
     }
 
     /**
-     * Queues these passcodes' images for background fetching (a season's pool, a Gauntlet's, the warm-up at start).
-     * Images already stored or already queued are skipped; returns how many were added. Background fetches give way
-     * to images someone is waiting for (YGO-90), so they never slow a page down.
+     * Queues these passcodes' images for background fetching (a season's pool, a Gauntlet's, the warm-up at start), as
+     * the WebPs pages load (each brings its JPEG along). Images already stored or already queued are skipped; returns
+     * how many were added. Background fetches give way to images someone is waiting for (YGO-90), so they never slow
+     * a page down.
      */
     public int prefetch(Collection<Long> passcodes, ImageVariant variant) {
         if (!enabled || passcodes.isEmpty()) return 0;
         Set<Long> distinct = new LinkedHashSet<>(passcodes);
         // A big batch lists the store once (a few requests to R2); a card or two just asks about each.
-        Set<Long> stored = distinct.size() > LIST_ABOVE ? store.stored(variant) : null;
+        Set<Long> stored = distinct.size() > LIST_ABOVE ? store.stored(variant, ImageFormat.WEBP) : null;
         List<ImageKey> missing = distinct.stream()
-                .map(p -> new ImageKey(variant, p))
+                .map(p -> new ImageKey(variant, p, ImageFormat.WEBP))
                 .filter(k -> stored != null ? !stored.contains(k.passcode()) : !store.exists(k))
                 .toList();
         int added = 0;
@@ -169,7 +174,7 @@ public class CardImageService {
     public void fetchSoon(ImageVariant variant, long passcode) {
         if (!enabled || passcode <= 0) return;
         foreground.incrementAndGet();
-        fetchOnce(new ImageKey(variant, passcode)).whenComplete((r, e) -> foreground.decrementAndGet());
+        fetchOnce(new ImageKey(variant, passcode, ImageFormat.WEBP)).whenComplete((r, e) -> foreground.decrementAndGet());
     }
 
     /** Images waiting to be fetched in the background (the admin status). */
@@ -231,11 +236,34 @@ public class CardImageService {
     private Optional<byte[]> fetchAndStore(ImageKey key) throws InterruptedException {
         Optional<byte[]> cached = store.get(key);   // another fetch may have just finished
         if (cached.isPresent()) return cached;
+        if (key.format() == ImageFormat.WEBP) {
+            // Made from the master JPEG: the stored one, or fetched (and stored) first.
+            ImageKey master = key.as(ImageFormat.JPEG);
+            Optional<byte[]> jpeg = store.get(master);
+            if (jpeg.isEmpty()) jpeg = fetchJpeg(master);
+            Optional<byte[]> webp = jpeg.map(bytes -> webpOf(key, bytes));
+            webp.ifPresent(bytes -> store.put(key, bytes));
+            return webp;
+        }
+        return fetchJpeg(key);
+    }
+
+    /** The master JPEG from YGOPRODeck (throttled), resized for the crops, and stored. */
+    private Optional<byte[]> fetchJpeg(ImageKey key) throws InterruptedException {
         throttle.acquire();
         Integer max = key.variant().maxDimension();
         Optional<byte[]> fetched = source.fetch(key).map(bytes -> max == null ? bytes : ImageResizer.fitWithin(bytes, max));
         fetched.ifPresent(bytes -> store.put(key, bytes));
         return fetched;
+    }
+
+    private static byte[] webpOf(ImageKey key, byte[] jpeg) {
+        try {
+            return WebpEncoder.fromJpeg(jpeg, key.variant().webpQuality());
+        } catch (IllegalStateException e) {
+            // Pages fall back to the JPEG (CardImage.tsx's last retry), so this shows as slower images, not missing ones.
+            throw new ImageUnavailableException("Couldn't make " + key.path() + ": " + e.getMessage(), e);
+        }
     }
 
     private boolean inCatalog(long passcode) {

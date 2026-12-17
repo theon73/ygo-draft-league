@@ -55,6 +55,20 @@ class R2ImageStoreTest {
         assertThat(head.cacheControl()).isEqualTo(R2ImageStore.CACHE_CONTROL);
     }
 
+    /** YGO-215: the WebP sits next to its JPEG, typed as WebP so browsers and the CDN treat it as one. */
+    @Test
+    void storesAWebpNextToItsJpeg() {
+        ImageKey jpeg = new ImageKey(ImageVariant.SMALL, 55144522);
+        ImageKey webp = jpeg.as(ImageFormat.WEBP);
+        store.put(jpeg, new byte[] {(byte) 0xFF, (byte) 0xD8, 1});
+        store.put(webp, new byte[] {'R', 'I', 'F', 'F'});
+
+        assertThat(store.get(webp)).hasValue(new byte[] {'R', 'I', 'F', 'F'});
+        var head = s3.headObject(r -> r.bucket("card-images").key("small/55144522.webp"));
+        assertThat(head.contentType()).isEqualTo("image/webp");
+        assertThat(head.cacheControl()).isEqualTo(R2ImageStore.CACHE_CONTROL);
+    }
+
     @Test
     void aMissingImageIsAbsentNotAnError() {
         ImageKey key = new ImageKey(ImageVariant.FULL, 89631139);
@@ -71,8 +85,12 @@ class R2ImageStoreTest {
         store.put(new ImageKey(ImageVariant.SMALL, 70_000_001), jpeg);
         s3.putObject(r -> r.bucket("card-images").key("art/notes.txt"), software.amazon.awssdk.core.sync.RequestBody.fromString("x"));
 
-        assertThat(store.stored(ImageVariant.ART)).hasSize(1003).contains(70_000_001L, 70_001_003L);
-        assertThat(store.stored(ImageVariant.SMALL)).contains(70_000_001L).doesNotContain(70_000_002L);
+        store.put(new ImageKey(ImageVariant.ART, 70_000_001, ImageFormat.WEBP), jpeg);
+
+        assertThat(store.stored(ImageVariant.ART, ImageFormat.JPEG)).hasSize(1003).contains(70_000_001L, 70_001_003L);
+        assertThat(store.stored(ImageVariant.SMALL, ImageFormat.JPEG)).contains(70_000_001L).doesNotContain(70_000_002L);
+        // Each format is listed on its own: the warmer asks which WebPs are missing.
+        assertThat(store.stored(ImageVariant.ART, ImageFormat.WEBP)).containsExactly(70_000_001L);
     }
 
     /** Spring can build it from settings alone (a second constructor once made production fail to start). */
