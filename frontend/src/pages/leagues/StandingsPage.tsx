@@ -83,11 +83,12 @@ export default function StandingsPage() {
           <table className="standings">
             <thead>
               <tr>
-                <th>#</th><th>Player</th><th title="Matches played" className="hide-phone">P</th><th title="Wins">W</th><th title="Losses">L</th>
-                {s.showDraws && <th title="Draws">D</th>}
-                <th title="Games won – games lost" className="hide-phone">Games</th><th title="Game difference">+/−</th>
-                {showForm && <th title={`The last ${FORM_LENGTH} results, latest on the right`} className="form-col">Form</th>}
-                {po && <th title={po.started ? "Seed in the playoffs" : "Where they'd be seeded if the playoffs started now"}>Playoffs</th>}
+                <th>#</th><th>Player</th><th className="hide-phone">P<InfoTip label="About P">Matches played.</InfoTip></th><th>W</th><th>L</th>
+                {s.showDraws && <th>D</th>}
+                <th className="hide-phone">Games<InfoTip label="About Games">Games won – games lost, across their matches.</InfoTip></th>
+                <th>+/−<InfoTip label="About +/−">Game difference: games won minus games lost.</InfoTip></th>
+                {showForm && <th className="form-col">Form<InfoTip label="About Form">The last {FORM_LENGTH} results, latest on the right.</InfoTip></th>}
+                {po && <th>Playoffs<InfoTip label="About Playoffs">{po.started ? "Their seed in the playoffs." : "Where they'd be seeded if the playoffs started now."}</InfoTip></th>}
               </tr>
             </thead>
             <tbody>

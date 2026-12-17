@@ -5,6 +5,7 @@ import { SEEN, SHUFFLES, type ComboOdds } from "./combos";
 import type { ComboAnswer, ComboRequest } from "./comboWorker";
 import { cardsByCopies, percent } from "./stats";
 import Select from "../../../components/Select";
+import InfoTip from "../../../components/InfoTip";
 import { numberOptions } from "../../../components/selectOptions";
 
 // The Stats panel's Combos tab (YGO-135): your combos, each a few slots filled by any one of their cards, and how often
@@ -217,7 +218,8 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
         <div className="odds-table-wrap">
           <table className={`odds-table combo-odds small${working ? " working" : ""}`} aria-busy={working}>
             <thead>
-              <tr><th>Cards seen</th>{SEEN.map((n) => <th key={n} className="num" title={n === 5 ? "Opening hand, going first" : n === 6 ? "Going second, or after one draw" : `After ${n - 5} draws`}>{n}</th>)}</tr>
+              <tr><th>Cards seen<InfoTip label="About Cards seen">5 is the opening hand going first; 6 going second, or after one draw; each column after that is one more draw.</InfoTip></th>
+                {SEEN.map((n) => <th key={n} className="num">{n}</th>)}</tr>
             </thead>
             <tbody>
               {setup.combos.map((c, i) => {

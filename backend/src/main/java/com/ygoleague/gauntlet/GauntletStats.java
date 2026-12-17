@@ -39,6 +39,8 @@ import tools.jackson.databind.ObjectMapper;
  *       Gauntlet whatever the filter), and the average score of their finished decks
  *       (as it stood when finished; decks finished before that was stored count with their score now).
  *   <li><b>By tier:</b> pick rate by the tier a card had when it was offered (offers from before YGO-77 use its tier now).
+ *   <li><b>Against its tier</b> (YGO-219): each card's pick rate beside the one its tier would have had in the same
+ *       offers, flagged when far off ({@link PickRateModel}).
  * </ul>
  *
  * <p>A player's draft counts once its drafting has ended <b>and</b> that player has a confirmed result in it (YGO-96,
@@ -61,7 +63,8 @@ public class GauntletStats {
     /** Pick rate by the tier cards had when offered; {@code tier} null is unrated. */
     public record TierRow(Integer tier, int offered, int picked, Double pickRate) {}
 
-    public record CardRow(long cardId, String name, Long passcode, String kind, Integer tier, Rates rates) {}
+    /** {@code pickVsTier}: its pick rate against its tier's (YGO-219, {@link PickRateModel}); null below the sample. */
+    public record CardRow(long cardId, String name, Long passcode, String kind, Integer tier, Rates rates, PickRateModel.Verdict pickVsTier) {}
 
     /** {@code id} is the bundle's stable id (null for one no longer in the files, known by {@code name}); {@code tier} its tier now. */
     public record BundleRow(Integer id, String name, boolean starter, Integer tier, Rates rates) {}
@@ -204,11 +207,15 @@ public class GauntletStats {
         Map<Integer, int[]> byTier = new LinkedHashMap<>();   // tier (0 = unrated) -> offered, picked
         Map<Long, Long> passcodes = passcodes(offers.stream().flatMap(o -> o.cardIds().stream()).collect(Collectors.toSet()));
         int offerCount = 0;
+        List<PickRateModel.Offer> modelOffers = new ArrayList<>();
         for (Offer o : offers) {
             // Only real choices: an offer that's been answered, not the rows a bundle or package filled.
             if (o.chosen() == null || o.bundlePart() || o.packageName() != null) continue;
             offerCount++;
             Set<Long> seen = new HashSet<>();
+            List<Object> choices = new ArrayList<>();
+            List<String> groups = new ArrayList<>();
+            int takenAt = -1;
             for (int i = 0; i < o.cardIds().size(); i++) {
                 long id = o.cardIds().get(i);
                 if (!seen.add(id)) continue;
@@ -219,8 +226,18 @@ public class GauntletStats {
                 int[] t = byTier.computeIfAbsent(tier == null ? 0 : tier, k -> new int[2]);
                 t[0]++;
                 if (taken) t[1]++;
+                if (taken) takenAt = choices.size();
+                choices.add(id);
+                groups.add(PickRateModel.tierKey(tier));
             }
+            if (o.bundleName() != null) {
+                if (o.chosenBundle() != null) takenAt = choices.size();
+                choices.add(PickRateModel.BUNDLE);
+                groups.add(PickRateModel.BUNDLE);
+            }
+            if (takenAt >= 0) modelOffers.add(new PickRateModel.Offer(choices, groups, takenAt));
         }
+        PickRateModel model = new PickRateModel(modelOffers, StatsTally.MIN_OFFERS);
         Map<Long, Integer> cardDecks = new HashMap<>();
         Map<Long, List<Played>> cardPlayed = new HashMap<>();
         deckCards.forEach((player, cards) -> cards.forEach(c -> {
@@ -232,7 +249,7 @@ public class GauntletStats {
         List<CardRow> cards = catalog(cardIds).stream().map(c -> new CardRow(c.id(), c.name(), c.passcode(), c.kind(),
                 c.passcode() == null ? null : ratings.tier(c.passcode()),
                 StatsTally.rates(cardShown.getOrDefault(c.id(), List.of()), cardDecks.getOrDefault(c.id(), 0),
-                        cardPlayed.getOrDefault(c.id(), List.of())))).toList();
+                        cardPlayed.getOrDefault(c.id(), List.of())), model.of(c.id()))).toList();
         List<TierRow> tiers = new ArrayList<>();
         for (int t : new int[] {1, 2, 3, 4, 5, 6, 0}) {
             int[] v = byTier.get(t);

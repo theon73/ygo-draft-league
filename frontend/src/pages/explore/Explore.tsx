@@ -161,7 +161,7 @@ function BanListTable({ lists, cutoff, banList, onBrowse }: {
       {shown.length === 0 ? <p className="muted small">No list matches.</p> : (
         <table>
           <thead>
-            <tr><th>List</th><th>Effective</th><th title="Forbidden · Limited · Semi-Limited">F · L · S</th><th /></tr>
+            <tr><th>List</th><th>Effective</th><th>F · L · S<InfoTip label="About F · L · S">How many cards the list has Forbidden, Limited and Semi-Limited.</InfoTip></th><th /></tr>
           </thead>
           <tbody>
             {shown.map((b) => (

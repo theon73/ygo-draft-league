@@ -1329,12 +1329,23 @@ export interface GauntletRates {
   offered: number; picked: number; pickRate: number | null; recentPickRate: number | null;
   decks: number; gamesWon: number; gamesLost: number; winRate: number | null; recentWinRate: number | null;
 }
+/**
+ * A card's pick rate against its tier's (YGO-219): the rate its tier would have had in the same offers, its picks over
+ * that ({@code share}: 2 is twice as often), and a flag when it's far off. Null below the sample.
+ */
+export interface PickVsTier {
+  expectedPickRate: number;
+  share: number;
+  flag: "above" | "below" | null;
+}
+
 export interface GauntletStatsView {
   preset: string;
   presets: { id: string; name: string; gauntlets: number }[];
   totals: { gauntlets: number; decks: number; games: number; offers: number };
   tiers: { tier: number | null; offered: number; picked: number; pickRate: number | null }[];
-  cards: { cardId: number; name: string; passcode: number | null; kind: CardKind; tier: number | null; rates: GauntletRates }[];
+  cards: { cardId: number; name: string; passcode: number | null; kind: CardKind; tier: number | null; rates: GauntletRates;
+    pickVsTier: PickVsTier | null }[];
   bundles: { id: number | null; name: string; starter: boolean; tier: number | null; rates: GauntletRates }[];
   players: {
     name: string; avatarPasscode: number | null; you: boolean; gauntlets: number; decks: number; gamesWon: number; gamesLost: number;

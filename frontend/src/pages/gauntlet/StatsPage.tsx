@@ -9,6 +9,8 @@ import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
 import { TIER_LABEL, tierClass } from "./tiers";
+import PickShare from "./PickShare";
+import { RATING_INFO } from "./ratingInfo";
 import PlayerLink from "../../components/PlayerLink";
 import Select from "../../components/Select";
 
@@ -41,16 +43,20 @@ function Recent({ recent, all, why }: { recent: number | null; all: number | nul
 
 type Sort = { key: string; desc: boolean };
 
-/** A sortable column header: click to sort by it, again to flip. */
-function Th({ k, sort, setSort, children, title, className }: {
-  k: string; sort: Sort; setSort: (s: Sort) => void; children: ReactNode; title?: string; className?: string;
+/**
+ * A sortable column header: click to sort by it, again to flip. {@code info}: what the column means, in an ⓘ right after
+ * the header (docs/ux-guidelines.md), for columns that need it.
+ */
+function Th({ k, sort, setSort, children, info, className }: {
+  k: string; sort: Sort; setSort: (s: Sort) => void; children: ReactNode; info?: ReactNode; className?: string;
 }) {
   const on = sort.key === k;
   return (
-    <th className={className} title={title} aria-sort={on ? (sort.desc ? "descending" : "ascending") : undefined}>
+    <th className={className} aria-sort={on ? (sort.desc ? "descending" : "ascending") : undefined}>
       <button className="sort-head" onClick={() => setSort({ key: k, desc: on ? !sort.desc : k !== "name" })}>
         {children}{on && <span aria-hidden="true">{sort.desc ? " ▾" : " ▴"}</span>}
       </button>
+      {info && <InfoTip label={`About ${typeof children === "string" ? children : "this column"}`}>{info}</InfoTip>}
     </th>
   );
 }
@@ -82,17 +88,21 @@ function rateValue(r: GauntletRates, key: string): number | null {
 }
 
 /** The rate columns shared by cards and bundles. */
-function RateHeads({ sort, setSort, recent, recentGames }: { sort: Sort; setSort: (s: Sort) => void; recent: number; recentGames: number }) {
+function RateHeads({ sort, setSort, recent, recentGames, minOffers, minGames }: {
+  sort: Sort; setSort: (s: Sort) => void; recent: number; recentGames: number; minOffers: number; minGames: number;
+}) {
   return (
     <>
-      <Th k="offered" sort={sort} setSort={setSort} title="Times it was in an offer">Offered</Th>
-      <Th k="picked" sort={sort} setSort={setSort} title="Times it was taken" className="hide-phone">Picked</Th>
-      <Th k="pickRate" sort={sort} setSort={setSort} title="Taken ÷ offered">Pick rate</Th>
-      <Th k="recentPick" sort={sort} setSort={setSort} title={`Pick rate over its last ${recent} offers`} className="hide-phone">Last {recent}</Th>
-      <Th k="decks" sort={sort} setSort={setSort} title="Decks holding it" className="hide-phone">Decks</Th>
-      <Th k="games" sort={sort} setSort={setSort} title="Games won – lost by decks holding it, in confirmed results" className="hide-phone">Games</Th>
-      <Th k="winRate" sort={sort} setSort={setSort} title="Share of games won by decks holding it">Win rate</Th>
-      <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over its last ${recentGames} games`} className="hide-phone">Last {recentGames}</Th>
+      <Th k="offered" sort={sort} setSort={setSort} info="Times it was one of the choices in an offer, on its own (not inside a bundle or package).">Offered</Th>
+      <Th k="picked" sort={sort} setSort={setSort} className="hide-phone">Picked</Th>
+      <Th k="pickRate" sort={sort} setSort={setSort} info={`Picked ÷ offered. Shows after ${minOffers} offers.`}>Pick rate</Th>
+      <Th k="recentPick" sort={sort} setSort={setSort} className="hide-phone"
+          info={`The pick rate over its latest ${recent} offers, with an arrow when it's 10 points or more from all-time (after a re-rating, say).`}>Last {recent}</Th>
+      <Th k="decks" sort={sort} setSort={setSort} className="hide-phone" info="Decks holding it, from drafts that have counted.">Decks</Th>
+      <Th k="games" sort={sort} setSort={setSort} className="hide-phone" info="Games won – lost by decks holding it, in confirmed results.">Games</Th>
+      <Th k="winRate" sort={sort} setSort={setSort} info={`The share of games won by decks holding it. Shows after ${minGames} games.`}>Win rate</Th>
+      <Th k="recentWin" sort={sort} setSort={setSort} className="hide-phone"
+          info={`The win rate over its latest ${recentGames} games, with an arrow when it's 10 points or more from all-time.`}>Last {recentGames}</Th>
     </>
   );
 }
@@ -130,6 +140,7 @@ export default function StatsPage() {
   const [kind, setKind] = useState<CardKind | "">("");
   const [bundleKind, setBundleKind] = useState<"" | "starter" | "mid">("");
   const [enough, setEnough] = useState(false);
+  const [offTier, setOffTier] = useState(false);
   const [shown, setShown] = useState(PAGE);
   const [sort, setSort] = useState<Sort>({ key: "offered", desc: true });
   const set = (key: string, value: string | null) => {
@@ -142,8 +153,10 @@ export default function StatsPage() {
   const q = search.trim().toLowerCase();
 
   const cards = useMemo(() => !s ? [] : sortRows(
-    s.cards.filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!kind || c.kind === kind) && (!enough || c.rates.pickRate !== null)),
-    sort, (c, k) => k === "name" ? c.name : k === "tier" ? c.tier : rateValue(c.rates, k)), [s, q, kind, enough, sort]);
+    s.cards.filter((c) => (!q || c.name.toLowerCase().includes(q)) && (!kind || c.kind === kind) && (!enough || c.rates.pickRate !== null)
+      && (!offTier || !!c.pickVsTier?.flag)),
+    sort, (c, k) => k === "name" ? c.name : k === "tier" ? c.tier : k === "share" ? (c.pickVsTier?.share ?? null)
+      : rateValue(c.rates, k)), [s, q, kind, enough, offTier, sort]);
   const bundles = useMemo(() => !s ? [] : sortRows(
     s.bundles.filter((b) => (!q || b.name.toLowerCase().includes(q)) && (!bundleKind || (bundleKind === "starter") === b.starter)
       && (!enough || b.rates.pickRate !== null)),
@@ -182,12 +195,8 @@ export default function StatsPage() {
           {s.totals.gauntlets} {s.totals.gauntlets === 1 ? "Gauntlet" : "Gauntlets"}, {s.totals.decks} finished {s.totals.decks === 1 ? "deck" : "decks"},{" "}
           {s.totals.offers} offers answered, {s.totals.games} confirmed {s.totals.games === 1 ? "game" : "games"}.
           <InfoTip label="About these stats">
-            Offered counts each time a card was one of the choices on its own (not inside a bundle or package); picked, each time it
-            was taken. Win rate is the share of games won by decks holding it, in confirmed results. A pick rate shows after
-            {" "}{s.minOffers} offers and a win rate after {s.minGames} games; "Last" is the same rate over the latest {s.recent} offers
-            or {s.recentGames} games, with an arrow when it's 10 points or more from all-time (after a card is re-rated, say). A player's
-            draft counts once its drafting has ended and they've played a confirmed game with it, so a draft nobody plays never
-            counts; games count wherever they were played. Deleted Gauntlets with results still count.
+            A draft counts once it has ended and its player has a confirmed game with it; games count wherever they were played,
+            Gauntlets deleted after a result included. Each column's ⓘ says what it measures.
           </InfoTip>
         </p>
       )}
@@ -225,6 +234,18 @@ export default function StatsPage() {
                 <label className="check small"><input type="checkbox" checked={enough} onChange={(e) => setEnough(e.target.checked)} />
                   <span>Only with a pick rate ({s.minOffers}+ offers)</span></label>
               )}
+              {tab === "cards" && (
+                <label className="check small"><input type="checkbox" checked={offTier} onChange={(e) => setOffTier(e.target.checked)} />
+                  <span>Only picked off their tier</span>
+                  <InfoTip label="About picked off their tier">
+                    A card's pick rate depends on what it was offered beside: most offers show three cards of one tier, so a card is
+                    measured against its tier-mates. "Share" is how many times its share it's taken: ×1 is as often as its tier would be
+                    in the same offers, ×2 twice as often. An arrow marks a card taken far more (↑) or less (↓) often than that, two
+                    standard deviations or more, from {s.minOffers} offers: cards to look at when re-rating. Tiers are the ones shown in
+                    each offer.
+                  </InfoTip>
+                </label>
+              )}
             </div>
           )}
 
@@ -234,8 +255,14 @@ export default function StatsPage() {
                 <table className="standings stats-table">
                   <thead><tr>
                     <Th k="name" sort={sort} setSort={setSort}>Card</Th>
-                    <Th k="tier" sort={sort} setSort={setSort} title="Its tier now" className="hide-phone">Tier</Th>
-                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} />
+                    <Th k="tier" sort={sort} setSort={setSort} className="hide-phone" info="Its tier now. Offers count with the tier it had then.">Tier</Th>
+                    <Th k="share" sort={sort} setSort={setSort} info={<>
+                      How many times its fair share it's taken, against what it was offered beside: ×1 is as often as its tier would be in
+                      the same offers, ×2 twice as often. Most offers show three cards of one tier, so this compares a card with its
+                      tier-mates. An arrow marks a card far off (two standard deviations or more), a candidate to re-rate. Shows after
+                      {" "}{s.minOffers} offers.
+                    </>}>Share</Th>
+                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} minOffers={s.minOffers} minGames={s.minGames} />
                   </tr></thead>
                   <tbody>
                     {cards.slice(0, shown).map((c) => (
@@ -247,6 +274,7 @@ export default function StatsPage() {
                           <span title={c.name}>{c.name}</span>
                         </div></td>
                         <td className="hide-phone"><TierCell tier={c.tier} /></td>
+                        <td><PickShare v={c.pickVsTier} why={`Shows after ${s.minOffers} offers`} /></td>
                         <RateCells r={c.rates} minOffers={s.minOffers} minGames={s.minGames} />
                       </tr>
                     ))}
@@ -263,8 +291,8 @@ export default function StatsPage() {
                 <table className="standings stats-table">
                   <thead><tr>
                     <Th k="name" sort={sort} setSort={setSort}>Bundle</Th>
-                    <Th k="tier" sort={sort} setSort={setSort} title="Its tier now" className="hide-phone">Tier</Th>
-                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} />
+                    <Th k="tier" sort={sort} setSort={setSort} className="hide-phone" info="Its tier now. Offers count with the tier it had then.">Tier</Th>
+                    <RateHeads sort={sort} setSort={setSort} recent={s.recent} recentGames={s.recentGames} minOffers={s.minOffers} minGames={s.minGames} />
                   </tr></thead>
                   <tbody>
                     {bundles.slice(0, shown).map((b) => (
@@ -290,13 +318,14 @@ export default function StatsPage() {
               <table className="standings stats-table">
                 <thead><tr>
                   <Th k="name" sort={sort} setSort={setSort}>Player</Th>
-                  <Th k="gauntlets" sort={sort} setSort={setSort} title="Gauntlets they've drafted in" className="hide-phone">Gauntlets</Th>
-                  <Th k="decks" sort={sort} setSort={setSort} title="Finished decks" className="hide-phone">Decks</Th>
-                  <Th k="games" sort={sort} setSort={setSort} title="Games won – lost">Games</Th>
-                  <Th k="winRate" sort={sort} setSort={setSort} title="Share of games won">Win rate</Th>
-                  <Th k="recentWin" sort={sort} setSort={setSort} title={`Win rate over their last ${s.recentGames} games`} className="hide-phone">Last {s.recentGames}</Th>
-                  <Th k="score" sort={sort} setSort={setSort} title="Average score of their finished decks" className="hide-phone">Deck score</Th>
-                  <Th k="rating" sort={sort} setSort={setSort} title="Ladder rating, across every Gauntlet">Rating</Th>
+                  <Th k="gauntlets" sort={sort} setSort={setSort} className="hide-phone" info="Gauntlets they've drafted in, once the draft has counted.">Gauntlets</Th>
+                  <Th k="decks" sort={sort} setSort={setSort} className="hide-phone" info="Their finished decks.">Decks</Th>
+                  <Th k="games" sort={sort} setSort={setSort} info="Games won – lost, in confirmed results.">Games</Th>
+                  <Th k="winRate" sort={sort} setSort={setSort} info={`The share of games they won. Shows after ${s.minGames} games.`}>Win rate</Th>
+                  <Th k="recentWin" sort={sort} setSort={setSort} className="hide-phone"
+                      info={`The win rate over their latest ${s.recentGames} games, with an arrow when it's 10 points or more from all-time.`}>Last {s.recentGames}</Th>
+                  <Th k="score" sort={sort} setSort={setSort} className="hide-phone" info="The average score of their finished decks, as each stood when finished.">Deck score</Th>
+                  <Th k="rating" sort={sort} setSort={setSort} info={RATING_INFO}>Rating</Th>
                 </tr></thead>
                 <tbody>
                   {players.map((p) => (
@@ -324,7 +353,8 @@ export default function StatsPage() {
               <p className="muted small">How often a card is taken, by the tier it had when it was offered (offers from before these stats use its tier now).</p>
               <div className="table-scroll">
                 <table className="standings stats-table">
-                  <thead><tr><th>Tier</th><th>Offered</th><th>Picked</th><th>Pick rate</th></tr></thead>
+                  <thead><tr><th>Tier</th><th>Offered</th><th>Picked</th>
+                    <th>Pick rate<InfoTip label="About Pick rate">Picked ÷ offered, by the tier cards had when offered. Most offers show three cards of one tier, so expect about 33% each; the Cards tab's Share column compares cards within a tier.</InfoTip></th></tr></thead>
                   <tbody>
                     {s.tiers.map((t) => (
                       <tr key={t.tier ?? 0}>
@@ -378,7 +408,7 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
         ) : (
         <div className="table-scroll">
           <table className="standings ladder-table">
-            <thead><tr><th>#</th><th>Player</th><th title="Ladder rating">Rating</th><th title="Games won – lost">Games</th></tr></thead>
+            <thead><tr><th>#</th><th>Player</th><th>Rating<InfoTip label="About Rating">{RATING_INFO}</InfoTip></th><th>Games</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.userId} className={r.you ? "mine" : undefined}>
