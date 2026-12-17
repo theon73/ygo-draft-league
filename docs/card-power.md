@@ -87,6 +87,37 @@ card was drawn in about 200 duels, a playable one in 1,500, a strong one in 5,00
 Suggested next: the pick-rate report (`gauntlet-pick-rates` on the board), then a re-rating pass over the flagged
 monsters first, where the measurement is sharpest; and the misplay leads above as bot tickets.
 
+## Second run: after the bot fixes (YGO-211, 2026-12-16)
+
+The same 200,000 seeds again with the bots of YGO-208 to YGO-210 (hand disruption, Tribute flip monsters, Main Phase
+tricks and equips, Tribute burns and walls). 199,999 counted: seed 177554 hung inside the native core (one call to
+`duelProcess` never returned, at 100% of a core, after 20 minutes) and was left out; `duels=0` wrote the report from
+the rest.
+
+- **The fixed cards are played now**, and measure better for it:
+
+  | Card | Tier | Played before → after | Shrunk IWD before → after |
+  |---|---|---|---|
+  | The Forceful Sentry | 6 | 0% → 95% | −3.5 → +1.1 |
+  | Delinquent Duo | 6 | 0% → 84% | −3.1 → +0.8 |
+  | Confiscation | 6 | 0% → 89% | −2.9 → −0.8 |
+  | Riryoku | 4 | 0% → 22% | −4.4 → −0.6 |
+  | Germ Infection | 2 | 0% → 23% | −5.7 → −4.5 |
+  | Castle Gate | 2 | 2% → 16% | −3.5 → −1.6 (no longer flagged) |
+  | Labyrinth Wall | 2 | 3% → 16% | −0.9 → +0.2 |
+  | Millennium Shield | 2 | 2% → 17% | −4.9 → −3.7 |
+  | Linear Accelerator Cannon | 2 | 0% → 13% | −2.5 → −2.4 |
+  | Wild Nature's Release | 2 | 0% → 2% | −4.9 → −5.0 |
+
+  Hand disruption gains the most: the three tier 6 cards went from below their tier's average to about it. Wild
+  Nature's Release is still hardly played: it needs a face-up Beast or Beast-Warrior, which a random deck rarely has.
+- **Cards drawn but under 5% played: 325 → 303**; tier 2 and up under 10%: 132 → 114.
+- **Everything else held still**: tier averages moved by at most 0.1 point, except spell tier 6 (+3.6 → +4.5, where
+  all three disruption cards sit), and the flagged lists changed by cards near the 3-standard-error line (210 → 206 flagged; 18
+  in, 22 out), as a rerun's noise would.
+- **The hang** is an engine fault rather than a bot one (the bots answer between calls): replay it with
+  `--args="replay=177554"` to see which card loops. A live duel reaching the same state would freeze the same way.
+
 ## Drawn but never played: why
 
 `whyNotPlayed` takes the 131 cards from the list above, puts each in Gauntlet decks three at a time, and watches every

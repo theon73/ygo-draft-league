@@ -101,15 +101,6 @@ items:
       (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7), Soul of Fire, the niche equips. Rerun whyNotPlayed and
       cardPower after a fix: the card-power numbers predate YGO-208 to YGO-210.
 
-  - id: YGO-210
-    title: Bots play Tribute burns and Tribute walls
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-16: "start the Tribute burn and Tribute wall fixes". Castle Gate and Linear Accelerator Cannon
-      weigh each possible Tribute's damage (rule 11) and Tribute the counted one; Labyrinth Wall, Millennium Shield,
-      Castle Gate are Set with a Tribute when the bot is outclassed and their DEF holds. 20-29% played when offered.
-
 
 
   # ---- Gauntlet March 2008, calibrated ----
