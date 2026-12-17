@@ -193,6 +193,11 @@ public final class GenericBot implements Bot {
 
         if (tired) for (Activatable a : m.activatable()) why(a, "the bot's limit of actions for the turn");
         if (!tired) {
+            // YGO-217: Grinder Golem before the steals, when one of them can take it back (else the steal goes elsewhere).
+            for (int i = 0; i < m.specialSummonable().size(); i++) {
+                if (m.specialSummonable().get(i).code() == CardPowerRules.GRINDER_GOLEM && coverage.cardPower.takesBackGolem(board)
+                        && use("special:" + CardPowerRules.GRINDER_GOLEM)) return Answers.command(SPECIAL_SUMMON, i);
+            }
             // Rule 20's order: draw and search; removal and steals (before summoning: a wipe mustn't take the bot's own
             // new monster); revival; burn when it's lethal or after the attacks; the cards the rules don't cover yet;
             // summons and Sets (rules 18-19), Flip Summons; equips and position tricks that win battles; LP gain last.
@@ -225,7 +230,10 @@ public final class GenericBot implements Bot {
                 why(a, "already used this turn");
             }
             for (int i = 0; i < m.specialSummonable().size(); i++) {
-                if (use("special:" + m.specialSummonable().get(i).code())) return Answers.command(SPECIAL_SUMMON, i);
+                int code = m.specialSummonable().get(i).code();
+                // YGO-217: Grinder Golem goes to the opponent's field, only when the bot can take it straight back.
+                if (code == CardPowerRules.GRINDER_GOLEM && !coverage.cardPower.takesBackGolem(board)) continue;
+                if (use("special:" + code)) return Answers.command(SPECIAL_SUMMON, i);
             }
 
             // The best summon that holds the field (beats their strongest, or its effect takes their monsters); a better
@@ -340,6 +348,18 @@ public final class GenericBot implements Bot {
      * under its description, the Level's way first); otherwise the first.
      */
     private int option(SelectOption m) {
+        if (coverage.cardPower.wokStat > 0) {
+            // Mystik Wok (YGO-217): the higher of its monster's ATK and DEF, its options 1 and 2; with one of them 0, the
+            // core asks nothing, so a two-way prompt here is the Wok's.
+            int stat = coverage.cardPower.wokStat;
+            coverage.cardPower.wokStat = 0;
+            for (int i = 0; i < m.options().size(); i++) {
+                long o = m.options().get(i);
+                if (o >> 4 == CardPowerRules.MYSTIK_WOK && (o & 0xf) == stat || o >> 20 == CardPowerRules.MYSTIK_WOK && (o & 0xfffff) == stat)
+                    return i;
+            }
+            if (m.options().size() == 2) return stat - 1;
+        }
         if (coverage.mausoleumTributes > 0) {
             // Mausoleum of the Emperor: pay for 1 or 2 Tributes, its options 1 and 2 (YGO-145).
             int n = coverage.mausoleumTributes;
@@ -779,8 +799,9 @@ public final class GenericBot implements Bot {
                 if (!rules.isFlipMonster(d.code())) {
                     String no = rules.tributeWall(d, cost, board);
                     if (no != null) { whySummon(d.code(), no); continue; }
-                    extra = d.defense() - cost;
-                    int score = d.defense() + extra;
+                    int holds = rules.wallHolds(d, board);   // its DEF, or what battle can't get past (YGO-217)
+                    extra = holds - cost;
+                    int score = holds + extra;
                     if (score > bestScore) { best = i; bestScore = score; }
                     continue;
                 }

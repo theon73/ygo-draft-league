@@ -118,6 +118,8 @@ final class CardRules {
     }
 
     Family family(Activatable a, Board board) {
+        // YGO-217: judged card by card (CardPowerRules, through the coverage rules), not by the burn or draw rules.
+        if (CardPowerRules.TABLE.containsKey(a.card().code())) return Family.OTHER;
         Optional<CardTags.Card> card = values.tags().card(a.card().code());
         if (card.map(c -> c.equip() != null).orElse(false)) {
             boolean steals = card.get().effects().stream().anyMatch(e -> "equip".equals(e.when()) && e.does("control"));
@@ -1104,7 +1106,7 @@ final class CardRules {
 
     // ---- shared by rules 9-19 (YGO-120)
 
-    private com.ygoleague.duel.engine.DuelEngine.CardData data(int code) {
+    com.ygoleague.duel.engine.DuelEngine.CardData data(int code) {
         return cards.card(code).orElse(new com.ygoleague.duel.engine.DuelEngine.CardData(code, null, 0, 0, 0, 0, 0, 0));
     }
 
@@ -1283,6 +1285,17 @@ final class CardRules {
      * monster that holds the field; Call of the Haunted on an attack it blocks or beats, or at the end of the
      * opponent's turn. A weak monster (it neither holds the field nor wins a battle) is held, unless it gives a Tribute.
      */
+    static final int DARKBLAZE_DRAGON = 39343610;
+
+    /**
+     * The ATK a monster in a Graveyard comes back with (YGO-217): Darkblaze Dragon doubles its 1200 when Special
+     * Summoned from the Graveyard, so it was revived as a 1200 and its Tribute Summon from the hand weighed instead.
+     */
+    int revivedAttack(Card c) {
+        if (c.code() == DARKBLAZE_DRAGON && c.location() == LOCATION_GRAVE) return 2 * Math.max(0, data(c.code()).attack());
+        return c.attack();
+    }
+
     Verdict revival(CardTags.Effect e, boolean spendsCard, Card attacker, Board board) {
         if (board.me().fieldMonsters().count() >= 5) return Verdict.no("no free Monster Zone");
         List<Card> options = new ArrayList<>();
@@ -1303,7 +1316,7 @@ final class CardRules {
                 - further.mine().stream().mapToInt(values::value).sum() + further.extra();
         cost -= also;
         for (Card c : options) {
-            int atk = c.attack(), body = Math.max(Values.CARD, atk);
+            int atk = revivedAttack(c), body = Math.max(Values.CARD, atk);
             boolean holds = atk > theirBest && atk >= baseline;
             int worth;
             String why;
@@ -1481,6 +1494,7 @@ final class CardRules {
      */
     Verdict burn(CardTags.Effect e, Card source, boolean spendsCard, Board board) {
         if (source != null && isTributeBurn(source.code())) return tributeBurn(source.code(), spendsCard, board);
+        if (source != null && source.code() == SOUL_OF_FIRE) return soulOfFire(board);
         int dmg = damage(e, "opp", source, null, null, board);
         if (dmg <= 0) return Verdict.no("no damage to deal");
         Card counted = source == null ? null : boardBurn.of(source.code(), board).map(BoardBurn.Burn::target).orElse(null);
@@ -1498,7 +1512,28 @@ final class CardRules {
         return new Verdict(dmg, target, "burn");
     }
 
-    static final int CASTLE_GATE = 36931229, LINEAR_ACCELERATOR_CANNON = 64238008;
+    static final int CASTLE_GATE = 36931229, LINEAR_ACCELERATOR_CANNON = 64238008, SOUL_OF_FIRE = 95026693;
+    static final long RACE_PYRO = 0x80;
+
+    /**
+     * Soul of Fire (YGO-217; it read as "no damage to deal"): it banishes a Pyro from the bot's Deck for half its ATK,
+     * and the opponent draws a card; no attacks that turn (the engine offers it only before any). The damage is the
+     * strongest Pyro its Deck still holds, from its decklist (never the order: docs/bot-card-rules.md, fair
+     * information). Lethal at any time; otherwise after the attacks, when it deals more than the card they draw.
+     */
+    Verdict soulOfFire(Board board) {
+        if (!values.memory().knowsDeck()) return Verdict.no("doesn't know its Deck's Pyros");
+        int best = values.memory().deckLeft(board).keySet().stream().map(this::data)
+                .filter(d -> (d.type() & TYPE_MONSTER) != 0 && (d.race() & RACE_PYRO) != 0)
+                .mapToInt(d -> Math.max(0, d.attack())).max().orElse(0);
+        int dmg = best / 2;
+        if (dmg <= 0) return Verdict.no("no Pyro in its Deck to banish");
+        if (dmg >= board.opponentLp()) return new Verdict(Values.LETHAL, null, "lethal burn");
+        boolean later = board.myTurn() ? board.phase() == MAIN2 : board.phase() == END;
+        if (!later) return Verdict.no("attacks first, burn after");
+        return dmg > Values.CARD ? new Verdict(dmg - Values.CARD, null, dmg + " damage beats the card they draw")
+                : Verdict.no(dmg + " damage isn't worth the card they draw");
+    }
 
     /** A burn whose damage is the ATK of the monster it Tributes (YGO-209's list: the tags only say "it varies"). */
     static boolean isTributeBurn(int code) {
@@ -2210,10 +2245,22 @@ final class CardRules {
     String tributeWall(com.ygoleague.duel.engine.DuelEngine.CardData d, int cost, Board board) {
         if (!outclassed(board)) return "a Tribute wall is Set only when their attackers outclass the bot";
         int threat = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
-        boolean battleProof = values.tags().effects(d.code()).stream().anyMatch(e -> e.does("battle-protect") && "continuous".equals(e.when()));
-        if (d.defense() <= threat && !battleProof) return "its DEF doesn't hold against their " + threat;
-        if (Math.max(d.defense(), Values.CARD) <= cost) return "not worth its Tributes";
+        int holds = wallHolds(d, board);
+        if (holds <= threat && d.defense() <= threat) return "its DEF doesn't hold against their " + threat;
+        if (Math.max(holds, Values.CARD) <= cost) return "not worth its Tributes";
         return null;
+    }
+
+    /**
+     * What a wall holds back: its DEF, or for a monster battle can't destroy, their strongest attacker, against what its
+     * filter allows (YGO-217: Satellite Cannon, 0 DEF, Level 7 or lower, was "not worth its Tributes").
+     */
+    int wallHolds(com.ygoleague.duel.engine.DuelEngine.CardData d, Board board) {
+        Card strongest = board.opponent().fieldMonsters().filter(Card::faceUp).max(Comparator.comparingInt(Card::attack)).orElse(null);
+        int threat = strongest == null ? 0 : strongest.attack();
+        boolean battleProof = values.tags().effects(d.code()).stream().anyMatch(e -> e.does("battle-protect")
+                && "continuous".equals(e.when()) && (strongest == null || values.passes(e, strongest)));
+        return battleProof ? Math.max(d.defense(), threat + 1) : d.defense();
     }
 
     boolean outclassed(Board board) {

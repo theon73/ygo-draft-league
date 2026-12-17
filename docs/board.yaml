@@ -24,7 +24,7 @@ epics:
     goal: >
       The next league (early 2027, March 2017 format, Master Rule 3) drafted, managed and played entirely on the site:
       draft, rosters, trades, and its matches played as duels here with results recorded. The top priority.
-    built: [YGO-148, YGO-174, YGO-175, YGO-180, YGO-187, YGO-188, YGO-190]
+    built: [YGO-148, YGO-174, YGO-175, YGO-180, YGO-187, YGO-188, YGO-190, YGO-206]
 
   - id: bot-duels-2008
     title: Bot duels for March 2008, rounded out
@@ -32,7 +32,7 @@ epics:
     goal: >
       Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
       repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
-    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198, YGO-199]
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198, YGO-199, YGO-207, YGO-208, YGO-209, YGO-210, YGO-211]
 
   - id: gauntlet-2008
     title: Gauntlet March 2008, calibrated
@@ -76,30 +76,21 @@ epics:
     goal: Accounts, notifications and outside tools, beyond any one product.
 
 items:
-  # ---- Run the March 2017 league on the site ----
-  - id: YGO-206
-    title: A March 2017 league run end to end, as a test
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-16: a manual walkthrough in dev is too much work, so an automated one instead
-      (League2017RehearsalTest, runs in CI): March 2017 cutoff, the official list and Master Rule 3; a pool and draft
-      with Synchro, Xyz, Fusion, Pendulum and their crossings (a later Link and tokens left out, a Forbidden card not
-      draftable); editor decks sorting each kind into Main or Extra; the league deck check (Limited copies, rosters); a
-      trade moving an Xyz; a league match started under MR3 with the right Main and Extra Decks, its result recorded.
-      Passed as first written; a broken Xyz sort makes it fail.
   # ---- Bot duels for March 2008 ----
-  - id: card-power-misplays
+  - id: YGO-217
     title: Bot misplays the card-power run found
-    status: idea
+    status: doing
     epic: bot-duels-2008
     needs: [YGO-207]
     notes: >
       From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
       Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
       (docs/card-power.md "Drawn but never played") that YGO-208 to YGO-210 leave: effect-led Tribute monsters
-      (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7), Soul of Fire, the niche equips. Rerun whyNotPlayed and
-      cardPower after a fix: the card-power numbers predate YGO-208 to YGO-210.
+      (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7), Soul of Fire, the niche equips. Theo, 2026-12-17: the
+      rules for the loss cards as proposed (after reading their scripts: Golem goes to the opponent's field, Sanctity is
+      the modern text, Ring deals a flat 1000); fix Darkblaze's revival value, Satellite Cannon as a wall, Soul of Fire's
+      damage; Allure Queen LV7 left alone. Rules in docs/bot-card-rules.md "Cards played at a loss". A full cardPower
+      rerun is a later item, not this ticket.
 
 
 

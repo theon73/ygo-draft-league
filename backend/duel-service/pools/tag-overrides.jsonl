@@ -58,3 +58,6 @@
 # YGO-209, equips that don't add ATK: Germ Infection takes 300 ATK at each of its monster's controller's Standby
 # Phases (the reader found no amount): tagged as the first 300, on a monster that isn't a Machine.
 {"code":24668830,"name":"Germ Infection","kind":"spell","effects":[{"when":"equip","actions":["stat"],"stat":{"atk":-300}}],"equip":"any","equipFilter":["race!:MACHINE"]}
+# YGO-217: Satellite Cannon can't be destroyed by battle with a Level 7 or lower monster: the filter says which
+# attackers its protection holds against (the Tribute wall rule reads it).
+{"code":50400231,"name":"Satellite Cannon","kind":"effect","effects":[{"when":"continuous","actions":["battle-protect"],"filter":["level<=7"]},{"when":"trigger:end","actions":["stat"],"side":"own","zone":"self","scope":"self","stat":{"atk":1000},"forced":true,"oncePerTurn":true,"conditional":true},{"when":"continuous","actions":["stat"],"stat":{"atk":1000}}]}

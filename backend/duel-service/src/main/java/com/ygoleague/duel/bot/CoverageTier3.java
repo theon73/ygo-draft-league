@@ -724,7 +724,7 @@ final class CoverageTier3 {
         return effect("opp", "monster", "target", 1);
     }
 
-    private static boolean sameRef(CardRef a, CardRef b) {
+    static boolean sameRef(CardRef a, CardRef b) {
         return a.controller() == b.controller() && (a.location() & 0x7f) == (b.location() & 0x7f) && a.sequence() == b.sequence();
     }
 }

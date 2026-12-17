@@ -54,7 +54,10 @@ final class CoverageRules {
         NARROW("narrow use: its one good moment"),
         BLUFF("bluff: Set, never activated"),
         // YGO-185, the tier 1 review (CoverageTier1).
-        NOT_OFFERED("never offered: another card places it");
+        NOT_OFFERED("never offered: another card places it"),
+        // YGO-217, cards the card-power run found played at a loss (CardPowerRules).
+        OWN_MONSTER("the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway"),
+        EMPTY_HAND("a near-empty hand and field: banishes one card at most");
 
         final String label;
 
@@ -293,6 +296,8 @@ final class CoverageRules {
     final CoverageTier3 tier3;
     final CoverageTier2 tier2;
     final CoverageTier1 tier1;
+    /** YGO-217: the cards the card-power run found played at a loss. */
+    final CardPowerRules cardPower;
 
     CoverageRules(CardRules rules, Cards cards) {
         this.rules = rules;
@@ -301,6 +306,7 @@ final class CoverageRules {
         this.tier3 = new CoverageTier3(rules);
         this.tier2 = new CoverageTier2(rules, this);
         this.tier1 = new CoverageTier1(rules, this);
+        this.cardPower = new CardPowerRules(rules);
     }
 
     Cards cards() {
@@ -317,6 +323,8 @@ final class CoverageRules {
         c = CoverageTier2.TABLE.get(code);   // YGO-182
         if (c != null) return c;
         c = CoverageTier1.TABLE.get(code);   // YGO-185
+        if (c != null) return c;
+        c = CardPowerRules.TABLE.get(code);   // YGO-217
         if (c != null) return c;
         boolean flips = values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip") || e.when().startsWith("trigger:flip"));
         return rules.turnsFaceDown(code) && flips ? Cover.FACE_DOWN : null;
@@ -345,6 +353,7 @@ final class CoverageRules {
         tier3.commit();
         tier2.commit(tier3);
         tier1.commit(tier3);
+        cardPower.commit(tier3);
     }
 
     // ---- verdicts
@@ -358,6 +367,7 @@ final class CoverageRules {
         if (cover == null) return CardRules.Verdict.no("not covered");
         if (cover != Cover.WHENEVER && CoverageTier2.TABLE.containsKey(a.card().code())) return tier2.verdict(a, board, response);
         if (cover != Cover.WHENEVER && CoverageTier1.TABLE.containsKey(a.card().code())) return tier1.verdict(a, board, response);
+        if (CardPowerRules.TABLE.containsKey(a.card().code())) return cardPower.verdict(a, board, response);
         return switch (cover) {
             case WHENEVER -> new CardRules.Verdict(1, null, "fine whenever offered");
             case LOCK -> lock(a, board);
@@ -383,6 +393,7 @@ final class CoverageRules {
             case SACRIFICE -> tier3.sacrifice(a, board, response);
             case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
             case FIELD_SPELL, BOOST, NARROW, BLUFF, NOT_OFFERED -> CardRules.Verdict.no("a tier 1 or 2 card outside its table");
+            case OWN_MONSTER, EMPTY_HAND -> CardRules.Verdict.no("a card-power card outside its table");
         };
     }
 

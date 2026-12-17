@@ -153,14 +153,16 @@ Ordered by how much a fix would matter:
    fixed amount: **Castle Gate, Linear Accelerator Cannon, Soul of Fire, Thunder Crash**. The damage can be worked out
    from the monster Tributed or banished. *YGO-210* does Castle Gate and Linear Accelerator Cannon; Soul of Fire (the
    bot would need to know which Pyro monsters are left in its Deck) and Thunder Crash (destroys the bot's own monsters
-   for 300 each) stay unplayed.
+   for 300 each) stay unplayed. *YGO-217* counts Soul of Fire's damage from the Pyros in the bot's decklist.
 6. **Tribute monsters are weighed by their ATK alone.** A Tribute Summon happens only when its battles beat summoning
    nothing, and a monster that needs a Tribute is never Set, so high-DEF or effect-led Tribute monsters stay in hand:
    **Labyrinth Wall, Millennium Shield, Satellite Cannon, Darkblaze Dragon, Allure Queen LV7, Helios Duo Megistus**,
    and at 17 to 21% **Silent Abyss, Raging Earth, Firestorm Prominence, Destruction Cyclone**. The Wicked gods (three
    Tributes) are the same plus the deck model. *YGO-210* Sets the walls (Labyrinth Wall, Millennium Shield, Castle
    Gate) when the bot is outclassed; the effect-led ones (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7, Helios
-   Duo Megistus) are left for now.
+   Duo Megistus) are left for now. *YGO-217* read their scripts: Allure Queen LV7 (its steal needs Allure Queen LV5's
+   summon) and Darkblaze Dragon (doubles only when revived) are rightly held from the hand, and revival now weighs
+   Darkblaze at its doubled ATK; Satellite Cannon is Set as a wall, battle being unable to destroy it.
 7. **Misfiled**: Enchanting Fitting Room is tagged as removal (it summons the player's own Normal Monsters); Soul
    Release and Gravedigger Ghoul count as removal but only banish from the Graveyard (rarely worth a card anyway).
    Mystic Swordsman LV6 is offered a Tribute Summon and never takes it, with no reason given: to look at.
