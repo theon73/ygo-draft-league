@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import {
   apiDelete, apiPut, type BundlePassRow, type BundleRatingSetSummary, type BundleRatingSetView, type ClaudePass, type PassFeedback,
-  type RatedBundle, type RatedCard, type RatingSetSummary, type RatingSetView, type Verdict,
+  type GauntletStatsView, type RatedBundle, type RatedCard, type RatingSetSummary, type RatingSetView, type Verdict,
 } from "../../api/client";
 import { useSession } from "../../auth/session";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
@@ -17,6 +17,7 @@ import { useRatingQueue } from "./useRatingQueue";
 import { DEFAULT_ODDS, offerOdds, pct } from "./offerOdds";
 import { PassDecisionPanel } from "./ClaudePassPanel";
 import Select from "../../components/Select";
+import PickShare from "./PickShare";
 
 // The Gauntlet rating pages (site admins): go through a ratings file one card (YGO-46) or one bundle
 // (YGO-47) at a time and press 1-6 to set its value tier. Ratings save as you go; Export writes them
@@ -168,6 +169,23 @@ function NotAdmin() {
   return <section><h1>Card Ratings</h1><p>Only site admins can rate cards.</p></section>;
 }
 
+/**
+ * How the card is picked in Gauntlet drafts (YGO-219): its pick rate, the rate its tier would have had in the same
+ * offers (mostly beside its tier-mates), and its share, flagged when far off. Nothing until it's been offered.
+ */
+function DraftPicks({ card, minOffers }: { card: GauntletStatsView["cards"][number] | undefined; minOffers: number }) {
+  if (!card || card.rates.offered === 0) return null;
+  const v = card.pickVsTier;
+  return (
+    <div className="muted small draft-picks">
+      In drafts: taken {card.rates.picked} of {card.rates.offered} times offered
+      {v ? <> ({Math.round(card.rates.picked / card.rates.offered * 100)}%; its tier there would be {Math.round(v.expectedPickRate * 100)}%) · <PickShare v={v} />
+        {v.flag && <> · {v.flag === "above" ? "taken far more than its tier-mates" : "taken far less than its tier-mates"}</>}</>
+        : <> · a verdict after {minOffers} offers</>}
+    </div>
+  );
+}
+
 /** The page frame both rating pages share: header with export, the key help, progress tiles, filters, the item and recent list. */
 function RatingFrame({ title, set, exportUrl, exportPath, unexported, tiles, below, filters, keysExtra, actions, children }: {
   title: string; set: string; exportUrl: string; exportPath: string; unexported: number; tiles: ReactNode; below?: ReactNode; filters: ReactNode;
@@ -270,6 +288,11 @@ export default function RatingsPage() {
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [onlyUndraftable, setOnlyUndraftable] = useState(false);
   const [onlyLocked, setOnlyLocked] = useState(false);
+  // YGO-219: how each card is picked in Gauntlet drafts against its tier, from the stats (every Gauntlet, every pool).
+  const drafts = useApi<GauntletStatsView>(user?.admin ? "/gauntlet-stats?preset=all" : null, `${user?.identity}-all`);
+  const picks = useMemo(() => new Map((drafts.data?.cards ?? []).filter((c) => c.passcode !== null).map((c) => [c.passcode!, c])),
+    [drafts.data]);
+  const [offTier, setOffTier] = useState(false);
   // Core pool (YGO-85): "in" shows only core cards, "out" only the rest (to go through the list and add to it).
   const [core, setCore] = useState<"any" | "in" | "out">(startCore === "in" || startCore === "out" ? startCore : "any");
   // Undraftable cards are decided: out of the queue by default (unless you ask for only them).
@@ -283,8 +306,10 @@ export default function RatingsPage() {
     nameOf: (c) => c.name,
     matches: (c) => (kinds.length === 0 || kinds.includes(c.kind)) && (tiers.length === 0 || tiers.includes(String(c.tier)))
       && (!onlyUnreviewed || !c.reviewed) && (!onlyFlagged || c.flagged) && (onlyUndraftable ? c.undraftable : !hideUndraftable || !c.undraftable)
-      && (!onlyLocked || c.locked) && (core === "any" || c.core === (core === "in")) && (!q || c.name.toLowerCase().includes(q)),
-    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, hideUndraftable, onlyLocked, core, q]),
+      && (!onlyLocked || c.locked) && (core === "any" || c.core === (core === "in")) && (!q || c.name.toLowerCase().includes(q))
+      && (!offTier || !!picks.get(c.passcode)?.pickVsTier?.flag),
+    filterKey: JSON.stringify([kinds, tiers, onlyUnreviewed, onlyFlagged, onlyUndraftable, hideUndraftable, onlyLocked, core, q, offTier,
+      offTier && picks.size]),
     save: (c, tier) => apiPut<RatedCard>(`${base}/cards/${c.passcode}`, { tier }),
     remove: (c) => apiDelete(`${base}/cards/${c.passcode}`),
     cleared: (c) => ({ ...c, tier: c.fileTier, reviewed: c.fileReviewed, ratedBy: null, ratedAt: null }),
@@ -413,6 +438,8 @@ export default function RatingsPage() {
                      <label><input type="checkbox" checked={hideUndraftable} disabled={onlyUndraftable} onChange={(e) => setHideUndraftable(e.target.checked)} /> Hide undraftable</label>
                      <label><input type="checkbox" checked={onlyUndraftable} onChange={(e) => setOnlyUndraftable(e.target.checked)} /> Only undraftable</label>
                      <label><input type="checkbox" checked={onlyLocked} onChange={(e) => setOnlyLocked(e.target.checked)} /> Only locked</label>
+                     <label title="Taken in Gauntlet drafts far more or less often than its tier would be in the same offers">
+                       <input type="checkbox" checked={offTier} onChange={(e) => setOffTier(e.target.checked)} /> Only picked off their tier</label>
                      <label>Core pool{" "}
                        <Select className="compact sm" value={core} onChange={(v) => setCore(v as "any" | "in" | "out")} options={[
                          { value: "any", label: "any" }, { value: "in", label: "in it" }, { value: "out", label: "not in it" },
@@ -437,6 +464,7 @@ export default function RatingsPage() {
               {current.locked !== current.fileLocked && <> · {current.locked ? "Locked" : "No longer locked"}, not exported yet</>}
               {current.core !== current.fileCore && <> · {current.core ? "Added to" : "Taken out of"} the core pool, not exported yet</>}
             </div>
+            <DraftPicks card={picks.get(current.passcode)} minOffers={drafts.data?.minOffers ?? 20} />
             <TierButtons tier={current.tier} reviewed={current.reviewed} onRate={r.rate} />
             <div className="rate-nav">
               <button className={`sm flag-button${current.flagged ? " on" : ""}`} aria-pressed={current.flagged} onClick={toggleFlag}

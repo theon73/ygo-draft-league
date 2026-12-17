@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import type { GauntletHistory } from "../../api/client";
 import PlayerAvatar from "../../components/PlayerAvatar";
+import InfoTip from "../../components/InfoTip";
+import { RATING_INFO } from "./ratingInfo";
 
 // A player's ladder history (YGO-79): a line of their rating after each result, and every confirmed result that moved it,
 // newest first. Since YGO-84 these are parts of the profile page (ProfilePage), and the old address redirects there. A
@@ -29,9 +31,10 @@ export function HistoryTable({ entries }: { entries: Entry[] }) {
           <div className="table-scroll">
             <table className="standings history-table">
               <thead><tr>
-                <th>Date</th><th>Opponent</th><th title="Games won – lost">Games</th>
-                <th title="Your deck's score v theirs, when the result was reported" className="hide-phone">Decks</th>
-                <th title="How much it moved the rating">Change</th><th title="Rating after it">Rating</th>
+                <th>Date</th><th>Opponent</th><th>Games</th>
+                <th className="hide-phone">Decks<InfoTip label="About Decks">Your deck's score v theirs, when the result was reported. A stronger deck is expected to win more, so the rating moves less when it does.</InfoTip></th>
+                <th>Change<InfoTip label="About Change">How much the result moved the rating.</InfoTip></th>
+                <th>Rating<InfoTip label="About Rating">The rating after it. {RATING_INFO}</InfoTip></th>
                 <th className="hide-phone">Gauntlet</th>
               </tr></thead>
               <tbody>

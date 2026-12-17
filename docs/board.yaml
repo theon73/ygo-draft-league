@@ -106,20 +106,22 @@ items:
 
   # ---- Gauntlet March 2008, calibrated ----
 
-  - id: gauntlet-pick-rates
+  - id: YGO-219
     title: Cards whose pick rate disagrees with their tier
-    status: idea
+    status: doing
     epic: gauntlet-2008
     notes: >
-      An admin report from the offers already stored: how often each card is taken when shown, by tier, flagging the
-      outliers (hosting-readiness's "Later" item). No new data needed.
+      Built: each card's picks against what its tier would get in the same offers (PickRateModel), a Share column and
+      an "Only picked off their tier" filter on Stats > Cards and the card rating page, flagged from 20 offers. Offers
+      show one tier, so it compares a card with its tier-mates, not other tiers. Dev data (544 offers) has no card at
+      20 offers yet; flags appear as drafts add up.
     links: [docs/hosting-readiness.md]
 
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence
     status: idea
     epic: gauntlet-2008
-    needs: [YGO-207, gauntlet-pick-rates]
+    needs: [YGO-207, YGO-219]
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----

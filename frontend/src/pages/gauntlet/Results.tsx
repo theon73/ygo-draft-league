@@ -4,6 +4,7 @@ import { matchApi } from "../../api/duel";
 import { apiDelete, apiGet, apiPost, apiPut, type GauntletMatch, type GauntletPlayerRef, type GauntletRating, type GauntletResults } from "../../api/client";
 import { useConfirm, useToast } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
+import { RATING_INFO } from "./ratingInfo";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import PlayerLink from "../../components/PlayerLink";
 import Select from "../../components/Select";
@@ -164,8 +165,8 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
         <div className="table-scroll">
           <table className="standings results-standings">
             <thead>
-              <tr><th>#</th><th>Player</th><th title="Games won in this Gauntlet">Won</th><th title="Games lost in this Gauntlet">Lost</th>
-                <th title="Ladder rating, across every Gauntlet">Rating</th></tr>
+              <tr><th>#</th><th>Player</th><th>Won<InfoTip label="About Won and Lost">Games won and lost in this Gauntlet, in confirmed results.</InfoTip></th><th>Lost</th>
+                <th>Rating<InfoTip label="About Rating">{RATING_INFO}</InfoTip></th></tr>
             </thead>
             <tbody>
               {r.standings.map((s, i) => (

@@ -18,6 +18,7 @@ import { Matchups, matchLength } from "./SchedulePage";
 import { DraftSummary, RecentPicks } from "./SeasonDraftPage";
 import { useSeason } from "./SeasonLayout";
 import { isLive, matchLink } from "./SitePlay";
+import InfoTip from "../../components/InfoTip";
 import type { SiteMatchRef } from "../../api/client";
 
 // The season's Overview tab (YGO-31): where a season opens. What's waiting on you first, then
@@ -393,7 +394,7 @@ function StandingsSnippet({ standings }: { standings: SeasonStandings }) {
   if (rows.length === 0) return <p className="muted">No players yet.</p>;
   return (
     <table className="standings-snippet">
-      <thead><tr><th>#</th><th>Player</th><th>W–L</th><th title="Game difference">+/−</th></tr></thead>
+      <thead><tr><th>#</th><th>Player</th><th>W–L</th><th>+/−<InfoTip label="About +/−">Game difference: games won minus games lost.</InfoTip></th></tr></thead>
       <tbody>
         {rows.map((r, i) => (
           <tr key={r.memberId} className={`${r.you ? "mine" : ""}${me && r === me && i === rows.length - 1 && !top.includes(me) ? " gap-before" : ""}`}>
