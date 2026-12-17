@@ -67,7 +67,8 @@ public class GauntletLadder {
                         from gauntlet_match m
                         join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
                         join gauntlet_player pa on pa.id = m.player_a_id
-                        join gauntlet_player pb on pb.id = m.player_b_id""")
+                        join gauntlet_player pb on pb.id = m.player_b_id
+                        where not m.against_bot""")   // YGO-212: games against the bot never count
                 .query((rs, n) -> new Elo.Sitting(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getInt(4), rs.getInt(5),
                         (Double) rs.getObject(6), (Double) rs.getObject(7), rs.getTimestamp(8).toInstant()))
                 .list();

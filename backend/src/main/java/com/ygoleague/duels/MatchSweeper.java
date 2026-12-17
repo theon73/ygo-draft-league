@@ -29,9 +29,10 @@ class MatchSweeper {
         return t;
     });
 
-    MatchSweeper(Matches matches, @Value("${app.duels.match-sweep.tick-seconds:60}") long tickSeconds) {
+    MatchSweeper(Matches matches, GauntletBotDuels botDuels, @Value("${app.duels.match-sweep.tick-seconds:60}") long tickSeconds) {
         ticker.scheduleWithFixedDelay(() -> {
             try {
+                botDuels.settle();   // YGO-212: games against a Gauntlet's bot, recorded as they end
                 for (String code : matches.playing()) {
                     try {
                         matches.sweep(code);

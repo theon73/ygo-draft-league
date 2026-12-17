@@ -72,8 +72,9 @@ public class GauntletService {
     /** {@code userId}: their public user id, for their profile (YGO-84). */
     /** deckName (YGO-100): the player's name for their deck, or the default; deckNameSet: they chose it. */
     /** {@code finishedAt}: when the deck was finished (its last pick), null until then (YGO-132: shown as when it was drafted). */
+    /** {@code bot}: the Gauntlet's bot (YGO-212), drafting beside the players. */
     public record PlayerView(String playerId, String name, Long avatarPasscode, int picks, boolean finished, boolean you, String userId,
-                             String deckName, boolean deckNameSet, Instant finishedAt) {}
+                             String deckName, boolean deckNameSet, Instant finishedAt, boolean bot) {}
 
     /**
      * @param picksVisible whether other players' picks can be seen now (public picks, or ended)
@@ -148,7 +149,16 @@ public class GauntletService {
      * What creating a Gauntlet takes; settings fields are optional (defaults). {@code banListId} is
      * ignored since YGO-53 (no ban list), kept so older clients still work.
      */
-    public record CreateRequest(String name, LocalDate tcgCutoff, Long banListId, GauntletSettings settings) {}
+    public record CreateRequest(String name, LocalDate tcgCutoff, Long banListId, GauntletSettings settings, Boolean bot) {
+        /** {@code bot} (YGO-212): a bot drafts beside the players; missing reads as none. */
+        public CreateRequest {
+            bot = Boolean.TRUE.equals(bot);
+        }
+
+        public CreateRequest(String name, LocalDate tcgCutoff, Long banListId, GauntletSettings settings) {
+            this(name, tcgCutoff, banListId, settings, false);
+        }
+    }
 
     private static final int DEFAULT_MAX_COPIES = 3;
     private static final SecureRandom SEEDS = new SecureRandom();
@@ -163,13 +173,15 @@ public class GauntletService {
     private final BundleRatings bundleRatings;
     private final UnlockRules unlockRules;
     private final CustomArchetypes customArchetypes;
+    private final MeasuredPower power;
     private final TransactionTemplate rehearsal;
     private final int pastAfterDays;
 
     public GauntletService(JdbcClient jdbc, ObjectMapper json, PublicIds ids, SynergyIndexCache synergy, CardRatings ratings,
                            GauntletPackages packages, GauntletBundles bundles, BundleRatings bundleRatings, UnlockRules unlockRules,
-                           CustomArchetypes customArchetypes, PlatformTransactionManager tx,
+                           CustomArchetypes customArchetypes, MeasuredPower power, PlatformTransactionManager tx,
                            @Value("${app.gauntlet.past-after-days:3}") int pastAfterDays) {
+        this.power = power;
         this.rehearsal = new TransactionTemplate(tx);
         this.pastAfterDays = pastAfterDays;
         this.jdbc = jdbc;
@@ -215,7 +227,72 @@ public class GauntletService {
                 .param("s", json.writeValueAsString(settings)).param("seed", SEEDS.nextLong())
                 .param("j", InviteCodes.next()).query(Long.class).single();
         addPlayer(id, user.userId());
+        if (req.bot()) addBot(id);
         return ids.encode(PublicIdType.GAUNTLET, id);
+    }
+
+    // ---- The bot (YGO-212) ------------------------------------------------------------------------
+
+    /**
+     * The system users bots play as (YGO-212): "Bot" is {@code gauntlet-bot}, "Bot 2" {@code gauntlet-bot-2} and so on, one
+     * per seat, since a Gauntlet seats a user once. Bots are recognised by this prefix.
+     */
+    public static final String BOT_KEY = "gauntlet-bot";
+
+    /** The SQL test for a bot's user, given the {@code app_user} alias. */
+    public static String isBot(String alias) {
+        return "coalesce(" + alias + ".system_key like '" + BOT_KEY + "%', false)";
+    }
+
+    /** At most this many bots in one Gauntlet (a technical cap: each drafts its whole deck when added). */
+    public static final int MAX_BOTS = 7;
+
+    /** Bot number {@code n}'s user, made if it's missing (as the bot decks' owner is, {@code BotLibrary}). */
+    long botUserId(int n) {
+        String key = n == 1 ? BOT_KEY : BOT_KEY + "-" + n;
+        jdbc.sql("insert into app_user (display_name, system_key) values (:name, :k) on conflict (system_key) do nothing")
+                .param("name", n == 1 ? "Bot" : "Bot " + n).param("k", key).update();
+        return jdbc.sql("select id from app_user where system_key = :k").param("k", key).query(Long.class).single();
+    }
+
+    /**
+     * Any player adds a bot (Theo, 2026-12-16: "players should be able to add more bots when in the gauntlet"), at any
+     * time until the Gauntlet is deleted, even after the drafting ended: a bot only drafts its own deck, so it never
+     * sees anyone else's. Returns the Gauntlet as it now stands.
+     */
+    @Transactional
+    public GauntletView addBot(String gauntletId, CurrentUser user) {
+        Row g = require(gauntletId, user);
+        jdbc.sql("select id from gauntlet where id = :g for update").param("g", g.id).query(Long.class).single();   // one add at a time
+        addBot(g.id);
+        return view(load(g.id).orElseThrow(), user);
+    }
+
+    /**
+     * Seats the next bot and drafts its whole deck at once (Theo: "all at once at the start"), each pick by
+     * {@link GauntletBot} from the offers a player would get. Its picks follow the Gauntlet's visibility setting, as
+     * anyone's.
+     */
+    private void addBot(long gauntletId) {
+        List<String> seated = jdbc.sql("select u.system_key from gauntlet_player p join app_user u on u.id = p.user_id "
+                        + "where p.gauntlet_id = :g and " + isBot("u")).param("g", gauntletId).query(String.class).list();
+        if (seated.size() >= MAX_BOTS) throw bad("A Gauntlet can have at most " + MAX_BOTS + " bots");
+        int n = 1;
+        while (seated.contains(n == 1 ? BOT_KEY : BOT_KEY + "-" + n)) n++;
+        long botUser = botUserId(n);
+        addPlayer(gauntletId, botUser);
+        Row g = load(gauntletId).orElseThrow();
+        Player bot = player(gauntletId, botUser);
+        lockPlayer(bot.id);
+        for (int guard = 0; guard < 4 * g.settings.deckSize() + 10; guard++) {
+            OfferView offer = currentOffer(g, bot);
+            GauntletBot.Choice c = GauntletBot.choose(offer, power, bot.seed);
+            Optional<OfferView> next = c.pkg() != null ? takePackage(g, bot, c.pkg())
+                    : c.bundle() != null ? takeBundle(g, bot, offer.pickNumber(), c.bundle())
+                    : takeCard(g, bot, offer.pickNumber(), c.cardId());
+            if (next.isEmpty()) return;
+        }
+        throw new IllegalStateException("the bot's draft didn't finish");
     }
 
     /** What an invite link leads to; works signed out (the code is the secret). */
@@ -324,6 +401,7 @@ public class GauntletService {
     private GauntletView view(Row g, CurrentUser user) {
         List<PlayerView> players = jdbc.sql("""
                         select p.id, u.id as user_id, u.display_name, u.avatar_passcode, p.finished_at, p.deck_name,
+                               coalesce(u.system_key like 'gauntlet-bot%', false) as bot,
                                (select count(*) from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null) as picks
                         from gauntlet_player p join app_user u on u.id = p.user_id
                         where p.gauntlet_id = :g order by p.joined_at, p.id""")
@@ -333,7 +411,7 @@ public class GauntletService {
                         rs.getTimestamp("finished_at") != null, rs.getLong("user_id") == user.userId(),
                         ids.encode(PublicIdType.USER, rs.getLong("user_id")),
                         deckName(rs.getString("deck_name"), rs.getString("display_name"), rs.getLong("id")), rs.getString("deck_name") != null,
-                        instant(rs, "finished_at")))
+                        instant(rs, "finished_at"), rs.getBoolean("bot")))
                 .list();
         PlayerView you = players.stream().filter(PlayerView::you).findFirst().orElse(null);
         boolean hasResults = hasResults(g.id);
@@ -510,6 +588,11 @@ public class GauntletService {
         if (current.packages() != null) throw conflict("Choose a package first");
         if (current.pickNumber() != pickNumber) throw conflict("That offer has already been picked from; reload");
         if (current.cards().stream().noneMatch(c -> c.cardId() == cardId)) throw bad("That card isn't in the offer");
+        return takeCard(g, me, pickNumber, cardId);
+    }
+
+    /** Takes a card from the current offer (checked by the caller); the next offer, or empty when done. */
+    private Optional<OfferView> takeCard(Row g, Player me, int pickNumber, long cardId) {
         jdbc.sql("update gauntlet_offer set chosen_card_id = :c, picked_at = now() where player_id = :p and pick_number = :n")
                 .param("c", cardId).param("p", me.id).param("n", pickNumber).update();
         if (pickNumber >= g.settings.deckSize()) {
@@ -616,6 +699,12 @@ public class GauntletService {
         if (current.packages() != null) throw conflict("Choose a package first");
         if (current.pickNumber() != pickNumber) throw conflict("That offer has already been picked from; reload");
         if (current.bundle() == null || !current.bundle().name().equals(name)) throw bad("That bundle isn't in the offer");
+        return takeBundle(g, me, pickNumber, name);
+    }
+
+    /** Takes the current offer's bundle {@code name} (checked by the caller); the next offer, or empty when done. */
+    private Optional<OfferView> takeBundle(Row g, Player me, int pickNumber, String name) {
+        OfferView current = currentOffer(g, me);
         addExtraDeck(me.id, current.bundle().extraDeck(), name, pickNumber);
         List<Long> cardIds = current.bundle().cards().stream().map(CatalogCard::cardId).toList();
         Map<Long, CardKind> kinds = kinds(cardIds);
@@ -653,8 +742,14 @@ public class GauntletService {
         lockPlayer(me.id);
         OfferView current = currentOffer(g, me);
         if (current.packages() == null) throw conflict("There's no package to choose; reload");
-        PackageOption chosen = current.packages().stream().filter(o -> o.name().equals(name)).findFirst()
-                .orElseThrow(() -> bad("That package isn't on offer"));
+        current.packages().stream().filter(o -> o.name().equals(name)).findFirst().orElseThrow(() -> bad("That package isn't on offer"));
+        return takePackage(g, me, name);
+    }
+
+    /** Takes the opening package {@code name} (checked by the caller); the next offer. */
+    private Optional<OfferView> takePackage(Row g, Player me, String name) {
+        OfferView current = currentOffer(g, me);
+        PackageOption chosen = current.packages().stream().filter(o -> o.name().equals(name)).findFirst().orElseThrow();
         Map<Long, CardKind> kinds = kinds(chosen.cards().stream().map(CatalogCard::cardId).toList());
         addExtraDeck(me.id, chosen.extraDeck(), name, 1);
         int n = 0;
@@ -718,12 +813,17 @@ public class GauntletService {
         if (keptOnDelete(g.status, hasResults(g.id))) {
             jdbc.sql("update gauntlet set archived_at = now() where id = :g").param("g", g.id).update();
         } else {
+            // Games against the bot (YGO-212) don't keep a Gauntlet: they go with it.
+            jdbc.sql("delete from gauntlet_match_report where match_id in (select id from gauntlet_match where gauntlet_id = :g)")
+                    .param("g", g.id).update();
+            jdbc.sql("delete from gauntlet_match where gauntlet_id = :g").param("g", g.id).update();
             jdbc.sql("delete from gauntlet where id = :g").param("g", g.id).update();
         }
     }
 
+    /** Whether a result between players was recorded; games against the bot (YGO-212) don't count. */
     private boolean hasResults(long gauntletId) {
-        return jdbc.sql("select exists (select 1 from gauntlet_match where gauntlet_id = :g)").param("g", gauntletId)
+        return jdbc.sql("select exists (select 1 from gauntlet_match where gauntlet_id = :g and not against_bot)").param("g", gauntletId)
                 .query(Boolean.class).single();
     }
 

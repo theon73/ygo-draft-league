@@ -1194,6 +1194,8 @@ export interface GauntletPlayer {
   deckNameSet: boolean;
   /** When the deck was finished (its last pick); null until then (YGO-132). */
   finishedAt?: string | null;
+  /** The Gauntlet's bot (YGO-212): it drafted its whole deck when the Gauntlet was made. */
+  bot?: boolean;
 }
 
 export interface GauntletView {
@@ -1361,6 +1363,8 @@ export interface GauntletMatch {
   walkover: boolean;
   /** The game's duel, for its replay: only when you played it. */
   replay: string | null;
+  /** A game against the bot (YGO-212): listed, but not in standings, the ladder or card stats. */
+  againstBot?: boolean;
 }
 
 /** A player's ladder rating across every Gauntlet (YGO-78). */
@@ -1384,6 +1388,10 @@ export interface GauntletResults {
   notPlayed: GauntletPlayerRef[][];
   /** Ladder ratings by player id, for players with a game (YGO-78). */
   ratings: Record<string, GauntletRating>;
+  /** The Gauntlet's bots, in the order they were added (YGO-212). */
+  bots?: GauntletPlayerRef[];
+  /** Why you can't duel a bot now; null when you can (or there are no bots). */
+  cantDuelBot?: string | null;
 }
 
 /**
@@ -1448,12 +1456,16 @@ export interface GauntletLadder {
  */
 export interface GauntletPreset {
   id: string; name: string; summary: string | null; builtIn: boolean; tcgCutoff: string | null; settings: GauntletSettings;
+  /** YGO-212: the Gauntlet starts with a bot drafting beside you (Bot Gauntlet). */
+  bot?: boolean;
 }
 
 export interface CreateGauntletRequest {
   name: string;
   tcgCutoff: string;
   settings: Partial<GauntletSettings>;
+  /** YGO-212: a bot drafts beside the players. */
+  bot?: boolean;
 }
 
 // ---- Gauntlet card ratings (YGO-46, site admins) -------------------------------------------

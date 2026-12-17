@@ -53,10 +53,12 @@ public class GauntletController {
     private final GauntletResults results;
     private final GauntletStats stats;
     private final GauntletLadder ladder;
+    private final com.ygoleague.duels.GauntletBotDuels botDuels;
 
     public GauntletController(GauntletService gauntlets, GauntletPresets presets, GauntletResults results, GauntletStats stats,
-                              GauntletLadder ladder) {
+                              GauntletLadder ladder, com.ygoleague.duels.GauntletBotDuels botDuels) {
         this.ladder = ladder;
+        this.botDuels = botDuels;
         this.gauntlets = gauntlets;
         this.presets = presets;
         this.results = results;
@@ -85,7 +87,27 @@ public class GauntletController {
 
     @GetMapping("/api/gauntlets/{id}/results")
     public ResultsView results(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        botDuels.settle();   // games against the bot that ended since (YGO-212)
         return results.results(id, user);
+    }
+
+    /** The duel started against the Gauntlet's bot (YGO-212). */
+    public record BotDuel(java.util.UUID id) {}
+
+    /**
+     * Adds a bot to the Gauntlet (YGO-212): any player, until it's deleted; the bot drafts its whole deck at once.
+     * Returns the Gauntlet as it now stands.
+     */
+    @PostMapping("/api/gauntlets/{id}/bots")
+    public GauntletService.GauntletView addBot(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
+        return gauntlets.addBot(id, user);
+    }
+
+    /** Starts a duel against one of the Gauntlet's bots, your deck against its; the body (which bot, lobby settings) is optional. */
+    @PostMapping("/api/gauntlets/{id}/bot-duel")
+    public BotDuel duelBot(@PathVariable String id, @RequestBody(required = false) com.ygoleague.duels.GauntletBotDuels.Start body,
+                           @AuthenticationPrincipal CurrentUser user) {
+        return new BotDuel(botDuels.start(id, body, user));
     }
 
     /** Records a new match against an opponent, from your side. */

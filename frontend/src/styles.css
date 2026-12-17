@@ -1561,6 +1561,7 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .gauntlet-players { list-style: none; padding: 0; margin: 0; }
 .gauntlet-players li { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); }
 .gauntlet-players li.active { background: var(--accent-wash); }
+.gauntlet-side .add-bot { display: flex; align-items: center; gap: 0.4rem; margin: 0.6rem 0 0; }
 .gauntlet-players .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-group h4 { margin: 0.75rem 0 0.3rem; font-size: 0.85rem; color: var(--text-2); }
 .deck-panel.wide .deck-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1.25rem; }

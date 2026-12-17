@@ -14,6 +14,8 @@ import Select from "../../components/Select";
 // correct or remove any result. Each confirmed result moves both players' ladder ratings (YGO-78), shown beside it.
 // YGO-149: games are played in the app instead. "Duel" challenges another player, and each game is recorded by itself
 // as it ends; reporting by hand stays, tucked away, for games played elsewhere (Dueling Nexus, another sim).
+// YGO-212: a Gauntlet can have bots. You duel them from here (a practice duel against its deck); its games are listed
+// but never count for standings, the ladder or card stats.
 
 /** The Results section's data, refetched every 20 s while the tab is visible (no live push yet). */
 export function useGauntletResults(gauntletId: string, enabled: boolean) {
@@ -132,7 +134,8 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
     if (!(await confirmDialog({ title: "Remove this match?", message: <>{scoreLine(m)} won't count any more. Its history is kept.</>, confirmLabel: "Remove match", danger: true }))) return;
     await act(() => apiDelete(`${base}/${m.id}`), "Match removed.");
   };
-  const showStandings = r.matches.some((m) => m.status === "CONFIRMED");
+  // Games against the bot (YGO-212) aren't in the standings, so they don't show the table either.
+  const showStandings = r.matches.some((m) => m.status === "CONFIRMED" && !m.againstBot);
 
   return (
     <section className="panel gauntlet-results" id="results">
@@ -144,6 +147,8 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
           or winning with a weaker deck, gains more.
         </InfoTip>
       </h2>
+
+      {(r.bots?.length ?? 0) > 0 && <BotPanel gauntletId={gauntletId} bots={r.bots!} cant={r.cantDuelBot ?? null} />}
 
       {r.cantReport ? <p className="muted small">{r.cantReport}</p> : (
         <>
@@ -185,6 +190,7 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
               <div className="match-line">
                 <span className="match-score">{scoreLine(m)}</span>
                 <MatchStatus m={m} />
+                {m.againstBot && <span className="muted small" title="Games against the bot don't count for standings, the ladder rating or card stats">not counted</span>}
                 {m.walkover && <span className="muted small" title="Won without being played out: not in card stats">walkover</span>}
                 {m.replay && <Link to={`/duels/${m.replay}/replay`} className="small">Replay</Link>}
                 {m.changeA !== null && (
@@ -289,6 +295,49 @@ function DuelPanel({ gauntletId, opponents }: { gauntletId: string; opponents: G
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/**
+ * Duel one of the Gauntlet's bots (YGO-212): a practice duel, your deck against its, that records itself in the list as it
+ * ends. It plays at once: no challenge to accept.
+ */
+function BotPanel({ gauntletId, bots, cant }: { gauntletId: string; bots: GauntletPlayerRef[]; cant: string | null }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const duel = async (bot: GauntletPlayerRef) => {
+    setBusy(bot.playerId);
+    try {
+      const { id } = await apiPost<{ id: string }>(`/gauntlets/${gauntletId}/bot-duel`, { botId: bot.playerId });
+      navigate(`/duels/${id}`);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="gauntlet-duel">
+      <div className="gauntlet-duel-head">
+        <strong className="small">Practice</strong>
+        <InfoTip label="Bots">
+          Each bot drafted its deck as it joined. Games against bots are listed below but don't count for standings, the
+          ladder rating or card stats. Add more bots from the Players list.
+        </InfoTip>
+      </div>
+      <ul className="gauntlet-duel-list">
+        {bots.map((b) => (
+          <li key={b.playerId}>
+            <PlayerAvatar name={b.name} passcode={b.avatarPasscode} size="sm" />
+            <span className="gauntlet-duel-name">{b.name}</span>
+            <button type="button" className="sm" disabled={busy !== null || cant !== null} title={cant ?? undefined} onClick={() => void duel(b)}>
+              {busy === b.playerId ? "Starting…" : "Duel"}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {cant && <p className="muted small">{cant}</p>}
     </div>
   );
 }

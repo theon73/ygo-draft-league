@@ -417,11 +417,16 @@ public class Practice {
     private Loaded opponent(long userId, Loaded mine, String opponentId) {
         Optional<Long> player = ids.decode(PublicIdType.GAUNTLET_PLAYER, opponentId);
         if (player.isPresent()) {
+            // YGO-212: a Gauntlet's own bots, for its players whose decks are done (as two players may duel then).
             boolean ok = db.sql("""
                             select count(*) from gauntlet_player p join gauntlet g on g.id = p.gauntlet_id
-                            where p.id = ? and p.finished_at is not null and (g.status = 'ENDED' or p.user_id = ?)
+                            where p.id = ? and p.finished_at is not null
+                              and (g.status = 'ENDED' or p.user_id = ?
+                                   or p.user_id in (select id from app_user where system_key like 'gauntlet-bot%')
+                                      and exists (select 1 from gauntlet_player me where me.gauntlet_id = g.id and me.user_id = ?
+                                                  and me.finished_at is not null))
                               and (? or g.tcg_cutoff = ?)""")
-                    .params(player.get(), userId, mine.source() == Source.EDITOR, mine.cutoff()).query(Integer.class).single() > 0;
+                    .params(player.get(), userId, userId, mine.source() == Source.EDITOR, mine.cutoff()).query(Integer.class).single() > 0;
             if (!ok) throw noOpponent();
             return gauntlet(player.get());
         }
