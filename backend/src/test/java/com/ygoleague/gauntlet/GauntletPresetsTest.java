@@ -49,7 +49,11 @@ class GauntletPresetsTest {
     @Test
     void theBuiltInPresetsAreTheAgreedList() {
         List<Preset> list = presets.list(alice);
-        assertEquals(List.of("Standard", "High power", "No packages", "Pure random"), list.stream().map(Preset::name).toList());
+        assertEquals(List.of("Standard", "High power", "No packages", "Pure random", "Bot Gauntlet"), list.stream().map(Preset::name).toList());
+        Preset bot = list.getLast();
+        assertTrue(bot.bot(), "YGO-212: Bot Gauntlet starts with a bot");
+        assertEquals(byId(list, GauntletPresets.STANDARD), bot.settings(), "with Standard's settings");
+        assertTrue(list.stream().filter(p -> p != bot).noneMatch(Preset::bot));
         assertTrue(list.stream().allMatch(p -> p.builtIn() && p.tcgCutoff() == null && p.summary() != null), "built-ins keep the chosen card pool");
 
         GauntletSettings standard = byId(list, GauntletPresets.STANDARD);
@@ -84,12 +88,12 @@ class GauntletPresetsTest {
         assertEquals(GOAT, saved.tcgCutoff(), "a saved preset keeps its card pool");
 
         List<Preset> list = presets.list(alice);
-        assertEquals(5, list.size());
+        assertEquals(6, list.size());
         Preset back = list.getLast();
         assertEquals(saved.id(), back.id());
         assertFalse(back.settings().balanced());
         assertTrue(back.settings().picksPublic());
-        assertEquals(4, presets.list(bob).size(), "private to its owner");
+        assertEquals(5, presets.list(bob).size(), "private to its owner");
 
         Preset renamed = presets.update(saved.id(), new SaveRequest("Goat chaos", GOAT, mine), alice);
         assertEquals("Goat chaos", renamed.name());
@@ -97,7 +101,7 @@ class GauntletPresetsTest {
         assertEquals(HttpStatus.NOT_FOUND, status(() -> presets.delete(saved.id(), bob)));
 
         presets.delete(saved.id(), alice);
-        assertEquals(4, presets.list(alice).size());
+        assertEquals(5, presets.list(alice).size());
     }
 
     @Test

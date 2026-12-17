@@ -42,6 +42,9 @@ export const gauntletInviteLink = (code: string) => `${window.location.origin}/g
 // column has the players (progress always, cards when picks are visible) and the deck you're
 // looking at: yours by default, or another player's.
 /** Inside a top offer: per-card weights (YGO-56), or the old Elite / Premium / Broken split a pre-YGO-56 Gauntlet keeps. */
+/** The most bots one Gauntlet can have (GauntletService.MAX_BOTS). */
+const MAX_BOTS = 7;
+
 export default function GauntletPage() {
   const { id = "" } = useParams();
   const { session } = useSession();
@@ -58,6 +61,7 @@ export default function GauntletPage() {
   const [deckVersion, setDeckVersion] = useState(0);
   // Results (YGO-76): fetched beside the view; the match being disputed, reported again or corrected.
   const results = useGauntletResults(id, !!user && !!g);
+  const [addingBot, setAddingBot] = useState(false);   // YGO-212
   const [editingMatch, setEditingMatch] = useState<{ matchId: string; mode: "report" | "correct" | "dispute" } | null>(null);
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -209,6 +213,21 @@ export default function GauntletPage() {
     }
   };
 
+  // YGO-212: any player adds a bot, any time until the Gauntlet is deleted; it drafts its whole deck at once.
+  const addBot = async () => {
+    setAddingBot(true);
+    try {
+      await apiPost(`/gauntlets/${id}/bots`);
+      view.reload();
+      results.reload();
+      toast("A bot joined and drafted its deck. Duel it from Results once your deck is done.", "good");
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    } finally {
+      setAddingBot(false);
+    }
+  };
+
   const rename = async () => {
     const name = (renaming ?? "").trim();
     if (!name || name === g.name) { setRenaming(null); return; }
@@ -303,7 +322,9 @@ export default function GauntletPage() {
               {g.players.map((p) => (
                 <li key={p.playerId} className={p.playerId === viewedPlayer?.playerId ? "active" : undefined}>
                   <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
-                  <span className="who"><PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="muted"> (you)</span>}</span>
+                  {/* The bot (YGO-212) has no profile: its name, "Bot", says what it is. */}
+                  <span className="who" title={p.bot ? "Drafted its deck as the Gauntlet started; duel it from Results" : undefined}>
+                    <PlayerLink userId={p.bot ? undefined : p.userId} name={p.name} />{p.you && <span className="muted"> (you)</span>}</span>
                   <RatingTag rating={results.data?.ratings[p.playerId]} />
                   <span className="muted small" title={p.finishedAt ? `Drafted ${draftedAt(p.finishedAt)}` : undefined}>
                     {p.finished ? <>✓ {p.finishedAt ? draftedAt(p.finishedAt) : "done"}</> : `${p.picks}/${g.settings.deckSize}`}
@@ -314,6 +335,18 @@ export default function GauntletPage() {
                 </li>
               ))}
             </ul>
+            {g.you && !g.archivedAt && g.players.filter((p) => p.bot).length < MAX_BOTS && (
+              <p className="add-bot">
+                <button type="button" className="sm" disabled={addingBot} onClick={() => void addBot()}>
+                  {addingBot ? "Adding a bot…" : "Add a bot"}
+                </button>
+                <InfoTip label="Bots">
+                  A bot drafts its whole deck as it joins, by the same rules, so there's someone to play. Duel it from Results
+                  once your deck is done. Games against bots are listed there, but don't count for standings, the ladder
+                  rating or card stats.
+                </InfoTip>
+              </p>
+            )}
           </section>
           {offer !== null && deckPanel("")}
         </aside>

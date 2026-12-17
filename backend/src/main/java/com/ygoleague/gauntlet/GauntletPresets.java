@@ -27,8 +27,16 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class GauntletPresets {
 
-    /** A preset as the page shows it. {@code tcgCutoff} is null for built-ins: they keep the chosen card pool. */
-    public record Preset(String id, String name, String summary, boolean builtIn, LocalDate tcgCutoff, GauntletSettings settings) {}
+    /**
+     * A preset as the page shows it. {@code tcgCutoff} is null for built-ins: they keep the chosen card pool. {@code bot}
+     * (YGO-212): the Gauntlet starts with a bot drafting beside you.
+     */
+    public record Preset(String id, String name, String summary, boolean builtIn, LocalDate tcgCutoff, GauntletSettings settings,
+                         boolean bot) {
+        Preset(String id, String name, String summary, boolean builtIn, LocalDate tcgCutoff, GauntletSettings settings) {
+            this(id, name, summary, builtIn, tcgCutoff, settings, false);
+        }
+    }
 
     /** Saving or replacing a player's preset. */
     public record SaveRequest(String name, LocalDate tcgCutoff, GauntletSettings settings) {}
@@ -53,6 +61,14 @@ public class GauntletPresets {
                     settings(false, false, null, GauntletSettings.TierMix.BALANCED, false, false, null)),
             builtIn(PURE_RANDOM, "Pure random", "Three random cards each pick, whatever their tier: no packages, bundles, synergy or unlocks.",
                     settings(false, false, null, null, false, false, null).withoutUnlocks()));
+
+    /**
+     * Bot Gauntlet (YGO-212, Theo 2026-12-16): Standard's settings, with a bot drafting beside you. Only on the New Gauntlet
+     * page: a bot isn't a setting, so stats count these Gauntlets as Standard.
+     */
+    public static final Preset BOT_GAUNTLET = new Preset("bot", "Bot Gauntlet",
+            "Standard, with a bot drafting beside you to duel; add more bots from the Gauntlet any time.",
+            true, null, BUILT_IN.getFirst().settings(), true);
 
     /** What stats call a Gauntlet made without a built-in's settings (a saved preset, or the full form). */
     public static final String CUSTOM = "custom";
@@ -94,6 +110,7 @@ public class GauntletPresets {
     @Transactional(readOnly = true)
     public List<Preset> list(CurrentUser user) {
         List<Preset> out = new ArrayList<>(BUILT_IN);
+        out.add(BOT_GAUNTLET);
         out.addAll(jdbc.sql("select id, name, tcg_cutoff, settings::text from gauntlet_preset where owner_user_id = :u order by lower(name)")
                 .param("u", user.userId())
                 .query((rs, n) -> saved(rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDate.class), rs.getString(4))).list());
@@ -150,7 +167,7 @@ public class GauntletPresets {
     private static String validName(SaveRequest req) {
         String name = req.name() == null ? "" : req.name().strip();
         if (name.isEmpty() || name.length() > MAX_NAME) throw bad("A preset needs a name of 1 to " + MAX_NAME + " characters");
-        if (BUILT_IN.stream().anyMatch(p -> p.name().toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT)))) {
+        if (java.util.stream.Stream.concat(BUILT_IN.stream(), java.util.stream.Stream.of(BOT_GAUNTLET)).anyMatch(p -> p.name().toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT)))) {
             throw bad("\"" + name + "\" is a built-in preset; choose another name");
         }
         if (req.tcgCutoff() == null) throw bad("A preset needs a card pool: a TCG cutoff date");

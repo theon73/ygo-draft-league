@@ -125,10 +125,13 @@ public class GauntletStats {
             return new G(rs.getLong(1), preset, "ENDED".equals(rs.getString(4)));
         }).list();
         // Players with a confirmed result (YGO-96): their drafts are the ones that count, in Gauntlets whose drafting ended.
+        // Games against the bot (YGO-212) never count, so neither the bot's draft nor a draft only played against it does.
         Set<Long> playedPlayers = new HashSet<>(jdbc.sql("""
                         select m.player_a_id from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
+                        where not m.against_bot
                         union
-                        select m.player_b_id from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'""")
+                        select m.player_b_id from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
+                        where not m.against_bot""")
                 .query(Long.class).list());
         Set<Long> playedGauntlets = playedPlayers.isEmpty() ? Set.of() : new HashSet<>(jdbc.sql(
                         "select distinct gauntlet_id from gauntlet_player where id in (:p)").param("p", playedPlayers).query(Long.class).list());
@@ -170,7 +173,7 @@ public class GauntletStats {
         List<Match> matches = scopeIds.isEmpty() ? List.of() : jdbc.sql("""
                         select m.player_a_id, m.player_b_id, r.games_a, r.games_b, m.created_at
                         from gauntlet_match m join gauntlet_match_report r on r.match_id = m.id and r.status = 'CONFIRMED'
-                        where m.gauntlet_id in (:g) and not m.walkover""")
+                        where m.gauntlet_id in (:g) and not m.walkover and not m.against_bot""")
                 .param("g", scopeIds)
                 .query((rs, n) -> new Match(rs.getLong(1), rs.getLong(2), rs.getInt(3), rs.getInt(4), rs.getTimestamp(5).toInstant()))
                 .list();

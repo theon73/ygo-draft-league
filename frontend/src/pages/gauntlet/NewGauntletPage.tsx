@@ -82,6 +82,7 @@ export default function NewGauntletPage() {
   const [name, setName] = useState("");
   const [format, setFormat] = useState<string>("");   // the format dropdown: a list id, or "" for any date
   const [cutoff, setCutoff] = useState("");
+  const [bot, setBot] = useState(false);   // YGO-212: a bot drafts beside you (the Bot Gauntlet preset)
   const [deckSize, setDeckSize] = useState(40);
   const [balanced, setBalanced] = useState(true);
   const [props, setProps] = useState(defaultProportions(40));
@@ -206,6 +207,7 @@ export default function NewGauntletPage() {
 
   const choose = (p: GauntletPreset) => {
     applySettings(p.settings);
+    setBot(!!p.bot);
     if (p.tcgCutoff) {
       setCutoff(p.tcgCutoff);
       const list = lists.find((b) => b.effectiveDate === p.tcgCutoff);
@@ -292,7 +294,7 @@ export default function NewGauntletPage() {
   const create = async () => {
     setBusy(true);
     setError(null);
-    const body: CreateGauntletRequest = { name: name.trim(), tcgCutoff: cutoff, settings: settingsBody() };
+    const body: CreateGauntletRequest = { name: name.trim(), tcgCutoff: cutoff, settings: settingsBody(), bot };
     try {
       const { id } = await apiPost<{ id: string }>("/gauntlets", body);
       navigate(`/gauntlets/${id}`);

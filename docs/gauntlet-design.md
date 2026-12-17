@@ -578,6 +578,22 @@ Theo noticed locked cards with no way to unlock them (the Neo Space cards). A re
 - **Hover to see a card** in the bundle reviewer: card names and thumbnails open the full card (image and text), as in the workshop.
 - **Reviewing bundles:** the bundle rating page has a **Review bundles** mode (`?pass=1`): every bundle, Claude's new ones first, then Claude's earlier drafts, then Theo's (workshop and starters), from `docs/bundle-review.csv` (source, tier, Claude's reason, and notes such as a tier far from its cards' average). Agree (A) confirms the bundle at its tier and moves on; disagree (D) and question (Q) stay with a note; 1–6 still rate; "Edit its cards" opens the card review page on the bundle's first card (`?q=`). Verdicts go to `backend/data/review-feedback/<set>-bundles.json`. The review store (`ClaudeReviews`) now serves both reviews (`unlocks`, `bundles`); the unlock verdict file keeps its name.
 
+## Solo Gauntlet: the bot (YGO-212, Theo 2026-12-16)
+
+A Gauntlet can have bots, so it can be played alone: the **Bot Gauntlet** preset on New Gauntlet (Standard's settings with a bot; it's not one of the presets stats group by, since a bot isn't a setting) starts with one, and any player adds more with **Add a bot** under Players, at any time until the Gauntlet is deleted, even after the drafting ended (a bot drafts only its own deck), up to 7.
+
+- **Who they are:** system users, `Bot`, `Bot 2`, … (`app_user.system_key` `gauntlet-bot`, `gauntlet-bot-2`, …, made on first use), seated like any player; one per seat, since a Gauntlet seats a user once. They have no username, so they can't be found or befriended, and a seat stays a real `gauntlet_player` row (no nullable user id).
+- **When one drafts:** all at once, as it's added, through the same offers as everyone (`GauntletService.addBot`), so its deck is finished from the start. Its picks follow the Gauntlet's visibility: private ones show when the drafting ends.
+- **How it picks** (`gauntlet.GauntletBot`, pure and seeded by the Gauntlet):
+  1. **Tier:** a card's tier, except that a card the card-power sim flagged (`gauntlet/card-power/<set>.csv`, from `duel-service/pools/card-power-2008.csv`; `MeasuredPower`) counts at the sim's suggested tier when both are 1 to 3. Ban-list tiers (Undraftable/locked) are never moved.
+  2. **Synergy:** ties go to the card with more synergy chips with the deck so far.
+  3. **Measured power:** then to the higher measured improvement when drawn (shrunk toward its tier).
+  4. **A seeded coin flip.**
+  - A bundle is taken when its tier beats the best card's. The opening package with the best average tier is taken.
+  - A pool with no measurement falls back to tier, then synergy.
+- **Facing them:** each bot's Duel button in Results starts a practice duel, your deck against its (`POST /api/gauntlets/{id}/bot-duel` with `botId`; `POST /api/gauntlets/{id}/bots` adds one). Each game records itself when the duel ends (`gauntlet_bot_duel`, settled when Results loads, by the match sweeper, and before the next bot duel) as a confirmed match with `gauntlet_match.against_bot`.
+- **What it counts for:** nothing. Bot games are listed ("not counted") but left out of standings, "not played yet", the ladder, Gauntlet stats and card stats, and they don't keep a deleted Gauntlet archived. Bots can't be reported against or challenged.
+
 ## Metrics and rating (goal, not scheduled; Theo, 2026-11-30)
 
 What the Gauntlet should keep and eventually show, in an ideal world. None of it is in a ticket yet; it's written down so earlier tickets don't throw away the data it needs.

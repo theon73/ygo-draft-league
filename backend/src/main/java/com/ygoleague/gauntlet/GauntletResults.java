@@ -71,12 +71,14 @@ public class GauntletResults {
      * @param inApp         played in the app (YGO-149): recorded by itself, nobody reported it
      * @param walkover      won without being played out (the opponent left, or forfeited the match)
      * @param replay        the game's duel, for its replay: only for its two players (the replay is theirs)
+     * @param againstBot    a game against the Gauntlet's bot (YGO-212): listed, but never in standings, the ladder or
+     *                      card stats
      */
     public record MatchView(String id, PlayerRef a, PlayerRef b, Integer bestOf, Double scoreA, Double scoreB, int gamesA, int gamesB,
                             String status, boolean autoConfirmed, boolean byOwner, String reportedBy, Instant reportedAt,
                             Instant confirmedAt, Instant autoConfirmAt, String disputeNote, String disputedBy,
                             boolean canConfirm, boolean canDispute, boolean canWithdraw, boolean canReport, boolean canCorrect,
-                            Integer changeA, boolean inApp, boolean walkover, java.util.UUID replay) {}
+                            Integer changeA, boolean inApp, boolean walkover, java.util.UUID replay, boolean againstBot) {}
 
     /**
      * Two players of a Gauntlet who may play each other in the app (YGO-149): ids are the Gauntlet's and its players' row
@@ -96,9 +98,12 @@ public class GauntletResults {
      * @param opponents  who you can record a match against now
      * @param cantReport why you can't record one, when you can't (null when you can)
      * @param notPlayed  pairs of players whose decks are done and who haven't played each other yet (a hint)
+     * @param bots       the Gauntlet's bots (YGO-212), in the order they were added; empty when it has none
+     * @param cantDuelBot why you can't duel a bot now, when it has some and you can't (null when you can)
      */
     public record ResultsView(int maxGames, int confirmHours, List<PlayerRef> opponents, String cantReport, List<MatchView> matches,
-                              List<Standing> standings, List<List<PlayerRef>> notPlayed, Map<String, LadderRating> ratings) {}
+                              List<Standing> standings, List<List<PlayerRef>> notPlayed, Map<String, LadderRating> ratings,
+                              List<PlayerRef> bots, String cantDuelBot) {}
 
     /** A new match, from the reporter's side. */
     public record ReportRequest(String opponentId, Integer yourGames, Integer theirGames) {}
@@ -167,14 +172,15 @@ public class GauntletResults {
                     m.confirmedAt, pending ? m.reportedAt.plus(confirmHours, ChronoUnit.HOURS) : null, m.disputeNote, m.disputedByName,
                     mine && byOpponent, mine && byOpponent, mine && byMe, mine && (byMe || m.status.equals("DISPUTED")), owner,
                     m.status.equals("CONFIRMED") && elo.changeA().containsKey(m.id) ? (int) Math.round(elo.changeA().get(m.id)) : null,
-                    m.duelMatchId != null, m.walkover, m.a == me.id || m.b == me.id ? m.duelId : null);
+                    m.duelMatchId != null || m.againstBot, m.walkover, m.a == me.id || m.b == me.id ? m.duelId : null, m.againstBot);
         }).toList();
 
         // Games from confirmed results, for every player whose deck is done (or who has a result).
         Map<Long, int[]> rec = new LinkedHashMap<>();   // sittings, games won, games lost
-        players.values().stream().filter(p -> ready(g, p)).forEach(p -> rec.put(p.id, new int[3]));
+        players.values().stream().filter(p -> ready(g, p) && !p.bot).forEach(p -> rec.put(p.id, new int[3]));
         Set<String> played = new HashSet<>();
         for (M m : matches) {
+            if (m.againstBot) continue;   // YGO-212: never in standings
             if (!m.status.equals("VOIDED")) played.add(pair(m.a, m.b));
             if (!m.status.equals("CONFIRMED")) continue;
             int[] a = rec.computeIfAbsent(m.a, k -> new int[3]);
@@ -196,7 +202,8 @@ public class GauntletResults {
                         .thenComparingInt(s -> -s.gamesWon()))
                 .toList();
 
-        List<P> ready = players.values().stream().filter(p -> ready(g, p)).toList();
+        List<P> ready = players.values().stream().filter(p -> ready(g, p) && !p.bot).toList();
+        List<P> bots = players.values().stream().filter(p -> p.bot).toList();
         List<List<PlayerRef>> notPlayed = new ArrayList<>();
         for (int i = 0; !archived && i < ready.size(); i++) {
             for (int j = i + 1; j < ready.size(); j++) {
@@ -209,10 +216,15 @@ public class GauntletResults {
         String cantReport = archived ? "This Gauntlet was deleted, so no more games can be recorded."
                 : !ready(g, me)
                 ? (g.status() == Status.ENDED ? "You made no picks, so you have no deck to play with." : "Finish your deck to record games.")
-                : ready.size() < 2 ? "Nobody else's deck is done yet." : null;
+                : ready.size() < 2 ? (bots.isEmpty() ? "Nobody else's deck is done yet." : "No other player's deck is done yet.") : null;
         List<PlayerRef> opponents = cantReport != null ? List.of()
                 : ready.stream().filter(p -> p.id != me.id).map(p -> ref(p, user)).toList();
-        return new ResultsView(MAX_GAMES, confirmHours, opponents, cantReport, views, standings, notPlayed, ratings);
+        // A bot drafts its whole deck as it's added, so its deck is always done.
+        String cantDuelBot = bots.isEmpty() ? null
+                : archived ? "This Gauntlet was deleted, so no more games can be recorded."
+                : !ready(g, me) ? "Finish your deck to duel a bot." : null;
+        return new ResultsView(MAX_GAMES, confirmHours, opponents, cantReport, views, standings, notPlayed, ratings,
+                bots.stream().map(b -> ref(b, user)).toList(), cantDuelBot);
     }
 
     /** What's waiting on the user across their Gauntlets: results to confirm, and disputes to settle as a creator. */
@@ -280,6 +292,7 @@ public class GauntletResults {
         P opp = players.get(oppId);
         if (opp == null) throw bad("Your opponent isn't in this Gauntlet");
         if (opp.id == me.id) throw bad("Choose someone else: you can't play yourself");
+        if (opp.bot) throw bad("Duel a bot with its Duel button under Results");
         if (!ready(g, me)) throw conflict("Finish your deck before you duel");
         if (!ready(g, opp)) throw conflict(opp.name + "'s deck isn't done yet");
         return new Pairing(g.id(), g.name(), me.id, opp.id, opp.userId, opp.name);
@@ -310,6 +323,28 @@ public class GauntletResults {
                 .param("m", matchId).param("ga", aWon ? 1 : 0).param("gb", aWon ? 0 : 1).param("u", by).update();
     }
 
+    /**
+     * Records a game against the Gauntlet's bot (YGO-212) as a confirmed one-game sitting: player {@code player} against
+     * the bot's seat {@code bot}, {@code playerWon} who won. Listed in the results, but never counted for standings, the
+     * ladder or card stats ({@code against_bot}). Once per duel {@code duelId}.
+     */
+    @Transactional
+    public void recordBotGame(long gauntletId, long player, long bot, boolean playerWon, java.util.UUID duelId, long by) {
+        if (jdbc.sql("select exists (select 1 from gauntlet_match where duel_id = :d)").param("d", duelId)
+                .query(Boolean.class).single()) return;
+        long matchId = jdbc.sql("""
+                        insert into gauntlet_match (gauntlet_id, player_a_id, player_b_id, best_of, score_a, score_b, created_by,
+                                                    duel_id, against_bot)
+                        values (:g, :a, :b, null, :sa, :sb, :u, :d, true) returning id""")
+                .param("g", gauntletId).param("a", player).param("b", bot)
+                .param("sa", gauntlets.deckScore(gauntletId, player)).param("sb", gauntlets.deckScore(gauntletId, bot))
+                .param("u", by).param("d", duelId).query(Long.class).single();
+        jdbc.sql("""
+                        insert into gauntlet_match_report (match_id, games_a, games_b, status, reported_by, confirmed_at)
+                        values (:m, :ga, :gb, 'CONFIRMED', :u, now())""")
+                .param("m", matchId).param("ga", playerWon ? 1 : 0).param("gb", playerWon ? 0 : 1).param("u", by).update();
+    }
+
     // ---- Players --------------------------------------------------------------------------------
 
     /** Records a new match against {@code opponentId}, waiting for them to confirm. */
@@ -323,6 +358,7 @@ public class GauntletResults {
         P opp = players.get(oppId);
         if (opp == null) throw bad("Your opponent isn't in this Gauntlet");
         if (opp.id == me.id) throw bad("Choose someone else: you can't play yourself");
+        if (opp.bot) throw bad("Games against a bot are recorded when you duel it here");
         if (!ready(g, me)) throw conflict("Finish your deck before recording matches");
         if (!ready(g, opp)) throw conflict(opp.name + "'s deck isn't done yet");
         int[] games = games(req.yourGames(), req.theirGames());
@@ -503,22 +539,25 @@ public class GauntletResults {
     // ---- Helpers ----------------------------------------------------------------------------------
 
     /** A player: their row id, user, name, and whether their deck is done. */
-    private record P(long id, long userId, String name, Long avatar, boolean finished, int picks) {}
+    private record P(long id, long userId, String name, Long avatar, boolean finished, int picks, boolean bot) {}
 
     /** A match with its live report (the latest that isn't superseded). */
     private record M(long id, long a, long b, Integer bestOf, Double scoreA, Double scoreB, long reportId, int gamesA, int gamesB, String status,
                      boolean byOwner, Long reportedPlayer, String reportedByName, Instant reportedAt, Instant confirmedAt, boolean autoConfirmed,
-                     String disputeNote, String disputedByName, Long duelMatchId, java.util.UUID duelId, boolean walkover) {}
+                     String disputeNote, String disputedByName, Long duelMatchId, java.util.UUID duelId, boolean walkover,
+                     boolean againstBot) {}
 
     private Map<Long, P> players(Row g) {
         Map<Long, P> out = new LinkedHashMap<>();
         jdbc.sql("""
                         select p.id, p.user_id, u.display_name, u.avatar_passcode, p.finished_at is not null,
-                               (select count(*) from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null)
+                               (select count(*) from gauntlet_offer f where f.player_id = p.id and f.chosen_card_id is not null),
+                               coalesce(u.system_key like 'gauntlet-bot%', false)
                         from gauntlet_player p join app_user u on u.id = p.user_id
                         where p.gauntlet_id = :g order by p.joined_at, p.id""")
                 .param("g", g.id())
-                .query((rs, n) -> new P(rs.getLong(1), rs.getLong(2), rs.getString(3), (Long) rs.getObject(4), rs.getBoolean(5), rs.getInt(6)))
+                .query((rs, n) -> new P(rs.getLong(1), rs.getLong(2), rs.getString(3), (Long) rs.getObject(4), rs.getBoolean(5), rs.getInt(6),
+                        rs.getBoolean(7)))
                 .list().forEach(p -> out.put(p.id, p));
         return out;
     }
@@ -554,7 +593,7 @@ public class GauntletResults {
     }
 
     private static final String SELECT_MATCH = """
-            select m.id, m.player_a_id, m.player_b_id, m.best_of, m.score_a, m.score_b, m.duel_match_id, m.duel_id, m.walkover,
+            select m.id, m.player_a_id, m.player_b_id, m.best_of, m.score_a, m.score_b, m.duel_match_id, m.duel_id, m.walkover, m.against_bot,
                    r.id as report_id, r.games_a, r.games_b, r.status, r.by_owner, r.reported_player, ru.display_name as reported_by,
                    r.reported_at, r.confirmed_at, r.auto_confirmed, r.dispute_note, du.display_name as disputed_by
             from gauntlet_match m
@@ -569,7 +608,7 @@ public class GauntletResults {
                 rs.getString("reported_by"), rs.getTimestamp("reported_at").toInstant(),
                 rs.getTimestamp("confirmed_at") == null ? null : rs.getTimestamp("confirmed_at").toInstant(), rs.getBoolean("auto_confirmed"),
                 rs.getString("dispute_note"), rs.getString("disputed_by"), (Long) rs.getObject("duel_match_id"),
-                rs.getObject("duel_id", java.util.UUID.class), rs.getBoolean("walkover"));
+                rs.getObject("duel_id", java.util.UUID.class), rs.getBoolean("walkover"), rs.getBoolean("against_bot"));
     }
 
     private static Double dbl(BigDecimal d) {
