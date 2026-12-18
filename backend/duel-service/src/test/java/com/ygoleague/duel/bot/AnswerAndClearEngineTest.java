@@ -55,7 +55,7 @@ class AnswerAndClearEngineTest {
     @Test
     void giantTrunadeClearsSetTrapsBeforeABigAttack() {
         // Phase 0, duel 20: Great Maju Garzett attacked into a Set Dimensional Prison with Giant Trunade in hand.
-        Duel d = play(new Side(List.of(monster(GARZETT, 0), hand(TRUNADE))).withPlan("demise"),
+        Duel d = play(new Side(List.of(monster(GARZETT, 0), hand(TRUNADE))).withPlan("demise-koa"),
                 new Side(List.of(set(PRISON, 0), set(PRISON, 1), monster(MOKEY, 0))), false, 2);
         assertThat(d.chained()).contains(TRUNADE);
         assertThat(d.onField(GARZETT)).isNotNull();

@@ -358,6 +358,21 @@ final class BoardFeatures {
         row.add("values.battle-lethal", gain >= Values.LETHAL);
     }
 
+    /**
+     * The search spike's score of this board ({@link SearchBot#score}, YGO-165): the hand-tuned judge the learned model
+     * must beat (gate G1, YGO-233). LP difference, a card per card in hand, both fields' value (theirs with its threat),
+     * and the battles ahead, in {@link Values}' units; {@link Values#LETHAL} when the duel is decided.
+     */
+    int valuesScore(Board b) {
+        int lp = b.myLp() - b.opponentLp();
+        int hand = Values.CARD * b.me().handCount();
+        int mine = java.util.stream.Stream.concat(b.me().fieldMonsters(), b.me().fieldSpells()).mapToInt(values::value).sum();
+        int theirs = java.util.stream.Stream.concat(b.opponent().fieldMonsters(), b.opponent().fieldSpells())
+                .mapToInt(c -> values.value(c) + values.threat(c, b)).sum();
+        boolean canAttack = b.myTurn() && b.phase() < MAIN2 && b.turn() > 1;
+        return lp + hand + mine - theirs + SearchBot.battle(values, b, canAttack);
+    }
+
     // ---- the numbers, with their names
 
     /** The numbers as they're written, with their names the first time ({@link #NAMES}). */

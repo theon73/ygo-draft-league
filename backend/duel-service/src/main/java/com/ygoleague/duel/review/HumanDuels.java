@@ -81,7 +81,7 @@ public final class HumanDuels {
             }
             DuelSpec spec = json.treeToValue(log.get("spec"), DuelSpec.class);
             Review r = new Review(engine, spec, answers(log.get("answers")), root.get("duel"));
-            if (positions != null) r.positions = positions.duel(n, spec, engineCards);
+            if (positions != null) r.positions = positions.duel(n, spec, engineCards, PositionWriter.GROUPS.indexOf("people"), new int[]{-1, -1});
             String text = r.write();
             if (positions != null) positions.write(r.positions, r.finished, r.winnerPlayer);
             Files.writeString(out.resolve(n + ".md"), "# Duel " + n + "\n\n" + text);

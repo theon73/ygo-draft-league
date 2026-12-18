@@ -274,6 +274,25 @@ items:
       Beast plan's Ritual off its own copy. Rules in docs/bot-card-rules.md; tests AnswerAndClearEngineTest.
     links: [docs/bot-card-rules.md, docs/learned-bot/phase0-why-people-win.md]
 
+  - id: learned-bot-phase-2
+    title: "YGO-233: Learned search bot, Phase 2 (first model, gate G1)"
+    status: doing
+    epic: bot-research
+    notes: >
+      learnData (generation 0's mix of decks), tools/learned_bot/train.py (Values' curve, logistic regression, the
+      network; gate G1 on held-out duels), LearnedModel (the model in Java, checked against Python's own answers).
+    links: [docs/learned-bot/phase2-first-model.md]
+
+  - id: engine-hang
+    title: A duel that never returns from the native core
+    status: idea
+    epic: bot-research
+    notes: >
+      Seen in YGO-211 (seed 177554) and again in YGO-233's generation 0 (one of 200,000 duels, which one unknown: the
+      thread sat in Duel.process with the CPU busy). BotDuel can't stop it: the core never hands back a prompt.
+      learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
+      session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
+
   - id: learned-bot-phase-1
     title: "YGO-232: Learned search bot, Phase 1 (describe the board)"
     status: doing

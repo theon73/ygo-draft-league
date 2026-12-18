@@ -273,6 +273,11 @@ public final class SearchBot implements Bot {
      * attacker's (that monster stays, its attack doesn't happen).
      */
     int battle(Board b, boolean canAttack) {
+        return battle(values, b, canAttack);
+    }
+
+    /** {@link #battle(Board, boolean)} with {@code values} as the judge (YGO-233: the learned bot's bar to beat). */
+    static int battle(Values values, Board b, boolean canAttack) {
         List<Card> theirs = new ArrayList<>(b.opponent().fieldMonsters().toList());
         int gain = 0, direct = 0;
         if (canAttack) {
