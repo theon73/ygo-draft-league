@@ -22,9 +22,9 @@ import static com.ygoleague.duel.engine.Board.*;
  *
  * <ul>
  *   <li><b>Synchro and Xyz:</b> made when the monster is stronger than each of the materials it would take (the least
- *       valuable that fit). The best of those offered: one that beats their strongest monster first, then ATK. Their
- *       effects aren't weighed here: the bot can't judge most of them yet (a material cost reads as free, so Castel
- *       and Diamond Dire Wolf looked worth making and then weren't used); that's the board's bots-2017-xyz-effects.
+ *       valuable that fit), or (YGO-221) when its removal effect would be worth a card now, materials paid. The best of
+ *       those offered: one that beats their strongest monster first (the next one if its effect removes that), then
+ *       ATK plus what its effect gains.
  *   <li><b>Scales:</b> a Pendulum monster goes to a Scale only when the range then lets the bot Pendulum Summon: with
  *       the other Scale already set, one monster in range is enough; setting both now, the pair has to bring two, and
  *       the two Scales are the pair that brings the most (the weaker monsters, on ties). A Pendulum monster the bot
@@ -63,7 +63,6 @@ final class ExtraDeckRules {
      * {@code rejected} hears each one turned down, with why.
      */
     Pick bestExtraDeck(List<CardRef> specials, Board board, java.util.function.BiConsumer<Integer, String> rejected) {
-        int threat = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         Pick best = null;
         int bestScore = Integer.MIN_VALUE;
         for (int i = 0; i < specials.size(); i++) {
@@ -73,16 +72,56 @@ final class ExtraDeckRules {
             int attack = rules.stats().attack(d.code(), board.seat(), board);
             List<Card> materials = materials(d, board);
             int strongest = materials.stream().mapToInt(Card::attack).max().orElse(0);
-            if (attack <= strongest) {
-                rejected.accept(i, "not stronger than its materials (" + attack + " against " + strongest + ")");
+            CardRules.Verdict effect = effectNow(d.code(), board, specials);
+            boolean stronger = attack > strongest;
+            // For its effect, the monsters that go into it count: what it removes and the monster left must outweigh them.
+            // (by their better stat: a monster in Defense Position isn't worth less as a material)
+            int materialValue = materials.stream().mapToInt(c -> Math.max(Values.CARD, Math.max(c.attack(), c.defense()))).sum();
+            int net = effect == null ? 0 : effect.gain() + attack - materialValue;
+            boolean worthIt = effect != null && net > 0;
+            if (!stronger && !worthIt) {
+                rejected.accept(i, "not stronger than its materials (" + attack + " against " + strongest + ")"
+                        + (effect == null ? "" : ", and its effect doesn't make up for them (" + effect.why()
+                        + "; materials " + materialValue + ")"));
                 continue;
             }
-            int score = attack + (attack > threat ? 10_000 : 0);
+            // The monster to beat: their strongest face-up one, the next if its effect removes that one.
+            CardRef removed = worthIt ? effect.target() : null;
+            int threat = board.opponent().fieldMonsters().filter(c -> c.faceUp() && (removed == null || !c.ref().equals(removed)))
+                    .mapToInt(Card::attack).max().orElse(0);
+            int gain = worthIt ? effect.gain() : 0;
+            int score = attack + gain + (attack > threat ? 10_000 : 0);
+            String why = (stronger ? attack + " ATK over materials of at most " + strongest : attack + " ATK")
+                    + (worthIt ? "; its effect " + effect.why() : "");
             if (score > bestScore) {
                 if (best != null) rejected.accept(best.index(), "a better Synchro or Xyz was offered");
                 bestScore = score;
-                best = new Pick(i, attack + " ATK over materials of at most " + strongest);
+                best = new Pick(i, why);
             } else rejected.accept(i, "a better Synchro or Xyz was offered");
+        }
+        return best;
+    }
+
+    /**
+     * What the best of the monster's own removal effects would do now (YGO-221), as the removal rules judge it with its
+     * materials as the cost: an Ignition or Quick Effect usable once it's summoned (Castel, Diamond Dire Wolf, Gauntlet
+     * Launcher). Null when it has none that would be used.
+     */
+    CardRules.Verdict effectNow(int code, Board board, List<CardRef> specials) {
+        // Battle first (rules 2-3): a monster that one of the Synchros or Xyz offered beats in battle this turn needs no
+        // effect. Not on the first turn, when nothing attacks.
+        boolean canAttack = board.myTurn() && board.phase() == MAIN1 && board.turn() > 1;
+        int strongestBody = !canAttack ? 0 : specials.stream().filter(this::isExtraDeckSummon)
+                .mapToInt(r -> rules.stats().attack(r.code(), board.seat(), board)).max().orElse(0);
+        CardRules.Verdict best = null;
+        for (CardTags.Effect e : tags.effects(code)) {
+            if (!e.when().equals("ignition") && !e.when().startsWith("quick")) continue;
+            if (CardRules.family(e, "xyz") != CardRules.Family.REMOVAL) continue;
+            CardRules.Verdict v = rules.removal(e, null, false, null, board);
+            if (!v.use()) continue;
+            Card target = v.target() == null ? null : board.find(v.target());
+            if (target != null && target.isMonster() && target.faceUp() && target.inAttack() && target.attack() < strongestBody) continue;
+            if (best == null || v.gain() > best.gain()) best = v;
         }
         return best;
     }

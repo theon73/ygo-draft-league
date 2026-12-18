@@ -513,6 +513,18 @@ def costs_of(e, fns):
         if kind == "PayLP":
             n = first_number(arg)
             return [f"lp:{n}" if n is not None else "lp:?"], n is not None
+        if kind == "DetachFromSelf":
+            # YGO-221: an Xyz's material, the fewest the cost takes (Castel's 1 and 2, Number 101's 2).
+            n = re.match(r"\s*(\d+)", arg)
+            return [f"detach:{n.group(1)}" if n else "detach:1"], True
+        if kind == "AND":
+            # Cost.AND(a, b...): every part is paid (Coach King Giantrainer: a material and the LP).
+            out = []
+            for part in args("(" + arg + ")"):
+                sub, sub_ok = costs_of({"Cost": part}, fns)
+                out += sub
+                ok = ok and sub_ok
+            return out, ok
         if kind in known:
             return [known[kind]], True
         return ["?Cost." + kind], False
@@ -552,6 +564,10 @@ def costs_of(e, fns):
         out.append("send-to-grave")
     if re.search(r"RemoveCounter\(", body):
         out.append("counters")
+    for a in calls(body, "RemoveOverlayCard") + calls(body, "Duel.RemoveOverlayCard"):
+        # YGO-221: c:RemoveOverlayCard(tp,min,max,REASON_COST), or Duel's with the sides first
+        nums = [first_number(x) for x in a if re.fullmatch(r"\d+", x.strip())]
+        out.append(f"detach:{nums[0] if nums else 1}")
     if re.search(r"DiscardDeck\(", body):
         out.append("mill")
     if not out:
@@ -914,6 +930,22 @@ def read_card(code, name, kind):
     src = strip_comments(path.read_text(errors="ignore"))
     fns = functions(src)
     card = {"code": code, "name": name, "kind": kind, "effects": []}
+    blocks = effect_blocks(src)
+    for i, e in enumerate(blocks if kind.startswith("xyz") else []):
+        # YGO-221: a function written in place (Utopia's SetOperation(function() Duel.NegateAttack() end)) is read like a
+        # named one. Xyz Monsters only for now: other cards gain effects from it (Call of the Haunted's "destroy it when
+        # the monster leaves"), which is the 2017 tag reader's to judge (board: bots-2017-tag-reader).
+        for key in ("Target", "Operation", "Cost", "Condition"):
+            v = e.get(key) or ""
+            m = re.match(r"function\s*\([^)]*\)(.*)\bend\s*$", v, re.S)
+            if m:
+                fns[f"inline{i}{key}"] = m.group(1)
+                e.props[key] = f"s.inline{i}{key}"
+    # YGO-221: an Xyz that loses something with no material left (Utopia destroyed when attacked, Tiras's protection):
+    # its last material is worth more than the others.
+    if kind.startswith("xyz") and any(re.search(r"GetOverlayCount\(\)\s*(?:==\s*0|>\s*0|~=\s*0)",
+            fns.get((e.get(k) or "").replace("s.", ""), "")) for e in blocks for k in ("Condition", "Value")):
+        card["needsMaterial"] = True
     if "aux.AddEquipProcedure" in src:
         card["equip"] = equip_target(src)
         fit = equip_filter(src, fns)
@@ -924,14 +956,22 @@ def read_card(code, name, kind):
     summons = tribute_summons(src) if kind not in ("spell", "trap") else []
     if summons:
         card["tributeSummons"] = summons
-    for e in effect_blocks(src):
+    for e in blocks:
         eff = read_effect(e, fns, kind)
         if eff:
+            # YGO-221: which of the card's texts the effect shows (aux.Stringid(id,N)), so the bot tells Castel's two
+            # Ignition Effects apart: the engine's activation names it.
+            d = re.match(r"aux\.Stringid\(id,\s*(\d+)\)$", (e.get("Description") or "").strip())
+            if d:
+                eff["desc"] = int(d.group(1))
             # YGO-200: `id` is the card's own code (local s,id=GetID()): "a copy of this card"
             for holder in [eff] + eff.get("also", []):
                 if "filter" in holder:
                     holder["filter"] = [f"code:{code}" if f == "code:id" else f for f in holder["filter"]]
             card["effects"].append(eff)
+    if len(card["effects"]) < 2:   # only a card with more than one effect needs its texts to tell them apart
+        for eff in card["effects"]:
+            eff.pop("desc", None)
     return card
 
 

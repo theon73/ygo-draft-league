@@ -25,6 +25,8 @@ final class Values {
 
     /** One card: a Spell, a Trap, a hidden card, a card in hand, and the least a monster card is worth. */
     static final int CARD = 1000;
+    /** An Xyz material detached as a cost (YGO-221), and the extra for the last one of a monster that needs it. */
+    static final int MATERIAL = 300, LAST_MATERIAL = 500;
     // What a face-down Spell or Trap adds when the bot is about to attack into it (rule 4: it may be Mirror Force):
     // Personality#setCardBeforeAttack, 500 for the balanced bot (YGO-186).
 

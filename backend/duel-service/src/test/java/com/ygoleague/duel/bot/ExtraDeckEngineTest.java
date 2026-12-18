@@ -23,7 +23,8 @@ class ExtraDeckEngineTest {
     static final int JUNK_SYNCHRON = 63977008, WARWOLF = 69247929, MYSTICAL_ELF = 15025844, SKULL = 70781052,
             BLACK_ROSE = 73580471, ANCIENT_FAIRY = 25862681, ABYSS_DWELLER = 21044178, DIRE_WOLF = 95169481,
             LAVALVAL = 34086406, TIGER_KING = 96381979, PEARL = 71594310, CASTEL = 82633039, UTOPIA = 84013237,
-            STARGAZER = 94415058, TIMEGAZER = 20409757, ODD_EYES = 16178681, GAGAGA = 26082117, GHOST_OGRE = 59438930;
+            STARGAZER = 94415058, TIMEGAZER = 20409757, ODD_EYES = 16178681, GAGAGA = 26082117, GHOST_OGRE = 59438930,
+            BLUE_EYES = 89631139;
 
     private static Duel turn(Side bot, Side them) {
         return BothSides.play(bot.masterRule3(), them, true, 1);
@@ -61,6 +62,45 @@ class ExtraDeckEngineTest {
                 new Side(List.of(monster(SKULL, 0))));
         assertThat(specialSummoned(duel)).containsExactly(ABYSS_DWELLER);
         assertThat(duel.chained()).doesNotContain(ABYSS_DWELLER);
+    }
+
+    // ---- Xyz effects (YGO-221: a material is a cost, and an effect worth one is used)
+
+    @Test
+    void castelShufflesAwayTheMonsterItCantBeat() {
+        Duel duel = turn(new Side(List.of(monster(MYSTICAL_ELF, 0), monster(MYSTICAL_ELF, 1))).withExtra(CASTEL),
+                new Side(List.of(monster(BLUE_EYES, 0))));
+        assertThat(specialSummoned(duel)).containsExactly(CASTEL);
+        assertThat(duel.chained()).contains(CASTEL);
+        assertThat(duel.theirField()).doesNotContain(BLUE_EYES);
+    }
+
+    @Test
+    void castelOverAStrongerXyzWhenItsEffectAnswersTheirMonster() {
+        // Two 2000s: Gem-Knight Pearl (2600) still loses to Blue-Eyes; Castel (1900) sends Blue-Eyes away.
+        Duel duel = turn(new Side(List.of(monster(WARWOLF, 0), monster(WARWOLF, 1))).withExtra(PEARL, CASTEL),
+                new Side(List.of(monster(BLUE_EYES, 0))));
+        assertThat(specialSummoned(duel)).containsExactly(CASTEL);
+        assertThat(duel.theirField()).doesNotContain(BLUE_EYES);
+    }
+
+    @Test
+    void diamondDireWolfDestroysTheMonsterItCantBeat() {
+        Duel duel = turn(new Side(List.of(monster(MYSTICAL_ELF, 0), monster(MYSTICAL_ELF, 1))).withExtra(DIRE_WOLF),
+                new Side(List.of(monster(BLUE_EYES, 0))));
+        assertThat(specialSummoned(duel)).containsExactly(DIRE_WOLF);
+        assertThat(duel.chained()).contains(DIRE_WOLF);
+        assertThat(duel.theirGrave()).contains(BLUE_EYES);
+    }
+
+    @Test
+    void utopiaNegatesTheAttackThatWouldDestroyIt() {
+        // The bot makes Utopia (2500) on its turn; on theirs, Blue-Eyes (3000) attacks it.
+        Duel duel = BothSides.play(new Side(List.of(monster(WARWOLF, 0), monster(WARWOLF, 1))).withExtra(UTOPIA).masterRule3(),
+                new Side(List.of(monster(BLUE_EYES, 0))), true, 2);
+        assertThat(specialSummoned(duel)).containsExactly(UTOPIA);
+        assertThat(duel.chained()).contains(UTOPIA);
+        assertThat(duel.field()).contains(UTOPIA);
     }
 
     @Test
