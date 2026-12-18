@@ -135,22 +135,21 @@ items:
       Scales only when the range brings monsters; Pendulum Summon of everything in range but hand traps. Theo,
       2026-12-17: no bot-duel testing until a series of fixes for known gaps lands (the items below, in order).
 
-  - id: bots-2017-xyz-effects
+  - id: YGO-221
     title: Xyz effects worth a material
-    status: next
+    status: doing
     epic: bots-2017
-    needs: [YGO-220]
     notes: >
-      The tags read "detach a material" (?Cost.DetachFromSelf, 235 cards) as a free cost, and YGO-220 blocks every
-      Xyz effect no rule weighs, so most Xyz are bodies. Tag the cost (detach:N), count a material as a small real
-      cost (the last one more, where the Xyz loses something without it), use effects that beat it, and weigh
-      effects again when choosing which Xyz to make. Engine tests: Castel, Diamond Dire Wolf, Abyss Dweller, Utopia.
+      Built: detach costs tagged (detach:N) and priced (300 a material, 500 more for the last of a monster that needs
+      one); each activation judged by the effect it names (Castel's shuffle was read as its face-down); a Synchro or
+      Xyz made for its removal effect when that and the monster left outweigh the materials, battle first. 57 Xyz
+      still have a material effect the tags drop (Abyss Dweller's, Number 101's): the tag reader's.
 
   - id: bots-2017-material-setup
     title: Summon toward a Synchro or Xyz
     status: next
     epic: bots-2017
-    needs: [bots-2017-xyz-effects]
+    needs: [YGO-221]
     notes: >
       The bot makes a Synchro or Xyz only when the engine happens to offer one. Look one summon ahead: Normal Summon
       the Tuner or the second monster of a Level when the Extra Deck then has one worth making, rather than the
@@ -186,6 +185,9 @@ items:
       Before card rules can judge 2017 cards, the tags have to describe them: 148 fallback cards untagged, 196 with
       doubtful tags, 458 that "place themselves" with no tagged activation (Continuous and Field cards), 25 tag-audit
       differences (pools/tag-audit-2017.md). Extend tools/card_tags.py, highest-count patterns first.
+      From YGO-221: functions written in place (SetOperation(function() ... end)) are read for Xyz only; for every
+      card they add effects to 2008 cards too (Call of the Haunted, Firewall, Judgment of the Pharaoh), so check those.
+      57 Xyz have a material effect with no action the reader knows (Abyss Dweller, Number 101).
 
   - id: bots-2017-card-rules
     title: Card rules for the 2017 fallback cards
@@ -216,7 +218,7 @@ items:
     title: Misplay sweep before Theo tests 2017 bot duels
     status: next
     epic: bots-2017
-    needs: [bots-2017-xyz-effects, bots-2017-material-setup, bots-2017-hand-traps, bots-2017-pendulum-effects]
+    needs: [YGO-221, bots-2017-material-setup, bots-2017-hand-traps, bots-2017-pendulum-effects]
     notes: >
       Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
       with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each

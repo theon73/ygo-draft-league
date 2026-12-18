@@ -2035,11 +2035,22 @@ it could set, and a Pendulum Summon of the one cheapest monster.
   say; for a Synchro, the cheapest Tuner and non-Tuners whose Levels add up). Of those offered, one that beats the
   opponent's strongest monster first, then the highest ATK. Card-specific material conditions aren't read; the engine
   only offers a summon there are materials for.
-  - Their effects aren't weighed yet. Most 2017 Xyz effects cost a material, which the tags don't understand
-    (`?Cost.DetachFromSelf`, 235 cards), so the removal rules read them as free: Castel and Diamond Dire Wolf looked
-    worth making for their effects and then weren't used. That has a ticket of its own (`bots-2017-xyz-effects` on the board).
-- **An Xyz's material** is spent only on an effect a rule weighs (removal, a search...) or against the opponent's attack
-  (Utopia's negation); an effect no rule weighs keeps its materials (Abyss Dweller's, used just after its summon).
+  - **For its effect (YGO-221):** a Synchro or Xyz that isn't stronger than its materials is still made when its
+    removal effect (Ignition or Quick) would be used now and what it removes, plus the monster left, outweighs the
+    materials that go into it (valued by their better stat). Castel is made from two 2000s to send Blue-Eyes back to
+    the Deck, over Gem-Knight Pearl (2600), which loses to it. Battle first (rules 2-3): a monster one of the offered
+    Synchros or Xyz beats in battle this turn needs no effect. The effect's gain is added to the choice's ATK, and
+    the monster to beat is the next strongest when the effect removes the strongest.
+- **An Xyz's material (YGO-221)** is a cost: 300 each (`Values.MATERIAL`, a fraction of a card: materials buy that
+  monster's effects and nothing else), 500 more for the last one of a monster that loses something without it
+  (`needsMaterial` in the tags: Utopia is destroyed when attacked, Tiras loses its protection). Every rule that prices
+  a cost counts it (`CardRules.cost`). An effect no rule weighs keeps its materials (Abyss Dweller's, used just after
+  its summon); Utopia's negation is judged like Negate Attack (rule 14).
+- **Which effect is offered (YGO-221):** the engine names the card's text each activation uses (`aux.Stringid(id,N)`,
+  the tags' `desc`), so a monster with two effects of one timing is judged by the one offered. Before, every option
+  was judged as the card's first: Castel's "back to the Deck" was read as its "face-down", and never used. In the March
+  2008 pool this changes 13 cards (Rainbow Dragon, Cyber Valley, Allure Queen, Mid Shield Gardna...), now each judged
+  by the effect it's activating.
 - **A both-sides wipe on a summon** (Black Rose Dragon's "you can destroy all cards on the field") is judged as the wipe
   it is (rules 1-4): only when the opponent loses more. Black Rose no longer wipes a board where only it would go.
 - **Scales:** a Pendulum monster goes to a Scale only when the range lets the bot Pendulum Summon: with the other Scale
@@ -2049,3 +2060,10 @@ it could set, and a Pendulum Summon of the one cheapest monster.
 - **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (an effect that
   sends or discards itself as a quick effect or trigger: Ghost Ogre & Snow Rabbit, Effect Veiler), strongest first.
   Hand traps whose tags say nothing (Maxx "C", Droll & Lock Bird) aren't recognised yet.
+- **What the tags read for this (YGO-221):** `detach:N` costs (`Cost.DetachFromSelf`, `RemoveOverlayCard` in a cost
+  function, the parts of `Cost.AND`; the 235 `?Cost.DetachFromSelf` are gone), `desc` on cards with more than one
+  effect, `needsMaterial` on an Xyz whose condition checks `GetOverlayCount()` (35 cards), and functions written in
+  place (`SetOperation(function() Duel.NegateAttack() end)`: Utopia's negation had no tag). The last for Xyz Monsters
+  only: on other cards it adds effects to 2008 cards (Call of the Haunted's "destroy it when the monster leaves"),
+  left to the 2017 tag reader. 57 Xyz still have a material effect the tags drop (no action the reader knows: Abyss
+  Dweller's, Number 101's); they keep their materials.
