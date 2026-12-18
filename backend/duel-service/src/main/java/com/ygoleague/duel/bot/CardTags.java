@@ -45,6 +45,8 @@ public final class CardTags {
      *                Luster Soldier - Envoy, Chaos Sorcerer: rule 26)
      * @param statVaries a stat change that isn't a fixed number, as the script writes it (Card Trooper: {@code ct*500})
      * @param forced  a mandatory trigger (Zaborg the Thunder Monarch must destroy a monster, its controller's if need be)
+     * @param desc    which of the card's texts the effect shows (YGO-221): the engine names it in an activation, so a card
+     *                with two effects of one timing (Castel's) is told apart; null on a card with one effect
      */
     /**
      * One more group of cards an effect targets besides its main one (YGO-199): Mystic Box destroys one of the
@@ -60,10 +62,19 @@ public final class CardTags {
     public record Effect(String when, List<String> actions, String side, String zone, String scope, Integer count,
                          String pick, List<String> filter, List<String> cost, Integer atk, Integer def,
                          boolean untilEndOfTurn, boolean oncePerTurn, boolean conditional, List<Amount> amounts,
-                         boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced, List<Target> also) {
+                         boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced, List<Target> also,
+                         Integer desc) {
 
         public Effect {
             also = also == null ? List.of() : List.copyOf(also);
+        }
+
+        public Effect(String when, List<String> actions, String side, String zone, String scope, Integer count,
+                      String pick, List<String> filter, List<String> cost, Integer atk, Integer def,
+                      boolean untilEndOfTurn, boolean oncePerTurn, boolean conditional, List<Amount> amounts,
+                      boolean doubtful, boolean noAttackAfter, String statVaries, boolean forced, List<Target> also) {
+            this(when, actions, side, zone, scope, count, pick, filter, cost, atk, def, untilEndOfTurn, oncePerTurn,
+                    conditional, amounts, doubtful, noAttackAfter, statVaries, forced, also, null);
         }
 
         /** The effect as it acts on one of its further targets: that group's actions, side, zone, count and filter. */
@@ -117,6 +128,13 @@ public final class CardTags {
             return when.equals(event) || when.endsWith(":" + event);
         }
 
+        /** Xyz materials it detaches as a cost (YGO-221): Castel's 1 or 2. */
+        public int detaches() {
+            int n = 0;
+            for (String c : cost) if (c.startsWith("detach:")) n += parse(c.substring(7), 1);
+            return n;
+        }
+
         /** Monsters it Tributes as a cost. */
         public int tributes() {
             int n = 0;
@@ -152,13 +170,19 @@ public final class CardTags {
 
     /**
      * A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, its effects, and its own Tribute
-     * Summons.
+     * Summons. {@code needsMaterial} (YGO-221): an Xyz Monster that loses something with no material left (Number 39:
+     * Utopia is destroyed when attacked, Tiras loses its protection).
      */
     public record Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
-                       List<String> sets, List<String> equipFilter) {
+                       List<String> sets, List<String> equipFilter, boolean needsMaterial) {
         public Card {
             sets = sets == null ? List.of() : List.copyOf(sets);
             equipFilter = equipFilter == null ? List.of() : List.copyOf(equipFilter);
+        }
+
+        public Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
+                    List<String> sets, List<String> equipFilter) {
+            this(code, name, kind, equip, effects, tributeSummons, sets, equipFilter, false);
         }
 
         public Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons) {
@@ -264,7 +288,7 @@ public final class CardTags {
                         t.path("alone").asBoolean(false)));
             cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
                     n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons), strings(n.path("sets")),
-                    strings(n.path("equipFilter"))));
+                    strings(n.path("equipFilter")), n.path("needsMaterial").asBoolean(false)));
         }
         return new CardTags(cards, baseline);
     }
@@ -289,7 +313,7 @@ public final class CardTags {
                 e.path("untilEndOfTurn").asBoolean(false), e.path("oncePerTurn").asBoolean(false),
                 e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"),
                 e.path("noAttackAfter").asBoolean(false), e.path("statVaries").asString(null),
-                e.path("forced").asBoolean(false), targets(e.path("also")));
+                e.path("forced").asBoolean(false), targets(e.path("also")), e.has("desc") ? e.get("desc").asInt() : null);
     }
 
     private static List<Target> targets(JsonNode also) {

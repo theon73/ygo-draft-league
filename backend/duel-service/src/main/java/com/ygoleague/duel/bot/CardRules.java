@@ -84,6 +84,15 @@ final class CardRules {
         // A monster's effect, or one of a face-up Spell's or Trap's own (Wave-Motion Cannon), rather than an activation.
         boolean monsterOnField = a.card().location() == LOCATION_MZONE
                 || a.card().location() == LOCATION_SZONE && onBoard != null && onBoard.faceUp();
+        // YGO-221: the activation names the card's text it uses (code << 20 | n), so a monster with two effects of one
+        // timing (Castel: face-down, or back to the Deck) is judged by the one offered, not always its first.
+        if (monsterOnField && a.description() >>> 20 == a.card().code()) {
+            int n = (int) (a.description() & 0xfffff);
+            for (CardTags.Effect e : effects) {
+                String w = e.when();
+                if ((w.equals("ignition") || w.startsWith("quick")) && e.desc() != null && e.desc() == n) return Optional.of(e);
+            }
+        }
         for (CardTags.Effect e : effects) {
             String w = e.when();
             if (monsterOnField && (w.equals("ignition") || w.startsWith("quick"))) return Optional.of(e);
@@ -392,6 +401,8 @@ final class CardRules {
             List<Card> options = new ArrayList<>(values.affected(g, side, source));
             String zone = t.zone() == null ? "" : t.zone();
             if (zone.contains("grave")) side.graveyard().stream().filter(c -> values.passes(g, c)).forEach(options::add);
+            if (own && source != null && options.size() < n && values.passes(g, source) && source.controller() == board.seat())
+                options.add(source);   // YGO-221: Diamond Dire Wolf, a Beast, may destroy itself when it's the only one
             options.removeIf(c -> taken.stream().anyMatch(x -> same(x, c)) || mine.stream().anyMatch(x -> same(x, c))
                     || theirs.stream().anyMatch(x -> same(x, c)));
             if (options.size() < n) return null;
@@ -424,17 +435,38 @@ final class CardRules {
         return w;
     }
 
-    /** What using the effect costs: the card if it's spent, discards, a skipped draw, Tributes. {@code e} null: just the card. */
+    /**
+     * What using the effect costs: the card if it's spent, discards, a skipped draw, Tributes, Xyz materials. {@code e}
+     * null: just the card.
+     */
     private int cost(CardTags.Effect e, boolean spendsCard, Board board) {
         int cost = spendsCard ? Values.CARD : 0;
         if (e == null) return cost;   // YGO-207: Brainwashing Beam's steal has no tagged effect (seed 92560 crashed here)
         cost += e.discards() * Values.CARD;
+        cost += materialCost(e, board);
         if (e.does("skip-draw")) cost += Values.CARD;   // Offerings to the Doomed: the bot's next draw (YGO-123)
         if (e.tributes() > 0) {
             cost += board.me().fieldMonsters().mapToInt(values::value).sorted().limit(e.tributes()).sum();
         }
         int lp = e.lpCost();
         cost += (int) Math.round((lp < 0 ? board.myLp() / 2 : lp) * values.personality().lpWeight());
+        return cost;
+    }
+
+    /**
+     * What the Xyz materials an effect detaches cost (YGO-221): {@link Values#MATERIAL} each, a fraction of a card (an
+     * Xyz's materials are spent on its own effects and nothing else), and {@link Values#LAST_MATERIAL} more for the last
+     * one of a monster that loses something without it (Utopia, Tiras). The monster is the bot's own on the field whose
+     * effect it is; an Xyz not summoned yet (choosing which to make) pays only the plain price.
+     */
+    int materialCost(CardTags.Effect e, Board board) {
+        int n = e.detaches();
+        if (n == 0) return 0;
+        int cost = n * Values.MATERIAL;
+        Card holder = board.me().fieldMonsters().filter(c -> c.faceUp() && c.known()
+                && values.tags().effects(c.code()).stream().anyMatch(x -> x == e)).findFirst().orElse(null);
+        if (holder != null && holder.materials().size() <= n
+                && values.tags().card(holder.code()).map(CardTags.Card::needsMaterial).orElse(false)) cost += Values.LAST_MATERIAL;
         return cost;
     }
 
