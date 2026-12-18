@@ -1203,6 +1203,17 @@ export interface ImageCacheStatus {
   queued: number;
 }
 
+/** What a duel was, for the admin duel export (YGO-228): against a bot, or a game between two people. */
+export type DuelExportKind = "BOT" | "GAUNTLET_BOT" | "PLAYER" | "GAUNTLET" | "LEAGUE";
+
+/** How many duels a download would hold, by kind, and who played in the range (whoever is chosen). */
+export interface DuelExportPreview {
+  total: number;
+  byKind: Partial<Record<DuelExportKind, number>>;
+  players: { id: string; name: string; duels: number }[];
+  limit: number;
+}
+
 export interface GauntletSummary {
   id: string;
   name: string;

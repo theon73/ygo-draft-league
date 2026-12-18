@@ -129,6 +129,15 @@ class DuelSocketTest {
         assertThat(summary.get("status").asString()).isEqualTo("FINISHED");
         assertThat(summary.at("/result/winner").intValue()).isEqualTo(1);   // the human only ever ends their turn
         assertThat(summary.get("answers").intValue()).isEqualTo(state.get("seq").intValue());
+
+        // YGO-228: the whole record for the admin export, every answer in order, each base64.
+        JsonNode log = internal("GET", "/internal/duels/" + id + "/log", null, 200);
+        assertThat(log.get("status").asString()).isEqualTo("FINISHED");
+        assertThat(log.at("/spec/seed").longValue()).isEqualTo(LiveDuelTest.humanVsBot(0).seed());
+        assertThat(log.get("answers").size()).isEqualTo(summary.get("answers").intValue());
+        assertThat(log.at("/answers/0/seq").intValue()).isZero();
+        assertThat(java.util.Base64.getDecoder().decode(log.at("/answers/0/answer").asString())).isNotEmpty();
+        internal("GET", "/internal/duels/" + java.util.UUID.randomUUID() + "/log", null, 404);
         client.close();
     }
 

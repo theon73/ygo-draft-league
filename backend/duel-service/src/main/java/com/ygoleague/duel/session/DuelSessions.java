@@ -158,6 +158,18 @@ public class DuelSessions {
         return store.find(id);
     }
 
+    /**
+     * A duel's whole record (YGO-228, the admin export): its spec, status, result and every answer saved so far, in
+     * order. With the spec, the answers replay the duel exactly. {@code answer} bytes come out as base64 in JSON.
+     */
+    public record Log(UUID id, DuelStore.Status status, DuelResult result, DuelSpec spec, java.util.List<LiveDuel.Logged> answers) {}
+
+    /** @throws NotFound if there's no such duel */
+    public Log log(UUID id) {
+        DuelStore.Row r = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));
+        return new Log(r.id(), r.status(), r.result(), r.spec(), store.answers(id));
+    }
+
     /** Checks {@code player} is a human in the duel (so a token for them makes sense). */
     public void requireHuman(UUID id, int player) {
         DuelStore.Row row = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));

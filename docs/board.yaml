@@ -58,11 +58,11 @@ epics:
       creep), bundles and starters, and Extra Deck picks for Synchros and Xyz. Only if a 2017 Gauntlet is wanted.
 
   - id: bot-research
-    title: Smarter bots (experiments)
-    when: later
+    title: Smarter bots (learned search bot)
+    when: now
     goal: >
-      Bigger bot experiments beyond hand-written rules: search, learned evaluation, benchmarks. Theo is open to
-      investing here once the products above are in place.
+      A bot a good player has to play well to beat, on any deck: search with a learned board score trained offline
+      (design doc, 2026-12-18), within $20 a month. Theo, 2026-12-18: worth investing in properly.
     built: [YGO-165, YGO-166, YGO-167, YGO-171, YGO-178]
 
   - id: league-extras
@@ -249,14 +249,41 @@ items:
     needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
 
   # ---- Smarter bots (experiments) ----
-  - id: narrow-search
-    title: Narrow search, rules propose and search checks
-    status: idea
+  - id: learned-search-bot
+    title: Learned search bot (design doc, then Phase 0)
+    status: next
     epic: bot-research
     notes: >
-      From the search spike: the rules choose the plays and a search only checks what they can't, like whether a line
-      is lethal; never overriding a game plan's own picks.
-    links: [docs/search-bot-spike.md]
+      Theo, 2026-12-18: the main bot investment; max $20 a month. Design doc "Learned search bot: design"
+      (claude.ai/artifact/9hqtNDZqvYVea2oa7Gusip), Theo commenting; it is the source of truth. Rules propose, a
+      search tries them in a copy of the duel, a small model trained offline on the Mac judges the boards; gates
+      G0 to G6. Folds in the spike's narrow-search idea. 2026-12-18: all comment threads answered and the agreed
+      changes laid as suggestions in the doc (face-up cards answer in the copy, tries stop before a reveal, plan
+      rules weighted, known gaps). Next ticket: Phase 0, sorting the friend's duels against the bots.
+    links: [docs/search-bot-spike.md, docs/bot-development.md]
+
+  - id: admin-page
+    title: "YGO-228: Admin page, with a duel export by time range"
+    status: doing
+    epic: bot-research
+    notes: >
+      Theo, 2026-12-18: an Admin link in the navbar for site admins only, gathering the admin-only tools now
+      scattered over the Gauntlets, Ratings, Decks and Duels pages. First new tool: download every duel with a person
+      in it from a time range (spec, answers, result, who played which seat, mode, bot deck), filtered by player and
+      "against a bot". Feeds the learned bot's Phase 0 (Owen's duels) and its training data; replaces restoring
+      db-backups by hand.
+
+  - id: target-protection
+    title: Bots read cards that punish or refuse targeting
+    status: next
+    epic: bot-research
+    notes: >
+      Owen's Superancient Deepsea King Coelacanth: Tribute another Fish to negate and destroy whatever targets it, no
+      limit; the bot kept wasting targeted cards on it. 17 cards in the 2008 pool negate effects that target them (cost,
+      die roll, card type or no catch), 28 in 2017's, plus 7 in 2008 that can't be targeted. The tags miss "only when
+      this card is targeted" and the cost. Tag part is in the learned bot's Phase 1 (model inputs); the hand-written
+      rule (don't target a protected card, use untargeted removal or battle, strip cost fodder first) is optional.
+    links: [docs/bot-card-rules.md]
 
   # ---- League features after the next league ----
   - id: seat-handoff
