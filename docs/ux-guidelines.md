@@ -73,8 +73,8 @@ a plain button whose confirm dialog is `danger`.
 - **Notes:** `muted small` for supporting text under a control. Keep it to one or two lines; longer explanations go in
   an `InfoTip`.
 - **Workspaces fit the window** (YGO-176). A screen you work in rather than read (the deck editor, the live draft
-  (YGO-177), the duel screen (YGO-202)) fills the window from tablet width up: the top bar slims down, the footer goes, the page never
-  scrolls, and each panel scrolls on its own. Its header is one toolbar row. **Its sections keep a fixed size**: the
+  (YGO-177), the duel screen (YGO-202)) fills the window from tablet width up: the footer goes, the page never
+  scrolls, and each panel scrolls on its own. The top bar stays exactly as on every other page (YGO-229). Its header is one toolbar row. **Its sections keep a fixed size**: the
   space each takes comes from the window alone, never from what it holds, so nothing moves as you work; a crowded
   section overlaps its items instead of growing (the deck editor: 10 cards wide by 5 rows, 4 for the Main Deck and one
   that Extra and Side share, as in Dueling Nexus; the search panel takes the leftover width). Long result lists load

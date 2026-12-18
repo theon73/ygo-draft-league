@@ -3389,16 +3389,14 @@ ul.editor-results:not(.as-cards) > li { content-visibility: auto; contain-intrin
 .result-card-tag .badge { font-size: 0.62rem; padding: 0 0.3rem; }
 
 /* ---- Workspace mode (YGO-176, docs/ux-guidelines.md §3) ---------------------------------------------------------------
-   A tool you work in (the deck editor) fills the window: a slim top bar, no footer, and the page exactly the window's
-   height; its panels scroll on their own and the page never does. From tablet width up: on a phone it stacks and scrolls. */
+   A tool you work in (the deck editor) fills the window: no footer, and the page exactly the window's height; its panels
+   scroll on their own and the page never does. From tablet width up: on a phone it stacks and scrolls. The top bar is
+   the same as on every other page (YGO-229, Theo: it shouldn't change size between pages). */
 @media (min-width: 761px) {
   html.workspace body { height: 100dvh; overflow: hidden; }
   html.workspace #root { height: 100%; display: flex; flex-direction: column; }
   html.workspace .site-footer { display: none; }
   html.workspace .topbar { flex: none; }
-  html.workspace .topbar .wrap { min-height: 2.6rem; gap: 0.25rem 1.25rem; }
-  html.workspace .topbar .brand { font-size: 0.95rem; }
-  html.workspace .topbar .wrap > * { font-size: 0.9rem; }
   html.workspace #root > main { flex: 1 1 0; }   /* the site's rule is flex: 1 0 auto (grow with the page), id-specific */
   html.workspace main.wrap { min-height: 0; padding-top: 0.6rem; padding-bottom: 0.6rem; display: flex; flex-direction: column; }
   html.workspace .deck-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
