@@ -287,14 +287,15 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-225
-    title: Duel QoL and nav polish
+  - id: YGO-226
+    title: Bot misplays from Theo's bot duels
     status: doing
     epic: league-2017
     notes: >
-      Theo, 2026-12-17, player feedback: take back choosing Set on a card (before its zone is picked); Activate above
-      Set in a card's actions; prompts at the bottom of the screen (under the hand) rather than the top; the account
-      name beside the profile picture in the nav bar, and a bigger picture.
+      Theo, 2026-12-17: walls (Obsidian Dragon, Grave Protector), Giant Germ and Ruby Carbuncle Normal Summoned in
+      Attack (turn 1); Grand Mole Set; The Masked Beast Tributed to Ritual Summon another; Cyber Shark's summon choice
+      read "Option 1". Bottomless Trap Hole on Mother Grizzly (1400 + A Legendary Ocean's 200) was right: it reads ATK
+      on the field.
 
   - id: cosmetics
     title: "Cosmetics: duel mats, card sleeves, titles"

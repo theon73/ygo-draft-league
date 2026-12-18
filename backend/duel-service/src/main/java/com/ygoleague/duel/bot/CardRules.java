@@ -2255,6 +2255,15 @@ final class CardRules {
     static final int CYBER_VALLEY = 3657444;
 
     /** A monster that ends an attack on itself (Cyber Valley): summoned face-up as a wall (rule 25). */
+    /**
+     * YGO-226: a monster that burns the opponent when it's destroyed in battle (Giant Germ): it's there to be attacked.
+     * Not the floaters that attack too (Mystic Tomato, UFO Turtle), nor an effect on the monster that destroyed it
+     * (Slate Warrior).
+     */
+    boolean battleFloater(int code) {
+        return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("trigger:destroyed-by-battle") && e.does("damage"));
+    }
+
     boolean isWall(int code) {
         return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("trigger:battletarget"));
     }
