@@ -4,6 +4,7 @@ import com.ygoleague.duel.api.DuelSpec;
 import com.ygoleague.duel.bot.Bot;
 import com.ygoleague.duel.bot.Bots;
 import com.ygoleague.duel.bot.Cards;
+import com.ygoleague.duel.bot.PositionWriter;
 import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.DuelEngine;
 import com.ygoleague.duel.engine.Message;
@@ -30,11 +31,14 @@ import java.util.stream.Stream;
  * from its spec and every answer, so the log shows everything, hidden cards included: the boards at the start of each
  * turn, what each player's answer led to, and the bot's options at each of its real decisions.
  * <p>
- * {@code in=<the unzipped export folder> out=<folder> [passes=all] [check=true]}: writes {@code index.md} (one line per duel) and one
+ * {@code in=<the unzipped export folder> out=<folder> [passes=all] [check=true] [positions=<file>]}: writes {@code index.md} (one line per duel) and one
  * {@code <n>.md} per duel. The bot's chain passes are listed only where the person had just summoned, attacked,
  * activated something or begun their Battle Phase, unless {@code passes=all}. {@code check=true} (YGO-231) also asks
  * today's bot, built as the duel built it (profile, plan, personality, seed), at each of the bot's decisions, and marks
- * where it would answer differently: what's fixed since the duel, or what a rule change does at the real moment. The exports hold people's games, so keep both folders out of the repository.
+ * where it would answer differently: what's fixed since the duel, or what a rule change does at the real moment.
+ * {@code positions=<file>} (YGO-232) writes the learned bot's training data from these duels, both seats, as
+ * {@code duelSim} does ({@link PositionWriter}; {@code sample=1} keeps every position). The exports hold people's games,
+ * so keep every folder and file this writes out of the repository.
  */
 public final class HumanDuels {
 
@@ -56,6 +60,9 @@ public final class HumanDuels {
         JsonMapper json = JsonMapper.builder().build();
         Review.allPasses = "all".equals(opts.get("passes"));
         if ("true".equals(opts.get("check"))) Review.cards = Cards.of(engine);
+        PositionWriter positions = opts.containsKey("positions")
+                ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "1"))) : null;
+        Cards engineCards = Cards.of(engine);
 
         List<Path> files;
         try (Stream<Path> s = Files.list(in.resolve("duels"))) {
@@ -72,9 +79,11 @@ public final class HumanDuels {
                 index.append("| ").append(n).append(" | ").append(root.at("/duel/createdAt").asString()).append(" | | | | | no log | | |\n");
                 continue;
             }
-            Review r = new Review(engine, json.treeToValue(log.get("spec"), DuelSpec.class), answers(log.get("answers")),
-                    root.get("duel"));
+            DuelSpec spec = json.treeToValue(log.get("spec"), DuelSpec.class);
+            Review r = new Review(engine, spec, answers(log.get("answers")), root.get("duel"));
+            if (positions != null) r.positions = positions.duel(n, spec, engineCards);
             String text = r.write();
+            if (positions != null) positions.write(r.positions, r.finished, r.winnerPlayer);
             Files.writeString(out.resolve(n + ".md"), "# Duel " + n + "\n\n" + text);
             index.append("| [").append(n).append("](").append(n).append(".md) | ").append(root.at("/duel/createdAt").asString(), 0, 16)
                     .append(" | ").append(r.name(r.human)).append(" | ").append(r.botDeck).append(" | ").append(r.name(r.firstPlayer))
@@ -83,6 +92,10 @@ public final class HumanDuels {
             System.out.println(n + ": " + f.getFileName() + " -> " + r.winner + " (" + r.how + ", " + r.turns + " turns)");
         }
         Files.writeString(out.resolve("index.md"), index.toString());
+        if (positions != null) {   // training data for the learned bot (YGO-232): both seats, the person's too
+            positions.close();
+            System.out.println("Positions: " + positions.written() + " rows -> " + opts.get("positions") + ".f32 (+ .json)");
+        }
         System.out.println("Wrote " + n + " duels to " + out.toAbsolutePath());
     }
 
@@ -104,6 +117,10 @@ public final class HumanDuels {
         final StringBuilder text = new StringBuilder();
         int firstPlayer = -1, lastTurn = -1, turns;
         String winner = "unfinished", how = "", endLp = "";
+        /** positions=: the learned bot's training data from this duel (YGO-232); null without it. */
+        PositionWriter.Duel positions;
+        boolean finished;
+        int winnerPlayer = -1;
         Prompt pending;
         Board board;
         int pendingPlayer = -1, seen;
@@ -156,13 +173,16 @@ public final class HumanDuels {
             try {
                 Board b = d.view(0, true);
                 for (Message m : b.recent()) if (m instanceof Message.Win w) {
-                    winner = w.draw() ? "draw" : name(playerOf(d, w.player()));
+                    winnerPlayer = w.draw() ? -1 : playerOf(d, w.player());
+                    winner = w.draw() ? "draw" : name(winnerPlayer);
                     how = winReason(w.reason());
                 }
                 if (d.finished() && "unfinished".equals(winner)) {
+                    winnerPlayer = d.result().map(r -> r.winner() == null ? -1 : r.winner()).orElse(-1);
                     winner = d.result().map(r -> r.winner() == null ? "draw" : name(r.winner())).orElse("?");
                     how = d.result().map(r -> r.reason().name().toLowerCase()).orElse("");
                 }
+                finished = d.finished();
                 if (!d.finished()) how = "left unfinished after " + log.size() + " answers";
                 turns = d.turn();
                 Board end = d.view(human, true);
@@ -230,6 +250,7 @@ public final class HumanDuels {
             if (k < log.size()) {
                 pendingPlayer = log.get(k).player();
                 pending = d.promptFor(pendingPlayer).orElse(null);
+                if (positions != null && pending != null) positions.asked(pendingPlayer, pending, d.board(pendingPlayer));
                 if (shadow != null && pendingPlayer == bot && pending != null) ask(d, view, log.get(k).answer());
                 // The bot's recent is what happened since it last answered: did the person do something to answer?
                 int seat = d.seatOf(human);

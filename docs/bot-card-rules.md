@@ -2110,3 +2110,11 @@ Position choices from the same report were already handled by YGO-224, so this t
   YGO-226's general Ritual check, and counted a face-up The Masked Beast as a Tribute. It no longer does (duel 11).
 
 Tests: `AnswerAndClearEngineTest`.
+
+## Target protection in the tags (YGO-232)
+
+`card_tags.py` now reads how a monster answers being targeted into `protect` (`CardTags.Protection`):
+`untargetable`; `negates-targeting` (Superancient Deepsea King Coelacanth's Tribute cost, the Archfiends' die rolls
+with their chance, Freed the Matchless General against Spells only); `destroyed-when-targeted` (Spirit Reaper);
+`grants-untargetable` (Lord of D., Belial). The learned bot's model reads them (Phase 1); no card rule uses them yet
+(board: `target-protection`).

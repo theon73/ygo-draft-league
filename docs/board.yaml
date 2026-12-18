@@ -274,16 +274,26 @@ items:
       Beast plan's Ritual off its own copy. Rules in docs/bot-card-rules.md; tests AnswerAndClearEngineTest.
     links: [docs/bot-card-rules.md, docs/learned-bot/phase0-why-people-win.md]
 
+  - id: learned-bot-phase-1
+    title: "YGO-232: Learned search bot, Phase 1 (describe the board)"
+    status: doing
+    epic: bot-research
+    notes: >
+      The model's inputs: target-protection tags, BoardFeatures (597 named numbers from one seat, fair information
+      only), the unseen pool's odds, NoPeekingEngineTest, and training data from duelSim and humanDuels
+      (positions=). Theo 2026-12-18: yes to training on replays of people's duels. Next: Phase 2, the first model.
+    links: [docs/learned-bot/phase1-board-description.md]
+
   - id: target-protection
-    title: Bots read cards that punish or refuse targeting
+    title: Bots avoid targeting cards that punish or refuse it
     status: next
     epic: bot-research
     notes: >
       Owen's Superancient Deepsea King Coelacanth: Tribute another Fish to negate and destroy whatever targets it, no
-      limit; the bot kept wasting targeted cards on it. 17 cards in the 2008 pool negate effects that target them (cost,
-      die roll, card type or no catch), 28 in 2017's, plus 7 in 2008 that can't be targeted. The tags miss "only when
-      this card is targeted" and the cost. Tag part is in the learned bot's Phase 1 (model inputs); the hand-written
-      rule (don't target a protected card, use untargeted removal or battle, strip cost fodder first) is optional.
+      limit; the bot kept wasting targeted cards on it. The tags now read it (YGO-232: `protect` in card-tags.jsonl,
+      CardTags.Protection; 2008 pool: 16 negate targeting, 4 grant it to others, 2 destroyed when targeted, 1
+      untargetable) and the learned bot's model sees them. Left, optional: the hand-written rule (don't target a
+      protected card, use untargeted removal or battle, strip cost fodder first).
     links: [docs/bot-card-rules.md]
 
   # ---- League features after the next league ----
