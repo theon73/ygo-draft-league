@@ -10,7 +10,7 @@ import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
 import HeaderMenu from "./components/HeaderMenu";
 import {
-  BundleWorkshopPage, CardReviewPage, DevBoardPage, Explore, CardView, BanListView,
+  AdminPage, BundleWorkshopPage, CardReviewPage, DevBoardPage, Explore, CardView, BanListView,
   MyLeagues, LeagueLayout, LeagueHome, LeagueRedirect, LeagueSettings, SeasonLayout,
   SeasonIndex, SeasonSetup, SeasonRulesPage, SeasonPoolPage, SeasonDraftPage, OverviewPage,
   SetupWizard, NewLeagueWizard, RostersPage, RosterPage, FreeAgentsPage, SeasonCardPage,
@@ -61,6 +61,8 @@ export default function App() {
             {NAV.filter((n) => !n.signedIn || signedIn).map((n) => (
               <NavLink key={n.to} to={n.to}>{n.label}</NavLink>
             ))}
+            {/* YGO-228: site admins' tools, for them alone. */}
+            {session?.user?.admin && <NavLink to="/admin">Admin</NavLink>}
           </nav>
           {session?.user && <Bell identity={session.user.identity} />}
           <AccountMenu />
@@ -133,6 +135,7 @@ export default function App() {
           <Route path="/duels/match/:code/watch" element={<WatchRedirect />} />
           <Route path="/decks" element={<DecksPage />} />
           <Route path="/decks/:deckId" element={<DeckPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="/duels/:duelId" element={<DuelPage />} />
           <Route path="/duels/:duelId/replay" element={<DuelPage replay />} />
           <Route path="/friends" element={<FriendsPage />} />

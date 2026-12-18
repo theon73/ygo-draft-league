@@ -135,3 +135,4 @@ export const FriendLinkPage = page("other", () => import("./pages/FriendsPage"),
 export const ProfilePage = page("other", () => import("./pages/ProfilePage"), "default");
 export const PrivacyPage = page("other", () => import("./pages/PrivacyPage"), "default");
 export const DevBoardPage = page("other", () => import("./pages/DevBoardPage"), "default");
+export const AdminPage = page("other", () => import("./pages/admin/AdminPage"), "default");   // YGO-228

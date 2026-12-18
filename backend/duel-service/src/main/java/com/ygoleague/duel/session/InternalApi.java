@@ -27,6 +27,7 @@ import java.util.UUID;
  *   <li>{@code POST /internal/duels/{id}/tokens} with {@code {"player": 0}}: a token for that player's socket; with
  *   {@code {"spectator": true}}, a spectator's (YGO-193)</li>
  *   <li>{@code GET /internal/duels/{id}}: status and, once finished, the result</li>
+ *   <li>{@code GET /internal/duels/{id}/log}: the spec, status, result and every answer (YGO-228, the admin export)</li>
  *   <li>{@code DELETE /internal/duels/{id}}: erases the duel and its answers (its players deleted it)</li>
  * </ul>
  */
@@ -74,6 +75,12 @@ public class InternalApi {
     public Summary get(@PathVariable UUID id) {
         DuelStore.Row r = sessions.find(id).orElseThrow(() -> new DuelSessions.NotFound("no duel " + id));
         return new Summary(r.id(), r.status(), r.result(), r.answers());
+    }
+
+    /** The whole duel as saved, to replay elsewhere (YGO-228): {@link DuelSessions#log}. */
+    @GetMapping("/{id}/log")
+    public DuelSessions.Log log(@PathVariable UUID id) {
+        return sessions.log(id);
     }
 
     /** One turn of a finished duel as {@code player} saw it (YGO-125): {@link DuelSessions#replay}. */

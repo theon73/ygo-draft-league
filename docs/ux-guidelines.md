@@ -90,7 +90,8 @@ a plain button whose confirm dialog is `danger`.
 - **Phones (390px) are a first-class layout.** Everything wraps, nothing scrolls sideways except wide tables (inside
   their own scroller), and tap targets stay at least 2rem tall.
 
-- **Top bar:** the logo (home), then **Play ▾ · Leagues · Decks · Card Database**, then the bell and your avatar.
+- **Top bar:** the logo (home), then **Play ▾ · Leagues · Decks · Card Database** (and **Admin** for site admins,
+  YGO-228: their tools in one page, each also kept where it was), then the bell and your avatar.
   A new game mode goes under *Play* (`PLAY` in `App.tsx`, with a one-line hint), not into its own top-level link; if
   Play grows long, split it into groups or promote a mode then. Things about *you* (profile, friends, avatar,
   sign out) go in the avatar menu (`AccountMenu`). Both use `components/HeaderMenu`.

@@ -105,6 +105,19 @@ public class DuelServiceClient {
                 }).body(String.class));
     }
 
+    /**
+     * A duel's whole record as the duel service's JSON (YGO-228, the admin export): {@code {"id", "status", "result",
+     * "spec", "answers": [{"seq", "player", "answer"}]}}, each answer base64. Null when the duel service has no such duel
+     * (deleted by its players).
+     */
+    public String log(UUID duel) {
+        return call(() -> {
+            var response = http.get().uri("/internal/duels/{id}/log", duel).retrieve()
+                    .onStatus(HttpStatus.NOT_FOUND::equals, (req, res) -> {}).toEntity(String.class);
+            return response.getStatusCode().value() == 404 ? null : response.getBody();
+        });
+    }
+
     /** Erases the duel and its saved answers on the duel service. Already gone is fine. */
     public void delete(UUID duel) {
         call(() -> http.delete().uri("/internal/duels/{id}", duel).retrieve()
