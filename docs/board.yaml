@@ -264,6 +264,16 @@ items:
       seven quick rule fixes proposed for Theo to pick from.
     links: [docs/search-bot-spike.md, docs/bot-development.md]
 
+  - id: answer-and-clear
+    title: "YGO-231: Phase 0's rule fixes (Shrink on direct attacks, Trunade before attacking, Torrential)"
+    status: doing
+    epic: bot-research
+    notes: >
+      The quick fixes from YGO-230's report that today's bot still needed, checked with humanDuels check=true
+      (replays people's duels with today's bot alongside). Positions were already fixed by YGO-224. Also the Masked
+      Beast plan's Ritual off its own copy. Rules in docs/bot-card-rules.md; tests AnswerAndClearEngineTest.
+    links: [docs/bot-card-rules.md, docs/learned-bot/phase0-why-people-win.md]
+
   - id: target-protection
     title: Bots read cards that punish or refuse targeting
     status: next

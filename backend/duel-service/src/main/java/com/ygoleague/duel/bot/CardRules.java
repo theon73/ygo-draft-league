@@ -325,7 +325,7 @@ final class CardRules {
             if (beatable.stream().anyMatch(b -> same(b, c))) continue;   // battle first (rules 2 and 3)
             gainFromThem += worthToRemove(e, c, board);
         }
-        int lossFromMine = mine.stream().mapToInt(values::value).sum();
+        int lossFromMine = mine.stream().mapToInt(c -> ownLoss(e, c, board)).sum();
         int gain = gainFromThem - lossFromMine - cost + further.extra();
         String why = "removes " + gainFromThem + ", loses " + lossFromMine + ", costs " + cost
                 + (further.extra() != 0 ? ", further targets " + further.extra() : "");
@@ -347,6 +347,29 @@ final class CardRules {
             why = "opens lethal";
         }
         return new Verdict(gain, target, why);
+    }
+
+    /**
+     * What one of the bot's own cards caught by its removal costs it (YGO-231): its value, but half a card for a Spell or
+     * Trap it bounces (it keeps the card, as {@link #worthToRemove} prices the opponent's), and nothing for a monster
+     * the opponent's attacks are about to destroy anyway (Torrential Tribute on a summoned Dark Magician that outclasses
+     * the bot's lone monster: Phase 0).
+     */
+    private int ownLoss(CardTags.Effect e, Card c, Board board) {
+        if (e.does("bounce") && c.location() == LOCATION_SZONE) return Values.CARD / 2;
+        if (doomedThisTurn(c, board)) return 0;
+        return values.value(c);
+    }
+
+    /**
+     * Whether the opponent, before their Battle Phase, has a face-up Attack Position monster that destroys {@code c} in
+     * battle: then {@code c} is lost this turn whatever the bot does. Not on the duel's first turn, which has no battle.
+     */
+    boolean doomedThisTurn(Card c, Board board) {
+        if (board.myTurn() || board.turn() <= 1 || board.phase() >= BATTLE_START || c.location() != LOCATION_MZONE || !c.faceUp()) return false;
+        int stat = c.inAttack() ? c.attack() : c.defense();
+        return board.opponent().fieldMonsters().anyMatch(o -> o.faceUp() && o.inAttack() && o.attack() > stat
+                && !punishesAttack(c));
     }
 
     /**
@@ -431,7 +454,10 @@ final class CardRules {
     int worthToRemove(CardTags.Effect e, Card c, Board board) {
         int w = values.worth(c, board);
         if (!c.faceUp() && c.location() == LOCATION_SZONE && aboutToAttack(board)) w += values.personality().setCardBeforeAttack();
-        if (e.does("bounce") && !extraDeckMonster(c)) w -= Values.CARD;   // they keep the card (rule 3)
+        // They keep the card (rule 3). A Spell or Trap back in hand still costs them its use this turn (a Set Trap can't
+        // be activated until their next turn, a field or equip Spell must be played again): half a card (YGO-231, Phase
+        // 0: Giant Trunade stayed in hand while Great Maju Garzett attacked into a Set Dimensional Prison).
+        if (e.does("bounce") && !extraDeckMonster(c)) w -= c.location() == LOCATION_SZONE ? Values.CARD / 2 : Values.CARD;
         return w;
     }
 
@@ -911,7 +937,10 @@ final class CardRules {
      */
     Verdict trick(CardTags.Effect e, Card attacker, Card target, Board board) {
         boolean halves = e.atk() == null && "half".equals(e.statVaries());   // Shrink (YGO-145)
-        if (e.atk() == null && !halves || attacker == null || target == null) return Verdict.no("not in a battle");
+        if (e.atk() == null && !halves) return Verdict.no("not in a battle");
+        if (attacker != null && target == null && attacker.controller() != board.seat())
+            return directTrick(e, halves, attacker, board);
+        if (attacker == null || target == null) return Verdict.no("not in a battle");
         if (!attacker.faceUp() || !target.faceUp()) return Verdict.no("a face-down monster");
         boolean mineAttacks = attacker.controller() == board.seat();
         Card mine = mineAttacks ? attacker : target, theirs = mineAttacks ? target : attacker;
@@ -928,6 +957,26 @@ final class CardRules {
                 + (after[theirsIdx] - before[theirsIdx]) * values.worth(theirs, board);
         if (swing <= 0) return Verdict.no("doesn't flip the battle");
         return new Verdict(swing - Values.CARD, delta > 0 ? mine.ref() : theirs.ref(), "flips the battle");
+    }
+
+    /**
+     * A -ATK trick on the opponent's monster attacking the bot directly (YGO-231, Phase 0: a Shrink stayed Set through
+     * 5300 damage): worth the damage it saves less the card, at the board's price of 1000 LP a card; blocking a lethal
+     * hit is worth {@link Values#LETHAL}. Short of lethal it waits while a bigger attacker of theirs is yet to attack
+     * (rule 14's bait). Shrink halves the original ATK, so it saves half the printed ATK.
+     */
+    private Verdict directTrick(CardTags.Effect e, boolean halves, Card attacker, Board board) {
+        if (!attacker.faceUp()) return Verdict.no("a face-down monster");
+        int cut = halves ? originalAttack(attacker) / 2 : e.atk() < 0 ? -e.atk() : 0;
+        cut = Math.min(cut, attacker.attack());
+        if (cut <= 0) return Verdict.no("doesn't cut the damage");
+        if (attacker.attack() >= board.myLp() && attacker.attack() - cut < board.myLp())
+            return new Verdict(Values.LETHAL, attacker.ref(), "blocks a lethal attack");
+        if (yetToAttack(attacker, board).stream().anyMatch(c -> c.attack() > attacker.attack()))
+            return Verdict.no("waits for a bigger attacker");
+        int gain = cut - Values.CARD;
+        if (gain <= 0) return Verdict.no("saves " + cut + ", less than the card");
+        return new Verdict(gain, attacker.ref(), "saves " + cut + " of a direct attack");
     }
 
     /**

@@ -440,7 +440,9 @@ final class MaskedBeastPlan extends PlanBase {
 
     /** Whether Curse has Tributes Theo allows: 8 levels without a Gardius on the field, or that Gardius may go. */
     private boolean curseHasTributes(Board board, Hand h) {
-        int levels = board.me().fieldMonsters().filter(c -> c.code() != GARDIUS).mapToInt(Card::level).sum()
+        // The Masked Beast on the field isn't a Tribute for another (YGO-226's rule, which this plan ran before: Phase 0,
+        // duel 11, YGO-231).
+        int levels = board.me().fieldMonsters().filter(c -> c.code() != GARDIUS && c.code() != BEAST).mapToInt(Card::level).sum()
                 + Math.max(0, board.me().hand().stream().filter(Card::isMonster).mapToInt(Card::level).sum() - 8);
         return levels >= 8 || gardiusMayGo(board);
     }
