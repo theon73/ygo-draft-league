@@ -1,6 +1,10 @@
 package com.ygoleague.duel.review;
 
 import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.bot.Bot;
+import com.ygoleague.duel.bot.Bots;
+import com.ygoleague.duel.bot.Cards;
+import com.ygoleague.duel.bot.PositionWriter;
 import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.DuelEngine;
 import com.ygoleague.duel.engine.Message;
@@ -27,9 +31,14 @@ import java.util.stream.Stream;
  * from its spec and every answer, so the log shows everything, hidden cards included: the boards at the start of each
  * turn, what each player's answer led to, and the bot's options at each of its real decisions.
  * <p>
- * {@code in=<the unzipped export folder> out=<folder> [passes=all]}: writes {@code index.md} (one line per duel) and one
+ * {@code in=<the unzipped export folder> out=<folder> [passes=all] [check=true] [positions=<file>]}: writes {@code index.md} (one line per duel) and one
  * {@code <n>.md} per duel. The bot's chain passes are listed only where the person had just summoned, attacked,
- * activated something or begun their Battle Phase, unless {@code passes=all}. The exports hold people's games, so keep both folders out of the repository.
+ * activated something or begun their Battle Phase, unless {@code passes=all}. {@code check=true} (YGO-231) also asks
+ * today's bot, built as the duel built it (profile, plan, personality, seed), at each of the bot's decisions, and marks
+ * where it would answer differently: what's fixed since the duel, or what a rule change does at the real moment.
+ * {@code positions=<file>} (YGO-232) writes the learned bot's training data from these duels, both seats, as
+ * {@code duelSim} does ({@link PositionWriter}; {@code sample=1} keeps every position). The exports hold people's games,
+ * so keep every folder and file this writes out of the repository.
  */
 public final class HumanDuels {
 
@@ -50,12 +59,17 @@ public final class HumanDuels {
                 vendor.resolve("BabelCDB"), vendor.resolve("CardScripts"));
         JsonMapper json = JsonMapper.builder().build();
         Review.allPasses = "all".equals(opts.get("passes"));
+        if ("true".equals(opts.get("check"))) Review.cards = Cards.of(engine);
+        PositionWriter positions = opts.containsKey("positions")
+                ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "1"))) : null;
+        Cards engineCards = Cards.of(engine);
 
         List<Path> files;
         try (Stream<Path> s = Files.list(in.resolve("duels"))) {
             files = s.filter(p -> p.toString().endsWith(".json")).sorted().toList();
         }
-        StringBuilder index = new StringBuilder("# Duels people played\n\n| # | When | Person | Bot deck | First | Winner | How | Turns | LP at the end |\n|---|---|---|---|---|---|---|---|---|\n");
+        StringBuilder index = new StringBuilder("# Duels people played\n\n| # | When | Person | Bot deck | First | Winner | How | Turns | LP at the end |"
+                + (Review.cards != null ? " Today's bot differs |\n|---|---|---|---|---|---|---|---|---|---|\n" : "\n|---|---|---|---|---|---|---|---|---|\n"));
         int n = 0;
         for (Path f : files) {
             n++;
@@ -65,17 +79,23 @@ public final class HumanDuels {
                 index.append("| ").append(n).append(" | ").append(root.at("/duel/createdAt").asString()).append(" | | | | | no log | | |\n");
                 continue;
             }
-            Review r = new Review(engine, json.treeToValue(log.get("spec"), DuelSpec.class), answers(log.get("answers")),
-                    root.get("duel"));
+            DuelSpec spec = json.treeToValue(log.get("spec"), DuelSpec.class);
+            Review r = new Review(engine, spec, answers(log.get("answers")), root.get("duel"));
+            if (positions != null) r.positions = positions.duel(n, spec, engineCards, PositionWriter.GROUPS.indexOf("people"), new int[]{-1, -1});
             String text = r.write();
+            if (positions != null) positions.write(r.positions, r.finished, r.winnerPlayer);
             Files.writeString(out.resolve(n + ".md"), "# Duel " + n + "\n\n" + text);
             index.append("| [").append(n).append("](").append(n).append(".md) | ").append(root.at("/duel/createdAt").asString(), 0, 16)
                     .append(" | ").append(r.name(r.human)).append(" | ").append(r.botDeck).append(" | ").append(r.name(r.firstPlayer))
                     .append(" | ").append(r.winner).append(" | ").append(r.how).append(" | ").append(r.turns).append(" | ")
-                    .append(r.endLp).append(" |\n");
+                    .append(r.endLp).append(" |").append(Review.cards != null ? " " + r.differs + " |" : "").append("\n");
             System.out.println(n + ": " + f.getFileName() + " -> " + r.winner + " (" + r.how + ", " + r.turns + " turns)");
         }
         Files.writeString(out.resolve("index.md"), index.toString());
+        if (positions != null) {   // training data for the learned bot (YGO-232): both seats, the person's too
+            positions.close();
+            System.out.println("Positions: " + positions.written() + " rows -> " + opts.get("positions") + ".f32 (+ .json)");
+        }
         System.out.println("Wrote " + n + " duels to " + out.toAbsolutePath());
     }
 
@@ -97,11 +117,19 @@ public final class HumanDuels {
         final StringBuilder text = new StringBuilder();
         int firstPlayer = -1, lastTurn = -1, turns;
         String winner = "unfinished", how = "", endLp = "";
+        /** positions=: the learned bot's training data from this duel (YGO-232); null without it. */
+        PositionWriter.Duel positions;
+        boolean finished;
+        int winnerPlayer = -1;
         Prompt pending;
         Board board;
         int pendingPlayer = -1, seen;
         boolean responseWindow;
         static boolean allPasses;
+        static Cards cards;   // check=true
+        Bot shadow;
+        String note;
+        int differs;
 
         Review(DuelEngine engine, DuelSpec spec, List<LiveDuel.Logged> log, JsonNode duel) {
             this.engine = engine;
@@ -122,6 +150,17 @@ public final class HumanDuels {
             for (int p = 0; p < 2; p++) if (names[p] == null) names[p] = "Player " + p;
             human = h;
             botDeck = deck;
+            int bot = 1 - h;
+            shadow = cards != null ? shadow() : null;
+        }
+
+        /** Today's bot for the bot seat, knowing its decklist as a live bot does. */
+        private Bot shadow() {
+            int bot = 1 - human;
+            DuelSpec.Player p = spec.players().get(bot);
+            Bot b = Bots.create(p.bot(), p.plan(), p.personality(), Bots.seed(spec, bot), cards);
+            Bot.knowDeck(b, spec, bot);
+            return b;
         }
 
         String name(int player) {
@@ -134,13 +173,16 @@ public final class HumanDuels {
             try {
                 Board b = d.view(0, true);
                 for (Message m : b.recent()) if (m instanceof Message.Win w) {
-                    winner = w.draw() ? "draw" : name(playerOf(d, w.player()));
+                    winnerPlayer = w.draw() ? -1 : playerOf(d, w.player());
+                    winner = w.draw() ? "draw" : name(winnerPlayer);
                     how = winReason(w.reason());
                 }
                 if (d.finished() && "unfinished".equals(winner)) {
+                    winnerPlayer = d.result().map(r -> r.winner() == null ? -1 : r.winner()).orElse(-1);
                     winner = d.result().map(r -> r.winner() == null ? "draw" : name(r.winner())).orElse("?");
                     how = d.result().map(r -> r.reason().name().toLowerCase()).orElse("");
                 }
+                finished = d.finished();
                 if (!d.finished()) how = "left unfinished after " + log.size() + " answers";
                 turns = d.turn();
                 Board end = d.view(human, true);
@@ -177,6 +219,10 @@ public final class HumanDuels {
             List<Message> recent = view.recent();
             if (k > 0) {
                 LiveDuel.Logged a = log.get(k - 1);
+                if (note != null) {
+                    text.append("- **Today's bot** (").append(promptName(pending)).append(") would ").append(note).append("\n");
+                    note = null;
+                }
                 List<Message> fresh = a.player() == bot || recent.size() < seen ? recent : recent.subList(seen, recent.size());
                 List<String> events = events(d, view, fresh);
                 String options = pending == null ? null : options(d, pending, a.player());
@@ -204,6 +250,8 @@ public final class HumanDuels {
             if (k < log.size()) {
                 pendingPlayer = log.get(k).player();
                 pending = d.promptFor(pendingPlayer).orElse(null);
+                if (positions != null && pending != null) positions.asked(pendingPlayer, pending, d.board(pendingPlayer));
+                if (shadow != null && pendingPlayer == bot && pending != null) ask(d, view, log.get(k).answer());
                 // The bot's recent is what happened since it last answered: did the person do something to answer?
                 int seat = d.seatOf(human);
                 responseWindow = pendingPlayer == bot && recent.stream().anyMatch(m -> switch (m) {
@@ -215,6 +263,87 @@ public final class HumanDuels {
                 });
             } else {
                 pending = null;
+            }
+        }
+
+        /**
+         * Asks today's bot the prompt the duel's bot answered with {@code then}; a different answer becomes the
+         * {@link #note} printed with that answer's line. After a different answer today's bot starts afresh: it counts
+         * what it answered as done (uses per turn, planned tributes), and the duel went the other way.
+         */
+        private void ask(LiveDuel d, Board view, byte[] then) {
+            byte[] now;
+            try {
+                now = shadow.answer(pending, d.board(1 - human));
+            } catch (RuntimeException e) {
+                note = "fail: " + e;
+                differs++;
+                shadow = shadow();
+                return;
+            }
+            if (java.util.Arrays.equals(now, then)) return;
+            board = view;
+            String was = describe(pending, then), is = describe(pending, now);
+            if (was == null || is == null || was.equals(is)) return;
+            note = is + " (then: " + was + ")";
+            differs++;
+            shadow = shadow();
+        }
+
+        /** An answer to {@code p} in words, or null for the kinds of prompt not compared. */
+        private String describe(Prompt p, byte[] answer) {
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(answer).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            try {
+                return switch (p) {
+                    case Message.SelectIdleCmd m -> {
+                        int v = b.getInt(), t = v & 0xffff, i = v >>> 16;
+                        yield switch (t) {
+                            case 0 -> "summon " + card(m.summonable().get(i));
+                            case 1 -> "Special Summon " + card(m.specialSummonable().get(i));
+                            case 2 -> "change the position of " + card(m.repositionable().get(i));
+                            case 3 -> "Set " + card(m.monsterSettable().get(i));
+                            case 4 -> "Set " + card(m.spellSettable().get(i));
+                            case 5 -> "activate " + card(m.activatable().get(i).card());
+                            case 6 -> "go to battle";
+                            case 7 -> "end the turn";
+                            default -> "command " + t;
+                        };
+                    }
+                    case Message.SelectBattleCmd m -> {
+                        int v = b.getInt(), t = v & 0xffff, i = v >>> 16;
+                        yield switch (t) {
+                            case 0 -> "activate " + card(m.activatable().get(i).card());
+                            case 1 -> "attack with " + card(m.attackers().get(i).card());
+                            case 2 -> "go to Main Phase 2";
+                            case 3 -> "end the turn";
+                            default -> "command " + t;
+                        };
+                    }
+                    case Message.SelectChain m -> {
+                        int i = b.getInt();
+                        yield i < 0 ? "pass" : "chain " + card(m.chains().get(i).card());
+                    }
+                    case Message.SelectEffectYesNo m -> b.getInt() != 0 ? "use " + card(m.card()) + "'s effect" : "not use " + card(m.card()) + "'s effect";
+                    case Message.SelectYesNo m -> b.getInt() != 0 ? "say yes" : "say no";
+                    case Message.SelectPosition m -> "pick " + position(b.getInt());
+                    case Message.SelectCard m -> {
+                        b.getInt();
+                        int n = b.getInt();
+                        List<String> picked = new ArrayList<>();
+                        for (int i = 0; i < n; i++) picked.add(card(m.cards().get(b.getInt())));
+                        yield "pick " + String.join(", ", picked);
+                    }
+                    case Message.SelectTribute m -> {
+                        b.getInt();
+                        int n = b.getInt();
+                        List<String> picked = new ArrayList<>();
+                        for (int i = 0; i < n; i++) picked.add(card(m.cards().get(b.getInt()).card()));
+                        yield "tribute " + String.join(", ", picked);
+                    }
+                    default -> null;
+                };
+            } catch (RuntimeException e) {
+                return null;
             }
         }
 

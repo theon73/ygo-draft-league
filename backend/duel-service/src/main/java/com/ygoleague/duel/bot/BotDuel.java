@@ -1,6 +1,7 @@
 package com.ygoleague.duel.bot;
 
 import com.ygoleague.duel.api.DuelSpec;
+import com.ygoleague.duel.engine.Board;
 import com.ygoleague.duel.engine.DuelEngine;
 import com.ygoleague.duel.engine.EngineDuel;
 import com.ygoleague.duel.engine.Message;
@@ -64,6 +65,14 @@ public final class BotDuel {
         void seen(List<Message> messages, EngineDuel duel);
     }
 
+    /**
+     * Sees every board a bot is shown, just before it answers (YGO-232: the training-data writer describes the board for
+     * the learned bot's model). {@code player} is the spec's player.
+     */
+    public interface Recorder {
+        void asked(int player, Prompt prompt, Board board);
+    }
+
     /** Plays {@code spec} with the bots its players name ({@link Bots}). */
     public static Outcome play(DuelEngine engine, DuelSpec spec) {
         return play(engine, spec, (Watcher) null);
@@ -71,11 +80,16 @@ public final class BotDuel {
 
     /** {@link #play(DuelEngine, DuelSpec)}, every message shown to {@code watcher} (null for none). */
     public static Outcome play(DuelEngine engine, DuelSpec spec, Watcher watcher) {
+        return play(engine, spec, watcher, null);
+    }
+
+    /** {@link #play(DuelEngine, DuelSpec, Watcher)}, every board a bot is shown seen by {@code recorder} (null for none). */
+    public static Outcome play(DuelEngine engine, DuelSpec spec, Watcher watcher, Recorder recorder) {
         Cards cards = Cards.of(engine);
         Bot[] bots = new Bot[2];
         for (int p = 0; p < 2; p++) bots[p] = Bots.create(spec.players().get(p).bot(), spec.players().get(p).plan(), spec.players().get(p).personality(),
                 Bots.seed(spec, p), cards);
-        return play(engine, spec, bots[0], bots[1], watcher);
+        return play(engine, spec, bots[0], bots[1], watcher, recorder);
     }
 
     /** Plays {@code spec} with {@code bot0} for its player 0 and {@code bot1} for player 1. */
@@ -85,6 +99,11 @@ public final class BotDuel {
 
     /** {@link #play(DuelEngine, DuelSpec, Bot, Bot)}, every message shown to {@code watcher} (null for none). */
     public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1, Watcher watcher) {
+        return play(engine, spec, bot0, bot1, watcher, null);
+    }
+
+    /** {@link #play(DuelEngine, DuelSpec, Bot, Bot, Watcher)}, every board a bot is shown seen by {@code recorder}. */
+    public static Outcome play(DuelEngine engine, DuelSpec spec, Bot bot0, Bot bot1, Watcher watcher, Recorder recorder) {
         Bot.knowDeck(bot0, spec, 0);
         Bot.knowDeck(bot1, spec, 1);
         Cards cards = Cards.of(engine);
@@ -113,7 +132,9 @@ public final class BotDuel {
                     refusedPrompts.add(text.length() > 400 ? text.substring(0, 400) + "..." : text);
                 }
                 Bot bot = wasRefused ? fallback[p.player()] : bySeat[p.player()];
-                byte[] answer = bot.answer(p, duel.board(p.player()));
+                Board board = duel.board(p.player());
+                if (recorder != null) recorder.asked(duel.playerAt(p.player()), p, board);
+                byte[] answer = bot.answer(p, board);
                 history.add(answer);
                 messages = duel.answer(answer);
                 if (watcher != null) watcher.seen(messages, duel);

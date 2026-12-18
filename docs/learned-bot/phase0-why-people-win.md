@@ -101,5 +101,17 @@ Cheap to try before Phase 1, each with a `duelSim` check. Game behaviour is Theo
 7. **Take the free attack**: don't switch to defense when an attack destroys a weaker monster or hits directly
    with no Set monster to fear. Duels 18, 21.
 
+**Outcome (YGO-231).** The session ran on 2026-12-17 between 17:25 and 18:40 PST, before YGO-224's position rules
+reached the live site. `humanDuels check=true` replays every duel with today's bot alongside:
+
+- Fixes 2 and 7 (positions) are already in place: today's bot Sets the walls and low-ATK monsters that the session's
+  bot summoned (duels 1, 2, 3, 7, 18) and summons the ones it Set (duels 9, 17).
+- Fix 6: YGO-226's Ritual check didn't reach the Masked Beast deck plan, which judges its own Rituals first; the plan
+  now leaves a face-up The Masked Beast out of its Tributes too, and today's bot attacks in duel 11.
+- Fixes 3, 4 and 5 were missing and are now in place (`docs/bot-card-rules.md`, "Answering big damage and
+  clearing before attacking"). With them, today's bot uses Giant Trunade before attacking in duel 20 (and on turn 2 of
+  duel 10, into two Set Dimensional Prisons), Shrink on the direct attack in duel 16, and Torrential Tribute in duel 4.
+- Fix 1 stays in Phase 1.
+
 Deck lists, separately: the Harpies, Crystal Beasts and "Chair" bot decks need more monsters or fewer
 setup-only cards. That is a deck fix, not a bot fix.

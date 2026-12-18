@@ -169,15 +169,40 @@ public final class CardTags {
     }
 
     /**
+     * How a monster answers being targeted (YGO-232): {@code kind} untargetable, negates-targeting (Superancient Deepsea
+     * King Coelacanth, the Archfiends), destroyed-when-targeted (Spirit Reaper) or grants-untargetable (Lord of D.: other
+     * monsters); {@code by} whose effects it refuses (opp, any); {@code types} the cards it answers (spell, trap,
+     * monster; empty: any); {@code chance} a die's odds (null: always); {@code cost} what it costs (tribute:1).
+     */
+    public record Protection(String kind, String by, List<String> types, Double chance, List<String> cost) {
+        public Protection {
+            types = types == null ? List.of() : List.copyOf(types);
+            cost = cost == null ? List.of() : List.copyOf(cost);
+        }
+
+        /** Whether it answers a card of this kind (spell, trap, monster). */
+        public boolean answers(String type) {
+            return types.isEmpty() || types.contains(type);
+        }
+    }
+
+    /**
      * A card's tags: its kind (spell, trap, effect...), whom it can be equipped to, its effects, and its own Tribute
      * Summons. {@code needsMaterial} (YGO-221): an Xyz Monster that loses something with no material left (Number 39:
-     * Utopia is destroyed when attacked, Tiras loses its protection).
+     * Utopia is destroyed when attacked, Tiras loses its protection). {@code protect} (YGO-232): how it answers being
+     * targeted.
      */
     public record Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
-                       List<String> sets, List<String> equipFilter, boolean needsMaterial) {
+                       List<String> sets, List<String> equipFilter, boolean needsMaterial, List<Protection> protect) {
         public Card {
             sets = sets == null ? List.of() : List.copyOf(sets);
             equipFilter = equipFilter == null ? List.of() : List.copyOf(equipFilter);
+            protect = protect == null ? List.of() : List.copyOf(protect);
+        }
+
+        public Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
+                    List<String> sets, List<String> equipFilter, boolean needsMaterial) {
+            this(code, name, kind, equip, effects, tributeSummons, sets, equipFilter, needsMaterial, List.of());
         }
 
         public Card(int code, String name, String kind, String equip, List<Effect> effects, List<TributeSummon> tributeSummons,
@@ -288,7 +313,7 @@ public final class CardTags {
                         t.path("alone").asBoolean(false)));
             cards.put(code, new Card(code, n.path("name").asString(""), n.path("kind").asString(""),
                     n.path("equip").asString(null), List.copyOf(effects), List.copyOf(summons), strings(n.path("sets")),
-                    strings(n.path("equipFilter")), n.path("needsMaterial").asBoolean(false)));
+                    strings(n.path("equipFilter")), n.path("needsMaterial").asBoolean(false), protections(n.path("protect"))));
         }
         return new CardTags(cards, baseline);
     }
@@ -314,6 +339,20 @@ public final class CardTags {
                 e.path("conditional").asBoolean(false), List.copyOf(amounts), e.has("review"),
                 e.path("noAttackAfter").asBoolean(false), e.path("statVaries").asString(null),
                 e.path("forced").asBoolean(false), targets(e.path("also")), e.has("desc") ? e.get("desc").asInt() : null);
+    }
+
+    private static List<Protection> protections(JsonNode protect) {
+        List<Protection> out = new ArrayList<>();
+        for (JsonNode p : protect)
+            out.add(new Protection(p.path("kind").asString(""), p.path("by").asString("any"), strings(p.path("types")),
+                    p.has("chance") ? p.get("chance").asDouble() : null, strings(p.path("cost"))));
+        return List.copyOf(out);
+    }
+
+    /** How the card with {@code code} answers being targeted (YGO-232); empty for most cards. */
+    public List<Protection> protection(int code) {
+        Card c = cards.get(code);
+        return c == null ? List.of() : c.protect();
     }
 
     private static List<Target> targets(JsonNode also) {

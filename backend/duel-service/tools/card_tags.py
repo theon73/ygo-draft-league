@@ -921,6 +921,75 @@ def read_effect(e, fns, card_kind):
     return out
 
 
+def card_types_answered(body):
+    """Which cards' effects a protection answers, from its condition and operation: spell, trap, monster, or any."""
+    out = set()
+    for m in re.finditer(r"Is(Spell|Trap|SpellTrap|Monster)Effect\(\)", body):
+        out |= {"spell", "trap"} if m.group(1) == "SpellTrap" else {m.group(1).lower()}
+    for m in re.finditer(r"(?:Is(?:Active|Has)Type\(|GetActiveType\(\)\s*==\s*)([A-Z_|+ ]+)", body):
+        for t in re.findall(r"TYPE_(SPELL|TRAP|MONSTER)", m.group(1)):
+            out.add(t.lower())
+    narrower = out & {"spell", "trap"}
+    if "IsHasType(EFFECT_TYPE_ACTIVATE)" in body and not narrower:
+        out |= {"spell", "trap"}   # a Spell or Trap Card's activation
+    return sorted(out) or ["any"]
+
+
+def dice_chance(body):
+    """The chance a die-roll protection works (the Archfiends: Terrorking's 2 or 5), or None without a die."""
+    if "TossDice" not in body:
+        return None
+    m = re.search(r"dc\s*~=\s*(\d)((?:\s*and\s*dc\s*~=\s*\d)*)\s*then\s*return", body)
+    if m:
+        faces = {m.group(1)} | set(re.findall(r"\d", m.group(2)))
+        return round(len(faces) / 6, 3)
+    faces = set(re.findall(r"dc\s*==\s*(\d)", body))
+    return round(len(faces) / 6, 3) if faces else None
+
+
+def protection(src, fns, kind, e_costs):
+    """
+    How a monster answers being targeted (YGO-232, board: target-protection): it can't be targeted (untargetable), it
+    negates what targets it (Superancient Deepsea King Coelacanth, the Archfiends' die rolls), it's destroyed when targeted
+    (Spirit Reaper), or it makes other monsters untargetable (Lord of D.). Each with the cards it answers (spell, trap,
+    monster, any), a die's chance and a cost when it has them.
+    """
+    if kind in ("spell", "trap"):
+        return []
+    out = []
+    for e in effect_blocks(src):
+        typ, code = e.get("Type") or "", e.get("Code") or ""
+        cond = fns.get((e.get("Condition") or "").replace("s.", ""), "")
+        op = fns.get((e.get("Operation") or "").replace("s.", ""), "")
+        if code == "EFFECT_CANNOT_BE_EFFECT_TARGET":
+            value = e.get("Value") or ""
+            p = {"kind": "untargetable" if "SINGLE" in typ else "grants-untargetable",
+                 "by": "opp" if "tgoval" in value or "1-" in value or "rp==1-" in value.replace(" ", "") else "any"}
+            vfn = fns.get(value.replace("s.", ""), value)
+            types = card_types_answered(vfn)
+            if types != ["any"]:
+                p["types"] = types
+            out.append(p)
+            continue
+        body = cond + op
+        if not (re.search(r"GetChainInfo\(ev,\s*CHAININFO_TARGET_CARDS", body)
+                and re.search(r"IsContains\((c|e:GetHandler\(\))\)", body)):
+            continue
+        negates = re.search(r"Negate(Effect|Activation)", op) is not None
+        p = {"kind": "negates-targeting" if negates else "destroyed-when-targeted"}
+        types = card_types_answered(body)
+        if types != ["any"]:
+            p["types"] = types
+        chance = dice_chance(op)
+        if chance is not None:
+            p["chance"] = chance
+        costs, _ = e_costs(e, fns)
+        if costs:
+            p["cost"] = costs
+        out.append(p)
+    return out
+
+
 def read_card(code, name, kind):
     path = next(iter(sorted(SCRIPTS.glob(f"*/c{code}.lua"))), None)
     if path is None:
@@ -969,6 +1038,9 @@ def read_card(code, name, kind):
                 if "filter" in holder:
                     holder["filter"] = [f"code:{code}" if f == "code:id" else f for f in holder["filter"]]
             card["effects"].append(eff)
+    protect = protection(src, fns, kind, costs_of)
+    if protect:
+        card["protect"] = protect
     if len(card["effects"]) < 2:   # only a card with more than one effect needs its texts to tell them apart
         for eff in card["effects"]:
             eff.pop("desc", None)

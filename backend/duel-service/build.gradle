@@ -200,6 +200,20 @@ tasks.register('poolCheck', JavaExec) {
     systemProperty 'duel.engine.vendor', file('vendor').path
 }
 
+// The learned search bot's training duels (YGO-233, Phase 2): a generation's mix of decks, positions written for the
+// trainer (tools/learned_bot/train.py). Keep out= outside the repository; a full generation 0 is about 3 GB.
+tasks.register('learnData', JavaExec) {
+    group = 'duel engine'
+    description = 'Training duels for the learned bot (YGO-233): --args="duels=200000 out=<dir>/gen0 [sample=5] [seed=1]"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.bot.TrainingDuels'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 tasks.register('cardPower', JavaExec) {
     group = 'duel engine'
     description = 'Card power from bot duels with Gauntlet-style decks, against each card\'s tier (YGO-207): --args="duels=20000 games=build/card-power/games.tsv out=report.md csv=cards.csv"'

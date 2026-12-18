@@ -2083,3 +2083,38 @@ board (anything beats 0), so walls went into Attack on turn 1.
   face-down monster opposite counts as 1000; out of the bot's own Main Phase 1, Attack only with ATK at least DEF.
 - **Ritual Spells:** used only when monsters worth less than the Ritual Monster (in hand and on the field, Ritual
   Monsters left out) cover its Level: the bot had Tributed a face-up The Masked Beast to summon another.
+
+## Answering big damage and clearing before attacking (YGO-231)
+
+From people's duels against the bots on 2026-12-18 (YGO-230's Phase 0 report, `docs/learned-bot/phase0-why-people-win.md`).
+`humanDuels check=true` showed today's bot still making these three misplays at the moments they happened.
+
+- **A −ATK trick on a direct attack (rule 7):** a battle trick that lowers ATK (Shrink halves the printed ATK) can be
+  used on the opponent's monster attacking the bot directly. Before, the rule needed a battle between two monsters.
+  - It is worth the damage it prevents minus a card (1000).
+  - Turning a lethal attack into a survivable one is always worth it.
+  - Short of lethal, it waits while a bigger attacker of theirs hasn't attacked yet.
+  - Duel 16: Shrink stayed Set while Terrorking Salmon, raised by Mage Power, hit directly.
+- **Bouncing a Spell or Trap costs the opponent half a card (rules 3, 4):** a Set Trap returned to the hand can't be
+  activated until their next turn, and a field or equip Spell has to be played again. Before, a bounce counted the
+  whole card as kept, so Giant Trunade was worth nothing. Monsters bounced to the hand still count as kept.
+  - Duel 20: Great Maju Garzett attacked into a Set Dimensional Prison with Giant Trunade in hand.
+- **A monster about to be lost costs nothing to wipe (rule 1):** on the opponent's turn, before their Battle Phase,
+  a bot monster that one of their face-up Attack Position monsters would destroy in battle doesn't count as a loss to
+  the bot's own wipe. This doesn't apply on the first turn of the duel, which has no Battle Phase.
+  - Duel 4: Torrential Tribute stayed Set when Dark Magician arrived beside the bot's lone Skilled Dark Magician.
+
+Position choices from the same report were already handled by YGO-224, so this ticket doesn't change them.
+
+- **No Ritual off its own copy, in the Masked Beast plan too:** the deck plan judges Curse of the Masked Beast before
+  YGO-226's general Ritual check, and counted a face-up The Masked Beast as a Tribute. It no longer does (duel 11).
+
+Tests: `AnswerAndClearEngineTest`.
+
+## Target protection in the tags (YGO-232)
+
+`card_tags.py` now reads how a monster answers being targeted into `protect` (`CardTags.Protection`):
+`untargetable`; `negates-targeting` (Superancient Deepsea King Coelacanth's Tribute cost, the Archfiends' die rolls
+with their chance, Freed the Matchless General against Spells only); `destroyed-when-targeted` (Spirit Reaper);
+`grants-untargetable` (Lord of D., Belial). The learned bot's model reads them (Phase 1); no card rule uses them yet
+(board: `target-protection`).

@@ -158,13 +158,29 @@ public final class Simulation {
     private Simulation() {}
 
     public static Report run(DuelEngine engine, Config c) throws Exception {
+        return run(engine, c, null);
+    }
+
+    /**
+     * {@link #run(DuelEngine, Config)}, writing positions for the learned bot's model to {@code positions} (YGO-232;
+     * null: none).
+     */
+    public static Report run(DuelEngine engine, Config c, PositionWriter positions) throws Exception {
         long start = System.currentTimeMillis();
         ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, c.threads()));
+        Cards cards = positions == null ? null : Cards.of(engine);
         try {
             List<Future<BotDuel.Outcome>> futures = new ArrayList<>();
             for (int i = 0; i < c.duels(); i++) {
                 DuelSpec spec = spec(c, i);
-                futures.add(pool.submit(() -> BotDuel.play(engine, spec)));
+                int index = i;
+                futures.add(pool.submit(() -> {
+                    if (positions == null) return BotDuel.play(engine, spec);
+                    PositionWriter.Duel d = positions.duel(index, spec, cards);
+                    BotDuel.Outcome o = BotDuel.play(engine, spec, null, d);
+                    positions.write(d, o);
+                    return o;
+                }));
             }
             List<BotDuel.Outcome> outcomes = new ArrayList<>();
             for (Future<BotDuel.Outcome> f : futures) outcomes.add(f.get());
@@ -217,7 +233,7 @@ public final class Simulation {
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
-            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [personalityA=preset] [personalityB=preset] [seed=1] [threads=N] [ruleset=MR5] [paired=false]");
+            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [personalityA=preset] [personalityB=preset] [seed=1] [threads=N] [ruleset=MR5] [paired=false] [positions=<file, no extension>] [sample=5]");
             System.exit(2);
         }
         Map<String, String> opts = new TreeMap<>();
@@ -240,7 +256,14 @@ public final class Simulation {
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
                 new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null),
                 Boolean.parseBoolean(opts.getOrDefault("paired", "false")));
-        System.out.print(run(engine, c).format());
+        PositionWriter positions = opts.containsKey("positions")
+                ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "5"))) : null;
+        System.out.print(run(engine, c, positions).format());
+        if (positions != null) {   // training data for the learned bot (YGO-232)
+            positions.close();
+            System.out.printf(Locale.ROOT, "  positions: %d rows of %d numbers -> %s.f32 (+ .json)%n", positions.written(),
+                    PositionWriter.columns().size(), opts.get("positions"));
+        }
         long searches = SearchBot.SEARCHES.get();
         if (searches > 0)   // the search spike's numbers (YGO-165)
             System.out.printf(Locale.ROOT, "  search: %d Main Phase decisions, %.1f tries each, %.1f ms each, %d changed (%.1f%%), %d copies that didn't match%n",
