@@ -212,6 +212,20 @@ tasks.register('cardPower', JavaExec) {
     systemProperty 'duel.engine.vendor', file('vendor').path
 }
 
+// Duels people played against the bots, as readable logs (YGO-230, the learned search bot's Phase 0): reads an unzipped
+// export from the admin page; keep in= and out= outside the repository, as they hold people's games.
+tasks.register('humanDuels', JavaExec) {
+    group = 'duel engine'
+    description = 'Readable logs of exported duels (YGO-230): --args="in=<unzipped admin duel export> out=<folder>"'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.ygoleague.duel.review.HumanDuels'
+    dependsOn 'buildEngineCore'
+    jvmArgs nativeAccess
+    workingDir = projectDir
+    systemProperty 'duel.engine.library', nativeLib.path
+    systemProperty 'duel.engine.vendor', file('vendor').path
+}
+
 tasks.register('whyNotPlayed', JavaExec) {
     group = 'duel engine'
     description = 'Why the bots draw but hardly ever play the cards the card-power run lists (YGO-207): --args="from=pools/card-power-2008.csv per=200 out=report.md"'
