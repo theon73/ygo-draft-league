@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut, type BanStatus } from "./client";
+import { apiDelete, apiGet, apiPost, apiPut, type BanStatus, inOwnLibrary } from "./client";
 
 // Your decks and deck folders (YGO-128, docs/deck-editor-plan.md). All private to you.
 
@@ -65,6 +65,8 @@ export interface DeckView {
   format: DeckFormat | null;
   createdAt: string;
   updatedAt: string;
+  /** YGO-227: a [Bot Decks] deck shown to a player who isn't a site admin: look, export and copy, no changes. */
+  readOnly?: boolean;
 }
 
 /**
@@ -244,6 +246,16 @@ export const deckApi = {
     const res = await fetch(`/api/decks/${id}/deck.txt${variant ? `?variant=${variant}` : ""}`, { credentials: "include" });
     if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
     return res.text();
+  },
+  /**
+   * A copy of a deck (or the variant on screen) in your own decks, unfiled (YGO-227: a [Bot Decks] deck you can only
+   * look at): its .ydk, imported.
+   */
+  copyToMine: async (id: string, name: string, variant: string | null = null) => {
+    const res = await fetch(`/api/decks/${id}/deck.ydk${variant ? `?variant=${variant}` : ""}`, { credentials: "include" });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+    const ydk = await res.text();
+    return inOwnLibrary(() => apiPost<Created>("/decks/import", { name: name.slice(0, 60), folderId: null, content: ydk }));
   },
   ydkUrl: (id: string, variant: string | null = null) => `/api/decks/${id}/deck.ydk${variant ? `?variant=${variant}` : ""}`,
   createFolder: (name: string, parentId: string | null) => apiPost<DeckFolder>("/deck-folders", { name, parentId }),

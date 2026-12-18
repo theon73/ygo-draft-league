@@ -444,10 +444,11 @@ export function DeckLine({ deck }: { deck: PracticeDeck }) {
   return (
     <p className="muted small lobby-deck-line">
       <span className="badge neutral">{SOURCE_LABEL[deck.source]}</span> {deck.cards} cards
-      {!deck.mine && <> · {deck.owner}'s</>}
+      {!deck.mine && deck.owner && <> · {deck.owner}'s</>}
       {deck.source === "GAUNTLET" ? <> · card pool to {deck.tcgCutoff}</>
         : deck.source === "BOT" ? <> · {deck.folders[0]}</>
         : deck.tcgCutoff ? <> · format to {deck.tcgCutoff}</> : null}
+      {deck.view && <> · <Link to={deck.view} target="_blank" rel="noopener" title="See this deck's cards (a new tab, view only)">View deck</Link></>}
     </p>
   );
 }

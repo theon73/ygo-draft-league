@@ -98,7 +98,17 @@ public class DeckService {
     /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
                            List<Entry> extra, List<Entry> side, int version, Format format, List<VariantView> variants,
-                           Instant createdAt, Instant updatedAt) {}
+                           Instant createdAt, Instant updatedAt, boolean readOnly) {
+
+        /**
+         * The same deck, shown to someone who may look but not change it (YGO-227: a [Bot Decks] deck to a player who
+         * isn't a site admin).
+         */
+        public DeckView asReadOnly() {
+            return new DeckView(id, name, folderId, cover, coverPasscode, main, extra, side, version, format, variants,
+                    createdAt, updatedAt, true);
+        }
+    }
 
     /**
      * A deck's variant (YGO-131): the base (first, no changes) or a named set of changes to it. The editor works out each
@@ -285,7 +295,7 @@ public class DeckService {
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
                 sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, format(d, user),
-                variants(d, user), d.createdAt, d.updatedAt);
+                variants(d, user), d.createdAt, d.updatedAt, false);
     }
 
     // ---- Duels (YGO-132) ----------------------------------------------------------------------------------------------

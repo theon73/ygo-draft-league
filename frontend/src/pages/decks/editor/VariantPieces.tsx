@@ -13,10 +13,11 @@ export interface VariantName { id: string; name: string }
  * scrolling row beside the toolbar). Every variant by its full name, its own ban list as a hint; "+" makes a variant
  * from the one on screen, ⋯ holds the on-screen variant's actions.
  */
-export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename, onDuplicate, onMove, onCopyOut, onDelete }: {
+export function VariantTabs({ variants, current, hintOf, readOnly = false, onPick, onNew, onRename, onDuplicate, onMove, onCopyOut, onDelete }: {
   variants: VariantName[];
   current: string | null;
   hintOf?: (id: string) => string | undefined;   // a variant's own ban list, if it has one
+  readOnly?: boolean;   // YGO-227: only the picker
   onPick: (id: string | null) => void;
   onNew: () => void;
   onRename: (v: VariantName) => void;
@@ -26,6 +27,7 @@ export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename
   onDelete: (v: VariantName) => void;
 }) {
   if (variants.length === 0) {
+    if (readOnly) return null;
     return (
       <button type="button" className="ghost sm new-variant" onClick={onNew}
               title="A named version of this deck (vs an opponent, a side plan) that keeps only its changes from the base">
@@ -42,7 +44,7 @@ export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename
                 { value: "", label: "Base" },
                 ...variants.map((x) => ({ value: x.id, label: x.name, hint: hintOf?.(x.id) })),
               ]} />
-      {v && (
+      {v && !readOnly && (
         <Menu label={`${v.name} actions`} className="variant-menu" items={[
           { label: "Rename", onClick: () => onRename(v) },
           { label: "Duplicate", onClick: () => onDuplicate(v) },
@@ -53,7 +55,7 @@ export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename
           { label: "Delete variant", danger: true, onClick: () => onDelete(v) },
         ]} />
       )}
-      <button type="button" className="ghost sm" onClick={onNew} title="A new variant, starting from the one on screen">+ Variant</button>
+      {!readOnly && <button type="button" className="ghost sm" onClick={onNew} title="A new variant, starting from the one on screen">+ Variant</button>}
     </div>
   );
 }
@@ -61,8 +63,8 @@ export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename
 const SECTION_ORDER = { main: 0, extra: 1, side: 2 } as const;
 
 /** "Changes from Base": each change as "+2 Kycoo" or "−2 Sakuretsu Armor", with To base and ✕ (drop). */
-export function ChangesSummary({ changes, base, onApply, onDrop }: {
-  changes: Change[]; base: DeckList; onApply: (c: Change) => void; onDrop: (c: Change) => void;
+export function ChangesSummary({ changes, base, readOnly = false, onApply, onDrop }: {
+  changes: Change[]; base: DeckList; readOnly?: boolean; onApply: (c: Change) => void; onDrop: (c: Change) => void;
 }) {
   const sorted = [...changes].sort((a, b) => SECTION_ORDER[a.section] - SECTION_ORDER[b.section]);
   return (
@@ -80,8 +82,8 @@ export function ChangesSummary({ changes, base, onApply, onDrop }: {
                   {c.section !== "main" && <span className="muted"> ({SECTION_TITLE[c.section].replace(" Deck", "")})</span>}
                   {stale && <span className="muted"> · not in the base any more</span>}
                 </span>
-                {!stale && <button type="button" className="link sm" onClick={() => onApply(c)} title="Make this change in the base too (every variant sees it)">To base</button>}
-                <button type="button" className="link sm drop" onClick={() => onDrop(c)} aria-label={`Drop the change to ${c.card.name}`} title="Drop this change">✕</button>
+                {!stale && !readOnly && <button type="button" className="link sm" onClick={() => onApply(c)} title="Make this change in the base too (every variant sees it)">To base</button>}
+                {!readOnly && <button type="button" className="link sm drop" onClick={() => onDrop(c)} aria-label={`Drop the change to ${c.card.name}`} title="Drop this change">✕</button>}
               </li>
             );
           })}

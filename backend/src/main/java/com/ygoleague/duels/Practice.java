@@ -52,10 +52,11 @@ public class Practice {
      * deck, its folder's name. A bot deck's {@code banListId} is its folder's list.
      * {@code banListId} the list the deck is built for, if official (the lobby's default). {@code tcgCutoff} null for an
      * editor deck without a format. {@code draftedAt}: when a Gauntlet deck was finished (null for editor decks).
+     * {@code view}: a bot deck's page in the deck editor, which everyone may look at (YGO-227); null for the others.
      */
     public record Deck(String id, String name, String owner, boolean mine, Source source, String gauntlet, String deckId,
                        String variant, List<String> folders, LocalDate tcgCutoff, int cards, Long banListId,
-                       java.time.Instant draftedAt) {}
+                       java.time.Instant draftedAt, String view) {}
 
     /**
      * What the lobby sends; everything but {@code deck} is optional. {@code opponent} absent: a random deck of the
@@ -485,7 +486,7 @@ public class Practice {
     private List<Deck> editorDecks(long userId) {
         return decks.duelDecks(userId).stream()
                 .map(d -> new Deck(d.variantId(), d.variant() == null ? d.deck() : d.deck() + " › " + d.variant(), null, true,
-                        Source.EDITOR, null, d.deckId(), d.variant(), d.folders(), d.cutoff(), d.main(), d.officialList(), null))
+                        Source.EDITOR, null, d.deckId(), d.variant(), d.folders(), d.cutoff(), d.main(), d.officialList(), null, null))
                 .toList();
     }
 
@@ -493,7 +494,7 @@ public class Practice {
         return bots.decks().stream()
                 .filter(b -> admin || !b.hidden())
                 .map(b -> new Deck(b.id(), b.hidden() ? b.name() + " (hidden)" : b.name(), null, false, Source.BOT, null, null, null, List.of(b.folder()), null,
-                        b.main(), b.banListId(), null))
+                        b.main(), b.banListId(), null, b.view()))
                 .toList();
     }
 
@@ -557,7 +558,7 @@ public class Practice {
         long pid = rs.getLong(1);
         return new Deck(ids.encode(PublicIdType.GAUNTLET_PLAYER, pid), deckName(rs.getString(2), rs.getString(3), pid),
                 rs.getString(3), rs.getLong(4) == userId, Source.GAUNTLET, rs.getString(5), null, null, List.of(), rs.getDate(6).toLocalDate(),
-                rs.getInt(7), (Long) rs.getObject(8), rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant());
+                rs.getInt(7), (Long) rs.getObject(8), rs.getTimestamp(9) == null ? null : rs.getTimestamp(9).toInstant(), null);
     }
 
     /** The deck's name as the Gauntlet shows it (GauntletService: its own, or "<player> - Gauntlet <id>"). */

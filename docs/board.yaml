@@ -297,6 +297,15 @@ items:
       read "Option 1". Bottomless Trap Hole on Mother Grizzly (1400 + A Legendary Ocean's 200) was right: it reads ATK
       on the field.
 
+  - id: YGO-227
+    title: "Everyone can look at the [Bot Decks]"
+    status: doing
+    epic: league-2017
+    notes: >
+      Theo, 2026-12-17: players see the bot decks' cards without edit access. The [Bot Decks] tab for everyone (view
+      only: open, export, copy to my decks; the server refuses changes from non-admins) and a small "View deck" link
+      under the chosen bot deck in the practice lobby. Theo: hidden decks stay hidden from players there too.
+
   - id: cosmetics
     title: "Cosmetics: duel mats, card sleeves, titles"
     status: idea

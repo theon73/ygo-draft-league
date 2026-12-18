@@ -9,7 +9,7 @@ import ImportDialog from "./ImportDialog";
 import { FolderBanListDialog } from "../duel/BotDeckDialogs";
 import { useDeckActions } from "./useDeckActions";
 import Select from "../../components/Select";
-import { getDeckLibrary, setDeckLibrary, type LibraryChoice } from "../../api/client";
+import { getDeckLibrary, setDeckLibrary, showingDeckLibrary, type LibraryChoice } from "../../api/client";
 import { useWorkspace } from "../../hooks/useWorkspace";
 import { listLabel } from "./editor/FormatPieces";
 
@@ -82,12 +82,11 @@ export default function DecksPage() {
     if (to !== showing) go({ kind: "all" });
   };
 
-  // Site admins can switch to the shared [Bot Decks] library (YGO-153): the same page, the deck calls just carry a header.
+  // The shared [Bot Decks] library (YGO-153): the same page, the deck calls just carry a header. Site admins edit it;
+  // everyone else may look, export and copy (YGO-227: the server refuses their changes).
   const admin = session?.user?.admin ?? false;
   const [library, setLibrary] = useState<LibraryChoice>(() => getDeckLibrary());
-  useEffect(() => {
-    if (session?.user && !admin && library === "bots") { setDeckLibrary("mine"); setLibrary("mine"); }
-  }, [session?.user, admin, library]);
+  const viewOnly = library === "bots" && !admin;
   const switchLibrary = (to: LibraryChoice) => {
     if (to === library) return;
     setDeckLibrary(to);
@@ -96,6 +95,10 @@ export default function DecksPage() {
     setParams({});
   };
 
+  useEffect(() => {   // before the load below: a non-admin's [Bot Decks] calls carry the header only on this page
+    showingDeckLibrary(true);
+    return () => showingDeckLibrary(false);
+  }, []);
   const load = useCallback(() => {
     deckApi.library().then((l) => { setLib(l); setError(null); }).catch((e: Error) => setError(e.message));
   }, [library]); // eslint-disable-line react-hooks/exhaustive-deps -- reload when the library changes
@@ -117,7 +120,7 @@ export default function DecksPage() {
   // Escape clears the selection; Delete or Backspace deletes it (undoable from the toast).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (selected.size === 0 || (e.target as HTMLElement).closest("input, textarea, select, dialog")) return;
+      if (viewOnly || selected.size === 0 || (e.target as HTMLElement).closest("input, textarea, select, dialog")) return;
       if (e.key === "Escape") setSelected(new Set());
       if ((e.key === "Delete" || e.key === "Backspace") && lib) {
         e.preventDefault();
@@ -126,7 +129,7 @@ export default function DecksPage() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [selected, lib, actions]);
+  }, [selected, lib, actions, viewOnly]);
 
   const tree = useMemo(() => folderTree(lib?.folders ?? []), [lib]);
   // Decks per folder, counting those in its subfolders too.
@@ -187,7 +190,7 @@ export default function DecksPage() {
     : [{ group: null, entries: shown }];
   const entryKey = (e: Shown) => `${e.d.id}:${e.variantId ?? ""}`;
 
-  const toggle = (id: string) => setSelected((s) => {
+  const toggle = (id: string) => viewOnly ? undefined : setSelected((s) => {
     const n = new Set(s);
     if (n.has(id)) n.delete(id); else n.add(id);
     return n;
@@ -201,17 +204,19 @@ export default function DecksPage() {
 
   // ---- Drag and drop: decks and folders onto a folder (or Unfiled, the top level) ----
   const onDragDeck = (e: DragEvent, d: DeckSummary) => {
+    if (viewOnly) { e.preventDefault(); return; }
     const ids = selected.has(d.id) ? [...selected] : [d.id];
     e.dataTransfer.setData(DRAG_DECKS, JSON.stringify(ids));
     e.dataTransfer.effectAllowed = "move";
   };
   const onDragFolder = (e: DragEvent, f: DeckFolder) => {
+    if (viewOnly) { e.preventDefault(); return; }
     e.dataTransfer.setData(DRAG_FOLDER, f.id);
     e.dataTransfer.effectAllowed = "move";
   };
   const dropProps = (target: string | null) => ({
     onDragOver: (e: DragEvent) => {
-      if (!e.dataTransfer.types.includes(DRAG_DECKS) && !e.dataTransfer.types.includes(DRAG_FOLDER)) return;
+      if (viewOnly || !e.dataTransfer.types.includes(DRAG_DECKS) && !e.dataTransfer.types.includes(DRAG_FOLDER)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
       setDropTarget(target ?? "top");
@@ -286,7 +291,19 @@ export default function DecksPage() {
     "divider" as const,
     { label: "Delete folder", onClick: () => void deleteFolder(f), danger: true },
   ];
-  const deckMenu = (d: DeckSummary) => [
+  const copyToMine = async (d: DeckSummary) => {
+    try {
+      const c = await deckApi.copyToMine(d.id, d.name);
+      toast(`Copied to your decks as “${d.name}”`, "good", { label: "Open", onClick: () => navigate(`/decks/${c.id}`) });
+    } catch (e) { toast((e as Error).message, "bad"); }
+  };
+  const deckMenu = (d: DeckSummary) => viewOnly ? [
+    { label: "Open", onClick: () => navigate(`/decks/${d.id}`) },
+    { label: "Copy to my decks", onClick: () => void copyToMine(d) },
+    "divider" as const,
+    { label: "Download .ydk", onClick: () => actions.download(d) },
+    { label: "View as text", onClick: () => actions.textList(d) },
+  ] : [
     { label: "Open", onClick: () => navigate(`/decks/${d.id}`) },
     { label: "Rename", onClick: () => actions.rename(d) },
     { label: "Duplicate", onClick: () => void actions.duplicate(d) },
@@ -308,7 +325,7 @@ export default function DecksPage() {
     return (
       <li key={n.id}>
         <div className={`folder-row${placeKey === n.id ? " active" : ""}${dropTarget === n.id ? " drop" : ""}`}
-             style={{ paddingLeft: `${0.25 + n.depth * 0.9}rem` }} draggable
+             style={{ paddingLeft: `${0.25 + n.depth * 0.9}rem` }} draggable={!viewOnly}
              onDragStart={(e) => onDragFolder(e, n)} {...dropProps(n.id)}>
           {n.children.length > 0
             ? <button type="button" className="caret" aria-label={open ? `Collapse ${n.name}` : `Expand ${n.name}`} aria-expanded={open}
@@ -318,7 +335,7 @@ export default function DecksPage() {
             <FolderGlyph open={placeKey === n.id} /> <span>{n.name}</span>
           </button>
           <span className="folder-count">{counts.get(n.id) ?? 0}</span>
-          <Menu label={`${n.name} folder actions`} className="folder-menu" items={folderMenu(n)} />
+          {!viewOnly && <Menu label={`${n.name} folder actions`} className="folder-menu" items={folderMenu(n)} />}
         </div>
         {open && n.children.length > 0 && <ul>{n.children.map(renderNode)}</ul>}
       </li>
@@ -340,16 +357,15 @@ export default function DecksPage() {
     <div className="page decks-page">
       <div className="page-head decks-head">
         <h1>Decks</h1>
-        {admin && (
-          <nav className="tabs small" aria-label="Library">
+        <nav className="tabs small" aria-label="Library">
             <button className={library === "mine" ? "active" : undefined} aria-pressed={library === "mine"}
                     onClick={() => switchLibrary("mine")}>My decks</button>
             <button className={library === "bots" ? "active" : undefined} aria-pressed={library === "bots"}
                     onClick={() => switchLibrary("bots")}
-                    title="Shared by every site admin: the source of truth for bot decks">[Bot Decks]</button>
+                    title={admin ? "Shared by every site admin: the source of truth for bot decks"
+                      : "The decks the bots play: look, download or copy one to your decks"}>[Bot Decks]</button>
           </nav>
-        )}
-        <div className="head-actions">
+        {viewOnly ? <span className="muted small head-actions">View only: copy a deck to your decks to change it</span> : <div className="head-actions">
           <button type="button" className="ghost" onClick={() => newFolder(currentFolderId)}>New folder</button>
           <button type="button" onClick={() => actions.setDialog(
             <ImportDialog folders={lib.folders} folderId={currentFolderId} onClose={actions.close}
@@ -357,7 +373,7 @@ export default function DecksPage() {
             Import a deck
           </button>
           <button type="button" className="primary" onClick={newDeck}>New deck</button>
-        </div>
+        </div>}
       </div>
 
       <div className="decks-layout">
@@ -384,12 +400,12 @@ export default function DecksPage() {
                       onClick={() => go({ kind: "unfiled" })} {...dropProps(null)} title="Decks not in a folder. Drop here to take a deck out of its folder.">
                 <span>Unfiled</span><span className="folder-count">{unfiled}</span>
               </button>
-              <button type="button" className="ghost sm new-folder" onClick={() => newFolder(null)}>+ New folder</button>
+              {!viewOnly && <button type="button" className="ghost sm new-folder" onClick={() => newFolder(null)}>+ New folder</button>}
             </>
           )}
-          <button type="button" className={`place-row deleted-row${place.kind === "deleted" ? " active" : ""}`} onClick={() => go({ kind: "deleted" })}>
+          {!viewOnly && <button type="button" className={`place-row deleted-row${place.kind === "deleted" ? " active" : ""}`} onClick={() => go({ kind: "deleted" })}>
             <span>Recently deleted</span>{lib.deleted.length > 0 && <span className="folder-count">{lib.deleted.length}</span>}
-          </button>
+          </button>}
         </aside>
 
         {/* Phones: the tree is a drop-down. */}
@@ -404,12 +420,12 @@ export default function DecksPage() {
               ? (lib.formats ?? []).map((g) => ({ value: `list=${g.key}`, label: groupLabel(g), hint: `${formatCounts.get(g.key) ?? 0}`, indent: 1 }))
               : [...flat(tree).map((f) => ({ value: String(f.id), label: f.name, hint: `${counts.get(f.id) ?? 0}`, indent: f.depth + 1 })),
                  { value: "unfiled", label: "Unfiled", hint: `${unfiled}` }]),
-            { value: "deleted", label: "Recently deleted", hint: `${lib.deleted.length}` },
+            ...(viewOnly ? [] : [{ value: "deleted", label: "Recently deleted", hint: `${lib.deleted.length}` }]),
           ]} />
         </div>
 
         <section className={`deck-main${place.kind === "deleted" ? " deck-main-scrolls" : ""}`} aria-label={title}>
-          {place.kind === "deleted" ? (
+          {place.kind === "deleted" && !viewOnly ? (
             <DeletedList decks={lib.deleted} folders={lib.folders} onRestore={async (d) => {
               try {
                 await deckApi.restore([d.id]);
@@ -439,7 +455,7 @@ export default function DecksPage() {
                       <span key={f.id}><button type="button" className="link crumb" onClick={() => go({ kind: "folder", id: f.id })}>{f.name}</button> › </span>
                     ))}
                     {title}
-                    <Menu label={`${title} folder actions`} className="title-menu" items={folderMenu(folderOf.get(place.id)!)} />
+                    {!viewOnly && <Menu label={`${title} folder actions`} className="title-menu" items={folderMenu(folderOf.get(place.id)!)} />}
                   </>
                 ) : title}
               </h2>
@@ -461,7 +477,7 @@ export default function DecksPage() {
                 <ul className="subfolders">
                   {subfolders.map((f) => (
                     <li key={f.id}>
-                      <button type="button" className={`subfolder${dropTarget === f.id ? " drop" : ""}`} draggable
+                      <button type="button" className={`subfolder${dropTarget === f.id ? " drop" : ""}`} draggable={!viewOnly}
                               onDragStart={(e) => onDragFolder(e, f)} {...dropProps(f.id)} onClick={() => go({ kind: "folder", id: f.id })}>
                         <FolderGlyph /> <span>{f.name}</span> <span className="folder-count">{counts.get(f.id) ?? 0}</span>
                       </button>
@@ -472,7 +488,7 @@ export default function DecksPage() {
 
               {shown.length === 0 ? (
                 searching ? <p className="muted">No deck's name or cards match.</p>
-                  : lib.decks.length === 0 ? (
+                  : lib.decks.length === 0 && !viewOnly ? (
                     <EmptyState title="No decks yet" actions={<>
                       <button type="button" className="primary" onClick={newDeck}>New deck</button>
                       <button type="button" onClick={() => actions.setDialog(
@@ -483,7 +499,7 @@ export default function DecksPage() {
                         or copy one of your Gauntlet decks. Then sort them into folders.</p>
                     </EmptyState>
                   ) : subfolders.length === 0 && (
-                    <p className="muted empty-folder">{place.kind === "folder" ? "This folder is empty. Drag decks onto it in the list of folders, or import one here."
+                    <p className="muted empty-folder">{viewOnly ? (place.kind === "folder" ? "This folder is empty." : "No decks here.") : place.kind === "folder" ? "This folder is empty. Drag decks onto it in the list of folders, or import one here."
                       : "Every deck is in a folder."}</p>
                   )
               ) : layout === "tiles" ? sections.map(({ group, entries }) => (
@@ -499,7 +515,7 @@ export default function DecksPage() {
                       <DeckTile key={entryKey(e)} deck={e.d} to={deckLink(e)} variant={e.variantName}
                                 selected={selected.has(e.d.id)} selecting={selected.size > 0}
                                 path={showPath ? folderPath(lib.folders, e.d.folderId).map((f) => f.name).join(" › ") : ""}
-                                hits={hits.get(e.d.id)} menu={deckMenu(e.d)} onToggle={() => toggle(e.d.id)} onDragStart={(ev) => onDragDeck(ev, e.d)} />
+                                hits={hits.get(e.d.id)} menu={deckMenu(e.d)} viewOnly={viewOnly} onToggle={() => toggle(e.d.id)} onDragStart={(ev) => onDragDeck(ev, e.d)} />
                     ))}
                   </ul>
                 </div>
@@ -519,8 +535,8 @@ export default function DecksPage() {
                       </tr>
                     )}
                     {entries.map(({ d, ...v }) => (
-                      <tr key={entryKey({ d, ...v })} className={selected.has(d.id) ? "selected" : ""} draggable onDragStart={(e) => onDragDeck(e, d)}>
-                        <td><input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={`Select ${d.name}`} /></td>
+                      <tr key={entryKey({ d, ...v })} className={selected.has(d.id) ? "selected" : ""} draggable={!viewOnly} onDragStart={(e) => onDragDeck(e, d)}>
+                        <td>{!viewOnly && <input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={`Select ${d.name}`} />}</td>
                         <td>
                           <Link to={deckLink({ d, ...v })} className="deck-row-name"
                                 onClick={(e) => { if (e.shiftKey || selected.size > 0) { e.preventDefault(); toggle(d.id); } }}>
@@ -540,7 +556,7 @@ export default function DecksPage() {
                 </table>
               )}
               </div>
-              {lib.decks.length > 0 && selected.size === 0 && (
+              {lib.decks.length > 0 && selected.size === 0 && !viewOnly && (
                 <p className="muted small deck-hint">{showing === "folders" ? "Shift-click or tick decks to select several; drag them onto a folder to move them."
                   : "A deck shows under its own ban list and under each list one of its variants is built for. Change a variant's list from the editor."}</p>
               )}
@@ -553,12 +569,12 @@ export default function DecksPage() {
   );
 }
 
-function DeckTile({ deck: d, to, variant, selected, selecting, path, hits, menu, onToggle, onDragStart }: {
-  deck: DeckSummary; to: string; variant: string | null; selected: boolean; selecting: boolean; path: string; hits?: string[];
+function DeckTile({ deck: d, to, variant, selected, selecting, path, hits, menu, viewOnly, onToggle, onDragStart }: {
+  deck: DeckSummary; to: string; variant: string | null; selected: boolean; selecting: boolean; path: string; hits?: string[]; viewOnly: boolean;
   menu: Parameters<typeof Menu>[0]["items"]; onToggle: () => void; onDragStart: (e: DragEvent) => void;
 }) {
   return (
-    <li className={`deck-tile${selected ? " selected" : ""}${selecting ? " selecting" : ""}`} draggable onDragStart={onDragStart}>
+    <li className={`deck-tile${selected ? " selected" : ""}${selecting ? " selecting" : ""}`} draggable={!viewOnly} onDragStart={onDragStart}>
       <Link to={to} className="deck-tile-link" draggable={false}
             onClick={(e) => { if (e.shiftKey || selecting) { e.preventDefault(); onToggle(); } }}>
         <div className="deck-cover">
@@ -578,9 +594,11 @@ function DeckTile({ deck: d, to, variant, selected, selecting, path, hits, menu,
           {hits && <span className="deck-tile-hits" title={hits.join(", ")}>Has {hits.join(", ")}</span>}
         </div>
       </Link>
-      <label className="deck-tick" title={selected ? "Unselect" : "Select"}>
-        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${d.name}`} />
-      </label>
+      {!viewOnly && (
+        <label className="deck-tick" title={selected ? "Unselect" : "Select"}>
+          <input type="checkbox" checked={selected} onChange={onToggle} aria-label={`Select ${d.name}`} />
+        </label>
+      )}
       <Menu label={`${d.name} actions`} className="deck-tile-menu" items={menu} />
     </li>
   );

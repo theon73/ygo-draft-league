@@ -16,8 +16,33 @@ export function setDeckLibrary(library: LibraryChoice) {
   deckLibrary = library;
   sessionStorage.setItem("deckLibrary", library);
 }
+/**
+ * Runs {@code send} as a call to your own library, whichever the Decks page shows (YGO-227: copying a [Bot Decks] deck
+ * into your decks). The header is read as the request starts, before {@code send}'s first await, so switching back
+ * straight after is safe.
+ */
+export function inOwnLibrary<T>(send: () => Promise<T>): Promise<T> {
+  const was = deckLibrary;
+  deckLibrary = "mine";
+  try {
+    return send();
+  } finally {
+    deckLibrary = was;
+  }
+}
+// YGO-227: the site admins, who edit the library (auth/session.tsx says), send the header on every deck call, so its
+// decks' pages and actions work anywhere. Anyone else only looks: theirs carry it only while the Decks page is on
+// screen, so a deck made elsewhere (a Gauntlet's copy, a duel's deck, a league's) is always their own.
+let libraryEditor: boolean | null = null;   // null until the session is known: as an admin, so a reload of a library deck works
+let libraryOnScreen = false;
+export function setLibraryEditor(admin: boolean) {
+  libraryEditor = admin;
+}
+export function showingDeckLibrary(on: boolean) {
+  libraryOnScreen = on;
+}
 function libraryHeader(path: string): Record<string, string> {
-  return deckLibrary === "bots" && (path.startsWith("/decks") || path.startsWith("/deck-folders")) ? { "X-Deck-Library": "bots" } : {};
+  return deckLibrary === "bots" && (libraryEditor !== false || libraryOnScreen) && (path.startsWith("/decks") || path.startsWith("/deck-folders")) ? { "X-Deck-Library": "bots" } : {};
 }
 
 export async function apiGet<T>(path: string): Promise<T> {

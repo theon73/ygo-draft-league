@@ -49,6 +49,7 @@ export interface PracticeDeck {
   tcgCutoff: string | null;      // a Gauntlet's pool; an editor deck's format cutoff, if any
   cards: number;                 // Main Deck
   banListId: number | null;      // the official list it's built for, if any (the lobby's default)
+  view?: string | null;          // a bot deck's page in the deck editor, to look at its cards (YGO-227)
   draftedAt: string | null;      // a Gauntlet deck: when it was finished
 }
 

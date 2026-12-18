@@ -23,7 +23,7 @@ const storedTab = (): Tab | null => {
   } catch { return null; }
 };
 
-export default function StatsPanel({ deckId, list, onShow }: { deckId: string; list: DeckList; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
+export default function StatsPanel({ deckId, list, readOnly = false, onShow }: { deckId: string; list: DeckList; readOnly?: boolean; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
   const [tab, setTab] = useState<Tab | null>(storedTab);   // null: folded
   const choose = (t: Tab | null) => {
     setTab(t);
@@ -44,7 +44,7 @@ export default function StatsPanel({ deckId, list, onShow }: { deckId: string; l
       </div>
       {tab === "breakdown" && <Breakdown list={list} />}
       {tab === "odds" && <Odds main={list.main} onShow={onShow} />}
-      {tab === "combos" && <CombosTab deckId={deckId} main={list.main} onShow={onShow} />}
+      {tab === "combos" && <CombosTab deckId={deckId} main={list.main} readOnly={readOnly} onShow={onShow} />}
     </section>
   );
 }

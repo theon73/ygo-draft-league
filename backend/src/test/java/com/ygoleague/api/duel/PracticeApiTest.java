@@ -475,12 +475,16 @@ class PracticeApiTest {
         assertThat(jdbc.queryForObject("select format_ban_list_id from deck where name = 'Chaos'", Long.class)).isEqualTo(list);
         assertThat(jdbc.queryForObject("select format_tcg_cutoff::text from deck where name = 'Chaos'", String.class)).isEqualTo("2008-03-01");
 
-        // In the library, not in Yugi's own decks; another admin edits it, a non-admin can't (header or not).
+        // In the library, not in Yugi's own decks; another admin edits it.
         admin(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.decks[*].name").value(org.hamcrest.Matchers.contains("Chaos")));
         admin(get("/api/decks"), yugi, null).andExpect(jsonPath("$.decks.length()").value(0));
-        send(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.decks.length()").value(0));
+        admin(get("/api/decks/" + deck), kaiba, null).andExpect(status().isOk()).andExpect(jsonPath("$.readOnly").value(false));
+        // YGO-227: while it's hidden, a non-admin doesn't see it at all.
+        send(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null)
+                .andExpect(jsonPath("$.decks.length()").value(0)).andExpect(jsonPath("$.folders.length()").value(0));
+        send(get("/api/decks/with-card").param("q", "Dark Magician").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.length()").value(0));
         send(get("/api/decks/" + deck), kaiba, null).andExpect(status().isNotFound());
-        admin(get("/api/decks/" + deck), kaiba, null).andExpect(status().isOk());
+        send(get("/api/decks/" + deck + "/deck.ydk"), kaiba, null).andExpect(status().isNotFound());
         // An admin's own deck isn't a bot deck.
         String own = JsonPath.read(admin(post("/api/decks/import"), yugi, "{\"name\": \"Mine\", \"content\": \"3 Dark Magician\"}")
                 .andReturn().getResponse().getContentAsString(), "$.id");
@@ -496,7 +500,23 @@ class PracticeApiTest {
         send(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), kaiba, "{\"hidden\": false}").andExpect(status().isForbidden());
         admin(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), yugi, "{\"hidden\": false}").andExpect(status().isNoContent());
         send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
-                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos")));
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos")))
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].view").value(org.hamcrest.Matchers.contains("/decks/" + deck)));
+        // YGO-227: once shown, a non-admin looks (and exports), marked read-only, but changes nothing, header or not.
+        send(get("/api/decks").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.decks[*].name").value(org.hamcrest.Matchers.contains("Chaos")))
+                .andExpect(jsonPath("$.folders[*].name").value(org.hamcrest.Matchers.contains("GOAT")));
+        send(get("/api/decks"), kaiba, null).andExpect(jsonPath("$.decks[?(@.name == 'Chaos')]").isEmpty());
+        send(get("/api/decks/" + deck), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Chaos")).andExpect(jsonPath("$.readOnly").value(true));
+        send(get("/api/decks/" + deck + "/deck.ydk"), kaiba, null).andExpect(status().isOk());
+        send(put("/api/decks/" + deck + "/name"), kaiba, "{\"name\": \"Mine now\"}").andExpect(status().isForbidden());
+        send(post("/api/decks/delete").header("X-Deck-Library", "bots"), kaiba, "{\"deckIds\": [\"" + deck + "\"]}").andExpect(status().isForbidden());
+        send(post("/api/decks/import").header("X-Deck-Library", "bots"), kaiba, "{\"name\": \"Sneaky\", \"content\": \"3 Dark Magician\"}")
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("select count(*) from deck where name in ('Mine now', 'Sneaky') or deleted_at is not null", Integer.class)).isZero();
+        // Copying it is importing its .ydk into your own decks (no header).
+        send(post("/api/decks/import"), kaiba, "{\"name\": \"Chaos\", \"content\": \"3 Dark Magician\"}").andExpect(status().isOk());
+        send(get("/api/decks"), kaiba, null).andExpect(jsonPath("$.decks[?(@.name == 'Chaos')]").isNotEmpty());
 
         // Live: an edit in the library is what the bot plays.
         jdbc.update("update deck_entry set copies = 2 where variant_id in (select id from deck_variant where deck_id = "

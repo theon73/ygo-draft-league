@@ -49,7 +49,8 @@ function unfinished(c: Combo): string | null {
   return null;
 }
 
-export default function CombosTab({ deckId, main, onShow }: { deckId: string; main: DeckEntry[]; onShow: Show }) {
+/** `readOnly` (YGO-227, a [Bot Decks] deck you can only look at): changes work on screen but aren't saved. */
+export default function CombosTab({ deckId, main, readOnly = false, onShow }: { deckId: string; main: DeckEntry[]; readOnly?: boolean; onShow: Show }) {
   const confirm = useConfirm();
   const [setup, setSetup] = useState<ComboSetup | null>(null);
   const [loaded, setLoaded] = useState<DeckCard[]>([]);
@@ -88,6 +89,7 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
 
   const edit = (next: ComboSetup) => {
     setSetup(next);
+    if (readOnly) return;
     unsaved.current = next;
     setSaving("pending");
     window.clearTimeout(timer.current);
@@ -210,7 +212,8 @@ export default function CombosTab({ deckId, main, onShow }: { deckId: string; ma
         How often you see each combo in your first 5 to 10 cards of {deckSize}. A combo is a few slots, each filled by any one of
         its cards, and one card fills one slot. Worked out from {SHUFFLES.toLocaleString()} shuffles, so the numbers are close, not exact.
         <span className="combos-status" aria-live="polite">
-          {saving === "pending" ? " Saving…" : saving === "error" ? " Couldn't save; it will try again with your next change." : ""}
+          {readOnly ? " Try changes here; they aren't saved (copy the deck to your decks to keep them)."
+            : saving === "pending" ? " Saving…" : saving === "error" ? " Couldn't save; it will try again with your next change." : ""}
         </span>
       </p>
 

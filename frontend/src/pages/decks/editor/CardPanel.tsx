@@ -17,13 +17,14 @@ import { holding, home, maxCopies, placesOf, releasedBy, SECTION_TITLE, type Che
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, rules, listName, sheet, coverPasscode, onAdd, onRemove, onArt, onCover, onClose, onCollapse, onEnter }: {
+export default function CardPanel({ focus, list, limits, rules, listName, sheet, readOnly = false, coverPasscode, onAdd, onRemove, onArt, onCover, onClose, onCollapse, onEnter }: {
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
   rules: CheckRules;          // the checked list and cutoff (YGO-130)
   listName: string | null;
   sheet: boolean;   // shown as the bottom sheet (narrow screens) rather than the column
+  readOnly?: boolean;   // YGO-227: a deck you can only look at: no add, remove, artwork or cover
   onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
   onRemove: (section: Section, card: DeckCard, passcode: number) => void;
   coverPasscode: number | null;   // the deck's chosen cover, if any
@@ -110,7 +111,7 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
               .map((s) => `${places[s]} ${SECTION_TITLE[s].replace(" Deck", "")}`).join(" · ")} ({total} of {max})</>
           )}
         </p>
-        <div className="card-panel-actions">
+        {!readOnly && <div className="card-panel-actions">
           <button type="button" className="primary sm" onClick={() => onAdd(card, passcode, false)}>+ {SECTION_TITLE[deckSection]}</button>
           <button type="button" className="sm" onClick={() => onAdd(card, passcode, true)}>+ Side</button>
           {inSection(deckSection) && <button type="button" className="sm" onClick={() => onRemove(deckSection, card, passcode)}>− {SECTION_TITLE[deckSection].replace(" Deck", "")}</button>}
@@ -118,8 +119,8 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
           {coverPasscode !== passcode
             ? <button type="button" className="ghost sm" onClick={() => onCover(card, passcode)} title="Make this card, in this artwork, the deck's cover">Use as cover</button>
             : <span className="muted small card-panel-cover">The cover</span>}
-        </div>
-        {arts.length > 1 && (
+        </div>}
+        {!readOnly && arts.length > 1 && (
           <div className="card-panel-arts">
             <p className="muted small">Artworks · {artHint}</p>
             <div className="card-panel-arts-list" role="radiogroup" aria-label={`${card.name} artworks`}>
@@ -134,7 +135,7 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
         )}
         {!detail ? <Loading /> : <p className="popover-text">{detail.description}</p>}
       </div>
-      {!sheet && <Shortcuts />}
+      {!sheet && !readOnly && <Shortcuts />}
     </aside>
   );
 }
