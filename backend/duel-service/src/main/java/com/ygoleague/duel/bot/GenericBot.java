@@ -229,6 +229,7 @@ public final class GenericBot implements Bot {
                 if (rules.redundantCopy(a, board)) { why(a, "a copy is already active"); continue; }   // a second Skill Drain (YGO-141)
                 if (rules.discardsForWhatsHeld(a, board)) { why(a, "would discard what it's for"); continue; }   // YGO-195
                 if (rules.curseCost(a, board) > 0) { why(a, "not worth Curse of Darkness's 1000"); continue; }   // YGO-167
+                if (ritualCostsMore(a, board)) { why(a, "its Tributes would cost as much as the Ritual Monster (YGO-226)"); continue; }
                 Integer covered = covered(a, i, board, false, "activate:");
                 if (covered != null) {
                     if (covered >= 0) return Answers.command(ACTIVATE, covered);
@@ -726,6 +727,8 @@ public final class GenericBot implements Bot {
                 }
                 if (line <= bestLine) { whySummon(d.code(), "a better summon was offered"); continue; }
                 boolean clears = way.effect() && !rules.summonEffect(d.code(), attack, List.of(), board).removed().isEmpty();
+                String set = threat >= 0 && way.tributes() == 0 && !clears ? betterSet(d, attack, board) : null;
+                if (set != null) { whySummon(d.code(), set); continue; }
                 if (threat >= 0 && attack + boost < threat && !clears && !opponentHasNoMonsters(board) && !destroysInBattle(attack, board)) {
                     whySummon(d.code(), "wouldn't hold the field against their monsters");
                     continue;
@@ -815,6 +818,55 @@ public final class GenericBot implements Bot {
         return true;
     }
 
+    /** YGO-226 (Theo): Neo-Spacian Grand Mole bounces what it battles, so it's summoned to attack, never Set. */
+    static final Set<Integer> NEVER_SET = Set.of(80344569);
+
+    /** Below this ATK a Level 4 or lower monster is Set rather than summoned for its stats alone (YGO-226: Ruby Carbuncle). */
+    static final int WEAK_ATTACK = 1000;
+
+    /**
+     * Why a monster is better Set than Normal Summoned into Attack Position to hold the field, or null (YGO-226, Theo's
+     * bot duels: Obsidian Dragon and Grave Protector summoned on turn 1, Giant Germ by the Monarchs, Ruby Carbuncle by
+     * Crystal Beasts): a wall by its stats (ATK below DEF) unless it wins a battle now, a weak one, or one that burns
+     * the opponent when it's destroyed in battle. Its summon can still come later, when nothing better is offered (and a face-up
+     * effect or a search has its own rules, before this).
+     */
+    private String betterSet(CardData d, int attack, Board board) {
+        if (NEVER_SET.contains(d.code())) return null;
+        // An attack straight to the opponent's last LP wins whatever it leaves standing (Monarchs: Gravekeeper's Spy).
+        boolean canAttack = board.myTurn() && board.phase() <= MAIN1 && board.turn() > 1;
+        if (canAttack && opponentHasNoMonsters(board) && attack >= board.lp()[1 - board.seat()]) return null;
+        if (attack < d.defense() && !destroysInBattle(attack, board)) return "a wall by its stats: Set (YGO-226)";
+        if (attack < WEAK_ATTACK) return "too weak to stand in Attack Position: Set (YGO-226)";
+        if (rules.battleFloater(d.code())) return "it burns when destroyed in battle: Set to be attacked (YGO-226)";
+        return null;
+    }
+
+    /**
+     * YGO-226: a Ritual Spell whose Tributes would cost as much as the Ritual Monster it brings (the bot Tributed a face-up
+     * The Masked Beast to Ritual Summon another). True when no Ritual Monster in hand can be reached by the Levels of the
+     * bot's other monsters (in hand and on the field) worth less than it; the Tributes are then the cheapest.
+     */
+    private boolean ritualCostsMore(Activatable a, Board board) {
+        CardData spell = data(a.card().code());
+        if ((spell.type() & TYPE_SPELL) == 0 || (spell.type() & CardRules.TYPE_RITUAL) == 0) return false;
+        List<Card> rituals = board.me().hand().stream().filter(c -> c != null && c.known())
+                .filter(c -> (data(c.code()).type() & (TYPE_MONSTER | CardRules.TYPE_RITUAL)) == (TYPE_MONSTER | CardRules.TYPE_RITUAL)).toList();
+        if (rituals.isEmpty()) return false;   // nothing the bot can see to judge by: as before
+        for (Card r : rituals) {
+            CardData rd = data(r.code());
+            int worth = Math.max(rd.attack(), rd.defense());
+            int levels = java.util.stream.Stream.concat(board.me().hand().stream().filter(java.util.Objects::nonNull),
+                            board.me().fieldMonsters())
+                    .filter(c -> c.known() && (data(c.code()).type() & TYPE_MONSTER) != 0)
+                    .filter(c -> (data(c.code()).type() & CardRules.TYPE_RITUAL) == 0)   // Ritual Monsters aren't fodder
+                    .filter(c -> value(c, board) < worth)
+                    .mapToInt(c -> Math.max(c.level(), data(c.code()).level())).sum();
+            if (levels >= rd.level()) return false;
+        }
+        return true;
+    }
+
     /** A wall to summon face-up (rule 25: Cyber Valley) when the opponent's attackers outclass the bot's board, or -1. */
     private int wall(List<CardRef> summonable, Board board) {
         if (!rules.outclassed(board)) return -1;
@@ -858,6 +910,7 @@ public final class GenericBot implements Bot {
                 }
                 extra = worth - cost;
             } else if (rules.isWall(d.code())) continue;
+            if (NEVER_SET.contains(d.code())) { whySummon(d.code(), "never Set: its effect needs it to attack (YGO-226)"); continue; }
             int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code()) + extra;
             if (score > bestScore) {
                 best = i;

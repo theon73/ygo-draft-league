@@ -2049,3 +2049,19 @@ it could set, and a Pendulum Summon of the one cheapest monster.
 - **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (an effect that
   sends or discards itself as a quick effect or trigger: Ghost Ogre & Snow Rabbit, Effect Veiler), strongest first.
   Hand traps whose tags say nothing (Maxx "C", Droll & Lock Bird) aren't recognised yet.
+
+## Summon or Set, positions and Rituals (YGO-224, YGO-226)
+
+From Theo's bot duels and player testing, 2026-12-17. Before this a monster with 0 ATK "held the field" on an empty
+board (anything beats 0), so walls went into Attack on turn 1.
+
+- **Normal Summon or Set:** a Level 4 or lower monster is Set rather than summoned to hold the field when its ATK is
+  below its DEF (Obsidian Dragon, Grave Protector) unless it wins a battle now, when it has under 1000 ATK (Ruby
+  Carbuncle), or when it burns the opponent on being destroyed in battle (Giant Germ). An attack that takes the
+  opponent's last LP is summoned anyway (Gravekeeper's Spy). Searches and face-up effects keep their own rules, before
+  this; with nothing else to do the monster can still be summoned later in the turn's order.
+- **Never Set:** Neo-Spacian Grand Mole (its bounce needs it to attack).
+- **Positions an effect lets the bot choose** (Cyber Jar, YGO-224): a Flip monster face-down; 0 ATK never in Attack; a
+  face-down monster opposite counts as 1000; out of the bot's own Main Phase 1, Attack only with ATK at least DEF.
+- **Ritual Spells:** used only when monsters worth less than the Ritual Monster (in hand and on the field, Ritual
+  Monsters left out) cover its Level: the bot had Tributed a face-up The Masked Beast to summon another.

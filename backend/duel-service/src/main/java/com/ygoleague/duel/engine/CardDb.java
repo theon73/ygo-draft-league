@@ -103,6 +103,13 @@ final class CardDb {
      * {@code SelectYesNo} and {@code SetDescription} arguments; add more as new pools need them.
      */
     static final java.util.Map<Integer, String> SYSTEM = java.util.Map.ofEntries(
+            // YGO-226: the core's own options, not from any script. 1 is the usual way when a card also has its own way to
+            // be Normal Summoned or Set (Cyber Shark's "Normal Summon without Tribute" showed beside "Option 1"); 10-12
+            // are a cost's alternatives (remove counters, pay LP, detach a material) beside an effect that replaces it.
+            java.util.Map.entry(1, "The usual way (with Tributes)"),
+            java.util.Map.entry(10, "Remove counters"),
+            java.util.Map.entry(11, "Pay LP"),
+            java.util.Map.entry(12, "Detach material"),
             java.util.Map.entry(5, "Special Summoned"),
             java.util.Map.entry(6, "Flip Summoned"),
             java.util.Map.entry(60, "Heads"),

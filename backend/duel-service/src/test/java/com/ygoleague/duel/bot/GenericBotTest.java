@@ -21,12 +21,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GenericBotTest {
 
     static final int ME = 0, THEM = 1;
-    static final int TRAP_HOLE = 4206964, GEMINI_ELF = 69140098, SUMMONED_SKULL = 70781052, DARK_EYES_ILLUSIONIST = 38247752;
+    static final int TRAP_HOLE = 4206964, GEMINI_ELF = 69140098, SUMMONED_SKULL = 70781052, DARK_EYES_ILLUSIONIST = 38247752,
+            OBSIDIAN_DRAGON = 90464188, GIANT_GERM = 95178994, RUBY_CARBUNCLE = 32710364, GRAND_MOLE = 80344569,
+            MASKED_BEAST = 49064413, CURSE_OF_THE_MASKED_BEAST = 94377247;
     static final Map<Integer, CardData> DATA = Map.of(
             TRAP_HOLE, new CardData(TRAP_HOLE, "Trap Hole", TYPE_TRAP, 0, 0, 0, 0, 0),
             GEMINI_ELF, new CardData(GEMINI_ELF, "Gemini Elf", TYPE_MONSTER, 4, 0, 0, 1900, 900),
             SUMMONED_SKULL, new CardData(SUMMONED_SKULL, "Summoned Skull", TYPE_MONSTER, 6, 0, 0, 2500, 1200),
-            DARK_EYES_ILLUSIONIST, new CardData(DARK_EYES_ILLUSIONIST, "Dark-Eyes Illusionist", TYPE_MONSTER | 0x20 | 0x200000, 2, 0, 0, 0, 1400));
+            DARK_EYES_ILLUSIONIST, new CardData(DARK_EYES_ILLUSIONIST, "Dark-Eyes Illusionist", TYPE_MONSTER | 0x20 | 0x200000, 2, 0, 0, 0, 1400),
+            OBSIDIAN_DRAGON, new CardData(OBSIDIAN_DRAGON, "Obsidian Dragon", TYPE_MONSTER | 0x20, 4, 0, 0, 800, 2100),
+            GIANT_GERM, new CardData(GIANT_GERM, "Giant Germ", TYPE_MONSTER | 0x20, 2, 0, 0, 1000, 100),
+            RUBY_CARBUNCLE, new CardData(RUBY_CARBUNCLE, "Crystal Beast Ruby Carbuncle", TYPE_MONSTER | 0x20, 3, 0, 0, 300, 300),
+            GRAND_MOLE, new CardData(GRAND_MOLE, "Neo-Spacian Grand Mole", TYPE_MONSTER | 0x20, 3, 0, 0, 900, 300),
+            MASKED_BEAST, new CardData(MASKED_BEAST, "The Masked Beast", TYPE_MONSTER | 0x80, 8, 0, 0, 3200, 1800),
+            CURSE_OF_THE_MASKED_BEAST, new CardData(CURSE_OF_THE_MASKED_BEAST, "Curse of the Masked Beast", TYPE_SPELL | 0x80, 0, 0, 0, 0, 0));
     static final Cards CARDS = new Cards() {
         public Optional<CardData> card(int code) {
             return Optional.ofNullable(DATA.get(code));
@@ -160,6 +168,43 @@ class GenericBotTest {
         Board board = board(MAIN1, List.of(), List.of(), List.of());
         int jar = POS_FACEUP_ATTACK | POS_FACEDOWN_DEFENSE;   // Cyber Jar's choice
         assertThat(bot.answer(new SelectPosition(ME, DARK_EYES_ILLUSIONIST, jar), board)).isEqualTo(Answers.index(POS_FACEDOWN_DEFENSE));
+    }
+
+    /** YGO-226, Theo's bot duels: walls, weak monsters and Giant Germ were Normal Summoned into Attack on turn 1. */
+    @Test
+    void setsWallsWeakMonstersAndBattleFloatersRatherThanSummoningThem() {
+        Board first = new Board(ME, ME, MAIN1, 1, new int[]{8000, 8000}, side(List.of(), List.of()), side(List.of(), List.of()),
+                List.of(), List.of());
+        for (int code : List.of(OBSIDIAN_DRAGON, GIANT_GERM, RUBY_CARBUNCLE)) {
+            CardRef card = new CardRef(code, ME, LOCATION_HAND, 0, 0);
+            SelectIdleCmd idle = new SelectIdleCmd(ME, List.of(card), List.of(), List.of(), List.of(card), List.of(), List.of(),
+                    true, true, false);
+            assertThat(new GenericBot(1, CARDS).answer(idle, first)).as("code %d", code).isEqualTo(Answers.command(3, 0));   // Set
+        }
+        CardRef elf = new CardRef(GEMINI_ELF, ME, LOCATION_HAND, 0, 0);
+        SelectIdleCmd beater = new SelectIdleCmd(ME, List.of(elf), List.of(), List.of(), List.of(elf), List.of(), List.of(), true, true, false);
+        assertThat(new GenericBot(1, CARDS).answer(beater, first)).as("a beater is still summoned").isEqualTo(Answers.command(0, 0));
+    }
+
+    /** YGO-226 (Theo): Grand Mole bounces what it battles; it's never Set. */
+    @Test
+    void neverSetsGrandMole() {
+        CardRef mole = new CardRef(GRAND_MOLE, ME, LOCATION_HAND, 0, 0);
+        SelectIdleCmd idle = new SelectIdleCmd(ME, List.of(mole), List.of(), List.of(), List.of(mole), List.of(), List.of(), true, true, false);
+        assertThat(bot.answer(idle, board(MAIN1, List.of(), List.of(), List.of()))).isNotEqualTo(Answers.command(3, 0));
+    }
+
+    /** YGO-226: the bot Tributed a face-up The Masked Beast to Ritual Summon another. */
+    @Test
+    void noRitualSummonWhoseTributesAreWorthAsMuch() {
+        Card onField = new Card(MASKED_BEAST, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, TYPE_MONSTER | 0x80, 8, 0, 0, 3200, 1800);
+        Card inHand = new Card(MASKED_BEAST, ME, LOCATION_HAND, 0, POS_FACEDOWN, true, TYPE_MONSTER | 0x80, 8, 0, 0, 3200, 1800);
+        Card curse = new Card(CURSE_OF_THE_MASKED_BEAST, ME, LOCATION_HAND, 1, POS_FACEDOWN, true, TYPE_SPELL | 0x80, 0, 0, 0, 0, 0);
+        CardRef ritual = new CardRef(CURSE_OF_THE_MASKED_BEAST, ME, LOCATION_HAND, 1, 0);
+        SelectIdleCmd idle = new SelectIdleCmd(ME, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(new Activatable(ritual, 0, 0)),
+                true, true, false);
+        Board board = board(MAIN1, List.of(onField), List.of(), List.of(inHand, curse));
+        assertThat(bot.answer(idle, board)).isNotEqualTo(Answers.command(5, 0));
     }
 
     // ---- boards
