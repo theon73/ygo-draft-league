@@ -10,6 +10,9 @@ const NOT_CONNECTED = "Not connected. Reconnecting…";
 /** The duel service's reply to an answer to a state that has moved on (DuelSessions.answer). */
 const STALE_ANSWER = "that answer is out of date";
 
+/** Which "respond?" the duel service asks you (YGO-235). */
+export type ServerRespond = "auto" | "every" | "never";
+
 /**
  * A duel's socket (YGO-112). Asks the league app for a token, connects, and keeps the latest state. If the socket
  * drops (a closed laptop, a deploy), it reconnects with a fresh token after a short wait: the duel service replays the
@@ -21,16 +24,17 @@ const STALE_ANSWER = "that answer is out of date";
  * and the next) is held until they're done, your own included: `animating` is true meanwhile. Your prompt only appears
  * once playback and animations are over, so you never answer a board you haven't seen.
  *
- * `respondEvery` (YGO-148, against a person): ask every "respond?", even those Automatic passes (your Manual or Bluff
- * setting). Sent on the socket's address when connecting, so it holds from the first prompt, and again when it changes.
+ * `respond` (YGO-148, YGO-235): which "respond?" the duel service asks you: `auto` (those a card fits), `every` (your
+ * Always or Bluff setting) or `never`. Sent on the socket's address when connecting, so it holds from the first prompt,
+ * and again when it changes.
  */
 export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: DuelState | null, next: DuelState) => number,
-  enabled = true, respondEvery = false, connector?: () => Promise<{ socketPath: string; token: string }>) {
+  enabled = true, respond: ServerRespond = "auto", connector?: () => Promise<{ socketPath: string; token: string }>) {
   // Where the token comes from: your own seat's, or a spectator's (YGO-193: the match's watch call).
   const getConnection = useRef(connector ?? (() => duelApi.connection(duelId)));
   getConnection.current = connector ?? (() => duelApi.connection(duelId));
-  const every = useRef(respondEvery);
-  every.current = respondEvery;
+  const respondRef = useRef(respond);
+  respondRef.current = respond;
   const stepMs = useRef(STEP_MS);
   stepMs.current = STEP_MS * 100 / Math.max(10, speed);
   const hold = useRef(holdFor);
@@ -95,8 +99,8 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
         const { socketPath, token } = await getConnection.current();
         if (stopped) return;
         const scheme = location.protocol === "https:" ? "wss" : "ws";
-        const respond = every.current ? "&respond=every" : "";
-        const ws = new WebSocket(`${scheme}://${location.host}${socketPath}?token=${encodeURIComponent(token)}${respond}`);
+        const how = respondRef.current === "auto" ? "" : `&respond=${respondRef.current}`;
+        const ws = new WebSocket(`${scheme}://${location.host}${socketPath}?token=${encodeURIComponent(token)}${how}`);
         socket.current = ws;
         ws.onopen = () => {
           retries = 0;
@@ -184,13 +188,14 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
   const claim = useCallback(() => send({ type: "claim" }), [send]);
 
   // A changed respond setting goes to the service at once (a reconnect sends it on the address).
-  const sentEvery = useRef(respondEvery);
+  // `every` too, for a duel service from before YGO-235 (it reads only that).
+  const sentRespond = useRef(respond);
   useEffect(() => {
-    if (sentEvery.current === respondEvery) return;
-    sentEvery.current = respondEvery;
+    if (sentRespond.current === respond) return;
+    sentRespond.current = respond;
     const ws = socket.current;
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "respond", every: respondEvery }));
-  }, [respondEvery]);
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "respond", mode: respond, every: respond === "every" }));
+  }, [respond]);
   /** For "declare a card name": the duel service answers with the allowed cards matching `query` (`declarable`). */
   const searchDeclarable = useCallback((query: string) => send({ type: "declarable", query }), [send]);
 

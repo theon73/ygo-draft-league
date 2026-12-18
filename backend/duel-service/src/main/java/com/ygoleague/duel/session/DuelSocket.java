@@ -29,8 +29,9 @@ import java.util.UUID;
  * player, or a spectator: YGO-193, who is sent the states and steps and may send nothing). The service sends {@code state} messages ({@link Views}) and {@code error}s; the player sends
  * <pre>{"type": "answer", "seq": n, "answer": {...}}</pre> (the answer's shape: {@link AnswerCodec}) or
  * <pre>{"type": "concede"}</pre> or, for a "declare a card name" prompt, <pre>{"type": "declarable", "query": "pot"}</pre>
- * Against a person (YGO-148): <pre>{"type": "respond", "every": true}</pre> to be asked every "respond?" (Manual or Bluff;
- * also {@code &respond=every} on the socket's address, so it holds from the first prompt), {@code false} for Automatic;
+ * How you're asked "respond?" (YGO-148, YGO-235): <pre>{"type": "respond", "mode": "every"}</pre> for every one (Always
+ * or Bluff), {@code "never"} for none, {@code "auto"} for Automatic (also {@code &respond=every} or {@code never} on the
+ * socket's address, so it holds from the first prompt; the older <pre>{"type": "respond", "every": true}</pre> still works);
  * and <pre>{"type": "claim"}</pre> to claim the win over an opponent who has been away long enough.
  * <p>
  * Heartbeat (YGO-148): every {@code app.sessions.heartbeat} each socket gets a ping (browsers answer it by themselves);
@@ -81,14 +82,14 @@ public class DuelSocket extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession raw) throws Exception {
         var query = raw.getUri() == null ? null : UriComponentsBuilder.fromUri(raw.getUri()).build().getQueryParams();
         String token = query == null ? null : query.getFirst("token");
-        boolean every = query != null && "every".equals(query.getFirst("respond"));
+        LiveDuel.Respond respond = LiveDuel.Respond.of(query == null ? null : query.getFirst("respond"));
         Optional<DuelTokens.Claims> claims = tokens == null ? Optional.empty() : tokens.verify(token);
         if (claims.isEmpty()) {
             raw.close(CloseStatus.POLICY_VIOLATION.withReason("a valid token is needed"));
             return;
         }
         WebSocketSession ws = new ConcurrentWebSocketSessionDecorator(raw, 10_000, 1024 * 1024);
-        Conn c = new Conn(ws, claims.get().duel(), claims.get().player(), every);
+        Conn c = new Conn(ws, claims.get().duel(), claims.get().player(), respond);
         open.add(c);
         raw.getAttributes().put(CONNECTION, c);
         raw.getAttributes().put(DUEL, claims.get().duel());
@@ -133,8 +134,9 @@ public class DuelSocket extends TextWebSocketHandler {
             }
             case "concede" -> sessions.concede(duel, c);
             case "respond" -> {
-                c.every = m.path("every").asBoolean(false);
-                sessions.respondMode(duel, c, c.every);
+                c.respond = m.has("mode") ? LiveDuel.Respond.of(m.path("mode").asString(""))
+                        : m.path("every").asBoolean(false) ? LiveDuel.Respond.EVERY : LiveDuel.Respond.AUTOMATIC;
+                sessions.respondMode(duel, c, c.respond);
             }
             case "claim" -> sessions.claim(duel, c);
             case "declarable" -> sessions.searchDeclarable(duel, c, m.path("query").asString(""));
@@ -152,14 +154,14 @@ public class DuelSocket extends TextWebSocketHandler {
         private final WebSocketSession ws;
         private final UUID duel;
         private final int player;
-        volatile boolean every;
+        volatile LiveDuel.Respond respond;
         volatile long lastHeard = System.nanoTime();
 
-        Conn(WebSocketSession ws, UUID duel, int player, boolean every) {
+        Conn(WebSocketSession ws, UUID duel, int player, LiveDuel.Respond respond) {
             this.ws = ws;
             this.duel = duel;
             this.player = player;
-            this.every = every;
+            this.respond = respond;
         }
 
         void ping() {
@@ -175,8 +177,8 @@ public class DuelSocket extends TextWebSocketHandler {
         }
 
         @Override
-        public boolean askEvery() {
-            return every;
+        public LiveDuel.Respond respond() {
+            return respond;
         }
 
         public void send(JsonNode message) {

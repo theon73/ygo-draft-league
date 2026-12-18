@@ -71,8 +71,22 @@ public final class LiveDuel implements AutoCloseable {
     private final Bot[] bots = new Bot[2], fallbacks = new Bot[2];   // by player; null for a human
     private int answers;
     private DuelResult conceded;   // or timed out, or abandoned: an end the core didn't decide
-    /** By player: ask every "respond?", even those not worth asking (YGO-148, a person's Manual or Bluff setting). */
-    private final boolean[] askEvery = new boolean[2];
+    /** By player: how a person is asked "respond?" (YGO-148, YGO-235). */
+    private final Respond[] respond = {Respond.AUTOMATIC, Respond.AUTOMATIC};
+
+    /**
+     * How a person is asked "respond?" (YGO-148, YGO-235). {@code AUTOMATIC}: only when a card fits the moment
+     * ({@link #notWorthAsking}); {@code EVERY}: every time (their Always or Bluff setting; Bluff's pause is the screen's);
+     * {@code NEVER}: never, only to pick between mandatory effects that differ.
+     */
+    public enum Respond {
+        AUTOMATIC, EVERY, NEVER;
+
+        /** From the socket: {@code every}, {@code never}, anything else Automatic. */
+        public static Respond of(String s) {
+            return "every".equalsIgnoreCase(s) ? EVERY : "never".equalsIgnoreCase(s) ? NEVER : AUTOMATIC;
+        }
+    }
 
     private LiveDuel(DuelSpec spec, DuelEngine engine) {
         this.spec = spec;
@@ -128,8 +142,8 @@ public final class LiveDuel implements AutoCloseable {
                     }
                 }
                 // A pass the service gave for a human keeps what they haven't seen, as it did live.
-                boolean onTheirBehalf = d.bots[player] == null && p instanceof SelectChain c && notWorthAsking(c)
-                        && java.util.Arrays.equals(l.answer(), Answers.none());
+                byte[] given = d.bots[player] == null ? forThem(p, Respond.AUTOMATIC) : null;
+                boolean onTheirBehalf = given != null && java.util.Arrays.equals(l.answer(), given);
                 if (refused(d.duel.answer(l.answer(), onTheirBehalf)))
                     throw new ReplayFailed("answer " + l.seq() + " was refused on replay");
                 d.answers++;
@@ -181,11 +195,13 @@ public final class LiveDuel implements AutoCloseable {
             int player = duel.playerAt(p.player());
             if (bots[player] == null) {
                 // A "respond?" not worth asking: pass for them, as EDOPro's client does, so the opponent's turn isn't
-                // split into a round trip per moment. Logged like any answer, so replays don't depend on this rule.
-                if (!(p instanceof SelectChain c) || !notWorthAsking(c) || askEvery[player]) break;
+                // split into a round trip per moment; and a pick between identical mandatory effects (YGO-235). Logged
+                // like any answer, so replays don't depend on this rule.
+                byte[] given = forThem(p, respond[player]);
+                if (given == null) break;
                 // Their "what happened" keeps growing: they haven't seen this moment (the start of their turn, say).
-                if (refused(duel.answer(Answers.none(), true))) break;
-                out.add(new Logged(answers++, player, Answers.none()));
+                if (refused(duel.answer(given, true))) break;
+                out.add(new Logged(answers++, player, given));
                 continue;
             }
             if (out.size() >= MAX_BOT_ANSWERS) throw new BotStuck("bots answered " + MAX_BOT_ANSWERS + " prompts in a row");
@@ -255,6 +271,28 @@ public final class LiveDuel implements AutoCloseable {
         return !c.forced() && (c.chains().isEmpty() || c.specialCount() == 0);
     }
 
+    /**
+     * What the service answers for a person at {@code p}, or null to ask them: a "respond?" their setting passes, or
+     * the next of several mandatory effects when they're all the same card's same effect (YGO-235: three Robbin'
+     * Goblins asked twice which to chain first, though the order can't matter).
+     */
+    static byte[] forThem(Prompt p, Respond respond) {
+        if (!(p instanceof SelectChain c)) return null;
+        if (c.forced()) return sameEffects(c) ? Answers.index(0) : null;
+        return switch (respond) {
+            case NEVER -> Answers.none();
+            case EVERY -> null;
+            case AUTOMATIC -> notWorthAsking(c) ? Answers.none() : null;
+        };
+    }
+
+    /** Whether a chain's options are all one card's one effect (copies of it): which goes first can't matter. */
+    static boolean sameEffects(SelectChain c) {
+        if (c.chains().size() < 2) return false;
+        var first = c.chains().getFirst();
+        return c.chains().stream().allMatch(a -> a.card().code() == first.card().code() && a.description() == first.description());
+    }
+
     private static boolean refused(List<Message> messages) {
         return !messages.isEmpty() && messages.getLast() instanceof Retry;
     }
@@ -272,16 +310,21 @@ public final class LiveDuel implements AutoCloseable {
     }
 
     /**
-     * Whether a human's "respond?" prompts are all asked (YGO-148: their Manual or Bluff setting), or only those worth
-     * asking (Automatic, the default). Not saved: the player's screen sends it on connecting.
+     * How a human is asked "respond?" ({@link Respond}; Automatic by default). Not saved: the player's screen sends it
+     * on connecting.
      */
-    public void askEvery(int player, boolean every) {
-        askEvery[player] = every;
+    public void respond(int player, Respond mode) {
+        respond[player] = mode;
     }
 
     /** Whether the prompt waiting for {@code player} is a "respond?" Automatic would pass (a Bluff screen passes it). */
     public boolean passable(int player) {
-        return promptFor(player).orElse(null) instanceof SelectChain c && notWorthAsking(c);
+        return promptFor(player).orElse(null) instanceof SelectChain c && !c.forced() && notWorthAsking(c);
+    }
+
+    /** Whether the service would answer the prompt waiting for {@code player} itself, with their current setting. */
+    public boolean answersFor(int player) {
+        return bots[player] == null && promptFor(player).map(p -> forThem(p, respond[player]) != null).orElse(false);
     }
 
     /** The turn being played, from 1. */
