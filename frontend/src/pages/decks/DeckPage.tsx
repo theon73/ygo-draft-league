@@ -11,7 +11,7 @@ import {
   sectionTotal, sortAll, toggleSide, type CheckRules, type DeckList, type Edit, type History, type HistoryAction, type Holding, type Problem,
   type Section,
 } from "./editor/deckState";
-import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, type Against, type FormatChoice } from "./editor/FormatPieces";
+import { AgainstPicker, FormatDialog, formatSummary, LegalInDialog, listLabel, VariantFormatDialog, type Against, type FormatChoice } from "./editor/FormatPieces";
 import { useSeasonRules } from "./editor/useSeasonRules";
 import SearchPanel from "./editor/SearchPanel";
 import StatsPanel from "./editor/StatsPanel";
@@ -265,8 +265,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   // What the checks run against (YGO-130): the deck's format by default, or any list you can see, or none.
   const [lists, setLists] = useState<BanListChoice[] | null>(null);
   useEffect(() => { deckApi.banLists().then(setLists, () => setLists([])); }, []);
-  const fmt = meta.format && !meta.format.unavailable && (meta.format.season || meta.format.banListId !== null || meta.format.cutoff !== null)
-    ? meta.format : null;
+  // YGO-222: a variant built for its own ban list is checked and searched under it; otherwise the deck's format.
+  const ownFormat = variantId ? meta.variants.find((v) => v.id === variantId)?.format ?? null : null;
+  const shownFormat = ownFormat ?? meta.format;
+  /** A variant's own ban list, for the variant switcher. */
+  const variantHint = (id: string) => {
+    const f = meta.variants.find((v) => v.id === id)?.format;
+    return f?.banList ? listLabel({ name: f.banList, league: f.league }) : undefined;
+  };
+  const fmt = shownFormat && !shownFormat.unavailable && (shownFormat.season || shownFormat.banListId !== null || shownFormat.cutoff !== null)
+    ? shownFormat : null;
   // A season deck (YGO-133): the season's pool, limits and rosters drive the search and, by default, the checks.
   const seasonFmt = fmt?.season ?? null;
   const season = useSeasonRules(seasonFmt);
@@ -371,6 +379,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     const d = await deckApi.get(meta.id);
     dispatch({ type: "load", value: stateOf(d) });
     setNames(namesOf(d));
+    setMeta((m) => ({ ...m, variants: d.variants }));   // their formats (YGO-222)
     save.reset(d.version);
     goTo(goToId);
   };
@@ -477,7 +486,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       {/* Variant tabs and the toolbar share one line (YGO-176): the deck keeps the height. */}
       <div className="editor-bar">
       {names.length > 0 && (
-        <VariantTabs variants={names} current={variantId} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
+        <VariantTabs variants={names} current={variantId} hintOf={variantHint} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
                      onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />
       )}
       <div className="editor-toolbar">
@@ -531,7 +540,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       <Checks problems={problems}
               note={bySeason && seasonFmt && !seasonFmt.player ? `You don't play in ${seasonFmt.name}, so cards aren't checked against a roster.`
                 : bySeason && season.error ? `Couldn't load ${seasonFmt!.name}'s rules (${season.error}); checking sizes only.` : null}
-              picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst} />}
+              picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst}
+                                     formatLabel={ownFormat ? "The variant's format" : "The deck's format"} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
       <StatsPanel deckId={initial.id} list={list} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
     </section>
@@ -541,7 +551,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const legalIn = useCallback(async () => { await flush(); return deckApi.legalIn(initial.id, variantId); }, [flush, initial.id, variantId]);
 
   const searchColumn = (
-    <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} statuses={statuses} maxOf={(id) => maxCopies(rules, id, limits)}
+    <SearchPanel list={list} limits={limits} formatCutoff={fmt?.cutoff ?? null} formatLabel={ownFormat ? "the variant's format" : undefined} statuses={statuses} maxOf={(id) => maxCopies(rules, id, limits)}
                  season={seasonFmt && { leagueId: seasonFmt.leagueId, seasonId: seasonFmt.seasonId, player: seasonFmt.player,
                                         banList: !!season.rules?.raw.banList, check: season.rules?.check ?? null }}
                  officialList={targetList?.official ? targetList.id : null} onCollapse={phone ? undefined : () => fold("search", true)}
@@ -568,8 +578,16 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         }} />
         <p className="editor-counts muted">
           Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
-          <button type="button" className={`format-chip${meta.format ? " set" : ""}`} title="The deck's format: a ban list and release cutoff, or a league"
-                  onClick={() => actions.setDialog(
+          <button type="button" className={`format-chip${shownFormat ? " set" : ""}`}
+                  title={variantId ? "This variant's format: the deck's, or a ban list of its own" : "The deck's format: a ban list and release cutoff, or a league"}
+                  onClick={() => actions.setDialog(variantId && variantName ? (
+                    <VariantFormatDialog variant={variantName} own={ownFormat} deckFormat={meta.format} lists={lists} onClose={actions.close}
+                                         onSave={async (banListId) => {
+                                           await deckApi.setVariantFormat(meta.id, variantId, banListId);
+                                           setAgainst("format");
+                                           reloadMeta();
+                                         }} />
+                  ) : (
                     <FormatDialog format={meta.format} lists={lists} onClose={actions.close}
                                   onSave={async (choice: FormatChoice) => {
                                     if (choice.kind === "season") await deckApi.setSeason(meta.id, choice.leagueId, choice.seasonId);
@@ -577,8 +595,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                                     else await deckApi.setFormat(meta.id, null, null);
                                     setAgainst("format");
                                     reloadMeta();
-                                  }} />)}>
-            {formatSummary(meta.format)} <span aria-hidden>▾</span>
+                                  }} />
+                  ))}>
+            {formatSummary(shownFormat)}{variantId && !ownFormat && meta.format ? <span className="muted"> (the deck's)</span> : null} <span aria-hidden>▾</span>
           </button>
           {seasonFmt && (
             <Link className="small" to={`/leagues/${seasonFmt.leagueId}/seasons/${seasonFmt.seasonId}/rosters`} title="The season's rosters">Rosters</Link>

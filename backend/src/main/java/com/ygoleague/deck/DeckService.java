@@ -88,9 +88,10 @@ public class DeckService {
 
     /**
      * A deck's variant (YGO-131): the base (first, no changes) or a named set of changes to it. The editor works out each
-     * variant's list itself; exports and checks take {@code ?variant=}.
+     * variant's list itself; exports and checks take {@code ?variant=}. {@code format} (YGO-222): the variant's own ban
+     * list, its cutoff the list's date; null when it follows the deck's format (always, for the base).
      */
-    public record VariantView(String id, String name, boolean base, List<Change> changes) {}
+    public record VariantView(String id, String name, boolean base, List<Change> changes, Format format) {}
 
     /** A variant's change: copies of a card (in one artwork) added to a section, or taken out (negative). */
     public record Change(String section, DeckCard card, long passcode, int copies, boolean stale) {}
@@ -206,7 +207,7 @@ public class DeckService {
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
                 sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, format(d, user),
-                variants(d), d.createdAt, d.updatedAt);
+                variants(d, user), d.createdAt, d.updatedAt);
     }
 
     // ---- Duels (YGO-132) ----------------------------------------------------------------------------------------------
@@ -254,7 +255,11 @@ public class DeckService {
             for (VariantRow v : variants) {
                 List<DeckVariants.Line> list = v.base ? base : DeckVariants.resolve(base, lines(v.id));
                 int main = list.stream().filter(l -> l.section() == Section.MAIN).mapToInt(DeckVariants.Line::copies).sum();
-                out.add(new DuelDeck(variantId(v.id), deckId(d.id), d.name, v.base ? null : v.name, path, d.cutoff, d.official, main,
+                // YGO-222: a variant built for its own list defaults to that list and its date.
+                ListInfo own = v.banList == null ? null : listInfo(v.banList);
+                LocalDate cutoff = own != null ? own.date() : d.cutoff;
+                Long official = own != null ? (own.official() ? v.banList : null) : d.official;
+                out.add(new DuelDeck(variantId(v.id), deckId(d.id), d.name, v.base ? null : v.name, path, cutoff, official, main,
                         d.updated));
             }
         }
@@ -312,24 +317,28 @@ public class DeckService {
 
     // ---- Variants (YGO-131) ----------------------------------------------------------------------------------------
 
-    private record VariantRow(long id, String name, boolean base) {}
+    /** {@code banList} (YGO-222): the variant's own ban list, or null for the deck's format. */
+    private record VariantRow(long id, String name, boolean base, Long banList) {}
 
     private List<VariantRow> variantRows(long deckId) {
-        return jdbc.sql("select id, name, is_base from deck_variant where deck_id = :d order by is_base desc, position, id")
-                .param("d", deckId).query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3))).list();
+        return jdbc.sql("""
+                        select id, name, is_base, format_ban_list_id from deck_variant where deck_id = :d
+                        order by is_base desc, position, id""")
+                .param("d", deckId).query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3),
+                        rs.getObject(4, Long.class))).list();
     }
 
-    private List<VariantView> variants(DeckRow d) {
+    private List<VariantView> variants(DeckRow d, CurrentUser user) {
         List<VariantRow> rows = variantRows(d.id);
         List<DeckVariants.Line> base = lines(d.variantId);
         List<VariantView> out = new ArrayList<>();
         for (VariantRow v : rows) {
-            if (v.base) { out.add(new VariantView(variantId(v.id), "Base", true, List.of())); continue; }
+            if (v.base) { out.add(new VariantView(variantId(v.id), "Base", true, List.of(), null)); continue; }
             List<DeckVariants.Line> changes = lines(v.id);
             Map<Long, DeckCard> cards = cards(changes.stream().map(DeckVariants.Line::cardId).toList());
             out.add(new VariantView(variantId(v.id), v.name, false, changes.stream()
                     .map(c -> new Change(c.section().name(), cards.get(c.cardId()), c.passcode(), c.copies(), DeckVariants.stale(c, base)))
-                    .toList()));
+                    .toList(), v.banList == null ? null : listFormat(v.banList, null, user)));
         }
         return out;
     }
@@ -347,11 +356,11 @@ public class DeckService {
 
     /** The deck's variant by public id (null or blank: the base), or 404. */
     private VariantRow variant(DeckRow d, String variantId) {
-        if (variantId == null || variantId.isBlank()) return new VariantRow(d.variantId, "Base", true);
+        if (variantId == null || variantId.isBlank()) return new VariantRow(d.variantId, "Base", true, null);
         long id = ids.decode(PublicIdType.DECK_VARIANT, variantId).orElseThrow(DeckService::notFound);
-        return jdbc.sql("select id, name, is_base from deck_variant where id = :v and deck_id = :d")
+        return jdbc.sql("select id, name, is_base, format_ban_list_id from deck_variant where id = :v and deck_id = :d")
                 .param("v", id).param("d", d.id)
-                .query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3))).optional()
+                .query((rs, n) -> new VariantRow(rs.getLong(1), rs.getString(2), rs.getBoolean(3), rs.getObject(4, Long.class))).optional()
                 .orElseThrow(DeckService::notFound);
     }
 
@@ -382,9 +391,9 @@ public class DeckService {
         int count = jdbc.sql("select count(*) from deck_variant where deck_id = :d").param("d", d.id).query(Integer.class).single();
         if (count > MAX_VARIANTS) throw bad("A deck can have at most " + MAX_VARIANTS + " variants");
         long id = jdbc.sql("""
-                        insert into deck_variant (deck_id, name, position)
-                        values (:d, :n, (select coalesce(max(position), 0) + 1 from deck_variant where deck_id = :d)) returning id""")
-                .param("d", d.id).param("n", n).query(Long.class).single();
+                        insert into deck_variant (deck_id, name, position, format_ban_list_id)
+                        values (:d, :n, (select coalesce(max(position), 0) + 1 from deck_variant where deck_id = :d), :l) returning id""")
+                .param("d", d.id).param("n", n).param("l", from.banList, java.sql.Types.BIGINT).query(Long.class).single();
         if (!from.base) {
             jdbc.sql("""
                             insert into deck_entry (variant_id, section, card_id, passcode, copies, position)
@@ -399,6 +408,21 @@ public class DeckService {
         VariantRow v = variant(require(deckId, user, false), variantId);
         if (v.base) throw bad("The base keeps its name");
         jdbc.sql("update deck_variant set name = :n where id = :v").param("n", validVariantName(name)).param("v", v.id).update();
+    }
+
+    /**
+     * Builds a variant for its own ban list (YGO-222), its cutoff the list's date; null: back to the deck's format. Not the
+     * base, which is the deck's format. The list must be one you can see.
+     */
+    @Transactional
+    public void setVariantFormat(String deckId, String variantId, Long banListId, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        VariantRow v = variant(d, variantId);
+        if (v.base) throw bad("The base is built for the deck's format");
+        if (banListId != null && !listVisible(banListId, user)) throw notFound();
+        jdbc.sql("update deck_variant set format_ban_list_id = :l where id = :v")
+                .param("l", banListId, java.sql.Types.BIGINT).param("v", v.id).update();
+        jdbc.sql("update deck set updated_at = now() where id = :d").param("d", d.id).update();
     }
 
     /** Deletes a variant (never the base); returns the deck's new version. */
@@ -436,6 +460,10 @@ public class DeckService {
                 .param("u", user.userId()).param("n", name).query(Boolean.class).single();
         long copy = insert(user, taken ? copyName(name, user.userId()) : name, d.folderId, cover, sections);
         copySettings(d, copy);
+        if (v.banList != null) {   // YGO-222: a variant built for its own list makes a deck for that list
+            jdbc.sql("update deck set format_ban_list_id = :l, format_tcg_cutoff = null, format_season_id = null where id = :d")
+                    .param("l", v.banList).param("d", copy).update();
+        }
         return new Created(deckId(copy), List.of());
     }
 
@@ -483,18 +511,30 @@ public class DeckService {
         if (d.formatList == null) {
             return d.formatCutoff == null ? null : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, false, null);
         }
+        return listFormat(d.formatList, d.formatCutoff, user);
+    }
+
+    /** A ban list's format, with its own cutoff or (null) the list's date; unavailable when you can't see the list any more. */
+    private Format listFormat(long banListId, LocalDate tcgCutoff, CurrentUser user) {
         record L(String name, LocalDate date, boolean official, String league) {}
         L l = jdbc.sql("""
                         select l.name, l.effective_date, l.official_key is not null, g.name
                         from ban_list l left join league g on g.id = l.league_id where l.id = :id""")
-                .param("id", d.formatList)
+                .param("id", banListId)
                 .query((rs, n) -> new L(rs.getString(1), rs.getObject(2, LocalDate.class), rs.getBoolean(3), rs.getString(4)))
                 .single();
-        boolean visible = l.official || listVisible(d.formatList, user);
-        LocalDate cutoff = d.formatCutoff != null ? d.formatCutoff : l.date;
+        boolean visible = l.official || listVisible(banListId, user);
+        LocalDate cutoff = tcgCutoff != null ? tcgCutoff : l.date;
         return visible
-                ? new Format(d.formatList, l.name, l.date, l.official, l.league, d.formatCutoff, cutoff, false, null)
-                : new Format(null, null, null, false, null, d.formatCutoff, d.formatCutoff, true, null);
+                ? new Format(banListId, l.name, l.date, l.official, l.league, tcgCutoff, cutoff, false, null)
+                : new Format(null, null, null, false, null, tcgCutoff, tcgCutoff, true, null);
+    }
+
+    private record ListInfo(LocalDate date, boolean official) {}
+
+    private ListInfo listInfo(long banListId) {
+        return jdbc.sql("select effective_date, official_key is not null from ban_list where id = :id").param("id", banListId)
+                .query((rs, n) -> new ListInfo(rs.getObject(1, LocalDate.class), rs.getBoolean(2))).single();
     }
 
     /** Sets the deck's format; all null clears it. The list must be one you can see. */
@@ -563,6 +603,12 @@ public class DeckService {
         VariantRow v = variant(d, variantId);
         Long list = banListId;
         LocalDate date = cutoff;
+        if (useFormat && list == null && date == null && v.banList != null) {   // YGO-222: the variant's own list
+            Format own = listFormat(v.banList, null, user);
+            list = own.banListId();
+            date = own.cutoff();
+            useFormat = false;
+        }
         if (useFormat && list == null && date == null && d.formatSeason != null) {
             java.util.Optional<SeasonRef> ref = seasons.ref(d.formatSeason, user);
             if (ref.isPresent()) {
@@ -756,8 +802,9 @@ public class DeckService {
         long copy = insert(user, copyName(d.name, user.userId()), d.folderId, cover, sections);
         copySettings(d, copy);
         jdbc.sql("""
-                        insert into deck_variant (deck_id, name, position, is_base)
-                        select :copy, name, position, false from deck_variant where deck_id = :d and not is_base order by position, id""")
+                        insert into deck_variant (deck_id, name, position, is_base, format_ban_list_id)
+                        select :copy, name, position, false, format_ban_list_id from deck_variant
+                        where deck_id = :d and not is_base order by position, id""")
                 .param("copy", copy).param("d", d.id).update();
         jdbc.sql("""
                         insert into deck_entry (variant_id, section, card_id, passcode, copies, position)

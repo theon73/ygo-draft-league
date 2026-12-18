@@ -162,16 +162,65 @@ export function FormatDialog({ format, lists, onSave, onClose }: {
   );
 }
 
-/** "Check against": the deck's format (the default), none, or any list. */
-export function AgainstPicker({ value, format, lists, onChange }: {
-  value: Against; format: DeckFormat | null; lists: BanListChoice[] | null; onChange: (a: Against) => void;
+/**
+ * A variant's format (YGO-222): the deck's, or a ban list of its own (its cutoff the list's date), for a version of the
+ * deck under another list. The base always has the deck's format.
+ */
+export function VariantFormatDialog({ variant, own, deckFormat, lists, onSave, onClose }: {
+  variant: string;
+  own: DeckFormat | null;
+  deckFormat: DeckFormat | null;
+  lists: BanListChoice[] | null;
+  onSave: (banListId: number | null) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [listId, setListId] = useState<string>(own?.banListId ? String(own.banListId) : "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = lists?.find((l) => String(l.id) === listId) ?? null;
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try { await onSave(listId ? Number(listId) : null); onClose(); } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  return (
+    <Modal title={`${variant}'s format`} onClose={onClose}>
+      <form className="dialog-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <p className="muted small">
+          A variant can be built for another ban list than the deck's: the checks and the card search on this tab follow
+          it, and duels default to it.
+        </p>
+        {!lists ? <Loading /> : (
+          <label className="field">
+            <span>Ban list</span>
+            <Select value={listId} onChange={setListId} autoFocus
+                    options={[{ value: "", label: "The deck's format", hint: formatSummary(deckFormat) }, ...listOptions(lists)]} />
+          </label>
+        )}
+        <p className="muted small">
+          {chosen?.effectiveDate ? `Cards released in the TCG after ${fmtDay(chosen.effectiveDate)} are flagged.`
+            : chosen ? "No release check." : "The variant follows the deck: change the format on the Base tab."}
+        </p>
+        {error && <p className="bad small">{error}</p>}
+        <div className="dialog-actions">
+          <button type="button" className="ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="primary" disabled={busy}>Save</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** "Check against": the deck's (or variant's) format (the default), none, or any list. */
+export function AgainstPicker({ value, format, lists, onChange, formatLabel = "The deck's format" }: {
+  value: Against; format: DeckFormat | null; lists: BanListChoice[] | null; onChange: (a: Against) => void; formatLabel?: string;
 }) {
   return (
     <label className="against">
       <span className="muted small">Check against</span>
       <Select value={String(value)} ariaLabel="Check against" onChange={(v) => onChange(v === "format" || v === "none" ? v : Number(v))}
               options={[
-                ...(format && !format.unavailable ? [{ value: "format", label: "The deck's format", hint: formatSummary(format) }] : []),
+                ...(format && !format.unavailable ? [{ value: "format", label: formatLabel, hint: formatSummary(format) }] : []),
                 { value: "none", label: "No ban list" },
                 ...(lists ? listOptions(lists) : []),
               ]} />

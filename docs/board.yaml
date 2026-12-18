@@ -285,6 +285,25 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
+  - id: YGO-222
+    title: Variants of a deck for different ban lists
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-17: one deck with a variant per ban list, rather than a separate copy per format. Built: any
+      variant can set its own ban list (else the deck's); edited freely (the check shows what breaks, no auto-fit);
+      a [Bot Decks] variant for another list is a bot deck in that list's format folders, playing the variant.
+
+  - id: decks-by-ban-list
+    title: View decks sorted and divided by ban list
+    status: idea
+    epic: platform
+    needs: [YGO-222]
+    notes: >
+      Theo, 2026-12-17: a toggle on the Decks page between his own folders and one folder per ban list he has decks
+      for, newest list first, so custom folders don't have to track ban lists. A deck with variants for several lists
+      appears under each of them, opening that list's variant.
+
   - id: loading-leftovers
     title: Loading polish leftovers
     status: idea

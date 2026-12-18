@@ -64,6 +64,12 @@ Kept flat and card-centric where possible (Theo found extra layers confusing in 
   player is concerned (export it, duel with it, check it), but it's stored as **changes to the base** (decision 1), so
   when the base changes, every variant follows. A deck with one variant looks like any plain deck: variants don't
   appear in the UI until you make one.
+  - **A variant's own ban list (YGO-222, Theo):** a variant can be built for another ban list than the deck's
+    (`deck_variant.format_ban_list_id`, its cutoff the list's date; null: the deck's format, the base always). Its
+    tab's checks and card search follow it, duels default to it, "Make its own deck" and copies keep it. Edited
+    freely like any variant: the check shows what breaks under the list, nothing is adjusted for you. In the
+    [Bot Decks] library, such a variant is also a bot deck in every format folder of its list ("Deck › Variant",
+    `BOT_DECK_VARIANT` ids; the base keeps its deck's id).
 - **Sections**: Main (40-60), Extra (0-15), Side (0-15). Defaults from the format; a card goes to Extra automatically
   if it's a Fusion / Synchro / Xyz / Link monster.
 - **Entry**: a card, the art (passcode) for it, and copies. The same card in two arts is two entries; copy limits
@@ -131,7 +137,7 @@ Phone: two tabs, Deck and Add cards, with the card panel as a bottom sheet.
 - **Live check**: the problems list under the deck, and the offending cards marked on the grid (the ban list's
   Forbidden / Limited / Semi-Limited badges, red count when over).
 
-**Variants in the editor**: tabs above the deck. "+" makes a variant from the one on screen. On a variant, the
+**Variants in the editor**: a drop-down above the deck (tabs until YGO-222). "+ Variant" makes a variant from the one on screen. On a variant, the
 grid shows the full list with changes marked (green "+2", struck-through "−1") and a "Changes from base" summary
 ("+2 Kycoo, −2 Sakuretsu Armor"). Rename, reorder, delete a variant; "Make its own deck" copies it out as a new deck.
 
@@ -370,9 +376,10 @@ Built 2026-12-08 on `ygo-131-deck-variants`, after decisions 1 and 10-12.
   a save without `variants` (an old client) leaves the variants' changes alone.
 - **Order:** a variant follows the base's order, so Sort and drag-to-reorder are only on the Base tab (moving cards
   between sections works on any tab).
-- **On screen:** tabs above the deck (Base, each variant, +); with no variants, a "+ Variant" button instead. A
-  variant's tab menu: Rename, Duplicate ("vs Chaos (copy)", then "(copy 2)"), Move left/right, Make its own deck,
-  Delete variant. "Changes from Base" lists each change
+- **On screen:** a drop-down above the deck (Base, then each variant, with its own ban list beside it if it has one),
+  a ⋯ menu and "+ Variant"; with no variants, only "+ Variant". YGO-222 replaced the first build's tabs, which
+  scrolled sideways once names got long. The ⋯ menu: Rename, Duplicate ("vs Chaos (copy)", then "(copy 2)"),
+  Move up/down, Make its own deck, Delete variant. "Changes from Base" lists each change
   ("−3 Sakuretsu Armor", "+1 Sangan (Side)") with To base and ✕ (drop). Changed cards carry a green +n or red −n mark;
   base cards the variant takes out entirely show dimmed and struck through, with + to put one back. The tab is in the
   URL (`?variant=`).

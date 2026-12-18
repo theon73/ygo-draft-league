@@ -224,6 +224,15 @@ public class DeckController {
         decks.renameVariant(id, variantId, body.name(), user);
     }
 
+    /** YGO-222: a variant's own ban list ({@code banListId} null: back to the deck's format). */
+    public record VariantFormat(Long banListId) {}
+
+    @PutMapping("/api/decks/{id}/variants/{variantId}/format")
+    public void variantFormat(@PathVariable String id, @PathVariable String variantId, @RequestBody VariantFormat body,
+                              @AuthenticationPrincipal CurrentUser user) {
+        decks.setVariantFormat(id, variantId, body.banListId(), user);
+    }
+
     @DeleteMapping("/api/decks/{id}/variants/{variantId}")
     public Version deleteVariant(@PathVariable String id, @PathVariable String variantId, @AuthenticationPrincipal CurrentUser user) {
         return new Version(decks.deleteVariant(id, variantId, user));

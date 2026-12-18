@@ -55,19 +55,51 @@ public class BotDecks {
             )
             """;
 
-    private record Row(long deck, String name, long folder, String folderName, Long banListId, String plan, boolean shown, long variant) {}
+    /**
+     * A bot deck: a library deck's base in its format folder, or (YGO-222, {@code ownList}) one of its variants built for
+     * another ban list, in each format folder of that list ("Deck › Variant").
+     */
+    private record Row(long deck, String name, long folder, String folderName, Long banListId, String plan, boolean shown, long variant,
+                       boolean ownList) {}
 
     private List<Row> rows(Long deckId) {
+        return rows(deckId, null);
+    }
+
+    /** The bot decks: all, a deck's ({@code deckId}: its base and its variants), or one variant's ({@code variantId}). */
+    private List<Row> rows(Long deckId, Long variantId) {
         return db.sql(TOPS + """
-                        select d.id, d.name, t.id, t.name, t.ban_list_id, d.bot_plan, d.bot_shown, v.id
-                        from deck d join up on up.id = d.folder_id join deck_folder t on t.id = up.top
-                        join deck_variant v on v.deck_id = d.id and v.is_base
-                        where d.user_id = :lib and d.deleted_at is null and (cast(:d as bigint) is null or d.id = :d)
-                        order by lower(t.name), t.id, lower(d.name), d.id""")
-                .param("lib", library.userId()).param("d", deckId, java.sql.Types.BIGINT)
+                        select * from (
+                            select d.id, d.name, t.id as folder, t.name as folder_name, t.ban_list_id, d.bot_plan, d.bot_shown,
+                                   v.id as variant, false as own
+                            from deck d join up on up.id = d.folder_id join deck_folder t on t.id = up.top
+                            join deck_variant v on v.deck_id = d.id and v.is_base
+                            where d.user_id = :lib and d.deleted_at is null and (cast(:d as bigint) is null or d.id = :d)
+                              and cast(:v as bigint) is null
+                            union all
+                            select d.id, d.name || ' › ' || v.name, t.id, t.name, t.ban_list_id, d.bot_plan, d.bot_shown, v.id, true
+                            from deck d join up home on home.id = d.folder_id
+                            join deck_variant v on v.deck_id = d.id and not v.is_base and v.format_ban_list_id is not null
+                            join deck_folder t on t.user_id = :lib and t.parent_id is null and t.ban_list_id = v.format_ban_list_id
+                                and t.id <> home.top
+                            where d.user_id = :lib and d.deleted_at is null and (cast(:d as bigint) is null or d.id = :d)
+                              and (cast(:v as bigint) is null or v.id = :v)
+                        ) x
+                        order by lower(folder_name), folder, own, lower(name), id, variant""")
+                .param("lib", library.userId()).param("d", deckId, java.sql.Types.BIGINT).param("v", variantId, java.sql.Types.BIGINT)
                 .query((rs, n) -> new Row(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getObject(5, Long.class),
-                        rs.getString(6), rs.getBoolean(7), rs.getLong(8)))
+                        rs.getString(6), rs.getBoolean(7), rs.getLong(8), rs.getBoolean(9)))
                 .list();
+    }
+
+    /** A bot deck's public id: its deck's for a base (as before YGO-222), its variant's for a variant built for another list. */
+    private String botId(Row r) {
+        return r.ownList() ? ids.encode(PublicIdType.BOT_DECK_VARIANT, r.variant()) : ids.encode(PublicIdType.BOT_DECK, r.deck());
+    }
+
+    /** Whether {@code id} names a bot deck (a base or a variant, YGO-222), whether or not it still exists. */
+    public boolean isBotDeckId(String id) {
+        return ids.decode(PublicIdType.BOT_DECK, id).isPresent() || ids.decode(PublicIdType.BOT_DECK_VARIANT, id).isPresent();
     }
 
     private Optional<DeckService.DuelList> cards(Row r) {
@@ -97,7 +129,7 @@ public class BotDecks {
     public List<BotDeck> decks() {
         return rows(null).stream().map(r -> {
             Optional<DeckService.DuelList> l = cards(r);
-            return new BotDeck(ids.encode(PublicIdType.BOT_DECK, r.deck()), r.name(), ids.encode(PublicIdType.BOT_DECK_FOLDER, r.folder()),
+            return new BotDeck(botId(r), r.name(), ids.encode(PublicIdType.BOT_DECK_FOLDER, r.folder()),
                     r.folderName(), r.banListId(), l.map(x -> x.main().size()).orElse(0), l.map(x -> x.extra().size()).orElse(0),
                     r.plan(), !r.shown());
         }).toList();
@@ -121,7 +153,7 @@ public class BotDecks {
     public List<String> ids(String folderId) {
         Long folder = folderId == null ? null : folder(folderId);
         return rows(null).stream().filter(r -> r.shown() && (folder == null || r.folder() == folder))
-                .map(r -> ids.encode(PublicIdType.BOT_DECK, r.deck())).toList();
+                .map(this::botId).toList();
     }
 
     /** A folder's ban list (the lobby's default); null for none. 404 for no such folder. */
@@ -137,7 +169,7 @@ public class BotDecks {
     @Transactional(readOnly = true)
     public Settings settings(String deckId) {
         long id = libraryDeck(deckId);
-        Optional<Row> r = rows(id).stream().findFirst();
+        Optional<Row> r = rows(id).stream().filter(x -> !x.ownList()).findFirst();
         String banList = r.map(Row::banListId).map(l -> db.sql("select name from ban_list where id = ?").param(l).query(String.class).single())
                 .orElse(null);
         return db.sql("select bot_plan, bot_shown from deck where id = ?").param(id)
@@ -167,7 +199,9 @@ public class BotDecks {
     // ----
 
     private Optional<Row> row(String botDeckId) {
-        return ids.decode(PublicIdType.BOT_DECK, botDeckId).flatMap(id -> rows(id).stream().findFirst());
+        Optional<Long> variant = ids.decode(PublicIdType.BOT_DECK_VARIANT, botDeckId);
+        if (variant.isPresent()) return rows(null, variant.get()).stream().findFirst();
+        return ids.decode(PublicIdType.BOT_DECK, botDeckId).flatMap(id -> rows(id).stream().filter(x -> !x.ownList()).findFirst());
     }
 
     private long libraryDeck(String deckId) {

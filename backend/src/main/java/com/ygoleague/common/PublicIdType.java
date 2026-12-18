@@ -23,7 +23,9 @@ public enum PublicIdType {
     DECK_FOLDER(14),
     DECK_VARIANT(15),
     BOT_DECK(16),
-    BOT_DECK_FOLDER(17);
+    BOT_DECK_FOLDER(17),
+    /** YGO-222: a [Bot Decks] variant built for another ban list, offered as a bot deck of its own. */
+    BOT_DECK_VARIANT(18);
 
     private final long tag;
 

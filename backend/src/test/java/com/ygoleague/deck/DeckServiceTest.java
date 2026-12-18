@@ -524,6 +524,48 @@ class DeckServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.text(id, a.id(), alice)), "gone");
     }
 
+    // ---- A variant's own ban list (YGO-222) ----
+
+    @Test
+    void aVariantBuiltForItsOwnListIsCheckedAndDuelledUnderIt() {
+        long goat = goatList();
+        long house = aliceLeagueList();
+        String id = decks.importDeck("Frogs", null, FROG_LIST + "Main Deck:\n2 Sangan\n", alice).id();
+        decks.setFormat(id, house, null, alice);
+        DeckService.CreatedVariant v = decks.createVariant(id, "Goat", null, alice);
+        assertNull(variantNamed(id, "Goat").format(), "a new variant follows the deck's format");
+        assertNull(decks.deck(id, alice).variants().getFirst().format(), "the base always does");
+
+        decks.setVariantFormat(id, v.id(), goat, alice);
+        DeckService.Format own = variantNamed(id, "Goat").format();
+        assertEquals("Test Goat List", own.banList());
+        assertEquals(LocalDate.of(2005, 4, 1), own.cutoff(), "the list's date");
+        assertEquals(house, decks.deck(id, alice).format().banListId(), "the deck keeps its own");
+
+        List<DeckCheck.Problem> variant = decks.check(id, v.id(), null, null, true, alice);
+        assertTrue(variant.stream().anyMatch(x -> x.message().equals("3 copies of Sangan; it's Limited (1)")), variant.toString());
+        assertTrue(variant.stream().noneMatch(x -> x.message().equals("Des Frog is Forbidden")), "not the deck's list");
+        List<DeckCheck.Problem> base = decks.check(id, null, null, null, true, alice);
+        assertTrue(base.stream().anyMatch(x -> x.message().equals("Des Frog is Forbidden")), base.toString());
+
+        DeckService.DuelDeck duel = decks.duelDecks(alice.userId()).stream().filter(x -> v.id().equals(x.variantId())).findFirst().orElseThrow();
+        assertEquals(goat, duel.officialList(), "a duel defaults to the variant's list");
+        assertEquals(LocalDate.of(2005, 4, 1), duel.cutoff());
+
+        assertEquals(goat, decks.deck(decks.copyOut(id, v.id(), alice).id(), alice).format().banListId(),
+                "its own deck is built for its list");
+        DeckService.CreatedVariant again = decks.createVariant(id, "Goat 2", v.id(), alice);
+        assertEquals(goat, variantNamed(id, "Goat 2").format().banListId(), "a copy of it keeps the list");
+        DeckView dup = decks.deck(decks.duplicate(id, alice).id(), alice);
+        assertEquals(goat, dup.variants().get(1).format().banListId(), "so does a duplicate deck");
+
+        String baseId = decks.deck(id, alice).variants().getFirst().id();
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.setVariantFormat(id, baseId, goat, alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.setVariantFormat(id, again.id(), house, bob)));
+        decks.setVariantFormat(id, again.id(), null, alice);
+        assertNull(variantNamed(id, "Goat 2").format(), "back to the deck's format");
+    }
+
     @Test
     void variantsAreTheDeckOwnersAndChangesAreChecked() {
         String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
