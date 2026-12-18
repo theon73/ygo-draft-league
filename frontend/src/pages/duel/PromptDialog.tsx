@@ -75,7 +75,7 @@ export function DialogBody(props: BodyProps): ReactNode {
         </div>
       );
     case "SelectPosition":
-      return <PositionPicker prompt={prompt} answer={answer} />;
+      return <PositionPicker prompt={prompt} answer={answer} onHover={props.onHover} />;
     case "SelectCounter":
       return <CounterPicker prompt={prompt} answer={answer} />;
     case "SortCards":
@@ -105,11 +105,20 @@ export function DialogBody(props: BodyProps): ReactNode {
   }
 }
 
+/** The card a SelectPosition prompt is about, for the side panel (it isn't anywhere you can point at yet). */
+export function positionCard(prompt: Extract<Prompt, { kind: "SelectPosition" }>): CardRef | null {
+  return prompt.code ? { code: prompt.code, name: prompt.name, controller: prompt.player, location: 0, sequence: 0, position: 0 } : null;
+}
+
 /**
  * The positions a monster can take, as the card itself in each one: upright for Attack, sideways for Defense, a card
- * back for face-down.
+ * back for face-down. Pointing at one shows the card in the side panel (YGO-224: Cyber Jar's monsters, which are
+ * nowhere else on the screen while you choose).
  */
-function PositionPicker({ prompt, answer }: { prompt: Extract<Prompt, { kind: "SelectPosition" }>; answer: (a: Answer) => void }) {
+function PositionPicker({ prompt, answer, onHover }: {
+  prompt: Extract<Prompt, { kind: "SelectPosition" }>; answer: (a: Answer) => void; onHover: (c: CardRef) => void;
+}) {
+  const card = positionCard(prompt);
   const options = ([
     [POS.FACEUP_ATTACK, "Attack", false, false],
     [POS.FACEUP_DEFENSE, "Defense", true, false],
@@ -119,7 +128,8 @@ function PositionPicker({ prompt, answer }: { prompt: Extract<Prompt, { kind: "S
   return (
     <div className="duel-positions">
       {options.map(([bit, label, sideways, faceDown]) => (
-        <button key={bit} type="button" className="duel-position" onClick={() => answer({ position: bit })}>
+        <button key={bit} type="button" className="duel-position" onClick={() => answer({ position: bit })}
+          onMouseEnter={() => card && onHover(card)} onFocus={() => card && onHover(card)}>
           <span className={`duel-position-card ${sideways ? "sideways" : ""}`}>
             {faceDown || !prompt.code ? <span className="duel-card-back" /> : <CardImage passcode={prompt.code} size="small" alt={prompt.name ?? "Card"} />}
           </span>

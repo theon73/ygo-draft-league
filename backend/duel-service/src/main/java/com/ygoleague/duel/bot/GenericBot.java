@@ -1425,12 +1425,32 @@ public final class GenericBot implements Bot {
                 ? rules.tributeLines(d.code(), board).stream().mapToInt(CardRules.TributeLine::attack).max().orElse(0)
                 : rules.stats().attack(d.code(), board.seat(), board);   // YGO-164: stats from effects
         int atk = rules.battleAttack(d.code(), printed, board);
-        boolean attack = atk >= threat(board) || opponentHasNoMonsters(board) || destroysInBattle(atk, board);
+        // YGO-224 (player testing): a Flip monster is Set, so its effect can come (Dark-Eyes Illusionist went face-up in
+        // Attack from Cyber Jar).
+        if ((d.type() & CoverageTier2.TYPE_FLIP) != 0 && (allowed & POS_FACEDOWN_DEFENSE) != 0) return Answers.index(POS_FACEDOWN_DEFENSE);
+        boolean attack = attackPosition(atk, d.defense(), board);
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
                 : new int[]{POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE, POS_FACEUP_ATTACK, POS_FACEDOWN_ATTACK};
         for (int p : preference) if ((allowed & p) != 0) return Answers.index(p);
         return Answers.index(Integer.lowestOneBit(allowed));
+    }
+
+    /**
+     * Whether a monster with {@code atk} goes in Attack Position when an effect lets the bot choose (YGO-224). Never at 0
+     * ATK. It must be worth attacking with: at least the opponent's strongest monster (a face-down one counts as
+     * {@link #CARD_VALUE}: Cyber Jar summons both players' monsters at once, the turn player's first, and Grave
+     * Protector went into Attack against face-down ones), or a battle it wins; or the field empty. Out of the bot's own
+     * Main Phase 1 (no attack to make this turn) it also has to be no weaker standing than defending (Obsidian Dragon,
+     * 800/2100).
+     */
+    static boolean attackPosition(int atk, int def, Board board) {
+        if (atk <= 0) return false;
+        boolean canAttack = board.myTurn() && board.phase() <= MAIN1 && board.turn() > 1;
+        if (opponentHasNoMonsters(board)) return canAttack || atk >= def;
+        int threat = board.opponent().fieldMonsters()
+                .mapToInt(c -> c.faceUp() ? c.attack() : CARD_VALUE).max().orElse(0);
+        return (atk >= threat || destroysInBattle(atk, board)) && (canAttack || atk >= def);
     }
 
     /** {@code count} bits of {@code available}: the Types (or Attributes) the opponent has shown most, then the lowest. */

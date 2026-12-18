@@ -11,7 +11,7 @@ import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
 import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
-import { CardPicker, Dialog, DialogBody, UnselectPicker, where } from "./PromptDialog";
+import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
   type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
@@ -219,6 +219,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     setChainPicking(prompt?.kind === "SelectChain" && prompt.forced);
     if (prompt && prompt.kind !== "SelectCard" && prompt.kind !== "SelectYesNo") setAttacking(false);
     if (prompt?.kind === "SelectEffectYesNo") setHovered(prompt.card);   // its text in the side panel
+    if (prompt?.kind === "SelectPosition") { const c = positionCard(prompt); if (c) setHovered(c); }   // YGO-224: Cyber Jar's monsters
   }, [state?.seq, prompt]);
 
   // Nothing to chain, or nothing whose timing fits now (the core's specialCount): answer "no" at once, as EDOPro does,

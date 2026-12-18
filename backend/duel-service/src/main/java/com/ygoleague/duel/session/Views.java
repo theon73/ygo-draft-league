@@ -220,13 +220,36 @@ public final class Views {
      * has their cards (a revealed one, YGO-151, a hand kept public, YGO-183, face-up Extra Deck cards, YGO-188); decks
      * never. Xyz materials always.
      */
+    /**
+     * Whether an effect has just shown the seat this card of the opponent's hand, and it hasn't moved since (YGO-224:
+     * Dragged Down into the Grave shows you their hand, then has you pick one; the pick showed card backs). Read from
+     * what happened since the seat last answered: the card at that place, with that code, in a confirm sent to the seat,
+     * and no card moved in or out of that hand after it.
+     */
+    private static boolean shownJustNow(CardRef ref, Board board) {
+        boolean shown = false;
+        for (Message m : board.recent()) {
+            if (m instanceof Message.Confirm c && c.player() == board.seat()
+                    && c.cards().stream().anyMatch(r -> r.code() == ref.code() && r.controller() == ref.controller()
+                            && r.location() == ref.location() && r.sequence() == ref.sequence())) shown = true;
+            else if (m instanceof Message.Move v && (inHand(v.from(), ref.controller()) || inHand(v.to(), ref.controller())))
+                shown = false;
+        }
+        return shown;
+    }
+
+    private static boolean inHand(CardRef c, int controller) {
+        return c.location() == Board.LOCATION_HAND && c.controller() == controller;
+    }
+
     static boolean visible(CardRef ref, Board board) {
         if (ref.controller() == board.seat()) return true;
         if ((ref.location() & Board.LOCATION_OVERLAY) != 0) return true;
         return switch (ref.location()) {
             case Board.LOCATION_GRAVE -> true;
             case Board.LOCATION_HAND -> board.opponent().hand().stream()
-                    .anyMatch(c -> c != null && c.known() && c.sequence() == ref.sequence());
+                    .anyMatch(c -> c != null && c.known() && c.sequence() == ref.sequence())
+                    || shownJustNow(ref, board);
             // Their whole Extra Deck when revealed (YGO-151), else its face-up cards (YGO-188: Pendulum Monsters).
             case Board.LOCATION_EXTRA -> board.opponent().extra().stream()
                     .anyMatch(c -> c != null && c.known() && c.sequence() == ref.sequence());
