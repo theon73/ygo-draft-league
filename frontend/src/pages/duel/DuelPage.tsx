@@ -13,7 +13,7 @@ import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion
 import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
-  type Action, cardActions, pickSpec, pickableZones, promptTitle, spotOf, togglePick, zoneAnswer,
+  type Action, cardActions, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
 import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
@@ -186,6 +186,12 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   /** You just declared an attack: the card prompt that follows is the attack's target. */
   const [attacking, setAttacking] = useState(false);
   const [attacker, setAttacker] = useState<string | null>(null);
+  /**
+   * YGO-225: a Set you chose but haven't placed yet (its zones lit up), so it can still be cancelled; then the zone you
+   * placed it in, answered for you when the core asks where.
+   */
+  const [setting, setSetting] = useState<{ action: Action; zones: Set<string> } | null>(null);
+  const [setZone, setSetZone] = useState<string | null>(null);
   const log = useEventLog(state, replay ? replayed.controls.jumps : 0, sides);
   const peeks = usePeeks(state, replay ? replayed.controls.jumps : 0);
   const [tab, setTab] = useState<SideTab>("card");
@@ -216,6 +222,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     setPickedZones([]);
     setPicked([]);
     setMenu(null);
+    setSetting(null);
     setChainPicking(prompt?.kind === "SelectChain" && prompt.forced);
     if (prompt && prompt.kind !== "SelectCard" && prompt.kind !== "SelectYesNo") setAttacking(false);
     if (prompt?.kind === "SelectEffectYesNo") setHovered(prompt.card);   // its text in the side panel
@@ -245,6 +252,19 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     const t = setTimeout(() => send({ pass: true }), AUTO_PASS_FALLBACK_MS);
     return () => clearTimeout(t);
   }, [prompt, send, quiet, passable, respondMode]);
+
+  // The zone chosen for a Set (YGO-225), sent when the core asks for it; any other question drops it.
+  useEffect(() => {
+    if (!setZone || !prompt) return;
+    if (prompt.kind === "SelectPlace" && prompt.count === 1 && pickableZones(prompt).has(setZone)) send({ zones: [zoneAnswer(setZone)] });
+    setSetZone(null);
+  }, [prompt]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new question decides; setZone is set just before it
+  useEffect(() => {
+    if (!setting) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSetting(null); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [setting]);
 
   const answer = useCallback((a: Answer) => {
     setMenu(null);
@@ -299,6 +319,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           setAttacking(true);
           setAttacker(cardKey(a.card));
         }
+        const zones = setZones(a, board!);
+        if (zones) {
+          setSetting({ action: a, zones });
+          return;
+        }
         answer(a.answer);
       },
     })), ...extra]));
@@ -333,6 +358,13 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   }
 
   function onZone(key: string) {
+    if (setting) {
+      if (!setting.zones.has(key)) return;
+      setSetZone(key);
+      setSetting(null);
+      answer(setting.action.answer);
+      return;
+    }
     if (prompt?.kind !== "SelectPlace") return;
     if (prompt.count === 1) {
       answer({ zones: [zoneAnswer(key)] });
@@ -399,10 +431,17 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const middle = (
     <MiddleBar prompt={prompt} playing={playing} finished={finished}
       error={error} clearError={clearError}>
-      <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
+      {setting ? (
+        <>
+          <span><strong>Set {setting.action.card.name ?? "the card"}</strong> <span className="muted">· click a highlighted zone</span></span>
+          <span className="duel-middle-buttons">
+            <button type="button" className="sm ghost" onClick={() => setSetting(null)}>Cancel</button>
+          </span>
+        </>
+      ) : <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
-        openActions={openActions} />
+        openActions={openActions} />}
     </MiddleBar>
   );
 
@@ -454,7 +493,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
           <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
             pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
-          <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={zones} pickedZones={new Set(pickedZones)} onCard={onCard}
+          <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={setting ? setting.zones : zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />

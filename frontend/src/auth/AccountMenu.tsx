@@ -63,8 +63,10 @@ export default function AccountMenu() {
           <HeaderMenu className="account-menu" align="right" label="Your account"
                       trigger={<>
                         {!user.avatar && user.avatarUrl
-                          ? <img className="player-avatar sm" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
-                          : <PlayerAvatar name={user.displayName} passcode={user.avatar} size="sm" />}
+                          ? <img className="player-avatar md" src={user.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                          : <PlayerAvatar name={user.displayName} passcode={user.avatar} size="md" />}
+                        {/* YGO-225 (player feedback): your name beside it, and a bigger avatar. */}
+                        <span className="account-name">{user.displayName}</span>
                         <span className="menu-caret" aria-hidden="true" />
                       </>}
                       items={[
