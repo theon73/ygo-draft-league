@@ -285,18 +285,9 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-224
-    title: Duel bugs from player testing
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-17, from player testing: Cyber Jar's summons can't be hovered (the position picker); a bot put
-      Dark-Eyes Illusionist (Flip, 0 ATK) face-up in Attack, and Grave Protector and Obsidian Dragon in Attack into a
-      board with monsters; Dragged Down into the Grave showed the opponent's hand face-down in the pick.
-
   - id: YGO-225
     title: Duel QoL and nav polish
-    status: next
+    status: doing
     epic: league-2017
     notes: >
       Theo, 2026-12-17, player feedback: take back choosing Set on a card (before its zone is picked); Activate above

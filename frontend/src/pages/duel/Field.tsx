@@ -38,7 +38,10 @@ interface Props {
   onHover: (card: CardRef) => void;
   onZone: (key: string) => void;
   onPile: (seat: number, pile: Pile, e: MouseEvent) => void;
-  /** What's asked and whose turn (YGO-114): above the opponent's side (YGO-154, Theo), so the middle stays symmetric. */
+  /**
+   * What's asked and whose turn (YGO-114): under your hand (YGO-225, player feedback: the buttons to confirm with sit by
+   * your cards); it was above the opponent's side from YGO-154.
+   */
   middle: ReactNode;
   /** The turn's phases: a column in the field's empty left edge, its bottom level with your Spell & Trap row's (YGO-154). */
   phases?: ReactNode;
@@ -69,7 +72,7 @@ function hasExtraMonsterZones(ruleset?: string) {
  * yours at the bottom, and your hand under it. Laid out like the modern mat (YGO-154, Theo): the Monster row has the
  * Field Zone on the left, then the Graveyard and the banished cards on the right; the Spell & Trap row has the Extra
  * Deck on the left and the Deck on the right. The two Extra Monster Zones sit between
- * the sides, over the 2nd and 4th Monster Zones; the bar at the top says what's asked.
+ * the sides, over the 2nd and 4th Monster Zones; the bar under your hand says what's asked.
  */
 export default function Field(props: Props) {
   const { board } = props;
@@ -77,7 +80,6 @@ export default function Field(props: Props) {
 
   return (
     <div className="duel-field">
-      {props.middle}
       {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. So does a hand an
           effect keeps public (YGO-183, Mind on Air), its hidden cards as backs. */}
       {board.opponent.hand.length > 0 ? (
@@ -128,6 +130,7 @@ export default function Field(props: Props) {
           {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
         </div>
       )}
+      {props.middle}
     </div>
   );
 }

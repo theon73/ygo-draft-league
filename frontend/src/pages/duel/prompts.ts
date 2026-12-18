@@ -25,11 +25,12 @@ export function cardActions(prompt: Prompt | null): Action[] {
     // A card in a Pendulum Zone offered as a Special Summon is the Pendulum Summon (YGO-188): the core puts it on a Scale.
     prompt.specialSummonable.forEach((card, index) => out.push({
       label: card.location === LOCATION.SZONE ? "Pendulum Summon" : "Special Summon", card, answer: { action: 1, index } }));
+    // YGO-225 (player feedback): a card's Activate before its Set.
+    prompt.activatable.forEach((a, index) =>
+      out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { action: 5, index } }));
     add(prompt.repositionable, "Change position", 2);
     add(prompt.monsterSettable, "Set", 3);
     add(prompt.spellSettable, "Set", 4);
-    prompt.activatable.forEach((a, index) =>
-      out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { action: 5, index } }));
   } else if (prompt.kind === "SelectBattleCmd") {
     prompt.attackers.forEach((a, index) =>
       out.push({ label: "Attack", card: a.card, answer: { action: 1, index }, attack: true }));
@@ -43,6 +44,23 @@ export function cardActions(prompt: Prompt | null): Action[] {
 
 function activateLabel(text?: string): string {
   return text ? `Activate: ${text}` : "Activate";
+}
+
+/**
+ * YGO-225: choosing Set can be taken back. The core asks for the zone only after the Set is sent, and has no way back
+ * from there, so the zone is chosen first, here: your empty Main Monster Zones for a monster, your empty Spell & Trap
+ * Zones for a Spell or Trap. Null when there's nothing to choose (a Field Spell goes to the Field Zone), or the action
+ * isn't a Set.
+ */
+export function setZones(a: Action, board: Board): Set<string> | null {
+  const kind = "action" in a.answer ? a.answer.action : null;
+  if (kind !== 3 && kind !== 4) return null;
+  const card = board.me.hand.find((c) => cardKey(c) === cardKey(a.card)) ?? a.card;
+  if (kind === 4 && ((card.type ?? 0) & TYPE.FIELD) !== 0) return null;
+  const zones = kind === 3 ? board.me.monsters.slice(0, 5) : board.me.spells.slice(0, 5);
+  const out = new Set<string>();
+  zones.forEach((c, seq) => { if (!c) out.add(placeKey(board.seat, kind === 3 ? LOCATION.MZONE : LOCATION.SZONE, seq)); });
+  return out.size > 0 ? out : null;
 }
 
 /** Where a card shows on the screen: as itself on the field or in your hand, in a pile (yours: the Extra Deck too), or nowhere. */
