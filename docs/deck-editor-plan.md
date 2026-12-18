@@ -70,6 +70,12 @@ Kept flat and card-centric where possible (Theo found extra layers confusing in 
     freely like any variant: the check shows what breaks under the list, nothing is adjusted for you. In the
     [Bot Decks] library, such a variant is also a bot deck in every format folder of its list ("Deck › Variant",
     `BOT_DECK_VARIANT` ids; the base keeps its deck's id).
+  - **Decks by ban list (YGO-223, Theo):** the library's side switches between Folders and Ban lists (remembered in
+    the browser; `?list=<key>` links straight to one). Ban lists shows one group per list your decks are built for,
+    newest first, then league formats (named after the league), then "No ban list"; All decks shows them all in that
+    order, each under its own heading. A deck shows under its own
+    format, and again under each list one of its variants is built for, opening that variant (`DeckSummary.formats`,
+    `Library.formats`). A list you can't see any more counts as no list.
 - **Sections**: Main (40-60), Extra (0-15), Side (0-15). Defaults from the format; a card goes to Extra automatically
   if it's a Fusion / Synchro / Xyz / Link monster.
 - **Entry**: a card, the art (passcode) for it, and copies. The same card in two arts is two entries; copy limits

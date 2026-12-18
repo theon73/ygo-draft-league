@@ -567,6 +567,33 @@ class DeckServiceTest {
     }
 
     @Test
+    void theLibraryPlacesEachDeckUnderItsListAndEachVariantUnderItsOwn() {
+        long goat = goatList();
+        long house = aliceLeagueList();
+        String frogs = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        decks.setFormat(frogs, house, null, alice);
+        DeckService.CreatedVariant v = decks.createVariant(frogs, "Goat", null, alice);
+        decks.setVariantFormat(frogs, v.id(), goat, alice);
+        decks.createVariant(frogs, "Side plan", null, alice);   // follows the deck: no placement of its own
+        String plain = decks.importDeck("Plain", null, FROG_LIST, alice).id();
+
+        DeckService.Library lib = decks.library(alice);
+        assertEquals(List.of("list:" + goat, "list:" + house, "none"), lib.formats().stream().map(DeckService.FormatGroup::key).toList(),
+                "dated lists newest first, then undated, then no list");
+        assertEquals("House list", lib.formats().get(1).name());
+        assertEquals("Frog League", lib.formats().get(1).league());
+        DeckService.DeckSummary f = lib.decks().stream().filter(d -> d.id().equals(frogs)).findFirst().orElseThrow();
+        assertEquals(List.of(new DeckService.Placement("list:" + house, null, null), new DeckService.Placement("list:" + goat, v.id(), "Goat")),
+                f.formats());
+        DeckService.DeckSummary p = lib.decks().stream().filter(d -> d.id().equals(plain)).findFirst().orElseThrow();
+        assertEquals(List.of(new DeckService.Placement("none", null, null)), p.formats());
+
+        // A variant on the deck's own list adds nothing.
+        decks.setVariantFormat(frogs, v.id(), house, alice);
+        assertEquals(1, decks.library(alice).decks().stream().filter(d -> d.id().equals(frogs)).findFirst().orElseThrow().formats().size());
+    }
+
+    @Test
     void variantsAreTheDeckOwnersAndChangesAreChecked() {
         String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
         DeckService.CreatedVariant v = decks.createVariant(id, "V", null, alice);

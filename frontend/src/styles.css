@@ -2627,6 +2627,11 @@ button.danger-text:hover:not(:disabled) { color: var(--bad); background: var(--b
 .deck-folders button.new-folder { align-self: flex-start; margin: 0.4rem 0 0.75rem; }
 .deck-folders button.deleted-row { border-top: 1px solid var(--border-soft); border-radius: 0; padding-top: 0.6rem; }
 .deck-place-select { display: none; }
+/* YGO-223: Folders | Ban lists, above the side (and above the phone drop-down). */
+.layout-toggle.group-by { display: flex; margin-bottom: 0.5rem; }
+.layout-toggle.group-by button { flex: 1; font-size: 0.82rem; padding: 0.3rem 0.4rem; }
+.deck-folders .format-list button.place-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-folders .format-list button.muted-row { color: var(--text-3); }
 
 /* The menu (⋯) */
 .menu { position: relative; display: inline-flex; }
@@ -2682,6 +2687,15 @@ a.deck-tile-link { display: block; color: inherit; text-decoration: none; }
 .deck-tile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-tile-meta, .deck-tile-path, .deck-tile-hits { font-size: 0.8rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-tile-path { color: var(--text-3); }
+/* YGO-223: under a ban list, a variant built for it shows by name and opens on it. */
+.deck-section + .deck-section { margin-top: 1.25rem; }
+.deck-section-head, .deck-section-row th { display: flex; align-items: baseline; gap: 0.5rem; margin: 0 0 0.6rem; padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--border-soft); font-size: 0.95rem; font-weight: 600; text-align: left; }
+.deck-section-head button.link, .deck-section-row button.link { color: var(--text); font-weight: 600; text-decoration: none; padding: 0; }
+.deck-section-head button.link:hover, .deck-section-row button.link:hover { color: var(--accent); }
+.deck-section-row th { display: table-cell; padding: 1rem 0.5rem 0.35rem; }
+.deck-section-row .folder-count { margin-left: 0.5rem; }
+.deck-tile-variant { font-size: 0.8rem; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-tile-hits { color: var(--accent); }
 .deck-tick { position: absolute; top: 0.45rem; left: 0.45rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
   background: rgba(10, 16, 16, 0.75); opacity: 0; transition: opacity 0.12s; cursor: pointer; }

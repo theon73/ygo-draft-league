@@ -73,13 +73,27 @@ public class DeckService {
 
     /** A deck's tile in the library. {@code coverPasscode}: the chosen cover, else the first Main Deck card, else null. */
     public record DeckSummary(String id, String name, String folderId, Long coverPasscode, boolean coverChosen, int main,
-                              int extra, int side, int variants, Instant createdAt, Instant updatedAt, Instant deletedAt) {}
+                              int extra, int side, int variants, Instant createdAt, Instant updatedAt, Instant deletedAt,
+                              List<Placement> formats) {}
+
+    /**
+     * Where a deck shows when the library is divided by format (YGO-223): the base ({@code variantId} null) under the deck's
+     * own format, and each variant with a ban list of its own (YGO-222) under that list. {@code group} is a
+     * {@link FormatGroup#key()}.
+     */
+    public record Placement(String group, String variantId, String variantName) {}
+
+    /**
+     * One group of the by-format view (YGO-223): a ban list ({@code list:<id>}), a league's format ({@code season:<id>},
+     * named after the league), or {@code none} (no ban list, or one you can't see any more). {@code date}: the list's.
+     */
+    public record FormatGroup(String key, String name, LocalDate date, boolean official, String league) {}
 
     /** {@code banListId}: a [Bot Decks] library format folder's default ban list (YGO-153); null elsewhere. */
     public record Folder(String id, String parentId, String name, Long banListId) {}
 
     /** The library: folders, decks, and decks deleted in the last {@link #KEEP_DELETED} (newest first). */
-    public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted) {}
+    public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted, List<FormatGroup> formats) {}
 
     /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
@@ -172,12 +186,75 @@ public class DeckService {
                 .query((rs, n) -> new Folder(folderId(rs.getLong(1)), folderId(rs.getObject(2, Long.class)), rs.getString(3),
                         rs.getObject(4, Long.class)))
                 .list();
-        List<DeckSummary> all = summaries(user.userId());
+        Map<Long, List<Placement>> placements = new HashMap<>();
+        List<FormatGroup> groups = placements(user, placements);
+        List<DeckSummary> all = summaries(user.userId(), placements);
         return new Library(folders, all.stream().filter(d -> d.deletedAt() == null).toList(),
-                all.stream().filter(d -> d.deletedAt() != null).sorted(Comparator.comparing(DeckSummary::deletedAt).reversed()).toList());
+                all.stream().filter(d -> d.deletedAt() != null).sorted(Comparator.comparing(DeckSummary::deletedAt).reversed()).toList(),
+                groups);
     }
 
-    private List<DeckSummary> summaries(long userId) {
+    /**
+     * Fills {@code out} with each deck's placements (base first, then variants in their order) and returns the groups
+     * used by decks not deleted: lists newest first, then leagues by name, then {@code none}.
+     */
+    private List<FormatGroup> placements(CurrentUser user, Map<Long, List<Placement>> out) {
+        record V(long deck, long variant, String name, boolean base, Long list, Long season, boolean deleted) {}
+        List<V> rows = jdbc.sql("""
+                        select d.id, v.id, v.name, v.is_base,
+                               case when v.is_base then d.format_ban_list_id else v.format_ban_list_id end,
+                               case when v.is_base then d.format_season_id end, d.deleted_at is not null
+                        from deck d join deck_variant v on v.deck_id = d.id
+                        where d.user_id = :u
+                          and (v.is_base or (v.format_ban_list_id is not null and (d.format_season_id is not null
+                               or v.format_ban_list_id is distinct from d.format_ban_list_id)))
+                        order by d.id, v.is_base desc, v.position, v.id""")
+                .param("u", user.userId())
+                .query((rs, n) -> new V(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getBoolean(4),
+                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getBoolean(7)))
+                .list();
+        // The lists and league formats you can still see.
+        Map<Long, FormatGroup> lists = new HashMap<>();
+        jdbc.sql("""
+                        select l.id, l.name, l.effective_date, l.official_key is not null, g.name
+                        from ban_list l left join league g on g.id = l.league_id
+                        where l.id in (select case when v.is_base then d.format_ban_list_id else v.format_ban_list_id end
+                                       from deck d join deck_variant v on v.deck_id = d.id where d.user_id = :u)
+                          and (l.official_key is not null or l.league_id in (select league_id from league_member where user_id = :u))""")
+                .param("u", user.userId())
+                .query(rs -> {
+                    lists.put(rs.getLong(1), new FormatGroup("list:" + rs.getLong(1), rs.getString(2), rs.getObject(3, LocalDate.class),
+                            rs.getBoolean(4), rs.getString(5)));
+                });
+        Map<Long, FormatGroup> seasonGroups = new HashMap<>();
+        jdbc.sql("""
+                        select s.id, g.name from season s join league g on g.id = s.league_id
+                        where s.id in (select format_season_id from deck where user_id = :u)
+                          and s.league_id in (select league_id from league_member where user_id = :u)""")
+                .param("u", user.userId())
+                .query(rs -> {
+                    seasonGroups.put(rs.getLong(1), new FormatGroup("season:" + ids.encode(PublicIdType.SEASON, rs.getLong(1)),
+                            rs.getString(2), null, false, null));
+                });
+        FormatGroup none = new FormatGroup("none", "No ban list", null, false, null);
+        Set<FormatGroup> used = new HashSet<>();
+        for (V v : rows) {
+            FormatGroup g = v.season != null ? seasonGroups.getOrDefault(v.season, none)
+                    : v.list != null ? lists.getOrDefault(v.list, none) : none;
+            // A variant whose own list you can't see any more stays under its deck's base.
+            if (!v.base && g == none) continue;
+            out.computeIfAbsent(v.deck, k -> new ArrayList<>())
+                    .add(new Placement(g.key(), v.base ? null : variantId(v.variant), v.base ? null : v.name));
+            if (!v.deleted) used.add(g);
+        }
+        Comparator<FormatGroup> order = Comparator
+                .comparingInt((FormatGroup g) -> g.key().startsWith("list:") ? 0 : g.key().startsWith("season:") ? 1 : 2)
+                .thenComparing(FormatGroup::date, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(g -> g.name().toLowerCase());
+        return used.stream().sorted(order).toList();
+    }
+
+    private List<DeckSummary> summaries(long userId, Map<Long, List<Placement>> placements) {
         return jdbc.sql("""
                         select d.id, d.name, d.folder_id, d.cover_passcode,
                                (select e.passcode from deck_entry e where e.variant_id = v.id and e.section = 'MAIN'
@@ -194,7 +271,8 @@ public class DeckService {
                     Long chosen = rs.getObject(4, Long.class);
                     return new DeckSummary(deckId(rs.getLong(1)), rs.getString(2), folderId(rs.getObject(3, Long.class)),
                             chosen != null ? chosen : rs.getObject(5, Long.class), chosen != null, rs.getInt(6), rs.getInt(7),
-                            rs.getInt(8), rs.getInt(9), instant(rs, 10), instant(rs, 11), instant(rs, 12));
+                            rs.getInt(8), rs.getInt(9), instant(rs, 10), instant(rs, 11), instant(rs, 12),
+                            placements.getOrDefault(rs.getLong(1), List.of()));
                 })
                 .list();
     }

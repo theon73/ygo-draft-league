@@ -287,18 +287,9 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-222
-    title: Variants of a deck for different ban lists
-    status: doing
-    epic: platform
-    notes: >
-      Theo, 2026-12-17: one deck with a variant per ban list, rather than a separate copy per format. Built: any
-      variant can set its own ban list (else the deck's); edited freely (the check shows what breaks, no auto-fit);
-      a [Bot Decks] variant for another list is a bot deck in that list's format folders, playing the variant.
-
-  - id: decks-by-ban-list
+  - id: YGO-223
     title: View decks sorted and divided by ban list
-    status: idea
+    status: doing
     epic: platform
     needs: [YGO-222]
     notes: >

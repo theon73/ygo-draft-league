@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { deckApi, folderPath, folderTree, KEEP_DELETED_DAYS, type DeckFolder, type DeckLibrary, type DeckSummary, type FolderNode } from "../../api/decks";
+import { deckApi, folderPath, folderTree, KEEP_DELETED_DAYS, type DeckFolder, type DeckLibrary, type DeckSummary, type FolderNode, type FormatGroup } from "../../api/decks";
 import { useSession } from "../../auth/session";
 import CardImage from "../../components/CardImage";
 import { EmptyState, Loading, useConfirm, useToast } from "../../components/Feedback";
@@ -11,6 +11,7 @@ import { useDeckActions } from "./useDeckActions";
 import Select from "../../components/Select";
 import { getDeckLibrary, setDeckLibrary, type LibraryChoice } from "../../api/client";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import { listLabel } from "./editor/FormatPieces";
 
 // The deck library (YGO-128): your decks in folders. Folders nest (a tree on the left; a drop-down on phones). Decks
 // show as tiles with their cover art, or as a list. Select with the tick on a tile or shift-click, then move or delete
@@ -19,9 +20,19 @@ import { useWorkspace } from "../../hooks/useWorkspace";
 //
 // Where you are lives in the URL (?folder=<id>, ?folder=unfiled, ?view=deleted), so the browser's back button and
 // links work. "All decks" is the default.
+//
+// YGO-223: the side can show ban lists in place of your folders (?list=<group key>): one per list your decks are built
+// for, newest first, then league formats, then decks with no list. A deck shows under its own list, and again under each
+// list one of its variants is built for (YGO-222), opening that variant.
 
-type Place = { kind: "all" } | { kind: "unfiled" } | { kind: "folder"; id: string } | { kind: "deleted" };
+type Place = { kind: "all" } | { kind: "unfiled" } | { kind: "folder"; id: string } | { kind: "format"; key: string } | { kind: "deleted" };
 type Sort = "edited" | "name";
+type GroupBy = "folders" | "lists";
+/** A deck as shown: under a ban list, possibly as one of its variants. */
+type Shown = { d: DeckSummary; group: string | null; variantId: string | null; variantName: string | null };
+
+const groupLabel = (g: FormatGroup) => g.key.startsWith("season:") ? `${g.name} (league)` : listLabel(g);
+const deckLink = (e: Shown) => `/decks/${e.d.id}${e.variantId ? `?variant=${e.variantId}` : ""}`;
 
 const DRAG_DECKS = "application/x-ygo-decks";
 const DRAG_FOLDER = "application/x-ygo-deck-folder";
@@ -49,16 +60,26 @@ export default function DecksPage() {
   const [layout, setLayout] = useState<"tiles" | "list">(() => stored("decks.layout", "tiles"));
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(stored("decks.collapsed", "").split(",").filter(Boolean)));
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [groupBy, setGroupBy] = useState<GroupBy>(() => stored("decks.groupBy", "folders"));
 
   const place: Place = params.get("view") === "deleted" ? { kind: "deleted" }
+    : params.get("list") ? { kind: "format", key: params.get("list")! }
     : params.get("folder") === "unfiled" ? { kind: "unfiled" }
     : params.get("folder") ? { kind: "folder", id: params.get("folder")! }
     : { kind: "all" };
-  const placeKey = place.kind === "folder" ? place.id : place.kind;
+  const placeKey = place.kind === "folder" ? place.id : place.kind === "format" ? `list=${place.key}` : place.kind;
   const go = (p: Place) => {
     setSelected(new Set());
     setQ("");
-    setParams(p.kind === "deleted" ? { view: "deleted" } : p.kind === "unfiled" ? { folder: "unfiled" } : p.kind === "folder" ? { folder: p.id } : {});
+    setParams(p.kind === "deleted" ? { view: "deleted" } : p.kind === "unfiled" ? { folder: "unfiled" } : p.kind === "folder" ? { folder: p.id }
+      : p.kind === "format" ? { list: p.key } : {});
+  };
+  // A link to a folder shows folders, a link to a ban list shows ban lists.
+  const showing: GroupBy = place.kind === "format" ? "lists" : place.kind === "folder" || place.kind === "unfiled" ? "folders" : groupBy;
+  const switchGrouping = (to: GroupBy) => {
+    setGroupBy(to);
+    store("decks.groupBy", to);
+    if (to !== showing) go({ kind: "all" });
   };
 
   // Site admins can switch to the shared [Bot Decks] library (YGO-153): the same page, the deck calls just carry a header.
@@ -120,6 +141,12 @@ export default function DecksPage() {
     }
     return out;
   }, [lib]);
+  // Decks (and variants) per ban list.
+  const formatCounts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const d of lib?.decks ?? []) for (const f of d.formats ?? []) out.set(f.group, (out.get(f.group) ?? 0) + 1);
+    return out;
+  }, [lib]);
 
   if (!session?.user) {
     return <div className="page"><h1>Decks</h1><p>Sign in to keep your decks here.</p></div>;
@@ -132,20 +159,33 @@ export default function DecksPage() {
     // A folder that's gone (deleted in another tab, or an old link).
     return <div className="page"><h1>Decks</h1><p>That folder doesn't exist any more. <Link to="/decks">All decks</Link></p></div>;
   }
+  const formatOf = new Map((lib.formats ?? []).map((g) => [g.key, g]));
+  if (place.kind === "format" && !formatOf.has(place.key)) {
+    return <div className="page"><h1>Decks</h1><p>None of your decks is built for that ban list any more. <Link to="/decks">All decks</Link></p></div>;
+  }
   const searching = q.trim().length > 0;
   const term = q.trim().toLowerCase();
   const inPlace = (d: DeckSummary) => place.kind === "all" || (place.kind === "unfiled" && d.folderId === null)
     || (place.kind === "folder" && d.folderId === place.id);
-  const shown = lib.decks
-    .filter((d) => searching ? d.name.toLowerCase().includes(term) || hits.has(d.id) : inPlace(d))
-    .sort(sort === "name"
-      ? (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true })
-      : (a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const byName = (a: DeckSummary, b: DeckSummary) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+  // By ban list, All decks is every list's decks in turn, under a heading each.
+  const sectioned = showing === "lists" && place.kind === "all" && !searching;
+  const shown: Shown[] = ((place.kind === "format" || sectioned) && !searching
+    ? lib.decks.flatMap((d) => (d.formats ?? []).filter((f) => place.kind !== "format" || f.group === place.key)
+        .map((f) => ({ d, group: f.group, variantId: f.variantId, variantName: f.variantName })))
+    : lib.decks.filter((d) => searching ? d.name.toLowerCase().includes(term) || hits.has(d.id) : inPlace(d))
+        .map((d) => ({ d, group: null, variantId: null, variantName: null })))
+    .sort((a, b) => (sort === "name" ? byName(a.d, b.d) : b.d.updatedAt.localeCompare(a.d.updatedAt))
+      || (a.variantName ?? "").localeCompare(b.variantName ?? ""));
   const subfolders = !searching && place.kind === "folder" ? lib.folders.filter((f) => f.parentId === place.id)
     .sort((a, b) => a.name.localeCompare(b.name)) : [];
   const currentFolderId = place.kind === "folder" ? place.id : null;
   const selectedDecks = lib.decks.filter((d) => selected.has(d.id));
   const showPath = searching || place.kind === "all";
+  const sections: { group: FormatGroup | null; entries: Shown[] }[] = sectioned
+    ? (lib.formats ?? []).map((g) => ({ group: g, entries: shown.filter((e) => e.group === g.key) })).filter((x) => x.entries.length > 0)
+    : [{ group: null, entries: shown }];
+  const entryKey = (e: Shown) => `${e.d.id}:${e.variantId ?? ""}`;
 
   const toggle = (id: string) => setSelected((s) => {
     const n = new Set(s);
@@ -260,7 +300,7 @@ export default function DecksPage() {
   ];
 
   const title = place.kind === "all" ? "All decks" : place.kind === "unfiled" ? "Unfiled" : place.kind === "deleted" ? "Recently deleted"
-    : folderOf.get(place.id)!.name;
+    : place.kind === "format" ? groupLabel(formatOf.get(place.key)!) : folderOf.get(place.id)!.name;
   const unfiled = lib.decks.filter((d) => d.folderId === null).length;
 
   const renderNode = (n: FolderNode) => {
@@ -287,6 +327,15 @@ export default function DecksPage() {
 
   const flat = (nodes: FolderNode[]): FolderNode[] => nodes.flatMap((n) => [n, ...flat(n.children)]);
 
+  const groupToggle = (
+    <div className="layout-toggle group-by" role="group" aria-label="Group decks by">
+      <button type="button" className={showing === "folders" ? "on" : ""} aria-pressed={showing === "folders"}
+              onClick={() => switchGrouping("folders")}>Folders</button>
+      <button type="button" className={showing === "lists" ? "on" : ""} aria-pressed={showing === "lists"}
+              onClick={() => switchGrouping("lists")} title="One group per ban list your decks (or their variants) are built for">Ban lists</button>
+    </div>
+  );
+
   return (
     <div className="page decks-page">
       <div className="page-head decks-head">
@@ -312,33 +361,52 @@ export default function DecksPage() {
       </div>
 
       <div className="decks-layout">
-        <aside className="deck-folders" aria-label="Folders">
+        <aside className="deck-folders" aria-label={showing === "lists" ? "Ban lists" : "Folders"}>
+          {groupToggle}
           <button type="button" className={`place-row${place.kind === "all" ? " active" : ""}`} onClick={() => go({ kind: "all" })}>
             <span>All decks</span><span className="folder-count">{lib.decks.length}</span>
           </button>
-          <ul className="folder-tree">{tree.map(renderNode)}</ul>
-          <button type="button" className={`place-row${place.kind === "unfiled" ? " active" : ""}${dropTarget === "top" ? " drop" : ""}`}
-                  onClick={() => go({ kind: "unfiled" })} {...dropProps(null)} title="Decks not in a folder. Drop here to take a deck out of its folder.">
-            <span>Unfiled</span><span className="folder-count">{unfiled}</span>
-          </button>
-          <button type="button" className="ghost sm new-folder" onClick={() => newFolder(null)}>+ New folder</button>
+          {showing === "lists" ? (
+            <ul className="folder-tree format-list">
+              {(lib.formats ?? []).map((g) => (
+                <li key={g.key}>
+                  <button type="button" className={`place-row${placeKey === `list=${g.key}` ? " active" : ""}${g.key === "none" ? " muted-row" : ""}`}
+                          onClick={() => go({ kind: "format", key: g.key })} title={groupLabel(g)}>
+                    <span>{groupLabel(g)}</span><span className="folder-count">{formatCounts.get(g.key) ?? 0}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <ul className="folder-tree">{tree.map(renderNode)}</ul>
+              <button type="button" className={`place-row${place.kind === "unfiled" ? " active" : ""}${dropTarget === "top" ? " drop" : ""}`}
+                      onClick={() => go({ kind: "unfiled" })} {...dropProps(null)} title="Decks not in a folder. Drop here to take a deck out of its folder.">
+                <span>Unfiled</span><span className="folder-count">{unfiled}</span>
+              </button>
+              <button type="button" className="ghost sm new-folder" onClick={() => newFolder(null)}>+ New folder</button>
+            </>
+          )}
           <button type="button" className={`place-row deleted-row${place.kind === "deleted" ? " active" : ""}`} onClick={() => go({ kind: "deleted" })}>
             <span>Recently deleted</span>{lib.deleted.length > 0 && <span className="folder-count">{lib.deleted.length}</span>}
           </button>
         </aside>
 
         {/* Phones: the tree is a drop-down. */}
-        <label className="deck-place-select">
-          <span className="sr-only">Folder</span>
-          <Select value={placeKey} ariaLabel="Folder" onChange={(v) => {
-            go(v === "all" ? { kind: "all" } : v === "unfiled" ? { kind: "unfiled" } : v === "deleted" ? { kind: "deleted" } : { kind: "folder", id: v });
+        <div className="deck-place-select">
+          {groupToggle}
+          <Select value={placeKey} ariaLabel={showing === "lists" ? "Ban list" : "Folder"} onChange={(v) => {
+            go(v === "all" ? { kind: "all" } : v === "unfiled" ? { kind: "unfiled" } : v === "deleted" ? { kind: "deleted" }
+              : v.startsWith("list=") ? { kind: "format", key: v.slice(5) } : { kind: "folder", id: v });
           }} options={[
             { value: "all", label: "All decks", hint: `${lib.decks.length}` },
-            ...flat(tree).map((f) => ({ value: String(f.id), label: f.name, hint: `${counts.get(f.id) ?? 0}`, indent: f.depth + 1 })),
-            { value: "unfiled", label: "Unfiled", hint: `${unfiled}` },
+            ...(showing === "lists"
+              ? (lib.formats ?? []).map((g) => ({ value: `list=${g.key}`, label: groupLabel(g), hint: `${formatCounts.get(g.key) ?? 0}`, indent: 1 }))
+              : [...flat(tree).map((f) => ({ value: String(f.id), label: f.name, hint: `${counts.get(f.id) ?? 0}`, indent: f.depth + 1 })),
+                 { value: "unfiled", label: "Unfiled", hint: `${unfiled}` }]),
             { value: "deleted", label: "Recently deleted", hint: `${lib.deleted.length}` },
           ]} />
-        </label>
+        </div>
 
         <section className={`deck-main${place.kind === "deleted" ? " deck-main-scrolls" : ""}`} aria-label={title}>
           {place.kind === "deleted" ? (
@@ -381,7 +449,7 @@ export default function DecksPage() {
                   <strong>{selected.size} selected</strong>
                   <button type="button" className="sm" onClick={() => actions.move(selectedDecks)}>Move to…</button>
                   <button type="button" className="sm danger" onClick={() => void actions.remove(selectedDecks, () => setSelected(new Set()))}>Delete</button>
-                  <button type="button" className="ghost sm" onClick={() => setSelected(new Set(shown.map((d) => d.id)))}>Select all</button>
+                  <button type="button" className="ghost sm" onClick={() => setSelected(new Set(shown.map((e) => e.d.id)))}>Select all</button>
                   <button type="button" className="ghost sm" onClick={() => setSelected(new Set())}>Clear</button>
                 </div>
               )}
@@ -418,28 +486,47 @@ export default function DecksPage() {
                     <p className="muted empty-folder">{place.kind === "folder" ? "This folder is empty. Drag decks onto it in the list of folders, or import one here."
                       : "Every deck is in a folder."}</p>
                   )
-              ) : layout === "tiles" ? (
-                <ul className="deck-tiles">
-                  {shown.map((d) => (
-                    <DeckTile key={d.id} deck={d} selected={selected.has(d.id)} selecting={selected.size > 0}
-                              path={showPath ? folderPath(lib.folders, d.folderId).map((f) => f.name).join(" › ") : ""}
-                              hits={hits.get(d.id)} menu={deckMenu(d)} onToggle={() => toggle(d.id)} onDragStart={(e) => onDragDeck(e, d)} />
-                  ))}
-                </ul>
-              ) : (
+              ) : layout === "tiles" ? sections.map(({ group, entries }) => (
+                <div key={group?.key ?? "all"} className={group ? "deck-section" : undefined}>
+                  {group && (
+                    <h3 className="deck-section-head">
+                      <button type="button" className="link" onClick={() => go({ kind: "format", key: group.key })}>{groupLabel(group)}</button>
+                      <span className="folder-count">{entries.length}</span>
+                    </h3>
+                  )}
+                  <ul className="deck-tiles">
+                    {entries.map((e) => (
+                      <DeckTile key={entryKey(e)} deck={e.d} to={deckLink(e)} variant={e.variantName}
+                                selected={selected.has(e.d.id)} selecting={selected.size > 0}
+                                path={showPath ? folderPath(lib.folders, e.d.folderId).map((f) => f.name).join(" › ") : ""}
+                                hits={hits.get(e.d.id)} menu={deckMenu(e.d)} onToggle={() => toggle(e.d.id)} onDragStart={(ev) => onDragDeck(ev, e.d)} />
+                    ))}
+                  </ul>
+                </div>
+              )) : (
                 <table className="deck-table">
                   <thead>
                     <tr><th aria-label="Select" /><th>Deck</th>{showPath && <th>Folder</th>}<th className="num">Main</th><th className="num">Extra</th><th className="num">Side</th><th>Edited</th><th aria-label="Actions" /></tr>
                   </thead>
-                  <tbody>
-                    {shown.map((d) => (
-                      <tr key={d.id} className={selected.has(d.id) ? "selected" : ""} draggable onDragStart={(e) => onDragDeck(e, d)}>
+                  {sections.map(({ group, entries }) => (
+                  <tbody key={group?.key ?? "all"}>
+                    {group && (
+                      <tr className="deck-section-row">
+                        <th colSpan={showPath ? 8 : 7}>
+                          <button type="button" className="link" onClick={() => go({ kind: "format", key: group.key })}>{groupLabel(group)}</button>
+                          <span className="folder-count">{entries.length}</span>
+                        </th>
+                      </tr>
+                    )}
+                    {entries.map(({ d, ...v }) => (
+                      <tr key={entryKey({ d, ...v })} className={selected.has(d.id) ? "selected" : ""} draggable onDragStart={(e) => onDragDeck(e, d)}>
                         <td><input type="checkbox" checked={selected.has(d.id)} onChange={() => toggle(d.id)} aria-label={`Select ${d.name}`} /></td>
                         <td>
-                          <Link to={`/decks/${d.id}`} className="deck-row-name"
+                          <Link to={deckLink({ d, ...v })} className="deck-row-name"
                                 onClick={(e) => { if (e.shiftKey || selected.size > 0) { e.preventDefault(); toggle(d.id); } }}>
                             {d.name}
                           </Link>
+                          {v.variantName && <span className="muted small"> › {v.variantName}</span>}
                           {hits.get(d.id) && <span className="muted small"> · has {hits.get(d.id)!.join(", ")}</span>}
                         </td>
                         {showPath && <td className="muted small">{folderPath(lib.folders, d.folderId).map((f) => f.name).join(" › ")}</td>}
@@ -449,11 +536,13 @@ export default function DecksPage() {
                       </tr>
                     ))}
                   </tbody>
+                  ))}
                 </table>
               )}
               </div>
               {lib.decks.length > 0 && selected.size === 0 && (
-                <p className="muted small deck-hint">Shift-click or tick decks to select several; drag them onto a folder to move them.</p>
+                <p className="muted small deck-hint">{showing === "folders" ? "Shift-click or tick decks to select several; drag them onto a folder to move them."
+                  : "A deck shows under its own ban list and under each list one of its variants is built for. Change a variant's list from the editor."}</p>
               )}
             </>
           )}
@@ -464,19 +553,20 @@ export default function DecksPage() {
   );
 }
 
-function DeckTile({ deck: d, selected, selecting, path, hits, menu, onToggle, onDragStart }: {
-  deck: DeckSummary; selected: boolean; selecting: boolean; path: string; hits?: string[];
+function DeckTile({ deck: d, to, variant, selected, selecting, path, hits, menu, onToggle, onDragStart }: {
+  deck: DeckSummary; to: string; variant: string | null; selected: boolean; selecting: boolean; path: string; hits?: string[];
   menu: Parameters<typeof Menu>[0]["items"]; onToggle: () => void; onDragStart: (e: DragEvent) => void;
 }) {
   return (
     <li className={`deck-tile${selected ? " selected" : ""}${selecting ? " selecting" : ""}`} draggable onDragStart={onDragStart}>
-      <Link to={`/decks/${d.id}`} className="deck-tile-link" draggable={false}
+      <Link to={to} className="deck-tile-link" draggable={false}
             onClick={(e) => { if (e.shiftKey || selecting) { e.preventDefault(); onToggle(); } }}>
         <div className="deck-cover">
           {d.coverPasscode ? <CardImage passcode={d.coverPasscode} size="cover" alt="" /> : <div className="deck-cover-empty">No cards</div>}
         </div>
         <div className="deck-tile-text">
           <strong className="deck-tile-name" title={d.name}>{d.name}</strong>
+          {variant && <span className="deck-tile-variant" title={`The ${variant} variant`}>› {variant}</span>}
           <span className="deck-tile-meta">
             <span title="Main Deck">{d.main}</span>
             {d.extra > 0 && <span title="Extra Deck"> · {d.extra} extra</span>}
