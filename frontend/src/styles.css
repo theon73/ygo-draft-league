@@ -2804,6 +2804,10 @@ input.editor-name-input { font-size: 1.1rem; font-weight: 700; width: min(30rem,
 .editor-body.card-folded { grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr) 2.4rem; }
 .editor-body.search-folded.card-folded { grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; }
 .editor-body.narrow.search-folded { grid-template-columns: 2.4rem minmax(0, 1fr); }
+.editor-body.view-only { grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); }   /* YGO-227: no search column */
+.editor-body.view-only.card-folded { grid-template-columns: minmax(0, 1fr) 2.4rem; }
+.editor-body.view-only.narrow { grid-template-columns: minmax(0, 1fr); }
+.view-only-note { align-self: center; }
 button.editor-rail { position: sticky; top: var(--editor-top, 4.5rem); height: min(24rem, var(--editor-avail, calc(100vh - 5.5rem))); padding: 0.6rem 0; display: flex; flex-direction: column;
   align-items: center; gap: 0.6rem; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); color: var(--text-2); }
 button.editor-rail:hover:not(:disabled) { border-color: var(--accent-line); color: var(--accent); background: var(--surface-2); }
@@ -2981,6 +2985,8 @@ span.editor-card { position: relative; display: block; border-radius: 5px; }
 span.editor-card .card-image { width: 100%; display: block; }
 
 /* Formats and checks (YGO-130) */
+span.format-chip { display: inline-block; margin-left: 0.75rem; padding: 0.12rem 0.6rem; font-size: 0.8rem; border-radius: 999px; border: 1px solid var(--border-soft); color: var(--text-2); }   /* YGO-227: view only */
+span.format-chip.set { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
 button.format-chip { margin-left: 0.75rem; padding: 0.12rem 0.6rem; font-size: 0.8rem; border-radius: 999px; background: var(--surface-2); border-color: var(--border-soft); color: var(--text-2); vertical-align: 0.05em; }
 button.format-chip.set { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
 button.format-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
@@ -3409,6 +3415,11 @@ ul.editor-results:not(.as-cards) > li { content-visibility: auto; contain-intrin
   html.workspace .editor-body.search-folded.card-folded[style*="--deck-col-w"] { grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; }
   html.workspace .editor-body.narrow.search-folded[style*="--deck-col-w"] { grid-template-columns: 2.4rem minmax(0, 1fr); }
   html.workspace .editor-body.search-folded[style*="--deck-col-w"] .editor-deck { width: var(--deck-col-w); justify-self: center; }
+  /* YGO-227: a deck you can only look at has no search column: the deck, centred, and the card panel. */
+  html.workspace .editor-body.view-only[style*="--deck-col-w"] { grid-template-columns: minmax(0, 1fr) minmax(16rem, 19rem); }
+  html.workspace .editor-body.view-only.card-folded[style*="--deck-col-w"] { grid-template-columns: minmax(0, 1fr) 2.4rem; }
+  html.workspace .editor-body.view-only.narrow[style*="--deck-col-w"] { grid-template-columns: minmax(0, 1fr); }
+  html.workspace .editor-body.view-only[style*="--deck-col-w"] .editor-deck { width: var(--deck-col-w); max-width: 100%; justify-self: center; }
   html.workspace .section-empty { padding: 0.35rem 0.75rem; margin: 0; }
   html.workspace .editor-bar { display: flex; align-items: flex-end; gap: 0.25rem 0.75rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); }
   /* YGO-222: the toolbar goes to a line of its own when the variant switcher and it don't fit side by side. */

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { type Session } from "../api/client";
+import { type Session, setLibraryEditor } from "../api/client";
 import { clearApiCache, fetchShared } from "../api/cache";
 import { rememberSignedIn } from "./signedInHint";
 
@@ -30,6 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (identity.current !== undefined && identity.current !== who) clearApiCache();
       identity.current = who;
       rememberSignedIn(s.user?.displayName ?? null);
+      setLibraryEditor(s.user?.admin ?? false);
       setSession(s);
       setError(null);
     } catch (e) {

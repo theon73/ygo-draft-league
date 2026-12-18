@@ -208,6 +208,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const admin = !!useSession().session?.user?.admin;
   const confirm = useConfirm();
   const [meta, setMeta] = useState(initial);   // name, cover, folder: changed through the deck actions, not the list
+  /** YGO-227: a [Bot Decks] deck you may look at but not change: no search, edits or deck actions; export and copy only. */
+  const readOnly = !!initial.readOnly;
   useEffect(() => setMeta(initial), [initial]);
   const [state, dispatch] = useReducer((s: History<DeckState>, a: HistoryAction<DeckState>) => history(s, a),
     { value: stateOf(initial), past: [], future: [], rev: 0 });
@@ -227,8 +229,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const list = useMemo(() => listFor(state.value, variantId), [state.value, variantId]);
   const baseVariantId = initial.variants.find((v) => v.base)!.id;   // the lobby names a deck by its variant, the base's included
   /** Replaces the list on screen: the base's, or the variant's (worked out again as changes). */
-  const commit = (next: DeckList) => dispatch({ type: "set", value: withList(state.value, variantId, next) });
-  const commitState = (next: DeckState) => dispatch({ type: "set", value: next });
+  const commit = (next: DeckList) => { if (!readOnly) dispatch({ type: "set", value: withList(state.value, variantId, next) }); };
+  const commitState = (next: DeckState) => { if (!readOnly) dispatch({ type: "set", value: next }); };
   const [selected, setSelected] = useState<Selected | null>(null);
   // The card panel's card: the one you last clicked (pinned) unless you're pointing at another (hovered). Moving the
   // mouse into the panel drops the hover, so the clicked card comes back however many cards the mouse crossed on the way.
@@ -339,6 +341,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, textarea, select, dialog, [contenteditable]")) return;
+      if (readOnly) { if (e.key === "Escape") setSelected(null); return; }
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); dispatch({ type: e.shiftKey ? "redo" : "undo" }); return; }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); dispatch({ type: "redo" }); return; }
@@ -487,9 +490,10 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       <div className="editor-bar">
       {names.length > 0 && (
         <VariantTabs variants={names} current={variantId} hintOf={variantHint} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
-                     onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />
+                     onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} readOnly={readOnly} />
       )}
       <div className="editor-toolbar">
+        {!readOnly && <>
         <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>
         <button type="button" className="ghost sm" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
         <button type="button" className="ghost sm" disabled={sortedAlready || variantId !== null} onClick={() => commit(sortAll(list))}
@@ -497,6 +501,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   : "Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order."}>Sort</button>
         {names.length === 0 && <VariantTabs variants={names} current={null} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
                                             onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />}
+        </>}
         <span className="layout-toggle editor-layout" role="group" aria-label="Copies">
           <button type="button" className={layout === "spread" ? "on" : ""} aria-pressed={layout === "spread"} onClick={() => chooseLayout("spread")}
                   title="Every copy as its own card, side by side (as in Dueling Nexus)">Spread</button>
@@ -509,25 +514,26 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
             {showChanges ? "Hide changes" : "Show changes"}
           </button>
         )}
-        <SaveNote status={save.status} onRetry={() => void save.flush()}
+        {!readOnly && <SaveNote status={save.status} onRetry={() => void save.flush()}
                   onReload={async () => {
                     const d = await deckApi.get(meta.id);
                     dispatch({ type: "load", value: stateOf(d) });
                     setNames(namesOf(d));
                     save.reset(d.version);
                   }}
-                  onKeepMine={() => void save.overwrite()} />
+                  onKeepMine={() => void save.overwrite()} />}
+        {readOnly && <span className="muted small view-only-note" title="Only site admins can change [Bot Decks] decks">View only</span>}
       </div>
       </div>
       {variant && showChanges && (
-        <ChangesSummary changes={variant.changes} base={state.value.base}
+        <ChangesSummary changes={variant.changes} base={state.value.base} readOnly={readOnly}
                         onApply={(c) => commitState(applyToBase(state.value, variant.id, c))}
                         onDrop={(c) => commitState(dropChange(state.value, variant.id, c))} />
       )}
       {/* The Extra and Side Decks share one row beside each other (YGO-176), each overlapping its cards once full. */}
       {((sections: Section[][]) => sections.map((group) => (
         <div key={group.join("-")} className={group.length > 1 ? "editor-extra-side" : "editor-main"}>{group.map((s) => (
-        <SectionGrid key={s} section={s} fixed={!phone} oneRow={!phone && s !== "main"} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
+        <SectionGrid key={s} readOnly={readOnly} section={s} fixed={!phone} oneRow={!phone && s !== "main"} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -543,7 +549,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
               picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst}
                                      formatLabel={ownFormat ? "The variant's format" : "The deck's format"} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
-      <StatsPanel deckId={initial.id} list={list} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
+      <StatsPanel deckId={initial.id} list={list} readOnly={readOnly} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
     </section>
   );
 
@@ -572,13 +578,17 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           {path.map((f) => <span key={f.id}> › <Link to={`/decks?folder=${f.id}`}>{f.name}</Link></span>)}
           <span aria-hidden> ›</span>
         </nav>
-        <DeckName name={meta.name} onRename={async (name) => {
+        <DeckName name={meta.name} readOnly={readOnly} onRename={async (name) => {
           await deckApi.rename(meta.id, name);
           setMeta((m) => ({ ...m, name }));
         }} />
         <p className="editor-counts muted">
           Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
-          <button type="button" className={`format-chip${shownFormat ? " set" : ""}`}
+          {readOnly ? (
+            <span className={`format-chip${shownFormat ? " set" : ""}`}>
+              {formatSummary(shownFormat)}{variantId && !ownFormat && meta.format ? <span className="muted"> (the deck's)</span> : null}
+            </span>
+          ) : <button type="button" className={`format-chip${shownFormat ? " set" : ""}`}
                   title={variantId ? "This variant's format: the deck's, or a ban list of its own" : "The deck's format: a ban list and release cutoff, or a league"}
                   onClick={() => actions.setDialog(variantId && variantName ? (
                     <VariantFormatDialog variant={variantName} own={ownFormat} deckFormat={meta.format} lists={lists} onClose={actions.close}
@@ -598,14 +608,24 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                                   }} />
                   ))}>
             {formatSummary(shownFormat)}{variantId && !ownFormat && meta.format ? <span className="muted"> (the deck's)</span> : null} <span aria-hidden>▾</span>
-          </button>
+          </button>}
           {seasonFmt && (
             <Link className="small" to={`/leagues/${seasonFmt.leagueId}/seasons/${seasonFmt.seasonId}/rosters`} title="The season's rosters">Rosters</Link>
           )}
         </p>
         <div className="editor-header-actions">
           {/* Related actions share a drop-down (YGO-144): fewer buttons in the header. Each saves first, so they use the saved deck. */}
-          <Menu text="Play" label="Play this deck (or the variant on screen)" items={[
+          {readOnly && (
+            <button type="button" className="sm" title="A copy in your own decks (unfiled), to play or change"
+                    onClick={async () => {
+                      try {
+                        const name = variantName ? `${meta.name} - ${variantName}` : meta.name;
+                        const c = await deckApi.copyToMine(meta.id, name, variantId);
+                        toast(`Copied to your decks as “${name}”`, "good", { label: "Open", onClick: () => navigate(`/decks/${c.id}`) });
+                      } catch (e) { toast((e as Error).message, "bad"); }
+                    }}>Copy to my decks</button>
+          )}
+          {!readOnly && <Menu text="Play" label="Play this deck (or the variant on screen)" items={[
             { label: "Duel a bot", hint: "A practice duel against the bot",
               onClick: () => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`)) },
             { label: "Test hands", hint: "Random opening hands against an opponent that does nothing",
@@ -615,13 +635,13 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   navigate(`/duels/${id}`);
                 } catch (e) { toast((e as Error).message, "bad"); }
               }) },
-          ]} />
+          ]} />}
           <Menu text="Export" label="Export this deck (or the variant on screen)" items={[
             { label: "Download .ydk", hint: "For YGOPro, EDOPro and Dueling Nexus", onClick: () => void saved(() => actions.download(ref, variantId)) },
             { label: "View as text", hint: "A list to copy or share",
               onClick: () => void saved(() => actions.textList(ref, variantId && variantName ? { id: variantId, name: variantName } : null)) },
           ]} />
-          <Menu label="More deck actions" items={[
+          {!readOnly && <Menu label="More deck actions" items={[
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },
             { label: "Move to…", onClick: () => actions.move([ref]) },
@@ -632,7 +652,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
             } },
             "divider",
             { label: "Delete", danger: true, onClick: () => void saved(() => actions.remove([ref], () => navigate(meta.folderId ? `/decks?folder=${meta.folderId}` : "/decks"))) },
-          ]} />
+          ]} />}
         </div>
       </header>
       {admin && <BotDeckPanel deckId={meta.id} />}
@@ -651,19 +671,19 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         </p>
       )}
 
-      {phone && (
+      {phone && !readOnly && (
         <nav className="tabs small editor-tabs" aria-label="Editor">
           <button type="button" className={tab === "deck" ? "active" : ""} onClick={() => setTab("deck")}>Deck ({sectionTotal(list.main)})</button>
           <button type="button" className={tab === "add" ? "active" : ""} onClick={() => setTab("add")}>Add cards</button>
         </nav>
       )}
 
-      <div ref={bodyRef} className={`editor-body${narrow ? " narrow" : ""}${searchFolded ? " search-folded" : ""}${cardFolded ? " card-folded" : ""}`}>
-        {searchFolded ? <Rail label="Card search" side="left" onOpen={() => fold("search", false)} />
+      <div ref={bodyRef} className={`editor-body${narrow ? " narrow" : ""}${readOnly ? " view-only" : searchFolded ? " search-folded" : ""}${cardFolded ? " card-folded" : ""}`}>
+        {readOnly ? null : searchFolded ? <Rail label="Card search" side="left" onOpen={() => fold("search", false)} />
           : (!phone || tab === "add") && searchColumn}
-        {(!phone || tab === "deck") && deckColumn}
+        {(!phone || tab === "deck" || readOnly) && deckColumn}
         {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
-          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} onCollapse={() => fold("card", true)}
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} readOnly={readOnly} onCollapse={() => fold("card", true)}
                      onEnter={() => { if (pinned) setHovered(null); }}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)} onClose={() => {}} />
@@ -672,7 +692,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       {sheetMode && sheetOpen && focus && (
         <>
           <div className="sheet-backdrop" onClick={() => setSheetOpen(false)} />
-          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet
+          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet readOnly={readOnly}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)}
                      onClose={() => setSheetOpen(false)} />
@@ -685,7 +705,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
 // ---- Pieces ---------------------------------------------------------------------------------------------------------
 
-function DeckName({ name, onRename }: { name: string; onRename: (name: string) => Promise<void> }) {
+function DeckName({ name, readOnly, onRename }: { name: string; readOnly: boolean; onRename: (name: string) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const [error, setError] = useState<string | null>(null);
@@ -700,7 +720,7 @@ function DeckName({ name, onRename }: { name: string; onRename: (name: string) =
   };
   if (!editing) {
     return (
-      <h1 className="editor-name">
+      readOnly ? <h1 className="editor-name">{name}</h1> : <h1 className="editor-name">
         <button type="button" className="editor-name-button" title="Rename" onClick={() => { setDraft(name); setError(null); done.current = false; setEditing(true); }}>
           {name}<span className="editor-name-pen" aria-hidden>✎</span>
         </button>
@@ -744,7 +764,8 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ readOnly, section, fixed, oneRow, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+  readOnly: boolean;            // YGO-227: no drag, no + and −
   section: Section;
   fixed: boolean;               // the fixed layout (YGO-176): a section keeps its space, empty or crowded
   oneRow: boolean;              // the Extra or Side Deck there: one row, overlapping past full
@@ -803,7 +824,7 @@ function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, s
       </h2>
       {entries.length === 0 && ghosts.length === 0 && !fixed ? (
         <p className="muted small section-empty">
-          {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
+          {readOnly ? "None." : section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
             : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
         </p>
       ) : (
@@ -814,7 +835,7 @@ function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, s
           {/* The fixed layout keeps an empty section's space (YGO-176): the drop zone, with its hint. */}
           {entries.length === 0 && ghosts.length === 0 && (
             <li className="row-hint muted small">
-              {section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
+              {readOnly ? "None." : section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
                 : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
             </li>
           )}
@@ -824,7 +845,7 @@ function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, s
             const stacked = layout === "stacked";
             return (
               <li key={`${key}#${copy}`} className={`${isSel ? "selected" : ""}${over === key && copy === 0 ? " drop-before" : ""}`}
-                  draggable onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.card.name); onDragStart(e); }}
+                  draggable={!readOnly} onDragStart={(ev) => { ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.card.name); onDragStart(e); }}
                   onDragEnd={onDragEnd}
                   onDragOver={(ev) => allow(ev, key)} onDrop={(ev) => drop(ev, key)}
                   onMouseEnter={() => onHover(e)}>
@@ -847,10 +868,12 @@ function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, s
                     </span>
                   )}
                 </button>
-                <span className="editor-card-controls">
-                  <button type="button" onClick={() => onMinus(e)} aria-label={`One fewer ${e.card.name}`}>−</button>
-                  <button type="button" onClick={() => onPlus(e)} aria-label={`One more ${e.card.name}`}>+</button>
-                </span>
+                {!readOnly && (
+                  <span className="editor-card-controls">
+                    <button type="button" onClick={() => onMinus(e)} aria-label={`One fewer ${e.card.name}`}>−</button>
+                    <button type="button" onClick={() => onPlus(e)} aria-label={`One more ${e.card.name}`}>+</button>
+                  </span>
+                )}
                 <span className="deck-card-name" title={e.card.name}>{e.card.name}</span>
               </li>
             );
@@ -861,9 +884,11 @@ function SectionGrid({ section, fixed, oneRow, entries, marks, ghosts, layout, s
                 <CardImage passcode={e.passcode} size="small" alt="" />
                 <span className="change-mark minus">−{e.copies}</span>
               </span>
-              <span className="editor-card-controls">
-                <button type="button" onClick={() => onPlus(e)} aria-label={`Put one ${e.card.name} back`}>+</button>
-              </span>
+              {!readOnly && (
+                <span className="editor-card-controls">
+                  <button type="button" onClick={() => onPlus(e)} aria-label={`Put one ${e.card.name} back`}>+</button>
+                </span>
+              )}
               <span className="deck-card-name">{e.card.name}</span>
             </li>
           ))}

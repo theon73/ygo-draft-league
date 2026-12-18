@@ -90,22 +90,26 @@ public class DeckController {
     private final DeckService decks;
     private final SeasonDecks seasons;
     private final DeckCombos combos;
+    private final PlayersLibrary players;
 
-    public DeckController(DeckService decks, SeasonDecks seasons, DeckCombos combos) {
+    public DeckController(DeckService decks, SeasonDecks seasons, DeckCombos combos, PlayersLibrary players) {
         this.decks = decks;
         this.seasons = seasons;
         this.combos = combos;
+        this.players = players;
     }
 
     @GetMapping("/api/decks")
-    public Library library(@AuthenticationPrincipal CurrentUser user) {
-        return decks.library(user);
+    public Library library(@AuthenticationPrincipal CurrentUser user, jakarta.servlet.http.HttpServletRequest request) {
+        Library all = decks.library(user);
+        return BotLibraryFilter.readOnly(request) ? players.of(all) : all;
     }
 
     /** Your decks holding a card whose name contains {@code q}. */
     @GetMapping("/api/decks/with-card")
-    public List<CardHit> withCard(@RequestParam String q, @AuthenticationPrincipal CurrentUser user) {
-        return decks.withCard(q, user);
+    public List<CardHit> withCard(@RequestParam String q, @AuthenticationPrincipal CurrentUser user, jakarta.servlet.http.HttpServletRequest request) {
+        List<CardHit> hits = decks.withCard(q, user);
+        return BotLibraryFilter.readOnly(request) ? players.of(hits) : hits;
     }
 
     @PostMapping("/api/decks")
@@ -145,8 +149,9 @@ public class DeckController {
     }
 
     @GetMapping("/api/decks/{id}")
-    public DeckView deck(@PathVariable String id, @AuthenticationPrincipal CurrentUser user) {
-        return decks.deck(id, user);
+    public DeckView deck(@PathVariable String id, @AuthenticationPrincipal CurrentUser user, jakarta.servlet.http.HttpServletRequest request) {
+        DeckView view = decks.deck(id, user);
+        return BotLibraryFilter.readOnly(request) ? view.asReadOnly() : view;
     }
 
     @PutMapping("/api/decks/{id}/name")

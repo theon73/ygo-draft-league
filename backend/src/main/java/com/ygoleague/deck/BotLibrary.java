@@ -40,6 +40,15 @@ public class BotLibrary {
         return new CurrentUser(userId(), NAME, null, "system", "bot-decks", true);
     }
 
+    /**
+     * The library's decks the lobby offers everyone (bot_shown); the others (new ones, unfiled ones, those an admin
+     * hid) only site admins see, here as in the lobby (YGO-227).
+     */
+    public java.util.Set<Long> shownDecks() {
+        return new java.util.HashSet<>(db.sql("select id from deck where user_id = ? and bot_shown and deleted_at is null")
+                .params(userId()).query(Long.class).list());
+    }
+
     /** Whether the deck (by internal id) is in the library, deleted or not; empty for no such deck. */
     public java.util.Optional<Boolean> owns(long deckId) {
         return db.sql("select user_id = ? from deck where id = ?").params(userId(), deckId).query(Boolean.class).optional();

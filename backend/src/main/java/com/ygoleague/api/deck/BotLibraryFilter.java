@@ -29,11 +29,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * </ul>
  * Only for this request: the session keeps the real user. Runs after Spring Security (a plain servlet filter bean).
  * For every deck request (anyone's), it also keeps decks in step with their folder's ban list (YGO-153).
+ * <p>
+ * YGO-227: everyone else may look at the library too: their GETs are answered the same way, marked {@link #readOnly},
+ * and any other method is refused (403). Only the decks the lobby offers them: hidden ones stay hidden (404).
  */
 @Component
 public class BotLibraryFilter extends OncePerRequestFilter {
 
     static final String HEADER = "X-Deck-Library";
+    private static final String READ_ONLY = BotLibraryFilter.class.getName() + ".readOnly";
+
+    /** Whether this request reads the [Bot Decks] library for someone who can't change it (YGO-227). */
+    static boolean readOnly(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(READ_ONLY));
+    }
 
     private final BotLibrary library;
     private final PublicIds ids;
@@ -59,9 +68,21 @@ public class BotLibraryFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        if (!user.admin() || !inLibrary(request)) {
+        if (!inLibrary(request)) {
             withFolderFormats(user.userId(), request, response, chain);
             return;
+        }
+        if (!user.admin()) {
+            if (!"GET".equals(request.getMethod())) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only site admins can change the [Bot Decks] library");
+                return;
+            }
+            Optional<Long> deck = deckInPath(request);
+            if (deck.isPresent() && !library.shownDecks().contains(deck.get())) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);   // one the lobby doesn't offer them either
+                return;
+            }
+            request.setAttribute(READ_ONLY, true);
         }
         SecurityContext original = SecurityContextHolder.getContext();
         SecurityContext swapped = SecurityContextHolder.createEmptyContext();
@@ -87,13 +108,15 @@ public class BotLibraryFilter extends OncePerRequestFilter {
     }
 
     private boolean inLibrary(HttpServletRequest request) {
+        Optional<Boolean> owned = deckInPath(request).flatMap(library::owns);
+        if (owned.isPresent()) return owned.get();
+        return "bots".equals(request.getHeader(HEADER));
+    }
+
+    /** The deck {@code /api/decks/{id}/...} names, if any. */
+    private Optional<Long> deckInPath(HttpServletRequest request) {
         String[] parts = request.getRequestURI().split("/");
         // "", "api", "decks", "{id}", ...
-        if (parts.length > 3 && "decks".equals(parts[2])) {
-            Optional<Long> deck = ids.decode(PublicIdType.DECK, parts[3]);
-            Optional<Boolean> owned = deck.flatMap(library::owns);
-            if (owned.isPresent()) return owned.get();
-        }
-        return "bots".equals(request.getHeader(HEADER));
+        return parts.length > 3 && "decks".equals(parts[2]) ? ids.decode(PublicIdType.DECK, parts[3]) : Optional.empty();
     }
 }

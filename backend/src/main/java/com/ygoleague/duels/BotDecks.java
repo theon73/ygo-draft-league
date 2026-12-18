@@ -27,9 +27,12 @@ public class BotDecks {
     /** A format folder: its official ban list (the lobby's default; null for none), and how many decks it offers. */
     public record Folder(String id, String name, Long banListId, String banList, int decks) {}
 
-    /** A bot deck. {@code plan}: its game plan's id, or null. {@code hidden}: out of random draws and non-admins' lobbies. */
+    /**
+     * A bot deck. {@code plan}: its game plan's id, or null. {@code hidden}: out of random draws and non-admins' lobbies.
+     * {@code view}: its page in the deck editor (the variant's, for a variant built for another list), YGO-227.
+     */
     public record BotDeck(String id, String name, String folderId, String folder, Long banListId, int main, int extra,
-                          String plan, boolean hidden) {}
+                          String plan, boolean hidden, String view) {}
 
     /** A library deck's bot settings, for its page in the deck editor. {@code folder} null: not in a format folder yet. */
     public record Settings(String folder, String banList, String plan, boolean hidden, String botDeckId) {}
@@ -97,6 +100,11 @@ public class BotDecks {
         return r.ownList() ? ids.encode(PublicIdType.BOT_DECK_VARIANT, r.variant()) : ids.encode(PublicIdType.BOT_DECK, r.deck());
     }
 
+    private String view(Row r) {
+        String deck = "/decks/" + ids.encode(PublicIdType.DECK, r.deck());
+        return r.ownList() ? deck + "?variant=" + ids.encode(PublicIdType.DECK_VARIANT, r.variant()) : deck;
+    }
+
     /** Whether {@code id} names a bot deck (a base or a variant, YGO-222), whether or not it still exists. */
     public boolean isBotDeckId(String id) {
         return ids.decode(PublicIdType.BOT_DECK, id).isPresent() || ids.decode(PublicIdType.BOT_DECK_VARIANT, id).isPresent();
@@ -131,7 +139,7 @@ public class BotDecks {
             Optional<DeckService.DuelList> l = cards(r);
             return new BotDeck(botId(r), r.name(), ids.encode(PublicIdType.BOT_DECK_FOLDER, r.folder()),
                     r.folderName(), r.banListId(), l.map(x -> x.main().size()).orElse(0), l.map(x -> x.extra().size()).orElse(0),
-                    r.plan(), !r.shown());
+                    r.plan(), !r.shown(), view(r));
         }).toList();
     }
 
