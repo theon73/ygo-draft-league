@@ -250,8 +250,8 @@ items:
 
   # ---- Smarter bots (experiments) ----
   - id: learned-search-bot
-    title: Learned search bot (design doc, then Phase 0)
-    status: next
+    title: "YGO-230: Learned search bot, Phase 0 (why people win)"
+    status: doing
     epic: bot-research
     notes: >
       Theo, 2026-12-18: the main bot investment; max $20 a month. Design doc "Learned search bot: design"
@@ -259,19 +259,10 @@ items:
       search tries them in a copy of the duel, a small model trained offline on the Mac judges the boards; gates
       G0 to G6. Folds in the spike's narrow-search idea. 2026-12-18: all comment threads answered and the agreed
       changes laid as suggestions in the doc (face-up cards answer in the copy, tries stop before a reveal, plan
-      rules weighted, known gaps). Next ticket: Phase 0, sorting the friend's duels against the bots.
+      rules weighted, known gaps). 2026-12-18 Phase 0 (YGO-230): 21 duels sorted,
+      docs/learned-bot/phase0-why-people-win.md; G0 says build (9 of 18 losses deck gap, 5 misplays, 4 hidden cards),
+      seven quick rule fixes proposed for Theo to pick from.
     links: [docs/search-bot-spike.md, docs/bot-development.md]
-
-  - id: admin-page
-    title: "YGO-228: Admin page, with a duel export by time range"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo, 2026-12-18: an Admin link in the navbar for site admins only, gathering the admin-only tools now
-      scattered over the Gauntlets, Ratings, Decks and Duels pages. First new tool: download every duel with a person
-      in it from a time range (spec, answers, result, who played which seat, mode, bot deck), filtered by player and
-      "against a bot". Feeds the learned bot's Phase 0 (Owen's duels) and its training data; replaces restoring
-      db-backups by hand.
 
   - id: target-protection
     title: Bots read cards that punish or refuse targeting
