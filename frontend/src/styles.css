@@ -2939,17 +2939,11 @@ button.deck-picker-chevron:hover:not(:disabled) { color: var(--accent); backgrou
 .deck-picker-empty { margin: 0.5rem; }
 
 /* Variants (YGO-131) */
-nav.variant-tabs { display: flex; align-items: flex-end; gap: 0.25rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); margin-bottom: -0.25rem; }
-button.variant-tab { border: 1px solid transparent; border-bottom: none; border-radius: var(--radius-sm) var(--radius-sm) 0 0; background: transparent;
-  color: var(--text-2); padding: 0.35rem 0.85rem; font-size: 0.88rem; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.variant-tab:hover:not(:disabled) { color: var(--text); background: var(--surface); }
-button.variant-tab.on { background: var(--surface); border-color: var(--border-soft); color: var(--accent); font-weight: 600; margin-bottom: -1px; padding-bottom: calc(0.35rem + 1px); }
-button.variant-tab.add { font-weight: 700; padding: 0.3rem 0.65rem; }
-.variant-tab-wrap { display: inline-flex; align-items: center; }
-.variant-tab-wrap.on { background: var(--surface); border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
-.variant-tab-wrap.on button.variant-tab.on { border-right: none; border-top-right-radius: 0; }
 .variant-menu button.menu-button { padding: 0.15rem 0.4rem; font-size: 0.85rem; }
 button.new-variant { margin-left: 0.25rem; }
+/* The variant switcher (YGO-222): a drop-down of full names, not tabs that scroll in a sliver beside the toolbar. */
+.variant-switcher { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.variant-switcher .select.variant-select { min-width: 8rem; width: 16rem; max-width: 100%; flex: 0 1 auto; }
 .variant-changes { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border-soft);
   border-radius: var(--radius); padding: 0.5rem 0.75rem; }
 .variant-changes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
@@ -3401,13 +3395,10 @@ ul.editor-results:not(.as-cards) > li { content-visibility: auto; contain-intrin
   html.workspace .editor-body.search-folded[style*="--deck-col-w"] .editor-deck { width: var(--deck-col-w); justify-self: center; }
   html.workspace .section-empty { padding: 0.35rem 0.75rem; margin: 0; }
   html.workspace .editor-bar { display: flex; align-items: flex-end; gap: 0.25rem 0.75rem; flex-wrap: wrap; border-bottom: 1px solid var(--border-soft); }
-  html.workspace .editor-bar { flex-wrap: nowrap; }
-  /* Tabs take what the toolbar leaves and scroll sideways past that; long names are cut short. */
-  html.workspace .editor-bar nav.variant-tabs { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
-    border-bottom: none; margin-bottom: 0; }
-  html.workspace .editor-bar nav.variant-tabs > * { flex: none; }
-  html.workspace .editor-bar button.variant-tab { max-width: 11rem; }
-  html.workspace .editor-bar .editor-toolbar { flex: none; flex-wrap: nowrap; margin-left: auto; padding-bottom: 0.2rem; }
+  /* YGO-222: the toolbar goes to a line of its own when the variant switcher and it don't fit side by side. */
+  html.workspace .editor-bar { align-items: center; padding-bottom: 0.3rem; }
+  html.workspace .editor-bar .variant-switcher { flex: 0 0 auto; max-width: 100%; }
+  html.workspace .editor-bar .editor-toolbar { flex: none; flex-wrap: nowrap; margin-left: auto; }
   html.workspace .editor-main, html.workspace .editor-extra-side { display: contents; }
   html.workspace .editor-extra-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
   html.workspace .editor-extra-side > .editor-section { min-width: 0; }   /* else a full row widens it instead of stacking */

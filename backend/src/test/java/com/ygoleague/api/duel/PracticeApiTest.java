@@ -573,6 +573,45 @@ class PracticeApiTest {
         send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=nope"), kaiba, null).andExpect(status().isNotFound());
     }
 
+    /** YGO-222: a library deck's variant built for another ban list is a bot deck in that list's folders, playing the variant. */
+    @Test
+    void aVariantForAnotherListIsABotDeckInThatListsFolders() throws Exception {
+        when(service.start(any())).thenAnswer(i -> UUID.randomUUID());
+        long goatList = banList("TCG 2005-04-01", java.util.Map.of()), edisonList = banList("TCG 2010-03-01", java.util.Map.of());
+        folder("GOAT", goatList);
+        String edison = folder("Edison", edisonList);
+        String chaos = botDeck("GOAT", "Chaos", "3 Dark Magician");
+        String deck = deckOf(chaos);
+        String mine = editorDeck(kaiba, "Dragons", "3 Blue-Eyes White Dragon");
+
+        String body = admin(post("/api/decks/" + deck + "/variants").header("X-Deck-Library", "bots"), yugi, "{\"name\": \"Edison\"}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String variant = JsonPath.read(body, "$.id");
+        String sameList = JsonPath.read(admin(post("/api/decks/" + deck + "/variants").header("X-Deck-Library", "bots"), yugi,
+                "{\"name\": \"GOAT again\"}").andReturn().getResponse().getContentAsString(), "$.id");
+        admin(put("/api/decks/" + deck + "/variants/" + sameList + "/format").header("X-Deck-Library", "bots"), yugi,
+                "{\"banListId\": " + goatList + "}").andExpect(status().is2xxSuccessful());
+        send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos")));
+
+        admin(put("/api/decks/" + deck + "/variants/" + variant + "/format").header("X-Deck-Library", "bots"), yugi,
+                "{\"banListId\": " + edisonList + "}").andExpect(status().is2xxSuccessful());
+        String asBot = publicIds.encode(com.ygoleague.common.PublicIdType.BOT_DECK_VARIANT,
+                publicIds.decode(com.ygoleague.common.PublicIdType.DECK_VARIANT, variant).orElseThrow());
+        send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)
+                .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos › Edison", "Chaos")))
+                .andExpect(jsonPath("$[?(@.id == '" + asBot + "')].folders[0]").value("Edison"))
+                .andExpect(jsonPath("$[?(@.id == '" + asBot + "')].banListId").value((int) edisonList))
+                .andExpect(jsonPath("$[?(@.id == '" + chaos + "')].banListId").value((int) goatList));
+        send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=" + edison), kaiba, null)
+                .andExpect(jsonPath("$.randomDecks").value(1));
+
+        ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + asBot + "\"}").andExpect(status().isCreated());
+        verify(service).start(spec.capture());
+        assertThat(spec.getValue().players().get(1).deck().main()).containsExactly(46986414, 46986414, 46986414);
+    }
+
     /** YGO-151: only site admins may duel with the bot's cards shown; the spec carries it to the duel service. */
     @Test
     void aRandomBotDeckForTheBanListComesFromEveryFolderOfThatList() throws Exception {

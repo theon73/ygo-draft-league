@@ -84,6 +84,7 @@ interface SearchProps {
   list: DeckList;
   limits: Limits;
   formatCutoff: string | null;          // the deck's format's release cutoff: the search shows cards to it (unless unticked)
+  formatLabel?: string;                 // whose format that is: "the deck's format" (default) or, YGO-222, the variant's
   statuses: Map<number, BanStatus>;     // the checked list's, for the badges
   maxOf: (cardId: number) => number;    // copies the checks allow
   officialList: number | null;          // the checked list when it's official: the server adds statuses and the filter
@@ -96,7 +97,7 @@ interface SearchProps {
 }
 
 /** The whole catalog (YGO-129), to the format's cutoff. */
-function CatalogSearch({ list, formatCutoff, statuses, maxOf, officialList, onAdd, onFocus, onDragCard, onDropOut, dropping, onCollapse }: SearchProps) {
+function CatalogSearch({ list, formatCutoff, formatLabel = "the deck's format", statuses, maxOf, officialList, onAdd, onFocus, onDragCard, onDropOut, dropping, onCollapse }: SearchProps) {
   const { params, setParam, setParams, setList, clearFilters } = usePoolParams();
   const page = Number(params.get("page") ?? 0);
   const [inFormat, setInFormat] = useState(true);
@@ -120,7 +121,7 @@ function CatalogSearch({ list, formatCutoff, statuses, maxOf, officialList, onAd
            scope={formatCutoff && (
              <label className="check small format-only">
                <input type="checkbox" checked={inFormat} onChange={(e) => setInFormat(e.target.checked)} />{" "}
-               Only cards released by {fmtDay(formatCutoff)} <span className="muted">(the deck's format)</span>
+               Only cards released by {fmtDay(formatCutoff)} <span className="muted">({formatLabel})</span>
              </label>
            )}
            error={r.error} total={r.total} shown={r.items.length} pageSize={r.pageSize} page={page} lastPage={r.lastPage}

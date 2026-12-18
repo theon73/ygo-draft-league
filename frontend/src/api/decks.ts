@@ -142,6 +142,8 @@ export interface DeckVariantView {
   name: string;
   base: boolean;
   changes: { section: "MAIN" | "EXTRA" | "SIDE"; card: DeckCard; passcode: number; copies: number; stale: boolean }[];
+  /** The variant's own ban list (YGO-222), its cutoff the list's date; null: it follows the deck's format (the base always). */
+  format: DeckFormat | null;
 }
 
 export interface Saved { version: number; updatedAt: string }
@@ -211,6 +213,9 @@ export const deckApi = {
   orderVariants: (id: string, variantIds: string[]) => apiPut(`/decks/${id}/variants/order`, { variantIds }),
   copyOut: (id: string, variantId: string) => apiPost<Created>(`/decks/${id}/variants/${variantId}/copy-out`),
   setFormat: (id: string, banListId: number | null, tcgCutoff: string | null) => apiPut(`/decks/${id}/format`, { banListId, tcgCutoff }),
+  /** Builds a variant for its own ban list (YGO-222); null: back to the deck's format. */
+  setVariantFormat: (id: string, variantId: string, banListId: number | null) =>
+    apiPut(`/decks/${id}/variants/${variantId}/format`, { banListId }),
   /** Builds the deck for a league season (YGO-133), in place of a list and cutoff. */
   setSeason: (id: string, leagueId: string, seasonId: string) => apiPut(`/decks/${id}/format`, { leagueId, seasonId }),
   seasons: () => apiGet<SeasonChoice[]>("/decks/seasons"),

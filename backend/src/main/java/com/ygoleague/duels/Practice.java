@@ -430,7 +430,7 @@ public class Practice {
             if (!ok) throw noOpponent();
             return gauntlet(player.get());
         }
-        if (ids.decode(PublicIdType.BOT_DECK, opponentId).isPresent()) {
+        if (bots.isBotDeckId(opponentId)) {
             return bots.list(opponentId).map(l -> listed(opponentId, Source.BOT, l, null)).orElseThrow(Practice::noOpponent);
         }
         return decks.duelList(userId, opponentId).map(l -> editor(opponentId, l, null)).orElseThrow(Practice::noOpponent);

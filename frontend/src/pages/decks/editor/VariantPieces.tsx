@@ -1,15 +1,22 @@
+import Select from "../../../components/Select";
 import { Menu } from "../DeckDialogs";
 import { SECTION_TITLE, type DeckList } from "./deckState";
 import { isStale, type Change } from "./variants";
 
-// Variants in the editor (YGO-131): the tabs above the deck, and on a variant's tab the summary of its changes from the
+// Variants in the editor (YGO-131): the switcher above the deck, and on a variant's tab the summary of its changes from the
 // base, each of which can be applied to the base or dropped.
 
 export interface VariantName { id: string; name: string }
 
-export function VariantTabs({ variants, current, onPick, onNew, onRename, onDuplicate, onMove, onCopyOut, onDelete }: {
+/**
+ * Which variant is on screen (YGO-131), as a drop-down rather than tabs (YGO-222: long names left the tabs a sliver of
+ * scrolling row beside the toolbar). Every variant by its full name, its own ban list as a hint; "+" makes a variant
+ * from the one on screen, ⋯ holds the on-screen variant's actions.
+ */
+export function VariantTabs({ variants, current, hintOf, onPick, onNew, onRename, onDuplicate, onMove, onCopyOut, onDelete }: {
   variants: VariantName[];
   current: string | null;
+  hintOf?: (id: string) => string | undefined;   // a variant's own ban list, if it has one
   onPick: (id: string | null) => void;
   onNew: () => void;
   onRename: (v: VariantName) => void;
@@ -26,29 +33,28 @@ export function VariantTabs({ variants, current, onPick, onNew, onRename, onDupl
       </button>
     );
   }
+  const i = variants.findIndex((v) => v.id === current);
+  const v = i >= 0 ? variants[i] : null;
   return (
-    <nav className="variant-tabs" aria-label="Variants">
-      <button type="button" className={`variant-tab${current === null ? " on" : ""}`} aria-current={current === null ? "page" : undefined}
-              onClick={() => onPick(null)}>Base</button>
-      {variants.map((v, i) => (
-        <span key={v.id} className={`variant-tab-wrap${current === v.id ? " on" : ""}`}>
-          <button type="button" className={`variant-tab${current === v.id ? " on" : ""}`} aria-current={current === v.id ? "page" : undefined}
-                  onClick={() => onPick(v.id)} title={v.name}>{v.name}</button>
-          {current === v.id && (
-            <Menu label={`${v.name} actions`} className="variant-menu" items={[
-              { label: "Rename", onClick: () => onRename(v) },
-              { label: "Duplicate", onClick: () => onDuplicate(v) },
-              ...(i > 0 ? [{ label: "Move left", onClick: () => onMove(v, -1) }] : []),
-              ...(i < variants.length - 1 ? [{ label: "Move right", onClick: () => onMove(v, 1) }] : []),
-              { label: "Make its own deck", onClick: () => onCopyOut(v) },
-              "divider",
-              { label: "Delete variant", danger: true, onClick: () => onDelete(v) },
-            ]} />
-          )}
-        </span>
-      ))}
-      <button type="button" className="variant-tab add" onClick={onNew} title="A new variant, starting from the one on screen" aria-label="New variant">+</button>
-    </nav>
+    <div className="variant-switcher" role="group" aria-label="Variants">
+      <Select className="sm variant-select" ariaLabel="Variant on screen" value={current ?? ""} onChange={(id) => onPick(id || null)}
+              options={[
+                { value: "", label: "Base" },
+                ...variants.map((x) => ({ value: x.id, label: x.name, hint: hintOf?.(x.id) })),
+              ]} />
+      {v && (
+        <Menu label={`${v.name} actions`} className="variant-menu" items={[
+          { label: "Rename", onClick: () => onRename(v) },
+          { label: "Duplicate", onClick: () => onDuplicate(v) },
+          ...(i > 0 ? [{ label: "Move up", onClick: () => onMove(v, -1) }] : []),
+          ...(i < variants.length - 1 ? [{ label: "Move down", onClick: () => onMove(v, 1) }] : []),
+          { label: "Make its own deck", onClick: () => onCopyOut(v) },
+          "divider",
+          { label: "Delete variant", danger: true, onClick: () => onDelete(v) },
+        ]} />
+      )}
+      <button type="button" className="ghost sm" onClick={onNew} title="A new variant, starting from the one on screen">+ Variant</button>
+    </div>
   );
 }
 
