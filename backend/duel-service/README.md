@@ -101,9 +101,12 @@ like a bot's. Nothing else changes in the protocol; these are added:
   the absent player loses (ABANDONED). A socket that stops answering pings (a laptop asleep, a dropped network) counts as
   closed after three heartbeats; the duel screen also closes its socket when the browser freezes the page in its
   back/forward cache, which would otherwise keep answering pings.
-- **Respond modes:** `{"type": "respond", "every": true}` (or `&respond=every` on the socket's address) asks the player
-  every "respond?", even those Automatic passes; `passable: true` in the state marks those (the screen's Bluff setting
-  passes them after a random pause; Manual shows them). `false` goes back to Automatic. Not saved: the screen sends it.
+- **Respond modes** (YGO-148, YGO-235; every duel): `{"type": "respond", "mode": "every"}` (or `&respond=every` on the
+  socket's address) asks the player every "respond?", even those Automatic passes; `passable: true` in the state marks
+  those (the screen's Bluff setting passes them after a random pause; Always shows them). `"never"` passes every one
+  that isn't mandatory; `"auto"` goes back to Automatic. The older `{"type": "respond", "every": true}` still works. Not
+  saved: the screen sends it. In any mode, a pick between mandatory effects that are all one card's one effect (three
+  Robbin' Goblins) is answered for the player, and logged like any answer.
   On replay, a pass the player gave by hand to a passable prompt keeps its "what happened" as a pass given for them would
   (views only; the duel is the same).
 - **The state** carries `player` (your player in the spec, for the result; a person's opponent may be player 0) and
