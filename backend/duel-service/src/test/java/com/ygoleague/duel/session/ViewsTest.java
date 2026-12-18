@@ -98,6 +98,26 @@ class ViewsTest {
         return new com.ygoleague.duel.engine.Board(0, 0, 0x4, 1, new int[]{8000, 8000}, empty, them, java.util.List.of(), java.util.List.of());
     }
 
+    /** YGO-224: Dragged Down into the Grave shows you their hand, then you pick from it: the pick names the cards shown. */
+    @Test
+    void aHandCardJustShownToYouIsNamedInThePick() {
+        var ref = new com.ygoleague.duel.engine.Message.CardRef(12580477, 1, 0x02, 0, 0x1);
+        var shown = new com.ygoleague.duel.engine.Message.Confirm(0, java.util.List.of(ref));
+        var toThem = new com.ygoleague.duel.engine.Message.Confirm(1, java.util.List.of(ref));
+        var drawn = new com.ygoleague.duel.engine.Message.Move(
+                new com.ygoleague.duel.engine.Message.CardRef(0, 1, 0x01, 0, 0), new com.ygoleague.duel.engine.Message.CardRef(0, 1, 0x02, 1, 0), 0);
+        var other = new com.ygoleague.duel.engine.Message.CardRef(55144522, 1, 0x02, 0, 0x1);
+        assertThat(Views.visible(ref, recent(java.util.List.of(shown)))).isTrue();
+        assertThat(Views.visible(other, recent(java.util.List.of(shown)))).as("another card at that place").isFalse();
+        assertThat(Views.visible(ref, recent(java.util.List.of(toThem)))).as("shown to the other player").isFalse();
+        assertThat(Views.visible(ref, recent(java.util.List.of(shown, drawn)))).as("their hand changed since").isFalse();
+    }
+
+    private static com.ygoleague.duel.engine.Board recent(java.util.List<com.ygoleague.duel.engine.Message> recent) {
+        var b = board(java.util.List.of());
+        return new com.ygoleague.duel.engine.Board(0, 0, 0x4, 1, new int[]{8000, 8000}, b.me(), b.opponent(), java.util.List.of(), recent);
+    }
+
     @Test
     void optionsGetTheirTexts() {
         JsonNode node = JSON.readTree("{\"kind\": \"SelectOption\", \"player\": 0, \"options\": [%d, 7]}".formatted(12580477L << 20));
