@@ -35,11 +35,18 @@ export interface DeckSummary {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  /** Where the deck shows when the library is divided by ban list (YGO-223): the base (`variantId` null) under the deck's
+   * format, then each variant with a ban list of its own under that list. `group` is a `FormatGroup.key`. */
+  formats: { group: string; variantId: string | null; variantName: string | null }[];
 }
+
+/** A group of the by-ban-list view (YGO-223): `list:<id>`, `season:<id>` (named after its league) or `none`; lists newest
+ * first, then leagues, then none. `date`: the list's. */
+export interface FormatGroup { key: string; name: string; date: string | null; official: boolean; league: string | null }
 
 export interface DeckFolder { id: string; parentId: string | null; name: string; banListId: number | null } // banListId: a top-level folder's ban list, its decks' format (YGO-153)
 
-export interface DeckLibrary { folders: DeckFolder[]; decks: DeckSummary[]; deleted: DeckSummary[] }
+export interface DeckLibrary { folders: DeckFolder[]; decks: DeckSummary[]; deleted: DeckSummary[]; formats: FormatGroup[] }
 
 export interface DeckView {
   id: string;
