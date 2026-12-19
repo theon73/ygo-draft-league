@@ -24,8 +24,15 @@ public final class Bots {
      * Only in {@link BotDuel} (simulations); anywhere else it plays as the generic bot.
      */
     public static final String SEARCH = "search";
+    /**
+     * The learned search (YGO-234, {@link LearnedSearch}): the generic bot with its plan, trying its best Main Phase
+     * options in a copy of the duel and judging them with the learned model. Only in {@link BotDuel} (simulations): its
+     * gates failed (docs/learned-bot/phase3-learned-search.md), so live duels don't offer it; anywhere else it plays as
+     * the generic bot.
+     */
+    public static final String LEARNED = "learned";
 
-    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE, SEARCH);
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE, SEARCH, LEARNED);
 
     private Bots() {}
 
@@ -46,6 +53,7 @@ public final class Bots {
         if (SEARCH.equals(profile))
             return new SearchBot(create(GENERIC, plan, personality, seed, cards),
                     s -> create(GENERIC, plan, personality, s, cards), cards, seed);
+        if (LEARNED.equals(profile)) return learned(plan, personality, seed, cards, LearnedSearch.defaults);
         Bot bot = create(profile, seed, cards);
         if (bot instanceof GenericBot g) g.personality(Personality.of(personality));
         if (plan == null) return new CarriedEvents(bot);
@@ -55,6 +63,25 @@ public final class Bots {
                     LOG.warn("Unknown game plan '{}': the bot plays without one", plan);
                     return bot;
                 }));
+    }
+
+    /**
+     * The learned search bot (YGO-234) with {@code settings}: its rules are the generic bot with the plan, the plan
+     * watched ({@link PlanWatch}) so the search knows which candidates break a plan rule, and the generic bot's hard card
+     * rules ({@link GenericBot#hardRule}). Without the model it plays as the generic bot.
+     */
+    public static Bot learned(String plan, String personality, long seed, Cards cards, LearnedSearch.Settings settings) {
+        LearnedModel model = LearnedSearch.model(settings.model());
+        if (model == null) {
+            LOG.warn("No learned model '{}': the learned bot plays as the generic bot", settings.model());
+            return create(GENERIC, plan, personality, seed, cards);
+        }
+        GenericBot generic = new GenericBot(seed, cards);
+        generic.personality(Personality.of(personality));
+        PlanWatch watch = plan == null ? null : com.ygoleague.duel.bot.plans.Plans.layer(plan, cards).map(PlanWatch::new).orElse(null);
+        Bot rules = new CarriedEvents(watch == null ? generic : new LayeredBot(List.of(watch), generic));
+        java.util.function.LongFunction<Bot> fresh = s -> create(GENERIC, plan, personality, s, cards);
+        return new SearchBot(rules, fresh, cards, seed, new LearnedSearch(settings, model, cards, fresh, generic::hardRule, watch));
     }
 
     /**
@@ -78,6 +105,7 @@ public final class Bots {
             case GENERIC_PLAIN -> new GenericBot(seed, cards, CardTags.none());
             case PASSIVE -> new PassiveBot(seed, cards);
             case SEARCH -> create(SEARCH, null, seed, cards);
+            case LEARNED -> create(LEARNED, null, seed, cards);
             default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
         };
     }

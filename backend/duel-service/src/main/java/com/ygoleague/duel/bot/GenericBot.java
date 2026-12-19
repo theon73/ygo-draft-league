@@ -128,6 +128,23 @@ public final class GenericBot implements Bot {
         return this;
     }
 
+    /**
+     * The decided card rule, marked hard, that forbids activating {@code a} in the bot's Main Phase now, or null for none
+     * (YGO-234; design doc "Rules, deck plans and the search: who decides"): the learned search drops such a candidate
+     * before scoring it, whatever the model thinks. The rest of the card rules are soft: the search may override them
+     * by its margin. Reads the board and the tags only, never the bot's bookkeeping, so asking changes nothing.
+     * <p>
+     * Hard, to start (Theo to confirm): Theo's decided "never" calls whose payoff the search can't see within the
+     * phase, or that gain nothing.
+     */
+    String hardRule(Activatable a, Board board) {
+        if (rules.neverUsed(a)) return "rule 25: Cyber Valley's effect only answers an attack";
+        if (rules.isStandingTrap(a.card().code())) return "YGO-123: a standing Trap goes on during the opponent's turn";
+        if (rules.redundantCopy(a, board)) return "YGO-141: a second copy of a Continuous card adds nothing";
+        if (rules.discardsForWhatsHeld(a, board)) return "YGO-195: would discard to search a card already held";
+        return null;
+    }
+
     private void whySummon(int code, String reason) {
         if (explain != null) explain.declined(code, reason);
     }

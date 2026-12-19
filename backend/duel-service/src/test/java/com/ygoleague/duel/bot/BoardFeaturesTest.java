@@ -114,6 +114,19 @@ class BoardFeaturesTest {
     }
 
     @Test
+    void aTrysBoardIsDescribedWithTheRealMemory() {
+        // YGO-234: a try's board is scored with the try's Normal Summon; the memory isn't touched.
+        BoardFeatures f = new BoardFeatures(CardTags.shipped(), CARDS, List.of(), theirList(), List.of());
+        Board b = board(List.of(), List.of(setCard(THEM, 0)));
+        f.see(b);
+        float[] before = f.describe(b);
+        float[] tried = f.describeTry(b, true);
+        assertThat(tried[index("normal-summon-used")]).isEqualTo(1f);
+        assertThat(f.normalSummonUsed()).isFalse();
+        assertThat(f.describe(b)).containsExactly(before);
+    }
+
+    @Test
     void poolOdds() {
         assertThat(UnseenPool.atLeastOne(10, 1, 1)).isCloseTo(0.1, within(1e-9));
         assertThat(UnseenPool.atLeastOne(10, 2, 2)).isCloseTo(1 - 8.0 / 10 * 7 / 9, within(1e-9));

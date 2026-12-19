@@ -60,6 +60,13 @@ public final class HumanDuels {
         JsonMapper json = JsonMapper.builder().build();
         Review.allPasses = "all".equals(opts.get("passes"));
         if ("true".equals(opts.get("check"))) Review.cards = Cards.of(engine);
+        // checkBot=learned (YGO-234): the learned search answers alongside instead of today's rules bot, its overrides
+        // noted with their candidates and chances (k, margin, planMargin, budget as for duelSim).
+        if (Bots.LEARNED.equals(opts.get("checkBot"))) {
+            Review.cards = Cards.of(engine);
+            Review.learned = true;
+            com.ygoleague.duel.bot.LearnedSearch.defaults = com.ygoleague.duel.bot.LearnedSearch.defaults.with(opts);
+        }
         PositionWriter positions = opts.containsKey("positions")
                 ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "1"))) : null;
         Cards engineCards = Cards.of(engine);
@@ -92,6 +99,8 @@ public final class HumanDuels {
             System.out.println(n + ": " + f.getFileName() + " -> " + r.winner + " (" + r.how + ", " + r.turns + " turns)");
         }
         Files.writeString(out.resolve("index.md"), index.toString());
+        if (Review.learned)
+            System.out.printf("Learned search: %d decisions searched, %d overrides%n", Review.learnedDecisions, Review.learnedOverrides);
         if (positions != null) {   // training data for the learned bot (YGO-232): both seats, the person's too
             positions.close();
             System.out.println("Positions: " + positions.written() + " rows -> " + opts.get("positions") + ".f32 (+ .json)");
@@ -127,6 +136,12 @@ public final class HumanDuels {
         boolean responseWindow;
         static boolean allPasses;
         static Cards cards;   // check=true
+        /** checkBot=learned: the shadow is the learned search, attached to the replay (YGO-234). */
+        static boolean learned;
+        static int learnedDecisions, learnedOverrides;
+        /** The answers given so far: a learned shadow replays its copies from them. */
+        final List<byte[]> sofar = new ArrayList<>();
+        com.ygoleague.duel.bot.LearnedSearch.Decision decision;
         Bot shadow;
         String note;
         int differs;
@@ -158,8 +173,20 @@ public final class HumanDuels {
         private Bot shadow() {
             int bot = 1 - human;
             DuelSpec.Player p = spec.players().get(bot);
-            Bot b = Bots.create(p.bot(), p.plan(), p.personality(), Bots.seed(spec, bot), cards);
+            Bot b = learned ? Bots.learned(p.plan(), p.personality(), Bots.seed(spec, bot), cards,
+                    com.ygoleague.duel.bot.LearnedSearch.defaults)
+                    : Bots.create(p.bot(), p.plan(), p.personality(), Bots.seed(spec, bot), cards);
             Bot.knowDeck(b, spec, bot);
+            if (b instanceof com.ygoleague.duel.bot.SearchBot s) {
+                s.attach(engine, spec, sofar, bot);
+                s.listen(d -> {
+                    learnedDecisions++;
+                    if (d.override()) {
+                        learnedOverrides++;
+                        decision = d;
+                    }
+                });
+            }
             return b;
         }
 
@@ -213,6 +240,7 @@ public final class HumanDuels {
          * seat only, each once: its {@code recent} restarts when the bot answers and grows while the person does.
          */
         private void step(LiveDuel d, int k) {
+            while (sofar.size() < k) sofar.add(log.get(sofar.size()).answer());
             if (firstPlayer < 0) firstPlayer = playerOf(d, 0);
             int bot = 1 - human;
             Board view = d.view(bot, true);
@@ -273,6 +301,7 @@ public final class HumanDuels {
          */
         private void ask(LiveDuel d, Board view, byte[] then) {
             byte[] now;
+            decision = null;
             try {
                 now = shadow.answer(pending, d.board(1 - human));
             } catch (RuntimeException e) {
@@ -285,7 +314,8 @@ public final class HumanDuels {
             board = view;
             String was = describe(pending, then), is = describe(pending, now);
             if (was == null || is == null || was.equals(is)) return;
-            note = is + " (then: " + was + ")";
+            note = is + " (then: " + was + ")"
+                    + (decision != null ? "; the learned search changed the rules' pick: " + decision.summary() : "");
             differs++;
             shadow = shadow();
         }

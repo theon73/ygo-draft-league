@@ -283,6 +283,28 @@ items:
       network; gate G1 on held-out duels), LearnedModel (the model in Java, checked against Python's own answers).
     links: [docs/learned-bot/phase2-first-model.md]
 
+  - id: learned-bot-phase-3
+    title: "YGO-234: Learned search bot, Phase 3 (the learned search, gates G2 to G4)"
+    status: doing
+    epic: bot-research
+    notes: >
+      The "learned" bot profile (LearnedSearch over SearchBot's copy-and-try): the rules answer first, up to 6
+      candidates tried in a copy and judged by the model, override by 3 points (10 against a plan rule; training 3).
+      Tries stop before draws, coins, dice and reveals (engine Reveals); the opponent answers only with face-up cards
+      (FaceUpOnly); plan rules watched (PlanWatch); four decided card rules hard (GenericBot.hardRule, Theo to
+      confirm). Second no-peeking test (LearnedNoPeekingEngineTest). duelSim pool= and overrides=, branchBench
+      bot=learned, humanDuels checkBot=learned.
+      G2 (50.7%, Monarchs 41.5%) and G3 (51.3% right; 45% on random decks) fail, G4 passes: the model learned habits of the rules
+      bot's games as if they won (using cards now looks like winning). Theo, 2026-12-18: try paired-branch training.
+      learnBranches (BranchData: every candidate of a sampled decision played out 4 times, each playout with its own
+      reshuffled decks, EngineDuel.reshuffleDecks) and tools/learned_bot/finetune.py (paired loss + log loss).
+      Pilot (8,828 decisions): real signal (halves agree 82%), but a retrain on it is within noise. Full run (102,500
+      decisions, 248,675 pairs): the retrain is still within noise (overrides right 57.5% -> 58.4%), and its chances on
+      people's duels got worse. Neither Values as an input nor model + Values helps. Theo, 2026-12-19: stop Phase 3
+      here; the learned bot stays in simulations, not on the site. Next: a model that judges the candidate action
+      beside the board, trained on the paired playouts (design doc change first).
+    links: [docs/learned-bot/phase3-learned-search.md]
+
   - id: engine-hang
     title: A duel that never returns from the native core
     status: idea
@@ -292,6 +314,7 @@ items:
       thread sat in Duel.process with the CPU busy). BotDuel can't stop it: the core never hands back a prompt.
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
+      YGO-234's learnBranches hit it too: duel 25715 (seed 101; replay with learnBranches first=25715 duels=1).
 
   - id: learned-bot-phase-1
     title: "YGO-232: Learned search bot, Phase 1 (describe the board)"

@@ -116,7 +116,8 @@ public final class BotDuel {
                 fallback[seat] = new RandomBot(Bots.seed(spec, player) ^ 0x5DEECE66DL, cards);
             }
             List<byte[]> history = new java.util.ArrayList<>();   // every answer sent: a SearchBot replays them (YGO-165)
-            for (Bot b : bySeat) if (b instanceof SearchBot s) s.attach(engine, spec, history);
+            for (int seat = 0; seat < 2; seat++)
+                if (bySeat[seat] instanceof SearchBot s) s.attach(engine, spec, history, duel.playerAt(seat));
             List<Message> messages = duel.advance();
             if (watcher != null) watcher.seen(messages, duel);
             int answers = 0, refused = 0;

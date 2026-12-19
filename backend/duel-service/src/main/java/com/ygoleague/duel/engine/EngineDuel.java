@@ -216,6 +216,20 @@ public final class EngineDuel implements AutoCloseable {
      * A seat's Main Deck in order, as engine codes, bottom first: the last one is drawn next (YGO-154). Nobody sees this
      * during a duel; a finished duel's replay shows it, for "could I have won" analysis. Reads the duel, never changes it.
      */
+    /**
+     * Shuffles both Main Decks {@code times} times with the core's own random numbers (YGO-234: a training playout's
+     * own future from the same position, so the cards to come differ while the board and hands stay). Never in a duel
+     * people play. The core's shuffle is written to run inside an effect: run alone, it shuffles and then fails to hand
+     * control back, an error that's expected here and dropped.
+     */
+    public void reshuffleDecks(int times) {
+        if (closed) throw new IllegalStateException("the duel is closed");
+        for (int i = 0; i < times; i++) {
+            duel.runScript("reshuffle.lua", "Duel.ShuffleDeck(0)");
+            duel.runScript("reshuffle.lua", "Duel.ShuffleDeck(1)");
+        }
+    }
+
     public List<Integer> deckOrder(int seat) {
         List<Integer> out = new ArrayList<>();
         for (Duel.Queried q : duel.query(seat, Ocg.LOCATION_DECK)) {

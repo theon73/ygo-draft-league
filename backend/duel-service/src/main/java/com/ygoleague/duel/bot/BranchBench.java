@@ -47,11 +47,16 @@ public final class BranchBench {
      * @param show print the board of every decisive branch point whose pattern contains this, or any of several
      *             separated by {@code |} (YGO-171: {@code show=Heavy|Lei}); null: none
      * @param pool random decks from this pool for every duel instead of the sides' decks (YGO-167; null: the sides')
+     * @param learned the learned search (YGO-234, gate G3) watches instead of the spike's
      */
-    public record Config(Side a, Side b, int duels, long seed, int threads, String show, PoolDecks pool) {
+    public record Config(Side a, Side b, int duels, long seed, int threads, String show, PoolDecks pool, boolean learned) {
 
         public Config(Side a, Side b, int duels, long seed, int threads) {
-            this(a, b, duels, seed, threads, null, null);
+            this(a, b, duels, seed, threads, null, null, false);
+        }
+
+        public Config(Side a, Side b, int duels, long seed, int threads, String show, PoolDecks pool) {
+            this(a, b, duels, seed, threads, show, pool, false);
         }
     }
 
@@ -103,8 +108,8 @@ public final class BranchBench {
             StringBuilder s = new StringBuilder();
             long decisive = searchBetter() + ownBetter();
             double[] w = Simulation.wilson(searchBetter(), decisive);
-            s.append(String.format(Locale.ROOT, "## %s vs %s: %d duels, %d branch points, %.0f s%n%n", config.a().name(),
-                    config.b().name(), duels, branches.size(), millis / 1000.0));
+            s.append(String.format(Locale.ROOT, "## %s vs %s: %d duels, %d branch points, %.0f s%s%n%n", config.a().name(),
+                    config.b().name(), duels, branches.size(), millis / 1000.0, config.learned() ? " (the learned search)" : ""));
             s.append(String.format(Locale.ROOT, "Search's pick won where the generic bot's lost: %d. The reverse: %d. Same result: %d.%n",
                     searchBetter(), ownBetter(), branches.size() - decisive));
             s.append(String.format(Locale.ROOT, "Of the decisive ones, the search's pick was right %s (95%% CI %s-%s).%n",
@@ -199,8 +204,10 @@ public final class BranchBench {
         for (int p = 0; p < 2; p++) {
             String plan = spec.players().get(p).plan();
             long seed = Bots.seed(spec, p);
-            bots[p] = new SearchBot(Bots.create(Bots.GENERIC, plan, seed, cards), s -> Bots.create(Bots.GENERIC, plan, s, cards),
-                    cards, seed).shadow(points::add);
+            SearchBot search = c.learned()
+                    ? (SearchBot) Bots.learned(plan, null, seed, cards, LearnedSearch.defaults)
+                    : new SearchBot(Bots.create(Bots.GENERIC, plan, seed, cards), s -> Bots.create(Bots.GENERIC, plan, s, cards), cards, seed);
+            bots[p] = search.shadow(points::add);
         }
         int realWinner = BotDuel.play(engine, spec, bots[0], bots[1]).winner();
         List<Branch> out = new ArrayList<>();
@@ -270,14 +277,14 @@ public final class BranchBench {
     }
 
     /**
-     * {@code <deckA.ydk> [deckB.ydk] [duels=100] [plan=<id>] [planB=<id>] [seed=1] [threads=<cores>] [out=<file.md>]
+     * {@code <deckA.ydk> [deckB.ydk] [duels=100] [plan=<id>] [planB=<id>] [seed=1] [threads=<cores>] [out=<file.md>] [bot=learned]
      * [show=<pattern text>[|<more>]]}, or {@code pool=<pools/x.tsv>} in place of the decks: two random decks per duel (YGO-167).
      * Deck B defaults to deck A (a mirror) and planB to plan. Needs the engine's system properties (the Gradle task sets
      * them).
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("usage: <deckA.ydk> [deckB.ydk] | pool=<pools/x.tsv>  [duels=100] [plan=id] [planB=id] [seed=1] [threads=N] [out=file.md] [show=text]");
+            System.err.println("usage: <deckA.ydk> [deckB.ydk] | pool=<pools/x.tsv>  [duels=100] [plan=id] [planB=id] [seed=1] [threads=N] [out=file.md] [show=text] [bot=learned [k=6] [margin=0.03] [planMargin=0.10] [budget=1000]]");
             System.exit(2);
         }
         List<String> decks = new ArrayList<>();
@@ -304,7 +311,8 @@ public final class BranchBench {
         Config c = new Config(a, b,
                 Integer.parseInt(opts.getOrDefault("duels", "100")), Long.parseLong(opts.getOrDefault("seed", "1")),
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
-                opts.get("show"), pool);
+                opts.get("show"), pool, Bots.LEARNED.equals(opts.get("bot")));
+        LearnedSearch.defaults = LearnedSearch.defaults.with(opts);
         String report = run(engine, c).format();
         System.out.print(report);
         if (opts.containsKey("out")) Files.writeString(Path.of(opts.get("out")), report);

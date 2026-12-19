@@ -59,12 +59,23 @@ final class BoardFeatures {
         this.theirExtra = counts(theirExtra == null ? List.of() : theirExtra);
     }
 
-    /** One seat of a duel, its own and its opponent's decklists from the spec. */
+    /**
+     * One seat of a duel, its own and its opponent's decklists from the spec: the Main Deck plus any cards the spec
+     * places on the board or in a hand at the start (a hand test's; YGO-234), which entered the duel with it.
+     */
     static BoardFeatures forSeat(com.ygoleague.duel.api.DuelSpec spec, int player, CardTags tags, Cards cards) {
-        var mine = spec.players().get(player).deck();
         var theirs = spec.players().get(1 - player).deck();
-        return new BoardFeatures(tags, cards, mine == null ? null : mine.main(), theirs == null ? null : theirs.main(),
+        return new BoardFeatures(tags, cards, entered(spec.players().get(player)), entered(spec.players().get(1 - player)),
                 theirs == null ? null : theirs.extra());
+    }
+
+    /** A player's Main Deck as they entered the duel, with the cards placed at the start; null without a deck. */
+    private static List<Integer> entered(com.ygoleague.duel.api.DuelSpec.Player p) {
+        if (p.deck() == null || p.deck().main() == null) return null;
+        if (p.startingBoard() == null || p.startingBoard().isEmpty()) return p.deck().main();
+        List<Integer> all = new ArrayList<>(p.deck().main());
+        p.startingBoard().forEach(c -> all.add(c.card()));
+        return all;
     }
 
     private static Map<Integer, Integer> counts(List<Integer> codes) {
@@ -113,6 +124,26 @@ final class BoardFeatures {
         describe(board, row);
         if (row.size() != NAMES.size()) throw new IllegalStateException("described " + row.size() + " numbers, named " + NAMES.size());
         return row.values();
+    }
+
+    /**
+     * A board from a try in a copy of the duel (YGO-234, the learned search), described with what the real duel's
+     * memory holds ({@link #see} is never called for a try's boards, so nothing a try shows is remembered), with whether
+     * the turn's Normal Summon is used by then.
+     */
+    float[] describeTry(Board board, boolean normalSummonUsed) {
+        boolean real = this.normalSummonUsed;
+        this.normalSummonUsed = normalSummonUsed;
+        try {
+            return describe(board);
+        } finally {
+            this.normalSummonUsed = real;
+        }
+    }
+
+    /** Whether the bot's seat has used this turn's Normal Summon, from the boards it was shown. */
+    boolean normalSummonUsed() {
+        return normalSummonUsed;
     }
 
     private void describe(Board b, Row row) {

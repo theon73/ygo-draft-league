@@ -391,6 +391,24 @@ final class Duel implements AutoCloseable {
         }
     }
 
+    /**
+     * Runs a snippet of the core's Lua in this duel; whether it ran without an error. Any error it logs is left out of
+     * {@link #errors}: the caller decides what an error means.
+     */
+    boolean runScript(String name, String lua) {
+        byte[] bytes = lua.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int before = errors.size();
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment buf = a.allocate(bytes.length);
+            MemorySegment.copy(bytes, 0, buf, JAVA_BYTE, 0, bytes.length);
+            return (int) ocg.loadScript.invokeExact(handle, buf, bytes.length, a.allocateFrom(name)) != 0;
+        } catch (Throwable t) {
+            throw new IllegalStateException("runScript " + name, t);
+        } finally {
+            while (errors.size() > before) errors.removeLast();
+        }
+    }
+
     @SuppressWarnings("unused")
     private void log(MemorySegment payload, MemorySegment text, int type) {
         try {

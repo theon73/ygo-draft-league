@@ -87,14 +87,40 @@ public final class SearchBot implements Bot {
     public void knowDeck(List<Integer> main) {
         deck = main;
         fallback.knowDeck(main);
+        if (learned != null) learned.knowDeck(main);
     }
 
+    /** The learned search (YGO-234), judging the tries with the model; null: the spike's {@link Values} score. */
+    private final LearnedSearch learned;
+
     public SearchBot(Bot fallback, LongFunction<Bot> fresh, Cards cards, long seed) {
+        this(fallback, fresh, cards, seed, null);
+    }
+
+    SearchBot(Bot fallback, LongFunction<Bot> fresh, Cards cards, long seed, LearnedSearch learned) {
         this.fallback = fallback;
         this.fresh = fresh;
         this.cards = cards;
         this.values = new Values(CardTags.shipped());
         this.seed = seed;
+        this.learned = learned;
+    }
+
+    /** Whether this is the learned search (YGO-234) rather than the spike's. */
+    public boolean isLearned() {
+        return learned != null;
+    }
+
+    /** The learned search's training-data mode ({@link LearnedSearch#collect}); a spike search ignores it. */
+    SearchBot collect(int every, java.util.function.Consumer<List<Divergence>> into) {
+        if (learned != null) learned.collect(every, into);
+        return this;
+    }
+
+    /** Hears every learned decision this bot makes, overrides and all (YGO-234: for the replays and the reports). */
+    public SearchBot listen(java.util.function.Consumer<LearnedSearch.Decision> listener) {
+        if (learned != null) learned.listen(listener);
+        return this;
     }
 
     /**
@@ -106,19 +132,25 @@ public final class SearchBot implements Bot {
         return this;
     }
 
-    /** The duel it plays in: its spec and the answers sent so far (a live list, appended to as the duel goes on). */
-    public void attach(DuelEngine engine, DuelSpec spec, List<byte[]> history) {
+    /**
+     * The duel it plays in: its spec, the answers sent so far (a live list, appended to as the duel goes on), and the
+     * spec's player it plays (the learned search's knowledge of both decklists comes from it).
+     */
+    public void attach(DuelEngine engine, DuelSpec spec, List<byte[]> history, int player) {
         this.engine = engine;
         this.spec = spec;
         this.history = history;
+        if (learned != null) learned.attach(spec, player);
     }
 
     @Override
     public byte[] answer(Prompt prompt, Board board) {
         byte[] own = fallback.answer(prompt, board);   // always asked, so its own bookkeeping stays as if it played
+        if (learned != null) learned.see(board);
         if (engine == null || !(prompt instanceof SelectIdleCmd m) || !searchable(board)) return own;
         List<byte[]> options = options(m);
         if (options.size() < 2) return own;
+        if (learned != null) return learned.attached() ? learned.decide(m, board, own, this, history.size(), shadow) : own;
 
         long start = System.nanoTime();
         SEARCHES.incrementAndGet();
@@ -161,7 +193,37 @@ public final class SearchBot implements Bot {
     /** -Dsearch.trace=true prints every override (spike debugging). */
     static final boolean TRACE = Boolean.getBoolean("search.trace");
 
-    private String describe(SelectIdleCmd m, byte[] answer, Board board) {
+    /** A Main Phase pick the search would make instead of the fallback's, for the branch-point test (YGO-166). */
+    Divergence divergence(SelectIdleCmd m, Board board, byte[] own, byte[] best, int ownScore, int bestScore) {
+        return new Divergence(spec, List.copyOf(history), m.player(), board.turn(), board.phase(), own, best,
+                describe(m, own, board), describe(m, best, board), ownScore, bestScore, sketch(board), code(m, own), code(m, best));
+    }
+
+    /**
+     * A copy of the duel at the prompt the bot is answering: replayed from the spec and every answer so far (YGO-165),
+     * or null (closed) when the copy isn't at the seat's Main Phase prompt. The caller closes it.
+     */
+    EngineDuel replay(int seat) {
+        EngineDuel copy = engine.start(spec);
+        try {
+            copy.advance();
+            for (byte[] a : history) copy.answer(a);
+            Prompt here = copy.prompt().orElse(null);
+            if (here instanceof SelectIdleCmd && here.player() == seat) return copy;
+        } catch (RuntimeException e) {
+            copy.close();
+            throw e;
+        }
+        copy.close();
+        return null;
+    }
+
+    /** The seed of a try's bots: from the bot's seed, the duel so far and the option, so a duel replays exactly. */
+    long trySeed(byte[] option) {
+        return seed + 31L * history.size() + Arrays.hashCode(option);
+    }
+
+    String describe(SelectIdleCmd m, byte[] answer, Board board) {
         int v = java.nio.ByteBuffer.wrap(answer).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(), t = v & 0xffff;
         String[] kinds = {"summon", "special", "reposition", "set", "set", "activate", "battle", "end"};
         com.ygoleague.duel.engine.Message.CardRef ref = ref(m, answer);

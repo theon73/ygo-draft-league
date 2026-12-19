@@ -49,11 +49,18 @@ public final class Simulation {
      * @param paired duplicate duels (YGO-166): duels {@code 2k} and {@code 2k+1} share a seed and swap who goes first.
      *               The shuffles are dealt by seat, so in a mirror match each side gets exactly the draws the other had,
      *               and a pair's result is about the bots, not the luck. Off: every duel its own seed.
+     * @param pool   random decks from this pool instead of the sides' decks (YGO-234; null: the sides'): two per duel,
+     *               or per pair when paired, where the second duel deals the same decks to the same seats and swaps the
+     *               bots, so each bot plays each deck once
      */
-    public record Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules, boolean paired) {
+    public record Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules, boolean paired, PoolDecks pool) {
 
         public Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules) {
-            this(a, b, duels, seed, threads, rules, false);
+            this(a, b, duels, seed, threads, rules, false, null);
+        }
+
+        public Config(Side a, Side b, int duels, long seed, int threads, DuelSpec.Rules rules, boolean paired) {
+            this(a, b, duels, seed, threads, rules, paired, null);
         }
     }
 
@@ -190,13 +197,24 @@ public final class Simulation {
         }
     }
 
-    /** Duel {@code i}: seed {@code seed + i} ({@code seed + i/2} paired); A goes first in even duels, B in odd ones. */
+    /**
+     * Duel {@code i}: seed {@code seed + i} ({@code seed + i/2} paired); A goes first in even duels, B in odd ones. With a
+     * pool, two random decks from the seed: the first goes to whoever goes first.
+     */
     static DuelSpec spec(Config c, int i) {
-        Player a = new Player(DuelSpec.Controller.BOT, c.a().bot(), c.a().deck(), null, null, null, null, null, c.a().plan(),
+        long seed = c.seed() + (c.paired() ? i / 2 : i);
+        Deck deckA = c.a().deck(), deckB = c.b().deck();
+        if (c.pool() != null) {
+            java.util.Random rng = new java.util.Random(seed * 1_000_003L);
+            Deck first = c.pool().random(rng), second = c.pool().random(rng);
+            deckA = i % 2 == 0 ? first : second;
+            deckB = i % 2 == 0 ? second : first;
+        }
+        Player a = new Player(DuelSpec.Controller.BOT, c.a().bot(), deckA, null, null, null, null, null, c.a().plan(),
                 c.a().personality());
-        Player b = new Player(DuelSpec.Controller.BOT, c.b().bot(), c.b().deck(), null, null, null, null, null, c.b().plan(),
+        Player b = new Player(DuelSpec.Controller.BOT, c.b().bot(), deckB, null, null, null, null, null, c.b().plan(),
                 c.b().personality());
-        return new DuelSpec(c.seed() + (c.paired() ? i / 2 : i), c.rules(), List.of(a, b), i % 2);
+        return new DuelSpec(seed, c.rules(), List.of(a, b), i % 2);
     }
 
     static String reason(BotDuel.Outcome o) {
@@ -232,8 +250,16 @@ public final class Simulation {
      * task sets them).
      */
     public static void main(String[] args) throws Exception {
+        List<String> positional = java.util.Arrays.stream(args).filter(a -> !a.contains("=")).toList();
+        PoolDecks deckPool = null;
+        for (String a : args) if (a.startsWith("pool=")) deckPool = PoolDecks.read(Path.of(a.substring(5)));
+        if (deckPool != null && positional.isEmpty()) {   // pool=<tsv> alone: random decks for both sides (YGO-234)
+            List<String> all = new ArrayList<>(List.of("random", "random"));
+            all.addAll(List.of(args));
+            args = all.toArray(String[]::new);
+        }
         if (args.length < 2) {
-            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [personalityA=preset] [personalityB=preset] [seed=1] [threads=N] [ruleset=MR5] [paired=false] [positions=<file, no extension>] [sample=5]");
+            System.err.println("usage: <deckA.ydk> <deckB.ydk> [duels=200] [botA=generic] [botB=generic] [planA=id] [planB=id] [personalityA=preset] [personalityB=preset] [seed=1] [threads=N] [ruleset=MR5] [paired=false] [positions=<file, no extension>] [sample=5] [pool=<pools/x.tsv> in place of the decks] [k=6] [margin=0.03] [planMargin=0.10] [budget=1000] [model=tcg-2008-03] [overrides=<file.jsonl>]");
             System.exit(2);
         }
         Map<String, String> opts = new TreeMap<>();
@@ -246,19 +272,37 @@ public final class Simulation {
         DuelEngine engine = DuelEngine.load(Path.of(System.getProperty("duel.engine.library")),
                 vendor.resolve("BabelCDB"), vendor.resolve("CardScripts"));
         Path deckA = Path.of(args[0]), deckB = Path.of(args[1]);
+        boolean random = deckPool != null;
         Config c = new Config(
-                new Side(name(deckA), Ydk.read(deckA), opts.getOrDefault("botA", Bots.GENERIC), opts.get("planA"),
+                new Side(name(deckA), random ? Deck.EMPTY : Ydk.read(deckA), opts.getOrDefault("botA", Bots.GENERIC), opts.get("planA"),
                         opts.get("personalityA")),
-                new Side(name(deckB), Ydk.read(deckB), opts.getOrDefault("botB", Bots.GENERIC), opts.get("planB"),
+                new Side(name(deckB), random ? Deck.EMPTY : Ydk.read(deckB), opts.getOrDefault("botB", Bots.GENERIC), opts.get("planB"),
                         opts.get("personalityB")),
                 Integer.parseInt(opts.getOrDefault("duels", "200")),
                 Long.parseLong(opts.getOrDefault("seed", "1")),
                 Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors()))),
                 new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null),
-                Boolean.parseBoolean(opts.getOrDefault("paired", "false")));
+                Boolean.parseBoolean(opts.getOrDefault("paired", "false")), deckPool);
         PositionWriter positions = opts.containsKey("positions")
                 ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "5"))) : null;
+        // The learned bot (YGO-234): k, margin, planMargin, budget (ms) and model change its settings for this run;
+        // overrides=<file.jsonl> writes each change it makes, with its candidates and their chances.
+        LearnedSearch.defaults = LearnedSearch.defaults.with(opts);
+        java.io.PrintWriter overrides = opts.containsKey("overrides")
+                ? new java.io.PrintWriter(java.nio.file.Files.newBufferedWriter(Path.of(opts.get("overrides")))) : null;
+        if (overrides != null) {
+            tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+            LearnedSearch.sink = d -> {
+                if (!d.override()) return;
+                String line = json.writeValueAsString(d);
+                synchronized (overrides) {
+                    overrides.println(line);
+                }
+            };
+        }
         System.out.print(run(engine, c, positions).format());
+        if (overrides != null) overrides.close();
+        System.out.print(LearnedSearch.Stats.format());
         if (positions != null) {   // training data for the learned bot (YGO-232)
             positions.close();
             System.out.printf(Locale.ROOT, "  positions: %d rows of %d numbers -> %s.f32 (+ .json)%n", positions.written(),
