@@ -48,6 +48,12 @@ interface Props {
   size: CardImageSize;
   alt: string;
   className?: string;
+  /**
+   * Load at once instead of when scrolled near (YGO-236). For images that are on screen as soon as they exist, like the
+   * duel board's: iPhone Safari left lazy images inside the board (a CSS container) unloaded, so the field and hand
+   * showed empty boxes.
+   */
+  eager?: boolean;
 }
 
 // A card image with a fixed-ratio placeholder while it loads. The backend answers 503 while an
@@ -71,7 +77,7 @@ export default function CardImage(props: Props) {
   return <CardImageFor key={`${props.passcode}-${props.size}`} {...props} />;
 }
 
-function CardImageFor({ passcode, size, alt, className }: Props) {
+function CardImageFor({ passcode, size, alt, className, eager }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
 
@@ -98,7 +104,7 @@ function CardImageFor({ passcode, size, alt, className }: Props) {
           key={attempt}
           src={attempt === 0 ? cardImageUrl(passcode, size) : cardImageRetryUrl(passcode, size, attempt)}
           alt={alt}
-          loading="lazy"
+          loading={eager ? "eager" : "lazy"}
           decoding="async"
           // Belt and braces: an image the browser already finished (e.g. from its cache) when the
           // element attaches counts as loaded even if we never see its load event.
