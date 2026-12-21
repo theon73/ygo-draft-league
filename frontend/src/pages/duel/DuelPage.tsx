@@ -17,13 +17,14 @@ import {
 } from "./prompts";
 import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
-import { useDuelSocket } from "./useDuelSocket";
+import { type ServerRespond, useDuelSocket } from "./useDuelSocket";
 import HandTestPanel from "./HandTestPanel";
 import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
 import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import { currentAttack } from "./quietBattle";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
@@ -137,16 +138,16 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // least the new turn's banner, so nothing happens under it.
   const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
     (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
-  // Against a person (YGO-148): how you're asked "respond?" (Automatic, Manual or Bluff), and their name.
+  // How you're asked "respond?" (YGO-148, YGO-235: in every duel; Bluff only against a person), and their name.
   const [respond, setRespond] = useRespondSetting();
   const person = watching || hand.summary?.purpose === "PERSON";
   const inSeat = !replay && !watching;   // you play this duel: you can answer, concede, claim
-  const respondMode: RespondMode = person && inSeat ? respond : "auto";
+  const respondMode: RespondMode = !inSeat || (respond === "bluff" && !person) ? "auto" : respond;
   const opponentName = watch ? watch.guest : person ? hand.summary?.opponent ?? "Opponent" : "Opponent";
   const sides: Sides = watch ? { me: watch.host, them: watch.guest, spectator: true } : PLAYER_SIDES;
   // A live duel over its socket, or a finished one's replay (YGO-125): the same screen, fed by one or the other. A
   // spectator's socket (YGO-193) is the same, with a spectator's token.
-  const live = useDuelSocket(duelId, speed, holdFor, !replay, respondMode !== "auto",
+  const live = useDuelSocket(duelId, speed, holdFor, !replay, serverRespond(respondMode),
     watch ? () => (watch.code ? matchApi.watch(watch.code, duelId) : duelApi.watch(duelId)) : undefined);
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
@@ -209,7 +210,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
    * "No" during an attack (YGO-121): the battle as it stood, during which "respond?" stays quiet until it changes. A
    * free-chain card hinted for the Damage Step (Mask of Weakness) is otherwise offered at the declaration and again at
    * each Damage Step window. A change (a face-down monster flipped, ATK/DEF or a position changed) or a chain link
-   * asks again: Theo's case, a Rush Recklessly held until the face-down target shows its DEF.
+   * asks again: Theo's case, a Rush Recklessly held until the face-down target shows its DEF. Only an attack of this
+   * turn's Battle Phase counts (YGO-235, `currentAttack`): the Start Step is always asked.
    */
   const [quietBattle, setQuietBattle] = useState<string | null>(null);
   const inBattle = board !== null && board.phase >= 0x8 && board.phase <= 0x80;
@@ -232,23 +234,24 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // Nothing to chain, or nothing whose timing fits now (the core's specialCount): answer "no" at once, as EDOPro does,
   // instead of asking about every moment of the duel. The duel service passes these too; this covers any that reach us.
   // And within an attack you said "not this attack" to, until something is chained.
-  // Against a person (YGO-148): Manual asks them all; Bluff passes them after a random pause, so a pause tells your
-  // opponent nothing.
+  // Your Respond setting (YGO-148, YGO-235): Always asks them all; Never passes them all; Bluff (against a person)
+  // passes them after a random pause, so a pause tells your opponent nothing.
   const passable = prompt?.kind === "SelectChain" && !prompt.forced && (prompt.chains.length === 0 || prompt.specialCount === 0);
+  const neverAsked = prompt?.kind === "SelectChain" && !prompt.forced && respondMode === "never";
   useEffect(() => {
     if (prompt?.kind !== "SelectChain" || prompt.forced) return;
-    const serverPasses = passable && respondMode === "auto";
+    const serverPasses = (passable && respondMode === "auto") || respondMode === "never";
     if (quiet && !serverPasses) {
       send({ pass: true });
       return;
     }
-    if (!passable || respondMode === "manual") return;
+    if (respondMode === "manual" || (!passable && respondMode !== "never")) return;
     if (respondMode === "bluff") {
       const t = setTimeout(() => send({ pass: true }), BLUFF_MIN_MS + Math.random() * BLUFF_SPREAD_MS);
       return () => clearTimeout(t);
     }
-    // Automatic: the duel service passes these itself, also the one waiting when you connect, so passing at once raced
-    // it and was refused as out of date (YGO-183). Only one it hasn't passed within a moment is passed from here.
+    // Automatic and Never: the duel service passes these itself, also the one waiting when you connect, so passing at
+    // once raced it and was refused as out of date (YGO-183). Only one it hasn't passed within a moment is passed here.
     const t = setTimeout(() => send({ pass: true }), AUTO_PASS_FALLBACK_MS);
     return () => clearTimeout(t);
   }, [prompt, send, quiet, passable, respondMode]);
@@ -382,7 +385,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     // After the last moves and Victory / Defeat have played (YGO-116).
     if (!animating) dialog = <ResultDialog state={state} match={hand.summary?.match ?? null} watch={watch}
       onNewHand={hand.handTest ? () => void hand.newHand() : undefined} />;
-  } else if (prompt?.kind === "SelectChain" && !chainPicking && !quiet
+  } else if (prompt?.kind === "SelectChain" && !chainPicking && !quiet && !neverAsked
       && (!passable || respondMode === "manual")) {
     // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
     // Manual (YGO-148) asks even with nothing to chain.
@@ -529,7 +532,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
           {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
-            respond={person && inSeat ? { mode: respond, set: setRespond } : undefined}
+            respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
       </div>
@@ -1265,8 +1268,8 @@ const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]
 function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
-  /** Against a person (YGO-148): how you're asked "respond?". */
-  respond?: { mode: RespondMode; set: (m: RespondMode) => void };
+  /** How you're asked "respond?" (YGO-148, YGO-235); Bluff is offered only against a person. */
+  respond?: { mode: RespondMode; set: (m: RespondMode) => void; person: boolean };
 }) {
   return (
     <section className="duel-settings">
@@ -1275,11 +1278,11 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
           <label className="duel-settings-respond">
             <span className="duel-settings-label">Respond</span>
             <Select value={respond.mode} onChange={(v) => respond.set(v as RespondMode)} ariaLabel="How you're asked to respond"
-              options={RESPOND_OPTIONS} />
+              options={RESPOND_OPTIONS.filter((o) => o.value !== "bluff" || respond.person)} />
           </label>
           <p className="muted">
-            Automatic only asks when you have a card that can respond, so a pause tells your opponent you had one. Bluff
-            passes after a random pause instead. Manual asks every time. Remembered in this browser.
+            Automatic only asks when you have a card that fits the moment{respond.person ? ", so a pause tells your opponent you had one" : ""}.
+            Always asks every time; Never always passes{respond.person ? "; Bluff passes after a random pause" : ""}.
           </p>
         </>
       )}
@@ -1290,7 +1293,7 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
       </label>
       <p className="muted">
         How fast your opponent&apos;s moves and the animations play: 200% is twice as fast. Double-click the slider for
-        100%. Remembered in this browser.
+        100%.
       </p>
       <label className="duel-settings-check">
         <input type="checkbox" checked={motion} onChange={(e) => setMotion(e.target.checked)} />
@@ -1311,25 +1314,31 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
         <span>Shake the board on big hits</span>
       </label>
       <p className="muted">
-        Sounds and the shake (2000 damage or more) play with the animations. All remembered in this browser.
+        Sounds and the shake (2000 damage or more) play with the animations.
       </p>
     </section>
   );
 }
 
-// ---- against a person (YGO-148)
+// ---- respond setting (YGO-148, YGO-235)
 
-/** How you're asked "respond?" against a person: Automatic (only when you can), Manual (always), Bluff (passes after a pause). */
-type RespondMode = "auto" | "manual" | "bluff";
+/**
+ * How you're asked "respond?": Automatic (only when a card fits the moment), Always (stored as "manual", its name before
+ * YGO-235), Never, Bluff (against a person: passes after a pause).
+ */
+type RespondMode = "auto" | "manual" | "never" | "bluff";
 const RESPOND_OPTIONS: { value: RespondMode; label: string; hint: string }[] = [
-  { value: "auto", label: "Automatic", hint: "asked only when a card can respond" },
+  { value: "auto", label: "Automatic", hint: "asked only when a card fits the moment" },
+  { value: "manual", label: "Always", hint: "asked every time" },
+  { value: "never", label: "Never", hint: "always passes" },
   { value: "bluff", label: "Bluff", hint: "passes after a random pause" },
-  { value: "manual", label: "Manual", hint: "asked every time" },
 ];
+/** What the duel service is told: Always and Bluff are asked every "respond?" (Bluff's pause is this screen's). */
+const serverRespond = (m: RespondMode): ServerRespond => (m === "manual" || m === "bluff" ? "every" : m === "never" ? "never" : "auto");
 /** Bluff's pause before passing: from BLUFF_MIN_MS to BLUFF_MIN_MS + BLUFF_SPREAD_MS. */
 const BLUFF_MIN_MS = 600, BLUFF_SPREAD_MS = 1800;
 
-const readRespond = (s: string | null): RespondMode => (s === "manual" || s === "bluff" ? s : "auto");
+const readRespond = (s: string | null): RespondMode => (s === "manual" || s === "never" || s === "bluff" ? s : "auto");
 const writeRespond = (m: RespondMode) => m;
 function useRespondSetting() {
   return useStored<RespondMode>("duel.respond", readRespond, writeRespond);
@@ -1661,7 +1670,7 @@ function EventLog({ entries }: { entries: LogEntry[] }) {
  * monsters' card, position, ATK and DEF. A monster flipped face-up shows its card, so it changes too.
  */
 function battleState(log: LogEntry[], board: Board): string | null {
-  const attack = log.find((e) => e.attack);
+  const attack = currentAttack(log, board.phase);
   if (!attack?.attack) return null;
   return [attack.id, ...attack.attack.map((key) => {
     const c = findCard(board, key);

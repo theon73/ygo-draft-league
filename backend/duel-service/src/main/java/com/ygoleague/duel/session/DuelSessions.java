@@ -55,9 +55,9 @@ public class DuelSessions {
 
         void close(String reason);
 
-        /** Whether this player wants every "respond?" asked (YGO-148: their Manual or Bluff setting), as they connected. */
-        default boolean askEvery() {
-            return false;
+        /** How this player is asked "respond?" (YGO-148, YGO-235), as they connected. */
+        default LiveDuel.Respond respond() {
+            return LiveDuel.Respond.AUTOMATIC;
         }
     }
 
@@ -220,7 +220,7 @@ public class DuelSessions {
             }
             boolean wasAway = l.awaySince[c.player()] != null;
             l.awaySince[c.player()] = null;
-            if (l.duel != null) l.duel.askEvery(c.player(), c.askEvery());
+            if (l.duel != null) l.duel.respond(c.player(), c.respond());
             tick(l);
             c.send(state(l, c.player()));
             // Not your move (a bot goes first, or the log stopped before a bot's or a passed prompt): play on now,
@@ -228,7 +228,7 @@ public class DuelSessions {
             if (l.status == Status.ACTIVE && l.duel.waitingFor().isPresent() && l.duel.promptFor(c.player()).isEmpty()) {
                 if (playOn(l, false)) return;
             }
-            if (l.status == Status.ACTIVE && l.duel.passable(c.player()) && !c.askEvery() && playOn(l, false)) return;
+            if (l.status == Status.ACTIVE && l.duel.answersFor(c.player()) && playOn(l, false)) return;
             if (wasAway) tellOthers(l, c.player());   // their opponent sees they're back (YGO-148)
         });
     }
@@ -275,14 +275,14 @@ public class DuelSessions {
     }
 
     /**
-     * A player's "respond?" setting changed (YGO-148): {@code every} for Manual or Bluff, else Automatic. Back to
-     * Automatic, a waiting "respond?" it would have passed is passed now.
+     * A player's "respond?" setting changed (YGO-148, YGO-235). A waiting "respond?" the new setting passes is passed
+     * now.
      */
-    public void respondMode(UUID id, Connection c, boolean every) {
+    public void respondMode(UUID id, Connection c, LiveDuel.Respond mode) {
         withLive(id, l -> {
             if (l.duel == null) return;
-            l.duel.askEvery(c.player(), every);
-            if (l.status == Status.ACTIVE && !every && l.duel.passable(c.player())) playOn(l, true);
+            l.duel.respond(c.player(), mode);
+            if (l.status == Status.ACTIVE && l.duel.answersFor(c.player())) playOn(l, true);
         });
     }
 

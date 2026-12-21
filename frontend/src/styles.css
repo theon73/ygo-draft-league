@@ -2527,6 +2527,7 @@ nav.tabs.duel-tabs { margin: 0; }
 .duel-settings-label { display: flex; justify-content: space-between; font-size: 0.9rem; }
 .duel-settings input[type="range"] { min-width: 0; width: 100%; accent-color: var(--accent); padding: 0; }
 .duel-settings p { font-size: 0.8rem; margin: 0.6rem 0 0; }
+.duel-settings p + label { margin-top: 1rem; }
 .duel-settings label.duel-settings-check { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; }
 .duel-settings-check input { accent-color: var(--accent); }
 .duel-settings label.duel-settings-sound { margin-top: 1rem; }
