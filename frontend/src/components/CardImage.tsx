@@ -50,8 +50,8 @@ interface Props {
   className?: string;
   /**
    * Load at once instead of when scrolled near (YGO-236). For images that are on screen as soon as they exist, like the
-   * duel board's: iPhone Safari left lazy images inside the board (a CSS container) unloaded, so the field and hand
-   * showed empty boxes.
+   * duel board's, which are also decoded the ordinary way (YGO-236: iPhone Safari showed the field and hand as empty
+   * boxes while the same image flying onto the board showed).
    */
   eager?: boolean;
 }
@@ -105,7 +105,8 @@ function CardImageFor({ passcode, size, alt, className, eager }: Props) {
           src={attempt === 0 ? cardImageUrl(passcode, size) : cardImageRetryUrl(passcode, size, attempt)}
           alt={alt}
           loading={eager ? "eager" : "lazy"}
-          decoding="async"
+          // Board images decode the ordinary way: iPhone Safari left some async-decoded ones unpainted (YGO-236).
+          decoding={eager ? "auto" : "async"}
           // Belt and braces: an image the browser already finished (e.g. from its cache) when the
           // element attaches counts as loaded even if we never see its load event.
           ref={(el) => {

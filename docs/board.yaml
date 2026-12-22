@@ -113,7 +113,9 @@ items:
       fine. Not reproduced in Chrome or Playwright's WebKit; the one difference in his screenshot is the board's lazy
       images inside a CSS container, so board images now load eagerly. Also fixed at phone width: short pile names (GY,
       Ban), one stat per monster (its position's), and the phase column kept to three rows (it covered the opponent's
-      Banished pile). Theo to confirm on his phone after deploy.
+      Banished pile). Theo, after
+      deploy: still blank, though the card flying onto the board shows. Second try: board image boxes get an explicit
+      height (not from aspect-ratio inside a flex box) and decode normally (not async). Theo to confirm on his phone.
 
   # ---- Gauntlet March 2008, calibrated ----
 

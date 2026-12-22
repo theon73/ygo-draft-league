@@ -2312,7 +2312,12 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 }
 .duel-card .card-image-small, .duel-card .duel-card-back, .duel-pile .card-image-small { width: var(--card-w); }
 .duel-card.defense .duel-card-face, .duel-card.defense .duel-card-back { transform: rotate(90deg); }
-.duel-card-face { display: inline-flex; }
+.duel-card-face { display: inline-block; vertical-align: top; line-height: 0; }
+/* YGO-236: iPhone Safari drew nothing for a board card's image (the flying copy, a plain sized box, showed fine): the
+   image box had to take its height from its aspect ratio inside a flex box. The board's boxes get their height from
+   their width instead, and the image fills them. */
+.duel-card .card-image-small, .duel-pile .card-image-small, .duel-hand-peek .card-image-small { height: auto; aspect-ratio: auto; }
+.duel-card .card-image-small { height: calc(var(--card-w) * 86 / 59); }
 /* YGO-188: an Xyz Monster's materials peek out under it, each a step further down and to the left. */
 .duel-card > .duel-card-face, .duel-card > .duel-card-back { position: relative; z-index: 1; }
 .duel-xyz-under { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; line-height: 0;
@@ -2341,6 +2346,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 @media (prefers-reduced-motion: reduce) { .duel-peek-inner { animation: none; transform: rotateY(180deg); } }
 .duel-hand-peek { display: inline-flex; }
 .duel-hand-peek .duel-card-back, .duel-hand-peek .card-image-small { width: calc(var(--card-w) * 0.6); }
+.duel-hand-peek .card-image-small { height: calc(var(--card-w) * 0.6 * 86 / 59); }
 
 .duel-hand { display: flex; gap: 0.3rem; justify-content: center; flex-wrap: wrap; min-height: var(--zone); padding: 0.3rem 0; }
 .duel-hand-theirs { min-height: 0; gap: 0.2rem; }
@@ -2351,7 +2357,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 .duel-pile { width: var(--zone); height: var(--zone); flex: none; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 0.1rem; padding: 0.1rem; background: transparent; border: 1px solid var(--border-soft); }
-.duel-pile .card-image-small { width: calc(var(--card-w) * 0.75); }
+.duel-pile .card-image-small { width: calc(var(--card-w) * 0.75); height: calc(var(--card-w) * 0.75 * 86 / 59); }
 .duel-pile-label { font-size: 0.62rem; color: var(--text-2); white-space: nowrap; }
 .duel-zone-empty-pile { width: calc(var(--card-w) * 0.75); aspect-ratio: 59 / 86; border: 1px dashed var(--border); border-radius: 4px; }
 
