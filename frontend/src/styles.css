@@ -2574,9 +2574,21 @@ nav.tabs.duel-tabs { margin: 0; }
   .duel-preview.empty { display: flex; flex-direction: row; text-align: left; }
   .duel-preview.empty .duel-card-back { width: 40px; }
 }
+.duel-pile-short { display: none; }
 @media (max-width: 600px) {
   .duel-stats { font-size: 0.55rem; padding: 0 0.15rem; }
+  /* YGO-236: "1600/1500" is wider than a phone's zone and ran into the next card: the stat of its position only
+     (both are in the card panel on a tap). */
+  .duel-stats .duel-stat-sep, .duel-card:not(.defense) .duel-stats .duel-stat-def, .duel-card.defense .duel-stats .duel-stat-atk { display: none; }
   .duel-pile-label { font-size: 0.5rem; }
+  .duel-pile-long { display: none; }
+  .duel-pile-short { display: inline; }
+  /* YGO-236: the phase column stays within the three rows it stands beside (your Spell & Trap and Monster rows and
+     the middle), or it covers the opponent's Banished pile above them. */
+  .duel-phase-cell .duel-phases { height: calc(3 * var(--zone) + 2 * var(--row-gap)); padding: 0.1rem; gap: 0.1rem; box-sizing: border-box; }
+  .duel-phase-cell .duel-phases li:not(.duel-phase-light) { flex: 1 1 0; min-height: 0; display: flex; }
+  .duel-phase-cell .duel-phases li > * { display: flex; align-items: center; justify-content: center; padding: 0 0.1rem;
+    font-size: 0.6rem; line-height: 1; min-height: 0; }
   .duel-counter, .duel-turns, .duel-scale { font-size: 0.5rem; padding: 0 0.15rem; }
   .duel-targeted { font-size: 0.6rem; height: 1.1rem; line-height: 1.1rem; bottom: -5px; right: -5px; }
   .duel-board { padding: 0.35rem 0.15rem; }

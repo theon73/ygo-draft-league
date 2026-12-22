@@ -60,7 +60,7 @@ export function TokenFace({ card, detailed = false }: { card: TokenInfo; detaile
         {detailed && attribute && <span className="token-attribute">{attribute}</span>}
       </span>
       {detailed && !!card.level && <span className="token-level" aria-label={`Level ${card.level}`}>{"★".repeat(Math.min(12, card.level))}</span>}
-      <span className="token-art"><CardImage passcode={card.code} size="art" alt="" /></span>
+      <span className="token-art"><CardImage passcode={card.code} size="art" alt="" eager /></span>
       {detailed && (
         <span className="token-text">
           <span className="token-type">[{race ? `${race} / ` : ""}Token]</span>

@@ -253,13 +253,13 @@ function CardSlot(props: Props & { card: BoardCard }) {
       {/* YGO-188: an Xyz Monster's materials, layered under it (up to 3 drawn; the list is top first, painted last). */}
       {materials.slice(0, 3).map((m, i) => ({ m, layer: i + 1 })).reverse().map(({ m, layer }) => (
         <span key={layer} className="duel-xyz-under" style={{ "--layer": layer } as CSSProperties} aria-hidden="true">
-          <CardImage passcode={m.code} size="small" alt="" />
+          <CardImage passcode={m.code} size="small" alt="" eager />
         </span>
       ))}
       {peek ? <Peek card={peek} /> : faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">
-          <span className="duel-stat-atk">{card.attack}</span>/<span className="duel-stat-def">{card.defense}</span>
+          <span className="duel-stat-atk">{card.attack}</span><span className="duel-stat-sep">/</span><span className="duel-stat-def">{card.defense}</span>
         </span>
       )}
       {link && <span className={`duel-link ${link.state}`} title={`Chain Link ${link.link}`}>{link.link}</span>}
@@ -279,13 +279,16 @@ function CardSlot(props: Props & { card: BoardCard }) {
   );
 }
 
+/** Pile names shortened on a phone (YGO-236). */
+const SHORT_PILE: Record<string, string> = { Graveyard: "GY", Banished: "Ban" };
+
 /** A card's picture: its artwork, the back for a card you can't see, or a token drawn as a token card (YGO-146). */
 export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: number } }) {
   if (!card.code || card.known === false) return <span className="duel-card-back" aria-label="Face-down card" />;
   if (drawnAsToken(card)) return <span className="duel-card-face"><TokenFace card={card} /></span>;
   return (
     <span className="duel-card-face">
-      <CardImage passcode={card.code} size="small" alt={card.name ?? "Card"} />
+      <CardImage passcode={card.code} size="small" alt={card.name ?? "Card"} eager />
     </span>
   );
 }
@@ -345,7 +348,10 @@ function PileButton({ label, anchor, cards, count = cards.length, mark, onClick,
         : back ? <span className={`duel-card-back duel-pile-back duel-pile-stack depth-${depth}`} />
         : top && isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" />
         : top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
-      <span className="duel-pile-label">{label} {count}</span>
+      {/* YGO-236: a phone's zones are too narrow for "Graveyard 12": a short name there (CSS picks one). */}
+      <span className="duel-pile-label">
+        {SHORT_PILE[label] ? <><span className="duel-pile-long">{label}</span><span className="duel-pile-short">{SHORT_PILE[label]}</span></> : label} {count}
+      </span>
       {ring && <SummonRing />}
     </button>
   );

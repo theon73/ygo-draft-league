@@ -104,6 +104,17 @@ items:
       trade. The token's card data prints 0 ATK (Cloning gives it the copied stats as it resolves); the position chooser
       now reads the copied monster's stats.
 
+  - id: YGO-236
+    title: Card art missing from the duel board on iPhone
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-21: on iPhone Safari (live site) the hand and field showed empty boxes; the card panel's art was
+      fine. Not reproduced in Chrome or Playwright's WebKit; the one difference in his screenshot is the board's lazy
+      images inside a CSS container, so board images now load eagerly. Also fixed at phone width: short pile names (GY,
+      Ban), one stat per monster (its position's), and the phase column kept to three rows (it covered the opponent's
+      Banished pile). Theo to confirm on his phone after deploy.
+
   # ---- Gauntlet March 2008, calibrated ----
 
   - id: YGO-219
