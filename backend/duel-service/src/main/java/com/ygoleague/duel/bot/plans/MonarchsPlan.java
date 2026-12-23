@@ -111,11 +111,14 @@ final class MonarchsPlan extends PlanBase {
             }
         }
         // 5. Instant Fusion only as a Tribute for this turn's summon (Theo), when the field has no fodder of its own.
+        //    The monster as after Soul Exchange (YGO-237): never Zaborg or Raiza with nothing of theirs to hit, whose
+        //    forced effect would take the bot's own (the summon follows unasked, so the card rules can't refuse it).
         Integer fusion = activation(m, INSTANT_FUSION);
-        if (fusion != null && tributeMonster != 0 && noFodder(board) && board.me().fieldMonsters().count() < 5
+        int offFusion = fusion != null && tributeMonster != 0 ? monsterAfterSoulExchange(m, board, null) : 0;
+        if (offFusion != 0 && noFodder(board) && board.me().fieldMonsters().count() < 5
                 && board.myLp() > INSTANT_FUSION_LP && board.me().extra().stream().anyMatch(c -> c.code() == BUGROTH)
                 && use("instant-fusion")) {
-            pendingSummon = tributeMonster;
+            pendingSummon = offFusion;
             return Answers.command(ACTIVATE, fusion);
         }
         // The rest is the card rules', without what the plan keeps for itself.
@@ -179,7 +182,8 @@ final class MonarchsPlan extends PlanBase {
     }
 
     /**
-     * Call 3: the Tribute monster to summon off their {@code target}: one whose summon effect still has something of
+     * Call 3: the Tribute monster to summon off their {@code target} (null: off a Tribute of the bot's own, Instant
+     * Fusion's): one whose summon effect still has something of
      * theirs to hit (Zaborg a monster, Raiza a card, Mobius a Spell or Trap, Thestalos a card in hand), else one with no
      * forced effect that could hit the bot's own (Jinzo, Horus, Kuraz, Mobius, Thestalos); never Zaborg or Raiza with
      * nothing of theirs left. The strongest first. 0: none.

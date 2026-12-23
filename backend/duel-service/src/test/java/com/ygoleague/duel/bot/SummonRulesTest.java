@@ -91,6 +91,44 @@ class SummonRulesTest {
         assertThat(bot.answer(summoning(zaborg, vanilla), board)).isEqualTo(Answers.command(SUMMON, 1));
     }
 
+    @Test
+    void zaborgIsHeldWhenHeIsTheOnlySummonAndTheirFieldIsEmpty() {
+        // YGO-237 (Lance, 2026-12-23: a bot Tribute Summoned Zaborg into an empty field and he destroyed himself). The
+        // summon was scored with his 2400 attacking directly, though his own effect destroys him first.
+        Card zaborg = inHand(ZABORG, 0, TYPE_MONSTER);
+        Board attacker = at(MAIN1, List.of(monster(ME, 0, 1000, 1000, POS_FACEUP_ATTACK)), List.of(), List.of(zaborg), List.of(), 30);
+        assertThat(bot.answer(summoning(zaborg), attacker)).isNotEqualTo(Answers.command(SUMMON, 0));
+        Board set = at(MAIN1, List.of(monster(ME, 0, 1000, 1000, POS_FACEDOWN_DEFENSE)), List.of(), List.of(zaborg), List.of(), 30);
+        assertThat(new GenericBot(1, CARDS).answer(summoning(zaborg), set)).isNotEqualTo(Answers.command(SUMMON, 0));
+    }
+
+    @Test
+    void zaborgIsHeldWhenHisAttackOnlyLooksLethal() {
+        // Their LP is within his 2400, but alone on the field he destroys himself and never attacks.
+        Card zaborg = inHand(ZABORG, 0, TYPE_MONSTER);
+        Board alone = lowLp(List.of(monster(ME, 0, 300, 300, POS_FACEUP_ATTACK)), zaborg);
+        assertThat(bot.answer(summoning(zaborg), alone)).isNotEqualTo(Answers.command(SUMMON, 0));
+        // With a second monster his effect can take that one instead, and his attack does end the duel.
+        Board spare = lowLp(List.of(monster(ME, 0, 300, 300, POS_FACEUP_ATTACK), monster(ME, 1, 1500, 1000, POS_FACEUP_ATTACK)), zaborg);
+        assertThat(new GenericBot(1, CARDS).answer(summoning(zaborg), spare)).isEqualTo(Answers.command(SUMMON, 0));
+    }
+
+    @Test
+    void zaborgIsHeldWhenHeWouldTakeAnotherOfTheBotsMonstersWithoutWinning() {
+        // Theo, 2026-12-23: not a trade to weigh. Their field is empty and their LP out of reach, so he waits for a
+        // monster of theirs rather than destroy the bot's 1500.
+        Card zaborg = inHand(ZABORG, 0, TYPE_MONSTER);
+        List<Card> mine = List.of(monster(ME, 0, 300, 300, POS_FACEUP_ATTACK), monster(ME, 1, 1500, 1000, POS_FACEUP_ATTACK));
+        Board board = at(MAIN1, mine, List.of(), List.of(zaborg), List.of(), 30);
+        assertThat(bot.answer(summoning(zaborg), board)).isNotEqualTo(Answers.command(SUMMON, 0));
+    }
+
+    /** Main Phase 1 against an empty field, the opponent at 2000 LP. */
+    static Board lowLp(List<Card> mine, Card inHand) {
+        return new Board(ME, ME, MAIN1, 3, new int[]{8000, 2000}, side(mine, List.of(inHand), 30),
+                side(List.of(), List.of(), 30), List.of(), List.of());
+    }
+
     // ---- Great Maju Garzett (YGO-157)
 
     static final int GARZETT = CardRules.GARZETT, SNIPE_HUNTER = 84290642, DOOMSDAY_TOKEN = 46173680,

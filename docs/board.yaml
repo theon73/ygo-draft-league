@@ -104,18 +104,18 @@ items:
       trade. The token's card data prints 0 ATK (Cloning gives it the copied stats as it resolves); the position chooser
       now reads the copied monster's stats.
 
-  - id: YGO-236
-    title: Card art missing from the duel board on iPhone
+  - id: YGO-237
+    title: "Lance's playtest notes: Zaborg destroying himself, saying no to a hidden chain prompt"
     status: doing
     epic: bot-duels-2008
     notes: >
-      Theo, 2026-12-21: on iPhone Safari (live site) the hand and field showed empty boxes; the card panel's art was
-      fine. Not reproduced in Chrome or Playwright's WebKit; the one difference in his screenshot is the board's lazy
-      images inside a CSS container, so board images now load eagerly. Also fixed at phone width: short pile names (GY,
-      Ban), one stat per monster (its position's), and the phase column kept to three rows (it covered the opponent's
-      Banished pile). Theo, after
-      deploy: still blank, though the card flying onto the board shows. Second try: board image boxes get an explicit
-      height (not from aspect-ratio inside a flex box) and decode normally (not async). Theo to confirm on his phone.
+      Lance, 2026-12-23. A bot Tribute Summoned Zaborg into an empty field and had to destroy him: the summon was
+      scored with his 2400 attacking directly though his forced effect takes him first (now the monster it takes
+      doesn't attack; the Monarchs plan's Instant Fusion picks its monster like Soul Exchange does). And hiding the
+      chain prompt meant opening it again to say no: the folded prompt keeps "Don't respond" beside "Show" (and
+      "Don't use it" for an optional effect). Theo, 2026-12-23: a forced effect that would take a monster of the
+      bot's own rules the summon out unless it wins the duel; and the folded prompt is better, a bit in the way of
+      the board but not badly.
 
   # ---- Gauntlet March 2008, calibrated ----
 
@@ -384,6 +384,17 @@ items:
       Theo, 2026-12-17, heavily requested by players: custom duel mats, card sleeves, and a title shown by the player's
       name. A set to pick from (like Dueling Nexus; Theo can share examples), and uploading your own file. To decide:
       who sees uploads (the opponent, spectators), moderation, sizes and storage (R2), and how titles are earned.
+
+  - id: visual-identity
+    title: A look of its own for the site and the duel board
+    status: idea
+    epic: platform
+    notes: >
+      Lance, 2026-12-23: the site "still feels very Claude", which puts him off; with a visual identity of its own
+      he'd be on board (a style thing, not specific features; Dueling Nexus still looks better to him, though Theo
+      doesn't find it clean or its UX good). Theo wants specifics from players. Starts with a direction from Theo:
+      what it should feel like (type, colour beyond the gold accent, the board's surface, card frames and motion),
+      then the duel board first. Goes with cosmetics (mats and sleeves change the same surface).
 
   - id: loading-leftovers
     title: Loading polish leftovers

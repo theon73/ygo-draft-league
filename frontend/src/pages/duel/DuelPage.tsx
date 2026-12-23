@@ -390,8 +390,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
     // Manual (YGO-148) asks even with nothing to chain.
     const cards = chainCards(actions);
+    const pass = () => { if (battle) setQuietBattle(battle); answer({ pass: true }); };
+    const passHint = battle ? "Not asked again this attack unless the battle changes or something is chained" : undefined;
     dialog = (
-      <Dialog title={cards.length === 0 ? "Respond?" : `${cards.length} card${cards.length === 1 ? " can" : "s can"} be chained`}>
+      <Dialog title={cards.length === 0 ? "Respond?" : `${cards.length} card${cards.length === 1 ? " can" : "s can"} be chained`}
+        whenHidden={<button type="button" title={passHint} onClick={pass}>Don&apos;t respond</button>}>
         <ChainContext board={board} last={log[0]?.text} />
         <div className="duel-picker duel-chain-cards">
           {cards.map(({ card, list }) => (
@@ -405,10 +408,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         </div>
         <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : "Click a card to chain it."}</p>
         <div className="duel-buttons">
-          <button type="button" className="ghost" title={battle ? "Not asked again this attack unless the battle changes or something is chained" : undefined}
-            onClick={() => { if (battle) setQuietBattle(battle); answer({ pass: true }); }}>
-            No
-          </button>
+          <button type="button" className="ghost" title={passHint} onClick={pass}>No</button>
         </div>
       </Dialog>
     );
@@ -427,7 +427,10 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   } else if (prompt) {
     // Called, not rendered, so a prompt answered on the board gives no dialog at all.
     const body = DialogBody({ prompt, board, answer, onHover: setHovered, declarable, searchDeclarable });
-    if (body) dialog = <Dialog title={promptTitle(prompt, board)}>{body}</Dialog>;
+    // An optional effect is the same kind of question as a chain (YGO-237): "no" from the folded dialog too.
+    const no = prompt.kind === "SelectEffectYesNo"
+      ? <button type="button" onClick={() => answer({ yes: false })}>Don&apos;t use it</button> : undefined;
+    if (body) dialog = <Dialog title={promptTitle(prompt, board)} whenHidden={no}>{body}</Dialog>;
   }
   // YGO-183: cards an effect showed you, once nothing else is asked over the board.
 

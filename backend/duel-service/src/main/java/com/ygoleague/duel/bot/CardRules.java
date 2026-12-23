@@ -2060,16 +2060,25 @@ final class CardRules {
         SummonEffect fx = effect ? summonEffect(code, attack, left, tributed, board) : SummonEffect.NONE;
         List<Card> theirs = board.opponent().fieldMonsters().filter(c -> fx.removed().stream().noneMatch(r -> same(r, c))
                 && tributed.stream().noneMatch(r -> same(r, c))).toList();
+        // YGO-237: a forced effect that turns on the bot (Zaborg with no monster of theirs) takes a monster off its
+        // field before the Battle Phase: that one neither attacks nor blocks. It was counted as attacking, so Zaborg
+        // was summoned for 2400 of direct damage he never dealt.
+        List<Card> standing = fx.ownHit() == null ? left : left.stream().filter(c -> !same(c, fx.ownHit())).toList();
+        int monstersAfter = standing.size() + (fx.hitsItself() ? 0 : 1);
         if (tributes > 0) {
             boolean lethalBefore = Values.damageNextTurn(theirs, mine.size()) >= board.myLp();
-            if (!lethalBefore && Values.damageNextTurn(theirs, left.size() + 1) >= board.myLp()) return Integer.MIN_VALUE;
+            if (!lethalBefore && Values.damageNextTurn(theirs, monstersAfter) >= board.myLp()) return Integer.MIN_VALUE;
         }
         List<Integer> attackers = new ArrayList<>();
         if (myMain1(board)) {
-            left.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).forEach(attackers::add);
-            attackers.add(attack);
+            standing.stream().filter(c -> c.faceUp() && c.inAttack()).map(Card::attack).forEach(attackers::add);
+            if (!fx.hitsItself()) attackers.add(attack);
         }
         int battle = values.battleGain(attackers, theirs, board, this::punishesAttack);
+        // Theo, 2026-12-23: a forced effect that would take a monster of the bot's own rules the summon out, unless
+        // the attacks left win the duel. Held, the monster keeps its effect for a target of theirs.
+        boolean takesOwnMonster = fx.hitsItself() || fx.ownHit() != null && fx.ownHit().location() == LOCATION_MZONE;
+        if (takesOwnMonster && battle < Values.LETHAL) return Integer.MIN_VALUE;
         return battle + left.stream().mapToInt(values::value).sum() + Math.max(Values.CARD, attack) + fx.value();
     }
 
@@ -2148,9 +2157,17 @@ final class CardRules {
 
     // ---- rule 23: summon effects (YGO-122)
 
-    /** What a monster's summon effect would do now: the opponent's cards it takes, and its worth. */
-    record SummonEffect(List<Card> removed, int value) {
+    /**
+     * What a monster's summon effect would do now: the opponent's cards it takes, and its worth. When a forced effect
+     * has nothing of theirs to hit (YGO-237): the card of the bot's own it takes ({@code ownHit}), or the summoned
+     * monster ({@code hitsItself}).
+     */
+    record SummonEffect(List<Card> removed, int value, Card ownHit, boolean hitsItself) {
         static final SummonEffect NONE = new SummonEffect(List.of(), 0);
+
+        SummonEffect(List<Card> removed, int value) {
+            this(removed, value, null, false);
+        }
     }
 
     /**
@@ -2185,13 +2202,14 @@ final class CardRules {
                     options = new ArrayList<>(options.subList(0, Math.min(n, options.size())));
                 }
                 if (options.isEmpty() && e.forced() && "both".equals(e.side())) {
-                    List<Integer> own = new ArrayList<>();
-                    values.affected(e, board.me(), null).stream()
+                    Card hit = values.affected(e, board.me(), null).stream()
                             .filter(c -> c.location() != LOCATION_MZONE || left.stream().anyMatch(l -> same(l, c)))
-                            .forEach(c -> own.add(values.value(c)));
+                            .min(Comparator.comparingInt(values::value)).orElse(null);
                     String zone = e.zone() == null ? "" : e.zone();
-                    if ((zone.contains("monster") || zone.equals("field")) && !e.hasFilter("facedown")) own.add(Math.max(Values.CARD, attack));
-                    return new SummonEffect(List.of(), own.isEmpty() ? 0 : -own.stream().min(Integer::compare).orElseThrow());
+                    boolean canHitItself = (zone.contains("monster") || zone.equals("field")) && !e.hasFilter("facedown");
+                    int itself = Math.max(Values.CARD, attack);
+                    if (canHitItself && (hit == null || itself < values.value(hit))) return new SummonEffect(List.of(), -itself, null, true);
+                    return hit == null ? SummonEffect.NONE : new SummonEffect(List.of(), -values.value(hit), hit, false);
                 }
                 int worth = options.stream().mapToInt(c -> worthToRemove(e, c, board)).sum();
                 if (e.does("draw")) worth -= Values.CARD * options.size();   // Kuraz: each card's controller draws 1

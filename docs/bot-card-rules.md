@@ -767,7 +767,14 @@ at the end of `docs/deck-plans/demise.md` and on the board (`general-rule-candid
   strongest" check and the bot Set a monster instead of summoning the beater it used to (deck 19, -2.5 points). A
   mandatory removal with nothing of the opponent's to hit costs the bot its least valuable card it would have to take
   (Zaborg destroys itself on an empty field); a removal that also draws counts a card less per card it takes (Kuraz:
-  each card's controller draws 1).
+  each card's controller draws 1). The monster it takes doesn't attack either (YGO-237, from Lance's playtest: a bot
+  Tribute Summoned Zaborg into an empty field and he destroyed himself): the summon was scored with Zaborg's 2400 as
+  direct damage though his own effect destroys him first, which beat keeping the Tribute whenever no better summon
+  was in hand, and read as lethal once their LP were within 2400. `SummonEffect.ownHit` / `hitsItself` name the
+  monster lost, and `summonLine` leaves it out of the attackers and the field left. Theo, 2026-12-23: a forced
+  effect that would take a monster of the bot's own (itself or another) rules the summon out, unless the attacks
+  left win the duel (Zaborg destroys the bot's 1500 and attacks for their last 2000 LP); held, he keeps his effect
+  for a monster of theirs. A forced effect that takes a Spell or Trap of the bot's (Raiza) is still weighed.
 - **Floaters:** `floaterValue` adds what a monster brings when destroyed to its DEF when choosing what to Set. Spirit
   Reaper isn't one (it isn't destroyed by battle, it brings nothing), so it's Set by its DEF as before.
 - **Card Trooper:** `millBoost` and `millCount`; its number prompt (options 3, 2, 1) used to go to the Level declaration

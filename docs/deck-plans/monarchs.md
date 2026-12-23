@@ -50,7 +50,8 @@ it didn't count Gravekeeper's Spy as a flip monster, so onto an empty field it s
    monster, Raiza a card, Mobius a Spell or Trap, Thestalos a card in hand), else one with no forced effect that could
    hit the bot's own (Jinzo, Horus LV6, Kuraz, Mobius, Thestalos); never Zaborg or Raiza with nothing of theirs left.
 4. **Instant Fusion** only when the field has no fodder (call 5's cheap monsters, anything under 1500 ATK) and the bot
-   keeps more than 2000 LP after it.
+   keeps more than 2000 LP after it. The monster summoned off Bugroth is chosen as in call 3 (YGO-237): never Zaborg
+   or Raiza with nothing of theirs to hit, since the summon follows without the card rules being asked.
 5. **Tributes, cheapest first:** the opponent's monster (Soul Exchange); Amphibious Bugroth (destroyed at the End Phase
    anyway); Treeborn Frog (it comes back); a Spy that has floated (face-up in Attack Position, then in Defense); Sangan
    (its search); a Set flip monster; then the rest by ATK (the battle floaters lose their float); Tribute monsters last.
