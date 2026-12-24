@@ -11,6 +11,7 @@ import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
 import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
+import { chipsOf, frameOf, statsOf } from "./cardFacts";
 import { LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
@@ -34,7 +35,7 @@ import { THEME_OPTIONS, type ThemeSetting, useDuelTheme } from "./theme";
 import { currentAttack } from "./quietBattle";
 
 /**
- * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
+ * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a lit outline opens a menu
  * of its actions where you click it; cards you can pick light up where they are; questions that aren't about a card on
  * the field open as a dialog over the board. The bar between the two sides says what's asked and holds the phases. The
  * side panel shows the card you last hovered. Everything comes from the duel service's `state` messages; answering
@@ -754,7 +755,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board)}</strong>{" "}
             <span className="muted">
-              · {props.hasActions ? "click a card with a gold outline"
+              · {props.hasActions ? "click a card with a lit outline"
                 : prompt.kind === "SelectBattleCmd" ? "nothing can attack: move on with the phases" : "nothing to play: move on with the phases"}
             </span>
           </span>
@@ -996,7 +997,7 @@ function ResultDialog({ state, match, onNewHand, watch }: {
     ABANDONED: won ? "your opponent left the duel" : "you left the duel",
   };
   return (
-    <Dialog title={heading}>
+    <Dialog title={heading} tone={!r || r.winner === null ? undefined : won ? "win" : "lose"}>
       {r && <p className="muted">{how[r.reason]} · {r.turns} turn{r.turns === 1 ? "" : "s"}</p>}
       <div className="duel-buttons">
         {onNewHand && <button type="button" className="primary" onClick={onNewHand}>New hand</button>}
@@ -1007,7 +1008,7 @@ function ResultDialog({ state, match, onNewHand, watch }: {
   );
 }
 
-/** A Graveyard or banished pile, over the board: hover a card to read it; one with a gold outline has actions. */
+/** A Graveyard or banished pile, over the board: hover a card to read it; one with a lit outline has actions. */
 function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHover, openActions, names = {}, onSave }: {
   board: Board; seat: number; pile: Pile | "materials"; of?: string; actions: Action[]; actionMark: Mark; onClose: () => void;
   onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
@@ -1065,7 +1066,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
         )}
         {anyActions && (
           <p className="muted">
-            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a gold outline have something you can do now: click one."}
+            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a lit outline have something you can do now: click one."}
           </p>
         )}
         {onSave && pile === "deck" && (
@@ -1133,7 +1134,8 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   }
   const shown = detail && detail.passcodes.includes(code) ? detail : null;
   const live = onField && !set ? findCard(board, cardKey(card)) : null;
-  const now = live && live.monster && shown ? changedStats(live, shown) : [];
+  const now = live && live.monster && shown ? changedTraits(live, shown) : [];
+  const stats = shown ? statsOf(shown, live && live.monster ? { attack: live.attack, defense: live.defense } : null) : [];
   const relations = live ? cardRelations(board, live, sides) : [];
   return (
     <section className="duel-preview">
@@ -1146,12 +1148,20 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
         )}
         {shown && (
           <>
-            <p className="muted">
-              {shown.cardType}{shown.attribute ? ` · ${shown.attribute}` : ""}{shown.race ? ` · ${shown.race}` : ""}
-              {shown.rank ? ` · Rank ${shown.rank}` : shown.linkRating ? ` · LINK-${shown.linkRating}` : shown.level ? ` · Level ${shown.level}` : ""}
-              {shown.pendulumScale !== null && shown.pendulumScale !== undefined ? ` · Scale ${shown.pendulumScale}` : ""}
-              {shown.atk !== null ? ` · ATK ${shown.atk}${shown.linkRating ? "" : ` / DEF ${shown.def ?? "?"}`}` : ""}
-            </p>
+            <ul className="duel-card-chips" aria-label="Card type">
+              <li className={`frame ${frameOf(shown.cardType)}`}>{shown.cardType}</li>
+              {chipsOf(shown).map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            {stats.length > 0 && (
+              <dl className="duel-card-stats">
+                {stats.map((s) => (
+                  <div key={s.label} className={s.change ?? ""}>
+                    <dt>{s.label}</dt>
+                    <dd>{s.value}{s.change && <small>printed {s.printed}</small>}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {now.length > 0 && <p className="duel-preview-now">Now: {now.join(" · ")}</p>}
             {relations.length > 0 && (
               <ul className="duel-preview-relations">
@@ -1232,9 +1242,9 @@ function chainTargets(board: Board): Map<string, number[]> {
 
 /**
  * How a monster on the field differs from its printed card (YGO-121): its Attribute or Type changed by an effect
- * (Homunculus), its Level, and ATK/DEF with the change, e.g. "ATK 1500 (1100 +400)". Empty when it's as printed.
+ * (Homunculus) and its Level. Empty when it's as printed. Its ATK and DEF now are in the stat tiles (cardFacts.statsOf).
  */
-function changedStats(live: BoardCard, printed: CardDetail): string[] {
+function changedTraits(live: BoardCard, printed: CardDetail): string[] {
   const out: string[] = [];
   const attribute = bitNames(ATTRIBUTES, live.attribute);
   if (live.attribute && printed.attribute && attribute.toUpperCase() !== printed.attribute.toUpperCase())
@@ -1243,13 +1253,6 @@ function changedStats(live: BoardCard, printed: CardDetail): string[] {
   if (live.race && printed.race && race.toLowerCase() !== printed.race.toLowerCase()) out.push(`${race} (printed ${printed.race})`);
   const level = live.level & 0xff;
   if (printed.level !== null && level && level !== printed.level) out.push(`Level ${level} (printed ${printed.level})`);
-  const stat = (label: string, value: number, base: number | null) => {
-    if (base === null || value === base) return;
-    const diff = value - base;
-    out.push(`${label} ${value} (${base} ${diff > 0 ? "+" : "−"}${Math.abs(diff)})`);
-  };
-  stat("ATK", live.attack, printed.atk);
-  stat("DEF", live.defense, printed.def);
   return out;
 }
 

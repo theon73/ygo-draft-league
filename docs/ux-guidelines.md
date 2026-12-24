@@ -121,6 +121,13 @@ a plain button whose confirm dialog is `danger`.
   a phone the panels are bars above and below the field. A phase is written as a word where there is room and by
   its short name on a phone (both are in the markup; the stylesheet shows one). A breakpoint that changes what is
   rendered, not how it looks, reads `hooks/useMediaQuery`; the phases' place for Master Rule 4 and 5 is the one case.
+- The duel's panels and dialogs (YGO-241): a panel is a rounded box with the panel texture (`--panel-tex`); what is
+  asked over the board is a `Dialog` (`pages/duel/PromptDialog.tsx`) with its answers in `.duel-buttons`, which
+  styles them: an edged button, and `primary` is the yellow one (`--hot`) for the answer that goes on, in both
+  themes. Don't restyle a button inside a dialog by hand. A card's type chip takes its frame's colour from the
+  `--frame-*` tokens (`pages/duel/cardFacts.ts`). Hints say a card with something to do has a "lit outline", not a
+  gold one: it is violet in the light theme. A band across the board (the turn, the result) puts its slant on the
+  text's `::before`, because the entrance animation owns the text's `transform`.
 
 ## 5. Accessibility
 

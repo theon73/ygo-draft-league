@@ -84,6 +84,18 @@
 html[data-duel-theme] {
   font-family: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Oxanium Variable", "Rubik Variable", system-ui, sans-serif;
+  /* The card panel's type chip (YGO-241): each card frame's colour, and the ink that reads on all of them. */
+  --frame-effect: #e07f3c;
+  --frame-normal: #e6bb42;
+  --frame-spell: #22ad95;
+  --frame-trap: #de6fae;
+  --frame-fusion: #a583d9;
+  --frame-ritual: #6f9de6;
+  --frame-synchro: #d8d8e6;
+  --frame-xyz: #9a94aa;
+  --frame-link: #5a93dd;
+  --frame-token: #a9a9b6;
+  --frame-ink: #1a1140;
 }
 html[data-duel-theme="dark"] {
   color-scheme: dark;
@@ -4009,6 +4021,215 @@ html[data-duel-theme] .duel-action-next:active:not(:disabled) { box-shadow: 0 2p
   html.workspace[data-duel-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1; }
   html.workspace[data-duel-theme] .duel-layout > .duel-actions { grid-column: 1; grid-row: 2; flex-direction: row; padding-bottom: 5px; }
   html.workspace[data-duel-theme] .duel-layout > .duel-sidebar { grid-column: 1; grid-row: 3; }
+}
+
+/* ---- The Arena panels (YGO-241) --------------------------------------------------------------------------------
+   The side panel (its tabs, the card, the log, Settings), everything asked over the board (a dialog and its buttons,
+   the cards to pick from, positions, the action menu), and what crosses the board for a moment (whose turn it is,
+   coins and dice, how the duel ended). Same markup and behaviour as before; a panel is a rounded, textured box, an
+   answer is a button with an edge under it, and the yellow one is the answer that goes on. */
+html[data-duel-theme] :is(.duel-preview, .duel-log, .duel-settings, .duel-sidebar > .hand-test-panel) { border: 1.5px solid var(--border);
+  border-radius: 16px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-duel-theme] .duel-sidebar > .hand-test-panel { padding: 0.8rem 0.9rem; }
+html[data-duel-theme] :is(.duel-sidebar > *, .duel-sidebar ol, .duel-card-text, .duel-dialog, .duel-picker, .duel-name-results) {
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* The side panel's tabs: one track, the open tab filled. */
+html[data-duel-theme] nav.tabs.duel-tabs { flex-wrap: nowrap; gap: 0.2rem; padding: 0.25rem; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--surface); }
+html[data-duel-theme] .duel-tabs button { flex: 1 1 0; min-width: 0; padding: 0.4rem 0.3rem; border: 0; border-radius: 10px; background: transparent;
+  color: var(--text-2); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+html[data-duel-theme] .duel-tabs button:hover:not(.active) { background: var(--surface-2); color: var(--text); }
+html[data-duel-theme] .duel-tabs button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 rgba(var(--glow), 0.4); }
+html[data-duel-theme] .duel-tabs .tab-count { margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent);
+  color: var(--accent-ink); font-size: 0.68rem; letter-spacing: 0; }
+
+/* The card: its picture, its name, its type as chips (the first in its frame's colour), ATK and DEF as tiles, its text. */
+html[data-duel-theme] .duel-preview { gap: 0.7rem; padding: 0.8rem; }
+html[data-duel-theme] .duel-preview:not(.empty) > div { text-align: left; }
+@media (max-width: 760px) { html[data-duel-theme] .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { align-self: start; } }
+html[data-duel-theme] .duel-preview .card-image-full { border-radius: 8px; box-shadow: var(--card-shadow); }
+html[data-duel-theme] .duel-preview h3 { margin: 0 0 0.45rem; font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+html[data-duel-theme] .duel-card-chips { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+html[data-duel-theme] .duel-card-chips li { padding: 0.1rem 0.55rem; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface-2);
+  color: var(--text); font-size: 0.72rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+html[data-duel-theme] .duel-card-chips li.frame { border-color: transparent; background: var(--frame, var(--frame-effect)); color: var(--frame-ink);
+  font-weight: 700; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+html[data-duel-theme] .duel-card-chips .normal { --frame: var(--frame-normal); }
+html[data-duel-theme] .duel-card-chips .spell { --frame: var(--frame-spell); }
+html[data-duel-theme] .duel-card-chips .trap { --frame: var(--frame-trap); }
+html[data-duel-theme] .duel-card-chips .fusion { --frame: var(--frame-fusion); }
+html[data-duel-theme] .duel-card-chips .ritual { --frame: var(--frame-ritual); }
+html[data-duel-theme] .duel-card-chips .synchro { --frame: var(--frame-synchro); }
+html[data-duel-theme] .duel-card-chips .xyz { --frame: var(--frame-xyz); }
+html[data-duel-theme] .duel-card-chips .link { --frame: var(--frame-link); }
+html[data-duel-theme] .duel-card-chips .token { --frame: var(--frame-token); }
+html[data-duel-theme] .duel-card-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin: 0 0 0.55rem; }
+html[data-duel-theme] .duel-card-stats > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.4rem;
+  padding: 0.3rem 0.6rem; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface-2); text-align: left; }
+html[data-duel-theme] .duel-card-stats dt { font: 700 0.68rem/1 var(--font-display); letter-spacing: 0.14em; color: var(--text-2); }
+html[data-duel-theme] .duel-card-stats dd { margin: 0; font: 800 1.25rem/1.15 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; }
+html[data-duel-theme] .duel-card-stats dd small { display: block; font: 500 0.66rem/1.2 "Rubik Variable", system-ui, sans-serif; color: var(--text-2); }
+html[data-duel-theme] .duel-card-stats .up { border-color: var(--good-line); }
+html[data-duel-theme] .duel-card-stats .up dd { color: var(--good); }
+html[data-duel-theme] .duel-card-stats .down { border-color: var(--bad-line); }
+html[data-duel-theme] .duel-card-stats .down dd { color: var(--bad); }
+html[data-duel-theme] .duel-preview-relations { text-align: left; margin-bottom: 0.4rem; }
+html[data-duel-theme] .duel-preview p.duel-card-text { margin: 0; padding: 0.55rem 0.65rem; border-radius: 10px; background: var(--surface-2);
+  text-align: left; line-height: 1.45; }
+
+/* What happened: each line starts with a diamond in its player's colour; a new turn is a bar in that colour. */
+html[data-duel-theme] .duel-log { padding: 0.6rem 0.7rem; }
+html[data-duel-theme] .duel-log li { position: relative; padding: 0.3rem 0 0.3rem 1.1rem; border-bottom: 1px dashed var(--border-soft);
+  color: var(--text); line-height: 1.35; }
+html[data-duel-theme] .duel-log li::before { content: ""; position: absolute; left: 0.15rem; top: 0.68rem; width: 0.42rem; height: 0.42rem;
+  border-radius: 1px; background: var(--opp); transform: rotate(45deg); }
+html[data-duel-theme] .duel-log li.mine::before { background: var(--you); }
+html[data-duel-theme] .duel-log li.turn { --side: var(--opp-rgb); margin: 0.55rem 0 0.3rem; padding: 0.3rem 0.6rem; border: 0;
+  border-left: 4px solid rgb(var(--side)); border-radius: 8px; background: rgba(var(--side), 0.16); color: var(--text);
+  font: 700 0.72rem/1.3 var(--font-display); letter-spacing: 0.1em; }
+html[data-duel-theme] .duel-log li.turn.mine { --side: var(--you-rgb); background: rgba(var(--side), 0.16); border-left-color: rgb(var(--side));
+  color: var(--text); }
+html[data-duel-theme] .duel-log li.turn::before { content: none; }
+
+/* Settings: each one's name in the display face. */
+html[data-duel-theme] .duel-settings { padding: 0.9rem; }
+html[data-duel-theme] .duel-settings-label, html[data-duel-theme] .duel-settings-check span { font: 700 0.76rem/1.3 var(--font-display);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+html[data-duel-theme] .duel-settings-label strong { letter-spacing: 0.02em; color: var(--accent); }
+html[data-duel-theme] .duel-settings p { font-size: 0.78rem; line-height: 1.4; }
+
+/* A dialog: a panel edged in the accent, its title on a band that stays put while a long list scrolls under it. */
+html[data-duel-theme] .duel-dialog { width: min(30rem, 100%); padding: 0 1rem 0.95rem; border: 2px solid var(--accent); border-radius: 18px;
+  background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 5px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-duel-theme] .duel-dialog header { position: sticky; top: 0; z-index: 2; align-items: center; margin: 0 -1rem 0.7rem; padding: 0.55rem 1rem;
+  border-bottom: 1.5px solid var(--border); background: var(--surface-2); }
+html[data-duel-theme] .duel-dialog header h2 { display: flex; align-items: baseline; gap: 0.55rem; font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
+html[data-duel-theme] .duel-dialog header h2::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 1px;
+  background: var(--accent); transform: translateY(-0.08rem) rotate(45deg); }
+html[data-duel-theme] .duel-dialog header button.link { flex: none; padding: 0.12rem 0.65rem; border: 1.5px solid var(--border); border-radius: 999px;
+  color: var(--text-2); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+html[data-duel-theme] .duel-dialog header button.link:hover:not(:disabled) { border-color: var(--text-3); color: var(--text); }
+html[data-duel-theme] .duel-dialog input:not([type="checkbox"], [type="range"]) { border-width: 1.5px; border-radius: 10px; }
+/* How a duel ended, for the player who won or lost it: the band says so. */
+html[data-duel-theme] .duel-dialog:is(.win, .lose) header { border-bottom: 0; }
+html[data-duel-theme] .duel-dialog:is(.win, .lose) header h2 { color: inherit; font-size: 1.5rem; letter-spacing: 0.06em; text-transform: uppercase; }
+html[data-duel-theme] .duel-dialog:is(.win, .lose) header h2::before { background: currentColor; }
+html[data-duel-theme] .duel-dialog.win { border-color: var(--hot); }
+html[data-duel-theme] .duel-dialog.win header { background-color: var(--hot); color: var(--hot-ink);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px); }
+html[data-duel-theme] .duel-dialog.lose { border-color: var(--bad); box-shadow: 0 5px 0 var(--bad-line), var(--shadow); }
+html[data-duel-theme] .duel-dialog.lose header { background: var(--bad); color: var(--side-ink); }
+html[data-duel-theme] .duel-dialog:is(.win, .lose) header button.link { border-color: currentColor; color: inherit; }
+
+/* Why it's asked: the chain so far, or the last thing that happened. */
+html[data-duel-theme] .duel-chain { gap: 0.3rem; margin-bottom: 0.55rem; }
+html[data-duel-theme] .duel-chain li, html[data-duel-theme] .duel-dialog p.duel-context { padding: 0.35rem 0.6rem; border-left: 3px solid var(--accent);
+  border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 0.86rem; line-height: 1.4; }
+
+/* An answer: a button with an edge under it that it sinks onto when pressed. Yellow goes on (Confirm, Yes, Show). */
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button) {
+  padding: 0.5rem 1.1rem; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text);
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.05em; text-decoration: none; box-shadow: 0 3px 0 var(--border);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.15s; }
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button):hover:not(:disabled) {
+  border-color: var(--text-3); background: var(--surface-3); color: var(--text); }
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button):active:not(:disabled) {
+  transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary {
+  border-color: transparent; background-color: var(--hot); color: var(--hot-ink); font-weight: 800; box-shadow: 0 3px 0 var(--hot-low);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px); }
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary:hover:not(:disabled) {
+  border-color: transparent; background-color: var(--hot); color: var(--hot-ink); filter: brightness(1.07); }
+html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--hot-low); }
+html[data-duel-theme] .duel-buttons { gap: 0.55rem; margin-top: 0.7rem; padding-bottom: 3px; }
+html[data-duel-theme] .duel-dialog-folded { gap: 0.6rem; }
+html[data-duel-theme] .duel-dialog-folded > button { box-shadow: 0 3px 0 var(--border), var(--shadow); }
+html[data-duel-theme] .duel-dialog-folded > button.primary { box-shadow: 0 3px 0 var(--hot-low), var(--shadow); }
+/* A list of options or card names: plain rows, so a long one reads as a list. */
+html[data-duel-theme] .duel-buttons.column > button { justify-content: flex-start; text-align: left; font-family: inherit; font-weight: 500;
+  letter-spacing: 0; line-height: 1.35; white-space: normal; }
+/* How many counters to take from each card: a row per card (the class is also the counter badge on a card: undo its look). */
+html[data-duel-theme] label.duel-counter { padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 0.9rem;
+  font-weight: 500; line-height: 1.3; white-space: normal; }
+html[data-duel-theme] .duel-name-results > button { border-radius: 9px; box-shadow: none; }
+html[data-duel-theme] .duel-name-results > button:active:not(:disabled) { transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-duel-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button),
+  html[data-duel-theme] :is(.duel-pick, .duel-position) { transition: none; }
+}
+
+/* The cards to pick from, and a pile's cards: each on a tile that lifts under the pointer. A picked one is edged in the
+   accent and ticked. A tile lit for an action or a chain keeps that outline (the board's own rule). */
+html[data-duel-theme] .duel-picker { gap: 0.5rem; padding: 4px 3px 6px; }
+html[data-duel-theme] .duel-pick { padding: 0.4rem 0.35rem; border-width: 2px; border-style: solid; border-radius: 12px; background: var(--surface-2);
+  color: var(--text); transition: transform 0.08s, border-color 0.12s; }
+html[data-duel-theme] .duel-pick:not(.action, .chain, .picked) { border-color: var(--border); }
+html[data-duel-theme] .duel-pick:not(.action, .chain) { box-shadow: 0 3px 0 var(--border); }
+html[data-duel-theme] .duel-pick:hover:not(:disabled) { transform: translateY(-2px); background: var(--surface-3); }
+html[data-duel-theme] .duel-pick:hover:not(:disabled, .action, .chain, .picked) { border-color: var(--text-3); }
+html[data-duel-theme] .duel-pick :is(.card-image-small, .duel-card-back) { border-radius: 4px; }
+html[data-duel-theme] .duel-pick.picked { border-color: var(--accent); background-color: var(--surface-2);
+  background-image: linear-gradient(var(--accent-wash), var(--accent-wash)); box-shadow: 0 3px 0 var(--accent-line); }
+html[data-duel-theme] .duel-pick.picked::after { content: "✓"; position: absolute; top: 0.2rem; right: 0.2rem; width: 1.25rem; height: 1.25rem;
+  display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 800; }
+html[data-duel-theme] .duel-sort-badge { font-family: var(--font-display); }
+/* A position to summon in. */
+html[data-duel-theme] .duel-position { border: 2px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--text);
+  box-shadow: 0 3px 0 var(--border); transition: transform 0.08s, border-color 0.12s; }
+html[data-duel-theme] .duel-position:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); background: var(--surface-3); }
+html[data-duel-theme] .duel-position small { font: 700 0.76rem/1.25 var(--font-display); letter-spacing: 0.03em; }
+
+/* A card's actions, where you clicked it. */
+html[data-duel-theme] .duel-menu { padding: 0.3rem; border: 2px solid var(--accent); border-radius: 14px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 4px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-duel-theme] .duel-menu-title { padding: 0.3rem 0.6rem 0.4rem; border-bottom: 1.5px solid var(--border); color: var(--text-2);
+  font: 700 0.68rem/1.3 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; }
+html[data-duel-theme] .duel-menu button { padding: 0.5rem 0.65rem; border-radius: 9px; color: var(--text); font-weight: 600; }
+html[data-duel-theme] .duel-menu button:hover:not(:disabled), html[data-duel-theme] .duel-menu button:focus-visible { background: var(--hot);
+  color: var(--hot-ink); }
+html[data-duel-theme] .duel-menu .duel-menu-cancel { border-top: 1.5px solid var(--border); border-radius: 0 0 9px 9px; color: var(--text-2);
+  font-weight: 500; }
+html[data-duel-theme] .duel-menu .duel-menu-cancel:hover:not(:disabled), html[data-duel-theme] .duel-menu .duel-menu-cancel:focus-visible {
+  background: var(--surface-2); color: var(--text); }
+
+/* Whose turn it is, across the board: a slanted band in that player's colour (the band is the text's ::before, so
+   the text stays upright and the entrance animation, which owns the transform, carries both). */
+html[data-duel-theme] .duel-turn-banner { --side: var(--opp-rgb); }
+html[data-duel-theme] .duel-turn-banner.mine { --side: var(--you-rgb); }
+html[data-duel-theme] .duel-turn-banner span, html[data-duel-theme] .duel-turn-banner.mine span { position: relative; isolation: isolate;
+  padding: 0.45rem 3.2rem; border: 0; background: none; color: var(--side-ink); font-family: var(--font-display); font-weight: 800;
+  letter-spacing: 0.12em; white-space: nowrap; }
+html[data-duel-theme] .duel-turn-banner span::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg);
+  background: rgb(var(--side)); box-shadow: 0 6px 0 rgba(var(--side), 0.4), 0 0 26px rgba(var(--side), 0.55); }
+
+/* Coins and dice. */
+html[data-duel-theme] .duel-toss { padding: 0.7rem 1.3rem 1rem; border: 2px solid var(--accent); border-radius: 18px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 5px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-duel-theme] .duel-toss-title { font: 700 0.78rem/1.3 var(--font-display); letter-spacing: 0.12em; color: var(--text); }
+html[data-duel-theme] .duel-toss-item { font-family: var(--font-display); }
+html[data-duel-theme] .duel-toss-item:is(.heads, .tails) { border-color: var(--hot-low); color: var(--hot-ink);
+  background: radial-gradient(circle at 35% 30%, #fff, var(--hot) 55%, var(--hot-low)); box-shadow: 0 3px 0 var(--hot-low); }
+html[data-duel-theme] .duel-toss-item.die { border: 0; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 3px 0 var(--text-3); }
+
+/* How the duel ended, across the board: a band like the turn's, yellow for a win, red for a loss. */
+html[data-duel-theme] .duel-end { --band: var(--surface); --band-ink: var(--text); --band-low: var(--border);
+  background: radial-gradient(ellipse at center, var(--vignette), transparent 75%); }
+html[data-duel-theme] .duel-end.win { --band: var(--hot); --band-ink: var(--hot-ink); --band-low: var(--hot-low); }
+html[data-duel-theme] .duel-end.lose { --band: var(--bad); --band-ink: var(--side-ink); --band-low: var(--bad-line); }
+html[data-duel-theme] .duel-end span, html[data-duel-theme] .duel-end:is(.win, .lose, .draw) span { position: relative; isolation: isolate;
+  padding: 0.3rem 3.6rem; color: var(--band-ink); font-family: var(--font-display); font-weight: 800; text-shadow: none; white-space: nowrap; }
+html[data-duel-theme] .duel-end span::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg);
+  background-color: var(--band); box-shadow: 0 8px 0 var(--band-low), var(--shadow); }
+html[data-duel-theme] .duel-end.win span::before { background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 14px, transparent 14px 36px); }
+@media (max-width: 600px) {
+  html[data-duel-theme] .duel-end span { padding: 0.3rem 2rem; font-size: clamp(1.8rem, 9vw, 2.6rem); letter-spacing: 0.06em; }
+  html[data-duel-theme] .duel-turn-banner span { padding: 0.4rem 2rem; }
 }
 
 /* The watch page with a game on screen (YGO-202): the match's line (where it's from, the score, its rules) opens the duel's

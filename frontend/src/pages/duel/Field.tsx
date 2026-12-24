@@ -20,7 +20,7 @@ export function cardKey(c: CardRef): string {
 export type Pile = "graveyard" | "banished" | "extra" | "deck";
 
 /**
- * How a card or pile is lit up now: it has actions (gold outline), it can be chained (flashing), it can be picked
+ * How a card or pile is lit up now: it has actions (lit outline), it can be chained (flashing), it can be picked
  * (outlined), it's picked, or it can be attacked.
  */
 // "selectable", not "select": that is the Select drop-down's class (min-width 12rem), which widened pickable slots.

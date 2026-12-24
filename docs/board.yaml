@@ -394,6 +394,19 @@ items:
       name. A set to pick from (like Dueling Nexus; Theo can share examples), and uploading your own file. To decide:
       who sees uploads (the opponent, spectators), moderation, sizes and storage (R2), and how titles are earned.
 
+  - id: cosmetic-animations
+    title: "Cosmetics: choose your own destroy and Tribute animations"
+    status: idea
+    epic: platform
+    needs: [arena-motion]
+    notes: >
+      Theo, 2026-12-23, a later refinement that needs a discussion first: more animations for a card being
+      destroyed, Tributed and so on, and each player picks which one plays when they destroy the opponent's cards
+      (or their own, when that is the effect). Builds on Arena 5's motion. To decide: which events get a choice
+      (destroyed, Tributed, banished, sent to the Graveyard), whose choice plays (the player whose effect did it),
+      what the opponent and spectators see, how animations are earned or unlocked, and a setting to see only the
+      standard ones.
+
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
@@ -459,21 +472,26 @@ items:
       the panels show them: today the page only knows your own picture, the opponent's name and a bot's deck.
       Backend: Duels.View and the watch views; optional fields, absent for duels the page loaded before.
 
-  - id: arena-panels
+  - id: YGO-241
     title: "Arena 4: card panel, log, settings, and every dialog"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-240]
     notes: >
       The side panel (card detail with its stats and type chips, "What happened", Settings) and everything asked
       over the board: the chain prompt and its folded buttons (YGO-237), card pickers, pile views, positions,
       declarations, the result dialog, the "can't go on" notice. Same behaviour, the Arena's panels and buttons.
+      Built: the card's type as chips (the first in its frame's colour) and ATK / DEF tiles that show a monster's
+      values now, green or red with the printed value when an effect changed them; log lines start with a diamond
+      in their player's colour; dialogs and the action menu as panels with edged buttons (yellow goes on); "Your
+      turn", Victory and Defeat as slanted bands; "gold outline" in the hints is now "lit outline" (it is violet in
+      the light theme). Not tried: a live duel, a real iPhone.
 
   - id: arena-motion
     title: "Arena 5: motion and sound with weight"
     status: next
     epic: duel-arena
-    needs: [arena-panels]
+    needs: [YGO-241]
     notes: >
       Lance: Nexus's effects and sounds add a lot; the less purely utilitarian the better, without losing
       usability. Today's animations and synthesised sounds (YGO-116, YGO-117) made bigger: a summon lands with
