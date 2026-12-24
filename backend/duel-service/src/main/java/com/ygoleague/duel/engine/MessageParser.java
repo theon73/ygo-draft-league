@@ -19,6 +19,22 @@ final class MessageParser {
 
     private MessageParser() {}
 
+    /**
+     * Every message one of the core's stands for: one, except a swap (YGO-254), which is two moves. The core sends
+     * MSG_SWAP for two cards that trade places keeping their zones' numbers (Creature Swap between zones of the same
+     * number), and two MSG_MOVEs otherwise; either way, the screen and the bots see two moves.
+     */
+    static List<Message> parseAll(int type, ByteBuffer body) {
+        if (type != MSG_SWAP) return List.of(parse(type, body));
+        ByteBuffer b = body.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+        int code1 = b.getInt();
+        CardRef at1 = place(b);
+        int code2 = b.getInt();
+        CardRef at2 = place(b);
+        return List.of(new Move(withCode(at1, code1), new CardRef(code1, at2.controller(), at2.location(), at2.sequence(), at1.position()), 0),
+                new Move(withCode(at2, code2), new CardRef(code2, at1.controller(), at1.location(), at1.sequence(), at2.position()), 0));
+    }
+
     static Message parse(int type, ByteBuffer body) {
         ByteBuffer b = body.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         return switch (type) {

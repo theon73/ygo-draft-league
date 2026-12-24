@@ -102,3 +102,26 @@ describe("plan: an ace's intro (YGO-243)", () => {
     expect(off.duration).toBeLessThan(plan(state([]), summoned(true), 1).duration);
   });
 });
+
+describe("plan: a card's effect without a chain link (YGO-254)", () => {
+  it("lights the card up before the move it causes, which starts as the light fades", () => {
+    const meltiel: CardRef = { code: 49905576, name: "Meltiel, Sage of the Sky", controller: 1, location: LOCATION.MZONE, sequence: 0, position: POS.FACEUP_ATTACK };
+    const solemn = ref(LOCATION.SZONE, 1, 0);
+    const cues = plan(state([]), state([{ kind: "Cause", by: meltiel },
+      { kind: "Move", from: solemn, to: ref(LOCATION.GRAVE, 6, 0), reason: REASON.DESTROY | 0x40 }]), 1).cues;
+    expect(cues.map((c) => c.kind)).toEqual(["cause", "move"]);
+    const [cause, move] = cues as [Extract<Cue, { kind: "cause" }>, Extract<Cue, { kind: "move" }>];
+    expect(cause.anchor).toBe("1:4:0");
+    expect(move.at).toBeGreaterThan(cause.at);
+    expect(move.at).toBeLessThan(cause.at + cause.dur);
+    expect(move.leave).toBe("destroy");
+  });
+
+  it("plays Creature Swap's two moves as monsters crossing the field, neither leaving it", () => {
+    const mine = { ...ref(LOCATION.MZONE, 2, 0), code: 49905576 }, theirs = { ...ref(LOCATION.MZONE, 0, 1), code: 73001017 };
+    const cues = plan(state([]), state([
+      { kind: "Move", from: theirs, to: { ...theirs, controller: 0, sequence: 3 }, reason: 0 },
+      { kind: "Move", from: mine, to: { ...mine, controller: 1, sequence: 0 }, reason: 0 }]), 1).cues as Extract<Cue, { kind: "move" }>[];
+    expect(cues.map((c) => [c.from, c.to, c.land, c.leave])).toEqual([["1:4:0", "0:4:3", "field", undefined], ["0:4:2", "1:4:0", "field", undefined]]);
+  });
+});

@@ -42,6 +42,17 @@ class HarpiesPlanEngineTest {
     }
 
     @Test
+    void aMonsterTakenWithCreatureSwapStillSaysWhoseItIs() {
+        // YGO-254: the board says who owns a taken card, so the screen can mark it.
+        Turn t = play(List.of(monster(KAMAKIRI, 0), monster(CYBER_HARPIE, 1), hand(CREATURE_SWAP)), deck(HUNTER_OWL),
+                List.of(monster(BLUE_EYES, 0)));
+        Board.Card blueEyes = t.onField(BLUE_EYES);
+        assertThat(blueEyes.taken()).isTrue();
+        assertThat(blueEyes.owner()).isEqualTo(1 - t.seat());
+        assertThat(t.onField(CYBER_HARPIE).taken()).isFalse();
+    }
+
+    @Test
     void theSwapWaitsWithoutAMonsterThatBeatsTheKamakiri() {
         Turn t = play(List.of(monster(KAMAKIRI, 0), hand(CREATURE_SWAP)), deck(HUNTER_OWL), List.of(monster(BLUE_EYES, 0)));
         assertThat(t.chained()).doesNotContain(CREATURE_SWAP);

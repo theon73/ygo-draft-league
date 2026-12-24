@@ -67,6 +67,8 @@ export type Cue =
   | { kind: "lp"; at: number; dur: number; seat: number; change: number; lp: number }
   /** A chain link: activated on a card (a badge appears; `anchor` null when the card isn't on the field), resolving, negated, or done. */
   | { kind: "chain"; at: number; dur: number; link: number; anchor: Anchor | null }
+  /** A card's effect acting without a chain link (YGO-254): the card lights up just before what it does. */
+  | { kind: "cause"; at: number; dur: number; anchor: Anchor }
   | { kind: "link"; at: number; dur: number; link: number; state: "solving" | "negated" | "solved" }
   | { kind: "chainEnd"; at: number; dur: number }
   /** Coins tossed or dice rolled (YGO-116): shown over the board before the effect carries out. */
@@ -92,7 +94,7 @@ const EMPTY: Plan = { cues: [], duration: 0 };
 
 /** How long each kind of cue takes at 100% speed. */
 const MS = {
-  move: 650, shake: 420, draw: 520, stagger: 160, flip: 600, turn: 500, attack: 800, lp: 900, lpGap: 700,
+  move: 650, cause: 650, shake: 420, draw: 520, stagger: 160, flip: 600, turn: 500, attack: 800, lp: 900, lpGap: 700,
   chain: 650, solving: 500, negated: 700, solved: 200,
   /** A pause after a card lands or turns, so each action reads as its own beat. */
   beat: 250,
@@ -261,6 +263,14 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
         t += MS.lpGap * k;
         break;
       }
+      case "Cause": {
+        const anchor = onField(e.by) ? anchorOf(e.by) : null;
+        if (!anchor) break;
+        const dur = MS.cause * k;
+        cues.push({ kind: "cause", at: t, dur, anchor });
+        t += dur * 0.7; // what it does starts as the light fades
+        break;
+      }
       case "Chaining": {
         const anchor = onField(e.card) ? anchorOf(e.card) : null;
         const dur = MS.chain * k;
@@ -331,6 +341,7 @@ export function bannerWait(prev: DuelState | null, next: DuelState): number {
 /** Whose action an event is, to play your own a little faster. */
 function actor(e: DuelEvent): number | null {
   switch (e.kind) {
+    case "Cause": return e.by.controller;
     case "Move": return e.from.controller;
     case "Draw": return e.player;
     case "PosChange": return e.card.controller;

@@ -2469,6 +2469,12 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 }
 .duel-card .card-image-small, .duel-card .duel-card-back, .duel-pile .card-image-small { width: var(--card-w); }
 .duel-card.defense .duel-card-face, .duel-card.defense .duel-card-back { transform: rotate(90deg); }
+/* YGO-254: the opponent's cards face you across the table, upside down to you (as their own player would read them).
+   It goes by the side a card stands on, not its owner: a monster taken with Creature Swap turns with its new side. The
+   separate `rotate` property adds to Defense Position's `transform` and the animations' own transforms. Their stats,
+   badges and pile labels stay upright. The animations read --turn to fly and shatter a card the same way round. */
+.duel-side-theirs, .duel-extra-zone.theirs { --turn: 180deg; }
+.duel-card > :is(.duel-card-face, .duel-card-back, .duel-peek), .duel-xyz-under, .duel-pile > .duel-card-face { rotate: var(--turn, 0deg); }
 .duel-card-face { display: inline-block; vertical-align: top; line-height: 0; }
 /* YGO-236: iPhone Safari drew nothing for a board card's image (the flying copy, a plain sized box, showed fine): the
    image box had to take its height from its aspect ratio inside a flex box. The board's boxes get their height from
@@ -4495,3 +4501,8 @@ html[data-theme] .duel-ace-text em b { display: inline-block; margin: 0 0.35em; 
   html.workspace .deck-main.deck-main-scrolls { overflow-y: auto; overscroll-behavior: contain; }
   html.workspace .deck-main .deck-hint { margin: 0.5rem 0 0; }
 }
+
+/* YGO-254: on the opponent's side everything sits at the card's turned-round ends, as on a real mat seen from across
+   the table: the stats along its top edge (the card's own bottom) and the counters at the bottom left. */
+:is(.duel-side-theirs, .duel-extra-zone.theirs) .duel-card > .duel-stats { bottom: auto; top: 1px; }
+:is(.duel-side-theirs, .duel-extra-zone.theirs) .duel-card > .duel-badges { top: auto; bottom: 1px; }

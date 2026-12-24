@@ -38,6 +38,8 @@ final class Duel implements AutoCloseable {
     final Set<Integer> missingData = new LinkedHashSet<>();
     final Set<String> missingScripts = new LinkedHashSet<>();
     final List<String> errors = new ArrayList<>();
+    /** What a script run by {@link #ask} printed with Debug.Message; null while none runs. */
+    private List<String> said;
 
     /** The core's per-player options ({@code OCG_Player}). */
     record Team(int startingLp, int startingHand, int drawPerTurn) {}
@@ -154,22 +156,29 @@ final class Duel implements AutoCloseable {
     /** A card as a query read it: {@code null} fields weren't asked for. Stats are current (after effects). */
     record Queried(int code, int position, int type, int level, int rank, int attribute, long race, int attack,
                    int defense, List<Board.Counter> counters, com.ygoleague.duel.engine.Message.CardRef equippedTo,
-                   List<com.ygoleague.duel.engine.Message.CardRef> targets, List<Integer> materials, int lscale, int rscale) {}
+                   List<com.ygoleague.duel.engine.Message.CardRef> targets, List<Integer> materials, int lscale, int rscale,
+                   int owner) {}
 
     /** The properties the board view reads. */
     static final int BOARD_QUERY = Ocg.QUERY_CODE | Ocg.QUERY_POSITION | Ocg.QUERY_TYPE | Ocg.QUERY_LEVEL
             | Ocg.QUERY_RANK | Ocg.QUERY_ATTRIBUTE | Ocg.QUERY_RACE | Ocg.QUERY_ATTACK | Ocg.QUERY_DEFENSE
             | Ocg.QUERY_EQUIP_CARD | Ocg.QUERY_TARGET_CARD | Ocg.QUERY_COUNTERS
-            | Ocg.QUERY_OVERLAY_CARD | Ocg.QUERY_LSCALE | Ocg.QUERY_RSCALE;   // YGO-188: Xyz materials, Pendulum Scales
+            | Ocg.QUERY_OVERLAY_CARD | Ocg.QUERY_LSCALE | Ocg.QUERY_RSCALE   // YGO-188: Xyz materials, Pendulum Scales
+            | Ocg.QUERY_OWNER;   // YGO-254: a card controlled by the other player shows whose it is
 
     /**
      * Every card in one of a player's locations ({@code OCG_DuelQueryLocation}), in sequence order; for the Monster and
      * Spell &amp; Trap Zones, an empty zone is {@code null}. Reads the duel, never changes it.
      */
     List<Queried> query(int team, int location) {
+        return query(team, location, BOARD_QUERY);
+    }
+
+    /** The same, reading the properties in {@code flags}. */
+    List<Queried> query(int team, int location, int flags) {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment info = a.allocate(Ocg.QUERY_INFO);
-            info.set(JAVA_INT, 0, BOARD_QUERY);
+            info.set(JAVA_INT, 0, flags);
             info.set(JAVA_BYTE, 4, (byte) team);
             info.set(JAVA_INT, 8, location);
             MemorySegment len = a.allocate(JAVA_INT);
@@ -195,12 +204,12 @@ final class Duel implements AutoCloseable {
         com.ygoleague.duel.engine.Message.CardRef equippedTo = null;
         List<com.ygoleague.duel.engine.Message.CardRef> targets = List.of();
         List<Integer> materials = List.of();
-        int lscale = 0, rscale = 0;
+        int lscale = 0, rscale = 0, owner = -1;
         while (true) {
             int flag = b.getInt();
             if (flag == Ocg.QUERY_END)
                 return new Queried(code, position, type, level, rank, attribute, race, attack, defense, counters, equippedTo,
-                        targets, materials, lscale, rscale);
+                        targets, materials, lscale, rscale, owner);
             int next = b.position() + size - 4;
             switch (flag) {
                 case Ocg.QUERY_CODE -> code = b.getInt();
@@ -228,6 +237,7 @@ final class Duel implements AutoCloseable {
                     for (int i = 0; i < n; i++) list.add(b.getInt());
                     materials = List.copyOf(list);
                 }
+                case Ocg.QUERY_OWNER -> owner = Byte.toUnsignedInt(b.get());
                 case Ocg.QUERY_LSCALE -> lscale = b.getInt();
                 case Ocg.QUERY_RSCALE -> rscale = b.getInt();
                 case Ocg.QUERY_COUNTERS -> {
@@ -391,11 +401,32 @@ final class Duel implements AutoCloseable {
         }
     }
 
+    /**
+     * Runs a Lua chunk in the duel and returns the lines it printed with {@code Debug.Message} (YGO-254: questions the
+     * query API can't answer, such as which card's effect moved a card). The chunk must only read: it runs between
+     * {@code process} calls, and anything it changed would differ from a replay that doesn't ask.
+     */
+    List<String> ask(String lua) {
+        byte[] bytes = lua.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        said = new ArrayList<>();
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment buf = a.allocate(bytes.length);
+            MemorySegment.copy(bytes, 0, buf, JAVA_BYTE, 0, bytes.length);
+            int ok = (int) ocg.loadScript.invokeExact(handle, buf, bytes.length, a.allocateFrom("ask.lua"));
+            return ok == 0 ? List.of() : List.copyOf(said);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        } finally {
+            said = null;
+        }
+    }
+
     @SuppressWarnings("unused")
     private void log(MemorySegment payload, MemorySegment text, int type) {
         try {
             String s = text.reinterpret(Integer.MAX_VALUE).getString(0);
-            if (type == 0 || type == 3) errors.add(s);   // OCG_LOG_TYPE_ERROR, OCG_LOG_TYPE_UNDEFINED
+            if (type == 1 && said != null) said.add(s);   // OCG_LOG_TYPE_FROM_SCRIPT, from ask's script
+            else if (type == 0 || type == 3) errors.add(s);   // OCG_LOG_TYPE_ERROR, OCG_LOG_TYPE_UNDEFINED
         } catch (Throwable t) {
             errors.add("log: " + t);
         }

@@ -22,6 +22,10 @@ public sealed interface Message {
             MSG_DAMAGE = 91, MSG_RECOVER = 92, MSG_PAY_LPCOST = 100, MSG_ATTACK = 110, MSG_TOSS_COIN = 130, MSG_TOSS_DICE = 131,
             MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143, MSG_CARD_HINT = 160;
+    /** The core's swap of two cards' places (Creature Swap): parsed into two {@link Move}s (YGO-254). */
+    int MSG_SWAP = 55;
+    /** Not the core's: the duel service's own {@link Cause} (YGO-254). */
+    int MSG_CAUSE = -2;
 
     /** The core's message type ({@code MSG_*}). */
     int type();
@@ -100,6 +104,15 @@ public sealed interface Message {
      */
     record Move(CardRef from, CardRef to, long reason) implements Message {
         public int type() { return MSG_MOVE; }
+    }
+
+    /**
+     * A face-up card on the field whose effect moved the next {@link Move}'s card without a chain link of its own
+     * (YGO-254): Meltiel, Sage of the Sky destroying a card as a Counter Trap resolves. Not from the core: the duel
+     * service asks the core (in Lua: the moved card's reason effect) and says so just before the move.
+     */
+    record Cause(CardRef by) implements Message {
+        public int type() { return MSG_CAUSE; }
     }
 
     long REASON_DESTROY = 0x1, REASON_BATTLE = 0x20, REASON_SPSUMMON = 0x800;
