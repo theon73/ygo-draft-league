@@ -1,0 +1,35 @@
+# The duel engine on macOS arm64 (YGO-253), the platform development runs it on: the same build and tests as CI's
+# "Duel engine" job, which checks Linux x64 on every pull request and merge. Kept out of CI because GitHub's macOS
+# arm64 runners are scarce ("not acquired by Runner ... capacity constraints"): a queued Mac job there held both
+# deploys. A failure here blocks nothing; GitHub emails it like any failed workflow.
+# By hand: GitHub → Actions → Duel engine on macOS → Run workflow (any branch).
+name: Duel engine on macOS
+
+on:
+  schedule:
+    - cron: '41 6 * * 1'   # Mondays 06:41 UTC, on main (off the hour: GitHub's scheduler is busiest at :00)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Duel engine (macos-15)
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: backend/duel-service/vendor
+          key: engine-vendor-${{ runner.os }}-${{ hashFiles('backend/duel-service/fetch-vendor.sh') }}
+      - run: ./gradlew :duel-service:checkEngineCoverage :duel-service:engineTest
