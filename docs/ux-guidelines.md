@@ -17,7 +17,8 @@ or note it on the board. Written in YGO-144; change it when a decision changes, 
   and page titles (`h1`): "Bot Duel", "Card Database", "My Leagues", "Gauntlet Stats". Small words stay lower case
   ("Create a League").
 - **Sentence case for everything else:** headings inside a page, buttons, tabs, actions in menus ("Draft order",
-  "Draw again", "Sign out").
+  "Draw again", "Sign out"). Write them that way in the code: the stylesheet shows buttons, tabs, tags and section
+  labels in capitals (YGO-247), and screen readers and copied text keep the sentence case.
 - **Buttons say what happens**, as a verb phrase: "Complete the league", "Start the draft", "Draw at random". Not "OK"
   or "Submit". A confirm dialog's button repeats the action ("Concede"), not "Yes".
 - **Errors say what's wrong and, if it isn't obvious, what to do:** "Add at least two players before drawing seats".
@@ -51,7 +52,9 @@ trees with `indent`, and put secondary detail in `hint` instead of brackets in t
 
 **Buttons:** `primary` for the one main action in a view (at most one per section), plain for other actions, `ghost`
 for Cancel and quiet actions, `link` for actions that sit in text, and `sm` in dense places. A destructive action is
-a plain button whose confirm dialog is `danger`.
+a plain button whose confirm dialog is `danger`. Those kinds, and a button with no class at all, are drawn as the
+Arena's buttons (the display face, an edge underneath). A button with a class of its own (a tab, a chip, a row, a
+card) gets none of that, so give a new real button one of the kinds instead of a new class.
 
 ## 3. Layout
 
@@ -116,6 +119,22 @@ a plain button whose confirm dialog is `danger`.
     indigo turns brown); pair it with `--accent-line` when the highlight needs the accent's colour.
   - Never write "white" or "black" for text on a fill, or a dark backing over a picture: use the fill's ink token
     and `--scrim`. A drawn object (a card back, a coin, a die, a token's face) keeps its own colours in both themes.
+- The shapes (YGO-247), the same on every page as on the duel screen. Reuse these; don't draw a new box, tag or
+  switch.
+  - **Sky:** the night behind every page is `body`'s, so a page or a section has no background of its own. Stars
+    show only beside the page's column.
+  - **Panel:** `panel`, or on a box with its own class `background: var(--weave), var(--surface)`, `--border`,
+    `--radius` and `box-shadow: 0 3px 0 var(--edge)`. A box inside a panel is plain (no weave, no edge).
+  - **Headings:** a page's `h1` carries the slanted yellow mark by itself. `h4` and `h5` are small labels in
+    capitals over a section; a heading that is a name or a sentence is an `h3`, or is listed with the dialog's and
+    the empty state's where `h4` is styled.
+  - **Tags:** `badge` and `pill` are slanted with upright words. The shape is drawn behind the words, so a new
+    variant sets `--tag-bg`, `--tag-ink` and `--tag-line`, never `background` or `border`. `badge you` marks you.
+  - **Tabs and switches:** `nav.tabs` is one track with the open tab lit (`small` for tabs inside a page);
+    `layout-toggle` is the same for a two- or three-way view switch.
+  - **Yours is in your colour:** your row, your match, your column and your name use `--you` (`--you-wash`,
+    `--you-line`), as your side of the field does. Yellow (`--hot`, the accent) means something to do: a primary
+    button, a "Needs you" row, your pick. Pink (`--opp`) on a "Needs you" row is a person waiting on an answer.
 - The duel field (YGO-239): the mat (`.duel-mat`: both sides and the row between them) is tilted from 761px up
   and flat on a phone, so anything placed inside it must work at both; hands and everything else stay upright. A
   zone's colour comes from `--side`, set to `--you-rgb` or `--opp-rgb` by its side; use `rgba(var(--side), …)` for

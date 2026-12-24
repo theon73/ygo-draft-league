@@ -332,7 +332,7 @@ export default function StatsPage() {
                     <tr key={p.name} className={p.you ? "mine" : undefined}>
                       <td className="standings-player">
                         <PlayerAvatar name={p.name} passcode={p.avatarPasscode} size="sm" />
-                        <PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="badge">you</span>}
+                        <PlayerLink userId={p.userId} name={p.name} />{p.you && <span className="badge you">you</span>}
                       </td>
                       <td className="hide-phone">{p.gauntlets}</td>
                       <td className="hide-phone">{p.decks}</td>
@@ -416,7 +416,7 @@ function LadderTab({ ladder, error }: { ladder: GauntletLadder | null; error: st
                   <td className="standings-player">
                     <PlayerAvatar name={r.name} passcode={r.avatarPasscode} size="sm" />
                     <Link to={`/players/${r.userId}`} title="Their profile: results and rating over time">{r.name}</Link>
-                    {r.you && <span className="badge">you</span>}
+                    {r.you && <span className="badge you">you</span>}
                     {r.friend && !friendsOnly && <span className="badge neutral" title="Your friend">friend</span>}
                   </td>
                   <td><strong className={r.provisional ? "rating-tag provisional" : undefined}

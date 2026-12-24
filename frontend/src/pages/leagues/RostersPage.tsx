@@ -247,7 +247,7 @@ function RosterColumn({ roster, flash, groups }: { roster: Roster; flash: boolea
       <h5 className="roster-head">
         <PlayerAvatar name={roster.displayName} passcode={roster.avatar} size="md" />
         <Link to={roster.memberId}>{roster.displayName}</Link>
-        {roster.you && <span className="badge">you</span>}
+        {roster.you && <span className="badge you">you</span>}
       </h5>
       {roster.teamName && <p className="muted roster-team">{roster.teamName}</p>}
       <p className="muted roster-counts">{roster.counts.total} card{roster.counts.total === 1 ? "" : "s"}</p>

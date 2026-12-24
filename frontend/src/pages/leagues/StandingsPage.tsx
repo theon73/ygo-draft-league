@@ -102,7 +102,7 @@ export default function StandingsPage() {
                     <td>{r.rank}</td>
                     <td className="standings-player">
                       <PlayerAvatar name={r.name} passcode={r.avatar} size="sm" />
-                      <Link to={`../rosters/${r.memberId}`}>{r.name}</Link>{r.you && <span className="badge">you</span>}
+                      <Link to={`../rosters/${r.memberId}`}>{r.name}</Link>{r.you && <span className="badge you">you</span>}
                       {r.teamName && <span className="muted"> {r.teamName}</span>}
                     </td>
                     <td className="hide-phone">{r.played}</td><td><strong>{r.wins}</strong></td><td>{r.losses}</td>

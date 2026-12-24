@@ -66,6 +66,11 @@
   --hot-low: #b8901a;
   --panel-tex: rgba(255, 255, 255, 0.035);
   --shadow: 0 10px 30px rgba(6, 3, 24, 0.6);
+  /* The shapes (YGO-247): a panel's weave and the edge under it, and your colour as a wash and a line. */
+  --weave: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 9px);
+  --edge: rgba(0, 0, 0, 0.3);
+  --you-wash: rgba(var(--you-rgb), 0.12);
+  --you-line: rgba(var(--you-rgb), 0.55);
 
   /* Card frames, for small markers only */
   --monster: #c98d4f;
@@ -86,8 +91,8 @@
   /* The bright middle of an effect drawn over the board (YGO-242): a flash, a slash, a spark. */
   --fx-core: #ffffff;
 
-  --radius: 10px;
-  --radius-sm: 6px;
+  --radius: 14px;
+  --radius-sm: 9px;
   --page-width: 1080px;
   --gutter: 16px;
 
@@ -153,9 +158,11 @@ html[data-theme="light"] {
   --hot-low: #c79a12;
   --panel-tex: rgba(31, 22, 80, 0.03);
   --shadow: 0 10px 30px rgba(31, 22, 80, 0.22);
+  --edge: rgba(31, 22, 80, 0.13);
+  --you-wash: rgba(var(--you-rgb), 0.09);
 }
 /* The display face on what a duel is read by: Life Points, a monster's stats, the phases, headings and tabs. */
-html[data-theme] :is(h1, h2, h3, .duel-lp, .duel-stats, .duel-phases li > *, .duel-tabs button,
+html[data-theme] :is(h1, h2, h3, h4, h5, h6, .duel-lp, .duel-stats, .duel-phases li > *, .duel-tabs button,
   .duel-hit, .duel-middle strong) { font-family: var(--font-display); }
 html[data-theme] .duel-phases li > * { font-weight: 700; letter-spacing: 0.04em; }
 /* The top bar and footer darken what is behind them, which on the light theme reads as grey. */
@@ -167,13 +174,33 @@ html[data-theme] .duel-pile-label { position: relative; z-index: 1; padding: 0 0
    Base elements
    ========================================================================== */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); min-height: 100vh; }
+body { margin: 0; min-height: 100vh; }
+/* The sky (YGO-247): the duel field's night behind every page, still while the page scrolls. It ends in --bg, the
+   colour every text is checked against. The stars are a layer of their own, so they can be fainter than the field's. */
+body::before, body::after { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none; }
+body::before { background:
+  radial-gradient(1100px 480px at 50% -180px, rgba(var(--opp-rgb), 0.17), transparent 70%),
+  radial-gradient(800px 400px at 88% -60px, rgba(var(--you-rgb), 0.11), transparent 70%),
+  linear-gradient(var(--sky-top), var(--bg) 70%); }
+body::after { opacity: 0.6; background-image: radial-gradient(var(--star) 1px, transparent 1.6px), radial-gradient(var(--star) 0.8px, transparent 1.4px);
+  background-size: 210px 180px, 290px 250px; background-position: 30px 40px, 140px 110px;
+  /* Only beside the page's column: a star behind a line of text reads as a stray full stop. */
+  --column: calc(var(--page-width) / 2);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - var(--column) - 3rem), transparent calc(50% - var(--column)), transparent calc(50% + var(--column)), #000 calc(50% + var(--column) + 3rem));
+  mask-image: linear-gradient(90deg, #000 calc(50% - var(--column) - 3rem), transparent calc(50% - var(--column)), transparent calc(50% + var(--column)), #000 calc(50% + var(--column) + 3rem)); }
+/* Headings (YGO-247): a page's title carries the slanted yellow mark; h4 and h5 are small labels in capitals over a
+   section; a heading that is a sentence (a dialog's, an empty state's) says so where it is styled. */
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; color: var(--text); }
-h1 { font-size: 1.65rem; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 1.3rem; margin: 0; font-weight: 700; }
-h3 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
-h4 { font-size: 1rem; margin: 1.5rem 0 0.4rem; }
-h5 { font-size: 0.92rem; margin: 1rem 0 0.3rem; }
+h1 { font-size: 1.65rem; margin: 0; font-weight: 800; letter-spacing: 0.01em; }
+h1::before { content: ""; display: inline-block; width: 0.42em; height: 0.82em; margin-right: 0.45em; border-radius: 2px; background: var(--hot);
+  transform: skewX(-14deg); vertical-align: -0.07em; }
+h2 { font-size: 1.3rem; margin: 0; font-weight: 800; letter-spacing: 0.01em; }
+h3 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; letter-spacing: 0.01em; }
+h4, h5 { font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); }
+h4 { font-size: 0.84rem; margin: 1.5rem 0 0.4rem; }
+h5 { font-size: 0.8rem; margin: 1rem 0 0.3rem; }
+/* An h4 that is a name or a sentence (a dialog's question, a player, a card) reads as a title. */
+:is(dialog, .empty, .features, .roster-header) h4 { font-size: 1.1rem; letter-spacing: 0.01em; text-transform: none; color: var(--text); }
 h6 { font-size: 0.72rem; margin: 0.6rem 0 0.2rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
 p { margin: 0.6rem 0; }
 a { color: inherit; text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
@@ -199,18 +226,29 @@ button, a.button {
   padding: 0.45rem 0.9rem; border-radius: var(--radius-sm);
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   cursor: pointer; text-decoration: none; white-space: nowrap;
-  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, filter 0.12s;
 }
+/* The Arena's buttons (YGO-247): the display face in capitals, and under a button that does something, an edge it
+   sinks onto when pressed. Only a plain button and the named kinds get these, never a button with a class of its
+   own (a tab, a chip, a row, a menu item), nor one on the duel screen: their own rules draw those. */
+:is(button:not([class]), button:is(.primary, .danger, .sm, .ghost), a.button):where(:not(.link, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+  border-bottom-width: 3px; }
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, :disabled, .duel-layout *, .duel-dialog-layer *, .duel-menu *)):active {
+  transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
 button:hover:not(:disabled), a.button:hover { background: var(--surface-3); border-color: var(--text-3); color: var(--text); }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.primary:hover:not(:disabled), a.button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }
+/* The yellow one is the answer that goes on, in both themes. */
+button.primary, a.button.primary, button.primary:hover:not(:disabled), a.button.primary:hover {
+  background: var(--hot); border-color: transparent; border-bottom-color: var(--hot-low); color: var(--hot-ink); font-weight: 800; }
+button.primary:hover:not(:disabled), a.button.primary:hover { filter: brightness(1.08); }
 button.danger { background: transparent; border-color: var(--bad-line); color: var(--bad); }
 button.danger:hover:not(:disabled) { background: var(--bad-wash); border-color: var(--bad); color: var(--bad); }
-button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
-button.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; color: var(--text); }
-button.sm, a.button.sm { padding: 0.28rem 0.65rem; font-size: 0.8rem; }
+button.ghost, a.button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+button.ghost:hover:not(:disabled), a.button.ghost:hover { background: var(--surface-2); border-color: transparent; color: var(--text); }
+button.sm, a.button.sm { padding: 0.28rem 0.65rem; font-size: 0.78rem; }
 button.link { background: none; border: none; color: var(--text-2); padding: 0 0.35rem; font-size: 0.85rem; font-weight: 500;
   text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
 button.link:hover:not(:disabled) { background: none; color: var(--accent-strong); }
@@ -246,7 +284,7 @@ form.inline input { width: 10rem; }
 
 /* Tables */
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-2); font-weight: 600;
+th { text-align: left; font-family: var(--font-display); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); font-weight: 700;
   padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
 td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
 tbody tr:hover td { background: rgba(255, 255, 255, 0.015); }
@@ -263,22 +301,30 @@ summary:hover { color: var(--text); }
 /* ==========================================================================
    Shared components
    ========================================================================== */
-.panel { border: 1px solid var(--border-soft); background: var(--surface); border-radius: var(--radius); padding: 0.9rem 1.1rem; margin: 0.75rem 0; }
+/* A panel (YGO-247): a rounded face with a faint weave and an edge under it, like the duel's. */
+.panel { border: 1px solid var(--border); background: var(--weave), var(--surface); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge);
+  padding: 0.9rem 1.1rem; margin: 0.75rem 0; }
 details.panel summary { font-weight: 600; color: var(--text); }
 
-/* Pills / badges. The plain .badge marks "you" and roles; variants carry a status. */
-.badge { display: inline-block; margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; line-height: 1.5; padding: 0 0.45rem; border-radius: 999px;
-  background: var(--accent-wash); color: var(--accent); border: 1px solid var(--accent-line); vertical-align: 0.1em; white-space: nowrap; }
-.badge.neutral { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
-.badge.good, .badge.status-executed, .badge.owned { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
-.badge.status-open, .badge.status-pending_approval, .badge.ban-limited, .badge.ban-semi_limited { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-line); }
+/* Tags (YGO-247): slanted, like the name tags on the duel's player panels, with the words upright. The shape is
+   drawn behind the words, so a variant sets --tag-bg, --tag-ink and --tag-line, never background or border.
+   The plain .badge marks a role, .you marks you (in your colour); the other variants carry a status. */
+.badge, .pill { --tag-bg: var(--accent-wash); --tag-ink: var(--accent); --tag-line: var(--accent-line);
+  position: relative; z-index: 0; display: inline-block; white-space: nowrap; color: var(--tag-ink);
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.badge::before, .pill::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px;
+  background: var(--tag-bg); border: 1px solid var(--tag-line); }
+.badge { margin-left: 0.4rem; font-size: 0.68rem; line-height: 1.55; padding: 0 0.5rem; vertical-align: 0.1em; }
+.badge.you, .badge.holder-mine { --tag-bg: var(--you); --tag-ink: var(--side-ink); --tag-line: transparent; }
+.badge.neutral, .badge.status-withdrawn, .badge.status-cancelled, .badge.status-rejected { --tag-bg: var(--surface-2); --tag-ink: var(--text-2); --tag-line: var(--border); }
+.badge.good, .badge.status-executed, .badge.owned, .badge.verdict-agree { --tag-bg: var(--good-wash); --tag-ink: var(--good); --tag-line: var(--good-line); }
+.badge.status-open, .badge.status-pending_approval, .badge.ban-limited, .badge.ban-semi_limited, .badge.verdict-question, .badge.holder-free {
+  --tag-bg: var(--warn-wash); --tag-ink: var(--warn); --tag-line: var(--warn-line); }
 .badge.ban-semi_limited { opacity: 0.85; }
-.badge.bad, .badge.ban-forbidden { background: var(--bad-wash); color: var(--bad); border-color: var(--bad-line); }
-.badge.status-withdrawn, .badge.status-cancelled, .badge.status-rejected { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
-.pill { font-size: 0.78rem; font-weight: 600; padding: 0.15rem 0.65rem; border-radius: 999px; white-space: nowrap;
-  background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
-.pill.accent, .pill.status-ACTIVE, .pill.status-DRAFTING { background: var(--accent-wash); color: var(--accent); border-color: var(--accent-line); }
-.pill.status-COMPLETE { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
+.badge.bad, .badge.ban-forbidden, .badge.verdict-disagree { --tag-bg: var(--bad-wash); --tag-ink: var(--bad); --tag-line: var(--bad-line); }
+.pill { --tag-bg: var(--surface-2); --tag-ink: var(--text-2); --tag-line: var(--border); font-size: 0.72rem; line-height: 1.5; padding: 0.15rem 0.75rem; }
+.pill.accent, .pill.status-ACTIVE, .pill.status-DRAFTING { --tag-bg: var(--accent-wash); --tag-ink: var(--accent); --tag-line: var(--accent-line); }
+.pill.status-COMPLETE { --tag-bg: var(--good-wash); --tag-ink: var(--good); --tag-line: var(--good-line); }
 
 /* A banner for something that needs the viewer (your pick, a result to confirm). */
 .callout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.75rem 1rem; margin: 0.75rem 0 1rem;
@@ -288,7 +334,7 @@ details.panel summary { font-weight: 600; color: var(--text); }
 
 /* Empty states */
 .empty { text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--border); border-radius: var(--radius); margin: 1rem 0; color: var(--text-2); }
-.empty h4 { margin: 0 0 0.35rem; color: var(--text); }
+.empty h4 { margin: 0 0 0.35rem; font-size: 1rem; }
 .empty p { margin: 0.3rem auto; max-width: 34rem; font-size: 0.9rem; }
 .empty .empty-actions { margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
 
@@ -322,11 +368,11 @@ div.loading { animation: appear 0.2s ease-out 0.3s both; }
 }
 
 /* Confirm dialog (native <dialog>) */
-dialog.confirm { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+dialog.confirm { background: var(--weave), var(--surface); color: var(--text); border: 1.5px solid var(--border); border-radius: 16px;
   box-shadow: var(--shadow); padding: 0; width: min(28rem, calc(100vw - 2 * var(--gutter))); }
 dialog.confirm .dialog-body { padding: 1.25rem 1.35rem 1rem; }
 dialog.confirm::backdrop { background: rgba(6, 3, 24, 0.65); }
-dialog.confirm h4 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+dialog.confirm h4 { margin: 0 0 0.5rem; }
 dialog.confirm p, dialog.confirm .dialog-message { margin: 0 0 1rem; color: var(--text-2); font-size: 0.92rem; white-space: pre-line; }
 dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
 
@@ -346,20 +392,21 @@ dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 
 .wrap { max-width: var(--page-width); margin: 0 auto; padding: 0 var(--gutter); }
 .topbar { border-bottom: 1px solid var(--border-soft); background: rgba(0, 0, 0, 0.18); position: sticky; top: 0; z-index: 40; backdrop-filter: blur(8px); }
 .topbar .wrap { display: flex; align-items: center; gap: 0.5rem 1.75rem; min-height: 3.5rem; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: 0.01em; text-decoration: none; color: var(--text); white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  text-decoration: none; color: var(--text); white-space: nowrap; }
 .brand:hover { color: var(--text); }
 .brand-mark { width: 1.05rem; height: 1.45rem; border-radius: 3px; border: 1px solid var(--accent);
   background: linear-gradient(160deg, var(--accent-wash), transparent 70%), var(--surface-2); box-shadow: inset 0 0 0 2px var(--bg); }
-.topnav { display: flex; gap: 1.25rem; font-size: 0.9rem; }
+.topnav { display: flex; gap: 1.25rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .topnav > a { color: var(--text-2); text-decoration: none; padding: 0.2rem 0; }
 .topnav > a:hover { color: var(--text); }
-.topnav > a.active { color: var(--text); box-shadow: 0 2px 0 var(--accent); }
+.topnav > a.active { color: var(--accent); box-shadow: 0 2px 0 var(--accent); }
 /* Header drop-downs (YGO-144): the nav's Play group and the avatar menu. */
 .header-menu { position: relative; display: inline-flex; }
 button.header-menu-button { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: none; border-radius: 0; padding: 0.2rem 0;
-  min-height: 0; font: inherit; font-weight: 400; color: var(--text-2); }
+  min-height: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--text-2); }
 button.header-menu-button:hover:not(:disabled), button.header-menu-button[aria-expanded="true"] { background: none; color: var(--text); }
-button.header-menu-button.active { color: var(--text); box-shadow: 0 2px 0 var(--accent); }
+button.header-menu-button.active { color: var(--accent); box-shadow: 0 2px 0 var(--accent); }
 button.header-menu-button[aria-expanded="true"] .menu-caret { transform: rotate(225deg); margin: 0.15rem 0 0; }
 .header-menu-list { position: absolute; z-index: 60; top: calc(100% + 0.6rem); min-width: 13rem; width: max-content; max-width: min(20rem, calc(100vw - 1.5rem));
   list-style: none; margin: 0; padding: 0.3rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -375,7 +422,7 @@ button.header-menu-button[aria-expanded="true"] .menu-caret { transform: rotate(
 .header-menu-heading { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
 .header-menu-divider { height: 1px; margin: 0.3rem 0.2rem; background: var(--border-soft); }
 .account-menu button.header-menu-button { padding: 0.15rem 0.6rem 0.15rem 0.15rem; border-radius: 999px; color: var(--text); }
-.account-menu .account-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 0.9rem; }
+.account-menu .account-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 0.92rem; }
 .account-menu button.header-menu-button:hover, .account-menu button.header-menu-button[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--accent-line); }
 .account-menu .player-avatar { margin: 0; }
 .account { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; font-size: 0.88rem; color: var(--text-2); flex-wrap: wrap; }
@@ -414,18 +461,18 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 4rem; }
 .season-head { display: flex; align-items: center; gap: 0.5rem 0.85rem; flex-wrap: wrap; }
 .season-head h2 { font-size: 1.5rem; letter-spacing: -0.01em; }
 .season-switch { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-2); }
-nav.tabs { display: flex; gap: 0.15rem; margin: 0.9rem 0 1.25rem; border-bottom: 1px solid var(--border-soft); overflow-x: auto; scrollbar-width: none; }
+/* Tabs (YGO-247): one track, the open tab lit. Links or buttons; a long run scrolls inside the track. */
+nav.tabs { display: flex; gap: 0.2rem; width: fit-content; max-width: 100%; margin: 0.9rem 0 1.25rem; padding: 0.25rem; border: 1px solid var(--border);
+  border-radius: 13px; background: var(--surface); overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
-nav.tabs > a { padding: 0.6rem 0.85rem; color: var(--text-2); text-decoration: none; font-size: 0.9rem; white-space: nowrap;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; }
-nav.tabs > a:hover { color: var(--text); }
-nav.tabs > a.active { color: var(--text); border-bottom-color: var(--accent); }
-/* Small segmented tabs inside a page (e.g. rosters' views) */
-nav.tabs.small { border: none; display: flex; gap: 0.3rem; margin: 0.5rem 0 1rem; overflow: visible; flex-wrap: wrap; }
-nav.tabs.small button, nav.tabs.small a { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 999px; padding: 0.3rem 0.8rem;
-  font-size: 0.85rem; font-weight: 500; color: var(--text-2); text-decoration: none; margin: 0; }
-nav.tabs.small button:hover, nav.tabs.small a:hover { color: var(--text); border-color: var(--border); }
-nav.tabs.small button.active, nav.tabs.small a.active { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
+nav.tabs > :is(a, button) { flex: none; padding: 0.4rem 0.85rem; border: 0; border-radius: 9px; background: transparent; color: var(--text-2);
+  font-family: var(--font-display); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; text-decoration: none;
+  white-space: nowrap; }
+nav.tabs > :is(a, button):hover:not(.active, :disabled) { background: var(--surface-2); color: var(--text); }
+nav.tabs > :is(a, button).active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 rgba(var(--glow), 0.4); }
+/* Small tabs inside a page (e.g. rosters' views): the same track, a size down. */
+nav.tabs.small { gap: 0.15rem; margin: 0.5rem 0 1rem; padding: 0.2rem; border-radius: 11px; }
+nav.tabs.small > :is(a, button) { padding: 0.28rem 0.7rem; border-radius: 8px; font-size: 0.7rem; }
 
 /* Home */
 .hero { padding: 3rem 0 1.5rem; max-width: 42rem; }
@@ -435,14 +482,15 @@ nav.tabs.small button.active, nav.tabs.small a.active { background: var(--accent
 .hero .hero-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.25rem; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.85rem; margin: 1.5rem 0; }
 .features .panel { margin: 0; }
-.features h4 { margin: 0 0 0.3rem; }
+.features h4 { margin: 0 0 0.3rem; font-size: 1rem; }
 .features p { margin: 0; font-size: 0.88rem; color: var(--text-2); }
 
 /* League list */
 ul.league-cards { list-style: none; padding: 0; margin: 0.75rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; }
-ul.league-cards a { display: block; text-decoration: none; padding: 0.9rem 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-soft); height: 100%; }
-ul.league-cards a:hover { border-color: var(--accent-line); color: var(--text); }
-ul.league-cards strong { display: block; font-size: 1.02rem; margin-bottom: 0.3rem; }
+ul.league-cards a { display: block; text-decoration: none; padding: 0.9rem 1rem; border-radius: var(--radius); background: var(--weave), var(--surface);
+  border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); height: 100%; transition: transform 0.1s, border-color 0.12s; }
+ul.league-cards a:hover { border-color: var(--accent); color: var(--text); transform: translateY(-2px); }
+ul.league-cards strong { display: block; font-family: var(--font-display); font-size: 1.08rem; font-weight: 800; margin-bottom: 0.3rem; }
 ul.league-cards .muted { font-size: 0.85rem; }
 ul.league-cards .badge { margin-left: 0; margin-right: 0.4rem; }
 
@@ -529,6 +577,7 @@ details.multi-select summary { font-size: 0.9rem; }
 .results-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
 .per-page { font-size: 0.85rem; }
 .pager { display: flex; gap: 0.5rem; align-items: center; margin: 1rem 0; }
+.pager button { padding: 0.28rem 0.65rem; font-size: 0.78rem; }
 
 /* Draft room (YGO-16 to 19) */
 ul.checklist { list-style: none; padding: 0; margin: 0.5rem 0; }
@@ -544,11 +593,11 @@ table.board tbody th { color: var(--text-2); background: var(--surface); font-we
 table.board td.slot { color: var(--text-3); min-width: 4rem; }
 table.board td.slot .picked { color: var(--text); }
 table.board td.slot .current { background: var(--accent-wash); color: var(--accent); font-weight: 700; border-radius: 3px; outline: 1px solid var(--accent-line); }
-table.board th.mine { background: var(--accent-wash); color: var(--accent); }
+table.board th.mine { background: var(--you-wash); color: var(--you); }
 table.board td.slot .skipped { color: var(--bad); font-style: italic; }
-table.board td.slot.mine { background: rgba(var(--glow), 0.04); }
+table.board td.slot.mine { background: rgba(var(--you-rgb), 0.05); }
 table.board .seat-no { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--surface-3); font-size: 0.7rem; color: var(--text-2); margin-right: 0.15rem; }
-table.board th.mine .seat-no { background: var(--accent); color: var(--accent-ink); }
+table.board th.mine .seat-no { background: var(--you); color: var(--side-ink); }
 table.board .seat-team { display: block; font-weight: 400; color: var(--text-2); font-size: 0.75rem; }
 table.board td.slot > div { padding: 0.1rem 0.15rem; }
 .board-pick { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 10rem; vertical-align: middle; text-align: left; }
@@ -612,9 +661,9 @@ ol.plan, ul.plan { list-style: none; padding: 0; margin: 0.5rem 0; display: grid
 .small { font-size: 0.85rem; }
 
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; margin: 0 0 1rem; }
-.stat-tile { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.85rem; min-width: 0; }
-.stat-label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
-.stat-value { font-size: 1.2rem; font-weight: 700; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-tile { background: var(--weave), var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge); padding: 0.7rem 0.85rem; min-width: 0; }
+.stat-label { display: flex; align-items: center; gap: 0.3rem; font-family: var(--font-display); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); }
+.stat-value { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-of { font-weight: 500; color: var(--text-2); font-size: 0.95rem; }
 .stat-sub { font-size: 0.8rem; color: var(--text-2); margin-top: 0.1rem; }
 .progress { height: 4px; background: var(--surface-3); border-radius: 999px; overflow: hidden; margin-top: 0.5rem; }
@@ -677,7 +726,7 @@ button.room-sound.off { color: var(--text-3); }
 .room-n { flex: 0 0 2.2rem; color: var(--text-3); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 .room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-upnext li .player-avatar { margin-right: 0; }
-.room-upnext li.mine .room-name { color: var(--accent-strong); font-weight: 600; }
+.room-upnext li.mine .room-name { color: var(--you); font-weight: 600; }
 .room-empty { color: var(--text-3); font-size: 0.85rem; margin: 0; }
 .room-recent .card-preview-anchor { min-width: 0; flex: 1; }
 .room-card { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
@@ -825,8 +874,8 @@ button.strip-arrow { flex: none; font-size: 1.3rem; line-height: 1; padding: 0.1
 button.roster-chip { display: inline-flex; align-items: center; white-space: nowrap; font-size: 0.8rem; padding: 0.2rem 0.6rem 0.2rem 0.3rem;
   border-radius: 999px; background: transparent; border-color: var(--border-soft); color: var(--text-2); }
 button.roster-chip.in-view { background: var(--surface-2); border-color: var(--text-3); color: var(--text); }
-button.roster-chip.you { border-color: var(--accent-line); }
-button.roster-chip.you.in-view { background: var(--accent-wash); color: var(--accent-strong); }
+button.roster-chip.you { border-color: var(--you-line); }
+button.roster-chip.you.in-view { background: var(--you-wash); color: var(--you); }
 .roster-columns-wrap { position: relative; }
 .roster-columns-wrap::before, .roster-columns-wrap::after { content: ""; position: absolute; top: 0; bottom: 0.5rem; width: 2.5rem;
   pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 2; }
@@ -836,7 +885,7 @@ button.roster-chip.you.in-view { background: var(--accent-wash); color: var(--ac
 .roster-column.flash { animation: tile-flash 1.2s ease-out; }
 .roster-column { scroll-snap-align: start; }
 .roster-column { flex: 0 0 13.5rem; border: 1px solid var(--border-soft); background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.85rem; }
-.roster-column.mine { border-color: var(--accent-line); }
+.roster-column.mine { border-color: var(--you-line); }
 .roster-column h5 { margin: 0; font-size: 0.98rem; }
 .roster-column h6 { margin: 0.7rem 0 0.15rem; }
 /* Collapsible roster sections (YGO-140): the heading is the toggle. */
@@ -940,20 +989,21 @@ button.pick-row.on { background: var(--accent-wash); border-color: var(--accent-
 
 /* Schedule and results (YGO-25, 26) */
 .this-week h5 { margin: 0 0 0.6rem; font-size: 1rem; }
-.this-week h5 .muted { font-weight: normal; font-size: 0.85rem; }
+.this-week h5 .muted { font-family: "Rubik Variable", system-ui, sans-serif; font-weight: normal; font-size: 0.85rem; letter-spacing: 0; text-transform: none; }
 ul.matchups { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
-ul.matchups > li { display: flex; flex-direction: column; align-items: stretch; gap: 0.1rem; padding: 0.6rem 0.75rem; background: var(--surface-2);
-  border: 1px solid var(--border-soft); border-radius: var(--radius-sm); min-width: 0; }
-ul.matchups > li.mine { border-color: var(--accent-line); box-shadow: inset 3px 0 0 var(--accent); }
+ul.matchups > li { display: flex; flex-direction: column; align-items: stretch; gap: 0.1rem; padding: 0.6rem 0.75rem; background: var(--weave), var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge); min-width: 0; }
+/* Your own match is lit in your colour, as your side of the field is. */
+ul.matchups > li.mine { border-color: var(--you); box-shadow: 0 0 0 1px var(--you), 0 0 20px rgba(var(--you-rgb), 0.28), 0 3px 0 var(--edge); }
 ul.matchups > li.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-ul.matchups .vs { color: var(--text-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+ul.matchups .vs { color: var(--accent); font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
 ul.matchups .bye { font-size: 0.85rem; }
 ul.matchups.compact { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
-ul.matchups.compact > li { padding: 0.45rem 0.65rem; font-size: 0.9rem; background: var(--surface); }
+ul.matchups.compact > li { padding: 0.45rem 0.65rem; font-size: 0.9rem; border-radius: var(--radius-sm); }
 .matchup-player { min-width: 0; }
-.matchup-player a { text-decoration: none; font-weight: 600; }
+.matchup-player a { text-decoration: none; font-family: var(--font-display); font-weight: 700; }
 .matchup-player a:hover { text-decoration: underline; }
-.matchup-player .badge { margin-left: 0.3rem; }
+.matchup-player.you a { color: var(--you); }
 h5.schedule-all { margin: 0; font-size: 1rem; }
 ol.schedule-weeks { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 ol.schedule-weeks > li { padding: 0.75rem 0; border-top: 1px solid var(--border-soft); }
@@ -975,7 +1025,7 @@ ul.matchups .matchup-line > .matchup-player:last-child { flex-direction: row-rev
 ul.matchups .matchup-line > .matchup-player:last-child .player-avatar { margin-right: 0; margin-left: 0.4rem; }
 ul.matchups .matchup-line > .matchup-player:last-child .who-name { justify-content: flex-end; }
 .matchup-line .score { font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 2.5rem; text-align: center; }
-.matchup-line .score.final { color: var(--text); font-weight: 700; font-size: 1.05rem; }
+.matchup-line .score.final { color: var(--text); font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; }
 .matchup-status { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.35rem; font-size: 0.8rem; }
 .matchup-status .badge { margin-left: 0; white-space: normal; }
 .matchup-actions { display: flex; gap: 0.3rem; margin-left: auto; }
@@ -1015,8 +1065,9 @@ table.standings td, table.standings th { text-align: center; padding: 0.5rem 0.7
 table.standings td:nth-child(2), table.standings th:nth-child(2) { text-align: left; }
 table.standings td:first-child { color: var(--text-3); }
 table.standings td a { text-decoration: none; font-weight: 600; }
-table.standings tr.mine td { background: var(--accent-wash); }
-table.standings tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+table.standings td { font-family: var(--font-display); font-weight: 700; }
+table.standings tr.mine td { background: var(--you-wash); }
+table.standings tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--you); }
 ol.tiebreakers { margin: 0.25rem 0 0.75rem; padding-left: 1.5rem; }
 ol.tiebreakers li { padding: 0.2rem 0; }
 /* A fixed-width name keeps the arrows in one column, whatever the names' lengths. */
@@ -1055,7 +1106,7 @@ ul.matchups > li.flash { animation: tile-flash 1.6s ease-out; }
 button.tree-match { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; padding: 0; gap: 0; text-align: left; font-weight: 400; font-size: 0.85rem;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; position: relative; }
 button.tree-match:hover:not(:disabled) { border-color: var(--accent-line); background: var(--surface-3); }
-button.tree-match.mine { border-color: var(--accent-line); box-shadow: inset 3px 0 0 var(--accent); }
+button.tree-match.mine { border-color: var(--you-line); box-shadow: inset 4px 0 0 var(--you); }
 .tree-side { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) 1.6rem; align-items: center; gap: 0.3rem; padding: 0.3rem 0.5rem; }
 .tree-side + .tree-side { border-top: 1px solid var(--border-soft); }
 .tree-seed { color: var(--text-3); font-size: 0.72rem; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1082,7 +1133,7 @@ button.tree-match.mine { border-color: var(--accent-line); box-shadow: inset 3px
 @media (max-width: 640px) {
   :root { font-size: 14.5px; }
   .topbar .wrap { gap: 0.25rem 1rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
-  .topnav { order: 3; flex-basis: 100%; gap: 1.1rem; }
+  .topnav { order: 3; flex-basis: 100%; gap: 0.95rem; font-size: 0.74rem; letter-spacing: 0.06em; white-space: nowrap; }
   .account { gap: 0.4rem; flex-wrap: nowrap; }
   .account button.sm { padding-left: 0.4rem; padding-right: 0.4rem; }
   .account-menu .account-name { max-width: 7rem; }
@@ -1119,7 +1170,6 @@ details.how-to li { margin: 0.15rem 0; }
 .matchup-player .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .matchup-player .who-name { display: flex; align-items: center; min-width: 0; }
 .matchup-player .who-name a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.matchup-player .who-name .badge { flex: none; }
 .matchup-player .team { font-size: 0.75rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-name { display: flex; align-items: center; }
 td.standings-player, td.player-cell { white-space: nowrap; }
@@ -1129,7 +1179,7 @@ td.player-cell button.link { margin-left: 0.25rem; }
 h5.roster-head { display: flex; align-items: center; gap: 0.1rem; }
 .roster-header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
 .roster-header-text { flex: 1; min-width: 12rem; }
-.roster-header h4 { margin: 0 0 0.2rem; font-size: 1.2rem; }
+.roster-header h4 { margin: 0 0 0.2rem; font-size: 1.35rem; font-weight: 800; }
 .roster-header p { margin: 0; }
 .roster-header .team-name { color: var(--accent); }
 
@@ -1176,18 +1226,21 @@ p.start-playoffs { display: flex; align-items: center; gap: 0.75rem; flex-wrap: 
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 2rem; }
 ul.needs-you { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-ul.needs-you li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: var(--radius);
-  background: var(--accent-wash); border: 1px solid var(--accent-line); }
-ul.needs-you li.commish { background: var(--surface); border-color: var(--border); }
-.needs-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); flex: 0 0 auto; box-shadow: 0 0 0 3px var(--accent-wash); }
-ul.needs-you li.commish .needs-dot { background: var(--text-2); box-shadow: none; }
-ul.needs-you li.needs-pick .needs-dot { animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
-@media (prefers-reduced-motion: reduce) { ul.needs-you li.needs-pick .needs-dot { animation: none; } }
+/* Each is a panel with a bar down its left: yellow for something to do, pink for a person waiting on an answer
+   (a message, an offer, an invite), grey for a commissioner's chore. */
+ul.needs-you li { --bar: var(--hot); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem 0.7rem 1.15rem;
+  border-radius: var(--radius); background: var(--weave), var(--surface); border: 1px solid var(--border);
+  box-shadow: inset 5px 0 0 var(--bar), 0 3px 0 var(--edge); }
+ul.needs-you li:is(.needs-message, .needs-trade_offer, .needs-friend_request, .needs-gauntlet_invite, .needs-league_invite) { --bar: var(--opp); }
+ul.needs-you li.commish { --bar: var(--text-3); }
+ul.needs-you li.needs-pick { animation: needs-pick 1.6s ease-in-out infinite; }
+@keyframes needs-pick { 50% { box-shadow: inset 5px 0 0 var(--bar), 0 3px 0 var(--edge), 0 0 18px rgba(var(--hot-rgb), 0.35); } }
+@media (prefers-reduced-motion: reduce) { ul.needs-you li.needs-pick { animation: none; } }
+.needs-text strong { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; }
 .needs-text { flex: 1; min-width: 12rem; display: flex; flex-direction: column; }
 .needs-detail { color: var(--text-2); font-size: 0.85rem; }
 ul.needs-you .button { margin-left: auto; }
-.pill.role { background: transparent; }
+.pill.role { --tag-bg: transparent; }
 ul.setup-steps { list-style: none; margin: 0 0 0.5rem; padding: 0; border: 1px solid var(--border-soft); border-radius: var(--radius); overflow: hidden; }
 ul.setup-steps li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.85rem; background: var(--surface); }
 ul.setup-steps li + li { border-top: 1px solid var(--border-soft); }
@@ -1199,10 +1252,12 @@ ul.setup-steps li.ok .step-mark { background: var(--good-wash); border-color: va
 ul.player-chips { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 ul.player-chips li { display: flex; align-items: center; gap: 0.1rem; padding: 0.4rem 0.75rem 0.4rem 0.45rem; border-radius: 999px; background: var(--surface);
   border: 1px solid var(--border-soft); font-size: 0.9rem; }
-ul.player-chips li.you { border-color: var(--accent-line); }
+ul.player-chips li.you { border-color: var(--you-line); background: var(--you-wash); }
 .callout.mine { background: linear-gradient(120deg, rgba(var(--glow), 0.2), var(--accent-wash) 60%); border-color: var(--accent); }
 table.standings-snippet { width: 100%; }
-table.standings-snippet tr.mine td { background: var(--accent-wash); }
+table.standings-snippet tr.mine td { background: var(--you-wash); }
+table.standings-snippet tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--you); }
+table.standings-snippet td:not(:nth-child(2)) { font-family: var(--font-display); font-weight: 700; }
 table.standings-snippet tr.gap-before td { border-top: 2px dashed var(--border); }
 ul.pickups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; }
 ul.pickups li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem; background: var(--surface); border: 1px solid var(--border-soft);
@@ -1352,7 +1407,7 @@ p.claim-bar, .limits { display: flex; align-items: center; gap: 0.5rem; flex-wra
 
 /* Unread trade messages (YGO-34) */
 .count-badge { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; margin-left: 0.35rem; border-radius: 999px;
-  background: var(--accent); color: var(--accent-ink); font-size: 0.66rem; font-weight: 800; line-height: 1; vertical-align: 0.15em;
+  background: var(--hot); color: var(--hot-ink); font-family: var(--font-display); font-size: 0.68rem; font-weight: 800; line-height: 1; vertical-align: 0.15em;
   font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
 ul.thread-list .count-badge { margin-left: auto; }
 ul.league-cards strong .count-badge { margin-left: 0.5rem; }
@@ -1450,7 +1505,7 @@ button.avatar-button .avatar-edit { position: absolute; right: -0.3rem; bottom: 
 /* Each week is a card with a header band, so one week reads as separate from the next even when it
    holds a single match (YGO-36, after Theo's review). The tiles inside are flatter than the card. */
 ol.schedule-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.1rem; }
-ol.schedule-weeks > li { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+ol.schedule-weeks > li { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--weave), var(--surface); box-shadow: 0 3px 0 var(--edge);
   min-width: 0; overflow: hidden; }
 ol.schedule-weeks .week-band { padding: 0.55rem 0.8rem 0.5rem; background: var(--surface-3); border-bottom: 1px solid var(--border); }
 ol.schedule-weeks .week-body { padding: 0.65rem 0.8rem 0.8rem; }
@@ -1459,7 +1514,7 @@ ol.schedule-weeks > li.current .week-band { background: var(--accent-wash); bord
 ol.schedule-weeks > li.past .week-body { opacity: 0.8; }
 ol.schedule-weeks > li.open { grid-column: 1 / -1; }
 /* An off week (YGO-180): a dashed card with no matches, in the run of weeks. */
-ol.schedule-weeks > li.off-week { border-style: dashed; background: transparent; align-self: start; }
+ol.schedule-weeks > li.off-week { border-style: dashed; background: transparent; box-shadow: none; align-self: start; }
 ol.schedule-weeks > li.off-week .week-band { background: transparent; border-bottom: none; }
 ol.schedule-weeks > li.off-week.current .week-band { background: var(--accent-wash); }
 ol.schedule-weeks > li.off-week.past { opacity: 0.7; }
@@ -1468,7 +1523,8 @@ ol.schedule-weeks .week-head { margin: 0; align-items: center; gap: 0.5rem; }
 ol.schedule-weeks .week-sub { font-size: 0.8rem; margin-top: 0.1rem; }
 ol.schedule-weeks ul.matchups.compact { grid-template-columns: minmax(0, 1fr); }
 ol.schedule-weeks > li.open ul.matchups.compact { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
-ol.schedule-weeks ul.matchups.compact > li { background: transparent; border-color: var(--border-soft); }
+ol.schedule-weeks ul.matchups.compact > li { background: transparent; border-color: var(--border-soft); box-shadow: none; }
+ol.schedule-weeks ul.matchups.compact > li.mine { border-color: var(--you); box-shadow: 0 0 0 1px var(--you); background: var(--you-wash); }
 /* The bracket's box hugs the tree instead of spanning the page. */
 .bracket-scroll { width: fit-content; max-width: 100%; }
 /* Standings: form squares, playoff spots and the cut line. */
@@ -1496,7 +1552,7 @@ ol.schedule-weeks .week-toggle { margin-left: auto; }
 .members-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; align-items: start; }
 ul.member-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border-soft); }
 ul.member-list > li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.25rem; border-bottom: 1px solid var(--border-soft); }
-ul.member-list > li.you { background: var(--accent-wash); }
+ul.member-list > li.you { background: var(--you-wash); box-shadow: inset 4px 0 0 var(--you); }
 .member-text { flex: 1; min-width: 0; }
 .member-name { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .member-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -1665,6 +1721,7 @@ details.customize > .form-stack { margin-top: 0.75rem; }
 .crumbs { margin: 0 0 0.35rem; font-size: 0.85rem; }
 .crumbs a { color: var(--text-2); }
 .pill-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.pill-row .pill { white-space: normal; }
 .invite-line { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0; }
 
 .gauntlet-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.25rem; align-items: start; margin-top: 1rem; }
@@ -1866,9 +1923,9 @@ html[data-theme="light"] .tribute-mark.t2 { color: #55606e; background: rgba(85,
 .workshop-queue { margin: 0; display: flex; flex-direction: column; gap: 0.55rem; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
 .workshop-queue input[type="search"] { min-width: 0; width: 100%; }
 .workshop-queue .chip-group { flex-wrap: wrap; }
-.segmented { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.segmented button { flex: 1; border: 0; border-radius: 0; background: transparent; }
-.segmented button.on { background: var(--surface-3); color: var(--text); }
+.segmented { display: flex; gap: 0.15rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.segmented button { flex: 1; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); }
 .workshop-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; min-height: 6rem; }
 .workshop-list li { border-bottom: 1px solid var(--border-soft); }
 .workshop-list button.link { width: 100%; display: flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.3rem; text-align: left; color: var(--text); }
@@ -1984,9 +2041,6 @@ html[data-theme="light"] .tribute-mark.t2 { color: #55606e; background: rgba(85,
 .verdict-buttons button.verdict-agree.on { background: var(--good-wash); border-color: var(--good); color: var(--good); }
 .verdict-buttons button.verdict-disagree.on { background: var(--bad-wash); border-color: var(--bad); color: var(--bad); }
 .verdict-buttons button.verdict-question.on { background: var(--warn-wash); border-color: var(--warn); color: var(--warn); }
-.badge.verdict-agree { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
-.badge.verdict-disagree { background: var(--bad-wash); color: var(--bad); border-color: var(--bad-line); }
-.badge.verdict-question { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-line); }
 .pass-note { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .review-decisions { margin-top: 1rem; }
 .bundles-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
@@ -2271,15 +2325,11 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .lobby-side .select { width: 100%; }
 .lobby-deck-line { margin: 0.35rem 0 0; }
 .lobby-source { margin: 0 0 0.75rem; }
-/* YGO-159: the lobby's Decks / Gauntlet tabs, the page tabs' underline look on buttons. */
+/* YGO-159: the lobby's Decks / Gauntlet tabs. */
 .lobby-more { margin: 0.6rem 0 0.75rem; }
 .lobby-more summary { font-size: 0.9rem; }
 .lobby-more[open] summary { margin-bottom: 0.6rem; }
 nav.tabs.lobby-tabs { margin: 0.25rem 0 0.75rem; }
-nav.tabs.lobby-tabs > button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px;
-  padding: 0.6rem 0.85rem; color: var(--text-2); font-size: 0.9rem; font-weight: 500; }
-nav.tabs.lobby-tabs > button:hover:not(:disabled) { background: none; color: var(--text); }
-nav.tabs.lobby-tabs > button.active { color: var(--text); border-bottom-color: var(--accent); }
 .lobby-reveal { margin: 0.25rem 0 0.75rem; }
 .lobby-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); margin: 0 0 0.6rem; }
 .deck-picker-random.top:has(+ :not(.deck-picker-random.top)) { border-bottom: 1px solid var(--border); }   /* under the last top row */
@@ -2743,9 +2793,10 @@ button.danger-text:hover:not(:disabled) { color: var(--bad); background: var(--b
 /* Toolbar, title, selection */
 .deck-toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .deck-toolbar input[type="search"] { flex: 1; min-width: 12rem; max-width: 26rem; }
-.layout-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
-.layout-toggle button { border: none; border-radius: 0; background: transparent; color: var(--text-2); padding: 0.3rem 0.6rem; }
-.layout-toggle button.on { background: var(--accent-wash); color: var(--accent); }
+/* A switch between two or three views: the tabs' track at its smallest, the chosen one lit (YGO-247). */
+.layout-toggle { display: inline-flex; gap: 0.15rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.layout-toggle button { border: none; border-radius: 6px; background: transparent; color: var(--text-2); padding: 0.22rem 0.6rem; }
+.layout-toggle button.on, .layout-toggle button.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .deck-place-title { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-size: 1.15rem; margin: 1rem 0 0.75rem; }
 .deck-place-title button.crumb { font-size: inherit; padding: 0; color: var(--text-2); font-weight: 600; }
 .deck-place-title .title-menu { margin-left: 0.1rem; }
@@ -3266,13 +3317,11 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
 /* Season decks (YGO-133): whose card it is, the holder switch, a newer season */
 .holder-mark { position: absolute; right: 0.2rem; top: 0.2rem; padding: 0 0.3rem; border-radius: 999px; font-size: 0.66rem; font-weight: 800;
   letter-spacing: 0.02em; color: var(--warn); background: var(--scrim); border: 1px solid var(--warn-line); }
-.badge.holder-mine { color: var(--accent); background: var(--accent-wash); border-color: var(--accent-line); }
 /* The deck's ace (YGO-243), on its tiles: the middle of the bottom edge, clear of the other marks' corners and of the
    + and − along the top of a selected card. */
 .ace-mark { position: absolute; left: 50%; bottom: 0.2rem; transform: translateX(-50%); padding: 0 0.4rem; border-radius: 999px;
   font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-ink); background: var(--accent);
   box-shadow: 0 0 0 1px var(--scrim); }
-.badge.holder-free { color: var(--warn); background: var(--warn-wash); border-color: var(--warn-line); }
 .holder-free-text { color: var(--warn); }
 .holder-note { margin: -0.3rem 0 0.6rem; }
 .result-text .badge { font-size: 0.62rem; padding: 0 0.3rem; margin-right: 0.35rem; vertical-align: 0.1em; }
@@ -3970,7 +4019,7 @@ html[data-theme] :is(.duel-sidebar > *, .duel-sidebar ol, .duel-card-text, .duel
   scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 
 /* The side panel's tabs: one track, the open tab filled. */
-html[data-theme] nav.tabs.duel-tabs { flex-wrap: nowrap; gap: 0.2rem; padding: 0.25rem; border: 1.5px solid var(--border); border-radius: 14px;
+html[data-theme] nav.tabs.duel-tabs { flex-wrap: nowrap; gap: 0.2rem; width: auto; overflow: visible; padding: 0.25rem; border: 1.5px solid var(--border); border-radius: 14px;
   background: var(--surface); }
 html[data-theme] .duel-tabs button { flex: 1 1 0; min-width: 0; padding: 0.4rem 0.3rem; border: 0; border-radius: 10px; background: transparent;
   color: var(--text-2); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -4240,6 +4289,7 @@ html[data-theme] .duel-motes { display: none; }
 .watch-line { display: inline-flex; align-items: center; gap: 0.3rem 0.75rem; flex-wrap: wrap; }
 .watch-line .crumbs { margin: 0; }
 h1.watch-score { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; font-weight: 600; }
+h1.watch-score::before { content: none; }   /* a score in the top line, not a page's title: no mark */
 h1.watch-score .match-score-games { font-size: 1.1rem; }
 .watch-note { font-size: 0.85rem; color: var(--accent); }
 @media (min-width: 761px) {

@@ -85,6 +85,27 @@ export function SeasonIndex() {
   return <Navigate to={TABS[season.status][0]} replace />;
 }
 
+/**
+ * The league's tabs. On a phone the track is wider than the screen and scrolls sideways, so the open tab is brought
+ * to its middle (YGO-247): only the track moves, never the page.
+ */
+function LeagueTabs({ tabs, here }: { tabs: Tab[]; here: string | undefined }) {
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const track = nav.current, open = track?.querySelector<HTMLElement>("a.active");
+    if (!track || !open) return;
+    const left = open.getBoundingClientRect().left - track.getBoundingClientRect().left + track.scrollLeft;
+    track.scrollTo({ left: left - (track.clientWidth - open.offsetWidth) / 2 });
+  }, [here]);
+  return (
+    <nav className="tabs" aria-label="League" ref={nav}>
+      {tabs.map((t) => (
+        <NavLink key={t} to={t}>{TAB_LABEL[t]}</NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export default function SeasonLayout() {
   const { league, reload: reloadLeague } = useLeague();
   const { seasonId = "" } = useParams();
@@ -153,11 +174,7 @@ export default function SeasonLayout() {
         )}
       </div>
       {/* The setup wizard keeps its own steps in view instead of the tabs (YGO-32). */}
-      {here !== ("setup" as string) && <nav className="tabs" aria-label="League">
-        {shown.map((t) => (
-          <NavLink key={t} to={t}>{TAB_LABEL[t]}</NavLink>
-        ))}
-      </nav>}
+      {here !== ("setup" as string) && <LeagueTabs tabs={shown} here={here} />}
       {myTurn && !onDraftTab && (
         <div className="callout">
           <span className="grow"><strong>You're on the clock.</strong> It's your pick in the draft.</span>

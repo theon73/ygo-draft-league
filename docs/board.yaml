@@ -409,17 +409,19 @@ items:
 
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
   - id: duel-sound-files
-    title: "Duel sounds: a second pass with real recordings"
-    status: idea
+    title: "Sounds: real recordings for duels and the draft room"
+    status: next
     epic: duel-arena
     needs: [YGO-242]
     notes: >
-      Theo, 2026-12-23, for later: the duel's sounds are all made in the browser (pages/duel/sound.ts: tones and
-      noise), which reads as basic chimes. Replace them with free-use recordings found online. To settle when it
-      is picked up: the licence of every file (CC0 or one that allows redistribution; keep a credits list in the
-      repo and on the site if a licence asks for it), where the files live and how they load (small, compressed,
-      fetched on the first duel, not in the page bundle), and which sounds stay generated. The names the
-      animations already play (SoundName) can stay as they are, so only sound.ts changes.
+      Theo, 2026-12-23: the sounds are all made in the browser (pages/duel/sound.ts: tones and noise), which
+      reads as basic chimes; he is looking for free-use recordings to replace them and has the list of all 28
+      (24 in a duel, 4 in the draft room's reveal, plus "your turn" shared by both). To settle when the files
+      arrive: the licence of every file (CC0 or one that allows redistribution; keep a credits list in the repo
+      and on the site if a licence asks for it), where the files live and how they load (small, compressed,
+      fetched on the first duel, not in the page bundle), and which sounds stay generated (a hit and a damage
+      sound scale with the size of the blow). The names the animations already play (SoundName) can stay as they
+      are, so only sound.ts changes.
 
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
@@ -560,7 +562,7 @@ items:
       page and duel screen as a match between two people.
 
   - id: arena-cutouts
-    title: "Arena 8: monsters cut out of their card art for the ace intro"
+    title: "Arena 11: monsters cut out of their card art for the ace intro"
     status: next
     epic: duel-arena
     needs: [YGO-243]
@@ -587,17 +589,33 @@ items:
       contrast audit of every text. Left marginal in light (4.0 to 4.5:1): small status marks inside your own
       highlighted row. Not checked: a real iPhone.
 
-  - id: arena-site-shapes
-    title: "Arena 9: the league pages in the Arena's shapes (level 2)"
-    status: next
+  - id: YGO-247
+    title: "Arena 9: every page in the Arena's shapes (level 2)"
+    status: doing
     epic: duel-arena
     needs: [YGO-246]
     notes: >
-      From the mock-ups Theo saw on 2026-12-23: a faint night sky behind the page, buttons with a face and an
-      edge, slanted tags, tabs as one lit track, panels with the weave, your matchup and standings row in your
-      colour, without turning the pages into a game board. A page family at a time (home and league overview,
-      schedule and standings, rosters and pool, draft, decks, card database, Gauntlets, the lobbies), each shown
-      to Theo; the mock stylesheet is the starting point. The batch merges to production after this.
+      From the mock-ups Theo saw on 2026-12-23, built into the shared styles so every page gets them: the night
+      sky behind the page (stars only beside the column), the top bar and headings in the display face with the
+      slanted mark on a page's title, buttons with a face and an edge (yellow for the main one in both themes),
+      slanted tags, tabs and view switches as one lit track, panels with the weave and an edge, "Needs you" rows
+      with a bar (yellow to do, pink for a person waiting), and what is yours in your colour (your match, your
+      standings row, your draft column, your name in a matchup instead of a "you" tag). On a phone the league
+      tabs bring the open one into view. The duel screen is untouched but for rounder corners (computed styles
+      compared before and after). Checked: 44 pages in both themes at desktop and phone width, no sideways
+      scroll, a button audit, a dialog, the account menu, a result form. Not checked: a real iPhone, pages outside
+      the sweep (the messages drawer, a match's lobby, invite pages, the ratings workshop's sub-pages).
+
+  - id: arena-site-leftovers
+    title: "Arena 10: level 2 leftovers, from Theo's look through the pages"
+    status: next
+    epic: duel-arena
+    needs: [YGO-247]
+    notes: >
+      Whatever Theo finds page by page after YGO-247, plus what the shared pass leaves plain: boxes with a class
+      of their own that have no weave or edge yet (roster columns, transaction cards, Gauntlet offer cards, deck
+      tiles, profile widgets), filter chips, and the pages the sweep doesn't open. The batch merges to production
+      after level 2.
 
   - id: loading-leftovers
     title: Loading polish leftovers

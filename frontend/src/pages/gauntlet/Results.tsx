@@ -174,7 +174,7 @@ export function ResultsSection({ gauntletId, results, editing, setEditing }: {
                   <td>{i + 1}</td>
                   <td className="standings-player">
                     <PlayerAvatar name={s.player.name} passcode={s.player.avatarPasscode} size="sm" />
-                    <PlayerLink userId={s.player.userId} name={s.player.name} />{s.player.you && <span className="badge">you</span>}
+                    <PlayerLink userId={s.player.userId} name={s.player.name} />{s.player.you && <span className="badge you">you</span>}
                   </td>
                   <td><strong>{s.gamesWon}</strong></td><td>{s.gamesLost}</td><td><RatingTag rating={s.rating} /></td>
                 </tr>
