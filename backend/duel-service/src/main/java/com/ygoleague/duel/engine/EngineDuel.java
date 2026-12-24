@@ -84,44 +84,9 @@ public final class EngineDuel implements AutoCloseable {
         while (prompt == null && result == null) {
             int status = duel.process();
             for (Duel.Message raw : duel.messages()) {
-                Message m = MessageParser.parse(raw.type(), raw.body());
-                out.add(m);
-                if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other || m instanceof Message.SelectHint)) {
-                    Message seen = told(m);
-                    recent[0].add(Sight.of(seen, 0));   // each seat's own copy: no codes it can't see
-                    recent[1].add(Sight.of(seen, 1));
-                    recentRevealed[0].add(seen);   // what both seats see between them: the core never names a card in a deck
-                    recentRevealed[1].add(seen);
-                    if (m instanceof NewTurn) recentNeutral.clear();
-                    recentNeutral.add(Sight.of(seen, Sight.NEUTRAL));
-                }
-                switch (m) {
-                    case Win w -> result = w;
-                    case NewTurn t -> {
-                        turn++;
-                        turnPlayer = t.player();
-                    }
-                    case NewPhase p -> phase = p.phase();
-                    // Convulsion of Nature (YGO-183): the core turns both decks over and back with this message alone.
-                    case Message.Other o when o.type() == Message.MSG_REVERSE_DECK -> decksReversed = !decksReversed;
-                    case Message.CardHint h when h.hint() == Message.CHINT_TURN ->
-                            turnCounters.put(place(h.card().controller(), h.card().location(), h.card().sequence()), (int) h.value());
-                    case Message.Move v -> turnCounters.remove(place(v.from().controller(), v.from().location(), v.from().sequence()));
-                    case Message.Chaining c -> lastLink = c.link();
-                    case Message.BecomeTarget t when lastLink > 0 ->
-                            linkTargets.computeIfAbsent(lastLink, k -> new ArrayList<>()).addAll(t.cards());
-                    case Message.ChainEnd e -> {
-                        linkTargets.clear();
-                        lastLink = 0;
-                    }
-                    case Message.SelectHint h -> selectHint = h;
-                    case Prompt p -> {
-                        prompt = lastPrompt = p;
-                        promptHint = selectHint != null && selectHint.player() == p.player() ? selectHint.message() : null;
-                        selectHint = null;
-                    }
-                    case Retry r -> prompt = lastPrompt;   // the core waits again without repeating the prompt
-                    default -> {}
+                for (Message m : MessageParser.parseAll(raw.type(), raw.body())) {
+                    if (m instanceof Message.Move v) cause(v).ifPresent(c -> take(c, out));
+                    take(m, out);
                 }
             }
             if (status == Ocg.STATUS_END && result == null)
@@ -131,6 +96,90 @@ public final class EngineDuel implements AutoCloseable {
         }
         return out;
     }
+
+    /** One message: kept for the seats, and what it changes in the duel's own state (the prompt, the turn, the chain). */
+    private void take(Message m, List<Message> out) {
+        out.add(m);
+        if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other || m instanceof Message.SelectHint)) {
+            Message seen = told(m);
+            recent[0].add(Sight.of(seen, 0));   // each seat's own copy: no codes it can't see
+            recent[1].add(Sight.of(seen, 1));
+            recentRevealed[0].add(seen);   // what both seats see between them: the core never names a card in a deck
+            recentRevealed[1].add(seen);
+            if (m instanceof NewTurn) recentNeutral.clear();
+            recentNeutral.add(Sight.of(seen, Sight.NEUTRAL));
+        }
+        switch (m) {
+            case Win w -> result = w;
+            case NewTurn t -> {
+                turn++;
+                turnPlayer = t.player();
+            }
+            case NewPhase p -> phase = p.phase();
+            // Convulsion of Nature (YGO-183): the core turns both decks over and back with this message alone.
+            case Message.Other o when o.type() == Message.MSG_REVERSE_DECK -> decksReversed = !decksReversed;
+            case Message.CardHint h when h.hint() == Message.CHINT_TURN ->
+                    turnCounters.put(place(h.card().controller(), h.card().location(), h.card().sequence()), (int) h.value());
+            case Message.Move v -> turnCounters.remove(place(v.from().controller(), v.from().location(), v.from().sequence()));
+            case Message.Chaining c -> {
+                lastLink = c.link();
+                chainPlaces.add(place(c.card().controller(), c.card().location(), c.card().sequence()));
+            }
+            case Message.BecomeTarget t when lastLink > 0 ->
+                    linkTargets.computeIfAbsent(lastLink, k -> new ArrayList<>()).addAll(t.cards());
+            case Message.ChainEnd e -> {
+                chainPlaces.clear();
+                linkTargets.clear();
+                lastLink = 0;
+            }
+            case Message.SelectHint h -> selectHint = h;
+            case Prompt p -> {
+                prompt = lastPrompt = p;
+                promptHint = selectHint != null && selectHint.player() == p.player() ? selectHint.message() : null;
+                selectHint = null;
+            }
+            case Retry r -> prompt = lastPrompt;   // the core waits again without repeating the prompt
+            default -> {}
+        }
+    }
+
+    /**
+     * The face-up card whose effect moved a card without a chain link of its own (YGO-254), e.g. Meltiel destroying a
+     * card as a Counter Trap resolves. The query API has no answer (its reason card is battle's only), so this asks in Lua
+     * ({@link Duel#ask}): the moved card's reason effect and that effect's card. Asked where the card landed, after the
+     * core has run, so it's skipped when the card has moved on since; also skipped for a card of the chain (its badge
+     * already shows it) and a card that moved itself.
+     */
+    private Optional<Message.Cause> cause(Message.Move v) {
+        if ((v.reason() & REASON_EFFECT) == 0 || v.to().code() == 0 || (v.from().location() & ON_FIELD) == 0) return Optional.empty();
+        // The moved card where it landed (the core has run since: skipped if it has moved on), its reason effect's card.
+        List<String> said = duel.ask(String.format("""
+                local g=Duel.GetFieldGroup(%d,%d,0)
+                for c in aux.Next(g) do
+                  if c:GetSequence()==%d and c:GetCode()==%d then
+                    local e=c:GetReasonEffect()
+                    local h=e and e:GetHandler()
+                    if h and h:IsOnField() and h:IsFaceup() then
+                      Debug.Message(h:GetControler().." "..h:GetLocation().." "..h:GetSequence().." "..h:GetPosition().." "..h:GetCode())
+                    end
+                  end
+                end
+                """, v.to().controller(), v.to().location() & 0x7f, v.to().sequence(), v.to().code()));
+        if (said.size() != 1) return Optional.empty();
+        String[] f = said.get(0).trim().split(" ");
+        if (f.length != 5) return Optional.empty();
+        Message.CardRef by = new Message.CardRef(Integer.parseInt(f[4]), Integer.parseInt(f[0]), Integer.parseInt(f[1]),
+                Integer.parseInt(f[2]), Integer.parseInt(f[3]));
+        if (chainPlaces.contains(place(by.controller(), by.location(), by.sequence()))) return Optional.empty();
+        if (by.controller() == v.from().controller() && by.location() == v.from().location() && by.sequence() == v.from().sequence())
+            return Optional.empty();
+        return Optional.of(new Message.Cause(by));
+    }
+
+    private static final long REASON_EFFECT = 0x40;
+    private static final int ON_FIELD = Ocg.LOCATION_MZONE | Ocg.LOCATION_SZONE;
+    /** Where each card of the chain being built sits (from its activation), for {@link #cause}. */
+    private final java.util.Set<String> chainPlaces = new java.util.HashSet<>();
 
     /**
      * Answers the waiting prompt ({@link Answers} encodes one) and advances. If the core refuses the answer, the
@@ -299,10 +348,12 @@ public final class EngineDuel implements AutoCloseable {
                 List<Board.Material> materials = q.materials().stream().map(Board.Material::new).toList();
                 out.add(new Board.Card(q.code(), player, location, seq, q.position(), true, q.type(), level,
                         q.attribute(), q.race(), q.attack(), q.defense(), q.counters(), q.equippedTo(), q.targets(), turns,
-                        materials, q.lscale(), q.rscale()));
+                        materials, q.lscale(), q.rscale(), q.owner() < 0 ? player : q.owner()));
             } else {
                 int type = location == Ocg.LOCATION_MZONE ? Board.TYPE_MONSTER : 0;
-                out.add(new Board.Card(0, player, location, seq, q.position(), false, type, 0, 0, 0, 0, 0));
+                int owner = q.owner() < 0 ? player : q.owner();   // public: a taken card is taken face-down too
+                out.add(new Board.Card(0, player, location, seq, q.position(), false, type, 0, 0, 0, 0, 0, List.of(), null,
+                        List.of(), 0, List.of(), 0, 0, owner));
             }
         }
         return out;

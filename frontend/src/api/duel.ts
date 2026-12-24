@@ -282,6 +282,8 @@ export interface BoardCard extends CardRef {
   materials?: { code: number; name?: string }[];
   lscale?: number;
   rscale?: number;
+  /** Whose card it is (YGO-254): differs from `controller` for a card taken (Creature Swap, Snatch Steal); absent from older duel services. */
+  owner?: number;
 }
 
 /** Counters of one kind on a card: `type` is the script's counter number (0x1 Spell Counter). */
@@ -342,6 +344,8 @@ export type DuelEvent =
   | { kind: "Win"; player: number; reason: number }
   // YGO-115, for the animations. Codes are 0 where you can't see the card (the opponent's draws, searches and Sets).
   | { kind: "Move"; from: CardRef; to: CardRef; reason: number }
+  // YGO-254: the face-up card whose effect moves the next Move's card without a chain link of its own (Meltiel).
+  | { kind: "Cause"; by: CardRef }
   | { kind: "PosChange"; card: CardRef; previousPosition: number }
   | { kind: "Draw"; player: number; cards: CardRef[] }
   | { kind: "LifePoints"; type: number; player: number; amount: number } // type 91 damage, 92 recover, 100 a cost

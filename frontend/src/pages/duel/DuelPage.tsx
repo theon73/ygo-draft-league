@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useConfirm, useToast } from "../../components/Feedback";
 import { ApiError, apiGet, type CardDetail } from "../../api/client";
 import {
-  ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt,
+  ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt, REASON,
   RACES, bitNames, counterLabel, duelApi, isFaceDown, matchApi, materialNames, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
@@ -1614,16 +1614,38 @@ function useEventLog(state: DuelState | null, resetKey = 0, sides: Sides = PLAYE
     }
     const fresh = freshEvents(last.current, state.board.recent);
     last.current = state.board.recent;
-    const lines = fresh.map((e, i) => describe(e, state.board, fresh[i - 1], sides)).filter((x): x is Omit<LogEntry, "id"> => x !== null);
+    const lines = fresh.map((e, i) => describe(e, state.board, fresh[i - 1], sides, fresh[i + 1])).filter((x): x is Omit<LogEntry, "id"> => x !== null);
     // The whole duel since the page opened: no cap (a long duel is a few hundred lines).
     if (lines.length) setEntries((es) => [...lines.map((l) => ({ ...l, id: nextId.current++ })).reverse(), ...es]);
   }, [state]);
   return entries;
 }
 
-function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides = PLAYER_SIDES): Omit<LogEntry, "id"> | null {
+function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides = PLAYER_SIDES, following?: DuelEvent): Omit<LogEntry, "id"> | null {
   const who = (seat: number) => whoIs(sides, seat === board.seat);
   switch (e.kind) {
+    case "Move": {
+      // YGO-254: what a card's effect did without a chain link (Meltiel destroying a card as a Counter Trap resolves).
+      if (previous?.kind === "Cause") {
+        const by = previous.by, to = e.to.location & 0x7f;
+        const what = e.to.name ?? e.from.name ?? "a card";
+        const did = (e.reason & REASON.DESTROY) !== 0 ? `destroyed ${what}`
+          : to === LOCATION.REMOVED ? `banished ${what}` : to === LOCATION.HAND ? `returned ${what} to the hand`
+          : to === LOCATION.GRAVE ? `sent ${what} to the Graveyard` : `moved ${what}`;
+        return { text: `${by.name ?? "A card"}'s effect ${did}`, mine: by.controller === board.seat };
+      }
+      // A monster changing sides (YGO-254): Creature Swap's two at once, or one taken (Snatch Steal, Change of Heart).
+      const changed = (m: DuelEvent | undefined): m is Extract<DuelEvent, { kind: "Move" }> => m?.kind === "Move"
+        && (m.from.location & 0x7f) === LOCATION.MZONE && (m.to.location & 0x7f) === LOCATION.MZONE && m.from.controller !== m.to.controller;
+      if (!changed(e)) return null;
+      const name = (m: Extract<DuelEvent, { kind: "Move" }>) => m.to.name ?? m.from.name ?? "a face-down monster";
+      if (changed(previous) && previous.from.controller === e.to.controller) return null; // the swap's second half: said with the first
+      if (changed(following) && following.from.controller === e.to.controller) {
+        // Whose swap it was isn't in the moves (the card that did it is in the log line above): told as theirs, like a rule's.
+        return { text: `${name(e)} and ${name(following)} swapped control`, mine: false };
+      }
+      return { text: `${who(e.to.controller)} took control of ${name(e)}`, mine: e.to.controller === board.seat };
+    }
     case "NewTurn":
       return { text: `Turn ${board.turn} · ${whose(sides, e.player === board.seat)} turn`, mine: e.player === board.seat, turn: true };
     case "Summoning": {

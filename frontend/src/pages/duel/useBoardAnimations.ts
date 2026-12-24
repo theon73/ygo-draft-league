@@ -157,6 +157,7 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
       case "attack": out.push([c.at + c.dur * WIND_UP, "attack", 1], [c.at + c.dur * STRIKE, "hit", 1]); break;
       case "lp": out.push([c.at, c.change < 0 ? "damage" : "gain", Math.max(0.6, Math.min(2, Math.abs(c.change) / 1500))]); break;
       case "chain": out.push([c.at, "chain", 1]); break;
+      case "cause": out.push([c.at, "chain", 0.7]); break;
       case "link": if (c.state === "negated") out.push([c.at, "negate", 1]); break;
       case "toss": out.push([c.at, c.coins ? "coin" : "dice", 1]); break;
       case "ace": out.push([c.at, "ace", 1]); break;
@@ -245,6 +246,21 @@ class Running {
         return;
       }
       case "stat": return this.stat(c);
+      case "cause": {
+        // A card's effect acting on its own (YGO-254, Meltiel as a Counter Trap resolves): it swells and glows in its
+        // player's colour, with a ring, so what follows has a source.
+        const card = this.card(c.anchor), at = this.center(c.anchor);
+        if (!card || !at) return;
+        const rgb = this.sideRgb(c.anchor);
+        this.run(card, [
+          { transform: "scale(1)", boxShadow: `0 0 0 0 rgba(${rgb},0)`, zIndex: 6 },
+          { transform: "scale(1.18)", boxShadow: `0 0 24px 9px rgba(${rgb},0.95)`, zIndex: 6, offset: 0.3 },
+          { transform: "scale(1.04)", boxShadow: `0 0 30px 12px rgba(${rgb},0.5)`, zIndex: 6, offset: 0.7 },
+          { transform: "scale(1)", boxShadow: `0 0 0 0 rgba(${rgb},0)`, zIndex: 6 },
+        ], { duration: c.dur, delay: c.at, easing: "ease-out" });
+        this.ring(at, this.span(c.anchor) * 2.2, c.at, c.dur * 0.8, rgb, 0.85);
+        return;
+      }
       case "resummon": {
         // The monster swells and a gold ring bursts from it, as a Special Summon lands (the card is already there).
         const card = this.card(c.anchor);
@@ -271,6 +287,8 @@ class Running {
     if (!from || !to) return;
     const ghost = this.ghost(c.look, c.hold ? c.from : null);
     const { w, h } = size(ghost);
+    // Which way round it is (YGO-254: the opponent's cards are upside down), where it starts and where it lands.
+    const turnFrom = this.turnAt(c.from), turnTo = c.leave ? turnFrom : this.turnAt(c.to);
     const at = (p: Point, extra = "") => `translate(${p.x - w / 2}px, ${p.y - h / 2}px)${extra}`;
     const fly = c.at + c.shake, landed = fly + c.dur;
     // A card that's destroyed or Tributed (YGO-242) never flies: its ghost stands until then, and what replaces it
@@ -290,7 +308,7 @@ class Running {
     const rgb = this.sideRgb(c.from);
     if (c.leave === "destroy") {
       frames.push({ offset: 1, transform: at(from), opacity: 1 });
-      this.shatter(c.look, from, w, h, fly, c.dur, rgb, c.shake ? this.hitFrom(c.from) : 0);
+      this.shatter(c.look, turnFrom, from, w, h, fly, c.dur, rgb, c.shake ? this.hitFrom(c.from) : 0);
       this.mote(from, to, fly, c.dur, rgb);
     } else if (c.leave === "tribute") {
       // It lifts off the field and burns away to light.
@@ -313,6 +331,16 @@ class Running {
     const a = ghost.animate(frames, { duration: Math.max(1, total), fill: "forwards" });
     this.animations.push(a);
     a.onfinish = () => ghost.remove();
+    const look = ghost.firstElementChild as HTMLElement | null;
+    if (look && turnFrom === turnTo) look.style.rotate = `${turnFrom}deg`;
+    else if (look) {
+      // Across the table (into or out of the opponent's side, or a monster changing sides): it turns round as it flies.
+      this.animations.push(look.animate([
+        { offset: 0, rotate: `${turnFrom}deg` },
+        { offset: o(fly), rotate: `${turnFrom}deg`, easing: "ease-in-out" },
+        { offset: 1, rotate: `${turnTo}deg` },
+      ], { duration: Math.max(1, total), fill: "forwards" }));
+    }
 
     if (c.land === "field") {
       const card = this.card(c.to);
@@ -348,6 +376,8 @@ class Running {
     const half = c.dur / 2;
     // The old side (a ghost where the card is) turns away, then the card itself turns in.
     const ghost = this.ghost(c.before, null);
+    const turned = ghost.firstElementChild as HTMLElement | null;
+    if (turned) turned.style.rotate = `${this.turnAt(c.anchor)}deg`;
     const { w, h } = size(ghost);
     const base = `translate(${center.x - w / 2}px, ${center.y - h / 2}px) perspective(500px)`;
     const o = (ms: number) => ms / (c.at + half || 1);
@@ -490,22 +520,24 @@ class Running {
    * large slabs at the far edge drop heavily a moment later, every piece tumbling as it falls, with chips and dust.
    * `hit`: where the blow came from on screen, -1 above, 1 below, 0 not by battle.
    */
-  private shatter(look: Look, p: Point, w: number, h: number, at: number, dur: number, rgb: string, hit: number) {
+  private shatter(look: Look, turn: number, p: Point, w: number, h: number, at: number, dur: number, rgb: string, hit: number) {
     const face = !look.faceDown && look.code && this.images && !(look.token && !hasOwnCard(look.code))
       ? `url("${cardImageUrl(look.code, "small")}")` : null;
-    // The card's own (upright) coordinates to the screen's, from its middle: one in Defense Position lies on its side.
+    // The card's own (upright) coordinates to the screen's, from its middle: one in Defense Position lies on its side,
+    // and the opponent's are upside down (YGO-254).
+    const base = (look.defense ? 90 : 0) + turn;
+    const cos = Math.round(Math.cos((base * Math.PI) / 180)), sin = Math.round(Math.sin((base * Math.PI) / 180));
     const screen = (q: Pt) => {
       const ox = q.x - w / 2, oy = q.y - h / 2;
-      return look.defense ? { x: -oy, y: ox } : { x: ox, y: oy };
+      return { x: ox * cos - oy * sin, y: ox * sin + oy * cos };
     };
-    const upright = (sx: number, sy: number): Pt => (look.defense ? { x: sy + w / 2, y: -sx + h / 2 } : { x: sx + w / 2, y: sy + h / 2 });
+    const upright = (sx: number, sy: number): Pt => ({ x: sx * cos + sy * sin + w / 2, y: -sx * sin + sy * cos + h / 2 });
     const sh = look.defense ? w : h, sw = look.defense ? h : w; // its size on screen
     const impact = hit
       ? upright((Math.random() - 0.5) * sw * 0.5, hit * sh * 0.4)
       : upright((Math.random() - 0.5) * sw * 0.3, (Math.random() - 0.5) * sh * 0.3);
     const pieces = fracture(w, h, impact, 16);
     const crack = dur * 0.2; // the pause, cracked but still whole
-    const base = look.defense ? 90 : 0;
     const imp = screen(impact), at0 = { x: p.x + imp.x, y: p.y + imp.y };
 
     const flash = this.bit("duel-fx-burst", at0, w * 1.2, w * 1.2, rgb);
@@ -637,6 +669,12 @@ class Running {
   }
 
   /** The colour of the player an anchor belongs to ("r, g, b"): its side of the field sets `--side` (YGO-239). */
+  /** How far a card at an anchor is turned (YGO-254): 180 on the opponent's side of the field, else 0 (CSS's --turn). */
+  private turnAt(anchor: Anchor): number {
+    const el = this.find(anchor);
+    return el ? parseFloat(getComputedStyle(el).getPropertyValue("--turn")) || 0 : 0;
+  }
+
   private sideRgb(anchor: Anchor): string {
     const el = this.find(anchor);
     return (el && getComputedStyle(el).getPropertyValue("--side").trim()) || this.glowRgb;

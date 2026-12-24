@@ -442,6 +442,21 @@ items:
       when the chain window is hidden; with two copies you can't tell which one to use. The window's cards now carry
       the same badge and a line "Targeted by Chain Link N". Rides with YGO-251.
 
+  - id: YGO-254
+    title: "Swaps, taken cards and a card's chainless effect, shown"
+    status: doing
+    epic: duel-arena
+    notes: >
+      From Lemon's prod duel vs Harpies (2026-12-24): his Meltiel, taken by Creature Swap, destroyed his Solemn
+      Judgment as it resolved (Meltiel + The Sanctuary in the Sky), and nothing showed why. Built: the core's swap
+      message (Creature Swap keeping zone numbers) becomes two moves, like the other kind; board cards carry their
+      owner (a "Yours"/"Theirs" badge on a taken card was tried and dropped, Theo); a card whose effect moves a
+      card with no chain link of its own (asked in Lua: the moved card's reason effect) lights up first, and the log
+      says what it did. The log also
+      says "X and Y swapped control" and "You took control of X". The opponent's cards now face you across the
+      table, turned 180° (Theo, as on Dueling Nexus), by the side a card stands on, so a taken card turns with it;
+      flying copies turn as they cross and shattered cards break the same way round.
+
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
     status: doing

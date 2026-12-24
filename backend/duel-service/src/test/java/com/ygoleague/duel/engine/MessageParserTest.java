@@ -137,4 +137,21 @@ class MessageParserTest {
                 .isEqualTo(new Message.ChainLink(Message.MSG_CHAIN_NEGATED, 2));
         assertThat(MessageParser.parse(Message.MSG_CHAIN_END, ByteBuffer.wrap(new byte[0]))).isEqualTo(new Message.ChainEnd());
     }
+
+    @Test
+    void parsesASwapIntoTwoMoves() {
+        // YGO-254: Creature Swap between zones of the same number; each card ends where the other was, keeping its position.
+        ByteBuffer b = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(49905576).put((byte) 0).put((byte) 0x04).putInt(2).putInt(0x1);   // Meltiel: yours, Monster Zone 2, ATK
+        b.putInt(73001017).put((byte) 1).put((byte) 0x04).putInt(2).putInt(0x4);   // Silpheed: theirs, Monster Zone 2, DEF
+        b.flip();
+        assertThat(MessageParser.parseAll(Message.MSG_SWAP, b)).containsExactly(
+                new Message.Move(new CardRef(49905576, 0, 0x04, 2, 0x1), new CardRef(49905576, 1, 0x04, 2, 0x1), 0),
+                new Message.Move(new CardRef(73001017, 1, 0x04, 2, 0x4), new CardRef(73001017, 0, 0x04, 2, 0x4), 0));
+    }
+
+    @Test
+    void anyOtherMessageIsItselfAlone() {
+        assertThat(MessageParser.parseAll(Message.MSG_CHAIN_END, ByteBuffer.wrap(new byte[0]))).containsExactly(new Message.ChainEnd());
+    }
 }

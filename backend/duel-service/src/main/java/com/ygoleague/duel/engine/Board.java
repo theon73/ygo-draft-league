@@ -124,12 +124,26 @@ public record Board(int seat, int turnPlayer, int phase, int turn, int[] lp, Sid
     public record Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
                        int level, int attribute, long race, int attack, int defense, List<Counter> counters,
                        CardRef equippedTo, List<CardRef> targets, int turnCounter, List<Material> materials,
-                       int lscale, int rscale) {
+                       int lscale, int rscale, int owner) {
 
         public Card {
             counters = List.copyOf(counters);
             targets = List.copyOf(targets);
             materials = materials == null ? List.of() : List.copyOf(materials);
+        }
+
+        /** A card its controller owns (YGO-254: {@code owner} differs only for a card taken with Creature Swap and the like). */
+        public Card(int code, int controller, int location, int sequence, int position, boolean known, int type,
+                    int level, int attribute, long race, int attack, int defense, List<Counter> counters,
+                    CardRef equippedTo, List<CardRef> targets, int turnCounter, List<Material> materials,
+                    int lscale, int rscale) {
+            this(code, controller, location, sequence, position, known, type, level, attribute, race, attack, defense,
+                    counters, equippedTo, targets, turnCounter, materials, lscale, rscale, controller);
+        }
+
+        /** Whether the other player owns it: it was taken (Creature Swap, Snatch Steal, Change of Heart). */
+        public boolean taken() {
+            return owner != controller;
         }
 
         /** A card without Xyz materials or Pendulum Scales. */
