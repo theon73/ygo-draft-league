@@ -4,7 +4,7 @@ import { useConfirm, useToast } from "../../components/Feedback";
 import { ApiError, apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt, REASON,
-  RACES, bitNames, counterLabel, duelApi, isFaceDown, matchApi, materialNames, phaseName,
+  RACES, bitNames, counterLabel, declared, duelApi, isFaceDown, matchApi, materialNames, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
@@ -18,7 +18,7 @@ import {
   type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
 import { GROUP_KEYS, type SoundGroup, Sfx, type SoundName } from "./sound";
-import { type Toss, useBoardAnimations } from "./useBoardAnimations";
+import { type Call, type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { type ServerRespond, useDuelSocket } from "./useDuelSocket";
 import HandTestPanel from "./HandTestPanel";
 import { type ReplayControls, useDuelReplay } from "./useDuelReplay";
@@ -562,6 +562,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             </div>
           )}
           {fx.toss && <TossStrip toss={fx.toss} mine={fx.toss.player === board.seat} />}
+          {fx.call && <CallStrip call={fx.call} mine={fx.call.player === board.seat} />}
           {/* YGO-243: a player's ace, summoned for the first time. A click takes it down and stops waiting for it. */}
           {fx.ace && (
             <AceIntro key={fx.ace.id} ace={fx.ace} mine={fx.ace.seat === board.seat} art={cardImages}
@@ -935,6 +936,17 @@ function TossStrip({ toss, mine }: { toss: Toss; mine: boolean }) {
           </span>
         ))}
       </span>
+    </div>
+  );
+}
+
+/** What the opponent called or declared for an effect (YGO-255), over the board like a coin toss. */
+function CallStrip({ call, mine }: { call: Call; mine: boolean }) {
+  const sides = useContext(SidesContext);
+  return (
+    <div key={call.id} className="duel-toss duel-call" role="status" style={{ "--toss-ms": `${call.ms}ms` } as CSSProperties}>
+      <span className="duel-toss-title">{whose(sides, mine)} {call.declared ? "declaration" : "call"}</span>
+      <span className="duel-call-text">{call.text}</span>
     </div>
   );
 }
@@ -1674,11 +1686,21 @@ function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides
       const results = e.results.map((r) => (coins ? (r ? "Heads" : "Tails") : String(r))).join(", ");
       return { text: `${who(e.player)} ${coins ? "tossed" : "rolled"} ${what}: ${results}`, mine: e.player === board.seat };
     }
-    case "Hint": {
+    case "Hint":
       // What a player declared for an effect (Homunculus's Attribute, Reasoning's Level, Prohibition's card).
-      const what = e.hint === 6 ? bitNames(RACES, e.value) : e.hint === 7 ? bitNames(ATTRIBUTES, e.value)
-        : e.hint === 8 ? (e.name ?? "a card") : String(e.value);
-      return { text: `${who(e.player)} declared: ${what}`, mine: e.player === board.seat };
+      return { text: `${who(e.player)} declared: ${declared(e)}`, mine: e.player === board.seat };
+    case "Chose":
+      // YGO-255: an option picked for an effect (the Type an Ordeal of a Traveler's attacker calls).
+      return { text: `${who(e.player)} chose: ${declared(e)}`, mine: e.player === board.seat };
+    case "RandomPick": {
+      // YGO-255: Ordeal of a Traveler's attacker picks a card from the defender's hand at random.
+      const n = e.cards.length, picker = e.player === board.seat;
+      const theirs = e.cards.every((c) => c.controller !== e.player);
+      const known = e.cards.filter((c) => c.code).map((c) => c.name ?? "a card");
+      const cards = n === 1 ? "a card" : `${n} cards`;
+      if (sides.spectator || !theirs) return { text: `${who(e.player)} picked ${cards} at random`, mine: picker };
+      if (picker) return { text: `You picked ${n === 1 ? "one of the opponent's cards" : `${n} of the opponent's cards`} at random`, mine: true };
+      return { text: `Opponent picked your ${known.length ? known.join(", ") : cards} at random`, mine: false };
     }
     case "Confirm": {
       // YGO-183: cards an effect showed one player.

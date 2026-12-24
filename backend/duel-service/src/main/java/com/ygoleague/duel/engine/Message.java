@@ -23,7 +23,7 @@ public sealed interface Message {
             MSG_ROCK_PAPER_SCISSORS = 132,
             MSG_ANNOUNCE_RACE = 140, MSG_ANNOUNCE_ATTRIB = 141, MSG_ANNOUNCE_CARD = 142, MSG_ANNOUNCE_NUMBER = 143, MSG_CARD_HINT = 160;
     /** The core's swap of two cards' places (Creature Swap): parsed into two {@link Move}s (YGO-254). */
-    int MSG_SWAP = 55;
+    int MSG_SWAP = 55, MSG_RANDOM_SELECTED = 81;
     /** Not the core's: the duel service's own {@link Cause} (YGO-254). */
     int MSG_CAUSE = -2;
 
@@ -179,7 +179,24 @@ public sealed interface Message {
         public int type() { return MSG_HINT; }
     }
 
-    int HINT_SELECTMSG = 3, HINT_RACE = 6, HINT_ATTRIB = 7, HINT_CODE = 8, HINT_NUMBER = 9;
+    /**
+     * An option a player picked when an effect asked them to choose (YGO-255: the Type an Ordeal of a Traveler's attacker
+     * calls; a coin's call): {@code description} is the option's string, as the prompt's options carry them. Public.
+     */
+    record Chose(int player, long description) implements Message {
+        public int type() { return MSG_HINT; }
+    }
+
+    /**
+     * Cards {@code player} picked at random (YGO-255: Ordeal of a Traveler picks one from the defender's hand), at their
+     * places then. The core sends no codes: {@link EngineDuel} fills them in, and {@link Sight} blanks them for a seat
+     * that can't see the cards.
+     */
+    record RandomPick(int player, List<CardRef> cards) implements Message {
+        public int type() { return MSG_RANDOM_SELECTED; }
+    }
+
+    int HINT_SELECTMSG = 3, HINT_OPSELECTED = 4, HINT_RACE = 6, HINT_ATTRIB = 7, HINT_CODE = 8, HINT_NUMBER = 9;
 
     /**
      * What the card pick about to be asked of {@code player} (a seat) is for (YGO-121): the scripts' {@code HINTMSG_*}

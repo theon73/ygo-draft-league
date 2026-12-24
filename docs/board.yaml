@@ -442,6 +442,17 @@ items:
       when the chain window is hidden; with two copies you can't tell which one to use. The window's cards now carry
       the same badge and a line "Targeted by Chain Link N". Rides with YGO-251.
 
+  - id: YGO-255
+    title: "What the opponent picks and calls for an effect, shown"
+    status: doing
+    epic: duel-arena
+    notes: >
+      Theo (2026-12-24): against a bot, the opponent's choice for Ordeal of a Traveler was never shown. The core sends
+      both, and the duel service dropped them: the card picked at random (MSG_RANDOM_SELECTED, named for its owner
+      only) and the option called (HINT_OPSELECTED). Now the picked card lifts out of your hand in the picker's colour,
+      the opponent's call (and their declarations: a Type, an Attribute, a card) shows over the board like a coin
+      toss, and the log says "Opponent picked your X at random" / "Opponent chose: Spell Cards".
+
   - id: YGO-254
     title: "Swaps, taken cards and a card's chainless effect, shown"
     status: doing

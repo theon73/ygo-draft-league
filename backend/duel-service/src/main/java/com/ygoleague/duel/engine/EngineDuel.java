@@ -86,7 +86,7 @@ public final class EngineDuel implements AutoCloseable {
             for (Duel.Message raw : duel.messages()) {
                 for (Message m : MessageParser.parseAll(raw.type(), raw.body())) {
                     if (m instanceof Message.Move v) cause(v).ifPresent(c -> take(c, out));
-                    take(m, out);
+                    take(m instanceof Message.RandomPick r ? named(r) : m, out);
                 }
             }
             if (status == Ocg.STATUS_END && result == null)
@@ -95,6 +95,20 @@ public final class EngineDuel implements AutoCloseable {
                 throw new IllegalStateException("the core is waiting for an answer but sent no prompt");
         }
         return out;
+    }
+
+    /**
+     * A random pick with its cards' codes (YGO-255), read from where they are now: the core stops for the next answer
+     * right after an Ordeal of a Traveler's pick, before the hand is shuffled.
+     */
+    private Message.RandomPick named(Message.RandomPick r) {
+        List<Message.CardRef> named = new ArrayList<>(r.cards().size());
+        for (Message.CardRef c : r.cards()) {
+            List<Board.Card> at = cards(c.controller(), c.location(), true);
+            Board.Card card = c.sequence() < at.size() ? at.get(c.sequence()) : null;
+            named.add(card == null ? c : new Message.CardRef(card.code(), c.controller(), c.location(), c.sequence(), c.position()));
+        }
+        return new Message.RandomPick(r.player(), List.copyOf(named));
     }
 
     /** One message: kept for the seats, and what it changes in the duel's own state (the prompt, the turn, the chain). */

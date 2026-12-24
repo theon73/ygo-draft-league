@@ -358,7 +358,13 @@ export type DuelEvent =
   // where the cards were shown to the other player and you can't see them.
   | { kind: "Confirm"; player: number; cards: CardRef[] }
   // YGO-121: a declaration (hint 6 a Type, 7 an Attribute: value is the bits; 8 a card: code and name; 9 a number).
-  | { kind: "Hint"; hint: number; player: number; value: number; code: number; name?: string };
+  | { kind: "Hint"; hint: number; player: number; value: number; code: number; name?: string }
+  // YGO-255: an option a player picked for an effect (the Type an Ordeal of a Traveler's attacker calls); the text is
+  // absent for an option the duel service has no words for.
+  | { kind: "Chose"; player: number; description: number; descriptionText?: string }
+  // YGO-255: cards `player` picked at random (Ordeal of a Traveler, from the defender's hand), where they were then.
+  // Codes are 0 for cards you can't see.
+  | { kind: "RandomPick"; player: number; cards: CardRef[] };
 
 export interface Board {
   seat: number;
@@ -509,6 +515,13 @@ export const ATTRIBUTES: [number, string][] = [
 ];
 
 /** The names of the bits set in {@code value}, from a table like ATTRIBUTES or RACES. */
+/** What a player declared or chose (YGO-121, YGO-255), in words: "Spell Cards", "Dragon", "DARK", "Mirror Force", "4". */
+export function declared(e: Extract<DuelEvent, { kind: "Hint" | "Chose" }>): string {
+  if (e.kind === "Chose") return e.descriptionText ?? "an option";
+  return e.hint === 6 ? bitNames(RACES, e.value) : e.hint === 7 ? bitNames(ATTRIBUTES, e.value)
+    : e.hint === 8 ? (e.name ?? "a card") : String(e.value);
+}
+
 export function bitNames(table: [number, string][], value: number): string {
   return table.filter(([bit]) => (value & bit) !== 0).map(([, name]) => name).join(", ") || String(value);
 }

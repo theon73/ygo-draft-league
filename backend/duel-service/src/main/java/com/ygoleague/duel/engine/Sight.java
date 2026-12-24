@@ -37,6 +37,8 @@ final class Sight {
             // Cards shown to one player: the others learn only where they are, unless the cards are theirs (YGO-182).
             case Message.Confirm c -> c.player() == seat ? c : new Message.Confirm(c.player(), c.cards().stream()
                     .map(r -> r.controller() == seat || isPublic(r) ? r : blank(r)).toList());
+            case Message.RandomPick r -> new Message.RandomPick(r.player(), r.cards().stream()
+                    .map(c -> c.controller() == seat || isPublic(c) ? c : blank(c)).toList());
             default -> m;
         };
     }

@@ -88,11 +88,18 @@ final class MessageParser {
                 yield new Toss(type, player, List.copyOf(results));
             }
             case MSG_SHUFFLE_DECK -> new ShuffleDeck(u8(b));
+            case MSG_RANDOM_SELECTED -> {
+                int player = u8(b), count = b.getInt();
+                List<CardRef> cards = new ArrayList<>(count);
+                for (int i = 0; i < count; i++) cards.add(place(b));
+                yield new RandomPick(player, List.copyOf(cards));
+            }
             case MSG_CONFIRM_CARDS -> new Confirm(u8(b), list(b, MessageParser::cardSeq32));
             case MSG_HINT -> {
                 int hint = u8(b), player = u8(b);
                 long value = b.getLong();
                 if (hint == HINT_SELECTMSG) yield new SelectHint(player, value);
+                if (hint == HINT_OPSELECTED) yield new Chose(player, value);
                 yield hint >= HINT_RACE && hint <= HINT_NUMBER
                         ? new Hint(hint, player, value, hint == HINT_CODE ? (int) value : 0)
                         : other(type, body);
