@@ -414,12 +414,12 @@ items:
     epic: duel-arena
     needs: [YGO-242]
     notes: >
-      Theo, 2026-12-23: the sounds are all made in the browser (pages/duel/sound.ts: tones and noise), which
-      reads as basic chimes; he is finding free-use recordings to replace them. docs/sounds.md lists all 28
-      (when each plays, what it is today, how long) and what a file needs (licence, length, name). Waiting on
-      his files. To settle when they arrive: where the files live and how they load (small, compressed, fetched
-      on the first duel, not in the page bundle), the credits list, and which sounds stay generated. The names
-      the animations already play (SoundName) stay as they are, so only sound.ts changes.
+      Theo chose 21 recordings (Kenney packs and Pixabay, docs/sounds.md has the list and credits) with a picker
+      page on his machine; they replace the generated sounds for those names, and the rest stay generated. New
+      sounds for a Spell and a Trap being activated. After playing with them: Normal Summon, your turn and LP
+      loss turned down 8 dB (Normal Summon also softened). Settings now has Master volume, Tunes and Card
+      sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
+      (Theo: needs rethinking). Not checked: a real iPhone.
 
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"

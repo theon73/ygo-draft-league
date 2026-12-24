@@ -42,7 +42,9 @@ function onField(c: CardRef): boolean {
 
 /** How a flying card looks: its face (code 0 is a back), and turned sideways in Defense Position. */
 /** How a flying card looks. `token`: drawn as a token card (YGO-146). */
-export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean; token?: boolean }
+export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean; token?: boolean; st?: SpellTrap }
+/** A Spell or a Trap, when one lands face-up or is turned face-up: it has a sound of its own (YGO-248). */
+export type SpellTrap = "spell" | "trap";
 
 /** One thing to animate. Times are milliseconds from the state's arrival, already scaled by the speed. */
 export type Cue =
@@ -57,7 +59,7 @@ export type Cue =
   | { kind: "move"; at: number; dur: number; from: Anchor; to: Anchor; look: Look; hold: boolean; shake: number;
       land: "field" | "pile" | "away"; flash: boolean; slot?: number; leave?: "destroy" | "tribute" }
   /** A card on the field turns over; `before` is how it looked. */
-  | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look }
+  | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look; st?: SpellTrap }
   /** A card on the field turns between Attack and Defense Position. */
   | { kind: "turn"; at: number; dur: number; anchor: Anchor; wasDefense: boolean; defense: boolean }
   /** An attack: the attacker lunges at its target, a monster or the opponent's LP. */
@@ -111,6 +113,14 @@ function monsterAt(state: DuelState, ref: CardRef): BoardCard | null {
   if ((ref.location & 0x7f) !== LOCATION.MZONE) return null;
   const side = ref.controller === state.board.seat ? state.board.me : state.board.opponent;
   return side.monsters.find((c) => c?.sequence === ref.sequence) ?? null;
+}
+
+/** Whether the card in a Spell & Trap Zone a ref points at is a Spell or a Trap, on a state's board (else undefined). */
+function spellTrapAt(state: DuelState, ref: CardRef): SpellTrap | undefined {
+  if ((ref.location & 0x7f) !== LOCATION.SZONE) return undefined;
+  const side = ref.controller === state.board.seat ? state.board.me : state.board.opponent;
+  const c = side.spells.find((x) => x?.sequence === ref.sequence);
+  return c?.trap ? "trap" : c?.spell ? "spell" : undefined;
 }
 
 /**
@@ -170,6 +180,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
           // Events don't say a card is a token; the board does, where it lands (or where it was, as it vanishes).
           token: isToken(fieldTo ? monsterAt(next, e.to) : fieldFrom ? monsterAt(prev, e.from) : null),
         };
+        if (fieldTo && !look.faceDown) { const st = spellTrapAt(next, e.to); if (st) look.st = st; }
         const battle = (e.reason & REASON.DESTROY) !== 0 && (e.reason & REASON.BATTLE) !== 0;
         const shake = battle && fieldFrom ? MS.shake * k : 0;
         const dur = MS.move * k;
@@ -221,8 +232,9 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
         const monster = (e.card.location & 0x7f) === LOCATION.MZONE;
         if (wasDown !== down) {
           const dur = MS.flip * k;
+          const st = !down ? spellTrapAt(next, e.card) : undefined;
           cues.push({ kind: "flip", at: t, dur, anchor,
-            before: { code: e.card.code, name: e.card.name, faceDown: wasDown, defense: monster && wasDefense } });
+            before: { code: e.card.code, name: e.card.name, faceDown: wasDown, defense: monster && wasDefense }, ...(st ? { st } : {}) });
           t += dur + MS.beat * k;
         } else if (monster && wasDefense !== defense) {
           const dur = MS.turn * k;

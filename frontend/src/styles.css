@@ -4082,6 +4082,12 @@ html[data-theme] .duel-settings-label, html[data-theme] .duel-settings-check spa
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
 html[data-theme] .duel-settings-label strong { letter-spacing: 0.02em; color: var(--accent); }
 html[data-theme] .duel-settings p { font-size: 0.78rem; line-height: 1.4; }
+/* Its groups (Play, Board, Sound): a small accent heading, a rule above every one after the first. */
+.duel-settings-group { margin: 0 0 0.75rem; font: 700 0.68rem/1.2 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent); }
+.duel-settings-group ~ .duel-settings-group { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid var(--border-soft); }
+.duel-settings label + label { margin-top: 1rem; }
+.duel-settings .duel-settings-group + label { margin-top: 0; }
 
 /* A dialog: a panel edged in the accent, its title on a band that stays put while a long list scrolls under it. */
 html[data-theme] .duel-dialog { width: min(30rem, 100%); padding: 0 1rem 0.95rem; border: 2px solid var(--accent); border-radius: 18px;

@@ -17,7 +17,7 @@ import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } f
 import {
   type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
-import { Sfx } from "./sound";
+import { GROUP_KEYS, type SoundGroup, Sfx, type SoundName } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
 import { type ServerRespond, useDuelSocket } from "./useDuelSocket";
 import HandTestPanel from "./HandTestPanel";
@@ -576,7 +576,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "log" && <EventLog entries={log} />}
           {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme }}
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
-            preview={() => sfx.play("summon")} />}
+            preview={(n: SoundName = "summon") => sfx.play(n)} />}
         </aside>
         {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} />}
       </div>
@@ -1302,7 +1302,7 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
   aceIntros: boolean; setAceIntros: (on: boolean) => void;
   theme: ThemeSetting; setTheme: (t: ThemeSetting) => void;
-  volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
+  volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: (n?: SoundName) => void;
   /** How you're asked "respond?" (YGO-148, YGO-235); Bluff is offered only against a person. */
   respond?: { mode: RespondMode; set: (m: RespondMode) => void; person: boolean };
 }) {
@@ -1310,6 +1310,7 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
     <section className="duel-settings">
       {respond && (
         <>
+          <h3 className="duel-settings-group">Play</h3>
           <label className="duel-settings-respond">
             <span className="duel-settings-label">Respond</span>
             <Select value={respond.mode} onChange={(v) => respond.set(v as RespondMode)} ariaLabel="How you're asked to respond"
@@ -1321,49 +1322,45 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
           </p>
         </>
       )}
+      <h3 className="duel-settings-group">Board</h3>
       <label className="duel-settings-theme">
         <span className="duel-settings-label">Theme</span>
         <Select value={theme} onChange={(v) => setTheme(v as ThemeSetting)} ariaLabel="The site's theme" options={THEME_OPTIONS} />
       </label>
-      <p className="muted">The whole siteThe duel screen&apos;s colours, in this browser.apos;s colours, in this browser.</p>
       <label>
         <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
         <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
           onDoubleClick={() => setSpeed(100)} aria-valuetext={`${speed}%`} />
       </label>
-      <p className="muted">
-        How fast your opponent&apos;s moves and the animations play: 200% is twice as fast. Double-click the slider for
-        100%.
-      </p>
+      <p className="muted">Your opponent&apos;s moves and the animations. Double-click for 100%.</p>
       <label className="duel-settings-check">
         <input type="checkbox" checked={motion} onChange={(e) => setMotion(e.target.checked)} />
         <span>Animations</span>
       </label>
-      <p className="muted">
-        Cards moving, flipping and attacking, LP counting, chain links.
-        {prefersReducedMotion() && " Your device asks for reduced motion, so they start off here; switch them on if you like."}
-      </p>
-      <label className="duel-settings-sound">
-        <span className="duel-settings-label">Sound <strong>{volume ? `${volume}%` : "Off"}</strong></span>
-        <input type="range" min={0} max={100} step={5} value={volume} disabled={!motion}
-          onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={preview} onKeyUp={preview}
-          aria-valuetext={volume ? `${volume}%` : "Off"} />
-      </label>
+      {prefersReducedMotion() && <p className="muted">Your device asks for reduced motion, so they start off here.</p>}
       <label className="duel-settings-check">
         <input type="checkbox" checked={shake} disabled={!motion} onChange={(e) => setShake(e.target.checked)} />
-        <span>Shake the board on big hits</span>
+        <span>Shake on big hits</span>
       </label>
-      <p className="muted">
-        Sounds and the shake (2000 damage or more) play with the animations.
-      </p>
       <label className="duel-settings-check">
         <input type="checkbox" checked={aceIntros} disabled={!motion} onChange={(e) => setAceIntros(e.target.checked)} />
         <span>Ace intros</span>
       </label>
-      <p className="muted">
-        The first time a player summons their deck&apos;s ace, it is announced across the board. Click it to skip it. Choose
-        a deck&apos;s ace in the deck editor.
-      </p>
+      <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; click to skip. Choose the ace in the deck editor.</p>
+      <h3 className="duel-settings-group">Sound</h3>
+      <label className="duel-settings-sound">
+        <span className="duel-settings-label">Master volume <strong>{volume ? `${volume}%` : "Off"}</strong></span>
+        <input type="range" min={0} max={100} step={5} value={volume} disabled={!motion}
+          onChange={(e) => setVolume(Number(e.target.value))} onPointerUp={() => preview()} onKeyUp={() => preview()}
+          aria-valuetext={volume ? `${volume}%` : "Off"} />
+      </label>
+      {!motion ? <p className="muted">Sound plays with the animations: switch them on to hear it.</p> : volume > 0 && (
+        <>
+          <GroupVolume group="tunes" label="Tunes" sample="yourTurn" preview={preview} />
+          <GroupVolume group="cards" label="Card sounds" sample="land" preview={preview} />
+          <p className="muted">Tunes: turn starts, ace intros, winning and losing. The draft room uses these too.</p>
+        </>
+      )}
     </section>
   );
 }
@@ -1498,6 +1495,23 @@ const writeNumber = (n: number) => String(n);
 function useVolumeSetting() {
   return useStored("duel.volume", readVolume, writeNumber);
 }
+
+/** A group's volume (YGO-248), a percent of the master volume, 100 by default: kept where the sound player reads it. */
+function GroupVolume({ group, label, sample, preview }: {
+  group: SoundGroup; label: string; sample: SoundName; preview: (n?: SoundName) => void;
+}) {
+  const [value, setValue] = useStored(GROUP_KEYS[group], readGroupVolume, writeNumber);
+  const text = value ? `${value}%` : "Off";
+  return (
+    <label className="duel-settings-sound">
+      <span className="duel-settings-label">{label} <strong>{text}</strong></span>
+      <input type="range" min={0} max={100} step={5} value={value}
+        onChange={(e) => setValue(Number(e.target.value))} onPointerUp={() => preview(sample)} onKeyUp={() => preview(sample)}
+        aria-valuetext={text} />
+    </label>
+  );
+}
+const readGroupVolume = (s: string | null) => (s !== null && Number(s) >= 0 && Number(s) <= 100 ? Number(s) : 100);
 
 const readShake = (s: string | null) => (s ? s !== "off" : !prefersReducedMotion());
 const writeOnOff = (on: boolean) => (on ? "on" : "off");

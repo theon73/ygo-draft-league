@@ -1,6 +1,9 @@
+import { RECORDED } from "./recordings";
+
 /**
- * The duel's sound effects (YGO-117), made in the browser with the Web Audio API: no audio files, so nothing to
- * license or download. Each sound is a few oscillators and filtered noise bursts with short volume envelopes.
+ * The duel's sound effects (YGO-117). Most are recordings (YGO-248, recordings.ts: files in public/sounds/, fetched
+ * once the page is first clicked); the rest, and any recording not loaded yet, are made in the browser with the Web
+ * Audio API: a few oscillators and filtered noise bursts with short volume envelopes.
  *
  * Browsers only allow sound after the page has been clicked or tapped; the first click unlocks it (and every action
  * in a duel is a click, so in practice it's always unlocked by the time something happens).
@@ -13,12 +16,33 @@ export type SoundName =
   // YGO-243: a player's ace arrives.
   | "ace"
   // The draft room's reveal (YGO-138): the card shakes, flips, lands big, flies off.
-  | "rumble" | "shimmer" | "reveal" | "whoosh";
+  | "rumble" | "shimmer" | "reveal" | "whoosh"
+  // YGO-248: a Spell or a Trap activated (landing face-up, or a Set one turned face-up). Made, they are land and flip.
+  | "spell" | "trap";
+
+/** The two kinds of sound, each with its own volume under the master one (YGO-248): tunes, and everything else. */
+export type SoundGroup = "tunes" | "cards";
+const TUNES: ReadonlySet<SoundName> = new Set<SoundName>(["yourTurn", "theirTurn", "ace", "victory", "defeat"]);
+export const groupOf = (name: SoundName): SoundGroup => (TUNES.has(name) ? "tunes" : "cards");
+/** Where each group's volume is kept (percent of the master volume, 100 by default), shared by the duel and the draft. */
+export const GROUP_KEYS: Record<SoundGroup, string> = { tunes: "sound.tunes", cards: "sound.cards" };
+export function storedGroupVolume(group: SoundGroup): number {
+  try {
+    const v = localStorage.getItem(GROUP_KEYS[group]);
+    return v !== null && Number(v) >= 0 && Number(v) <= 100 ? Number(v) : 100;
+  } catch { return 100; }
+}
 
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Each group's volume, between the sounds and the master volume. */
+  private buses: Record<SoundGroup, GainNode> | null = null;
+  /** Where the sound being played goes: its group's bus. */
+  private out: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  /** The recordings decoded so far, by sound. */
+  private recorded = new Map<SoundName, AudioBuffer>();
   /** 0 (off) to 1. */
   volume = 0.5;
 
@@ -32,14 +56,24 @@ export class Sfx {
   }
 
   /** Plays a sound now. `strength` (about 0.5 to 2) makes damage and hits bigger. */
-  play(name: SoundName, strength = 1) {
+  play(name: SoundName, strength = 1): void {
     if (this.volume <= 0) return;
     const ctx = this.context();
     if (!ctx || ctx.state !== "running" || !this.master) return;
     // Loudness is heard roughly as the square of the slider.
     this.master.gain.value = this.volume * this.volume * 0.9;
+    // A group's slider is heard as the square of it too; read each time, so the draft room follows the duel's settings.
+    const group = groupOf(name), g = storedGroupVolume(group) / 100;
+    if (g <= 0) return;
+    this.buses![group].gain.value = g * g;
+    this.out = this.buses![group];
     const t = ctx.currentTime + 0.005;
+    const rec = this.recorded.get(name), level = RECORDED[name]?.gain;
+    // A recording grows more gently with the size of the blow than a made sound: a big hit is louder, not jarring.
+    if (rec && level) return this.sample(t, rec, level * Math.sqrt(strength));
     switch (name) {
+      case "spell": return this.play("land", strength);
+      case "trap": return this.play("flip", strength);
       case "draw": return this.noise(t, 0.09, 2800, 6000, 0.25);
       case "land":
         // A card coming down hard (YGO-242): a low thud under the slap.
@@ -151,7 +185,28 @@ export class Sfx {
     if (!Ctor) return null;
     this.ctx = new Ctor();
     this.wire(this.ctx);
+    this.load(this.ctx);
     return this.ctx;
+  }
+
+  /** Fetches and decodes the recordings; each one is used as soon as it's ready (until then the made sound plays). */
+  private load(ctx: AudioContext) {
+    for (const [name, r] of Object.entries(RECORDED) as [SoundName, { file: string }][]) {
+      fetch(`/sounds/${r.file}`)
+        .then((res) => (res.ok ? res.arrayBuffer() : Promise.reject(new Error(res.statusText))))
+        .then((b) => ctx.decodeAudioData(b))
+        .then((buf) => this.recorded.set(name, buf))
+        .catch(() => { /* keeps the made sound */ });
+    }
+  }
+
+  /** A recording, at `gain`, into the volume and the soft ceiling like the made sounds. */
+  private sample(t: number, buffer: AudioBuffer, gain: number) {
+    const ctx = this.ctx!, src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buffer;
+    g.gain.value = gain;
+    src.connect(g).connect(this.out!);
+    src.start(t);
   }
 
   /** The output chain and the noise, built on a context. */
@@ -171,6 +226,8 @@ export class Sfx {
     }
     ceiling.curve = curve;
     this.master.connect(half).connect(ceiling).connect(ctx.destination);
+    const bus = () => { const b = ctx.createGain(); b.connect(this.master!); return b; };
+    this.buses = { tunes: bus(), cards: bus() };
     // One second of white noise, reused by every noise burst.
     const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -187,7 +244,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(this.master!);
+    osc.connect(g).connect(this.out!);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
@@ -203,7 +260,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + 0.005);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filter).connect(g).connect(this.master!);
+    src.connect(filter).connect(g).connect(this.out!);
     src.start(t, Math.random() * 0.5);
     src.stop(t + dur + 0.02);
   }

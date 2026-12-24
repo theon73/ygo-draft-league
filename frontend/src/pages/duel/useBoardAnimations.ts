@@ -144,13 +144,13 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
       case "move": {
         const landed = c.at + c.shake + c.dur;
         if (c.from.startsWith("deck:") && c.to.startsWith("hand:")) out.push([c.at, "draw", 1]);
-        else if (c.land === "field") out.push([landed, c.flash ? "summon" : c.look.faceDown ? "set" : "land", 1]);
+        else if (c.land === "field") out.push([landed, c.flash ? "summon" : c.look.faceDown ? "set" : c.look.st ?? "land", 1]);
         else if (c.leave === "destroy") out.push([c.at + c.shake, "shatter", 1]);
         else if (c.leave === "tribute") out.push([c.at, "tribute", 1]);
         else if (c.land === "pile") out.push([landed, "toGrave", 1]);
         break;
       }
-      case "flip": out.push([c.at + c.dur / 2, "flip", 1]); break;
+      case "flip": out.push([c.at + c.dur / 2, c.st ?? "flip", 1]); break;
       case "resummon": out.push([c.at, "summon", 1]); break;
       case "turn": out.push([c.at, "turn", 1]); break;
       case "attack": out.push([c.at + c.dur * WIND_UP, "attack", 1], [c.at + c.dur * STRIKE, "hit", 1]); break;
