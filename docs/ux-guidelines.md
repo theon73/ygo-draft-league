@@ -111,6 +111,11 @@ a plain button whose confirm dialog is `danger`.
   `rgba(var(--glow), 0.4)`) and `--font-display` (Life Points, stats, phases, headings). On the light theme
   `--accent` is violet, because yellow text can't be read on a pale page: use `--hot` only as a fill, never as text.
   Check a duel change in both themes.
+- The duel field (YGO-239): the mat (`.duel-mat`: both sides and the row between them) is tilted from 761px up
+  and flat on a phone, so anything placed inside it must work at both; hands and everything else stay upright. A
+  zone's colour comes from `--side`, set to `--you-rgb` or `--opp-rgb` by its side; use `rgba(var(--side), …)` for
+  anything that belongs to one player. A card's place in your fanned hand is `pages/duel/fan.ts`. The hand uses the
+  `rotate` and `translate` properties, not `transform`, which the animations own.
 
 ## 5. Accessibility
 

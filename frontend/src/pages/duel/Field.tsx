@@ -5,6 +5,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
   scaleLabel } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
+import { fanOf } from "./fan";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
 export function placeKey(controller: number, location: number, sequence: number): string {
@@ -88,6 +89,8 @@ export default function Field(props: Props) {
         </div>
       ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover}
             label={`${props.spectator ? `${props.spectator.top}'s` : "Opponent's"} hand`} />}
+      {/* The mat (YGO-239): both sides and the row between them. It tilts away on a desktop; the hands stay upright. */}
+      <div className="duel-mat">
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {hasExtraMonsterZones(props.ruleset) ? (
         <div className="duel-row duel-extra-zones">
@@ -102,7 +105,8 @@ export default function Field(props: Props) {
             const seat = mine ? me : theirs ? them : me;
             const seq = mine || !theirs ? i : 11 - i;
             return (
-              <span key={i} className="duel-extra-zone">
+              // YGO-239: an Extra Monster Zone is nobody's until a monster stands in it; then it takes its side's colour.
+              <span key={i} className={`duel-extra-zone ${mine ? "mine" : theirs ? "theirs" : ""}`}>
                 {i === 6 && <span className="duel-zone-spacer" />}
                 <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
               </span>
@@ -118,14 +122,15 @@ export default function Field(props: Props) {
         <div className="duel-row duel-middle-phases">{props.phases}</div>
       )}
       <SideRows side={board.me} seat={me} mine {...props} />
+      </div>
       {props.spectator && board.me.hand.length === 0 ? (
         // A spectator (YGO-193) sees neither hand: the bottom one is backs too, full-size like a player's own hand.
         <HandBacks count={board.me.handCount} seat={me} peeks={props.peeks} onHover={props.onHover} bottom
           label={`${props.spectator.bottom}'s hand`} />
       ) : (
         <div className="duel-hand" aria-label={props.spectator ? `${props.spectator.bottom}'s hand` : "Your hand"} data-anchor={`hand:${me}`}>
-          {board.me.hand.map((c) => (
-            <CardSlot key={c.sequence} card={c} {...props} />
+          {board.me.hand.map((c, i) => (
+            <CardSlot key={c.sequence} card={c} fan={fanStyle(i, board.me.hand.length)} {...props} />
           ))}
           {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
         </div>
@@ -219,7 +224,13 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
   );
 }
 
-function CardSlot(props: Props & { card: BoardCard }) {
+/** A hand card's place in the fan (YGO-239), as the custom properties the stylesheet turns and lowers it by. */
+function fanStyle(index: number, count: number): CSSProperties {
+  const { turn, drop } = fanOf(index, count);
+  return { "--fan-turn": `${turn}deg`, "--fan-drop": drop } as CSSProperties;
+}
+
+function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
   const { card } = props;
   const mark = props.marks.get(cardKey(card));
   const onField = card.location === LOCATION.MZONE || card.location === LOCATION.SZONE;
@@ -245,6 +256,7 @@ function CardSlot(props: Props & { card: BoardCard }) {
       type="button"
       className={`duel-card ${mark ?? ""} ${defense ? "defense" : ""} ${linked ? "linked" : ""}`}
       data-anchor={anchor}
+      style={props.fan}
       onClick={(e) => props.onCard(card, e)}
       onMouseEnter={() => props.onHover(peek ?? card)}
       onFocus={() => props.onHover(peek ?? card)}

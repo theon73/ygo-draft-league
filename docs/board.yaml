@@ -410,24 +410,29 @@ items:
       player colours are defined but nothing uses them until Arena 2). The mockups' generator is not in the repo;
       the canvas is the reference.
 
-  - id: arena-field
+  - id: YGO-239
     title: "Arena 2: the field (sky, floor, tilt on desktop, zones in each player's colour, fanned hand)"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-238]
     notes: >
-      Night sky and a floor grid under the field; the field tilted away on desktop, flat at phone width (Theo); each
-      side's zones glow in its player's colour; new card back; the hand fanned, playable cards lifted. Every
-      ruleset's zones: Master Rule 4 and 5 keep the two Extra Monster Zones in the middle row, on the line between
-      the sides (mockup "Arena with Extra Monster Zones"); Master Rule 3's Pendulum Zones as today. Clicks and
-      card anchors (animations fly cards between zones) must still land right on the tilted field. iPhone Safari
-      checked on a real phone (YGO-236: board art vanished there without showing in any emulator).
+      Night sky and a floor grid under the field; the mat (both sides and the row between them) tilted away from
+      tablet width up, flat at phone width (Theo); each side's zones glow in its player's colour; new card back;
+      the hand fanned from tablet width up (flat on a phone, where a long hand wraps), playable cards standing
+      higher at every width. Every ruleset's zones: Master Rule 4 and 5 keep the two Extra Monster Zones in the
+      middle row, on the line between the sides, dashed and colourless until a monster stands in one; before
+      Master Rule 4 the phases stand on that line; Master Rule 3's Pendulum Zones as today. Clicks reach the
+      right zone on the tilted mat (tested at a zone's centre and corners) and cards still fly to and from their
+      zones; the animations' flashes take the theme's glow colour. The phase column still stands in your side's
+      corner and tilts with the mat until Arena 3 moves it. Not yet done: iPhone Safari on a real phone (YGO-236:
+      board art vanished there without showing in any emulator); the phone layout stays flat, so the risk is the
+      new card back and zone styles, and Arena 7 checks it before the switch.
 
   - id: arena-hud
     title: "Arena 3: player panels, turn and phases, Battle and End turn"
     status: next
     epic: duel-arena
-    needs: [arena-field]
+    needs: [YGO-239]
     notes: >
       A panel per player (profile picture, name tag, Life Points with a bar); the turn marker; the phase track on
       the line between the sides when the ruleset has no Extra Monster Zones, and as a rail in the left column

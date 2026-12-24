@@ -116,6 +116,20 @@ html[data-duel-theme="dark"] {
   --hot-ink: #1a1140;
   --scrim: rgba(19, 13, 51, 0.9);
   --glow: 255, 216, 74;
+  /* The field (YGO-239): the players' colours as r, g, b triples (for rgba()), the sky, the floor, the card back. */
+  --you-rgb: 77, 232, 255;
+  --opp-rgb: 255, 124, 212;
+  --sky-top: #1c1050;
+  --sky-bottom: #0c0726;
+  --sky-glow: 0.3;
+  --star: rgba(255, 255, 255, 0.7);
+  --vignette: rgba(0, 0, 0, 0.5);
+  --floor-line: rgba(160, 140, 255, 0.3);
+  --floor-ring: rgba(255, 255, 255, 0.16);
+  --card-back: #30246f;
+  --card-back-edge: #f5f2ff;
+  --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23ff7cd4' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%234de8ff'/%3E%3C/svg%3E");
+  --card-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), 0 8px 12px rgba(0, 0, 0, 0.4);
   --shadow: 0 10px 30px rgba(6, 3, 24, 0.6);
 }
 html[data-duel-theme="light"] {
@@ -149,6 +163,19 @@ html[data-duel-theme="light"] {
   --hot-ink: #1f1650;
   --scrim: rgba(255, 255, 255, 0.92);
   --glow: 84, 51, 201;
+  --you-rgb: 0, 106, 118;
+  --opp-rgb: 181, 21, 127;
+  --sky-top: #f3edff;
+  --sky-bottom: #ddd5f5;
+  --sky-glow: 0.2;
+  --star: rgba(122, 99, 216, 0.35);
+  --vignette: rgba(84, 64, 190, 0.2);
+  --floor-line: rgba(84, 64, 190, 0.26);
+  --floor-ring: rgba(84, 64, 190, 0.22);
+  --card-back: #efeafc;
+  --card-back-edge: #4d447f;
+  --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23b5157f' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%23006a76'/%3E%3C/svg%3E");
+  --card-shadow: 0 2px 0 rgba(31, 22, 80, 0.25), 0 6px 10px rgba(31, 22, 80, 0.2);
   --shadow: 0 10px 30px rgba(31, 22, 80, 0.22);
 }
 /* The display face on what a duel is read by: Life Points, a monster's stats, the phases, headings and tabs. */
@@ -2352,6 +2379,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-lifebar.active span::before { content: "● "; font-size: 0.7em; vertical-align: middle; }
 
 .duel-field { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+/* The mat (YGO-239): both sides and the row between them, laid out as the field lays out its children. */
+.duel-mat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .duel-side-mine, .duel-side-theirs { display: flex; flex-direction: column; gap: 0.3rem; }
 .duel-row { display: flex; gap: var(--row-gap); align-items: center; }
 .duel-field { --row-gap: 0.3rem; }
@@ -3701,6 +3730,113 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-preview, html.workspace .duel-preview.empty { display: flex; flex-direction: column; text-align: center; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back { width: 100%; }
 }
+/* ---- The Arena field (YGO-239) ----------------------------------------------------------------------------------
+   A night sky behind the board and a floor grid under the mat; the mat tilted away from tablet width up (flat on a
+   phone, where every pixel of a zone counts); each side's zones lit in its player's colour; the card back; your
+   hand held as a fan. Layout and sizes stay the old rules' above: these change how the field looks. */
+html[data-duel-theme] .duel-board { isolation: isolate; border-color: var(--border); --zone-radius: min(10px, calc(var(--zone) * 0.14));
+  background: radial-gradient(ellipse 60% 36% at 50% 0%, rgba(var(--opp-rgb), var(--sky-glow)), transparent 70%),
+    radial-gradient(ellipse 60% 36% at 50% 100%, rgba(var(--you-rgb), var(--sky-glow)), transparent 70%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom)); }
+/* Stars: dots repeated in two tiles of different sizes, so the repeat doesn't show; and the board's darkened edge. */
+html[data-duel-theme] .duel-board::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit; box-shadow: inset 0 0 120px var(--vignette);
+  background-image: radial-gradient(circle at 69% 27%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 68% 71%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 34% 4%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 5% 51%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 78% 58%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 12% 22%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 56% 82%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 60% 8%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 46% 73%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 67% 92%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 18% 87%, var(--star) 0 0.7px, transparent 1.3px);
+  background-size: 310px 310px, 310px 310px, 310px 310px, 310px 310px, 310px 310px, 310px 310px, 470px 470px, 470px 470px, 470px 470px, 470px 470px, 470px 470px; }
+
+/* The floor: a grid that fades out towards its edge, and two rings around the middle of the mat. */
+html[data-duel-theme] .duel-mat { isolation: isolate; }
+html[data-duel-theme] .duel-mat::before { content: ""; position: absolute; inset: -9% 0; z-index: -1; pointer-events: none;
+  --pitch: calc(var(--zone) * 0.55);
+  background-image: radial-gradient(circle closest-side, transparent 0 96.5%, var(--floor-ring) 96.5% 98.5%, transparent 98.5%),
+    radial-gradient(circle closest-side, transparent 0 67%, var(--floor-ring) 67% 68.2%, transparent 68.2%),
+    repeating-linear-gradient(0deg, var(--floor-line) 0 1.5px, transparent 1.5px var(--pitch)),
+    repeating-linear-gradient(90deg, var(--floor-line) 0 1.5px, transparent 1.5px var(--pitch));
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 45%, transparent 100%); }
+
+/* Zones, in their player's colour. :where() keeps these as weak as the plain zone rules, so every way a card or zone
+   is lit up (something to do, pickable, picked, a target) still wins. */
+html[data-duel-theme] .duel-side-mine, html[data-duel-theme] .duel-extra-zone.mine { --side: var(--you-rgb); }
+html[data-duel-theme] .duel-side-theirs, html[data-duel-theme] .duel-extra-zone.theirs { --side: var(--opp-rgb); }
+html[data-duel-theme] :where(.duel-side-mine, .duel-side-theirs, .duel-extra-zone.mine, .duel-extra-zone.theirs) :where(.duel-zone, .duel-card, .duel-pile) {
+  border: 1.5px solid rgba(var(--side), 0.6); border-radius: var(--zone-radius);
+  background: linear-gradient(180deg, rgba(var(--side), 0.16), rgba(var(--side), 0.05));
+  box-shadow: inset 0 0 16px rgba(var(--side), 0.2), 0 0 10px rgba(var(--side), 0.14); }
+html[data-duel-theme] :is(.duel-side-mine, .duel-side-theirs, .duel-extra-zone) .duel-card:hover:not(.action, .chain, .selectable, .picked, .target) {
+  background: rgba(var(--side, var(--you-rgb)), 0.28); }
+html[data-duel-theme] .duel-zone-caption { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  font-size: max(0.4rem, calc(var(--zone) * 0.115)); color: var(--text-2); opacity: 1; }
+html[data-duel-theme] .duel-zone-empty-pile { border-color: rgba(var(--side), 0.45); border-radius: 6px; }
+
+/* The row between the sides: a line from the opponent's colour to yours. An Extra Monster Zone stands on it, nobody's
+   (dashed, no colour) until a monster is in it; before Master Rule 4 the phases stand on it. Both cover the line. */
+html[data-duel-theme] :is(.duel-extra-zones, .duel-middle-phases) { position: relative; width: 100%; justify-content: center; }
+html[data-duel-theme] :is(.duel-extra-zones, .duel-middle-phases)::before { content: ""; position: absolute; left: 0; right: 0; top: 50%;
+  height: 4px; margin-top: -2px; border-radius: 2px; z-index: -1; background: linear-gradient(90deg, var(--opp), var(--you));
+  box-shadow: 0 0 12px rgba(var(--you-rgb), 0.5); }
+html[data-duel-theme] .duel-extra-zone :where(.duel-zone, .duel-card) { border: 1.5px dashed var(--text-3); border-radius: var(--zone-radius);
+  background-color: var(--surface); }
+html[data-duel-theme] :is(.duel-extra-zone.mine, .duel-extra-zone.theirs) :where(.duel-zone, .duel-card) { border-style: solid;
+  border-color: rgba(var(--side), 0.6);
+  background: linear-gradient(180deg, rgba(var(--side), 0.2), rgba(var(--side), 0.08)), var(--surface); }
+html[data-duel-theme] .duel-middle-phases .duel-phases { padding: 0.2rem 0.5rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); }
+
+/* The card back: our own mark, a diamond in the two players' colours. A Deck is a stack of them. */
+html[data-duel-theme] .duel-card-back { border: max(1px, calc(var(--card-w) * 0.035)) solid var(--card-back-edge);
+  border-radius: min(6px, calc(var(--card-w) * 0.1));
+  background: var(--card-back) var(--card-back-mark) center / 62% no-repeat; }
+html[data-duel-theme] .duel-pile-stack.depth-1 { box-shadow: 3px 3px 0 -1px var(--text-3); }
+html[data-duel-theme] .duel-pile-stack.depth-2 { box-shadow: 3px 3px 0 -1px var(--text-3), 6px 6px 0 -2px var(--border); }
+html[data-duel-theme] .duel-pile-stack.depth-3 { box-shadow: 3px 3px 0 -1px var(--text-3), 6px 6px 0 -2px var(--border), 9px 9px 0 -3px var(--border-soft); }
+/* Cards stand on the field: a shadow under each (not under a pile's stack, which has its own). */
+html[data-duel-theme] :is(.duel-card, .duel-pile) :is(.duel-card-face, .duel-card-back:not(.duel-pile-stack)) { box-shadow: var(--card-shadow); border-radius: min(6px, calc(var(--card-w) * 0.1)); }
+html[data-duel-theme] .duel-card-face .card-image-small { border-radius: 4px; }
+
+/* Your hand: a card you can play stands a little higher than the rest. */
+html[data-duel-theme] .duel-hand .duel-card { border-radius: 8px; transition: translate 0.15s ease-out, rotate 0.15s ease-out; }
+html[data-duel-theme] .duel-hand .duel-card:hover:not(.selectable, .picked) { background: transparent; }
+html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action, .chain, .selectable, .picked) { translate: 0 calc(var(--card-w) * -0.1); }
+
+@media (min-width: 761px) {
+  /* The tilt: the mat leans away as a table does, the far side smaller. The hands and everything else stay upright.
+     The near edge comes out a little wider than the mat is laid out, so the zones leave room for it. */
+  html[data-duel-theme] .duel-board { overflow: hidden; }
+  html.workspace[data-duel-theme] .duel-board { --board-rows: 7;
+    --zone-full: clamp(30px, min(calc((100cqw - 3.6rem) / 9.6), calc((100cqh - var(--board-fixed)) / var(--board-rows))), 120px); }
+  html.workspace[data-duel-theme] .duel-board:has(.duel-middle-phases) { --board-rows: 5.95; }
+  html[data-duel-theme] .duel-field { perspective: 1300px; perspective-origin: 50% 45%; }
+  html[data-duel-theme] .duel-mat { transform: rotateX(16deg); transform-origin: 50% 60%; }
+  html[data-duel-theme] .duel-mat::before { inset: -14% -12%; }
+
+  /* The fan: each card turned about a point below it and lowered the further it is from the middle (pages/duel/fan.ts).
+     The card under the pointer straightens and rises; the strip below it keeps the pointer on it as it does. */
+  html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) { padding-top: calc(var(--card-w) * 0.14); padding-bottom: calc(var(--card-w) * 0.3); }
+  html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card { transform-origin: 50% 130%; rotate: var(--fan-turn, 0deg);
+    translate: 0 calc(var(--fan-drop, 0) * var(--card-w)); margin: 0 calc(var(--card-w) * -0.04); }
+  html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action, .chain, .selectable, .picked) {
+    translate: 0 calc(var(--fan-drop, 0) * var(--card-w) - var(--card-w) * 0.14); }
+  html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(:hover, :focus-visible) { rotate: 0deg;
+    translate: 0 calc(var(--card-w) * -0.28); z-index: 3; }
+  html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:hover::after { content: ""; position: absolute; left: 0; right: 0;
+    top: 100%; height: calc(var(--card-w) * 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-duel-theme] .duel-hand .duel-card { transition: none; }
+}
+
 /* The watch page with a game on screen (YGO-202): the match's line (where it's from, the score, its rules) opens the duel's
    top line, and the games list waits under the board (shown on a phone, where the page scrolls). */
 .watch-line { display: inline-flex; align-items: center; gap: 0.3rem 0.75rem; flex-wrap: wrap; }

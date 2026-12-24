@@ -174,9 +174,12 @@ class Running {
   /** Cards hidden until a ghost lands on them, with when the last one lands. */
   private hidden = new Map<HTMLElement, number>();
   private readonly origin: DOMRect;
+  /** The theme's glow colour (YGO-239), "r, g, b": a summon's flash and a card's glow are drawn in it. */
+  private readonly glowRgb: string;
 
   constructor(private board: HTMLElement, private layer: HTMLElement, private images: boolean) {
     this.origin = board.getBoundingClientRect();
+    this.glowRgb = getComputedStyle(board).getPropertyValue("--glow").trim() || "232, 198, 130";
   }
 
   later(ms: number, f: () => void, keep = false) {
@@ -219,10 +222,10 @@ class Running {
         const card = this.card(c.anchor);
         if (!card) return;
         this.run(card, [
-          { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(232,198,130,0.95)", zIndex: 6 },
-          { transform: "scale(1.25)", boxShadow: "0 0 22px 8px rgba(232,198,130,0.9)", zIndex: 6, offset: 0.35 },
-          { transform: "scale(0.97)", boxShadow: "0 0 34px 14px rgba(232,198,130,0)", zIndex: 6, offset: 0.7 },
-          { transform: "scale(1)", boxShadow: "0 0 0 0 rgba(232,198,130,0)", zIndex: 6 },
+          { transform: "scale(1)", boxShadow: `0 0 0 0 rgba(${this.glowRgb},0.95)`, zIndex: 6 },
+          { transform: "scale(1.25)", boxShadow: `0 0 22px 8px rgba(${this.glowRgb},0.9)`, zIndex: 6, offset: 0.35 },
+          { transform: "scale(0.97)", boxShadow: `0 0 34px 14px rgba(${this.glowRgb},0)`, zIndex: 6, offset: 0.7 },
+          { transform: "scale(1)", boxShadow: `0 0 0 0 rgba(${this.glowRgb},0)`, zIndex: 6 },
         ], { duration: c.dur, delay: c.at, easing: "ease-out" });
         return;
       }
@@ -266,7 +269,7 @@ class Running {
       const card = this.card(c.to);
       if (card) this.hideUntil(card, landed, () => {
         this.run(card, [{ transform: "scale(1.22)" }, { transform: "scale(0.96)", offset: 0.6 }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
-        if (c.flash) this.run(card, [{ boxShadow: "0 0 0 0 rgba(232,198,130,0.95)" }, { boxShadow: "0 0 28px 10px rgba(232,198,130,0)" }], { duration: 700 });
+        if (c.flash) this.run(card, [{ boxShadow: `0 0 0 0 rgba(${this.glowRgb},0.95)` }, { boxShadow: `0 0 28px 10px rgba(${this.glowRgb},0)` }], { duration: 700 });
       });
     } else if (slot) {
       this.hideUntil(slot, landed, () => {
@@ -359,9 +362,9 @@ class Running {
     const card = this.card(anchor);
     if (!card) return;
     this.run(card, [
-      { boxShadow: "0 0 0 0 rgba(232,198,130,0)" },
-      { boxShadow: "0 0 18px 6px rgba(232,198,130,0.9)", offset: 0.4 },
-      { boxShadow: "0 0 0 0 rgba(232,198,130,0)" },
+      { boxShadow: `0 0 0 0 rgba(${this.glowRgb},0)` },
+      { boxShadow: `0 0 18px 6px rgba(${this.glowRgb},0.9)`, offset: 0.4 },
+      { boxShadow: `0 0 0 0 rgba(${this.glowRgb},0)` },
     ], { duration: dur, delay: at });
   }
 
