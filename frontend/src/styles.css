@@ -229,13 +229,21 @@ button, a.button {
   transition: background-color 0.12s, border-color 0.12s, color 0.12s, filter 0.12s;
 }
 /* The Arena's buttons (YGO-247): the display face in capitals, and under a button that does something, an edge it
-   sinks onto when pressed. Only a plain button and the named kinds get these, never a button with a class of its
-   own (a tab, a chip, a row, a menu item), nor one on the duel screen: their own rules draw those. */
-:is(button:not([class]), button:is(.primary, .danger, .sm, .ghost), a.button):where(:not(.link, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+   sinks onto when pressed. A plain button and the named kinds get these. Left to their own rules: a button with a
+   class of its own (a tab, a chip, a card), the duel screen's buttons, and a classless button in a list that
+   draws its buttons as rows or pictures (YGO-249: a menu, the conversations, the setup steps, a switch, a choice
+   of arts). A new list of that kind joins the second :is() in all three rules. */
+:is(button:not([class]), button:is(.primary, .danger, .sm, .ghost), a.button):where(:not(.link, :is(.duel-layout, .duel-dialog-layer, .duel-menu) *,
+  :is(.header-menu-list, .menu-list, .thread-list, .wizard-steps, .group-toggle, .folder-choices, .segmented, .layout-toggle,
+    .alt-arts, .avatar-arts, .avatar-results, .cover-arts, .cover-results, .card-panel-arts-list) :not([class]))) {
   font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, :is(.duel-layout, .duel-dialog-layer, .duel-menu) *,
+  :is(.header-menu-list, .menu-list, .thread-list, .wizard-steps, .group-toggle, .folder-choices, .segmented, .layout-toggle,
+    .alt-arts, .avatar-arts, .avatar-results, .cover-arts, .cover-results, .card-panel-arts-list) :not([class]))) {
   border-bottom-width: 3px; }
-:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, :disabled, .duel-layout *, .duel-dialog-layer *, .duel-menu *)):active {
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, :disabled, :is(.duel-layout, .duel-dialog-layer, .duel-menu) *,
+  :is(.header-menu-list, .menu-list, .thread-list, .wizard-steps, .group-toggle, .folder-choices, .segmented, .layout-toggle,
+    .alt-arts, .avatar-arts, .avatar-results, .cover-arts, .cover-results, .card-panel-arts-list) :not([class]))):active {
   transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
 button:hover:not(:disabled), a.button:hover { background: var(--surface-3); border-color: var(--text-3); color: var(--text); }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -379,8 +387,8 @@ dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 
 /* Toasts */
 .toasts { position: fixed; z-index: 100; bottom: 1.25rem; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
   gap: 0.5rem; align-items: center; width: min(26rem, calc(100vw - 2 * var(--gutter))); pointer-events: none; }
-.toast { pointer-events: auto; width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.9rem; border-radius: var(--radius-sm);
-  background: var(--surface-3); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 0.9rem; animation: toast-in 0.18s ease-out; }
+.toast { pointer-events: auto; width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 0.9rem; border-radius: var(--radius);
+  background: var(--weave), var(--surface-3); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge), var(--shadow); font-size: 0.9rem; animation: toast-in 0.18s ease-out; }
 .toast::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); flex: 0 0 auto; }
 .toast.bad::before { background: var(--bad); }
 .toast.bad { color: var(--text); }
@@ -497,7 +505,7 @@ ul.league-cards .badge { margin-left: 0; margin-right: 0.4rem; }
 /* ==========================================================================
    Feature styles (by ticket). Colours only via tokens.
    ========================================================================== */
-.card-text { white-space: pre-line; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; }
+.card-text { white-space: pre-line; background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem; }
 .columns { columns: 3 14rem; padding-left: 1.2rem; }
 h2 .badge { vertical-align: middle; }
 
@@ -633,11 +641,11 @@ ol.plan, ul.plan { list-style: none; padding: 0; margin: 0.5rem 0; display: grid
   border: 1px dashed var(--border); border-radius: var(--radius); }
 .commish-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin-right: 0.35rem; }
 .commish > p, .commish > div { flex-basis: 100%; }
-.timer-change { margin-top: 0.5rem; padding: 0.75rem 0.9rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-soft); }
+.timer-change { margin-top: 0.5rem; padding: 0.75rem 0.9rem; border-radius: var(--radius); background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); }
 
 /* Draft room pass (YGO-29) */
 .clock-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem;
-  padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+  padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); }
 .clock-banner.mine { background: linear-gradient(120deg, rgba(var(--glow), 0.2), var(--accent-wash) 60%); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
 .clock-banner.paused { background: var(--surface-2); border-style: dashed; }
 .clock-who { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
@@ -703,7 +711,7 @@ button.info-tip:hover:not(:disabled), button.info-tip[aria-expanded="true"] { ba
   .draft-work.with-queue .draft-picker { grid-area: picker; }
   .draft-work.with-queue .draft-queue { grid-area: queue; position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
 }
-.draft-queue { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem 0.85rem; margin-bottom: 1rem; }
+.draft-queue { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.75rem 0.85rem; margin-bottom: 1rem; }
 .draft-queue h4 { margin-top: 0; }
 .draft-picker > h4:first-child { margin-top: 0; }
 .queue-head { display: flex; align-items: center; gap: 0.4rem; }
@@ -867,7 +875,9 @@ dialog.confirm .dialog-body.with-media .dialog-actions { grid-column: 1 / -1; }
 /* The rosters board (YGO-37): a sticky strip of player chips, then the columns, with a fade on the
    side that has more. */
 .roster-strip { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 0.25rem;
-  background: var(--bg); padding: 0.4rem 0; margin-bottom: 0.4rem; border-bottom: 1px solid var(--border-soft); }
+  /* Over the sky (YGO-249): see-through and blurred like the top bar, so the columns passing under it don't show. */
+  background: color-mix(in srgb, var(--bg) 75%, transparent); backdrop-filter: blur(8px); padding: 0.4rem 0.3rem; margin-bottom: 0.5rem;
+  border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
 .roster-strip ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.3rem; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; }
 .roster-strip ul::-webkit-scrollbar { display: none; }
 button.strip-arrow { flex: none; font-size: 1.3rem; line-height: 1; padding: 0.15rem 0.55rem; }
@@ -884,7 +894,7 @@ button.roster-chip.you.in-view { background: var(--you-wash); color: var(--you);
 .roster-columns-wrap.more-left::before, .roster-columns-wrap.more-right::after { opacity: 1; }
 .roster-column.flash { animation: tile-flash 1.2s ease-out; }
 .roster-column { scroll-snap-align: start; }
-.roster-column { flex: 0 0 13.5rem; border: 1px solid var(--border-soft); background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.85rem; }
+.roster-column { flex: 0 0 13.5rem; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); background: var(--weave), var(--surface); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.85rem; }
 .roster-column.mine { border-color: var(--you-line); }
 .roster-column h5 { margin: 0; font-size: 0.98rem; }
 .roster-column h6 { margin: 0.7rem 0 0.15rem; }
@@ -945,7 +955,7 @@ ul.thread-list li.selected button { background: var(--surface-2); border-color: 
 .msg-author { font-size: 0.75rem; color: var(--text-2); margin: 0 0 0.15rem 0.6rem; }
 .bubble { padding: 0.45rem 0.75rem; border-radius: 16px; font-size: 0.92rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--surface-2); color: var(--text); }
-.msg-row.mine .bubble { background: rgba(var(--glow), 0.16); }
+.msg-row.mine .bubble { background: rgba(var(--you-rgb), 0.18); }   /* yours, in your colour */
 .msg-row.theirs:not(.first) .bubble { border-top-left-radius: 6px; }
 .msg-row.theirs:not(.last) .bubble { border-bottom-left-radius: 6px; }
 .msg-row.mine:not(.first) .bubble { border-top-right-radius: 6px; }
@@ -1094,7 +1104,7 @@ ul.matchups > li.flash { animation: tile-flash 1.6s ease-out; }
 /* The bracket tree (YGO-30). Lines: --gap is the space between columns; each cell's ::after runs
    right to the middle of the gap and half the vertical join, ::before comes in from the left. */
 .bracket-view { margin: 0.75rem 0 0.5rem; }
-.bracket-scroll { overflow-x: auto; padding-bottom: 0.4rem; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface); }
+.bracket-scroll { overflow-x: auto; padding-bottom: 0.4rem; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); background: var(--weave), var(--surface); }
 .bracket-tree { --gap: 2rem; --line: var(--border); display: grid; column-gap: var(--gap); padding: 0.75rem 1rem 1rem; min-width: min-content; }
 .bracket-col-head { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); padding-bottom: 0.4rem; }
 .bracket-cell { position: relative; display: flex; align-items: center; padding: 0.3rem 0; }
@@ -1219,7 +1229,7 @@ p.start-playoffs { display: flex; align-items: center; gap: 0.75rem; flex-wrap: 
 /* Live now (YGO-193): the league's matches being played on the site, each one click to watch. */
 .live-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
 .live-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
-  padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  padding: 0.5rem 0.75rem; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: 8px; background: var(--weave), var(--surface); }
 .live-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--bad);
   margin-right: 0.45rem; vertical-align: 0.05rem; animation: live-pulse 1.6s ease-in-out infinite; }
 @keyframes live-pulse { 50% { opacity: 0.35; } }
@@ -1260,7 +1270,7 @@ table.standings-snippet tr.mine td:first-child { box-shadow: inset 4px 0 0 var(-
 table.standings-snippet td:not(:nth-child(2)) { font-family: var(--font-display); font-weight: 700; }
 table.standings-snippet tr.gap-before td { border-top: 2px dashed var(--border); }
 ul.pickups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; }
-ul.pickups li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem; background: var(--surface); border: 1px solid var(--border-soft);
+ul.pickups li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem; background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge);
   border-radius: var(--radius); min-width: 0; }
 .pickup-art.card-image-small, .pickup-art.card-image { width: 40px; flex: 0 0 auto; }
 .pickup-text { display: flex; flex-direction: column; min-width: 0; }
@@ -1305,7 +1315,7 @@ ol.wizard-steps li.current .step-no { background: var(--accent); border-color: v
   color: var(--text-2); font-size: 0.85rem; }
 .pool-result strong { font-size: 1.05rem; }
 .review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.6rem; margin-bottom: 1.25rem; }
-.review-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.9rem; }
+.review-card { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.7rem 0.9rem; }
 .review-card p { margin: 0; font-size: 0.9rem; }
 .review-head { display: flex; align-items: center; justify-content: space-between; }
 .review-head h5 { margin: 0 0 0.3rem; }
@@ -1369,7 +1379,7 @@ button.quiet-danger:hover:not(:disabled) { background: var(--bad-wash); border-c
 
 /* Rules page pass (YGO-33) */
 .rule-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
-.rule-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem 0.95rem; }
+.rule-card { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.75rem 0.95rem; }
 .rule-card h5 { margin: 0 0 0.4rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
 .rule-card ul { margin: 0; padding-left: 1rem; font-size: 0.9rem; color: var(--text-2); }
 .rule-card li { margin: 0.2rem 0; }
@@ -1390,7 +1400,7 @@ p.save-bar .primary { margin-left: auto; }
 .allowance-chip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.85rem; color: var(--accent); }
 
 ul.tx-feed { list-style: none; padding: 0; margin: 0.5rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
-li.tx { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.65rem 0.85rem; }
+li.tx { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.65rem 0.85rem; }
 .tx-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .tx-head .player-avatar { margin-right: 0; }
 .tx-player { font-weight: 600; text-decoration: none; }
@@ -1730,7 +1740,7 @@ details.customize > .form-stack { margin-top: 0.75rem; }
 
 .offer-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .offer-cards { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.offer-cards > li { display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--border-soft); background: var(--surface);
+.offer-cards > li { display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); background: var(--weave), var(--surface);
   border-radius: var(--radius); padding: 0.75rem; }
 .offer-cards > li:hover { border-color: var(--accent-line); }
 .offer-art { width: 100%; height: auto; aspect-ratio: 421 / 614; border-radius: var(--radius-sm); display: block; }
@@ -1836,7 +1846,7 @@ html[data-theme="light"] .tribute-mark.t2 { color: #55606e; background: rgba(85,
 
 /* Gauntlet packages (YGO-44): the opening choice of three 5-card packages. */
 .package-options { list-style: none; padding: 0; margin: 1rem 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.package-options > li { display: flex; flex-direction: column; gap: 0.5rem; border: 1px solid var(--border-soft); background: var(--surface);
+.package-options > li { display: flex; flex-direction: column; gap: 0.5rem; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); background: var(--weave), var(--surface);
   border-radius: var(--radius); padding: 0.85rem; }
 .package-options > li:hover { border-color: var(--accent-line); }
 .package-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
@@ -2813,7 +2823,7 @@ button.subfolder { display: inline-flex; align-items: center; gap: 0.45rem; padd
 
 /* Deck tiles */
 ul.deck-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.9rem; }
-.deck-tile { position: relative; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface);
+.deck-tile { position: relative; border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); background: var(--weave), var(--surface);
   transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
 .deck-tile:hover { border-color: var(--border); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .deck-tile.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -2959,7 +2969,7 @@ button.editor-rail.left .editor-rail-label { transform: rotate(180deg); }
    between them scroll. If the filters alone are taller than the window, the whole panel scrolls instead. */
 .editor-body { min-height: var(--editor-full, 0); }
 .editor-search, .editor-card-panel { position: sticky; top: var(--editor-top, 4.5rem); height: var(--editor-avail, calc(100vh - 5.5rem)); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem; }
+  background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.75rem; }
 .editor-search { display: flex; flex-direction: column; }
 .editor-search > * { flex: none; }
 .editor-search > .editor-results-scroll { flex: 1 1 0; min-height: 10rem; overflow-y: auto; overscroll-behavior: contain; margin: 0 -0.35rem; padding: 0 0.35rem; }
@@ -3016,7 +3026,7 @@ ul.editor-results li:hover .result-side button.sm, .result-side button.sm:focus-
 .editor-layout { margin-left: 0.5rem; }
 .editor-layout button { font-size: 0.8rem; padding: 0.22rem 0.6rem; }
 .save-note.conflict { color: var(--warn); }
-.editor-section { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.8rem 0.8rem; }
+.editor-section { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); border-radius: var(--radius); padding: 0.7rem 0.8rem 0.8rem; }
 .editor-section.drop-on { outline: 2px dashed var(--accent-line); outline-offset: -2px; }
 .editor-section h2 { font-size: 1rem; margin: 0 0 0.55rem; display: flex; align-items: baseline; gap: 0.4rem; }
 .editor-section h2 .bad { font-weight: 700; }
@@ -3582,7 +3592,7 @@ main.wrap:has(.draft-workspace) { max-width: 1640px; }
 .dw-view button { font-size: 0.8rem; padding: 0.22rem 0.7rem; }
 .dw-body { display: grid; grid-template-columns: minmax(0, 1fr) 24rem 19rem; gap: 0.75rem; align-items: start; }
 .draft-workspace.view-board .dw-body { grid-template-columns: minmax(0, 1fr) 19rem; }
-.dw-pool, .dw-center, .dw-board, .dw-plan, .dw-side .room-recent { background: var(--surface); border: 1px solid var(--border-soft);
+.dw-pool, .dw-center, .dw-board, .dw-plan, .dw-side .room-recent { background: var(--weave), var(--surface); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge);
   border-radius: var(--radius); padding: 0.75rem; min-width: 0; }
 .dw-head { margin: 0 0 0.5rem; }
 .dw-side { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
