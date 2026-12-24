@@ -433,6 +433,15 @@ items:
       (pages/duel/fracture.ts, Voronoi around the impact): splinters near it fly fast, slabs at the far edge drop a
       beat later, all tumbling, with chips and dust. Theo judging it on a side-by-side lab page before it ships.
 
+  - id: YGO-252
+    title: The chain window shows which of your cards the chain targets
+    status: doing
+    epic: duel-arena
+    notes: >
+      Theo, 2026-12-24: with Dust Tornado aimed at one of three Set cards, the target badge shows on the field only
+      when the chain window is hidden; with two copies you can't tell which one to use. The window's cards now carry
+      the same badge and a line "Targeted by Chain Link N". Rides with YGO-251.
+
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
     status: doing

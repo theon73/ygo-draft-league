@@ -404,6 +404,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     // YGO-121: the cards that can respond, as art: click one to chain it (a card with several effects opens its menu).
     // Manual (YGO-148) asks even with nothing to chain.
     const cards = chainCards(actions);
+    // What the chain already aims at (YGO-252): the same badge as on the field, so you can tell which of two copies it is.
+    const aimed = chainTargets(board);
     const pass = () => { if (battle) setQuietBattle(battle); answer({ pass: true }); };
     const passHint = battle ? "Not asked again this attack unless the battle changes or something is chained" : undefined;
     dialog = (
@@ -415,8 +417,16 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             <button key={cardKey(card)} type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
               onMouseEnter={() => setHovered(card)} onFocus={() => setHovered(card)}
               onClick={(e) => (list.length === 1 ? answer(list[0].answer) : openActions(card, e, list))}>
-              <CardFace card={card} />
+              <span className="duel-pick-art">
+                <CardFace card={card} />
+                {aimed.has(cardKey(card)) && (
+                  <span className="duel-targeted" title={`Targeted by Chain Link ${aimed.get(cardKey(card))!.join(", ")}`}>
+                    ◎{aimed.get(cardKey(card))!.join(",")}
+                  </span>
+                )}
+              </span>
               <small>{card.name ?? "Face-down card"}</small>
+              {aimed.has(cardKey(card)) && <small className="duel-pick-aimed">Targeted by Chain Link {aimed.get(cardKey(card))!.join(", ")}</small>}
             </button>
           ))}
         </div>
