@@ -10,15 +10,23 @@ import { type PickSpec, shownOrder, togglePick } from "./prompts";
  * A question over the board (YGO-114): yes/no, options, positions, declarations, and choosing cards that aren't on the
  * field (from a Graveyard or the Deck). It sits in the middle of the board without a backdrop, so the cards around it
  * can still be hovered; Hide folds it to a button when it covers something you want to see.
+ *
+ * `whenHidden` (YGO-237) is what stays beside that button while it's folded: an answer that needs nothing the dialog
+ * shows ("Don't respond"), so saying no doesn't take opening it again first.
  */
-export function Dialog({ title, children, hideable = true }: { title: string; children: ReactNode; hideable?: boolean }) {
+export function Dialog({ title, children, hideable = true, whenHidden }: {
+  title: string; children: ReactNode; hideable?: boolean; whenHidden?: ReactNode;
+}) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(false), [title]);
   if (hidden) {
     return (
-      <button type="button" className="duel-dialog-shown primary" onClick={() => setHidden(false)}>
-        Show: {title}
-      </button>
+      <div className="duel-dialog-folded">
+        <button type="button" className="primary" onClick={() => setHidden(false)}>
+          Show: {title}
+        </button>
+        {whenHidden}
+      </div>
     );
   }
   return (

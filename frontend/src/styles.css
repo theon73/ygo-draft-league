@@ -2484,7 +2484,9 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 /* A replay's deck dialog (YGO-154): its "Save to my decks" under the cards. */
 .duel-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .duel-dialog p { margin: 0.3rem 0 0.5rem; }
-.duel-dialog-shown { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+/* A folded dialog (Hide): the button that opens it again, and beside it an answer that needs nothing it shows (YGO-237). */
+.duel-dialog-folded { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.duel-dialog-folded > button { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
 .duel-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
 .duel-buttons.column { flex-direction: column; align-items: stretch; }
 .duel-buttons.column button { text-align: left; }

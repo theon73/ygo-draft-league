@@ -73,6 +73,27 @@ class MonarchsPlanEngineTest {
         assertThat(t.summoned()).contains(MOBIUS);
     }
 
+    @Test
+    void instantFusionWaitsWhenZaborgWouldDestroyHimself() {
+        // YGO-237 (Lance: a bot summoned Zaborg and had to destroy him): their field is empty, so his forced effect
+        // has only the bot's monsters to hit, and Bugroth is his Tribute.
+        Turn t = play(List.of(hand(INSTANT_FUSION), hand(ZABORG)), deck(), List.of());
+        assertThat(t.chained()).doesNotContain(INSTANT_FUSION);
+        assertThat(t.summoned()).doesNotContain(ZABORG);
+    }
+
+    @Test
+    void zaborgStaysInHandWhenTheirFieldIsEmpty() {
+        // The card rules' side of YGO-237: off the bot's only monster he would destroy himself.
+        Turn t = play(List.of(monster(FROG, 0), hand(ZABORG)), deck(), List.of());
+        assertThat(t.summoned()).doesNotContain(ZABORG);
+        assertThat(t.field()).containsExactly(FROG);
+        // Nor off the Frog to destroy the Spy beside it (Theo, 2026-12-23: only when his attack then wins the duel).
+        Turn two = play(List.of(monster(FROG, 0), monster(SPY, 1), hand(ZABORG)), deck(), List.of());
+        assertThat(two.summoned()).doesNotContain(ZABORG);
+        assertThat(two.field()).contains(FROG, SPY);
+    }
+
     // ---- Gravekeeper's Spy
 
     @Test
