@@ -6,17 +6,18 @@ import type { Cue } from "./animations";
 // storage as it loads: there is none under the test runner, so it gets an empty one first.
 let plan: typeof import("./animations").plan;
 let LOCATION: typeof import("../../api/duel").LOCATION, POS: typeof import("../../api/duel").POS, REASON: typeof import("../../api/duel").REASON;
+let MSG: typeof import("../../api/duel").MSG;
 beforeAll(async () => {
   vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
   ({ plan } = await import("./animations"));
-  ({ LOCATION, POS, REASON } = await import("../../api/duel"));
+  ({ LOCATION, POS, REASON, MSG } = await import("../../api/duel"));
 });
 
 const side = () => ({ monsters: [null, null, null, null, null, null, null], spells: [null, null, null, null, null, null, null, null],
   hand: [], handCount: 0, graveyard: [], banished: [], deckCount: 30, extraCount: 0 });
-function state(recent: DuelEvent[]): DuelState {
+function state(recent: DuelEvent[], lp = [8000, 8000]): DuelState {
   return { type: "state", duel: "d", seat: 0, seq: recent.length, status: "ACTIVE", prompt: null, waitingFor: "you", result: null,
-    board: { seat: 0, turnPlayer: 0, phase: 4, turn: 3, lp: [8000, 8000], me: side(), opponent: side(), chain: [], recent } } as unknown as DuelState;
+    board: { seat: 0, turnPlayer: 0, phase: 4, turn: 3, lp, me: side(), opponent: side(), chain: [], recent } } as unknown as DuelState;
 }
 const ref = (location: number, sequence = 0, controller = 1): CardRef =>
   ({ code: 70095154, name: "Cyber Dragon", controller, location, sequence, position: POS.FACEUP_ATTACK });
@@ -49,5 +50,27 @@ describe("plan: how a card leaves the field (YGO-242)", () => {
 
   it("doesn't mark a card destroyed from somewhere the board doesn't hold it (a hand, the Deck)", () => {
     expect(moved(ref(LOCATION.HAND), ref(LOCATION.GRAVE), REASON.DESTROY | 0x40).leave).toBeUndefined();
+  });
+});
+
+describe("plan: Life Points (YGO-244)", () => {
+  const lpCues = (cues: Cue[]) => cues.filter((c): c is Extract<Cue, { kind: "lp" }> => c.kind === "lp");
+
+  it("shows a hit that ends the duel as one change with the overkill in it, and counts down to 0", () => {
+    // 6200 damage on 4100 Life Points: the engine reports -2100 afterwards.
+    const hit: DuelEvent = { kind: "LifePoints", type: MSG.DAMAGE, player: 1, amount: 6200 };
+    const cues = lpCues(plan(state([], [8000, 4100]), state([hit], [8000, -2100]), 1).cues);
+    expect(cues).toHaveLength(1);
+    expect(cues[0]).toMatchObject({ seat: 1, change: -6200, lp: 0 });
+  });
+
+  it("plays nothing more when the board before was already below 0", () => {
+    expect(lpCues(plan(state([], [8000, -2100]), state([], [8000, -2100]), 1).cues)).toHaveLength(0);
+  });
+
+  it("still counts to Life Points an effect set outright", () => {
+    const cues = lpCues(plan(state([], [8000, 8000]), state([], [8000, 4000]), 1).cues);
+    expect(cues).toHaveLength(1);
+    expect(cues[0]).toMatchObject({ seat: 1, change: -4000, lp: 4000 });
   });
 });

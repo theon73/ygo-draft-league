@@ -129,7 +129,8 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
   const seat = next.board.seat;
   const events = freshEvents(prev.board.recent, next.board.recent);
   const cues: Cue[] = [];
-  const lp = [...prev.board.lp];
+  // The engine lets Life Points fall below 0 on the hit that ends the duel; here they stop at 0 (YGO-244).
+  const lp = prev.board.lp.map((v) => Math.max(0, v));
   // A new turn's banner covers the board first: everything waits for it.
   let t = bannerWait(prev, next);
   let lastMove: { at: number; end: number } | null = null; // a run of moves overlaps (Dark Hole's five cards)
@@ -229,7 +230,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
       }
       case "LifePoints": {
         const change = e.type === MSG.RECOVER ? e.amount : -e.amount;
-        // LP stop at 0, as in the engine: a 6200 hit on 4100 LP counts down to 0, not -2100 (the pop still says -6200).
+        // LP stop at 0: a 6200 hit on 4100 LP counts down to 0, not -2100, and the one pop says -6200, overkill included.
         lp[e.player] = Math.max(0, lp[e.player] + change);
         cues.push({ kind: "lp", at: t, dur: MS.lp * k, seat: e.player, change, lp: lp[e.player] });
         t += MS.lpGap * k;
@@ -269,7 +270,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
 
   // LP set outright (a card that sets them, not damage): count to the new value at the end.
   for (const s of [0, 1]) {
-    const target = next.board.lp[s];
+    const target = Math.max(0, next.board.lp[s]); // below 0 is overkill the hit's own pop already showed (YGO-244)
     if (target !== lp[s]) {
       cues.push({ kind: "lp", at: t, dur: MS.lp * scale, seat: s, change: target - lp[s], lp: target });
       t += MS.lpGap * scale;

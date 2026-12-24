@@ -517,6 +517,16 @@ items:
       without an ace has no intro. To decide: the ace as its own field, starting from the deck's cover card when
       that is a monster (my recommendation), or the cover card itself.
 
+  - id: YGO-244
+    title: A fatal hit shows one damage number, overkill included
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-23: the hit that ends the duel showed its damage and then a second pop-up for the overkill
+      (the engine lets Life Points go below 0, and the page took the leftover for another change). Now one pop-up
+      with the full damage, and the Life Points count down to 0. On the live site too, so it gets its own branch
+      from main as well as riding in the Arena stack.
+
   - id: arena-ship
     title: "Arena 7: switch the site over"
     status: next
