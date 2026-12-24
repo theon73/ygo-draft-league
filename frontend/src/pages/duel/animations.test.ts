@@ -1,0 +1,53 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { CardRef, DuelEvent, DuelState } from "../../api/duel";
+import type { Cue } from "./animations";
+
+// The plan is pure, but its module reaches the API client (through the field's place keys), which reads the tab's
+// storage as it loads: there is none under the test runner, so it gets an empty one first.
+let plan: typeof import("./animations").plan;
+let LOCATION: typeof import("../../api/duel").LOCATION, POS: typeof import("../../api/duel").POS, REASON: typeof import("../../api/duel").REASON;
+beforeAll(async () => {
+  vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  ({ plan } = await import("./animations"));
+  ({ LOCATION, POS, REASON } = await import("../../api/duel"));
+});
+
+const side = () => ({ monsters: [null, null, null, null, null, null, null], spells: [null, null, null, null, null, null, null, null],
+  hand: [], handCount: 0, graveyard: [], banished: [], deckCount: 30, extraCount: 0 });
+function state(recent: DuelEvent[]): DuelState {
+  return { type: "state", duel: "d", seat: 0, seq: recent.length, status: "ACTIVE", prompt: null, waitingFor: "you", result: null,
+    board: { seat: 0, turnPlayer: 0, phase: 4, turn: 3, lp: [8000, 8000], me: side(), opponent: side(), chain: [], recent } } as unknown as DuelState;
+}
+const ref = (location: number, sequence = 0, controller = 1): CardRef =>
+  ({ code: 70095154, name: "Cyber Dragon", controller, location, sequence, position: POS.FACEUP_ATTACK });
+const moved = (from: CardRef, to: CardRef, reason: number): Extract<Cue, { kind: "move" }> => {
+  const cues = plan(state([]), state([{ kind: "Move", from, to, reason }]), 1).cues;
+  expect(cues).toHaveLength(1);
+  return cues[0] as Extract<Cue, { kind: "move" }>;
+};
+
+describe("plan: how a card leaves the field (YGO-242)", () => {
+  it("marks a card destroyed by an effect, and one destroyed by battle (which also shudders first)", () => {
+    const byEffect = moved(ref(LOCATION.MZONE, 2), ref(LOCATION.GRAVE), REASON.DESTROY | 0x40);
+    expect(byEffect.leave).toBe("destroy");
+    expect(byEffect.shake).toBe(0);
+    const byBattle = moved(ref(LOCATION.MZONE, 2), ref(LOCATION.GRAVE), REASON.DESTROY | REASON.BATTLE);
+    expect(byBattle.leave).toBe("destroy");
+    expect(byBattle.shake).toBeGreaterThan(0);
+  });
+
+  it("marks a Tributed monster", () => {
+    expect(moved(ref(LOCATION.MZONE, 2), ref(LOCATION.GRAVE), REASON.RELEASE | 0x80).leave).toBe("tribute");
+  });
+
+  it("leaves a card that only moved as a plain flight", () => {
+    // Sent to the Graveyard as a cost, returned to the hand, and a monster that changed sides.
+    expect(moved(ref(LOCATION.MZONE, 2), ref(LOCATION.GRAVE), 0x80).leave).toBeUndefined();
+    expect(moved(ref(LOCATION.MZONE, 2), ref(LOCATION.HAND), 0x40).leave).toBeUndefined();
+    expect(moved(ref(LOCATION.MZONE, 2), ref(LOCATION.MZONE, 1, 0), 0x40).leave).toBeUndefined();
+  });
+
+  it("doesn't mark a card destroyed from somewhere the board doesn't hold it (a hand, the Deck)", () => {
+    expect(moved(ref(LOCATION.HAND), ref(LOCATION.GRAVE), REASON.DESTROY | 0x40).leave).toBeUndefined();
+  });
+});

@@ -128,6 +128,13 @@ a plain button whose confirm dialog is `danger`.
   `--frame-*` tokens (`pages/duel/cardFacts.ts`). Hints say a card with something to do has a "lit outline", not a
   gold one: it is violet in the light theme. A band across the board (the turn, the result) puts its slant on the
   text's `::before`, because the entrance animation owns the text's `transform`.
+- The duel's motion (YGO-242): what happens on the board is planned in `pages/duel/animations.ts` (pure, tested)
+  and played by `useBoardAnimations.ts`; an effect over the board (a ring, a flash, shards) is a few elements in
+  the `.duel-fx` layer, coloured by `--fx-rgb` (the player's colour, read from the zone's `--side`), animated once
+  and removed. Give a new effect a length that is a part of its cue's, so it follows the Speed setting. Motion that
+  never ends (the drifting specks, the breathing phase light, bobbing hand cards) is CSS, only under
+  `.duel-board:not(.still)` and `prefers-reduced-motion: no-preference`, and only animates `transform`, `opacity`
+  or a small element's shadow. Sounds are made in `pages/duel/sound.ts`; there are no audio files.
 
 ## 5. Accessibility
 

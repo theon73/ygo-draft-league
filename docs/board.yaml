@@ -398,7 +398,7 @@ items:
     title: "Cosmetics: choose your own destroy and Tribute animations"
     status: idea
     epic: platform
-    needs: [arena-motion]
+    needs: [YGO-242]
     notes: >
       Theo, 2026-12-23, a later refinement that needs a discussion first: more animations for a card being
       destroyed, Tributed and so on, and each player picks which one plays when they destroy the opponent's cards
@@ -487,24 +487,28 @@ items:
       turn", Victory and Defeat as slanted bands; "gold outline" in the hints is now "lit outline" (it is violet in
       the light theme). Not tried: a live duel, a real iPhone.
 
-  - id: arena-motion
+  - id: YGO-242
     title: "Arena 5: motion and sound with weight"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-241]
     notes: >
       Lance: Nexus's effects and sounds add a lot; the less purely utilitarian the better, without losing
-      usability. Today's animations and synthesised sounds (YGO-116, YGO-117) made bigger: a summon lands with
-      weight, an attack lunges, a destroyed card shatters, a hit shakes the Life Point counter, a phase change
-      sweeps the line; idle life (playable cards bob, the active phase pulses, motes drift). Sounds stay made in
-      the browser (no audio files to license); sampled or voiced sounds would need files from somewhere. All of it
-      follows the Speed and Animations settings and the device's reduced-motion setting.
+      usability. Built on YGO-115 to 117: a face-up card lifts and comes down hard with a ring across the floor in
+      its player's colour; a Special Summon adds a pillar of light; an attack pulls back, strikes and lands with a
+      flash, a slash and sparks, and a direct attack charges across the field at the player; a destroyed card
+      breaks into pieces of its own picture; a Tributed one lifts and burns away; either leaves a light that
+      travels to where the card went. A light runs along the middle line when the phase changes. Idle: specks
+      drift up the sky, the current phase's light breathes, playable cards in your hand bob. Sounds (still made in
+      the browser): heavier landing, summon and hit, new ones for breaking, Tribute and the phase, and a soft
+      ceiling so loud moments no longer clip. Everything follows Speed and Animations; the idle life also stops for
+      reduced motion. The sounds are measured for level, not listened to: Theo to judge them by ear.
 
   - id: arena-ace
     title: "Arena 6: a deck's ace monster and its summon intro"
     status: next
     epic: duel-arena
-    needs: [arena-motion]
+    needs: [YGO-242]
     notes: >
       A deck names one monster its ace (deck editor; bot decks get one too). The first time it is summoned in a duel
       (Theo: first time only) the board dims and a banner cuts across with its picture, name and ATK, in its

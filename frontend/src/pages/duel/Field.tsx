@@ -79,6 +79,9 @@ export default function Field(props: Props) {
   const { board } = props;
   const me = board.seat, them = 1 - board.seat;
 
+  // YGO-242: a light runs along the line between the sides each time the phase changes (its key restarts it), from
+  // the turn player's end.
+  const sweep = <span key={`${board.turn}:${board.phase}`} className={`duel-phase-sweep ${board.turnPlayer === board.seat ? "mine" : ""}`} aria-hidden="true" />;
   return (
     <div className="duel-field">
       {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. So does a hand an
@@ -94,6 +97,7 @@ export default function Field(props: Props) {
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {hasExtraMonsterZones(props.ruleset) ? (
         <div className="duel-row duel-extra-zones">
+          {sweep}
           {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
               keep them over your 2nd and 4th Monster Zones (an empty column and the Field Zone's come first). */}
           <span className="duel-zone-spacer" />
@@ -119,7 +123,7 @@ export default function Field(props: Props) {
       ) : (
         // YGO-189: no Extra Monster Zones before Master Rule 4. The phases take the middle as a row, which frees your
         // side's corner for Master Rule 3's left Pendulum Zone.
-        <div className="duel-row duel-middle-phases">{props.phases}</div>
+        <div className="duel-row duel-middle-phases">{sweep}{props.phases}</div>
       )}
       <SideRows side={board.me} seat={me} mine {...props} />
       </div>

@@ -50,10 +50,12 @@ export type Cue =
    * A card flies from one place to another. `hold`: it was on the field, so it stays drawn where it was until it
    * leaves (the board already shows it gone). `shake`: destroyed by battle. `land`: on the field (the card there is
    * hidden until it lands), into a pile (which bumps), or away (a deck: it fades). Into a hand, `slot` is its place
-   * there (YGO-141): the card in that slot is hidden until it lands on it, as on the field.
+   * there (YGO-141): the card in that slot is hidden until it lands on it, as on the field. `leave` (YGO-242): how a
+   * card left the field when it didn't just move: destroyed (it shatters where it stood) or Tributed (it dissolves
+   * upwards); a light then travels to where it went.
    */
   | { kind: "move"; at: number; dur: number; from: Anchor; to: Anchor; look: Look; hold: boolean; shake: number;
-      land: "field" | "pile" | "away"; flash: boolean; slot?: number }
+      land: "field" | "pile" | "away"; flash: boolean; slot?: number; leave?: "destroy" | "tribute" }
   /** A card on the field turns over; `before` is how it looked. */
   | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look }
   /** A card on the field turns between Attack and Defense Position. */
@@ -166,9 +168,11 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
         const shake = battle && fieldFrom ? MS.shake * k : 0;
         const dur = MS.move * k;
         const at: number = lastMove ? Math.min(t, lastMove.at + MS.stagger * k) : t;
+        const leave = !fieldFrom || fieldTo ? undefined
+          : (e.reason & REASON.DESTROY) !== 0 ? "destroy" : (e.reason & REASON.RELEASE) !== 0 ? "tribute" : undefined;
         cues.push({
           kind: "move", at, dur, from, to, look, hold: fieldFrom, shake, land,
-          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0, slot,
+          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0, slot, leave,
         });
         lastMove = { at, end: at + shake + dur };
         t = Math.max(t, at + shake + dur + (fieldTo ? MS.beat * k : 0));

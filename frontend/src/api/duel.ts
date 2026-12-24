@@ -473,7 +473,7 @@ export function materialNames(c: { materials?: { name?: string }[] }): string {
   return (c.materials ?? []).map((m) => m.name ?? "a card").join(", ");
 }
 
-export const REASON = { DESTROY: 0x1, BATTLE: 0x20, SPSUMMON: 0x800 } as const;
+export const REASON = { DESTROY: 0x1, RELEASE: 0x2, BATTLE: 0x20, SPSUMMON: 0x800 } as const; // RELEASE: Tributed
 export const MSG = { SUMMONING: 60, DAMAGE: 91, RECOVER: 92, PAY_LPCOST: 100, TOSS_COIN: 130, TOSS_DICE: 131, CHAIN_SOLVING: 72, CHAIN_SOLVED: 73, CHAIN_NEGATED: 75, CHAIN_DISABLED: 76 } as const;
 
 export function isFaceDown(position: number): boolean {

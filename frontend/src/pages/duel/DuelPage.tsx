@@ -231,6 +231,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const battle = board && inBattle ? battleState(log, board) : null;
   const quiet = quietBattle !== null && quietBattle === battle && (board?.chain.length ?? 0) === 0;
   const banner = useTurnBanner(board, sfx, sides);
+  usePhaseSound(board, sfx);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
@@ -526,6 +527,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
 
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
+          {/* YGO-242: specks of light drifting up the sky behind the field (the stylesheet moves them; none when animations are off). */}
+          <div className="duel-motes" aria-hidden="true">{MOTES.map((i) => <i key={i} />)}</div>
           <PlayerPanel player={players.them} mine={false} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]}
             active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <TurnMarker turn={board.turn} whose={turnLine} mine={myTurn} rail={rail ? phases : undefined} />
@@ -858,6 +861,21 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
 }
 
 // ---- around the board
+
+const MOTES = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+/** A soft tick as the turn moves to its next phase (YGO-242); a new turn has its own sound. */
+function usePhaseSound(board: Board | null, sfx: Sfx) {
+  const seen = useRef<string | null>(null);
+  const turn = board?.turn ?? null, phase = board?.phase ?? null;
+  useEffect(() => {
+    if (turn === null) return;
+    const [lastTurn] = seen.current?.split(":") ?? [];
+    const changed = seen.current !== null && seen.current !== `${turn}:${phase}` && lastTurn === String(turn);
+    seen.current = `${turn}:${phase}`;
+    if (changed) sfx.play("phase");
+  }, [turn, phase, sfx]);
+}
 
 /**
  * "Your turn" / "Opponent's turn" across the board for a moment when the turn changes (not when the page opens). Its

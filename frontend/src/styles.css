@@ -96,6 +96,8 @@ html[data-duel-theme] {
   --frame-link: #5a93dd;
   --frame-token: #a9a9b6;
   --frame-ink: #1a1140;
+  /* The bright middle of an effect drawn over the board (YGO-242): a flash, a slash, a spark. */
+  --fx-core: #ffffff;
 }
 html[data-duel-theme="dark"] {
   color-scheme: dark;
@@ -4231,6 +4233,75 @@ html[data-duel-theme] .duel-end.win span::before { background-image: repeating-l
   html[data-duel-theme] .duel-end span { padding: 0.3rem 2rem; font-size: clamp(1.8rem, 9vw, 2.6rem); letter-spacing: 0.06em; }
   html[data-duel-theme] .duel-turn-banner span { padding: 0.4rem 2rem; }
 }
+
+/* ---- The Arena in motion (YGO-242) -----------------------------------------------------------------------------
+   What useBoardAnimations draws over the board for a moment (each a small element in the effects layer, in the
+   colour of the player it belongs to: --fx-rgb), the light that runs along the middle line when the phase changes,
+   and the board's idle life: specks drifting up the sky, the current phase's light breathing, your playable cards
+   bobbing in your hand. All of it stops with the Animations setting (the board is .still); the idle life and the
+   sweep also stop when the device asks for reduced motion. */
+html[data-duel-theme] .duel-fx-bit { position: absolute; pointer-events: none; will-change: transform, opacity; }
+/* A card landing: a ring across the floor; a Special Summon also stands a pillar of light on its zone. */
+html[data-duel-theme] .duel-fx-ring { border-radius: 50%; border: 4px solid rgb(var(--fx-rgb));
+  background: radial-gradient(circle, transparent 35%, rgba(var(--fx-rgb), 0.4) 70%, transparent 71%);
+  box-shadow: 0 0 22px 2px rgba(var(--fx-rgb), 0.85), inset 0 0 18px rgba(var(--fx-rgb), 0.6); }
+html[data-duel-theme] .duel-fx-beam { transform-origin: 50% 100%; border-radius: 45% 45% 10px 10px / 14% 14% 10px 10px; filter: blur(1.5px);
+  background: linear-gradient(0deg, var(--fx-core) 0, rgba(var(--fx-rgb), 0.9) 16%, rgba(var(--fx-rgb), 0.4) 60%, transparent 100%); }
+/* An attack landing: a flash, a slash, sparks. */
+html[data-duel-theme] .duel-fx-burst { border-radius: 50%;
+  background: radial-gradient(circle, var(--fx-core) 0, rgba(var(--fx-rgb), 0.85) 32%, transparent 70%); }
+html[data-duel-theme] .duel-fx-slash { clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+  background: linear-gradient(90deg, rgb(var(--fx-rgb)), var(--fx-core) 35% 65%, rgb(var(--fx-rgb))); }
+html[data-duel-theme] .duel-fx-spark { border-radius: 2px; background: linear-gradient(90deg, transparent, rgb(var(--fx-rgb)) 60%, var(--fx-core)); }
+/* A destroyed card's pieces (its picture, cut up), and the light a broken or Tributed card leaves. */
+html[data-duel-theme] .duel-fx-shard { background-color: var(--surface-3); background-repeat: no-repeat; }
+html[data-duel-theme] .duel-fx-shard.back { background-color: var(--card-back); border: 1px solid var(--card-back-edge); }
+html[data-duel-theme] .duel-fx-shard.s0 { clip-path: polygon(0 0, 100% 8%, 82% 100%, 6% 86%); }
+html[data-duel-theme] .duel-fx-shard.s1 { clip-path: polygon(10% 0, 100% 0, 100% 80%, 0 100%); }
+html[data-duel-theme] .duel-fx-shard.s2 { clip-path: polygon(0 12%, 90% 0, 100% 100%, 14% 92%); }
+html[data-duel-theme] .duel-fx-mote { border-radius: 50%; background: radial-gradient(circle, var(--fx-core) 0, rgb(var(--fx-rgb)) 45%, transparent 75%);
+  box-shadow: 0 0 10px 3px rgba(var(--fx-rgb), 0.7); }
+
+/* The phase changes: a light runs along the line between the sides, from the turn player's end (yours is the right). */
+html[data-duel-theme] .duel-phase-sweep { position: absolute; top: 50%; left: 0; width: 26%; height: 10px; margin-top: -5px; z-index: -1;
+  border-radius: 5px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, var(--fx-core) 50%, transparent);
+  filter: drop-shadow(0 0 6px rgb(var(--opp-rgb))); animation: duel-phase-sweep calc(0.75s * var(--fx-scale, 1)) ease-in-out both; }
+html[data-duel-theme] .duel-phase-sweep.mine { filter: drop-shadow(0 0 6px rgb(var(--you-rgb))); animation-direction: reverse; }
+@keyframes duel-phase-sweep { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 74%; opacity: 0; } }
+html[data-duel-theme] .duel-board.still .duel-phase-sweep { display: none; }
+
+/* Idle life. */
+html[data-duel-theme] .duel-motes { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-duel-theme] .duel-board:not(.still) .duel-motes { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden;
+    border-radius: inherit; pointer-events: none; container-type: size; }
+  html[data-duel-theme] .duel-motes i { position: absolute; top: 100%; left: calc(var(--x) * 1%); width: var(--d); height: var(--d);
+    border-radius: 50%; background: var(--star); box-shadow: 0 0 6px 1px var(--star); opacity: 0;
+    animation: duel-mote var(--t) linear var(--w) infinite; }
+  html[data-duel-theme] .duel-motes i:nth-child(1) { --x: 6; --d: 3px; --t: 26s; --w: -3s; --sway: 30px; }
+  html[data-duel-theme] .duel-motes i:nth-child(2) { --x: 19; --d: 4px; --t: 34s; --w: -21s; --sway: -24px; }
+  html[data-duel-theme] .duel-motes i:nth-child(3) { --x: 31; --d: 2px; --t: 22s; --w: -9s; --sway: 18px; }
+  html[data-duel-theme] .duel-motes i:nth-child(4) { --x: 44; --d: 3px; --t: 38s; --w: -30s; --sway: -34px; }
+  html[data-duel-theme] .duel-motes i:nth-child(5) { --x: 57; --d: 4px; --t: 29s; --w: -14s; --sway: 26px; }
+  html[data-duel-theme] .duel-motes i:nth-child(6) { --x: 68; --d: 2px; --t: 24s; --w: -19s; --sway: -16px; }
+  html[data-duel-theme] .duel-motes i:nth-child(7) { --x: 79; --d: 3px; --t: 36s; --w: -6s; --sway: 22px; }
+  html[data-duel-theme] .duel-motes i:nth-child(8) { --x: 88; --d: 4px; --t: 31s; --w: -25s; --sway: -28px; }
+  html[data-duel-theme] .duel-motes i:nth-child(9) { --x: 95; --d: 2px; --t: 27s; --w: -12s; --sway: 14px; }
+  /* The current phase's light breathes. */
+  html[data-duel-theme] .duel-board:not(.still) .duel-phase-light { --light: var(--opp-rgb); animation: duel-phase-pulse 2.2s ease-in-out infinite; }
+  html[data-duel-theme] .duel-board:not(.still) .duel-phases.mine .duel-phase-light { --light: var(--hot-rgb); }
+  /* A card in your hand with something to do bobs (its picture: the card's own place is the fan's). */
+  html[data-duel-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action > :first-child {
+    animation: duel-bob 2.6s ease-in-out infinite; }
+  html[data-duel-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:nth-child(3n + 2) > :first-child { animation-delay: -0.9s; }
+  html[data-duel-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:nth-child(3n) > :first-child { animation-delay: -1.7s; }
+  html[data-duel-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:is(:hover, :focus-visible) > :first-child { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-duel-theme] .duel-phase-sweep { display: none; } }
+@keyframes duel-mote { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.75; } 80% { opacity: 0.5; }
+  100% { transform: translate(var(--sway), -105cqh); opacity: 0; } }
+@keyframes duel-phase-pulse { 0%, 100% { box-shadow: 0 0 10px rgba(var(--light), 0.45); } 50% { box-shadow: 0 0 22px 2px rgba(var(--light), 0.9); } }
+@keyframes duel-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
 
 /* The watch page with a game on screen (YGO-202): the match's line (where it's from, the score, its rules) opens the duel's
    top line, and the games list waits under the board (shown on a phone, where the page scrolls). */

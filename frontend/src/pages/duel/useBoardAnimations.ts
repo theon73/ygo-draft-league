@@ -115,6 +115,10 @@ export interface Extras {
 
 /** Damage from this much up shakes the board (twice this, twice as hard). */
 const SHAKE_DAMAGE = 2000;
+/** An attack's beats, as parts of its duration (YGO-242): the attacker pulls back until WIND_UP, strikes at STRIKE. */
+const WIND_UP = 0.24, STRIKE = 0.46;
+/** How far across the gap a lunge carries the attacker: short of a monster, almost to the player on a direct attack. */
+const REACH = 0.62, REACH_DIRECT = 0.86;
 
 /** When each cue sounds, and how hard: a card lands, an attack hits, LP change, a chain link, a coin spins. */
 function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][] {
@@ -125,13 +129,15 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
         const landed = c.at + c.shake + c.dur;
         if (c.from.startsWith("deck:") && c.to.startsWith("hand:")) out.push([c.at, "draw", 1]);
         else if (c.land === "field") out.push([landed, c.flash ? "summon" : c.look.faceDown ? "set" : "land", 1]);
+        else if (c.leave === "destroy") out.push([c.at + c.shake, "shatter", 1]);
+        else if (c.leave === "tribute") out.push([c.at, "tribute", 1]);
         else if (c.land === "pile") out.push([landed, "toGrave", 1]);
         break;
       }
       case "flip": out.push([c.at + c.dur / 2, "flip", 1]); break;
       case "resummon": out.push([c.at, "summon", 1]); break;
       case "turn": out.push([c.at, "turn", 1]); break;
-      case "attack": out.push([c.at, "attack", 1], [c.at + c.dur * 0.5, "hit", 1]); break;
+      case "attack": out.push([c.at + c.dur * WIND_UP, "attack", 1], [c.at + c.dur * STRIKE, "hit", 1]); break;
       case "lp": out.push([c.at, c.change < 0 ? "damage" : "gain", Math.max(0.6, Math.min(2, Math.abs(c.change) / 1500))]); break;
       case "chain": out.push([c.at, "chain", 1]); break;
       case "link": if (c.state === "negated") out.push([c.at, "negate", 1]); break;
@@ -176,10 +182,14 @@ class Running {
   private readonly origin: DOMRect;
   /** The theme's glow colour (YGO-239), "r, g, b": a summon's flash and a card's glow are drawn in it. */
   private readonly glowRgb: string;
+  /** How much a ring on the floor is squashed (YGO-242): the mat is tilted away on a desktop and flat on a phone. */
+  private readonly floor: number;
 
   constructor(private board: HTMLElement, private layer: HTMLElement, private images: boolean) {
     this.origin = board.getBoundingClientRect();
     this.glowRgb = getComputedStyle(board).getPropertyValue("--glow").trim() || "232, 198, 130";
+    const mat = board.querySelector(".duel-mat");
+    this.floor = mat && getComputedStyle(mat).transform !== "none" ? 0.55 : 1;
   }
 
   later(ms: number, f: () => void, keep = false) {
@@ -245,7 +255,9 @@ class Running {
     const { w, h } = size(ghost);
     const at = (p: Point, extra = "") => `translate(${p.x - w / 2}px, ${p.y - h / 2}px)${extra}`;
     const fly = c.at + c.shake, landed = fly + c.dur;
-    const total = landed;
+    // A card that's destroyed or Tributed (YGO-242) never flies: its ghost stands until then, and what replaces it
+    // (shards, a rising glow) takes over, so the ghost's own animation ends there.
+    const total = c.leave === "destroy" ? fly : landed;
     const o = (ms: number) => (total ? Math.min(1, ms / total) : 1);
     const shown = c.hold ? 1 : 0;
     const frames: Keyframe[] = [
@@ -257,10 +269,29 @@ class Running {
       frames.push({ offset: o(c.at), transform: at(from), opacity: 1 });
       [-5, 5, -4, 3].forEach((dx, i) => frames.push({ offset: o(c.at + step * (i + 1)), transform: at({ x: from.x + dx, y: from.y }), opacity: 1 }));
     }
-    frames.push({ offset: o(fly), transform: at(from), opacity: 1, easing: "cubic-bezier(.3,.7,.4,1)" });
-    const fit = slot ? ` scale(${slot.offsetWidth / (w || 1)})` : "";
-    const end = c.land === "field" ? at(to) : slot ? at(to, fit) : at(to, " scale(0.6)");
-    frames.push({ offset: 1, transform: end, opacity: c.land === "field" || slot ? 1 : 0.15 });
+    const rgb = this.sideRgb(c.from);
+    if (c.leave === "destroy") {
+      frames.push({ offset: 1, transform: at(from), opacity: 1 });
+      this.shatter(c.look, from, w, h, fly, c.dur, rgb);
+      this.mote(from, to, fly, c.dur, rgb);
+    } else if (c.leave === "tribute") {
+      // It lifts off the field and burns away to light.
+      frames.push({ offset: o(fly), transform: at(from), opacity: 1, filter: "brightness(1)", easing: "ease-in" });
+      frames.push({ offset: 1, transform: at({ x: from.x, y: from.y - h * 0.55 }, " scale(1.08)"), opacity: 0, filter: "brightness(3)" });
+      this.rise(from, w, h, fly, c.dur, rgb);
+      this.mote(from, to, fly + c.dur * 0.3, c.dur * 0.7, rgb);
+    } else if (c.land === "field" && !c.look.faceDown) {
+      // Onto the field face-up: it lifts towards you on the way and comes down hard.
+      const mid = { x: from.x + (to.x - from.x) * 0.6, y: from.y + (to.y - from.y) * 0.6 };
+      frames.push({ offset: o(fly), transform: at(from, " scale(1)"), opacity: 1, easing: "cubic-bezier(.2,.7,.4,1)" });
+      frames.push({ offset: o(fly + c.dur * 0.62), transform: at(mid, " scale(1.3)"), opacity: 1, easing: "cubic-bezier(.6,0,.9,.5)" });
+      frames.push({ offset: 1, transform: at(to, " scale(1)"), opacity: 1 });
+    } else {
+      frames.push({ offset: o(fly), transform: at(from), opacity: 1, easing: "cubic-bezier(.3,.7,.4,1)" });
+      const fit = slot ? ` scale(${slot.offsetWidth / (w || 1)})` : "";
+      const end = c.land === "field" ? at(to) : slot ? at(to, fit) : at(to, " scale(0.6)");
+      frames.push({ offset: 1, transform: end, opacity: c.land === "field" || slot ? 1 : 0.15 });
+    }
     const a = ghost.animate(frames, { duration: Math.max(1, total), fill: "forwards" });
     this.animations.push(a);
     a.onfinish = () => ghost.remove();
@@ -268,9 +299,18 @@ class Running {
     if (c.land === "field") {
       const card = this.card(c.to);
       if (card) this.hideUntil(card, landed, () => {
-        this.run(card, [{ transform: "scale(1.22)" }, { transform: "scale(0.96)", offset: 0.6 }, { transform: "scale(1)" }], { duration: 300, easing: "ease-out" });
+        this.run(card, [{ transform: "scale(1.2)" }, { transform: "scale(0.93)", offset: 0.5 }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" });
         if (c.flash) this.run(card, [{ boxShadow: `0 0 0 0 rgba(${this.glowRgb},0.95)` }, { boxShadow: `0 0 28px 10px rgba(${this.glowRgb},0)` }], { duration: 700 });
       });
+      // What it lands with: a Set card a faint ripple, a face-up one a ring across the floor, a Special Summon a
+      // pillar of light and a wider ring, each in its player's colour.
+      const landRgb = this.sideRgb(c.to), span = this.span(c.to);
+      // (Their lengths are parts of the flight's, so they follow the Speed setting.)
+      this.ring(to, span * (c.flash ? 3.2 : c.look.faceDown ? 1.5 : 2.5), landed, c.dur * (c.flash ? 0.95 : 0.7), landRgb, c.look.faceDown ? 0.45 : 1);
+      if (c.flash) {
+        this.ring(to, span * 2.1, landed + c.dur * 0.17, c.dur * 0.8, landRgb, 0.7);
+        this.beam(to, span, landed - c.dur * 0.1, c.dur * 0.95, landRgb);
+      }
     } else if (slot) {
       this.hideUntil(slot, landed, () => {
         this.run(slot, [{ transform: "translateY(-6px)" }, { transform: "translateY(0)" }], { duration: 180, easing: "ease-out" });
@@ -315,22 +355,36 @@ class Running {
   private attack(c: Extract<Cue, { kind: "attack" }>) {
     // A monster that's gone from the board (destroyed in this same batch) lunges as its ghost.
     const el = this.layer.querySelector<HTMLElement>(`[data-ghost="${CSS.escape(c.from)}"]`) ?? this.card(c.from);
-    const from = this.center(c.from), to = this.center(c.to);
+    const from = this.center(c.from);
+    // A direct attack (YGO-242) charges across the field at the player: straight ahead, as far as their hand. (Its
+    // target is their Life Points, which the Arena shows in the board's left column, not across the field.)
+    const direct = c.to.startsWith("lp:");
+    const hand = direct ? this.center(`hand:${c.to.slice(3)}`) : null;
+    const to = direct && from && hand ? { x: from.x + (hand.x - from.x) * 0.3, y: hand.y } : this.center(c.to);
     if (!el || !from || !to) return;
-    const dx = (to.x - from.x) * 0.62, dy = (to.y - from.y) * 0.62;
+    const reach = direct && hand ? REACH_DIRECT : REACH;
+    const dx = (to.x - from.x) * reach, dy = (to.y - from.y) * reach;
     const isGhost = el.parentElement === this.layer;
     const base = isGhost ? getComputedTransform(el) : "";
+    // It pulls back, strikes fast, holds on the hit, and returns.
     this.run(el, [
-      { offset: 0, transform: `${base} translate(0, 0) scale(1)`, zIndex: 6 },
-      { offset: 0.2, transform: `${base} translate(${-dx * 0.08}px, ${-dy * 0.08}px) scale(1.06)`, zIndex: 6, easing: "ease-in" },
-      { offset: 0.5, transform: `${base} translate(${dx}px, ${dy}px) scale(1.12)`, zIndex: 6 },
-      { offset: 0.62, transform: `${base} translate(${dx}px, ${dy}px) scale(1.12)`, zIndex: 6, easing: "ease-out" },
+      { offset: 0, transform: `${base} translate(0, 0) scale(1)`, zIndex: 6, easing: "ease-out" },
+      { offset: WIND_UP, transform: `${base} translate(${-dx * 0.12}px, ${-dy * 0.12}px) scale(1.1)`, zIndex: 6, easing: "cubic-bezier(.7,0,.9,.4)" },
+      { offset: STRIKE, transform: `${base} translate(${dx}px, ${dy}px) scale(1.16)`, zIndex: 6 },
+      { offset: STRIKE + 0.14, transform: `${base} translate(${dx * 0.97}px, ${dy * 0.97}px) scale(1.12)`, zIndex: 6, easing: "ease-in-out" },
       { offset: 1, transform: `${base} translate(0, 0) scale(1)`, zIndex: 6 },
     ], { duration: c.dur, delay: c.at });
-    // The target flinches when it's hit.
-    const target = this.card(c.to) ?? this.find(c.to);
-    if (target) this.run(target, [{ transform: "translateX(0)" }, { transform: "translateX(-4px)" }, { transform: "translateX(4px)" }, { transform: "translateX(0)" }],
-      { duration: c.dur * 0.25, delay: c.at + c.dur * 0.5 });
+    // Where it lands: a flash, a slash and sparks in the attacker's colour, and the monster hit is knocked back.
+    const hitAt = c.at + c.dur * STRIKE, rgb = this.sideRgb(c.from), span = this.span(c.from);
+    const hit = direct ? { x: from.x + dx, y: from.y + dy } : to;
+    this.impact(hit, span, hitAt, c.dur * 0.4, rgb, Math.atan2(dy, dx));
+    const target = this.card(c.to) ?? (direct ? null : this.find(c.to));
+    if (target) {
+      const len = Math.hypot(dx, dy) || 1, kx = (dx / len) * 9, ky = (dy / len) * 9;
+      this.run(target, [{ transform: "translate(0, 0)" }, { transform: `translate(${kx}px, ${ky}px) rotate(${kx > 0 ? 3 : -3}deg)`, offset: 0.25 },
+        { transform: `translate(${-kx * 0.4}px, ${-ky * 0.4}px)`, offset: 0.6 }, { transform: "translate(0, 0)" }],
+        { duration: c.dur * 0.32, delay: hitAt, easing: "ease-out" });
+    }
   }
 
   private stat(c: Extract<Cue, { kind: "stat" }>) {
@@ -366,6 +420,134 @@ class Running {
       { boxShadow: `0 0 18px 6px rgba(${this.glowRgb},0.9)`, offset: 0.4 },
       { boxShadow: `0 0 0 0 rgba(${this.glowRgb},0)` },
     ], { duration: dur, delay: at });
+  }
+
+  // ---- effects drawn in the layer (YGO-242): each is a few small elements, animated once and removed
+
+  /** A ring spreading across the floor from `p` to `size` wide. */
+  private ring(p: Point, size: number, at: number, dur: number, rgb: string, strength = 1) {
+    const el = this.bit("duel-fx-ring", p, size, size, rgb);
+    this.once(el, [
+      { transform: `scale(0.25, ${0.25 * this.floor})`, opacity: 0.95 * strength },
+      { transform: `scale(1, ${this.floor})`, opacity: 0 },
+    ], { duration: dur, delay: at, easing: "cubic-bezier(.1,.7,.3,1)" });
+  }
+
+  /** A pillar of light standing on `p` (a Special Summon). */
+  private beam(p: Point, span: number, at: number, dur: number, rgb: string) {
+    const height = span * 3.4;
+    const el = this.bit("duel-fx-beam", { x: p.x, y: p.y + span * 0.25 - height / 2 }, span * 0.95, height, rgb);
+    this.once(el, [
+      { transform: "scale(0.15, 0.4)", opacity: 0 },
+      { transform: "scale(1, 1)", opacity: 0.95, offset: 0.25 },
+      { transform: "scale(0.75, 1.04)", opacity: 0.7, offset: 0.6 },
+      { transform: "scale(0.1, 1.08)", opacity: 0 },
+    ], { duration: dur, delay: at, easing: "ease-out" });
+  }
+
+  /** An attack landing at `p`: a flash, a slash across the attack's line, and sparks thrown on past it. */
+  private impact(p: Point, span: number, at: number, dur: number, rgb: string, angle: number) {
+    const flash = this.bit("duel-fx-burst", p, span * 1.7, span * 1.7, rgb);
+    this.once(flash, [{ transform: "scale(0.2)", opacity: 1 }, { transform: "scale(1)", opacity: 0 }], { duration: dur, delay: at, easing: "ease-out" });
+    const slash = this.bit("duel-fx-slash", p, span * 2.1, span * 0.2, rgb);
+    const turn = `rotate(${angle + Math.PI / 2 - 0.5}rad)`;
+    this.once(slash, [
+      { transform: `${turn} scale(0, 1)`, opacity: 1 },
+      { transform: `${turn} scale(1, 1)`, opacity: 1, offset: 0.3 },
+      { transform: `${turn} scale(1.1, 0.1)`, opacity: 0 },
+    ], { duration: dur * 1.1, delay: at, easing: "ease-out" });
+    for (let i = 0; i < 8; i++) {
+      const a = angle + (i - 3.5) * 0.36 + (Math.random() - 0.5) * 0.2, far = span * (0.9 + Math.random() * 0.8);
+      const spark = this.bit("duel-fx-spark", p, span * 0.32, 3, rgb);
+      this.once(spark, [
+        { transform: `rotate(${a}rad) translateX(${span * 0.2}px) scaleX(1)`, opacity: 1 },
+        { transform: `rotate(${a}rad) translateX(${far}px) scaleX(0.2)`, opacity: 0 },
+      ], { duration: dur * (1 + Math.random() * 0.5), delay: at, easing: "cubic-bezier(.1,.6,.3,1)" });
+    }
+  }
+
+  /** A destroyed card breaks where it stood: its picture in twelve pieces, thrown outwards, turning and falling. */
+  private shatter(look: Look, p: Point, w: number, h: number, at: number, dur: number, rgb: string) {
+    const cols = 3, rows = 4, pw = w / cols, ph = h / rows;
+    const face = !look.faceDown && look.code && this.images && !(look.token && !hasOwnCard(look.code))
+      ? `url("${cardImageUrl(look.code, "small")}")` : null;
+    const flash = this.bit("duel-fx-burst", p, w * 1.9, w * 1.9, rgb);
+    this.once(flash, [{ transform: "scale(0.3)", opacity: 0.9 }, { transform: "scale(1)", opacity: 0 }], { duration: dur * 0.45, delay: at, easing: "ease-out" });
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        // The piece's place on the card, from the card's middle; a card in Defense Position lies on its side.
+        const ox = (col + 0.5) * pw - w / 2, oy = (r + 0.5) * ph - h / 2;
+        const x = look.defense ? -oy : ox, y = look.defense ? ox : oy;
+        const el = this.bit(`duel-fx-shard s${(r * cols + col) % 3}${face ? "" : " back"}`, { x: p.x + x, y: p.y + y }, pw + 0.5, ph + 0.5, rgb);
+        if (face) {
+          el.style.backgroundImage = face;
+          el.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
+          el.style.backgroundPosition = `${(col / (cols - 1)) * 100}% ${(r / (rows - 1)) * 100}%`;
+        }
+        const base = look.defense ? 90 : 0;
+        const out = 0.9 + Math.random() * 1.3, spin = (Math.random() - 0.5) * 260;
+        const fx = x * out + (Math.random() - 0.5) * w * 0.5, fy = y * out - h * 0.25 * Math.random();
+        this.once(el, [
+          { transform: `translate(0, 0) rotate(${base}deg) scale(1)`, opacity: 1, easing: "cubic-bezier(.1,.7,.4,1)" },
+          { transform: `translate(${fx}px, ${fy}px) rotate(${base + spin * 0.6}deg) scale(0.95)`, opacity: 1, offset: 0.45, easing: "ease-in" },
+          { transform: `translate(${fx * 1.25}px, ${fy + h * 0.55}px) rotate(${base + spin}deg) scale(0.6)`, opacity: 0 },
+        ], { duration: dur * (0.85 + Math.random() * 0.3), delay: at + Math.random() * 40 });
+      }
+    }
+  }
+
+  /** A Tributed card's light: sparks rising off where it stood. */
+  private rise(p: Point, w: number, h: number, at: number, dur: number, rgb: string) {
+    for (let i = 0; i < 9; i++) {
+      const x = p.x + (Math.random() - 0.5) * w, y = p.y + (Math.random() - 0.3) * h * 0.8, d = 3 + Math.random() * 4;
+      const el = this.bit("duel-fx-mote", { x, y }, d, d, rgb);
+      const up = h * (0.7 + Math.random() * 0.8), sway = (Math.random() - 0.5) * w * 0.5;
+      this.once(el, [
+        { transform: "translate(0, 0) scale(0.4)", opacity: 0 },
+        { transform: `translate(${sway * 0.4}px, ${-up * 0.3}px) scale(1)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(${sway}px, ${-up}px) scale(0.3)`, opacity: 0 },
+      ], { duration: dur * (0.8 + Math.random() * 0.5), delay: at + Math.random() * dur * 0.3, easing: "ease-out" });
+    }
+  }
+
+  /** What's left of a card that broke or burnt away: a light that travels to where the card went. */
+  private mote(from: Point, to: Point, at: number, dur: number, rgb: string) {
+    const el = this.bit("duel-fx-mote", from, 9, 9, rgb);
+    this.once(el, [
+      { transform: "translate(0, 0) scale(0.4)", opacity: 0 },
+      { transform: `translate(${(to.x - from.x) * 0.12}px, ${(to.y - from.y) * 0.12}px) scale(1.2)`, opacity: 1, offset: 0.2, easing: "ease-in" },
+      { transform: `translate(${to.x - from.x}px, ${to.y - from.y}px) scale(0.7)`, opacity: 0.5 },
+    ], { duration: Math.max(1, dur), delay: at });
+  }
+
+  /** One element of an effect, centred on `p`, in a player's colour; unseen until it's animated. */
+  private bit(cls: string, p: Point, w: number, h: number, rgb: string): HTMLElement {
+    const el = document.createElement("div");
+    el.className = `duel-fx-bit ${cls}`;
+    el.style.cssText = `left:${p.x - w / 2}px;top:${p.y - h / 2}px;width:${w}px;height:${h}px;opacity:0;--fx-rgb:${rgb}`;
+    this.layer.append(el);
+    this.ghosts.push(el);
+    return el;
+  }
+
+  /** Plays an effect's element once and removes it. */
+  private once(el: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+    const a = el.animate(frames, options);
+    a.onfinish = () => el.remove();
+    this.animations.push(a);
+  }
+
+  /** The colour of the player an anchor belongs to ("r, g, b"): its side of the field sets `--side` (YGO-239). */
+  private sideRgb(anchor: Anchor): string {
+    const el = this.find(anchor);
+    return (el && getComputedStyle(el).getPropertyValue("--side").trim()) || this.glowRgb;
+  }
+
+  /** A zone's width on screen at an anchor: what the effects there are sized by. */
+  private span(anchor: Anchor): number {
+    const el = this.find(anchor);
+    const zone = el?.closest<HTMLElement>(".duel-zone") ?? el;
+    return Math.max(36, Math.min(140, zone?.getBoundingClientRect().width ?? 64));
   }
 
   // ---- helpers
