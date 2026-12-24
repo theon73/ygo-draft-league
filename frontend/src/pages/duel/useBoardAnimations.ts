@@ -3,7 +3,7 @@ import { cracks, dist, fracture, type Pt } from "./fracture";
 import type { DuelState } from "../../api/duel";
 import { cardImageUrl } from "../../components/CardImage";
 import { hasOwnCard, tokenElement } from "./TokenCard";
-import { type Anchor, type Cue, type Look, plan } from "./animations";
+import { type Anchor, type Cue, type Look, anchors, plan } from "./animations";
 import type { Sfx, SoundName } from "./sound";
 
 /** A chain link's badge on the card that activated it, while it's on the chain. */
@@ -18,6 +18,8 @@ export interface Animated {
   links: Map<Anchor, LinkBadge>;
   /** Coins or dice on show over the board (YGO-116); `ms` is how long they're up. */
   toss: Toss | null;
+  /** What the opponent declared or chose for an effect, on show over the board (YGO-255). */
+  call: Call | null;
   /** Victory / Defeat is on show: the result waits for it. */
   ending: boolean;
   /** An ace's intro is on show (YGO-243); `dismissAce` takes it down early (a click). */
@@ -29,6 +31,7 @@ export interface Animated {
 export interface AceShown { id: number; seat: number; code: number; name: string; atk: number | null; ms: number }
 
 export interface Toss { id: number; player: number; coins: boolean; results: number[]; ms: number }
+export interface Call { id: number; player: number; text: string; declared: boolean; ms: number }
 
 /**
  * Plays each new state's animations on the board (YGO-115): `board` is the board's element, `layer` an empty element
@@ -52,6 +55,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   const running = useRef<Running | null>(null);
   const popId = useRef(0);
   const [toss, setToss] = useState<Toss | null>(null);
+  const [call, setCall] = useState<Call | null>(null);
   const [ending, setEnding] = useState(false);
   const [ace, setAce] = useState<AceShown | null>(null);
 
@@ -61,6 +65,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
     const prev = shown.current;
     shown.current = state;
     setToss(null);
+    setCall(null);
     setEnding(false);
     setAce(null);
     if (!state) return;
@@ -95,6 +100,10 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
         const id = popId.current++;
         r.later(c.at, () => setToss({ id, player: c.player, coins: c.coins, results: c.results, ms: c.dur }));
         r.later(c.at + c.dur, () => setToss((x) => (x?.id === id ? null : x)), true);
+      } else if (c.kind === "call") {
+        const id = popId.current++;
+        r.later(c.at, () => setCall({ id, player: c.player, text: c.text, declared: c.declared, ms: c.dur }));
+        r.later(c.at + c.dur, () => setCall((x) => (x?.id === id ? null : x)), true);
       } else if (c.kind === "end") {
         r.later(c.at, () => setEnding(true));
         r.later(c.at + c.dur, () => setEnding(false), true);
@@ -118,7 +127,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   // Leaving the page: stop everything.
   useLayoutEffect(() => () => running.current?.cancel(), []);
 
-  return { lp, pops, links, toss, ending, ace, dismissAce: () => setAce(null) };
+  return { lp, pops, links, toss, call, ending, ace, dismissAce: () => setAce(null) };
 }
 
 /** Sounds and the screen shake (YGO-117): played on the animations' timeline, so they follow the speed too. */
@@ -160,6 +169,8 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
       case "cause": out.push([c.at, "chain", 0.7]); break;
       case "link": if (c.state === "negated") out.push([c.at, "negate", 1]); break;
       case "toss": out.push([c.at, c.coins ? "coin" : "dice", 1]); break;
+      case "call": out.push([c.at, "chain", 0.6]); break;
+      case "pick": out.push([c.at, "draw", 0.8]); break;
       case "ace": out.push([c.at, "ace", 1]); break;
       case "shuffle": out.push([c.at, "shuffle", 1]); break;
       case "end": {
@@ -246,6 +257,22 @@ class Running {
         return;
       }
       case "stat": return this.stat(c);
+      case "pick": {
+        // Picked at random from a hand (YGO-255): the card rises out of it, glowing in the picker's colour, and drops back.
+        const card = this.handSlot(c.anchor, c.slot);
+        if (!card) return;
+        // In the picker's colour (their side's), lifting towards the field: up out of the bottom hand, down out of the top.
+        const rgb = this.sideRgb(anchors.deck(c.player));
+        const lift = (card.closest(".duel-hand-theirs") ? 1 : -1) * Math.round(card.offsetHeight * 0.25);
+        // `transform`, not `translate`: the fan places your hand's cards with `translate` and `rotate` (fan.ts).
+        this.run(card, [
+          { transform: "translateY(0)", boxShadow: `0 0 0 0 rgba(${rgb},0)`, zIndex: 6 },
+          { transform: `translateY(${lift}px)`, boxShadow: `0 0 22px 8px rgba(${rgb},0.95)`, zIndex: 6, offset: 0.3 },
+          { transform: `translateY(${lift}px)`, boxShadow: `0 0 18px 6px rgba(${rgb},0.7)`, zIndex: 6, offset: 0.75 },
+          { transform: "translateY(0)", boxShadow: `0 0 0 0 rgba(${rgb},0)`, zIndex: 6 },
+        ], { duration: c.dur, delay: c.at, easing: "ease-in-out" });
+        return;
+      }
       case "cause": {
         // A card's effect acting on its own (YGO-254, Meltiel as a Counter Trap resolves): it swells and glows in its
         // player's colour, with a ring, so what follows has a source.

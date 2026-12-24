@@ -125,3 +125,27 @@ describe("plan: a card's effect without a chain link (YGO-254)", () => {
     expect(cues.map((c) => [c.from, c.to, c.land, c.leave])).toEqual([["1:4:0", "0:4:3", "field", undefined], ["0:4:2", "1:4:0", "field", undefined]]);
   });
 });
+
+describe("plan: what the opponent picks and calls (YGO-255)", () => {
+  it("lifts your picked card out of your hand, found by name after the shuffle, then shows their call", () => {
+    const mirror = (sequence: number): CardRef => ({ code: 44095762, name: "Mirror Force", controller: 0, location: LOCATION.HAND, sequence, position: 0 });
+    const next = state([
+      { kind: "RandomPick", player: 1, cards: [mirror(0)] },
+      { kind: "Chose", player: 1, description: 70, descriptionText: "Monster Cards" },
+    ]);
+    // The hand as it is now: shuffled, the Mirror Force second.
+    next.board.me.hand = [{ code: 5318639, name: "Mystical Space Typhoon" }, { code: 44095762, name: "Mirror Force" }] as never;
+    const cues = plan(state([]), next, 1).cues;
+    expect(cues.map((c) => c.kind)).toEqual(["pick", "call"]);
+    const [pick, call] = cues as [Extract<Cue, { kind: "pick" }>, Extract<Cue, { kind: "call" }>];
+    expect([pick.anchor, pick.slot, pick.player]).toEqual(["hand:0", 1, 1]);
+    expect([call.text, call.declared]).toEqual(["Monster Cards", false]);
+    expect(call.at).toBeGreaterThanOrEqual(pick.at + pick.dur);
+  });
+
+  it("shows the opponent's declarations, but not your own choices", () => {
+    const cues = (e: DuelEvent) => plan(state([]), state([e]), 1).cues;
+    expect(cues({ kind: "Hint", hint: 6, player: 1, value: 0x2000, code: 0 })).toMatchObject([{ kind: "call", text: "Dragon", declared: true }]);
+    expect(cues({ kind: "Chose", player: 0, description: 70, descriptionText: "Monster Cards" })).toEqual([]);
+  });
+});

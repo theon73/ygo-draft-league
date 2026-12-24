@@ -1,4 +1,4 @@
-import { type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, REASON, isDefense, isFaceDown } from "../../api/duel";
+import { type BoardCard, type CardRef, type DuelEvent, type DuelState, LOCATION, MSG, REASON, declared, isDefense, isFaceDown } from "../../api/duel";
 import { isToken } from "./TokenCard";
 import { placeKey } from "./Field";
 
@@ -71,6 +71,13 @@ export type Cue =
   | { kind: "cause"; at: number; dur: number; anchor: Anchor }
   | { kind: "link"; at: number; dur: number; link: number; state: "solving" | "negated" | "solved" }
   | { kind: "chainEnd"; at: number; dur: number }
+  /**
+   * YGO-255: what the opponent declared or chose for an effect (the Type an Ordeal of a Traveler's attacker calls),
+   * shown over the board. Your own choices aren't: you just made them.
+   */
+  | { kind: "call"; at: number; dur: number; player: number; text: string; declared: boolean }
+  /** YGO-255: a card picked at random from a hand lifts out of it and glows in the picker's colour. */
+  | { kind: "pick"; at: number; dur: number; anchor: Anchor; slot: number; player: number }
   /** Coins tossed or dice rolled (YGO-116): shown over the board before the effect carries out. */
   | { kind: "toss"; at: number; dur: number; player: number; coins: boolean; results: number[] }
   /** A Deck shuffled: its count wiggles. */
@@ -99,7 +106,7 @@ const MS = {
   /** A pause after a card lands or turns, so each action reads as its own beat. */
   beat: 250,
   /** Coins spin, then their results stay up to be read. */
-  toss: 2200, shuffle: 500, stat: 1100, resummon: 900,
+  toss: 2200, call: 1800, pick: 900, shuffle: 500, stat: 1100, resummon: 900,
 };
 /** How long Victory / Defeat stays before the result (fixed, like the turn banner). */
 export const END_MS = 2600;
@@ -292,6 +299,29 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
         const dur = MS.toss * scale;
         cues.push({ kind: "toss", at: t, dur, player: e.player, coins: e.type === MSG.TOSS_COIN, results: e.results });
         t += dur;
+        break;
+      }
+      case "Hint":
+      case "Chose": {
+        if (e.player === seat) break;
+        const dur = MS.call * scale;
+        cues.push({ kind: "call", at: t, dur, player: e.player, text: declared(e), declared: e.kind === "Hint" });
+        t += dur;
+        break;
+      }
+      case "RandomPick": {
+        // Each picked hand card, by its place in the hand as it is now: your own by name (the hand may have been
+        // shuffled since), the opponent's by where it was.
+        for (const c of e.cards) {
+          if ((c.location & 0x7f) !== LOCATION.HAND) continue;
+          const hand = c.controller === seat ? next.board.me.hand : null;
+          const count = c.controller === seat ? next.board.me.hand.length : next.board.opponent.handCount;
+          const byName = hand && c.code ? hand.findIndex((h) => h?.code === c.code) : -1;
+          const slot = byName >= 0 ? byName : Math.min(c.sequence, count - 1);
+          if (slot < 0) continue;
+          cues.push({ kind: "pick", at: t, dur: MS.pick * scale, anchor: anchors.hand(c.controller), slot, player: e.player });
+        }
+        t += MS.pick * scale;
         break;
       }
       case "ShuffleDeck":
