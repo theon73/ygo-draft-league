@@ -1,60 +1,103 @@
 /* ==========================================================================
-   Design tokens (YGO-28). Dark theme from Theo's swatch, one gold accent.
-   Use these variables, never raw colours, so the whole app stays consistent.
+   Design tokens (YGO-28), in the Arena look (YGO-238; the whole site since YGO-246).
+   Use these variables, never raw colours, so the whole app stays consistent and gets both themes.
+   Dark is the default: an indigo night with a yellow accent. The light theme (below) gives the same tokens
+   other values: pale lilac, where yellow text can't be read, so the accent (text, outlines, primary buttons) is
+   violet and yellow stays a fill only (--hot, with --hot-ink on it). theme.ts puts the player's choice on the
+   root element as data-theme (index.html does it before the first paint).
+   Every text colour is at least 4.5:1 on --bg and the three surfaces (--text-3: 3:1: icons, placeholders and
+   disabled only, never body text).
    ========================================================================== */
 :root {
   color-scheme: dark; /* native controls (date pickers, dropdowns, scrollbars) render dark */
 
-  /* The swatch */
-  --carbon-black: #172121;
-  --charcoal-blue: #444554;
-  --rosy-granite: #7f7b82;
-  --lilac-ash: #bfacb5;
-  --almond-silk: #e5d0cc;
-
-  /* Surfaces: the background, then lighter steps of it for panels, tiles and hover. */
-  --bg: var(--carbon-black);
-  --surface: #1e2a2a;
-  --surface-2: #263333;
-  --surface-3: #2f3e3e;
-  --border: var(--charcoal-blue);
-  --border-soft: #2f3b3c;
-
-  /* Text. --text-3 is 3.9:1 on the background: icons, placeholders and disabled only, never body text. */
-  --text: var(--almond-silk);
-  --text-2: var(--lilac-ash);
-  --text-3: var(--rosy-granite);
-
-  /* The accent: primary actions, the active tab, "you", things that need you. Use sparingly. */
-  --accent: #d9b46a;
-  --accent-strong: #e8c682;
-  --accent-ink: #1b1608; /* text on an accent fill */
-  --accent-wash: rgba(217, 180, 106, 0.12);
-  --accent-line: rgba(217, 180, 106, 0.45);
-
-  /* Status */
-  --good: #7cc49a;
-  --good-wash: rgba(124, 196, 154, 0.12);
-  --good-line: rgba(124, 196, 154, 0.4);
-  --warn: #e0b45c;
-  --warn-wash: rgba(224, 180, 92, 0.12);
-  --warn-line: rgba(224, 180, 92, 0.4);
-  --bad: #e57373;
-  --bad-wash: rgba(229, 115, 115, 0.12);
-  --bad-line: rgba(229, 115, 115, 0.45);
+  /* Surfaces (the background, then lighter steps of it for panels, tiles and hover), text, the accent (primary
+     actions, the active tab, things that need you: use sparingly), status, the two players' colours, the fill
+     for "what you can do now" with its text, what sits on top of card art (--scrim), and the colour of glows as
+     an r, g, b triple. */
+  --bg: #130d33;
+  --surface: #201750;
+  --surface-2: #2b2068;
+  --surface-3: #382b82;
+  --border: #4a3c9c;
+  --border-soft: #33287a;
+  --text: #f5f2ff;
+  --text-2: #c7bff5;
+  --text-3: #9a90d6;
+  --accent: #ffd84a;
+  --accent-strong: #ffe487;
+  --accent-ink: #1a1140;
+  --accent-wash: rgba(176, 158, 255, 0.17); /* a lighter indigo, not a yellow tint: yellow over indigo turns brown */
+  --accent-line: rgba(255, 216, 74, 0.5);
+  --good: #6fe0a8;
+  --good-wash: rgba(111, 224, 168, 0.12);
+  --good-line: rgba(111, 224, 168, 0.4);
+  --warn: #ffc45c;
+  --warn-wash: rgba(255, 196, 92, 0.12);
+  --warn-line: rgba(255, 196, 92, 0.4);
+  --bad: #ff8094;
+  --bad-wash: rgba(255, 128, 148, 0.12);
+  --bad-line: rgba(255, 128, 148, 0.45);
+  --good-ink: #130d33; /* text on a --good or --bad fill */
+  --bad-ink: #130d33;
+  --you: #4de8ff;
+  --opp: #ff7cd4;
+  --hot: #ffd84a;
+  --hot-ink: #1a1140;
+  --scrim: rgba(19, 13, 51, 0.9);
+  --glow: 255, 216, 74;
+  /* The field (YGO-239): the players' colours as r, g, b triples (for rgba()), the sky, the floor, the card back. */
+  --you-rgb: 77, 232, 255;
+  --opp-rgb: 255, 124, 212;
+  --sky-top: #1c1050;
+  --sky-bottom: #0c0726;
+  --sky-glow: 0.3;
+  --star: rgba(255, 255, 255, 0.7);
+  --vignette: rgba(0, 0, 0, 0.5);
+  --floor-line: rgba(160, 140, 255, 0.3);
+  --floor-ring: rgba(255, 255, 255, 0.16);
+  --card-back: #30246f;
+  --card-back-edge: #f5f2ff;
+  --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23ff7cd4' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%234de8ff'/%3E%3C/svg%3E");
+  --card-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), 0 8px 12px rgba(0, 0, 0, 0.4);
+  /* The HUD (YGO-240): text on a player's colour, the yellow as a triple and its darker edge, a panel's texture. */
+  --side-ink: #130d33;
+  --hot-rgb: 255, 216, 74;
+  --hot-low: #b8901a;
+  --panel-tex: rgba(255, 255, 255, 0.035);
+  --shadow: 0 10px 30px rgba(6, 3, 24, 0.6);
+  /* The shapes (YGO-247): a panel's weave and the edge under it, and your colour as a wash and a line. */
+  --weave: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 9px);
+  --edge: rgba(0, 0, 0, 0.3);
+  --you-wash: rgba(var(--you-rgb), 0.12);
+  --you-line: rgba(var(--you-rgb), 0.55);
 
   /* Card frames, for small markers only */
   --monster: #c98d4f;
   --spell: #3fa38f;
   --trap: #b8628f;
+  /* The card panel's type chip (YGO-241): each card frame's colour, and the ink that reads on all of them. */
+  --frame-effect: #e07f3c;
+  --frame-normal: #e6bb42;
+  --frame-spell: #22ad95;
+  --frame-trap: #de6fae;
+  --frame-fusion: #a583d9;
+  --frame-ritual: #6f9de6;
+  --frame-synchro: #d8d8e6;
+  --frame-xyz: #9a94aa;
+  --frame-link: #5a93dd;
+  --frame-token: #a9a9b6;
+  --frame-ink: #1a1140;
+  /* The bright middle of an effect drawn over the board (YGO-242): a flash, a slash, a spark. */
+  --fx-core: #ffffff;
 
-  --radius: 10px;
-  --radius-sm: 6px;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --radius: 14px;
+  --radius-sm: 9px;
   --page-width: 1080px;
   --gutter: 16px;
 
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Oxanium Variable", "Rubik Variable", system-ui, sans-serif;
+  font-family: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   color: var(--text);
@@ -62,17 +105,102 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* The light theme. Status text is dark enough to read on its own wash over any surface (4.5:1), and --text-3 on the
+   page background, where the league pages use it for small labels. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #e6e1f7;
+  --surface: #ffffff;
+  --surface-2: #f3f0fc;
+  --surface-3: #e6e0f7;
+  --border: #b3a9e0;
+  --border-soft: #d3ccee;
+  --text: #1f1650;
+  --text-2: #4d447f;
+  --text-3: #665d92;
+  --accent: #5433c9;
+  --accent-strong: #3f22a8;
+  --accent-ink: #ffffff;
+  --accent-wash: rgba(84, 51, 201, 0.1);
+  --accent-line: rgba(84, 51, 201, 0.45);
+  --good: #11603d;
+  --good-wash: rgba(17, 96, 61, 0.1);
+  --good-line: rgba(17, 96, 61, 0.4);
+  --warn: #734b00;
+  --warn-wash: rgba(115, 75, 0, 0.1);
+  --warn-line: rgba(115, 75, 0, 0.4);
+  --bad: #ad1f35;
+  --bad-wash: rgba(173, 31, 53, 0.1);
+  --bad-line: rgba(173, 31, 53, 0.45);
+  --good-ink: #ffffff;
+  --bad-ink: #ffffff;
+  --you: #006a76;
+  --opp: #b5157f;
+  --hot: #ffd23f;
+  --hot-ink: #1f1650;
+  --scrim: rgba(255, 255, 255, 0.92);
+  --glow: 84, 51, 201;
+  --you-rgb: 0, 106, 118;
+  --opp-rgb: 181, 21, 127;
+  --sky-top: #f3edff;
+  --sky-bottom: #ddd5f5;
+  --sky-glow: 0.2;
+  --star: rgba(122, 99, 216, 0.35);
+  --vignette: rgba(84, 64, 190, 0.2);
+  --floor-line: rgba(84, 64, 190, 0.26);
+  --floor-ring: rgba(84, 64, 190, 0.22);
+  --card-back: #efeafc;
+  --card-back-edge: #4d447f;
+  --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23b5157f' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%23006a76'/%3E%3C/svg%3E");
+  --card-shadow: 0 2px 0 rgba(31, 22, 80, 0.25), 0 6px 10px rgba(31, 22, 80, 0.2);
+  --side-ink: #ffffff;
+  --hot-rgb: 255, 210, 63;
+  --hot-low: #c79a12;
+  --panel-tex: rgba(31, 22, 80, 0.03);
+  --shadow: 0 10px 30px rgba(31, 22, 80, 0.22);
+  --edge: rgba(31, 22, 80, 0.13);
+  --you-wash: rgba(var(--you-rgb), 0.09);
+}
+/* The display face on what a duel is read by: Life Points, a monster's stats, the phases, headings and tabs. */
+html[data-theme] :is(h1, h2, h3, h4, h5, h6, .duel-lp, .duel-stats, .duel-phases li > *, .duel-tabs button,
+  .duel-hit, .duel-middle strong) { font-family: var(--font-display); }
+html[data-theme] .duel-phases li > * { font-weight: 700; letter-spacing: 0.04em; }
+/* The top bar and footer darken what is behind them, which on the light theme reads as grey. */
+html[data-theme="light"] :is(.topbar, .site-footer) { background: rgba(255, 255, 255, 0.55); }
+/* A pile's count overlaps its stack of card backs, which are dark in both themes. */
+html[data-theme] .duel-pile-label { position: relative; z-index: 1; padding: 0 0.2rem; border-radius: 3px; background: var(--scrim); }
+
 /* ==========================================================================
    Base elements
    ========================================================================== */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); min-height: 100vh; }
+body { margin: 0; min-height: 100vh; }
+/* The sky (YGO-247): the duel field's night behind every page, still while the page scrolls. It ends in --bg, the
+   colour every text is checked against. The stars are a layer of their own, so they can be fainter than the field's. */
+body::before, body::after { content: ""; position: fixed; z-index: -1; top: 0; left: 0; right: 0; height: 100vh; height: 100lvh; pointer-events: none; }
+body::before { background:
+  radial-gradient(1100px 480px at 50% -180px, rgba(var(--opp-rgb), 0.17), transparent 70%),
+  radial-gradient(800px 400px at 88% -60px, rgba(var(--you-rgb), 0.11), transparent 70%),
+  linear-gradient(var(--sky-top), var(--bg) 70%); }
+body::after { opacity: 0.6; background-image: radial-gradient(var(--star) 1px, transparent 1.6px), radial-gradient(var(--star) 0.8px, transparent 1.4px);
+  background-size: 210px 180px, 290px 250px; background-position: 30px 40px, 140px 110px;
+  /* Only beside the page's column: a star behind a line of text reads as a stray full stop. */
+  --column: calc(var(--page-width) / 2);
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(50% - var(--column) - 3rem), transparent calc(50% - var(--column)), transparent calc(50% + var(--column)), #000 calc(50% + var(--column) + 3rem));
+  mask-image: linear-gradient(90deg, #000 calc(50% - var(--column) - 3rem), transparent calc(50% - var(--column)), transparent calc(50% + var(--column)), #000 calc(50% + var(--column) + 3rem)); }
+/* Headings (YGO-247): a page's title carries the slanted yellow mark; h4 and h5 are small labels in capitals over a
+   section; a heading that is a sentence (a dialog's, an empty state's) says so where it is styled. */
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; color: var(--text); }
-h1 { font-size: 1.65rem; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 1.3rem; margin: 0; font-weight: 700; }
-h3 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
-h4 { font-size: 1rem; margin: 1.5rem 0 0.4rem; }
-h5 { font-size: 0.92rem; margin: 1rem 0 0.3rem; }
+h1 { font-size: 1.65rem; margin: 0; font-weight: 800; letter-spacing: 0.01em; }
+h1::before { content: ""; display: inline-block; width: 0.42em; height: 0.82em; margin-right: 0.45em; border-radius: 2px; background: var(--hot);
+  transform: skewX(-14deg); vertical-align: -0.07em; }
+h2 { font-size: 1.3rem; margin: 0; font-weight: 800; letter-spacing: 0.01em; }
+h3 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; letter-spacing: 0.01em; }
+h4, h5 { font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-2); }
+h4 { font-size: 0.84rem; margin: 1.5rem 0 0.4rem; }
+h5 { font-size: 0.8rem; margin: 1rem 0 0.3rem; }
+/* An h4 that is a name or a sentence (a dialog's question, a player, a card) reads as a title. */
+:is(dialog, .empty, .features, .roster-header) h4 { font-size: 1.1rem; letter-spacing: 0.01em; text-transform: none; color: var(--text); }
 h6 { font-size: 0.72rem; margin: 0.6rem 0 0.2rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
 p { margin: 0.6rem 0; }
 a { color: inherit; text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
@@ -98,18 +226,29 @@ button, a.button {
   padding: 0.45rem 0.9rem; border-radius: var(--radius-sm);
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   cursor: pointer; text-decoration: none; white-space: nowrap;
-  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s, filter 0.12s;
 }
+/* The Arena's buttons (YGO-247): the display face in capitals, and under a button that does something, an edge it
+   sinks onto when pressed. Only a plain button and the named kinds get these, never a button with a class of its
+   own (a tab, a chip, a row, a menu item), nor one on the duel screen: their own rules draw those. */
+:is(button:not([class]), button:is(.primary, .danger, .sm, .ghost), a.button):where(:not(.link, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, .duel-layout *, .duel-dialog-layer *, .duel-menu *)) {
+  border-bottom-width: 3px; }
+:is(button:not([class]), button:is(.primary, .danger, .sm), a.button):where(:not(.link, .ghost, :disabled, .duel-layout *, .duel-dialog-layer *, .duel-menu *)):active {
+  transform: translateY(2px); border-bottom-width: 1px; margin-bottom: 2px; }
 button:hover:not(:disabled), a.button:hover { background: var(--surface-3); border-color: var(--text-3); color: var(--text); }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.primary:hover:not(:disabled), a.button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-ink); }
+/* The yellow one is the answer that goes on, in both themes. */
+button.primary, a.button.primary, button.primary:hover:not(:disabled), a.button.primary:hover {
+  background: var(--hot); border-color: transparent; border-bottom-color: var(--hot-low); color: var(--hot-ink); font-weight: 800; }
+button.primary:hover:not(:disabled), a.button.primary:hover { filter: brightness(1.08); }
 button.danger { background: transparent; border-color: var(--bad-line); color: var(--bad); }
 button.danger:hover:not(:disabled) { background: var(--bad-wash); border-color: var(--bad); color: var(--bad); }
-button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
-button.ghost:hover:not(:disabled) { background: var(--surface-2); border-color: transparent; color: var(--text); }
-button.sm, a.button.sm { padding: 0.28rem 0.65rem; font-size: 0.8rem; }
+button.ghost, a.button.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+button.ghost:hover:not(:disabled), a.button.ghost:hover { background: var(--surface-2); border-color: transparent; color: var(--text); }
+button.sm, a.button.sm { padding: 0.28rem 0.65rem; font-size: 0.78rem; }
 button.link { background: none; border: none; color: var(--text-2); padding: 0 0.35rem; font-size: 0.85rem; font-weight: 500;
   text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
 button.link:hover:not(:disabled) { background: none; color: var(--accent-strong); }
@@ -145,7 +284,7 @@ form.inline input { width: 10rem; }
 
 /* Tables */
 table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
-th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-2); font-weight: 600;
+th { text-align: left; font-family: var(--font-display); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); font-weight: 700;
   padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
 td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
 tbody tr:hover td { background: rgba(255, 255, 255, 0.015); }
@@ -162,22 +301,30 @@ summary:hover { color: var(--text); }
 /* ==========================================================================
    Shared components
    ========================================================================== */
-.panel { border: 1px solid var(--border-soft); background: var(--surface); border-radius: var(--radius); padding: 0.9rem 1.1rem; margin: 0.75rem 0; }
+/* A panel (YGO-247): a rounded face with a faint weave and an edge under it, like the duel's. */
+.panel { border: 1px solid var(--border); background: var(--weave), var(--surface); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge);
+  padding: 0.9rem 1.1rem; margin: 0.75rem 0; }
 details.panel summary { font-weight: 600; color: var(--text); }
 
-/* Pills / badges. The plain .badge marks "you" and roles; variants carry a status. */
-.badge { display: inline-block; margin-left: 0.4rem; font-size: 0.7rem; font-weight: 600; line-height: 1.5; padding: 0 0.45rem; border-radius: 999px;
-  background: var(--accent-wash); color: var(--accent); border: 1px solid var(--accent-line); vertical-align: 0.1em; white-space: nowrap; }
-.badge.neutral { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
-.badge.good, .badge.status-executed, .badge.owned { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
-.badge.status-open, .badge.status-pending_approval, .badge.ban-limited, .badge.ban-semi_limited { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-line); }
+/* Tags (YGO-247): slanted, like the name tags on the duel's player panels, with the words upright. The shape is
+   drawn behind the words, so a variant sets --tag-bg, --tag-ink and --tag-line, never background or border.
+   The plain .badge marks a role, .you marks you (in your colour); the other variants carry a status. */
+.badge, .pill { --tag-bg: var(--accent-wash); --tag-ink: var(--accent); --tag-line: var(--accent-line);
+  position: relative; z-index: 0; display: inline-block; white-space: nowrap; color: var(--tag-ink);
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.badge::before, .pill::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg); border-radius: 3px;
+  background: var(--tag-bg); border: 1px solid var(--tag-line); }
+.badge { margin-left: 0.4rem; font-size: 0.68rem; line-height: 1.55; padding: 0 0.5rem; vertical-align: 0.1em; }
+.badge.you, .badge.holder-mine { --tag-bg: var(--you); --tag-ink: var(--side-ink); --tag-line: transparent; }
+.badge.neutral, .badge.status-withdrawn, .badge.status-cancelled, .badge.status-rejected { --tag-bg: var(--surface-2); --tag-ink: var(--text-2); --tag-line: var(--border); }
+.badge.good, .badge.status-executed, .badge.owned, .badge.verdict-agree { --tag-bg: var(--good-wash); --tag-ink: var(--good); --tag-line: var(--good-line); }
+.badge.status-open, .badge.status-pending_approval, .badge.ban-limited, .badge.ban-semi_limited, .badge.verdict-question, .badge.holder-free {
+  --tag-bg: var(--warn-wash); --tag-ink: var(--warn); --tag-line: var(--warn-line); }
 .badge.ban-semi_limited { opacity: 0.85; }
-.badge.bad, .badge.ban-forbidden { background: var(--bad-wash); color: var(--bad); border-color: var(--bad-line); }
-.badge.status-withdrawn, .badge.status-cancelled, .badge.status-rejected { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
-.pill { font-size: 0.78rem; font-weight: 600; padding: 0.15rem 0.65rem; border-radius: 999px; white-space: nowrap;
-  background: var(--surface-2); color: var(--text-2); border: 1px solid var(--border); }
-.pill.accent, .pill.status-ACTIVE, .pill.status-DRAFTING { background: var(--accent-wash); color: var(--accent); border-color: var(--accent-line); }
-.pill.status-COMPLETE { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
+.badge.bad, .badge.ban-forbidden, .badge.verdict-disagree { --tag-bg: var(--bad-wash); --tag-ink: var(--bad); --tag-line: var(--bad-line); }
+.pill { --tag-bg: var(--surface-2); --tag-ink: var(--text-2); --tag-line: var(--border); font-size: 0.72rem; line-height: 1.5; padding: 0.15rem 0.75rem; }
+.pill.accent, .pill.status-ACTIVE, .pill.status-DRAFTING { --tag-bg: var(--accent-wash); --tag-ink: var(--accent); --tag-line: var(--accent-line); }
+.pill.status-COMPLETE { --tag-bg: var(--good-wash); --tag-ink: var(--good); --tag-line: var(--good-line); }
 
 /* A banner for something that needs the viewer (your pick, a result to confirm). */
 .callout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.75rem 1rem; margin: 0.75rem 0 1rem;
@@ -187,7 +334,7 @@ details.panel summary { font-weight: 600; color: var(--text); }
 
 /* Empty states */
 .empty { text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--border); border-radius: var(--radius); margin: 1rem 0; color: var(--text-2); }
-.empty h4 { margin: 0 0 0.35rem; color: var(--text); }
+.empty h4 { margin: 0 0 0.35rem; font-size: 1rem; }
 .empty p { margin: 0.3rem auto; max-width: 34rem; font-size: 0.9rem; }
 .empty .empty-actions { margin-top: 1rem; display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
 
@@ -221,11 +368,11 @@ div.loading { animation: appear 0.2s ease-out 0.3s both; }
 }
 
 /* Confirm dialog (native <dialog>) */
-dialog.confirm { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
+dialog.confirm { background: var(--weave), var(--surface); color: var(--text); border: 1.5px solid var(--border); border-radius: 16px;
   box-shadow: var(--shadow); padding: 0; width: min(28rem, calc(100vw - 2 * var(--gutter))); }
 dialog.confirm .dialog-body { padding: 1.25rem 1.35rem 1rem; }
-dialog.confirm::backdrop { background: rgba(5, 10, 10, 0.65); }
-dialog.confirm h4 { margin: 0 0 0.5rem; font-size: 1.05rem; }
+dialog.confirm::backdrop { background: rgba(6, 3, 24, 0.65); }
+dialog.confirm h4 { margin: 0 0 0.5rem; }
 dialog.confirm p, dialog.confirm .dialog-message { margin: 0 0 1rem; color: var(--text-2); font-size: 0.92rem; white-space: pre-line; }
 dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap; }
 
@@ -245,20 +392,21 @@ dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 
 .wrap { max-width: var(--page-width); margin: 0 auto; padding: 0 var(--gutter); }
 .topbar { border-bottom: 1px solid var(--border-soft); background: rgba(0, 0, 0, 0.18); position: sticky; top: 0; z-index: 40; backdrop-filter: blur(8px); }
 .topbar .wrap { display: flex; align-items: center; gap: 0.5rem 1.75rem; min-height: 3.5rem; flex-wrap: wrap; }
-.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; letter-spacing: 0.01em; text-decoration: none; color: var(--text); white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  text-decoration: none; color: var(--text); white-space: nowrap; }
 .brand:hover { color: var(--text); }
 .brand-mark { width: 1.05rem; height: 1.45rem; border-radius: 3px; border: 1px solid var(--accent);
   background: linear-gradient(160deg, var(--accent-wash), transparent 70%), var(--surface-2); box-shadow: inset 0 0 0 2px var(--bg); }
-.topnav { display: flex; gap: 1.25rem; font-size: 0.9rem; }
+.topnav { display: flex; gap: 1.25rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .topnav > a { color: var(--text-2); text-decoration: none; padding: 0.2rem 0; }
 .topnav > a:hover { color: var(--text); }
-.topnav > a.active { color: var(--text); box-shadow: 0 2px 0 var(--accent); }
+.topnav > a.active { color: var(--accent); box-shadow: 0 2px 0 var(--accent); }
 /* Header drop-downs (YGO-144): the nav's Play group and the avatar menu. */
 .header-menu { position: relative; display: inline-flex; }
 button.header-menu-button { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: none; border-radius: 0; padding: 0.2rem 0;
-  min-height: 0; font: inherit; font-weight: 400; color: var(--text-2); }
+  min-height: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--text-2); }
 button.header-menu-button:hover:not(:disabled), button.header-menu-button[aria-expanded="true"] { background: none; color: var(--text); }
-button.header-menu-button.active { color: var(--text); box-shadow: 0 2px 0 var(--accent); }
+button.header-menu-button.active { color: var(--accent); box-shadow: 0 2px 0 var(--accent); }
 button.header-menu-button[aria-expanded="true"] .menu-caret { transform: rotate(225deg); margin: 0.15rem 0 0; }
 .header-menu-list { position: absolute; z-index: 60; top: calc(100% + 0.6rem); min-width: 13rem; width: max-content; max-width: min(20rem, calc(100vw - 1.5rem));
   list-style: none; margin: 0; padding: 0.3rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -274,12 +422,12 @@ button.header-menu-button[aria-expanded="true"] .menu-caret { transform: rotate(
 .header-menu-heading { display: flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.6rem 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--text-2); }
 .header-menu-divider { height: 1px; margin: 0.3rem 0.2rem; background: var(--border-soft); }
 .account-menu button.header-menu-button { padding: 0.15rem 0.6rem 0.15rem 0.15rem; border-radius: 999px; color: var(--text); }
-.account-menu .account-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 0.9rem; }
+.account-menu .account-name { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 0.92rem; }
 .account-menu button.header-menu-button:hover, .account-menu button.header-menu-button[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--accent-line); }
 .account-menu .player-avatar { margin: 0; }
 .account { margin-left: auto; display: flex; align-items: center; gap: 0.6rem; font-size: 0.88rem; color: var(--text-2); flex-wrap: wrap; }
 .avatar { width: 1.75rem; height: 1.75rem; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
-.avatar.initials { display: inline-grid; place-items: center; background: var(--charcoal-blue); color: var(--text); font-size: 0.7rem; font-weight: 700; }
+.avatar.initials { display: inline-grid; place-items: center; background: var(--surface-3); color: var(--text); font-size: 0.7rem; font-weight: 700; }
 main.wrap { padding-top: 1.25rem; padding-bottom: 4rem; }
 
 /* The footer sits at the bottom of the window on short pages: #root is a column and main takes the spare height. */
@@ -313,18 +461,18 @@ main.wrap { padding-top: 1.25rem; padding-bottom: 4rem; }
 .season-head { display: flex; align-items: center; gap: 0.5rem 0.85rem; flex-wrap: wrap; }
 .season-head h2 { font-size: 1.5rem; letter-spacing: -0.01em; }
 .season-switch { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--text-2); }
-nav.tabs { display: flex; gap: 0.15rem; margin: 0.9rem 0 1.25rem; border-bottom: 1px solid var(--border-soft); overflow-x: auto; scrollbar-width: none; }
+/* Tabs (YGO-247): one track, the open tab lit. Links or buttons; a long run scrolls inside the track. */
+nav.tabs { display: flex; gap: 0.2rem; width: fit-content; max-width: 100%; margin: 0.9rem 0 1.25rem; padding: 0.25rem; border: 1px solid var(--border);
+  border-radius: 13px; background: var(--surface); overflow-x: auto; scrollbar-width: none; }
 nav.tabs::-webkit-scrollbar { display: none; }
-nav.tabs > a { padding: 0.6rem 0.85rem; color: var(--text-2); text-decoration: none; font-size: 0.9rem; white-space: nowrap;
-  border-bottom: 2px solid transparent; margin-bottom: -1px; }
-nav.tabs > a:hover { color: var(--text); }
-nav.tabs > a.active { color: var(--text); border-bottom-color: var(--accent); }
-/* Small segmented tabs inside a page (e.g. rosters' views) */
-nav.tabs.small { border: none; display: flex; gap: 0.3rem; margin: 0.5rem 0 1rem; overflow: visible; flex-wrap: wrap; }
-nav.tabs.small button, nav.tabs.small a { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 999px; padding: 0.3rem 0.8rem;
-  font-size: 0.85rem; font-weight: 500; color: var(--text-2); text-decoration: none; margin: 0; }
-nav.tabs.small button:hover, nav.tabs.small a:hover { color: var(--text); border-color: var(--border); }
-nav.tabs.small button.active, nav.tabs.small a.active { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
+nav.tabs > :is(a, button) { flex: none; padding: 0.4rem 0.85rem; border: 0; border-radius: 9px; background: transparent; color: var(--text-2);
+  font-family: var(--font-display); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; text-decoration: none;
+  white-space: nowrap; }
+nav.tabs > :is(a, button):hover:not(.active, :disabled) { background: var(--surface-2); color: var(--text); }
+nav.tabs > :is(a, button).active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 rgba(var(--glow), 0.4); }
+/* Small tabs inside a page (e.g. rosters' views): the same track, a size down. */
+nav.tabs.small { gap: 0.15rem; margin: 0.5rem 0 1rem; padding: 0.2rem; border-radius: 11px; }
+nav.tabs.small > :is(a, button) { padding: 0.28rem 0.7rem; border-radius: 8px; font-size: 0.7rem; }
 
 /* Home */
 .hero { padding: 3rem 0 1.5rem; max-width: 42rem; }
@@ -334,14 +482,15 @@ nav.tabs.small button.active, nav.tabs.small a.active { background: var(--accent
 .hero .hero-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.25rem; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.85rem; margin: 1.5rem 0; }
 .features .panel { margin: 0; }
-.features h4 { margin: 0 0 0.3rem; }
+.features h4 { margin: 0 0 0.3rem; font-size: 1rem; }
 .features p { margin: 0; font-size: 0.88rem; color: var(--text-2); }
 
 /* League list */
 ul.league-cards { list-style: none; padding: 0; margin: 0.75rem 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; }
-ul.league-cards a { display: block; text-decoration: none; padding: 0.9rem 1rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-soft); height: 100%; }
-ul.league-cards a:hover { border-color: var(--accent-line); color: var(--text); }
-ul.league-cards strong { display: block; font-size: 1.02rem; margin-bottom: 0.3rem; }
+ul.league-cards a { display: block; text-decoration: none; padding: 0.9rem 1rem; border-radius: var(--radius); background: var(--weave), var(--surface);
+  border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge); height: 100%; transition: transform 0.1s, border-color 0.12s; }
+ul.league-cards a:hover { border-color: var(--accent); color: var(--text); transform: translateY(-2px); }
+ul.league-cards strong { display: block; font-family: var(--font-display); font-size: 1.08rem; font-weight: 800; margin-bottom: 0.3rem; }
 ul.league-cards .muted { font-size: 0.85rem; }
 ul.league-cards .badge { margin-left: 0; margin-right: 0.4rem; }
 
@@ -428,6 +577,7 @@ details.multi-select summary { font-size: 0.9rem; }
 .results-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
 .per-page { font-size: 0.85rem; }
 .pager { display: flex; gap: 0.5rem; align-items: center; margin: 1rem 0; }
+.pager button { padding: 0.28rem 0.65rem; font-size: 0.78rem; }
 
 /* Draft room (YGO-16 to 19) */
 ul.checklist { list-style: none; padding: 0; margin: 0.5rem 0; }
@@ -443,11 +593,11 @@ table.board tbody th { color: var(--text-2); background: var(--surface); font-we
 table.board td.slot { color: var(--text-3); min-width: 4rem; }
 table.board td.slot .picked { color: var(--text); }
 table.board td.slot .current { background: var(--accent-wash); color: var(--accent); font-weight: 700; border-radius: 3px; outline: 1px solid var(--accent-line); }
-table.board th.mine { background: var(--accent-wash); color: var(--accent); }
+table.board th.mine { background: var(--you-wash); color: var(--you); }
 table.board td.slot .skipped { color: var(--bad); font-style: italic; }
-table.board td.slot.mine { background: rgba(217, 180, 106, 0.04); }
+table.board td.slot.mine { background: rgba(var(--you-rgb), 0.05); }
 table.board .seat-no { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--surface-3); font-size: 0.7rem; color: var(--text-2); margin-right: 0.15rem; }
-table.board th.mine .seat-no { background: var(--accent); color: var(--accent-ink); }
+table.board th.mine .seat-no { background: var(--you); color: var(--side-ink); }
 table.board .seat-team { display: block; font-weight: 400; color: var(--text-2); font-size: 0.75rem; }
 table.board td.slot > div { padding: 0.1rem 0.15rem; }
 .board-pick { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 10rem; vertical-align: middle; text-align: left; }
@@ -488,7 +638,7 @@ ol.plan, ul.plan { list-style: none; padding: 0; margin: 0.5rem 0; display: grid
 /* Draft room pass (YGO-29) */
 .clock-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem;
   padding: 1rem 1.25rem; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
-.clock-banner.mine { background: linear-gradient(120deg, rgba(217, 180, 106, 0.2), var(--accent-wash) 60%); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
+.clock-banner.mine { background: linear-gradient(120deg, rgba(var(--glow), 0.2), var(--accent-wash) 60%); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
 .clock-banner.paused { background: var(--surface-2); border-style: dashed; }
 .clock-who { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
 .clock-eyebrow { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); }
@@ -511,9 +661,9 @@ ol.plan, ul.plan { list-style: none; padding: 0; margin: 0.5rem 0; display: grid
 .small { font-size: 0.85rem; }
 
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.6rem; margin: 0 0 1rem; }
-.stat-tile { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.7rem 0.85rem; min-width: 0; }
-.stat-label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
-.stat-value { font-size: 1.2rem; font-weight: 700; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-tile { background: var(--weave), var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge); padding: 0.7rem 0.85rem; min-width: 0; }
+.stat-label { display: flex; align-items: center; gap: 0.3rem; font-family: var(--font-display); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-2); }
+.stat-value { font-family: var(--font-display); font-size: 1.35rem; font-weight: 800; margin-top: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat-of { font-weight: 500; color: var(--text-2); font-size: 0.95rem; }
 .stat-sub { font-size: 0.8rem; color: var(--text-2); margin-top: 0.1rem; }
 .progress { height: 4px; background: var(--surface-3); border-radius: 999px; overflow: hidden; margin-top: 0.5rem; }
@@ -576,7 +726,7 @@ button.room-sound.off { color: var(--text-3); }
 .room-n { flex: 0 0 2.2rem; color: var(--text-3); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
 .room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .room-upnext li .player-avatar { margin-right: 0; }
-.room-upnext li.mine .room-name { color: var(--accent-strong); font-weight: 600; }
+.room-upnext li.mine .room-name { color: var(--you); font-weight: 600; }
 .room-empty { color: var(--text-3); font-size: 0.85rem; margin: 0; }
 .room-recent .card-preview-anchor { min-width: 0; flex: 1; }
 .room-card { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
@@ -592,7 +742,7 @@ button.room-sound.off { color: var(--text-3); }
 .room-pickno { font-size: 0.8rem; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .room-who strong { font-size: 1.6rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; }
 .room-who.mine strong { color: var(--accent-strong); }
-.room-who.mine .player-avatar.lg { box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(217, 180, 106, 0.35); }
+.room-who.mine .player-avatar.lg { box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(var(--glow), 0.35); }
 .room-team { font-size: 0.82rem; color: var(--text-2); }
 .room-clock { display: flex; align-items: flex-start; gap: 0.4rem; transition: opacity 0.4s; }
 .room-clock.waiting { opacity: 0.35; }
@@ -627,24 +777,25 @@ button.commish-item.danger:hover:not(:disabled) { background: var(--bad-wash); c
 .reveal-face.front .card-image { width: 100%; height: 100%; display: block; }
 .reveal-face.front img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .card-back-big { position: relative; display: block; width: 100%; height: 100%; border-radius: 10px; overflow: hidden;
-  background: #3a2412; border: 1px solid #1c1108; box-shadow: inset 0 0 0 5px #4b2f17, inset 0 0 0 6px rgba(201, 163, 90, 0.55); }
-/* The vortex: dark spokes turning round the centre, fading to the brown frame at the edges. */
+  background: #1c1050; border: 1px solid #0c0726; box-shadow: inset 0 0 0 5px #30246f, inset 0 0 0 6px rgba(255, 124, 212, 0.6); }
+/* The vortex: dark spokes turning round the centre, fading to the frame at the edges. A drawn object, like a token's
+   card face: its colours are its own, the same in both themes. */
 .cb-vortex { position: absolute; inset: 7px; border-radius: 5px; overflow: hidden;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 50%, rgba(20, 10, 4, 0) 0%, rgba(20, 10, 4, 0.35) 55%, rgba(40, 22, 9, 0.9) 100%),
-    radial-gradient(circle at 50% 50%, #c26a1e 0%, #7a3b10 9%, rgba(60, 28, 8, 0) 30%),
-    repeating-conic-gradient(from 12deg at 50% 50%, #2a1609 0deg 7deg, #4a2a12 9deg 14deg, #201106 16deg 22deg),
-    #2a1609; }
+    radial-gradient(ellipse 70% 55% at 50% 50%, rgba(12, 7, 38, 0) 0%, rgba(12, 7, 38, 0.35) 55%, rgba(12, 7, 38, 0.9) 100%),
+    radial-gradient(circle at 50% 50%, #8f6bff 0%, #4b34b8 9%, rgba(59, 42, 154, 0) 30%),
+    repeating-conic-gradient(from 12deg at 50% 50%, #1a1146 0deg 7deg, #2f2378 9deg 14deg, #140c38 16deg 22deg),
+    #1a1146; }
 .cb-vortex::after { content: ""; position: absolute; inset: -20%;
   background: repeating-radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0 9px, rgba(0, 0, 0, 0.18) 10px 12px);
   mix-blend-mode: multiply; }
 /* The oval at the heart, with the "?" in it. */
 .cb-oval { position: absolute; left: 50%; top: 50%; width: 56%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%;
-  display: grid; place-items: center; border: 3px solid #c9a35a; box-shadow: 0 0 0 2px #2a1609, 0 0 22px rgba(230, 150, 60, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.8);
-  background: radial-gradient(ellipse at 50% 40%, #6b3510 0%, #2c1507 65%, #140902 100%); }
-.cb-oval span { font: 700 3.6rem/1 Georgia, "Times New Roman", serif; color: #f0c97a; text-shadow: 0 0 18px rgba(240, 180, 90, 0.6), 0 2px 0 #3a1f08; }
+  display: grid; place-items: center; border: 3px solid #ffd84a; box-shadow: 0 0 0 2px #130d33, 0 0 22px rgba(255, 216, 74, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.8);
+  background: radial-gradient(ellipse at 50% 40%, #4b34b8 0%, #1c1050 65%, #0c0726 100%); }
+.cb-oval span { font: 800 3.6rem/1 var(--font-display); color: #ffd84a; text-shadow: 0 0 18px rgba(255, 216, 74, 0.6), 0 2px 0 #130d33; }
 .phase-idle .reveal-card.waiting .reveal-face { animation: reveal-breathe 3.5s ease-in-out infinite; }
-@keyframes reveal-breathe { 50% { box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 38px rgba(230, 150, 60, 0.22); } }
+@keyframes reveal-breathe { 50% { box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), 0 0 38px rgba(255, 216, 74, 0.22); } }
 .phase-shake .reveal-card.picked { animation: reveal-shake 0.5s ease-in-out; }
 @keyframes reveal-shake {
   0%, 100% { transform: none; } 15% { transform: rotate(-3deg) translateX(-5px); } 30% { transform: rotate(3deg) translateX(5px); }
@@ -656,7 +807,7 @@ button.commish-item.danger:hover:not(:disabled) { background: var(--bad-wash); c
 .phase-out .reveal-card.picked { transform: translateX(120vw) rotate(14deg); transition: transform 0.7s cubic-bezier(0.55, 0, 0.8, 0.2); }
 .reveal-card.incoming { animation: reveal-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 @keyframes reveal-in { from { transform: translateX(-120vw) rotate(-10deg); } to { transform: none; } }
-.reveal-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(8, 12, 12, 0.62); backdrop-filter: blur(4px); opacity: 0;
+.reveal-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(6, 3, 24, 0.62); backdrop-filter: blur(4px); opacity: 0;
   pointer-events: none; transition: opacity 0.4s; }
 .phase-show .reveal-backdrop { opacity: 1; }
 .reveal-caption { position: absolute; top: calc(100% + 1rem); left: 50%; transform: translateX(-50%); z-index: 57; margin: 0; white-space: nowrap;
@@ -723,8 +874,8 @@ button.strip-arrow { flex: none; font-size: 1.3rem; line-height: 1; padding: 0.1
 button.roster-chip { display: inline-flex; align-items: center; white-space: nowrap; font-size: 0.8rem; padding: 0.2rem 0.6rem 0.2rem 0.3rem;
   border-radius: 999px; background: transparent; border-color: var(--border-soft); color: var(--text-2); }
 button.roster-chip.in-view { background: var(--surface-2); border-color: var(--text-3); color: var(--text); }
-button.roster-chip.you { border-color: var(--accent-line); }
-button.roster-chip.you.in-view { background: var(--accent-wash); color: var(--accent-strong); }
+button.roster-chip.you { border-color: var(--you-line); }
+button.roster-chip.you.in-view { background: var(--you-wash); color: var(--you); }
 .roster-columns-wrap { position: relative; }
 .roster-columns-wrap::before, .roster-columns-wrap::after { content: ""; position: absolute; top: 0; bottom: 0.5rem; width: 2.5rem;
   pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 2; }
@@ -734,7 +885,7 @@ button.roster-chip.you.in-view { background: var(--accent-wash); color: var(--ac
 .roster-column.flash { animation: tile-flash 1.2s ease-out; }
 .roster-column { scroll-snap-align: start; }
 .roster-column { flex: 0 0 13.5rem; border: 1px solid var(--border-soft); background: var(--surface); border-radius: var(--radius); padding: 0.6rem 0.75rem; font-size: 0.85rem; }
-.roster-column.mine { border-color: var(--accent-line); }
+.roster-column.mine { border-color: var(--you-line); }
 .roster-column h5 { margin: 0; font-size: 0.98rem; }
 .roster-column h6 { margin: 0.7rem 0 0.15rem; }
 /* Collapsible roster sections (YGO-140): the heading is the toggle. */
@@ -794,7 +945,7 @@ ul.thread-list li.selected button { background: var(--surface-2); border-color: 
 .msg-author { font-size: 0.75rem; color: var(--text-2); margin: 0 0 0.15rem 0.6rem; }
 .bubble { padding: 0.45rem 0.75rem; border-radius: 16px; font-size: 0.92rem; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
   background: var(--surface-2); color: var(--text); }
-.msg-row.mine .bubble { background: rgba(217, 180, 106, 0.16); }
+.msg-row.mine .bubble { background: rgba(var(--glow), 0.16); }
 .msg-row.theirs:not(.first) .bubble { border-top-left-radius: 6px; }
 .msg-row.theirs:not(.last) .bubble { border-bottom-left-radius: 6px; }
 .msg-row.mine:not(.first) .bubble { border-top-right-radius: 6px; }
@@ -838,20 +989,21 @@ button.pick-row.on { background: var(--accent-wash); border-color: var(--accent-
 
 /* Schedule and results (YGO-25, 26) */
 .this-week h5 { margin: 0 0 0.6rem; font-size: 1rem; }
-.this-week h5 .muted { font-weight: normal; font-size: 0.85rem; }
+.this-week h5 .muted { font-family: "Rubik Variable", system-ui, sans-serif; font-weight: normal; font-size: 0.85rem; letter-spacing: 0; text-transform: none; }
 ul.matchups { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
-ul.matchups > li { display: flex; flex-direction: column; align-items: stretch; gap: 0.1rem; padding: 0.6rem 0.75rem; background: var(--surface-2);
-  border: 1px solid var(--border-soft); border-radius: var(--radius-sm); min-width: 0; }
-ul.matchups > li.mine { border-color: var(--accent-line); box-shadow: inset 3px 0 0 var(--accent); }
+ul.matchups > li { display: flex; flex-direction: column; align-items: stretch; gap: 0.1rem; padding: 0.6rem 0.75rem; background: var(--weave), var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 0 var(--edge); min-width: 0; }
+/* Your own match is lit in your colour, as your side of the field is. */
+ul.matchups > li.mine { border-color: var(--you); box-shadow: 0 0 0 1px var(--you), 0 0 20px rgba(var(--you-rgb), 0.28), 0 3px 0 var(--edge); }
 ul.matchups > li.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-ul.matchups .vs { color: var(--text-3); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+ul.matchups .vs { color: var(--accent); font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
 ul.matchups .bye { font-size: 0.85rem; }
 ul.matchups.compact { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
-ul.matchups.compact > li { padding: 0.45rem 0.65rem; font-size: 0.9rem; background: var(--surface); }
+ul.matchups.compact > li { padding: 0.45rem 0.65rem; font-size: 0.9rem; border-radius: var(--radius-sm); }
 .matchup-player { min-width: 0; }
-.matchup-player a { text-decoration: none; font-weight: 600; }
+.matchup-player a { text-decoration: none; font-family: var(--font-display); font-weight: 700; }
 .matchup-player a:hover { text-decoration: underline; }
-.matchup-player .badge { margin-left: 0.3rem; }
+.matchup-player.you a { color: var(--you); }
 h5.schedule-all { margin: 0; font-size: 1rem; }
 ol.schedule-weeks { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 ol.schedule-weeks > li { padding: 0.75rem 0; border-top: 1px solid var(--border-soft); }
@@ -873,7 +1025,7 @@ ul.matchups .matchup-line > .matchup-player:last-child { flex-direction: row-rev
 ul.matchups .matchup-line > .matchup-player:last-child .player-avatar { margin-right: 0; margin-left: 0.4rem; }
 ul.matchups .matchup-line > .matchup-player:last-child .who-name { justify-content: flex-end; }
 .matchup-line .score { font-variant-numeric: tabular-nums; color: var(--text-2); min-width: 2.5rem; text-align: center; }
-.matchup-line .score.final { color: var(--text); font-weight: 700; font-size: 1.05rem; }
+.matchup-line .score.final { color: var(--text); font-family: var(--font-display); font-weight: 800; font-size: 1.1rem; }
 .matchup-status { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.35rem; font-size: 0.8rem; }
 .matchup-status .badge { margin-left: 0; white-space: normal; }
 .matchup-actions { display: flex; gap: 0.3rem; margin-left: auto; }
@@ -913,8 +1065,9 @@ table.standings td, table.standings th { text-align: center; padding: 0.5rem 0.7
 table.standings td:nth-child(2), table.standings th:nth-child(2) { text-align: left; }
 table.standings td:first-child { color: var(--text-3); }
 table.standings td a { text-decoration: none; font-weight: 600; }
-table.standings tr.mine td { background: var(--accent-wash); }
-table.standings tr.mine td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+table.standings td { font-family: var(--font-display); font-weight: 700; }
+table.standings tr.mine td { background: var(--you-wash); }
+table.standings tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--you); }
 ol.tiebreakers { margin: 0.25rem 0 0.75rem; padding-left: 1.5rem; }
 ol.tiebreakers li { padding: 0.2rem 0; }
 /* A fixed-width name keeps the arrows in one column, whatever the names' lengths. */
@@ -953,7 +1106,7 @@ ul.matchups > li.flash { animation: tile-flash 1.6s ease-out; }
 button.tree-match { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; padding: 0; gap: 0; text-align: left; font-weight: 400; font-size: 0.85rem;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; position: relative; }
 button.tree-match:hover:not(:disabled) { border-color: var(--accent-line); background: var(--surface-3); }
-button.tree-match.mine { border-color: var(--accent-line); box-shadow: inset 3px 0 0 var(--accent); }
+button.tree-match.mine { border-color: var(--you-line); box-shadow: inset 4px 0 0 var(--you); }
 .tree-side { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) 1.6rem; align-items: center; gap: 0.3rem; padding: 0.3rem 0.5rem; }
 .tree-side + .tree-side { border-top: 1px solid var(--border-soft); }
 .tree-seed { color: var(--text-3); font-size: 0.72rem; text-align: right; font-variant-numeric: tabular-nums; }
@@ -980,7 +1133,7 @@ button.tree-match.mine { border-color: var(--accent-line); box-shadow: inset 3px
 @media (max-width: 640px) {
   :root { font-size: 14.5px; }
   .topbar .wrap { gap: 0.25rem 1rem; padding-top: 0.5rem; padding-bottom: 0.5rem; }
-  .topnav { order: 3; flex-basis: 100%; gap: 1.1rem; }
+  .topnav { order: 3; flex-basis: 100%; gap: 0.95rem; font-size: 0.74rem; letter-spacing: 0.06em; white-space: nowrap; }
   .account { gap: 0.4rem; flex-wrap: nowrap; }
   .account button.sm { padding-left: 0.4rem; padding-right: 0.4rem; }
   .account-menu .account-name { max-width: 7rem; }
@@ -1007,7 +1160,7 @@ details.how-to li { margin: 0.15rem 0; }
 /* Roster avatars (YGO-30): card art cropped round, or initials */
 .player-avatar { display: inline-grid; place-items: center; flex: 0 0 auto; border-radius: 50%; object-fit: cover; vertical-align: middle;
   background: var(--surface-3); box-shadow: 0 0 0 1px var(--border); }
-.player-avatar.initials { background: var(--charcoal-blue); color: var(--text); font-weight: 700; letter-spacing: 0.02em; }
+.player-avatar.initials { background: var(--surface-3); color: var(--text); font-weight: 700; letter-spacing: 0.02em; }
 .player-avatar.xs { width: 1.15rem; height: 1.15rem; font-size: 0.5rem; margin-right: 0.3rem; }
 .player-avatar.sm { width: 1.6rem; height: 1.6rem; font-size: 0.62rem; margin-right: 0.4rem; }
 .player-avatar.md { width: 2.1rem; height: 2.1rem; font-size: 0.75rem; margin-right: 0.45rem; }
@@ -1017,7 +1170,6 @@ details.how-to li { margin: 0.15rem 0; }
 .matchup-player .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .matchup-player .who-name { display: flex; align-items: center; min-width: 0; }
 .matchup-player .who-name a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.matchup-player .who-name .badge { flex: none; }
 .matchup-player .team { font-size: 0.75rem; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-name { display: flex; align-items: center; }
 td.standings-player, td.player-cell { white-space: nowrap; }
@@ -1027,7 +1179,7 @@ td.player-cell button.link { margin-left: 0.25rem; }
 h5.roster-head { display: flex; align-items: center; gap: 0.1rem; }
 .roster-header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
 .roster-header-text { flex: 1; min-width: 12rem; }
-.roster-header h4 { margin: 0 0 0.2rem; font-size: 1.2rem; }
+.roster-header h4 { margin: 0 0 0.2rem; font-size: 1.35rem; font-weight: 800; }
 .roster-header p { margin: 0; }
 .roster-header .team-name { color: var(--accent); }
 
@@ -1074,18 +1226,21 @@ p.start-playoffs { display: flex; align-items: center; gap: 0.75rem; flex-wrap: 
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
 .overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 2rem; }
 ul.needs-you { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-ul.needs-you li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem; border-radius: var(--radius);
-  background: var(--accent-wash); border: 1px solid var(--accent-line); }
-ul.needs-you li.commish { background: var(--surface); border-color: var(--border); }
-.needs-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); flex: 0 0 auto; box-shadow: 0 0 0 3px var(--accent-wash); }
-ul.needs-you li.commish .needs-dot { background: var(--text-2); box-shadow: none; }
-ul.needs-you li.needs-pick .needs-dot { animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 6px transparent; } }
-@media (prefers-reduced-motion: reduce) { ul.needs-you li.needs-pick .needs-dot { animation: none; } }
+/* Each is a panel with a bar down its left: yellow for something to do, pink for a person waiting on an answer
+   (a message, an offer, an invite), grey for a commissioner's chore. */
+ul.needs-you li { --bar: var(--hot); display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.7rem 0.9rem 0.7rem 1.15rem;
+  border-radius: var(--radius); background: var(--weave), var(--surface); border: 1px solid var(--border);
+  box-shadow: inset 5px 0 0 var(--bar), 0 3px 0 var(--edge); }
+ul.needs-you li:is(.needs-message, .needs-trade_offer, .needs-friend_request, .needs-gauntlet_invite, .needs-league_invite) { --bar: var(--opp); }
+ul.needs-you li.commish { --bar: var(--text-3); }
+ul.needs-you li.needs-pick { animation: needs-pick 1.6s ease-in-out infinite; }
+@keyframes needs-pick { 50% { box-shadow: inset 5px 0 0 var(--bar), 0 3px 0 var(--edge), 0 0 18px rgba(var(--hot-rgb), 0.35); } }
+@media (prefers-reduced-motion: reduce) { ul.needs-you li.needs-pick { animation: none; } }
+.needs-text strong { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.01em; }
 .needs-text { flex: 1; min-width: 12rem; display: flex; flex-direction: column; }
 .needs-detail { color: var(--text-2); font-size: 0.85rem; }
 ul.needs-you .button { margin-left: auto; }
-.pill.role { background: transparent; }
+.pill.role { --tag-bg: transparent; }
 ul.setup-steps { list-style: none; margin: 0 0 0.5rem; padding: 0; border: 1px solid var(--border-soft); border-radius: var(--radius); overflow: hidden; }
 ul.setup-steps li { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.85rem; background: var(--surface); }
 ul.setup-steps li + li { border-top: 1px solid var(--border-soft); }
@@ -1097,10 +1252,12 @@ ul.setup-steps li.ok .step-mark { background: var(--good-wash); border-color: va
 ul.player-chips { list-style: none; padding: 0; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
 ul.player-chips li { display: flex; align-items: center; gap: 0.1rem; padding: 0.4rem 0.75rem 0.4rem 0.45rem; border-radius: 999px; background: var(--surface);
   border: 1px solid var(--border-soft); font-size: 0.9rem; }
-ul.player-chips li.you { border-color: var(--accent-line); }
-.callout.mine { background: linear-gradient(120deg, rgba(217, 180, 106, 0.2), var(--accent-wash) 60%); border-color: var(--accent); }
+ul.player-chips li.you { border-color: var(--you-line); background: var(--you-wash); }
+.callout.mine { background: linear-gradient(120deg, rgba(var(--glow), 0.2), var(--accent-wash) 60%); border-color: var(--accent); }
 table.standings-snippet { width: 100%; }
-table.standings-snippet tr.mine td { background: var(--accent-wash); }
+table.standings-snippet tr.mine td { background: var(--you-wash); }
+table.standings-snippet tr.mine td:first-child { box-shadow: inset 4px 0 0 var(--you); }
+table.standings-snippet td:not(:nth-child(2)) { font-family: var(--font-display); font-weight: 700; }
 table.standings-snippet tr.gap-before td { border-top: 2px dashed var(--border); }
 ul.pickups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; }
 ul.pickups li { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem; background: var(--surface); border: 1px solid var(--border-soft);
@@ -1218,7 +1375,7 @@ button.quiet-danger:hover:not(:disabled) { background: var(--bad-wash); border-c
 .rule-card li { margin: 0.2rem 0; }
 .rule-card strong { color: var(--text); }
 p.save-bar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 1.25rem 0 0;
-  padding: 0.7rem 0.9rem; background: rgba(23, 33, 33, 0.94); backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
+  padding: 0.7rem 0.9rem; background: var(--scrim); backdrop-filter: blur(6px); border: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
 p.save-bar .primary { margin-left: auto; }
 .pool-tools button.on { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
 .pool-tools .tool-panel { flex-basis: 100%; padding-top: 0.4rem; border-top: 1px solid var(--border-soft); }
@@ -1250,7 +1407,7 @@ p.claim-bar, .limits { display: flex; align-items: center; gap: 0.5rem; flex-wra
 
 /* Unread trade messages (YGO-34) */
 .count-badge { display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; margin-left: 0.35rem; border-radius: 999px;
-  background: var(--accent); color: var(--accent-ink); font-size: 0.66rem; font-weight: 800; line-height: 1; vertical-align: 0.15em;
+  background: var(--hot); color: var(--hot-ink); font-family: var(--font-display); font-size: 0.68rem; font-weight: 800; line-height: 1; vertical-align: 0.15em;
   font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
 ul.thread-list .count-badge { margin-left: auto; }
 ul.league-cards strong .count-badge { margin-left: 0.5rem; }
@@ -1348,7 +1505,7 @@ button.avatar-button .avatar-edit { position: absolute; right: -0.3rem; bottom: 
 /* Each week is a card with a header band, so one week reads as separate from the next even when it
    holds a single match (YGO-36, after Theo's review). The tiles inside are flatter than the card. */
 ol.schedule-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.1rem; }
-ol.schedule-weeks > li { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+ol.schedule-weeks > li { padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--weave), var(--surface); box-shadow: 0 3px 0 var(--edge);
   min-width: 0; overflow: hidden; }
 ol.schedule-weeks .week-band { padding: 0.55rem 0.8rem 0.5rem; background: var(--surface-3); border-bottom: 1px solid var(--border); }
 ol.schedule-weeks .week-body { padding: 0.65rem 0.8rem 0.8rem; }
@@ -1357,7 +1514,7 @@ ol.schedule-weeks > li.current .week-band { background: var(--accent-wash); bord
 ol.schedule-weeks > li.past .week-body { opacity: 0.8; }
 ol.schedule-weeks > li.open { grid-column: 1 / -1; }
 /* An off week (YGO-180): a dashed card with no matches, in the run of weeks. */
-ol.schedule-weeks > li.off-week { border-style: dashed; background: transparent; align-self: start; }
+ol.schedule-weeks > li.off-week { border-style: dashed; background: transparent; box-shadow: none; align-self: start; }
 ol.schedule-weeks > li.off-week .week-band { background: transparent; border-bottom: none; }
 ol.schedule-weeks > li.off-week.current .week-band { background: var(--accent-wash); }
 ol.schedule-weeks > li.off-week.past { opacity: 0.7; }
@@ -1366,7 +1523,8 @@ ol.schedule-weeks .week-head { margin: 0; align-items: center; gap: 0.5rem; }
 ol.schedule-weeks .week-sub { font-size: 0.8rem; margin-top: 0.1rem; }
 ol.schedule-weeks ul.matchups.compact { grid-template-columns: minmax(0, 1fr); }
 ol.schedule-weeks > li.open ul.matchups.compact { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
-ol.schedule-weeks ul.matchups.compact > li { background: transparent; border-color: var(--border-soft); }
+ol.schedule-weeks ul.matchups.compact > li { background: transparent; border-color: var(--border-soft); box-shadow: none; }
+ol.schedule-weeks ul.matchups.compact > li.mine { border-color: var(--you); box-shadow: 0 0 0 1px var(--you); background: var(--you-wash); }
 /* The bracket's box hugs the tree instead of spanning the page. */
 .bracket-scroll { width: fit-content; max-width: 100%; }
 /* Standings: form squares, playoff spots and the cut line. */
@@ -1394,7 +1552,7 @@ ol.schedule-weeks .week-toggle { margin-left: auto; }
 .members-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; align-items: start; }
 ul.member-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border-soft); }
 ul.member-list > li { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.25rem; border-bottom: 1px solid var(--border-soft); }
-ul.member-list > li.you { background: var(--accent-wash); }
+ul.member-list > li.you { background: var(--you-wash); box-shadow: inset 4px 0 0 var(--you); }
 .member-text { flex: 1; min-width: 0; }
 .member-name { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .member-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
@@ -1563,6 +1721,7 @@ details.customize > .form-stack { margin-top: 0.75rem; }
 .crumbs { margin: 0 0 0.35rem; font-size: 0.85rem; }
 .crumbs a { color: var(--text-2); }
 .pill-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin: 0.6rem 0; }
+.pill-row .pill { white-space: normal; }
 .invite-line { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0; }
 
 .gauntlet-layout { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.25rem; align-items: start; margin-top: 1rem; }
@@ -1603,7 +1762,7 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .deck-bars li:hover { background: var(--surface-2); }
 .deck-bars-label { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck-bars-track { height: 0.6rem; display: flex; }
-.deck-bars-bar { display: block; height: 100%; min-width: 3px; background: #b8924d; border-radius: 0 4px 4px 0; }
+.deck-bars-bar { display: block; height: 100%; min-width: 3px; background: var(--accent); border-radius: 0 4px 4px 0; }
 .deck-bars-count { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .deck-group ul { list-style: none; padding: 0; margin: 0; }
 .deck-group li { display: flex; align-items: center; gap: 0.5rem; padding: 0.15rem 0; font-size: 0.88rem; }
@@ -1639,6 +1798,8 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
   border: 1px solid currentColor; font-size: 0.66rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .tribute-mark.t1 { color: #c8895a; background: rgba(200, 137, 90, 0.1); }
 .tribute-mark.t2 { color: #c9ced6; background: rgba(201, 206, 214, 0.1); }
+html[data-theme="light"] .tribute-mark.t1 { color: #8a4f1f; }
+html[data-theme="light"] .tribute-mark.t2 { color: #55606e; background: rgba(85, 96, 110, 0.1); }
 .tribute-mark.t3 { color: var(--accent); background: var(--accent-wash); }
 .tribute-tally { display: inline-flex; gap: 0.5rem; margin-left: 0.5rem; font-weight: 400; vertical-align: 0.05em; }
 .tribute-tally > span { display: inline-flex; align-items: center; gap: 0.15rem; }
@@ -1663,7 +1824,7 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .tier-6 { --tier: var(--tier-6); } .tier-5 { --tier: var(--tier-5); } .tier-4 { --tier: var(--tier-4); }
 .tier-3 { --tier: var(--tier-3); } .tier-2 { --tier: var(--tier-2); } .tier-1 { --tier: var(--tier-1); }
 .offer-art[class*="tier-"] { box-shadow: 0 0 0 3px var(--tier); }
-.offer-art.tier-6 { box-shadow: 0 0 0 3px var(--tier), 0 0 14px rgba(217, 180, 106, 0.35); }
+.offer-art.tier-6 { box-shadow: 0 0 0 3px var(--tier), 0 0 14px rgba(var(--glow), 0.35); }
 .deck-thumb[class*="tier-"] { box-shadow: 0 0 0 2px var(--tier); }
 .tier-label { display: inline-block; margin-left: 0.45rem; font-size: 0.7rem; font-weight: 700; padding: 0 0.4rem; border-radius: 999px;
   border: 1px solid var(--tier); color: var(--tier); vertical-align: 0.1em; white-space: nowrap; }
@@ -1762,9 +1923,9 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .workshop-queue { margin: 0; display: flex; flex-direction: column; gap: 0.55rem; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
 .workshop-queue input[type="search"] { min-width: 0; width: 100%; }
 .workshop-queue .chip-group { flex-wrap: wrap; }
-.segmented { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.segmented button { flex: 1; border: 0; border-radius: 0; background: transparent; }
-.segmented button.on { background: var(--surface-3); color: var(--text); }
+.segmented { display: flex; gap: 0.15rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.segmented button { flex: 1; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); }
 .workshop-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; min-height: 6rem; }
 .workshop-list li { border-bottom: 1px solid var(--border-soft); }
 .workshop-list button.link { width: 100%; display: flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.3rem; text-align: left; color: var(--text); }
@@ -1880,9 +2041,6 @@ kbd { font: inherit; font-size: 0.72rem; border: 1px solid currentColor; border-
 .verdict-buttons button.verdict-agree.on { background: var(--good-wash); border-color: var(--good); color: var(--good); }
 .verdict-buttons button.verdict-disagree.on { background: var(--bad-wash); border-color: var(--bad); color: var(--bad); }
 .verdict-buttons button.verdict-question.on { background: var(--warn-wash); border-color: var(--warn); color: var(--warn); }
-.badge.verdict-agree { background: var(--good-wash); color: var(--good); border-color: var(--good-line); }
-.badge.verdict-disagree { background: var(--bad-wash); color: var(--bad); border-color: var(--bad-line); }
-.badge.verdict-question { background: var(--warn-wash); color: var(--warn); border-color: var(--warn-line); }
 .pass-note { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; }
 .review-decisions { margin-top: 1rem; }
 .bundles-button { border: 1px solid var(--border-soft); background: transparent; color: var(--text-2); }
@@ -2060,7 +2218,7 @@ a.friend-badge { text-decoration: none; }
 .bell-button:hover, .bell-button[aria-expanded="true"] { color: var(--text); border-color: var(--border); }
 .bell-button.has-unread { color: var(--text); }
 .bell-count { position: absolute; top: -0.3rem; right: -0.35rem; min-width: 1.1rem; height: 1.1rem; padding: 0 0.25rem; border-radius: 999px;
-  background: var(--accent); color: #1a1a1a; font-size: 0.68rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
+  background: var(--accent); color: var(--accent-ink); font-size: 0.68rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
 .bell-panel { position: absolute; right: 0; top: calc(100% + 0.4rem); width: min(24rem, calc(100vw - 1.5rem)); max-height: 70vh; overflow-y: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); z-index: 50; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border-soft);
@@ -2167,15 +2325,11 @@ button.editable-empty { color: var(--text-2); font-style: italic; }
 .lobby-side .select { width: 100%; }
 .lobby-deck-line { margin: 0.35rem 0 0; }
 .lobby-source { margin: 0 0 0.75rem; }
-/* YGO-159: the lobby's Decks / Gauntlet tabs, the page tabs' underline look on buttons. */
+/* YGO-159: the lobby's Decks / Gauntlet tabs. */
 .lobby-more { margin: 0.6rem 0 0.75rem; }
 .lobby-more summary { font-size: 0.9rem; }
 .lobby-more[open] summary { margin-bottom: 0.6rem; }
 nav.tabs.lobby-tabs { margin: 0.25rem 0 0.75rem; }
-nav.tabs.lobby-tabs > button { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px;
-  padding: 0.6rem 0.85rem; color: var(--text-2); font-size: 0.9rem; font-weight: 500; }
-nav.tabs.lobby-tabs > button:hover:not(:disabled) { background: none; color: var(--text); }
-nav.tabs.lobby-tabs > button.active { color: var(--text); border-bottom-color: var(--accent); }
 .lobby-reveal { margin: 0.25rem 0 0.75rem; }
 .lobby-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; color: var(--text-2); margin: 0 0 0.6rem; }
 .deck-picker-random.top:has(+ :not(.deck-picker-random.top)) { border-bottom: 1px solid var(--border); }   /* under the last top row */
@@ -2243,16 +2397,13 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-board { container-type: inline-size; --zone: clamp(30px, calc((100cqw - 3.6rem) / 9), 84px); --card-w: calc(var(--zone) * 0.68); }
 .duel-sidebar { display: flex; flex-direction: column; gap: 0.75rem; position: sticky; top: 4.5rem; }
 
-.duel-board { position: relative; background: radial-gradient(ellipse at center, var(--surface) 0%, var(--bg) 75%);
-  border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.5rem; overflow-x: auto; }
-.duel-lifebar { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.3rem 0.6rem; color: var(--text-2); }
-.duel-lifebar strong { margin-left: auto; }
-.duel-counts { font-size: 0.78rem; color: var(--text-3); }
-.duel-lifebar strong { font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
-.duel-lifebar.active span { color: var(--accent); }
-.duel-lifebar.active span::before { content: "● "; font-size: 0.7em; vertical-align: middle; }
+.duel-board { position: relative; border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.5rem; overflow-x: auto; }
+/* The players' panels and the turn (YGO-240) are styled with the Arena HUD, below. */
+.duel-phase-word { display: none; }
 
 .duel-field { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+/* The mat (YGO-239): both sides and the row between them, laid out as the field lays out its children. */
+.duel-mat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 .duel-side-mine, .duel-side-theirs { display: flex; flex-direction: column; gap: 0.3rem; }
 .duel-row { display: flex; gap: var(--row-gap); align-items: center; }
 .duel-field { --row-gap: 0.3rem; }
@@ -2261,16 +2412,13 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-zone-spacer { width: var(--zone); flex: none; }
 .duel-extra-zone { display: contents; }
 /* A Deck or Extra Deck (YGO-154): a stack of card backs, deeper the more it holds. */
-.duel-pile-stack.depth-1 { box-shadow: 3px 3px 0 -1px #5a4a2a; }
-.duel-pile-stack.depth-2 { box-shadow: 3px 3px 0 -1px #5a4a2a, 6px 6px 0 -2px #4a3d22; }
-.duel-pile-stack.depth-3 { box-shadow: 3px 3px 0 -1px #5a4a2a, 6px 6px 0 -2px #4a3d22, 9px 9px 0 -3px #3a301b; }
 .duel-pile.still { cursor: default; }
 .duel-pile:not(.still):hover .duel-pile-stack { transform: translate(-1px, -1px); }
 /* YGO-190: a summoning circle around your Extra Deck while something in it can be summoned. */
 .duel-summon-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--zone) * 1.55); aspect-ratio: 1;
   transform: translate(-50%, -50%); pointer-events: none; z-index: 0; animation: duel-ring-in 0.5s ease-out; }
 .duel-summon-ring svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--accent-strong); stroke-width: 1.2;
-  filter: drop-shadow(0 0 2px rgba(232, 198, 130, 0.9)) drop-shadow(0 0 6px rgba(217, 180, 106, 0.55));
+  filter: drop-shadow(0 0 2px rgba(var(--glow), 0.9)) drop-shadow(0 0 6px rgba(var(--glow), 0.55));
   animation: duel-ring-glow 2.4s ease-in-out infinite alternate; }
 .duel-summon-ring-outer { animation: duel-ring-turn 18s linear infinite; }
 .duel-summon-ring-inner { stroke-width: 0.9; opacity: 0.85; animation: duel-ring-turn 12s linear infinite reverse; }
@@ -2287,28 +2435,27 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   display: flex; align-items: center; justify-content: center; position: relative; background: transparent; }
 .duel-zone { border: 1px dashed var(--border); }
 .duel-zone-caption { display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 0.1rem; overflow: hidden;
-  white-space: pre-line; font-size: max(0.45rem, calc(var(--zone) * 0.13)); line-height: 1.15; text-align: center;
-  color: var(--text-3, var(--text-2)); opacity: 0.8; pointer-events: none; }   /* sized by the zone: fits any width */
+  white-space: pre-line; line-height: 1.15; text-align: center; pointer-events: none; }
 .duel-zone:disabled { opacity: 1; cursor: default; }
 .duel-zone.pickable { border: 2px solid var(--accent); background: var(--accent-wash); cursor: pointer; }
-.duel-zone.pickable:hover { background: rgba(217, 180, 106, 0.25); }
+.duel-zone.pickable:hover { background: rgba(var(--glow), 0.25); }
 .duel-zone.picked { background: var(--accent); }
 
 /* How a card is lit up: something to do (gold), can be chained (flashing), can be picked, picked, can be attacked. */
 .duel-card { border: 1px solid transparent; }
 .duel-card:hover:not(:disabled) { background: var(--surface-2); }
-.duel-card.action, .duel-pile.action, .duel-pick.action { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(217, 180, 106, 0.35); }
+.duel-card.action, .duel-pile.action, .duel-pick.action { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(var(--glow), 0.35); }
 .duel-card.chain, .duel-pile.chain, .duel-pick.chain { border: 2px solid var(--accent-strong); animation: duel-flash 0.9s ease-in-out infinite alternate; }
 .duel-card.selectable, .duel-pile.selectable { border: 2px dashed var(--accent); background: var(--accent-wash); }
-.duel-card.picked { border: 2px solid var(--accent-strong); background: rgba(217, 180, 106, 0.3); }
-.duel-card.target { border: 2px solid var(--bad); box-shadow: 0 0 10px rgba(229, 115, 115, 0.45); }
+.duel-card.picked { border: 2px solid var(--accent-strong); background: rgba(var(--glow), 0.3); }
+.duel-card.target { border: 2px solid var(--bad); box-shadow: 0 0 10px var(--bad-line); }
 .duel-card.target:hover { background: var(--bad-wash); border-color: var(--bad); }
 @keyframes duel-flash {
-  from { box-shadow: 0 0 2px rgba(232, 198, 130, 0.2); background: transparent; }
-  to { box-shadow: 0 0 16px rgba(232, 198, 130, 0.85); background: rgba(217, 180, 106, 0.22); }
+  from { box-shadow: 0 0 2px rgba(var(--glow), 0.2); background: transparent; }
+  to { box-shadow: 0 0 16px rgba(var(--glow), 0.85); background: rgba(var(--glow), 0.22); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .duel-card.chain, .duel-pile.chain, .duel-pick.chain { animation: none; box-shadow: 0 0 14px rgba(232, 198, 130, 0.8); }
+  .duel-card.chain, .duel-pile.chain, .duel-pick.chain { animation: none; box-shadow: 0 0 14px rgba(var(--glow), 0.8); }
 }
 .duel-card .card-image-small, .duel-card .duel-card-back, .duel-pile .card-image-small { width: var(--card-w); }
 .duel-card.defense .duel-card-face, .duel-card.defense .duel-card-back { transform: rotate(90deg); }
@@ -2328,13 +2475,11 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-card.defense .duel-xyz-under { transform: translate(calc(-50% - var(--step) * var(--layer)), calc(-50% + var(--step) * var(--layer))) rotate(90deg); }
 .duel-stats > span { display: inline-block; }
 .duel-stats { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 0.68rem; font-weight: 600;
-  background: rgba(23, 33, 33, 0.88); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
+  background: var(--scrim); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
   font-variant-numeric: tabular-nums; z-index: 2; }
 
 /* The back of a card: our own design (no game's artwork), in the theme's colours. */
-.duel-card-back { display: inline-block; aspect-ratio: 59 / 86; border-radius: 4px; border: 2px solid #5a4a2a;
-  background: radial-gradient(circle at 50% 50%, var(--accent) 0 9%, transparent 10%),
-    repeating-linear-gradient(45deg, #2a2418 0 6px, #231e14 6px 12px); box-sizing: border-box; }
+.duel-card-back { display: inline-block; aspect-ratio: 59 / 86; box-sizing: border-box; }
 .duel-card-back.small { width: calc(var(--card-w) * 0.6); }
 
 /* A card an effect just showed (YGO-183): it turns over, holds, and turns back (PEEK_MS in DuelPage). */
@@ -2359,7 +2504,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   justify-content: center; gap: 0.1rem; padding: 0.1rem; background: transparent; border: 1px solid var(--border-soft); }
 .duel-pile .card-image-small { width: calc(var(--card-w) * 0.75); height: calc(var(--card-w) * 0.75 * 86 / 59); }
 .duel-pile-label { font-size: 0.62rem; color: var(--text-2); white-space: nowrap; }
-.duel-zone-empty-pile { width: calc(var(--card-w) * 0.75); aspect-ratio: 59 / 86; border: 1px dashed var(--border); border-radius: 4px; }
+.duel-zone-empty-pile { width: calc(var(--card-w) * 0.75); aspect-ratio: 59 / 86; border: 1px dashed var(--border); }
 
 /* The bar between the two sides: what's asked, its buttons, and the phases. */
 .duel-middle { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 2.6rem; padding: 0.35rem 0.6rem;
@@ -2371,10 +2516,9 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-middle .duel-error { margin: 0; flex-basis: 100%; }
 .duel-phases { display: flex; gap: 0.2rem; list-style: none; margin: 0; padding: 0; flex: none; position: relative; }
 /* The current phase's light, sliding between phases (YGO-116); the phase's own background stays clear. */
-.duel-phase-light { position: absolute; left: 0; top: 0; border-radius: 4px; background: var(--text-2); opacity: 0;
+.duel-phase-light { position: absolute; left: 0; top: 0; opacity: 0;
   pointer-events: none; transition: transform calc(0.4s * var(--fx-scale, 1)) cubic-bezier(.3,.7,.4,1),
   width calc(0.4s * var(--fx-scale, 1)) ease, background-color 0.3s; }
-.duel-phases.mine .duel-phase-light { background: var(--accent); }
 /* The phases as a column in the field's empty left edge (YGO-154): a bordered box whose bottom is level with your Spell &
    Trap row's, growing upwards (past the middle bar's start on small screens, where the zones are short). */
 .duel-phase-cell { position: relative; align-self: stretch; }
@@ -2387,30 +2531,25 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-field > .duel-middle { width: calc(9 * var(--zone) + 8 * var(--row-gap)); max-width: 100%; box-sizing: border-box; }
 .duel-board.still .duel-phase-light { transition: none; }
 .duel-phases li:not(.duel-phase-light) { position: relative; z-index: 1; }
-.duel-phases li > * { display: inline-block; min-width: 2.1rem; padding: 0.15rem 0.3rem; text-align: center; font-size: 0.72rem;
-  font-weight: 600; border-radius: 4px; color: var(--text-3); border: 1px solid transparent; }
-.duel-phases li.current > * { color: var(--accent-ink); }
-.duel-phases button { color: var(--accent); border-color: var(--accent-line); background: transparent; line-height: 1.4; }
+.duel-phases li > * { display: inline-block; min-width: 2.1rem; padding: 0.15rem 0.3rem; text-align: center; font-size: 0.72rem; border: 1px solid transparent; }
+.duel-phases button { background: transparent; line-height: 1.4; }
 .duel-phases button:hover:not(:disabled) { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-strong); }
 
 /* A card's actions, where you clicked it. */
 .duel-menu { position: fixed; z-index: 50; min-width: 11rem; max-width: 20rem; display: flex; flex-direction: column;
-  background: var(--surface-2); border: 1px solid var(--accent-line); border-radius: var(--radius-sm);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); padding: 0.25rem; }
-.duel-menu-title { font-size: 0.75rem; color: var(--text-2); padding: 0.25rem 0.55rem 0.3rem; border-bottom: 1px solid var(--border-soft);
-  margin-bottom: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.duel-menu button { justify-content: flex-start; text-align: left; background: transparent; border: none; padding: 0.45rem 0.6rem; font-size: 0.92rem;
+  background: var(--surface-2); }
+.duel-menu-title { margin-bottom: 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duel-menu button { justify-content: flex-start; text-align: left; background: transparent; border: none; font-size: 0.92rem;
   white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }   /* a long effect label wraps inside the menu */
-.duel-menu button:hover:not(:disabled), .duel-menu button:focus-visible { background: var(--accent-wash); color: var(--accent-strong); outline: none; }
-.duel-menu .duel-menu-cancel { color: var(--text-2); border-top: 1px solid var(--border-soft); margin-top: 0.2rem; font-size: 0.85rem; }
+.duel-menu button:hover:not(:disabled), .duel-menu button:focus-visible { outline: none; }
+.duel-menu .duel-menu-cancel { margin-top: 0.2rem; font-size: 0.85rem; }
 
 /* A question over the board: no backdrop, so the cards around it can still be hovered. */
 /* Coins and dice over the board (YGO-116): they spin, land on their results, and the strip fades when the effect goes on. */
 .duel-toss { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 15; display: flex; flex-direction: column;
-  align-items: center; gap: 0.5rem; padding: 0.7rem 1.2rem 0.9rem; background: rgba(23, 33, 33, 0.94); border: 1px solid var(--accent-line);
-  border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); pointer-events: none;
+  align-items: center; gap: 0.5rem; background: var(--scrim); pointer-events: none;
   animation: duel-toss-strip var(--toss-ms, 2200ms) ease both; }
-.duel-toss-title { font-size: 0.8rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
+.duel-toss-title { text-transform: uppercase; }
 .duel-toss-items { display: flex; gap: 0.6rem; }
 .duel-toss-item { display: flex; align-items: center; justify-content: center; width: 3.6rem; height: 3.6rem; font-weight: 800;
   font-size: 0.82rem; animation: duel-toss-spin calc(var(--toss-ms, 2200ms) * 0.4) cubic-bezier(.2,.6,.3,1) both; }
@@ -2423,12 +2562,11 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 @keyframes duel-toss-strip { 0% { opacity: 0; } 6%, 90% { opacity: 1; } 100% { opacity: 0; } }
 
 /* Victory / Defeat when the duel ends, before the result (YGO-116). */
-.duel-end { position: absolute; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; pointer-events: none;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 70%); animation: duel-end-bg 2.6s ease both; }
-.duel-end span { font-size: clamp(2.4rem, 8vw, 4.5rem); font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
+.duel-end { position: absolute; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; pointer-events: none; animation: duel-end-bg 2.6s ease both; }
+.duel-end span { font-size: clamp(2.4rem, 8vw, 4.5rem); letter-spacing: 0.12em; text-transform: uppercase;
   animation: duel-end-word 2.6s cubic-bezier(.2,.7,.3,1) both; }
-.duel-end.win span { color: var(--accent-strong); text-shadow: 0 0 24px rgba(232, 198, 130, 0.7); }
-.duel-end.lose span { color: var(--bad); text-shadow: 0 0 24px rgba(229, 115, 115, 0.5); }
+.duel-end.win span { color: var(--accent-strong); text-shadow: 0 0 24px rgba(var(--glow), 0.7); }
+.duel-end.lose span { color: var(--bad); text-shadow: 0 0 24px var(--bad-line); }
 .duel-end.draw span { color: var(--text); }
 @keyframes duel-end-bg { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes duel-end-word { 0% { opacity: 0; transform: scale(1.8); } 14% { opacity: 1; transform: scale(1); } 88% { opacity: 1; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.06); } }
@@ -2442,68 +2580,53 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-ghost-name { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 0.55rem;
   padding: 0.2rem; background: var(--surface-2); border: 1px solid var(--accent-line); color: var(--text); box-sizing: border-box; }
 .duel-link { position: absolute; top: -7px; right: -7px; z-index: 2; min-width: 1.35rem; height: 1.35rem; padding: 0 0.25rem;
-  border-radius: 999px; background: var(--accent); color: #1b1a14; font-size: 0.75rem; font-weight: 700; line-height: 1.35rem;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 700; line-height: 1.35rem;
   text-align: center; box-shadow: 0 0 0 2px var(--bg); animation: duel-link-in 0.25s ease-out; }
 .duel-link.solving { animation: duel-link-pulse 0.5s ease-in-out infinite alternate; }
-.duel-link.negated { background: var(--bad); color: #fff; text-decoration: line-through; }
+.duel-link.negated { background: var(--bad); color: var(--bad-ink); text-decoration: line-through; }
 .duel-card:has(.duel-link.negated) .duel-card-face { filter: grayscale(0.85) brightness(0.7); }
 @keyframes duel-link-in { from { transform: scale(0.2); opacity: 0; } }
 /* YGO-123: what's on a card (counters, a turn count), what a chain link targets, and cards tied to the hovered one. */
 .duel-badges { position: absolute; top: 1px; left: 1px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start;
   gap: 1px; pointer-events: none; }
 .duel-counter, .duel-turns, .duel-scale { font-size: 0.62rem; font-weight: 700; line-height: 1.1; padding: 0 0.25rem; border-radius: 4px;
-  background: rgba(23, 33, 33, 0.9); color: var(--accent-strong); border: 1px solid var(--accent-line); white-space: nowrap;
+  background: var(--scrim); color: var(--accent-strong); border: 1px solid var(--accent-line); white-space: nowrap;
   font-variant-numeric: tabular-nums; }
 .duel-targeted { position: absolute; bottom: -7px; right: -7px; z-index: 2; height: 1.35rem; padding: 0 0.3rem; border-radius: 999px;
-  background: var(--bad); color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; box-shadow: 0 0 0 2px var(--bg);
+  background: var(--bad); color: var(--bad-ink); font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; box-shadow: 0 0 0 2px var(--bg);
   animation: duel-link-in 0.25s ease-out; pointer-events: none; }
-.duel-card.linked { border: 2px dashed var(--accent-strong); box-shadow: 0 0 10px rgba(232, 198, 130, 0.45); }
+.duel-card.linked { border: 2px dashed var(--accent-strong); box-shadow: 0 0 10px rgba(var(--glow), 0.45); }
 .duel-pile .duel-pile-back { width: calc(var(--card-w) * 0.75); }
 .duel-preview-relations { margin: 0; padding-left: 1rem; color: var(--accent); font-size: 0.85rem; display: grid; gap: 0.1rem; }
 .duel-chain-targets { color: var(--text-2); }
-@keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(232, 198, 130, 0.8); } }
+@keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(var(--glow), 0.8); } }
 .duel-lp { position: relative; }
-.duel-lp-pop { position: absolute; right: calc(100% + 1.1rem); top: 50%; font-size: 1.35rem; font-weight: 800; pointer-events: none;
-  white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); animation: duel-lp-pop calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
-.duel-lp-pop.down { color: var(--bad); }
-.duel-lp-pop.up { color: var(--good, #7fc99a); }
-/* Sideways, not up: the board clips anything above its top edge, where the opponent's LP sit. */
-@keyframes duel-lp-pop { 0% { opacity: 0; transform: translateY(-50%) scale(1.6); } 12% { opacity: 1; transform: translateY(-50%) scale(1); }
-  75% { opacity: 1; } 100% { opacity: 0; transform: translate(-1.5rem, -50%); } }
 @media (prefers-reduced-motion: reduce) {
   .duel-link, .duel-link.solving { animation: none; }
-  .duel-lp-pop { animation-name: duel-banner-fade; transform: translateY(-50%); }
 }
 .duel-dialog-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem;
   pointer-events: none; z-index: 10; }
 .duel-dialog-layer > * { pointer-events: auto; }
-.duel-dialog { width: min(28rem, 100%); max-height: calc(100% - 1rem); overflow-y: auto; background: var(--surface);
-  border: 1px solid var(--accent-line); border-radius: var(--radius); padding: 0.85rem 1rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
-.duel-dialog header { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 0.5rem; }
-.duel-dialog header h2 { font-size: 1.05rem; margin: 0; flex: 1; }
+.duel-dialog { max-height: calc(100% - 1rem); overflow-y: auto; background: var(--surface); }
+.duel-dialog header { display: flex; gap: 0.75rem; }
+.duel-dialog header h2 { margin: 0; flex: 1; }
 /* A replay's deck dialog (YGO-154): its "Save to my decks" under the cards. */
 .duel-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
 .duel-dialog p { margin: 0.3rem 0 0.5rem; }
 /* A folded dialog (Hide): the button that opens it again, and beside it an answer that needs nothing it shows (YGO-237). */
-.duel-dialog-folded { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
-.duel-dialog-folded > button { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
-.duel-buttons { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.duel-dialog-folded { display: flex; flex-wrap: wrap; justify-content: center; }
+.duel-buttons { display: flex; flex-wrap: wrap; }
 .duel-buttons.column { flex-direction: column; align-items: stretch; }
 .duel-buttons.column button { text-align: left; }
 .duel-name-results { max-height: 14rem; overflow-y: auto; }
 .duel-context { color: var(--text-2); }
-.duel-chain { margin: 0 0 0.4rem; padding: 0; list-style: none; font-size: 0.88rem; display: grid; gap: 0.2rem; }
+.duel-chain { margin: 0 0 0.4rem; padding: 0; list-style: none; font-size: 0.88rem; display: grid; }
 
-.duel-choice { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; text-align: left; width: 100%; }
-.duel-choice.static { background: transparent; border: none; padding: 0; cursor: default; }
-.duel-choice .card-image-small, .duel-choice .duel-card-back { width: 40px; flex: none; }
-.duel-choice small { display: block; color: var(--text-2); font-size: 0.78rem; font-weight: 400; }
-
-.duel-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 0.45rem; max-height: 20rem; overflow-y: auto; padding: 2px; }
-.duel-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.35rem; text-align: center; }
+.duel-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); max-height: 20rem; overflow-y: auto; }
+.duel-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; text-align: center; }
 .duel-pick .card-image-small, .duel-pick .duel-card-back { width: 58px; }
 .duel-pick small { font-size: 0.7rem; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
-.duel-pick.picked { border-color: var(--accent); background: var(--accent-wash); }
+.duel-pick.picked { background: var(--accent-wash); }
 .duel-sort-badge { position: absolute; top: 0.2rem; left: 0.2rem; min-width: 1.3rem; height: 1.3rem; border-radius: 999px;
   background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; }
 
@@ -2511,12 +2634,11 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-counter input { width: 4rem; min-width: 0; }
 
 /* The card you last hovered: big, with its text. */
-.duel-preview, .duel-log { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.8rem 0.9rem; }
-.duel-preview { display: flex; flex-direction: column; gap: 0.6rem; }
+.duel-preview, .duel-log { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); }
+.duel-preview { display: flex; flex-direction: column; }
 .duel-preview .card-image-full, .duel-preview > .duel-card-back { width: 100%; max-width: 200px; align-self: center; border-radius: 6px; }
 .duel-preview.empty { align-items: center; text-align: center; }
 .duel-preview.empty .duel-card-back { width: 120px; opacity: 0.35; }
-.duel-preview h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .duel-preview p { margin: 0 0 0.4rem; font-size: 0.82rem; }
 .duel-preview-set { color: var(--accent); }
 .duel-preview-now { color: var(--accent); font-weight: 600; }
@@ -2527,14 +2649,14 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 /* The side panel's tabs (Card, Log, Settings). */
 nav.tabs.duel-tabs { margin: 0; }
-.duel-tabs button.active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.duel-tabs button.active { border-color: var(--accent); }
 .duel-tabs button.active .tab-count { color: var(--accent-ink); }
-.duel-tabs .tab-count { color: var(--accent); font-weight: 700; }
-.duel-settings { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.8rem 0.9rem; }
+.duel-tabs .tab-count { font-weight: 700; }
+.duel-settings { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); }
 .duel-settings label { display: flex; flex-direction: column; gap: 0.5rem; }
-.duel-settings-label { display: flex; justify-content: space-between; font-size: 0.9rem; }
+.duel-settings-label { display: flex; justify-content: space-between; }
 .duel-settings input[type="range"] { min-width: 0; width: 100%; accent-color: var(--accent); padding: 0; }
-.duel-settings p { font-size: 0.8rem; margin: 0.6rem 0 0; }
+.duel-settings p { margin: 0.6rem 0 0; }
 .duel-settings p + label { margin-top: 1rem; }
 .duel-settings label.duel-settings-check { flex-direction: row; align-items: center; gap: 0.5rem; margin-top: 1rem; font-size: 0.9rem; }
 .duel-settings-check input { accent-color: var(--accent); }
@@ -2544,10 +2666,7 @@ nav.tabs.duel-tabs { margin: 0; }
 /* "Your turn" / "Opponent's turn" across the board when the turn changes: in, a moment, out. */
 .duel-turn-banner { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
   pointer-events: none; }
-.duel-turn-banner span { padding: 0.6rem 2.2rem; font-size: clamp(1.5rem, 4vw, 2.4rem); font-weight: 700; letter-spacing: 0.04em;
-  color: var(--text); background: rgba(23, 33, 33, 0.88); border-top: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2);
-  text-transform: uppercase; animation: duel-banner 1.6s ease-in-out both; }
-.duel-turn-banner.mine span { color: var(--accent-strong); border-color: var(--accent); }
+.duel-turn-banner span { font-size: clamp(1.5rem, 4vw, 2.4rem); text-transform: uppercase; animation: duel-banner 1.6s ease-in-out both; }
 @keyframes duel-banner {
   0% { opacity: 0; transform: scaleX(0.6); }
   15% { opacity: 1; transform: scaleX(1); }
@@ -2563,14 +2682,10 @@ nav.tabs.duel-tabs { margin: 0; }
 .duel-position-card { width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
 .duel-position-card .card-image-small, .duel-position-card .duel-card-back { width: 76px; }
 .duel-position-card.sideways > * { transform: rotate(90deg); }
-.duel-position small { font-size: 0.78rem; text-align: center; line-height: 1.2; }
-.duel-log li { padding: 0.2rem 0; border-bottom: 1px solid var(--border-soft); color: var(--text-2); }
+.duel-position small { text-align: center; }
 .duel-log li.mine { color: var(--text); }
 /* A new turn: a divider, gold for yours. The list is newest first, so it sits under the turn's lines. */
-.duel-log li.turn { margin: 0.5rem 0 0.3rem; padding: 0.3rem 0.5rem; border: none; border-radius: var(--radius-sm);
-  background: var(--surface-3); border-left: 3px solid var(--text-2); color: var(--text); font-weight: 700; font-size: 0.75rem;
-  text-transform: uppercase; letter-spacing: 0.05em; }
-.duel-log li.turn.mine { background: var(--accent-wash); border-left-color: var(--accent); color: var(--accent-strong); }
+.duel-log li.turn { text-transform: uppercase; }
 .duel-log li.turn:last-child { margin-bottom: 0; }
 
 /* Narrow screens: the side panel under the board, side by side (picture, text); dialogs sit at the bottom of the screen. */
@@ -2678,9 +2793,10 @@ button.danger-text:hover:not(:disabled) { color: var(--bad); background: var(--b
 /* Toolbar, title, selection */
 .deck-toolbar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .deck-toolbar input[type="search"] { flex: 1; min-width: 12rem; max-width: 26rem; }
-.layout-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
-.layout-toggle button { border: none; border-radius: 0; background: transparent; color: var(--text-2); padding: 0.3rem 0.6rem; }
-.layout-toggle button.on { background: var(--accent-wash); color: var(--accent); }
+/* A switch between two or three views: the tabs' track at its smallest, the chosen one lit (YGO-247). */
+.layout-toggle { display: inline-flex; gap: 0.15rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.layout-toggle button { border: none; border-radius: 6px; background: transparent; color: var(--text-2); padding: 0.22rem 0.6rem; }
+.layout-toggle button.on, .layout-toggle button.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .deck-place-title { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-size: 1.15rem; margin: 1rem 0 0.75rem; }
 .deck-place-title button.crumb { font-size: inherit; padding: 0; color: var(--text-2); font-weight: 600; }
 .deck-place-title .title-menu { margin-left: 0.1rem; }
@@ -2721,11 +2837,11 @@ a.deck-tile-link { display: block; color: inherit; text-decoration: none; }
 .deck-tile-variant { font-size: 0.8rem; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-tile-hits { color: var(--accent); }
 .deck-tick { position: absolute; top: 0.45rem; left: 0.45rem; display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
-  background: rgba(10, 16, 16, 0.75); opacity: 0; transition: opacity 0.12s; cursor: pointer; }
+  background: var(--scrim); opacity: 0; transition: opacity 0.12s; cursor: pointer; }
 .deck-tick input { min-width: 0; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .deck-tile:hover .deck-tick, .deck-tile.selecting .deck-tick, .deck-tile.selected .deck-tick, .deck-tick:focus-within { opacity: 1; }
 .deck-tile-menu { position: absolute; top: 0.4rem; right: 0.4rem; }
-.deck-tile-menu button.menu-button { background: rgba(10, 16, 16, 0.75); color: var(--text); }
+.deck-tile-menu button.menu-button { background: var(--scrim); color: var(--text); }
 @media (hover: none) { .deck-tick { opacity: 1; } }
 
 /* Deck list (table layout) */
@@ -2940,12 +3056,12 @@ button.editor-card { all: unset; position: relative; display: block; cursor: poi
 button.editor-card .card-image { width: 100%; display: block; }
 button.editor-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ul.editor-cards li.selected button.editor-card { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.editor-card .copies { position: absolute; right: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: rgba(10, 16, 16, 0.85);
+button.editor-card .copies { position: absolute; right: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; background: var(--scrim);
   border: 1px solid var(--accent-line); color: var(--accent); font-size: 0.78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-button.editor-card .copies.over { color: #fff; background: var(--bad); border-color: var(--bad); }
+button.editor-card .copies.over { color: var(--bad-ink); background: var(--bad); border-color: var(--bad); }
 .editor-card-controls { position: absolute; top: 0.25rem; left: 50%; transform: translateX(-50%); display: flex; gap: 0.2rem; opacity: 0; transition: opacity 0.12s; }
 ul.editor-cards li:hover .editor-card-controls, ul.editor-cards li.selected .editor-card-controls, .editor-card-controls:focus-within { opacity: 1; }
-.editor-card-controls button { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; background: rgba(10, 16, 16, 0.88); border-color: var(--accent-line); color: var(--accent); }
+.editor-card-controls button { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 50%; font-weight: 700; line-height: 1; background: var(--scrim); border-color: var(--accent-line); color: var(--accent); }
 .editor-card-controls button:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 @media (hover: none) { .editor-card-controls { opacity: 1; } }
 .lobby-engine-notes p { margin: 0.35rem 0 0; }
@@ -2997,8 +3113,8 @@ button.new-variant { margin-left: 0.25rem; }
 .variant-changes button.drop { color: var(--text-3); }
 .change-mark { position: absolute; left: 0.2rem; bottom: 0.2rem; padding: 0 0.35rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800;
   font-variant-numeric: tabular-nums; border: 1px solid rgba(0, 0, 0, 0.45); }
-.change-mark.plus { background: var(--good); color: #0e2016; }
-.change-mark.minus { background: var(--bad); color: #fff; }
+.change-mark.plus { background: var(--good); color: var(--good-ink); }
+.change-mark.minus { background: var(--bad); color: var(--bad-ink); }
 ul.editor-cards li.ghost { cursor: default; }
 ul.editor-cards li.ghost .card-image { opacity: 0.32; filter: grayscale(0.7); }
 ul.editor-cards li.ghost .deck-card-name { text-decoration: line-through; color: var(--text-3); }
@@ -3052,9 +3168,9 @@ figure.level-curve figcaption { font-size: 0.8rem; font-weight: 600; color: var(
 figure.level-curve ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 0.3rem; height: 6.5rem; max-width: 30rem; }
 figure.level-curve li { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
 .level-curve-n { font-size: 0.75rem; color: var(--text-2); font-variant-numeric: tabular-nums; min-height: 1rem; }
-.level-curve-bar { width: 100%; max-width: 2rem; min-height: 0; background: #b8924d; border-radius: 3px 3px 0 0; }
-figure.level-curve li.one .level-curve-bar { background: #8f7444; }
-figure.level-curve li.two .level-curve-bar { background: #6b5835; }
+.level-curve-bar { width: 100%; max-width: 2rem; min-height: 0; background: var(--accent); border-radius: 3px 3px 0 0; }
+figure.level-curve li.one .level-curve-bar { opacity: 0.7; }
+figure.level-curve li.two .level-curve-bar { opacity: 0.45; }
 .level-curve-level { font-size: 0.75rem; color: var(--text-3); border-top: 1px solid var(--border-soft); width: 100%; text-align: center; padding-top: 0.15rem; }
 figure.level-curve p { margin: 0.4rem 0 0; }
 .odds-head { margin: 0 0 0.4rem; }
@@ -3067,8 +3183,8 @@ table.odds-table input[type="checkbox"] { min-width: 0; }
 table.odds-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .odds-chance { display: inline-flex; align-items: center; gap: 0.5rem; }
 .odds-track { width: 4.5rem; height: 0.45rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
-.odds-fill { display: block; height: 100%; background: #b8924d; }
-table.odds-table tr.on td { background: rgba(217, 180, 106, 0.05); }
+.odds-fill { display: block; height: 100%; background: var(--accent); }
+table.odds-table tr.on td { background: rgba(var(--glow), 0.05); }
 table.odds-table button.link { text-align: left; }
 
 /* Combo odds (YGO-135): the results table, then each combo's slots, then draw cards. */
@@ -3200,9 +3316,12 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
 
 /* Season decks (YGO-133): whose card it is, the holder switch, a newer season */
 .holder-mark { position: absolute; right: 0.2rem; top: 0.2rem; padding: 0 0.3rem; border-radius: 999px; font-size: 0.66rem; font-weight: 800;
-  letter-spacing: 0.02em; color: var(--warn); background: rgba(10, 16, 16, 0.85); border: 1px solid var(--warn-line); }
-.badge.holder-mine { color: var(--accent); background: var(--accent-wash); border-color: var(--accent-line); }
-.badge.holder-free { color: var(--warn); background: var(--warn-wash); border-color: var(--warn-line); }
+  letter-spacing: 0.02em; color: var(--warn); background: var(--scrim); border: 1px solid var(--warn-line); }
+/* The deck's ace (YGO-243), on its tiles: the middle of the bottom edge, clear of the other marks' corners and of the
+   + and − along the top of a selected card. */
+.ace-mark { position: absolute; left: 50%; bottom: 0.2rem; transform: translateX(-50%); padding: 0 0.4rem; border-radius: 999px;
+  font-size: 0.66rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-ink); background: var(--accent);
+  box-shadow: 0 0 0 1px var(--scrim); }
 .holder-free-text { color: var(--warn); }
 .holder-note { margin: -0.3rem 0 0.6rem; }
 .result-text .badge { font-size: 0.62rem; padding: 0 0.3rem; margin-right: 0.35rem; vertical-align: 0.1em; }
@@ -3321,7 +3440,7 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 .rps-reveal-side .rps-icon { width: 4.5rem; height: 4.5rem; color: var(--text-2);
   animation: rps-shake calc(var(--reveal-ms, 2800ms) * 0.35) ease-out both, rps-won 0.4s ease calc(var(--reveal-ms, 2800ms) * 0.5) both; }
 .rps-reveal-side:not(.won) .rps-icon { animation-name: rps-shake, rps-lost; }
-@keyframes rps-won { to { color: var(--accent); filter: drop-shadow(0 0 10px rgba(217, 180, 106, 0.45)); } }
+@keyframes rps-won { to { color: var(--accent); filter: drop-shadow(0 0 10px rgba(var(--glow), 0.45)); } }
 @keyframes rps-lost { to { opacity: 0.45; } }
 .match-reveal-result { text-align: center; animation: match-coin-result var(--reveal-ms, 2800ms) ease both; }
 .match-choose.center { text-align: center; }
@@ -3392,12 +3511,12 @@ button.result-art { all: unset; position: relative; display: block; cursor: poin
 button.result-art .card-image { width: 100%; display: block; }
 button.result-art:hover .card-image, button.result-art:focus-visible .card-image { outline: 2px solid var(--accent-line); outline-offset: 1px; border-radius: 4px; }
 button.result-art:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.result-art .in-deck { position: absolute; right: 0.2rem; bottom: 0.2rem; background: rgba(10, 16, 16, 0.85); }
+button.result-art .in-deck { position: absolute; right: 0.2rem; bottom: 0.2rem; background: var(--scrim); }
 .result-card-controls { position: absolute; top: 0.25rem; right: 0.2rem; display: flex; gap: 0.15rem; opacity: 0; transition: opacity 0.12s; }
 li.result-card:hover .result-card-controls, .result-card-controls:focus-within { opacity: 1; }
 @media (hover: none) { .result-card-controls { opacity: 1; } }
 .result-card-controls button.sm { width: 1.45rem; height: 1.45rem; padding: 0; border-radius: 50%; font-size: 0.72rem; font-weight: 700; line-height: 1;
-  background: rgba(10, 16, 16, 0.88); border-color: var(--accent-line); color: var(--accent); }
+  background: var(--scrim); border-color: var(--accent-line); color: var(--accent); }
 .result-card-controls button.sm:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .result-card-controls button.info { font-style: italic; font-family: Georgia, serif; }
 /* Off-screen tiles are skipped for layout and paint (YGO-176): "All" results can run to thousands. */
@@ -3480,9 +3599,9 @@ main.wrap:has(.draft-workspace) { max-width: 1640px; }
 .dw-tile .card-image { width: 100%; display: block; border-radius: 5px; }
 .dw-tile:hover .card-image { box-shadow: 0 0 0 2px var(--accent-line); }
 button.dw-tile:hover:not(:disabled) { background: none; }
-.dw-pool-grid li.selected .card-image { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(217, 180, 106, 0.35); }
+.dw-pool-grid li.selected .card-image { box-shadow: 0 0 0 2px var(--accent), 0 0 18px rgba(var(--glow), 0.35); }
 .dw-tile-plan { position: absolute; top: 0.3rem; right: 0.3rem; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600;
-  background: rgba(10, 16, 16, 0.88); border: 1px solid var(--accent-line); color: var(--accent); opacity: 0; transition: opacity 0.12s; }
+  background: var(--scrim); border: 1px solid var(--accent-line); color: var(--accent); opacity: 0; transition: opacity 0.12s; }
 .dw-pool-grid li:hover .dw-tile-plan, .dw-tile-plan:focus-visible { opacity: 1; }
 button.dw-tile-plan:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
 .dw-tile-plan.in { opacity: 1; color: var(--text-2); border-color: var(--border); }
@@ -3602,16 +3721,664 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-preview, html.workspace .duel-preview.empty { display: flex; flex-direction: column; text-align: center; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back { width: 100%; }
 }
+/* ---- The Arena field (YGO-239) ----------------------------------------------------------------------------------
+   A night sky behind the board and a floor grid under the mat; the mat tilted away from tablet width up (flat on a
+   phone, where every pixel of a zone counts); each side's zones lit in its player's colour; the card back; your
+   hand held as a fan. Layout and sizes stay the old rules' above: these change how the field looks. */
+html[data-theme] .duel-board { isolation: isolate; border-color: var(--border); --zone-radius: min(10px, calc(var(--zone) * 0.14));
+  background: radial-gradient(ellipse 60% 36% at 50% 0%, rgba(var(--opp-rgb), var(--sky-glow)), transparent 70%),
+    radial-gradient(ellipse 60% 36% at 50% 100%, rgba(var(--you-rgb), var(--sky-glow)), transparent 70%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom)); }
+/* Stars: dots repeated in two tiles of different sizes, so the repeat doesn't show; and the board's darkened edge. */
+html[data-theme] .duel-board::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  border-radius: inherit; box-shadow: inset 0 0 120px var(--vignette);
+  background-image: radial-gradient(circle at 69% 27%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 68% 71%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 34% 4%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 5% 51%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 78% 58%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 12% 22%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 56% 82%, var(--star) 0 0.7px, transparent 1.3px),
+    radial-gradient(circle at 60% 8%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 46% 73%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 67% 92%, var(--star) 0 0.4px, transparent 1px),
+    radial-gradient(circle at 18% 87%, var(--star) 0 0.7px, transparent 1.3px);
+  background-size: 310px 310px, 310px 310px, 310px 310px, 310px 310px, 310px 310px, 310px 310px, 470px 470px, 470px 470px, 470px 470px, 470px 470px, 470px 470px; }
+
+/* The floor: a grid that fades out towards its edge, and two rings around the middle of the mat. */
+html[data-theme] .duel-mat { isolation: isolate; }
+html[data-theme] .duel-mat::before { content: ""; position: absolute; inset: -9% 0; z-index: -1; pointer-events: none;
+  --pitch: calc(var(--zone) * 0.55);
+  background-image: radial-gradient(circle closest-side, transparent 0 96.5%, var(--floor-ring) 96.5% 98.5%, transparent 98.5%),
+    radial-gradient(circle closest-side, transparent 0 67%, var(--floor-ring) 67% 68.2%, transparent 68.2%),
+    repeating-linear-gradient(0deg, var(--floor-line) 0 1.5px, transparent 1.5px var(--pitch)),
+    repeating-linear-gradient(90deg, var(--floor-line) 0 1.5px, transparent 1.5px var(--pitch));
+  background-position: center;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 45%, transparent 100%); }
+
+/* Zones, in their player's colour. :where() keeps these as weak as the plain zone rules, so every way a card or zone
+   is lit up (something to do, pickable, picked, a target) still wins. */
+html[data-theme] .duel-side-mine, html[data-theme] .duel-extra-zone.mine { --side: var(--you-rgb); }
+html[data-theme] .duel-side-theirs, html[data-theme] .duel-extra-zone.theirs { --side: var(--opp-rgb); }
+html[data-theme] :where(.duel-side-mine, .duel-side-theirs, .duel-extra-zone.mine, .duel-extra-zone.theirs) :where(.duel-zone, .duel-card, .duel-pile) {
+  border: 1.5px solid rgba(var(--side), 0.6); border-radius: var(--zone-radius);
+  background: linear-gradient(180deg, rgba(var(--side), 0.16), rgba(var(--side), 0.05));
+  box-shadow: inset 0 0 16px rgba(var(--side), 0.2), 0 0 10px rgba(var(--side), 0.14); }
+html[data-theme] :is(.duel-side-mine, .duel-side-theirs, .duel-extra-zone) .duel-card:hover:not(.action, .chain, .selectable, .picked, .target) {
+  background: rgba(var(--side, var(--you-rgb)), 0.28); }
+html[data-theme] .duel-zone-caption { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  font-size: max(0.4rem, calc(var(--zone) * 0.115)); color: var(--text-2); opacity: 1; }
+html[data-theme] .duel-zone-empty-pile { border-color: rgba(var(--side), 0.45); border-radius: 6px; }
+
+/* The row between the sides: a line from the opponent's colour to yours. An Extra Monster Zone stands on it, nobody's
+   (dashed, no colour) until a monster is in it; before Master Rule 4 the phases stand on it. Both cover the line. */
+html[data-theme] :is(.duel-extra-zones, .duel-middle-phases) { position: relative; width: 100%; justify-content: center; }
+html[data-theme] :is(.duel-extra-zones, .duel-middle-phases)::before { content: ""; position: absolute; left: 0; right: 0; top: 50%;
+  height: 4px; margin-top: -2px; border-radius: 2px; z-index: -1; background: linear-gradient(90deg, var(--opp), var(--you));
+  box-shadow: 0 0 12px rgba(var(--you-rgb), 0.5); }
+html[data-theme] .duel-extra-zone :where(.duel-zone, .duel-card) { border: 1.5px dashed var(--text-3); border-radius: var(--zone-radius);
+  background-color: var(--surface); }
+html[data-theme] :is(.duel-extra-zone.mine, .duel-extra-zone.theirs) :where(.duel-zone, .duel-card) { border-style: solid;
+  border-color: rgba(var(--side), 0.6);
+  background: linear-gradient(180deg, rgba(var(--side), 0.2), rgba(var(--side), 0.08)), var(--surface); }
+html[data-theme] .duel-middle-phases .duel-phases { padding: 0.2rem 0.5rem; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); }
+
+/* The card back: our own mark, a diamond in the two players' colours. A Deck is a stack of them. */
+html[data-theme] .duel-card-back { border: max(1px, calc(var(--card-w) * 0.035)) solid var(--card-back-edge);
+  border-radius: min(6px, calc(var(--card-w) * 0.1));
+  background: var(--card-back) var(--card-back-mark) center / 62% no-repeat; }
+html[data-theme] .duel-pile-stack.depth-1 { box-shadow: 3px 3px 0 -1px var(--text-3); }
+html[data-theme] .duel-pile-stack.depth-2 { box-shadow: 3px 3px 0 -1px var(--text-3), 6px 6px 0 -2px var(--border); }
+html[data-theme] .duel-pile-stack.depth-3 { box-shadow: 3px 3px 0 -1px var(--text-3), 6px 6px 0 -2px var(--border), 9px 9px 0 -3px var(--border-soft); }
+/* Cards stand on the field: a shadow under each (not under a pile's stack, which has its own). */
+html[data-theme] :is(.duel-card, .duel-pile) :is(.duel-card-face, .duel-card-back:not(.duel-pile-stack)) { box-shadow: var(--card-shadow); border-radius: min(6px, calc(var(--card-w) * 0.1)); }
+html[data-theme] .duel-card-face .card-image-small { border-radius: 4px; }
+
+/* Your hand: a card you can play stands a little higher than the rest. */
+html[data-theme] .duel-hand .duel-card { border-radius: 8px; transition: translate 0.15s ease-out, rotate 0.15s ease-out; }
+html[data-theme] .duel-hand .duel-card:hover:not(.selectable, .picked) { background: transparent; }
+html[data-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action, .chain, .selectable, .picked) { translate: 0 calc(var(--card-w) * -0.1); }
+
+@media (min-width: 761px) {
+  /* The tilt: the mat leans away as a table does, the far side smaller. The hands and everything else stay upright.
+     The near edge comes out a little wider than the mat is laid out, so the zones leave room for it. */
+  html[data-theme] .duel-board { overflow: hidden; }
+  /* The players' panels stand beside the field, not above and below it (YGO-240): less of the height is fixed, and
+     the left column (--hud-w and its gap) comes off the width. */
+  html.workspace[data-theme] .duel-board { --board-rows: 7; --board-fixed: 7.5rem;
+    --zone-full: clamp(30px, min(calc((100cqw - 4.4rem - var(--hud-w)) / 9.6), calc((100cqh - var(--board-fixed)) / var(--board-rows))), 120px); }
+  html.workspace[data-theme] .duel-board:has(.duel-middle-phases) { --board-rows: 5.95; --board-fixed: 9.5rem; }
+  html[data-theme] .duel-field { perspective: 1300px; perspective-origin: 50% 45%; }
+  html[data-theme] .duel-mat { transform: rotateX(16deg); transform-origin: 50% 60%; }
+  html[data-theme] .duel-mat::before { inset: -14% -12%; }
+
+  /* The fan: each card turned about a point below it and lowered the further it is from the middle (pages/duel/fan.ts).
+     The card under the pointer straightens and rises; the strip below it keeps the pointer on it as it does. */
+  html[data-theme] .duel-hand:not(.duel-hand-theirs) { padding-top: calc(var(--card-w) * 0.14); padding-bottom: calc(var(--card-w) * 0.3); }
+  html[data-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card { transform-origin: 50% 130%; rotate: var(--fan-turn, 0deg);
+    translate: 0 calc(var(--fan-drop, 0) * var(--card-w)); margin: 0 calc(var(--card-w) * -0.04); }
+  html[data-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action, .chain, .selectable, .picked) {
+    translate: 0 calc(var(--fan-drop, 0) * var(--card-w) - var(--card-w) * 0.14); }
+  html[data-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(:hover, :focus-visible) { rotate: 0deg;
+    translate: 0 calc(var(--card-w) * -0.28); z-index: 3; }
+  html[data-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:hover::after { content: ""; position: absolute; left: 0; right: 0;
+    top: 100%; height: calc(var(--card-w) * 0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .duel-hand .duel-card { transition: none; }
+}
+
+/* ---- The Arena HUD (YGO-240) ------------------------------------------------------------------------------------
+   The players' panels, the turn, the phases and the turn's two big buttons. From tablet width up the board has a
+   left column: the opponent's panel at the top, yours at the bottom, the turn between them (with the phases as a
+   rail when the field's middle row holds Extra Monster Zones), and the buttons stand under the side panel. On a
+   phone the panels are slim bars above and below the field and the buttons sit under the board. */
+html[data-theme] .duel-player { --side: var(--opp-rgb); --side-c: var(--opp); position: relative; display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 0.5rem; margin: 0.2rem 0.3rem;
+  padding: 0.35rem 0.6rem 0.45rem; border: 1.5px solid rgba(var(--side), 0.5); border-radius: 12px; background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-theme] .duel-player.mine { --side: var(--you-rgb); --side-c: var(--you); margin-top: 0.45rem; }
+/* Whose turn it is: that player's panel is lit. */
+html[data-theme] .duel-player.active { border-color: var(--side-c); box-shadow: 0 0 18px rgba(var(--side), 0.4); }
+html[data-theme] .duel-player .player-avatar { margin: 0; width: 2rem; height: 2rem; font-size: 0.75rem; border: 2px solid var(--side-c);
+  background: var(--surface-3); color: var(--text); }
+html[data-theme] .duel-player-who { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+html[data-theme] .duel-player-name { max-width: 100%; padding: 0.1rem 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--side-c); color: var(--side-ink); font: 800 0.85rem/1.25 var(--font-display); letter-spacing: 0.04em;
+  text-transform: uppercase; transform: skewX(-10deg); }
+html[data-theme] .duel-player-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem;
+  line-height: 1.3; color: var(--text-2); }
+html[data-theme] .duel-player .duel-lp { font-size: 1.35rem; font-weight: 800; line-height: 1; white-space: nowrap; color: var(--text);
+  font-variant-numeric: tabular-nums; }
+html[data-theme] .duel-player .duel-lp small { font-size: 0.55em; font-weight: 700; letter-spacing: 0.1em; color: var(--text-2); }
+html[data-theme] .duel-lp-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); }
+html[data-theme] .duel-lp-bar { position: relative; }
+html[data-theme] .duel-lp-fill { position: relative; display: block; height: 100%; border-radius: 3px; background-color: var(--side-c);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.28) 0 6px, transparent 6px 14px); }
+/* Life Points just lost stay lit on the bar for a moment, then drain. */
+html[data-theme] .duel-lp-trail { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--bad); }
+html[data-theme] .duel-lp-trail.falling { transition: width calc(0.5s * var(--fx-scale, 1)) ease-in calc(0.7s * var(--fx-scale, 1)); }
+/* A hit: the panel flashes red and jolts, and the number stays red while it counts down. A gain flashes green. */
+html[data-theme] .duel-player { isolation: isolate; }
+html[data-theme] .duel-player-flash { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--bad);
+  opacity: 0; animation: duel-panel-flash calc(1.1s * var(--fx-scale, 1)) ease-out; }
+html[data-theme] .duel-player-flash.up { background: var(--good); }
+html[data-theme] .duel-player:has(> .duel-player-flash.down) { animation: duel-panel-jolt 0.4s ease-out; }
+html[data-theme] .duel-player:has(> .duel-player-flash.down) .duel-lp { color: var(--bad); }
+html[data-theme] .duel-player:has(> .duel-player-flash.up) .duel-lp { color: var(--good); }
+@keyframes duel-panel-flash { 0% { opacity: 0.6; } 100% { opacity: 0; } }
+@keyframes duel-panel-jolt { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); } }
+
+/* The change itself, large over the side of the field it belongs to (Hud.LifeChanges): it lands, holds, and lifts
+   away. From tablet width up the layer covers the field's column; on a phone, the board. */
+html[data-theme] .duel-hits { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+html[data-theme] .duel-hit { position: absolute; left: 50%; top: 30%; white-space: nowrap; font-size: clamp(2.4rem, 9cqw, 4.5rem);
+  font-weight: 800; line-height: 1; letter-spacing: 0.01em; color: var(--bad); paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em var(--bg); text-shadow: 0 0 0.5em var(--bad); font-variant-numeric: tabular-nums;
+  transform: translate(-50%, -50%); animation: duel-hit calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
+html[data-theme] .duel-hit.mine { top: 63%; }
+html[data-theme] .duel-hit.up { color: var(--good); text-shadow: 0 0 0.5em var(--good); font-size: clamp(2rem, 7cqw, 3.4rem); }
+@keyframes duel-hit { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
+  16% { transform: translate(-50%, -50%) scale(1); } 72% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -110%) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] .duel-hit { animation-name: duel-banner-fade; }
+  html[data-theme] .duel-player:has(> .duel-player-flash.down) { animation: none; }
+  html[data-theme] .duel-lp-trail.falling { transition: none; }
+}
+html[data-theme] .duel-turn-marker { display: none; }
+
+/* The phases. The light that slides to the current one is yellow on your turn and the opponent's colour on theirs. */
+html[data-theme] .duel-phase-light { border-radius: 999px; background: var(--opp); box-shadow: 0 0 12px rgba(var(--opp-rgb), 0.5); }
+html[data-theme] .duel-phases.mine .duel-phase-light { background: var(--hot); box-shadow: 0 0 14px rgba(var(--hot-rgb), 0.6); }
+html[data-theme] .duel-phases li > * { border-radius: 999px; color: var(--text-2); }
+html[data-theme] .duel-phases li.current > * { color: var(--side-ink); }
+html[data-theme] .duel-phases.mine li.current > * { color: var(--hot-ink); }
+html[data-theme] .duel-phases button { color: var(--accent); border-color: var(--accent); }
+
+/* What's asked, under your hand: a rounded bar. */
+html[data-theme] .duel-field > .duel-middle { border: 1.5px solid var(--border); border-radius: 14px; background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-theme] .duel-field > .duel-middle.asking { border-color: var(--accent); box-shadow: 0 0 14px rgba(var(--glow), 0.25); }
+
+/* The turn's two big buttons: on to battle (or, from the Battle Phase, to Main Phase 2), and ending the turn. */
+html[data-theme] .duel-actions { display: flex; gap: 0.6rem; order: -1; }
+html[data-theme] .duel-board { order: -2; }
+html[data-theme] .duel-actions button { flex: 1; min-height: 2.9rem; border-radius: 14px; font-family: var(--font-display); font-weight: 800;
+  letter-spacing: 0.1em; text-transform: uppercase; transition: transform 0.06s, box-shadow 0.06s, filter 0.15s; }
+html[data-theme] .duel-action-next { border: 0; color: var(--hot-ink); font-size: 1.1rem; background-color: var(--hot);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px);
+  box-shadow: 0 5px 0 var(--hot-low), 0 0 20px rgba(var(--hot-rgb), 0.35); }
+html[data-theme] .duel-action-next:hover:not(:disabled) { background-color: var(--hot); color: var(--hot-ink); filter: brightness(1.07); }
+html[data-theme] .duel-action-next:disabled { box-shadow: 0 5px 0 var(--hot-low); }
+html[data-theme] .duel-action-end { border: 1.5px solid var(--border); color: var(--text); font-size: 0.95rem; box-shadow: 0 4px 0 var(--border);
+  background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-theme] .duel-action-end:hover:not(:disabled) { border-color: var(--text-3); background-color: var(--surface-2); }
+html[data-theme] .duel-actions button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+html[data-theme] .duel-action-next:active:not(:disabled) { box-shadow: 0 2px 0 var(--hot-low); }
+@media (prefers-reduced-motion: reduce) { html[data-theme] .duel-actions button { transition: none; } }
+
+@media (min-width: 761px) {
+  /* The board: a left column and the field. */
+  html[data-theme] .duel-board { --hud-w: 12rem; display: grid; grid-template-columns: var(--hud-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "them field" "turn field" "me field"; column-gap: 0.8rem;
+    padding: 0.7rem; }
+  html[data-theme] .duel-field { grid-area: field; align-self: center; min-width: 0; }
+  html[data-theme] .duel-hits { grid-area: field; }
+  html[data-theme] .duel-topline .duel-turn { display: none; }
+
+  /* A panel: the picture stands out of its top corner, the name beside it, the Life Points large. */
+  html[data-theme] .duel-player { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; margin: 1.1rem 0 0; padding: 0.55rem 0.75rem 0.8rem;
+    border-width: 2px; border-radius: 18px; box-shadow: 0 5px 0 rgba(var(--side), 0.22); }
+  html[data-theme] .duel-player.active { box-shadow: 0 5px 0 rgba(var(--side), 0.3), 0 0 24px rgba(var(--side), 0.4); }
+  html[data-theme] .duel-player.theirs { grid-area: them; align-self: start; }
+  html[data-theme] .duel-player.mine { grid-area: me; align-self: end; margin-top: 1.1rem; margin-bottom: 5px; }
+  html[data-theme] .duel-player .player-avatar { position: absolute; left: 0.6rem; top: -1.1rem; width: 3.2rem; height: 3.2rem;
+    font-size: 1.05rem; border-width: 3px; box-shadow: 0 3px 0 rgba(var(--side), 0.35); }
+  html[data-theme] .duel-player-who { margin-left: 3.5rem; min-height: 2rem; }
+  html[data-theme] .duel-player-name { padding: 0.1rem 0.4rem; font-size: 0.8rem; letter-spacing: 0.02em; }
+  html[data-theme] .duel-player .duel-lp { font-size: 2.3rem; }
+  html[data-theme] .duel-player .duel-lp small { font-size: 0.32em; }
+  html[data-theme] .duel-lp-bar { height: 10px; border-radius: 5px; }
+
+  /* The turn: a diamond with its number, and whose it is on a slanted tag in that player's colour. */
+  html[data-theme] .duel-turn-marker { --side: var(--opp-rgb); --side-c: var(--opp); grid-area: turn; align-self: center; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 0.5rem 0; }
+  html[data-theme] .duel-turn-marker.mine { --side: var(--you-rgb); --side-c: var(--you); }
+  html[data-theme] .duel-turn-gem { position: relative; isolation: isolate; width: 7.4rem; height: 7.4rem; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-family: var(--font-display); }
+  html[data-theme] .duel-turn-gem::before { content: ""; position: absolute; inset: 14.6%; z-index: -1; transform: rotate(45deg);
+    border: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 0 22px rgba(var(--glow), 0.3); background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+  html[data-theme] .duel-turn-gem span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-2); }
+  html[data-theme] .duel-turn-gem strong { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+  html[data-theme] .duel-turn-whose { max-width: 100%; padding: 0.4rem 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--side-c); color: var(--side-ink); font: 800 0.82rem/1.1 var(--font-display); letter-spacing: 0.1em;
+    text-transform: uppercase; transform: skewX(-10deg) rotate(-3deg); box-shadow: 0 4px 0 rgba(var(--side), 0.35); }
+
+  /* The phases as words, each a pill. On the line between the sides they spread along it; as the rail (Master Rule 4
+     and 5) they stand in a column under the turn, which shrinks to a tag to leave them the room. */
+  html[data-theme] .duel-phase-word { display: inline; }
+  html[data-theme] .duel-phase-short { display: none; }
+  html[data-theme] .duel-phases li > * { min-width: 0; padding: 0.3rem 0.85rem; border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 0.74rem; line-height: 1.25; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+  html[data-theme] .duel-phases li.current > * { border-color: transparent; background: transparent; }
+  html[data-theme] .duel-phases button:hover:not(:disabled) { background: var(--surface-2); }
+  html[data-theme] .duel-phases li.current > button:hover:not(:disabled) { background: transparent; }
+  html[data-theme] .duel-middle-phases .duel-phases { width: 100%; justify-content: space-between; padding: 0; border: 0; border-radius: 0;
+    background: none; }
+  html[data-theme] .duel-turn-marker.with-rail { gap: 0.55rem; }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-gem { width: auto; height: auto; flex-direction: row; align-items: baseline; gap: 0.4rem;
+    padding: 0.3rem 0.8rem; }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-gem::before { inset: 0; transform: none; border-width: 2px; border-radius: 10px; box-shadow: none; }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-gem span { font-size: 0.8rem; letter-spacing: 0.1em; color: var(--text); }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-gem strong { font-size: 1rem; }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-whose { padding: 0.3rem 0.7rem; font-size: 0.72rem; transform: skewX(-10deg); box-shadow: none; }
+  html[data-theme] .duel-turn-marker .duel-phases { flex-direction: column; align-items: center; gap: 0.4rem; margin-top: 0.2rem; }
+  html[data-theme] .duel-turn-marker .duel-phases::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px;
+    margin-left: -2px; border-radius: 2px; background: linear-gradient(180deg, var(--opp), var(--you)); }
+  html[data-theme] .duel-turn-marker .duel-phases li > * { display: block; min-width: 6.4rem; text-align: center; }
+
+  /* The big buttons, under the side panel. */
+  html.workspace[data-theme] .duel-layout:has(> .duel-actions) { grid-template-rows: minmax(0, 1fr) auto; }
+  html.workspace[data-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1 / -1; }
+  html.workspace[data-theme] .duel-layout > .duel-sidebar { grid-column: 2; grid-row: 1; }
+  html.workspace[data-theme] .duel-layout > .duel-actions { grid-column: 2; grid-row: 2; flex-direction: column; gap: 0.7rem; padding-bottom: 5px; }
+  html[data-theme] .duel-action-next { min-height: 3.4rem; font-size: 1.3rem; border-radius: 16px; }
+}
+/* A short window: the column's pieces shrink so the three still fit its height. */
+@media (min-width: 761px) and (max-height: 760px) {
+  html[data-theme] .duel-player { padding: 0.4rem 0.7rem 0.6rem; }
+  html[data-theme] .duel-player .duel-lp { font-size: 1.8rem; }
+  html[data-theme] .duel-turn-gem { width: 6rem; height: 6rem; }
+  html[data-theme] .duel-turn-gem strong { font-size: 2rem; }
+  html[data-theme] .duel-turn-marker { gap: 0.7rem; }
+  html[data-theme] .duel-turn-marker.with-rail .duel-turn-whose { display: none; }
+  html[data-theme] .duel-turn-marker .duel-phases { gap: 0.25rem; }
+  html[data-theme] .duel-turn-marker .duel-phases li > * { padding: 0.18rem 0.7rem; font-size: 0.7rem; }
+}
+/* A window taller than wide (a tablet held upright): the buttons go between the board and the side panel. */
+@media (min-width: 761px) and (max-aspect-ratio: 1/1) {
+  html.workspace[data-theme] .duel-layout:has(> .duel-actions) { grid-template-rows: auto auto minmax(0, 1fr); }
+  html.workspace[data-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1; }
+  html.workspace[data-theme] .duel-layout > .duel-actions { grid-column: 1; grid-row: 2; flex-direction: row; padding-bottom: 5px; }
+  html.workspace[data-theme] .duel-layout > .duel-sidebar { grid-column: 1; grid-row: 3; }
+}
+
+/* ---- The Arena panels (YGO-241) --------------------------------------------------------------------------------
+   The side panel (its tabs, the card, the log, Settings), everything asked over the board (a dialog and its buttons,
+   the cards to pick from, positions, the action menu), and what crosses the board for a moment (whose turn it is,
+   coins and dice, how the duel ended). Same markup and behaviour as before; a panel is a rounded, textured box, an
+   answer is a button with an edge under it, and the yellow one is the answer that goes on. */
+html[data-theme] :is(.duel-preview, .duel-log, .duel-settings, .duel-sidebar > .hand-test-panel) { border: 1.5px solid var(--border);
+  border-radius: 16px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-theme] .duel-sidebar > .hand-test-panel { padding: 0.8rem 0.9rem; }
+html[data-theme] :is(.duel-sidebar > *, .duel-sidebar ol, .duel-card-text, .duel-dialog, .duel-picker, .duel-name-results) {
+  scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* The side panel's tabs: one track, the open tab filled. */
+html[data-theme] nav.tabs.duel-tabs { flex-wrap: nowrap; gap: 0.2rem; width: auto; overflow: visible; padding: 0.25rem; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--surface); }
+html[data-theme] .duel-tabs button { flex: 1 1 0; min-width: 0; padding: 0.4rem 0.3rem; border: 0; border-radius: 10px; background: transparent;
+  color: var(--text-2); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+html[data-theme] .duel-tabs button:hover:not(.active) { background: var(--surface-2); color: var(--text); }
+html[data-theme] .duel-tabs button.active { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 rgba(var(--glow), 0.4); }
+html[data-theme] .duel-tabs .tab-count { margin-left: 0.35rem; padding: 0 0.35rem; border-radius: 999px; background: var(--accent);
+  color: var(--accent-ink); font-size: 0.68rem; letter-spacing: 0; }
+
+/* The card: its picture, its name, its type as chips (the first in its frame's colour), ATK and DEF as tiles, its text. */
+html[data-theme] .duel-preview { gap: 0.7rem; padding: 0.8rem; }
+html[data-theme] .duel-preview:not(.empty) > div { text-align: left; }
+@media (max-width: 760px) { html[data-theme] .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { align-self: start; } }
+html[data-theme] .duel-preview .card-image-full { border-radius: 8px; box-shadow: var(--card-shadow); }
+html[data-theme] .duel-preview h3 { margin: 0 0 0.45rem; font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+html[data-theme] .duel-card-chips { list-style: none; margin: 0 0 0.5rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+html[data-theme] .duel-card-chips li { padding: 0.1rem 0.55rem; border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface-2);
+  color: var(--text); font-size: 0.72rem; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+html[data-theme] .duel-card-chips li.frame { border-color: transparent; background: var(--frame, var(--frame-effect)); color: var(--frame-ink);
+  font-weight: 700; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14); }
+html[data-theme] .duel-card-chips .normal { --frame: var(--frame-normal); }
+html[data-theme] .duel-card-chips .spell { --frame: var(--frame-spell); }
+html[data-theme] .duel-card-chips .trap { --frame: var(--frame-trap); }
+html[data-theme] .duel-card-chips .fusion { --frame: var(--frame-fusion); }
+html[data-theme] .duel-card-chips .ritual { --frame: var(--frame-ritual); }
+html[data-theme] .duel-card-chips .synchro { --frame: var(--frame-synchro); }
+html[data-theme] .duel-card-chips .xyz { --frame: var(--frame-xyz); }
+html[data-theme] .duel-card-chips .link { --frame: var(--frame-link); }
+html[data-theme] .duel-card-chips .token { --frame: var(--frame-token); }
+html[data-theme] .duel-card-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin: 0 0 0.55rem; }
+html[data-theme] .duel-card-stats > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.4rem;
+  padding: 0.3rem 0.6rem; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface-2); text-align: left; }
+html[data-theme] .duel-card-stats dt { font: 700 0.68rem/1 var(--font-display); letter-spacing: 0.14em; color: var(--text-2); }
+html[data-theme] .duel-card-stats dd { margin: 0; font: 800 1.25rem/1.15 var(--font-display); font-variant-numeric: tabular-nums; text-align: right; }
+html[data-theme] .duel-card-stats dd small { display: block; font: 500 0.66rem/1.2 "Rubik Variable", system-ui, sans-serif; color: var(--text-2); }
+html[data-theme] .duel-card-stats .up { border-color: var(--good-line); }
+html[data-theme] .duel-card-stats .up dd { color: var(--good); }
+html[data-theme] .duel-card-stats .down { border-color: var(--bad-line); }
+html[data-theme] .duel-card-stats .down dd { color: var(--bad); }
+html[data-theme] .duel-preview-relations { text-align: left; margin-bottom: 0.4rem; }
+html[data-theme] .duel-preview p.duel-card-text { margin: 0; padding: 0.55rem 0.65rem; border-radius: 10px; background: var(--surface-2);
+  text-align: left; line-height: 1.45; }
+
+/* What happened: each line starts with a diamond in its player's colour; a new turn is a bar in that colour. */
+html[data-theme] .duel-log { padding: 0.6rem 0.7rem; }
+html[data-theme] .duel-log li { position: relative; padding: 0.3rem 0 0.3rem 1.1rem; border-bottom: 1px dashed var(--border-soft);
+  color: var(--text); line-height: 1.35; }
+html[data-theme] .duel-log li::before { content: ""; position: absolute; left: 0.15rem; top: 0.68rem; width: 0.42rem; height: 0.42rem;
+  border-radius: 1px; background: var(--opp); transform: rotate(45deg); }
+html[data-theme] .duel-log li.mine::before { background: var(--you); }
+html[data-theme] .duel-log li.turn { --side: var(--opp-rgb); margin: 0.55rem 0 0.3rem; padding: 0.3rem 0.6rem; border: 0;
+  border-left: 4px solid rgb(var(--side)); border-radius: 8px; background: rgba(var(--side), 0.16); color: var(--text);
+  font: 700 0.72rem/1.3 var(--font-display); letter-spacing: 0.1em; }
+html[data-theme] .duel-log li.turn.mine { --side: var(--you-rgb); background: rgba(var(--side), 0.16); border-left-color: rgb(var(--side));
+  color: var(--text); }
+html[data-theme] .duel-log li.turn::before { content: none; }
+
+/* Settings: each one's name in the display face. */
+html[data-theme] .duel-settings { padding: 0.9rem; }
+html[data-theme] .duel-settings-label, html[data-theme] .duel-settings-check span { font: 700 0.76rem/1.3 var(--font-display);
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); }
+html[data-theme] .duel-settings-label strong { letter-spacing: 0.02em; color: var(--accent); }
+html[data-theme] .duel-settings p { font-size: 0.78rem; line-height: 1.4; }
+
+/* A dialog: a panel edged in the accent, its title on a band that stays put while a long list scrolls under it. */
+html[data-theme] .duel-dialog { width: min(30rem, 100%); padding: 0 1rem 0.95rem; border: 2px solid var(--accent); border-radius: 18px;
+  background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 5px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-theme] .duel-dialog header { position: sticky; top: 0; z-index: 2; align-items: center; margin: 0 -1rem 0.7rem; padding: 0.55rem 1rem;
+  border-bottom: 1.5px solid var(--border); background: var(--surface-2); }
+html[data-theme] .duel-dialog header h2 { display: flex; align-items: baseline; gap: 0.55rem; font-size: 1.05rem; font-weight: 800; line-height: 1.25; }
+html[data-theme] .duel-dialog header h2::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 1px;
+  background: var(--accent); transform: translateY(-0.08rem) rotate(45deg); }
+html[data-theme] .duel-dialog header button.link { flex: none; padding: 0.12rem 0.65rem; border: 1.5px solid var(--border); border-radius: 999px;
+  color: var(--text-2); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+html[data-theme] .duel-dialog header button.link:hover:not(:disabled) { border-color: var(--text-3); color: var(--text); }
+html[data-theme] .duel-dialog input:not([type="checkbox"], [type="range"]) { border-width: 1.5px; border-radius: 10px; }
+/* How a duel ended, for the player who won or lost it: the band says so. */
+html[data-theme] .duel-dialog:is(.win, .lose) header { border-bottom: 0; }
+html[data-theme] .duel-dialog:is(.win, .lose) header h2 { color: inherit; font-size: 1.5rem; letter-spacing: 0.06em; text-transform: uppercase; }
+html[data-theme] .duel-dialog:is(.win, .lose) header h2::before { background: currentColor; }
+html[data-theme] .duel-dialog.win { border-color: var(--hot); }
+html[data-theme] .duel-dialog.win header { background-color: var(--hot); color: var(--hot-ink);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px); }
+html[data-theme] .duel-dialog.lose { border-color: var(--bad); box-shadow: 0 5px 0 var(--bad-line), var(--shadow); }
+html[data-theme] .duel-dialog.lose header { background: var(--bad); color: var(--side-ink); }
+html[data-theme] .duel-dialog:is(.win, .lose) header button.link { border-color: currentColor; color: inherit; }
+
+/* Why it's asked: the chain so far, or the last thing that happened. */
+html[data-theme] .duel-chain { gap: 0.3rem; margin-bottom: 0.55rem; }
+html[data-theme] .duel-chain li, html[data-theme] .duel-dialog p.duel-context { padding: 0.35rem 0.6rem; border-left: 3px solid var(--accent);
+  border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 0.86rem; line-height: 1.4; }
+
+/* An answer: a button with an edge under it that it sinks onto when pressed. Yellow goes on (Confirm, Yes, Show). */
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button) {
+  padding: 0.5rem 1.1rem; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text);
+  font-family: var(--font-display); font-weight: 700; letter-spacing: 0.05em; text-decoration: none; box-shadow: 0 3px 0 var(--border);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.15s; }
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button):hover:not(:disabled) {
+  border-color: var(--text-3); background: var(--surface-3); color: var(--text); }
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button):active:not(:disabled) {
+  transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary {
+  border-color: transparent; background-color: var(--hot); color: var(--hot-ink); font-weight: 800; box-shadow: 0 3px 0 var(--hot-low);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px); }
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary:hover:not(:disabled) {
+  border-color: transparent; background-color: var(--hot); color: var(--hot-ink); filter: brightness(1.07); }
+html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button).primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--hot-low); }
+html[data-theme] .duel-buttons { gap: 0.55rem; margin-top: 0.7rem; padding-bottom: 3px; }
+html[data-theme] .duel-dialog-folded { gap: 0.6rem; }
+html[data-theme] .duel-dialog-folded > button { box-shadow: 0 3px 0 var(--border), var(--shadow); }
+html[data-theme] .duel-dialog-folded > button.primary { box-shadow: 0 3px 0 var(--hot-low), var(--shadow); }
+/* A list of options or card names: plain rows, so a long one reads as a list. */
+html[data-theme] .duel-buttons.column > button { justify-content: flex-start; text-align: left; font-family: inherit; font-weight: 500;
+  letter-spacing: 0; line-height: 1.35; white-space: normal; }
+/* How many counters to take from each card: a row per card (the class is also the counter badge on a card: undo its look). */
+html[data-theme] label.duel-counter { padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 0.9rem;
+  font-weight: 500; line-height: 1.3; white-space: normal; }
+html[data-theme] .duel-name-results > button { border-radius: 9px; box-shadow: none; }
+html[data-theme] .duel-name-results > button:active:not(:disabled) { transform: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.duel-buttons, .duel-dialog-folded, .duel-dialog-actions, .duel-dialog) > :is(button, a.button),
+  html[data-theme] :is(.duel-pick, .duel-position) { transition: none; }
+}
+
+/* The cards to pick from, and a pile's cards: each on a tile that lifts under the pointer. A picked one is edged in the
+   accent and ticked. A tile lit for an action or a chain keeps that outline (the board's own rule). */
+html[data-theme] .duel-picker { gap: 0.5rem; padding: 4px 3px 6px; }
+html[data-theme] .duel-pick { padding: 0.4rem 0.35rem; border-width: 2px; border-style: solid; border-radius: 12px; background: var(--surface-2);
+  color: var(--text); transition: transform 0.08s, border-color 0.12s; }
+html[data-theme] .duel-pick:not(.action, .chain, .picked) { border-color: var(--border); }
+html[data-theme] .duel-pick:not(.action, .chain) { box-shadow: 0 3px 0 var(--border); }
+html[data-theme] .duel-pick:hover:not(:disabled) { transform: translateY(-2px); background: var(--surface-3); }
+html[data-theme] .duel-pick:hover:not(:disabled, .action, .chain, .picked) { border-color: var(--text-3); }
+html[data-theme] .duel-pick :is(.card-image-small, .duel-card-back) { border-radius: 4px; }
+html[data-theme] .duel-pick.picked { border-color: var(--accent); background-color: var(--surface-2);
+  background-image: linear-gradient(var(--accent-wash), var(--accent-wash)); box-shadow: 0 3px 0 var(--accent-line); }
+html[data-theme] .duel-pick.picked::after { content: "✓"; position: absolute; top: 0.2rem; right: 0.2rem; width: 1.25rem; height: 1.25rem;
+  display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.75rem; font-weight: 800; }
+html[data-theme] .duel-sort-badge { font-family: var(--font-display); }
+/* A position to summon in. */
+html[data-theme] .duel-position { border: 2px solid var(--border); border-radius: 14px; background: var(--surface-2); color: var(--text);
+  box-shadow: 0 3px 0 var(--border); transition: transform 0.08s, border-color 0.12s; }
+html[data-theme] .duel-position:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); background: var(--surface-3); }
+html[data-theme] .duel-position small { font: 700 0.76rem/1.25 var(--font-display); letter-spacing: 0.03em; }
+
+/* A card's actions, where you clicked it. */
+html[data-theme] .duel-menu { padding: 0.3rem; border: 2px solid var(--accent); border-radius: 14px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 4px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-theme] .duel-menu-title { padding: 0.3rem 0.6rem 0.4rem; border-bottom: 1.5px solid var(--border); color: var(--text-2);
+  font: 700 0.68rem/1.3 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; }
+html[data-theme] .duel-menu button { padding: 0.5rem 0.65rem; border-radius: 9px; color: var(--text); font-weight: 600; }
+html[data-theme] .duel-menu button:hover:not(:disabled), html[data-theme] .duel-menu button:focus-visible { background: var(--hot);
+  color: var(--hot-ink); }
+html[data-theme] .duel-menu .duel-menu-cancel { border-top: 1.5px solid var(--border); border-radius: 0 0 9px 9px; color: var(--text-2);
+  font-weight: 500; }
+html[data-theme] .duel-menu .duel-menu-cancel:hover:not(:disabled), html[data-theme] .duel-menu .duel-menu-cancel:focus-visible {
+  background: var(--surface-2); color: var(--text); }
+
+/* Whose turn it is, across the board: a slanted band in that player's colour (the band is the text's ::before, so
+   the text stays upright and the entrance animation, which owns the transform, carries both). */
+html[data-theme] .duel-turn-banner { --side: var(--opp-rgb); }
+html[data-theme] .duel-turn-banner.mine { --side: var(--you-rgb); }
+html[data-theme] .duel-turn-banner span, html[data-theme] .duel-turn-banner.mine span { position: relative; isolation: isolate;
+  padding: 0.45rem 3.2rem; border: 0; background: none; color: var(--side-ink); font-family: var(--font-display); font-weight: 800;
+  letter-spacing: 0.12em; white-space: nowrap; }
+html[data-theme] .duel-turn-banner span::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg);
+  background: rgb(var(--side)); box-shadow: 0 6px 0 rgba(var(--side), 0.4), 0 0 26px rgba(var(--side), 0.55); }
+
+/* Coins and dice. */
+html[data-theme] .duel-toss { padding: 0.7rem 1.3rem 1rem; border: 2px solid var(--accent); border-radius: 18px; background-color: var(--surface);
+  background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px);
+  box-shadow: 0 5px 0 rgba(var(--glow), 0.3), var(--shadow); }
+html[data-theme] .duel-toss-title { font: 700 0.78rem/1.3 var(--font-display); letter-spacing: 0.12em; color: var(--text); }
+html[data-theme] .duel-toss-item { font-family: var(--font-display); }
+html[data-theme] .duel-toss-item:is(.heads, .tails) { border-color: var(--hot-low); color: var(--hot-ink);
+  background: radial-gradient(circle at 35% 30%, #fff, var(--hot) 55%, var(--hot-low)); box-shadow: 0 3px 0 var(--hot-low); }
+html[data-theme] .duel-toss-item.die { border: 0; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 3px 0 var(--text-3); }
+
+/* How the duel ended, across the board: a band like the turn's, yellow for a win, red for a loss. */
+html[data-theme] .duel-end { --band: var(--surface); --band-ink: var(--text); --band-low: var(--border);
+  background: radial-gradient(ellipse at center, var(--vignette), transparent 75%); }
+html[data-theme] .duel-end.win { --band: var(--hot); --band-ink: var(--hot-ink); --band-low: var(--hot-low); }
+html[data-theme] .duel-end.lose { --band: var(--bad); --band-ink: var(--side-ink); --band-low: var(--bad-line); }
+html[data-theme] .duel-end span, html[data-theme] .duel-end:is(.win, .lose, .draw) span { position: relative; isolation: isolate;
+  padding: 0.3rem 3.6rem; color: var(--band-ink); font-family: var(--font-display); font-weight: 800; text-shadow: none; white-space: nowrap; }
+html[data-theme] .duel-end span::before { content: ""; position: absolute; inset: 0; z-index: -1; transform: skewX(-14deg);
+  background-color: var(--band); box-shadow: 0 8px 0 var(--band-low), var(--shadow); }
+html[data-theme] .duel-end.win span::before { background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 14px, transparent 14px 36px); }
+@media (max-width: 600px) {
+  html[data-theme] .duel-end span { padding: 0.3rem 2rem; font-size: clamp(1.8rem, 9vw, 2.6rem); letter-spacing: 0.06em; }
+  html[data-theme] .duel-turn-banner span { padding: 0.4rem 2rem; }
+}
+
+/* ---- The Arena in motion (YGO-242) -----------------------------------------------------------------------------
+   What useBoardAnimations draws over the board for a moment (each a small element in the effects layer, in the
+   colour of the player it belongs to: --fx-rgb), the light that runs along the middle line when the phase changes,
+   and the board's idle life: specks drifting up the sky, the current phase's light breathing, your playable cards
+   bobbing in your hand. All of it stops with the Animations setting (the board is .still); the idle life and the
+   sweep also stop when the device asks for reduced motion. */
+html[data-theme] .duel-fx-bit { position: absolute; pointer-events: none; will-change: transform, opacity; }
+/* A card landing: a ring across the floor; a Special Summon also stands a pillar of light on its zone. */
+html[data-theme] .duel-fx-ring { border-radius: 50%; border: 4px solid rgb(var(--fx-rgb));
+  background: radial-gradient(circle, transparent 35%, rgba(var(--fx-rgb), 0.4) 70%, transparent 71%);
+  box-shadow: 0 0 22px 2px rgba(var(--fx-rgb), 0.85), inset 0 0 18px rgba(var(--fx-rgb), 0.6); }
+html[data-theme] .duel-fx-beam { transform-origin: 50% 100%; border-radius: 45% 45% 10px 10px / 14% 14% 10px 10px; filter: blur(1.5px);
+  background: linear-gradient(0deg, var(--fx-core) 0, rgba(var(--fx-rgb), 0.9) 16%, rgba(var(--fx-rgb), 0.4) 60%, transparent 100%); }
+/* An attack landing: a flash, a slash, sparks. */
+html[data-theme] .duel-fx-burst { border-radius: 50%;
+  background: radial-gradient(circle, var(--fx-core) 0, rgba(var(--fx-rgb), 0.85) 32%, transparent 70%); }
+html[data-theme] .duel-fx-slash { clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+  background: linear-gradient(90deg, rgb(var(--fx-rgb)), var(--fx-core) 35% 65%, rgb(var(--fx-rgb))); }
+html[data-theme] .duel-fx-spark { border-radius: 2px; background: linear-gradient(90deg, transparent, rgb(var(--fx-rgb)) 60%, var(--fx-core)); }
+/* A destroyed card's pieces (its picture, cut up), and the light a broken or Tributed card leaves. */
+html[data-theme] .duel-fx-shard { background-color: var(--surface-3); background-repeat: no-repeat; }
+html[data-theme] .duel-fx-shard.back { background-color: var(--card-back); border: 1px solid var(--card-back-edge); }
+html[data-theme] .duel-fx-shard.s0 { clip-path: polygon(0 0, 100% 8%, 82% 100%, 6% 86%); }
+html[data-theme] .duel-fx-shard.s1 { clip-path: polygon(10% 0, 100% 0, 100% 80%, 0 100%); }
+html[data-theme] .duel-fx-shard.s2 { clip-path: polygon(0 12%, 90% 0, 100% 100%, 14% 92%); }
+html[data-theme] .duel-fx-mote { border-radius: 50%; background: radial-gradient(circle, var(--fx-core) 0, rgb(var(--fx-rgb)) 45%, transparent 75%);
+  box-shadow: 0 0 10px 3px rgba(var(--fx-rgb), 0.7); }
+
+/* The phase changes: a light runs along the line between the sides, from the turn player's end (yours is the right). */
+html[data-theme] .duel-phase-sweep { position: absolute; top: 50%; left: 0; width: 26%; height: 10px; margin-top: -5px; z-index: -1;
+  border-radius: 5px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, var(--fx-core) 50%, transparent);
+  filter: drop-shadow(0 0 6px rgb(var(--opp-rgb))); animation: duel-phase-sweep calc(0.75s * var(--fx-scale, 1)) ease-in-out both; }
+html[data-theme] .duel-phase-sweep.mine { filter: drop-shadow(0 0 6px rgb(var(--you-rgb))); animation-direction: reverse; }
+@keyframes duel-phase-sweep { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 74%; opacity: 0; } }
+html[data-theme] .duel-board.still .duel-phase-sweep { display: none; }
+
+/* Idle life. */
+html[data-theme] .duel-motes { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme] .duel-board:not(.still) .duel-motes { display: block; position: absolute; inset: 0; z-index: -1; overflow: hidden;
+    border-radius: inherit; pointer-events: none; container-type: size; }
+  html[data-theme] .duel-motes i { position: absolute; top: 100%; left: calc(var(--x) * 1%); width: var(--d); height: var(--d);
+    border-radius: 50%; background: var(--star); box-shadow: 0 0 6px 1px var(--star); opacity: 0;
+    animation: duel-mote var(--t) linear var(--w) infinite; }
+  html[data-theme] .duel-motes i:nth-child(1) { --x: 6; --d: 3px; --t: 26s; --w: -3s; --sway: 30px; }
+  html[data-theme] .duel-motes i:nth-child(2) { --x: 19; --d: 4px; --t: 34s; --w: -21s; --sway: -24px; }
+  html[data-theme] .duel-motes i:nth-child(3) { --x: 31; --d: 2px; --t: 22s; --w: -9s; --sway: 18px; }
+  html[data-theme] .duel-motes i:nth-child(4) { --x: 44; --d: 3px; --t: 38s; --w: -30s; --sway: -34px; }
+  html[data-theme] .duel-motes i:nth-child(5) { --x: 57; --d: 4px; --t: 29s; --w: -14s; --sway: 26px; }
+  html[data-theme] .duel-motes i:nth-child(6) { --x: 68; --d: 2px; --t: 24s; --w: -19s; --sway: -16px; }
+  html[data-theme] .duel-motes i:nth-child(7) { --x: 79; --d: 3px; --t: 36s; --w: -6s; --sway: 22px; }
+  html[data-theme] .duel-motes i:nth-child(8) { --x: 88; --d: 4px; --t: 31s; --w: -25s; --sway: -28px; }
+  html[data-theme] .duel-motes i:nth-child(9) { --x: 95; --d: 2px; --t: 27s; --w: -12s; --sway: 14px; }
+  /* The current phase's light breathes. */
+  html[data-theme] .duel-board:not(.still) .duel-phase-light { --light: var(--opp-rgb); animation: duel-phase-pulse 2.2s ease-in-out infinite; }
+  html[data-theme] .duel-board:not(.still) .duel-phases.mine .duel-phase-light { --light: var(--hot-rgb); }
+  /* A card in your hand with something to do bobs (its picture: the card's own place is the fan's). */
+  html[data-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action > :first-child {
+    animation: duel-bob 2.6s ease-in-out infinite; }
+  html[data-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:nth-child(3n + 2) > :first-child { animation-delay: -0.9s; }
+  html[data-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:nth-child(3n) > :first-child { animation-delay: -1.7s; }
+  html[data-theme] .duel-board:not(.still) .duel-hand:not(.duel-hand-theirs) > .duel-card.action:is(:hover, :focus-visible) > :first-child { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) { html[data-theme] .duel-phase-sweep { display: none; } }
+@keyframes duel-mote { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 0.75; } 80% { opacity: 0.5; }
+  100% { transform: translate(var(--sway), -105cqh); opacity: 0; } }
+@keyframes duel-phase-pulse { 0%, 100% { box-shadow: 0 0 10px rgba(var(--light), 0.45); } 50% { box-shadow: 0 0 22px 2px rgba(var(--light), 0.9); } }
+@keyframes duel-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5%); } }
+
 /* The watch page with a game on screen (YGO-202): the match's line (where it's from, the score, its rules) opens the duel's
    top line, and the games list waits under the board (shown on a phone, where the page scrolls). */
 .watch-line { display: inline-flex; align-items: center; gap: 0.3rem 0.75rem; flex-wrap: wrap; }
 .watch-line .crumbs { margin: 0; }
 h1.watch-score { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 1rem; font-weight: 600; }
+h1.watch-score::before { content: none; }   /* a score in the top line, not a page's title: no mark */
 h1.watch-score .match-score-games { font-size: 1.1rem; }
 .watch-note { font-size: 0.85rem; color: var(--accent); }
 @media (min-width: 761px) {
   html.workspace .watch-page.watch-game { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   html.workspace .watch-page.watch-game > .match-games { display: none; }
+}
+
+/* ---- The ace's intro (YGO-243) -----------------------------------------------------------------------------------
+   The first time a player summons their deck's ace, the board dims and a band in that player's colour cuts across
+   it: the card's artwork in a slanted frame that stands taller than the band, then who it belongs to, its name and
+   its ATK. Yours comes from the left, the opponent's from the right (--dir). Everything runs on --ace-ms, which the
+   element sets: in over the first eighth, held, out over the last. The whole thing is a button: a click skips it. */
+html[data-theme] .duel-ace { all: unset; --side: var(--opp-rgb); --dir: -1; position: absolute; inset: 0; z-index: 22; display: flex;
+  align-items: center; overflow: hidden; cursor: pointer; color: var(--side-ink); -webkit-tap-highlight-color: transparent;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 88%, transparent));
+  animation: duel-ace-dim var(--ace-ms) linear both; }
+html[data-theme] .duel-ace.mine { --side: var(--you-rgb); --dir: 1; }
+html[data-theme] .duel-ace:focus-visible { outline: 3px solid var(--accent); outline-offset: -6px; }
+html[data-theme] .duel-ace-band { position: relative; isolation: isolate; display: flex; align-items: center; gap: clamp(0.7rem, 3cqw, 2.4rem);
+  box-sizing: border-box; width: 100%; height: clamp(104px, 23cqw, 230px); padding: 0 clamp(0.6rem, 5cqw, 4rem); }
+html[data-theme] .duel-ace.theirs .duel-ace-band { flex-direction: row-reverse; text-align: right; }
+/* The band itself, a little off level so it cuts rather than sits; a second, thinner one trails under it. */
+html[data-theme] .duel-ace-band::before { content: ""; position: absolute; inset: 0 -12%; z-index: -1; transform: skewY(-2.5deg);
+  background-color: rgb(var(--side));
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.16) 0 12px, transparent 12px 38px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 45%, rgba(0, 0, 0, 0.16));
+  box-shadow: 0 10px 0 rgba(var(--side), 0.4), 0 -4px 0 var(--fx-core), 0 0 46px rgba(var(--side), 0.6);
+  animation: duel-ace-band var(--ace-ms) cubic-bezier(0.2, 0.9, 0.25, 1) both, duel-ace-stripes var(--ace-ms) linear both; }
+/* The light as it arrives. */
+html[data-theme] .duel-ace-band::after { content: ""; position: absolute; inset: -40% -12%; z-index: 2; pointer-events: none; transform: skewY(-2.5deg);
+  background: linear-gradient(90deg, transparent, var(--fx-core) 45%, var(--fx-core) 55%, transparent); opacity: 0;
+  animation: duel-ace-flash var(--ace-ms) ease-out both; }
+/* The artwork, always whole (card art is square, and what matters in it can be anywhere): a white-edged frame that
+   leans the way the band travels and is wider than the picture by the slant's two corners. The picture stands
+   upright in its middle; the corners show a blurred copy of it (--art, set by the element), and the picture's side
+   edges melt into that, so it reads as one slanted picture. The frame is the card image's own box, skewed; the
+   picture and the blur lean back by as much. */
+html[data-theme] .duel-ace { --tilt: 12deg; }
+html[data-theme] .duel-ace.mine { --tilt: -12deg; }
+html[data-theme] .duel-ace-art { position: relative; flex: none; height: 158%; aspect-ratio: 1.26; margin: 0 clamp(0.8rem, 3cqw, 2.4rem);
+  animation: duel-ace-art var(--ace-ms) cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+html[data-theme] .duel-ace-art:empty { display: none; }
+html[data-theme] .duel-ace-art > * { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; max-width: none; aspect-ratio: auto;
+  border: clamp(4px, 0.65cqw, 7px) solid var(--fx-core); border-radius: 0; overflow: hidden; isolation: isolate; background: var(--surface-2);
+  transform: skewX(var(--tilt)); box-shadow: calc(var(--dir) * 10px) 10px 0 rgba(0, 0, 0, 0.3); }
+html[data-theme] .duel-ace-art > *::before { content: ""; position: absolute; inset: -14%; z-index: -1; background: var(--art) center / cover;
+  filter: blur(9px) saturate(1.25) brightness(0.82); animation: duel-ace-zoom var(--ace-ms) linear both; }
+html[data-theme] .duel-ace-art img { position: absolute; top: 0; left: 50%; width: auto; height: 100%; aspect-ratio: 1; object-fit: cover;
+  transform: translateX(-50%) skewX(calc(-1 * var(--tilt)));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 9%, #000 91%, transparent 100%); }
+html[data-theme] .duel-ace-text { display: grid; gap: clamp(0.1rem, 0.6cqw, 0.4rem); min-width: 0; font-family: var(--font-display); }
+html[data-theme] .duel-ace-text small { font-size: clamp(0.72rem, 1.8cqw, 1.1rem); font-weight: 800; letter-spacing: 0.22em;
+  animation: duel-ace-word var(--ace-ms) ease-out both; }
+html[data-theme] .duel-ace-text strong { font-size: clamp(1.3rem, 5cqw, 3.4rem); font-weight: 800; line-height: 1.02; letter-spacing: 0.01em;
+  text-wrap: balance; overflow-wrap: anywhere; animation: duel-ace-name var(--ace-ms) cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+html[data-theme] .duel-ace-text em { font-style: normal; font-size: clamp(0.8rem, 1.9cqw, 1.2rem); font-weight: 700; letter-spacing: 0.16em;
+  animation: duel-ace-stat var(--ace-ms) ease-out both; }
+html[data-theme] .duel-ace-text em b { display: inline-block; margin: 0 0.35em; padding: 0 0.5em; font-size: 1.5em; font-weight: 800; letter-spacing: 0.04em;
+  transform: skewX(-12deg); background: var(--side-ink); color: rgb(var(--side)); font-variant-numeric: tabular-nums; }
+@keyframes duel-ace-dim { 0% { opacity: 0; } 6% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes duel-ace-band {
+  0% { transform: translateX(calc(var(--dir) * -112%)) skewY(-2.5deg); }
+  12%, 88% { transform: translateX(0) skewY(-2.5deg); }
+  100% { transform: translateX(calc(var(--dir) * 112%)) skewY(-2.5deg); }
+}
+@keyframes duel-ace-stripes { from { background-position: 0 0, 0 0; } to { background-position: calc(var(--dir) * 220px) 0, 0 0; } }
+@keyframes duel-ace-flash { 0%, 9% { opacity: 0; } 13% { opacity: 0.85; } 30%, 100% { opacity: 0; } }
+@keyframes duel-ace-art {
+  0%, 5% { opacity: 0; transform: translateX(calc(var(--dir) * -70cqw)) scale(1.25); }
+  17% { opacity: 1; transform: translateX(calc(var(--dir) * 10px)) scale(1.04); }
+  22%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(calc(var(--dir) * 40cqw)); }
+}
+@keyframes duel-ace-zoom {
+  from { transform: skewX(calc(-1 * var(--tilt))) scale(1.25); }
+  to { transform: skewX(calc(-1 * var(--tilt))) scale(1.45); }
+}
+@keyframes duel-ace-word { 0%, 14% { opacity: 0; letter-spacing: 0.6em; } 24%, 88% { opacity: 1; letter-spacing: 0.22em; } 100% { opacity: 0; } }
+@keyframes duel-ace-name {
+  0%, 12% { opacity: 0; transform: translateX(calc(var(--dir) * 60px)); }
+  24%, 88% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateX(calc(var(--dir) * 30px)); }
+}
+@keyframes duel-ace-stat { 0%, 22% { opacity: 0; transform: scale(1.5); } 30% { opacity: 1; transform: scale(0.96); } 34%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (max-width: 600px) {
+  html[data-theme] .duel-ace-band { height: clamp(116px, 35cqw, 164px); padding: 0 0.5rem; gap: 0.5rem; }
+  html[data-theme] .duel-ace-art { height: 118%; margin: 0 0.9rem; }
+  html[data-theme] .duel-ace-text strong { font-size: clamp(1.1rem, 5.6cqw, 1.6rem); }
 }
 
 /* ---- Bot Duel and Player Duel as workspaces (YGO-202) --------------------------------------------------------------------

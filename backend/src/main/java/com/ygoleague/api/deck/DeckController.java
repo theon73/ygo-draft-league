@@ -66,6 +66,9 @@ public class DeckController {
     /** Null fields: back to the default cover. */
     public record CoverChoice(Long cardId, Long passcode) {}
 
+    /** The deck's ace (YGO-243): a monster and which artwork. Null fields: no ace. */
+    public record AceChoice(Long cardId, Long passcode) {}
+
     /** The editor's autosave: the whole list, and the {@code version} it was edited from. */
     /** {@code variants} (YGO-131, optional): each named variant's whole set of changes; those left out keep theirs. */
     public record SaveCards(Integer version, List<ListEntry> main, List<ListEntry> extra, List<ListEntry> side,
@@ -269,6 +272,11 @@ public class DeckController {
     @PutMapping("/api/decks/{id}/cover")
     public void cover(@PathVariable String id, @RequestBody CoverChoice body, @AuthenticationPrincipal CurrentUser user) {
         decks.cover(id, body.cardId() == null || body.passcode() == null ? null : new Cover(body.cardId(), body.passcode()), user);
+    }
+
+    @PutMapping("/api/decks/{id}/ace")
+    public void ace(@PathVariable String id, @RequestBody AceChoice body, @AuthenticationPrincipal CurrentUser user) {
+        decks.ace(id, body.cardId() == null || body.passcode() == null ? null : new DeckService.Ace(body.cardId(), body.passcode()), user);
     }
 
     @PostMapping("/api/decks/{id}/duplicate")

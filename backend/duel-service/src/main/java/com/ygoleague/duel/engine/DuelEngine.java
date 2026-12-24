@@ -141,7 +141,7 @@ public final class DuelEngine {
         try {
             for (Placed c : cards) duel.addCard(c.seat, c.code, c.location, c.sequence, c.position);
             duel.start();
-            return new EngineDuel(duel, playerAt);
+            return new EngineDuel(duel, playerAt, List.of(aces(p0), aces(p1)));
         } catch (RuntimeException e) {
             duel.close();
             throw e;
@@ -149,6 +149,16 @@ public final class DuelEngine {
     }
 
     private record Placed(int seat, int code, int location, int sequence, int position) {}
+
+    /** A player's ace (YGO-243) as the core names its copies; a passcode the engine doesn't know is left out. */
+    private java.util.Set<Integer> aces(Player p) {
+        java.util.Set<Integer> out = new java.util.HashSet<>();
+        for (int passcode : p.deck().ace()) {
+            CardDb.Card c = db.get(passcodes.engineCode(passcode));
+            if (c != null) out.add(c.code());
+        }
+        return out;
+    }
 
     /** One player's cards, checked and in the order they're added: Main Deck (shuffled), Extra Deck, starting board. */
     private List<Placed> place(Player p, int index, int seat, Random shuffle) {

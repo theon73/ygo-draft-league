@@ -81,7 +81,7 @@ function RosterHeader({ roster, onChanged }: { roster: Roster; onChanged: () => 
     <div className="roster-header">
       <PlayerAvatar name={roster.displayName} passcode={roster.avatar} size="lg" />
       <div className="roster-header-text">
-        <h4>{roster.displayName}{roster.you && <span className="badge">you</span>}</h4>
+        <h4>{roster.displayName}{roster.you && <span className="badge you">you</span>}</h4>
         <p className="muted">
           {roster.teamName && <><strong className="team-name">{roster.teamName}</strong> · </>}
           {countsLine(roster)}

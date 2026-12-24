@@ -273,7 +273,7 @@ function OwnHeader({ profile: p, onChanged }: { profile: PlayerProfile; onChange
         ) : (
           <h1>
             <button className="editable" onClick={() => { setUsername(h.username); setEditing("username"); }} title="Change your username">{h.username}</button>
-            <span className="badge">you</span>
+            <span className="badge you">you</span>
           </h1>
         )}
         {editing === "name" ? (

@@ -26,6 +26,15 @@ epics:
       draft, rosters, trades, and its matches played as duels here with results recorded. The top priority.
     built: [YGO-148, YGO-174, YGO-175, YGO-180, YGO-187, YGO-188, YGO-190, YGO-206]
 
+  - id: duel-arena
+    title: The Arena look for the duel screen
+    when: now
+    goal: >
+      The duel screen looks like a game of its own, modern rather than sterile or corporate (Lance, 2026-12-23: the
+      site "feels very Claude", most of all in duels; Theo picked direction D, "Arena", from the mockups at
+      claude.ai/artifact/TsxvAZPtxGPh48ro7mtrAj). One batch: the tickets stack on one another and merge together,
+      so the site's duel screen switches over at once. League pages take up the type and colours afterwards.
+
   - id: bot-duels-2008
     title: Bot duels for March 2008, rounded out
     when: soon
@@ -385,16 +394,228 @@ items:
       name. A set to pick from (like Dueling Nexus; Theo can share examples), and uploading your own file. To decide:
       who sees uploads (the opponent, spectators), moderation, sizes and storage (R2), and how titles are earned.
 
-  - id: visual-identity
-    title: A look of its own for the site and the duel board
+  - id: cosmetic-animations
+    title: "Cosmetics: choose your own destroy and Tribute animations"
     status: idea
     epic: platform
+    needs: [YGO-242]
     notes: >
-      Lance, 2026-12-23: the site "still feels very Claude", which puts him off; with a visual identity of its own
-      he'd be on board (a style thing, not specific features; Dueling Nexus still looks better to him, though Theo
-      doesn't find it clean or its UX good). Theo wants specifics from players. Starts with a direction from Theo:
-      what it should feel like (type, colour beyond the gold accent, the board's surface, card frames and motion),
-      then the duel board first. Goes with cosmetics (mats and sleeves change the same surface).
+      Theo, 2026-12-23, a later refinement that needs a discussion first: more animations for a card being
+      destroyed, Tributed and so on, and each player picks which one plays when they destroy the opponent's cards
+      (or their own, when that is the effect). Builds on Arena 5's motion. To decide: which events get a choice
+      (destroyed, Tributed, banished, sent to the Graveyard), whose choice plays (the player whose effect did it),
+      what the opponent and spectators see, how animations are earned or unlocked, and a setting to see only the
+      standard ones.
+
+  # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
+  - id: YGO-248
+    title: "Sounds: real recordings for duels and the draft room"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-242]
+    notes: >
+      Theo, 2026-12-23: the sounds are all made in the browser (pages/duel/sound.ts: tones and noise), which
+      reads as basic chimes; he is finding free-use recordings to replace them. docs/sounds.md lists all 28
+      (when each plays, what it is today, how long) and what a file needs (licence, length, name). Waiting on
+      his files. To settle when they arrive: where the files live and how they load (small, compressed, fetched
+      on the first duel, not in the page bundle), the credits list, and which sounds stay generated. The names
+      the animations already play (SoundName) stay as they are, so only sound.ts changes.
+
+  - id: YGO-238
+    title: "Arena 1: the duel screen's own theme, dark and light"
+    status: doing
+    epic: duel-arena
+    notes: >
+      The duel screen's colours and type come from a token set of its own with two values each: dark (indigo night,
+      a colour per player: cyan for you, pink for the opponent, yellow for what you can do) and light (pale lilac,
+      the same roles darkened to stay readable; there the accent is violet, since yellow can't be read as text on a
+      pale page, and yellow stays as a fill). Display type Oxanium, body Rubik, served from the site. A Theme choice
+      in the duel's Settings (dark, light, or the device's; dark until chosen), kept per browser like the other duel
+      settings. The theme is on the whole page while a duel screen is open, top bar included, and comes off on
+      leaving. Nothing looks different yet except colour and type: the base the other tickets build on (the
+      player colours are defined but nothing uses them until Arena 2). The mockups' generator is not in the repo;
+      the canvas is the reference.
+
+  - id: YGO-239
+    title: "Arena 2: the field (sky, floor, tilt on desktop, zones in each player's colour, fanned hand)"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-238]
+    notes: >
+      Night sky and a floor grid under the field; the mat (both sides and the row between them) tilted away from
+      tablet width up, flat at phone width (Theo); each side's zones glow in its player's colour; new card back;
+      the hand fanned from tablet width up (flat on a phone, where a long hand wraps), playable cards standing
+      higher at every width. Every ruleset's zones: Master Rule 4 and 5 keep the two Extra Monster Zones in the
+      middle row, on the line between the sides, dashed and colourless until a monster stands in one; before
+      Master Rule 4 the phases stand on that line; Master Rule 3's Pendulum Zones as today. Clicks reach the
+      right zone on the tilted mat (tested at a zone's centre and corners) and cards still fly to and from their
+      zones; the animations' flashes take the theme's glow colour. The phase column still stands in your side's
+      corner and tilts with the mat until Arena 3 moves it. Not yet done: iPhone Safari on a real phone (YGO-236:
+      board art vanished there without showing in any emulator); the phone layout stays flat, so the risk is the
+      new card back and zone styles, and Arena 7 checks it before the switch.
+
+  - id: YGO-240
+    title: "Arena 3: player panels, turn and phases, Battle and End turn"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-239]
+    notes: >
+      A panel per player (picture, name tag, Life Points with a bar), lit on that player's turn: from tablet width
+      up in a left column of the board (the opponent's at the top, yours at the bottom), on a phone a slim bar
+      above and below the field. Between them the turn marker (its number, whose it is; a phone keeps the top
+      line's text). The phases as words on pills: on the line between the sides when the ruleset has no Extra
+      Monster Zones, a rail under the turn marker when it has (Theo: agreed), and on a phone the short names as
+      today. Two big buttons, Battle (Main 2 from the Battle Phase) and End turn: under the side panel, or under
+      the board on a phone; the same moves as the phase track's buttons, greyed when they can't be made; not shown
+      to spectators or in replays. What's asked, under the hand, is a rounded bar. A bot's panel reads "Opponent"
+      with its deck's name; a person's deck is never named. Theo, 2026-12-23: the Life Point loss was hard to
+      see when an attack hit (a small number beside the Life Points, now in the left column, away from the
+      attack): the change is written large over that player's side of the field, the panel flashes and jolts, the
+      number counts down in red, and the bar keeps the lost part lit for a moment before it drains. Left for
+      Arena 3b: the opponent's picture and your
+      own deck's name aren't sent to the duel screen yet, so the opponent shows initials and you show no deck.
+
+  - id: arena-hud-pictures
+    title: "Arena 3b: the opponent's picture and your deck's name on the player panels"
+    status: next
+    epic: duel-arena
+    needs: [YGO-240]
+    notes: >
+      The duel's summary (and a watched game's) sends each player's profile picture and your own deck's name, so
+      the panels show them: today the page only knows your own picture, the opponent's name and a bot's deck.
+      Backend: Duels.View and the watch views; optional fields, absent for duels the page loaded before.
+
+  - id: YGO-241
+    title: "Arena 4: card panel, log, settings, and every dialog"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-240]
+    notes: >
+      The side panel (card detail with its stats and type chips, "What happened", Settings) and everything asked
+      over the board: the chain prompt and its folded buttons (YGO-237), card pickers, pile views, positions,
+      declarations, the result dialog, the "can't go on" notice. Same behaviour, the Arena's panels and buttons.
+      Built: the card's type as chips (the first in its frame's colour) and ATK / DEF tiles that show a monster's
+      values now, green or red with the printed value when an effect changed them; log lines start with a diamond
+      in their player's colour; dialogs and the action menu as panels with edged buttons (yellow goes on); "Your
+      turn", Victory and Defeat as slanted bands; "gold outline" in the hints is now "lit outline" (it is violet in
+      the light theme). Not tried: a live duel, a real iPhone.
+
+  - id: YGO-242
+    title: "Arena 5: motion and sound with weight"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-241]
+    notes: >
+      Lance: Nexus's effects and sounds add a lot; the less purely utilitarian the better, without losing
+      usability. Built on YGO-115 to 117: a face-up card lifts and comes down hard with a ring across the floor in
+      its player's colour; a Special Summon adds a pillar of light; an attack pulls back, strikes and lands with a
+      flash, a slash and sparks, and a direct attack charges across the field at the player; a destroyed card
+      breaks into pieces of its own picture; a Tributed one lifts and burns away; either leaves a light that
+      travels to where the card went. A light runs along the middle line when the phase changes. Idle: specks
+      drift up the sky, the current phase's light breathes, playable cards in your hand bob. Sounds (still made in
+      the browser): heavier landing, summon and hit, new ones for breaking, Tribute and the phase, and a soft
+      ceiling so loud moments no longer clip. Everything follows Speed and Animations; the idle life also stops for
+      reduced motion. The sounds are measured for level, not listened to: Theo to judge them by ear.
+
+  - id: YGO-243
+    title: "Arena 6: a deck's ace monster and its summon intro"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-242]
+    notes: >
+      A deck names one monster its ace (the deck editor's card panel: "Make it the ace"; an Ace mark on its tiles;
+      bot decks the same way, by a site admin). The first time its player summons it face-up in a duel (Theo: first
+      time only) the board dims and a band in that player's colour cuts across with the card's art in a slanted
+      frame, its name and ATK; a click skips it, Settings has "Ace intros"; both players, spectators and replays see
+      it; the log says so. Decided with Theo: the ace is its own deck field that follows the chosen cover while that
+      is a monster, until the player chooses an ace or none (so decks from before have one where their cover says
+      so, and a deck without one has no intro). The duel service marks the summon (the spec's deck carries the
+      ace; older specs have none); a Gauntlet deck has no ace yet. Cutouts come in the last ticket. Not checked: a
+      live duel and a real iPhone; the sound is unheard.
+
+  - id: YGO-244
+    title: A fatal hit shows one damage number, overkill included
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-23: the hit that ends the duel showed its damage and then a second pop-up for the overkill
+      (the engine lets Life Points go below 0, and the page took the leftover for another change). Now one pop-up
+      with the full damage, and the Life Points count down to 0. On the live site too, so it gets its own branch
+      from main as well as riding in the Arena stack.
+
+  - id: YGO-245
+    title: "Arena 7: switch the site over"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-243]
+    notes: >
+      The old board's styles removed: 96 declarations that an Arena rule with the same selector always overrode,
+      and the unused .duel-choice rules (the duel screen's computed styles are the same before and after, in
+      fifteen states). Every view played on the branch against a copy of the dev database, in both themes at
+      desktop and phone width: a duel against a bot to its end (the fatal hit shows one number), Master Rule 3
+      and 5, the hand test, a replay, watching as someone else, a match between two people; the ace set in the
+      deck editor and its intro on both players' screens. Left: iPhone Safari on a real phone (Theo), then the
+      whole stack merges at once (one pull request from this branch; YGO-244's own branch first or not at all),
+      and the production smoke test after the deploy. A league's match was not played: it is the same match
+      page and duel screen as a match between two people.
+
+  - id: arena-cutouts
+    title: "Arena 11: monsters cut out of their card art for the ace intro"
+    status: next
+    epic: duel-arena
+    needs: [YGO-243]
+    notes: >
+      Last, and can follow the switch-over (Theo). Tested 2026-12-23: macOS's built-in subject lifting (Vision,
+      from a Swift script) cut the monster out cleanly on about 10 of 12 cached art crops in 2 seconds each; one
+      had no subject, Exodia fills its frame. A tool run on the Mac for the cards chosen as aces, the cutouts
+      stored beside the card images, a list to look through before they ship, and the slanted card art kept for
+      any card without a good one.
+
+  - id: YGO-246
+    title: "Arena 8: the whole site in the Arena's colours and type, dark and light"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-245]
+    notes: >
+      Theo, 2026-12-23, after mock-ups of the league pages: level 1 (colours and type on every page) now, level 2
+      (the Arena's shapes) next, and the whole body of work merges to production only after level 2. Built: the
+      Arena dark palette is the site's default and light an override (data-theme on the root, set before the
+      first paint; theme.ts), chosen in the account menu and a duel's Settings; Rubik and Oxanium everywhere;
+      hardcoded colours moved to tokens (old gold glows, green-black overlays, white on red), the draft room's
+      card back redrawn; dark highlights are a lighter indigo, not a brown tint; four light tokens darkened to
+      pass 4.5:1. Checked: 44 pages in both themes at desktop, eight at phone width, the signed-out pages, with a
+      contrast audit of every text. Left marginal in light (4.0 to 4.5:1): small status marks inside your own
+      highlighted row. Not checked: a real iPhone.
+
+  - id: YGO-247
+    title: "Arena 9: every page in the Arena's shapes (level 2)"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-246]
+    notes: >
+      From the mock-ups Theo saw on 2026-12-23, built into the shared styles so every page gets them: the night
+      sky behind the page (stars only beside the column), the top bar and headings in the display face with the
+      slanted mark on a page's title, buttons with a face and an edge (yellow for the main one in both themes),
+      slanted tags, tabs and view switches as one lit track, panels with the weave and an edge, "Needs you" rows
+      with a bar (yellow to do, pink for a person waiting), and what is yours in your colour (your match, your
+      standings row, your draft column, your name in a matchup instead of a "you" tag). On a phone the league
+      tabs bring the open one into view. The duel screen is untouched but for rounder corners (computed styles
+      compared before and after). Checked: 44 pages in both themes at desktop and phone width, no sideways
+      scroll, a button audit, a dialog, the account menu, a result form. Not checked: a real iPhone, pages outside
+      the sweep (the messages drawer, a match's lobby, invite pages, the ratings workshop's sub-pages).
+
+  - id: arena-site-leftovers
+    title: "Arena 10: level 2 leftovers"
+    status: next
+    epic: duel-arena
+    needs: [YGO-247]
+    notes: >
+      Theo merges the batch through YGO-247 first (2026-12-23); this follows. What the shared pass leaves plain:
+      boxes with a class of their own that have no weave or edge (deck tiles, Gauntlet offer cards, the draft
+      room's panels, roster columns, recent pickups), toasts, filter chips (still outlined pills), your own chat
+      bubbles (a yellow tint, should be your colour), and the roster strip's solid band over the sky. Not yet
+      looked at in the new shapes: the messages drawer, a match's lobby, invite pages, the ratings workshop's
+      sub-pages, the deck import dialog, card and info pop-overs. Plus whatever Theo notes on the live site.
 
   - id: loading-leftovers
     title: Loading polish leftovers

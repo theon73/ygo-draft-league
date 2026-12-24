@@ -1,5 +1,6 @@
 package com.ygoleague.duel.session;
 
+import com.ygoleague.duel.engine.Message;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -43,6 +44,16 @@ class ViewsTest {
         assertThat(node.at("/cards/0/type").intValue()).isEqualTo(0x2);
         assertThat(node.at("/cards/1/type").isMissingNode()).as("a hidden card stays hidden").isTrue();
         assertThat(node.at("/board/type").intValue()).as("a board card's own type stays").isEqualTo(17);
+    }
+
+    /** YGO-243: the page reads a player's first ace summon from the summon's own {@code ace}. */
+    @Test
+    void aSummonSaysWhetherItIsThePlayersAce() {
+        Message.CardRef card = new Message.CardRef(69140098, 0, 4, 2, 1);
+        assertThat(Views.message(JSON, new Message.Summoning(Message.MSG_SUMMONING, card, true)).get("ace").booleanValue()).isTrue();
+        JsonNode plain = Views.message(JSON, new Message.Summoning(Message.MSG_SUMMONING, card));
+        assertThat(plain.get("ace").booleanValue()).isFalse();
+        assertThat(plain.get("kind").asString()).isEqualTo("Summoning");
     }
 
     @Test

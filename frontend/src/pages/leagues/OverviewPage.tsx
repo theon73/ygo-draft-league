@@ -136,7 +136,7 @@ function SetupOverview({ base }: { base: string }) {
               <li key={p.memberId} className={p.you ? "you" : undefined}>
                 <PlayerAvatar name={p.displayName} passcode={p.avatar} size="md" />
                 <span>
-                  {p.displayName}{p.you && <span className="badge">you</span>}
+                  {p.displayName}{p.you && <span className="badge you">you</span>}
                   {p.teamName && <span className="muted small"><br />{p.teamName}</span>}
                 </span>
               </li>
@@ -401,7 +401,7 @@ function StandingsSnippet({ standings }: { standings: SeasonStandings }) {
             <td>{r.rank}</td>
             <td className="standings-player">
               <PlayerAvatar name={r.name} passcode={r.avatar} size="sm" />
-              <Link to={`../rosters/${r.memberId}`}>{r.name}</Link>{r.you && <span className="badge">you</span>}
+              <Link to={`../rosters/${r.memberId}`}>{r.name}</Link>{r.you && <span className="badge you">you</span>}
             </td>
             <td>{r.wins}–{r.losses}{standings.showDraws ? `–${r.draws}` : ""}</td>
             <td>{r.gameDiff > 0 ? `+${r.gameDiff}` : r.gameDiff}</td>

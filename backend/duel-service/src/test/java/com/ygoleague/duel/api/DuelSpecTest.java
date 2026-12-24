@@ -33,6 +33,18 @@ class DuelSpecTest {
         assertThat(p0.startingLp(spec.rules())).isEqualTo(8000);
     }
 
+    /** YGO-243: a deck from before aces reads as having none; one with an ace keeps it. */
+    @Test
+    void aDeckWithoutAnAceHasNone() {
+        DuelSpec old = json.readValue("""
+                {"seed": 1, "players": [{"deck": {"main": [15025844], "extra": []}}, {}]}""", DuelSpec.class);
+        assertThat(old.players().get(0).deck().ace()).isEmpty();
+        assertThat(old.players().get(1).deck().ace()).isEmpty();
+        assertThat(new DuelSpec.Deck(java.util.List.of(15025844), null).ace()).isEmpty();
+        DuelSpec.Deck deck = new DuelSpec.Deck(java.util.List.of(15025844), null, java.util.List.of(15025844));
+        assertThat(json.readValue(json.writeValueAsString(deck), DuelSpec.Deck.class)).isEqualTo(deck);
+    }
+
     /** YGO-151: specs from before the reveal read as not revealed. */
     @Test
     void theRevealIsOffUnlessAsked() {

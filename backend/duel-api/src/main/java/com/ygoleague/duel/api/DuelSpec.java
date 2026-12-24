@@ -138,14 +138,27 @@ public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer fir
 
     public enum Controller { HUMAN, BOT }
 
-    /** Catalog passcodes. The Main Deck is shuffled from the seed; the Extra Deck keeps its order. */
-    public record Deck(List<Integer> main, List<Integer> extra) {
+    /**
+     * Catalog passcodes. The Main Deck is shuffled from the seed; the Extra Deck keeps its order.
+     *
+     * @param ace the deck's ace monster (YGO-243), as the passcodes its copies have in {@code main} and {@code extra}
+     *            (more than one when the deck holds it in several artworks). The first time this player summons one
+     *            face-up, the duel says so, and the duel screen plays an intro; it changes nothing in the duel itself.
+     *            Absent or empty: no ace, as in every spec from before it.
+     */
+    public record Deck(List<Integer> main, List<Integer> extra, List<Integer> ace) {
 
-        public static final Deck EMPTY = new Deck(null, null);
+        public static final Deck EMPTY = new Deck(null, null, null);
+
+        /** A deck without an ace. */
+        public Deck(List<Integer> main, List<Integer> extra) {
+            this(main, extra, null);
+        }
 
         public Deck {
             main = main == null ? List.of() : List.copyOf(main);
             extra = extra == null ? List.of() : List.copyOf(extra);
+            ace = ace == null ? List.of() : List.copyOf(ace);
         }
     }
 

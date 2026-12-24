@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,7 +9,18 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#172121" />
+    <meta name="theme-color" content="#130d33" />
+    <!-- The theme (YGO-246), before the first paint so a light page never flashes dark. src/theme.ts takes over
+         once the app starts: keep the key and the rule the same there. -->
+    <script>
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "light" || (t === "device" && matchMedia("(prefers-color-scheme: light)").matches)) {
+          document.documentElement.dataset.theme = "light";
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#e6e1f7");
+        }
+      } catch (e) { /* no storage: dark */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

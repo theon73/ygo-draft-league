@@ -50,10 +50,12 @@ export type Cue =
    * A card flies from one place to another. `hold`: it was on the field, so it stays drawn where it was until it
    * leaves (the board already shows it gone). `shake`: destroyed by battle. `land`: on the field (the card there is
    * hidden until it lands), into a pile (which bumps), or away (a deck: it fades). Into a hand, `slot` is its place
-   * there (YGO-141): the card in that slot is hidden until it lands on it, as on the field.
+   * there (YGO-141): the card in that slot is hidden until it lands on it, as on the field. `leave` (YGO-242): how a
+   * card left the field when it didn't just move: destroyed (it shatters where it stood) or Tributed (it dissolves
+   * upwards); a light then travels to where it went.
    */
   | { kind: "move"; at: number; dur: number; from: Anchor; to: Anchor; look: Look; hold: boolean; shake: number;
-      land: "field" | "pile" | "away"; flash: boolean; slot?: number }
+      land: "field" | "pile" | "away"; flash: boolean; slot?: number; leave?: "destroy" | "tribute" }
   /** A card on the field turns over; `before` is how it looked. */
   | { kind: "flip"; at: number; dur: number; anchor: Anchor; before: Look }
   /** A card on the field turns between Attack and Defense Position. */
@@ -74,7 +76,9 @@ export type Cue =
   /** A monster's ATK or DEF changed: each glows green (up) or red (down); 0 is unchanged. */
   | { kind: "stat"; at: number; dur: number; anchor: Anchor; atk: number; def: number }
   /** The duel just ended: Victory / Defeat over the board before the result. */
-  | { kind: "end"; at: number; dur: number };
+  | { kind: "end"; at: number; dur: number }
+  /** A player's ace is summoned for the first time (YGO-243): its intro crosses the board. `atk` null if unknown. */
+  | { kind: "ace"; at: number; dur: number; seat: number; code: number; name: string; atk: number | null };
 
 export interface Plan {
   cues: Cue[];
@@ -95,6 +99,8 @@ const MS = {
 };
 /** How long Victory / Defeat stays before the result (fixed, like the turn banner). */
 export const END_MS = 2600;
+/** How long an ace's intro stays (fixed, like the turn banner: it's read, not watched). */
+export const ACE_MS = 2600;
 /** How long the "Your turn" / "Opponent's turn" banner stays (its CSS animation): a new turn's actions wait for it. */
 export const BANNER_MS = 1600;
 /** Your own actions play a little faster: you know what you did. */
@@ -120,14 +126,16 @@ export function freshEvents(prev: DuelEvent[] | null, next: DuelEvent[]): DuelEv
 
 /**
  * The animations for going from `prev` (the state on screen) to `next`. `scale` stretches every duration: 2 at 50%
- * speed, 0.5 at 200%. Nothing animates on the first state (opening the page, or after a reconnect).
+ * speed, 0.5 at 200%. Nothing animates on the first state (opening the page, or after a reconnect). `aces` false
+ * leaves out the ace intros (the player's setting).
  */
-export function plan(prev: DuelState | null, next: DuelState, scale: number): Plan {
+export function plan(prev: DuelState | null, next: DuelState, scale: number, aces = true): Plan {
   if (!prev || prev === next || prev.duel !== next.duel) return EMPTY;
   const seat = next.board.seat;
   const events = freshEvents(prev.board.recent, next.board.recent);
   const cues: Cue[] = [];
-  const lp = [...prev.board.lp];
+  // The engine lets Life Points fall below 0 on the hit that ends the duel; here they stop at 0 (YGO-244).
+  const lp = prev.board.lp.map((v) => Math.max(0, v));
   // A new turn's banner covers the board first: everything waits for it.
   let t = bannerWait(prev, next);
   let lastMove: { at: number; end: number } | null = null; // a run of moves overlaps (Dark Hole's five cards)
@@ -166,9 +174,11 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
         const shake = battle && fieldFrom ? MS.shake * k : 0;
         const dur = MS.move * k;
         const at: number = lastMove ? Math.min(t, lastMove.at + MS.stagger * k) : t;
+        const leave = !fieldFrom || fieldTo ? undefined
+          : (e.reason & REASON.DESTROY) !== 0 ? "destroy" : (e.reason & REASON.RELEASE) !== 0 ? "tribute" : undefined;
         cues.push({
           kind: "move", at, dur, from, to, look, hold: fieldFrom, shake, land,
-          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0, slot,
+          flash: fieldTo && !look.faceDown && (e.reason & REASON.SPSUMMON) !== 0, slot, leave,
         });
         lastMove = { at, end: at + shake + dur };
         t = Math.max(t, at + shake + dur + (fieldTo ? MS.beat * k : 0));
@@ -187,6 +197,14 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
         break;
       }
       case "Summoning": {
+        // A player's ace, summoned for the first time in the duel (YGO-243): its intro, once the card has landed.
+        if (e.ace && aces && e.card.code) {
+          const m = monsterAt(next, e.card);
+          cues.push({ kind: "ace", at: t, dur: ACE_MS, seat: e.card.controller, code: e.card.code,
+            name: e.card.name ?? m?.name ?? "", atk: m && m.code === e.card.code ? m.attack : null });
+          t += ACE_MS + MS.beat * k;
+          break;
+        }
         // A Normal Summon of a monster that didn't move: a Gemini monster summoned again on the field.
         const anchor = anchorOf(e.card);
         if (e.type !== MSG.SUMMONING || !anchor || !onField(e.card) || arrived.has(anchor)) break;
@@ -225,7 +243,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
       }
       case "LifePoints": {
         const change = e.type === MSG.RECOVER ? e.amount : -e.amount;
-        // LP stop at 0, as in the engine: a 6200 hit on 4100 LP counts down to 0, not -2100 (the pop still says -6200).
+        // LP stop at 0: a 6200 hit on 4100 LP counts down to 0, not -2100, and the one pop says -6200, overkill included.
         lp[e.player] = Math.max(0, lp[e.player] + change);
         cues.push({ kind: "lp", at: t, dur: MS.lp * k, seat: e.player, change, lp: lp[e.player] });
         t += MS.lpGap * k;
@@ -265,7 +283,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
 
   // LP set outright (a card that sets them, not damage): count to the new value at the end.
   for (const s of [0, 1]) {
-    const target = next.board.lp[s];
+    const target = Math.max(0, next.board.lp[s]); // below 0 is overkill the hit's own pop already showed (YGO-244)
     if (target !== lp[s]) {
       cues.push({ kind: "lp", at: t, dur: MS.lp * scale, seat: s, change: target - lp[s], lp: target });
       t += MS.lpGap * scale;

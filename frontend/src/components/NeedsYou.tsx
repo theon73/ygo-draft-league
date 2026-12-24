@@ -73,7 +73,6 @@ export default function NeedsYou({ items, showWhere = false, onChanged }: { item
     <ul className="needs-you" aria-label="Needs you">
       {items.map((i, n) => (
         <li key={`${i.seasonId}-${i.kind}-${i.matchId ?? n}`} className={`needs-${i.kind.toLowerCase()}${i.commissioner ? " commish" : ""}`}>
-          <span className="needs-dot" aria-hidden="true" />
           <span className="needs-text">
             <strong>{i.title}</strong>
             <span className="needs-detail">

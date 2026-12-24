@@ -17,7 +17,7 @@ import { holding, home, maxCopies, placesOf, releasedBy, SECTION_TITLE, type Che
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, rules, listName, sheet, readOnly = false, coverPasscode, onAdd, onRemove, onArt, onCover, onClose, onCollapse, onEnter }: {
+export default function CardPanel({ focus, list, limits, rules, listName, sheet, readOnly = false, coverPasscode, aceCard, onAdd, onRemove, onArt, onCover, onAce, onClose, onCollapse, onEnter }: {
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
@@ -28,8 +28,10 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
   onAdd: (card: DeckCard, passcode: number, side: boolean) => void;
   onRemove: (section: Section, card: DeckCard, passcode: number) => void;
   coverPasscode: number | null;   // the deck's chosen cover, if any
+  aceCard: number | null;         // the deck's ace (YGO-243), by card id, if it has one
   onArt: (passcode: number) => void;
   onCover: (card: DeckCard, passcode: number) => void;
+  onAce: (card: DeckCard, passcode: number | null) => void;   // null: the deck has no ace
   onClose: () => void;
   onCollapse?: () => void;   // fold the panel away (wide screens)
   onEnter?: () => void;      // the mouse came into the panel: show the clicked card again
@@ -119,6 +121,14 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
           {coverPasscode !== passcode
             ? <button type="button" className="ghost sm" onClick={() => onCover(card, passcode)} title="Make this card, in this artwork, the deck's cover">Use as cover</button>
             : <span className="muted small card-panel-cover">The cover</span>}
+          {/* YGO-243: a monster can be the deck's ace, announced the first time it's summoned in a duel. */}
+          {card.cardType.includes("Monster") && (aceCard !== card.cardId
+            ? <button type="button" className="ghost sm" onClick={() => onAce(card, passcode)}
+                      title="Make this monster the deck's ace: the first time you summon it in a duel, it is announced across the board">Make it the ace</button>
+            : <>
+                <span className="muted small card-panel-cover">The ace</span>
+                <button type="button" className="ghost sm" onClick={() => onAce(card, null)} title="The deck has no ace: no intro in duels">No ace</button>
+              </>)}
         </div>}
         {!readOnly && arts.length > 1 && (
           <div className="card-panel-arts">

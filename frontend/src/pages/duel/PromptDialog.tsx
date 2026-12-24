@@ -14,8 +14,10 @@ import { type PickSpec, shownOrder, togglePick } from "./prompts";
  * `whenHidden` (YGO-237) is what stays beside that button while it's folded: an answer that needs nothing the dialog
  * shows ("Don't respond"), so saying no doesn't take opening it again first.
  */
-export function Dialog({ title, children, hideable = true, whenHidden }: {
+export function Dialog({ title, children, hideable = true, whenHidden, tone }: {
   title: string; children: ReactNode; hideable?: boolean; whenHidden?: ReactNode;
+  /** A result you won or lost (YGO-241): its heading in that colour. */
+  tone?: "win" | "lose";
 }) {
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(false), [title]);
@@ -30,7 +32,7 @@ export function Dialog({ title, children, hideable = true, whenHidden }: {
     );
   }
   return (
-    <section className="duel-dialog" role="dialog" aria-label={title} aria-live="polite">
+    <section className={`duel-dialog ${tone ?? ""}`} role="dialog" aria-label={title} aria-live="polite">
       <header>
         <h2>{title}</h2>
         {hideable && <button type="button" className="link" onClick={() => setHidden(true)}>Hide</button>}

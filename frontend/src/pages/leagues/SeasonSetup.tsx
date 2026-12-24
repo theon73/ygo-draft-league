@@ -227,7 +227,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
                         )}
                       </>
                     )}
-                    {r.you && <span className="badge">you</span>}
+                    {r.you && <span className="badge you">you</span>}
                     {r.owner && <span className="muted"> · league owner</span>}
                     {r.placeholder && <span className="muted"> · no account yet{claimFor(r.memberId) ? " · claim link out" : ""}</span>}
                   </td>

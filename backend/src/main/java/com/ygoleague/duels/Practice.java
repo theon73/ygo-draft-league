@@ -112,10 +112,11 @@ public class Practice {
 
     /**
      * A deck ready for a duel. {@code all}: every card the ban list counts (an editor deck's Side Deck too).
-     * {@code cutoff}: a Gauntlet deck's pool, or an editor deck's format cutoff (may be null).
+     * {@code cutoff}: a Gauntlet deck's pool, or an editor deck's format cutoff (may be null). {@code ace}: the card id
+     * of an editor or bot deck's ace (YGO-243), null for none.
      */
     private record Loaded(String id, Source source, String label, List<Card> main, List<Card> extra, List<Card> all,
-                          LocalDate cutoff) {}
+                          LocalDate cutoff, Long ace) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -362,7 +363,7 @@ public class Practice {
             List<String> cant = notes(mine, support).unplayable();
             if (!cant.isEmpty()) throw bad("The duel engine can't play these cards in your deck yet: " + String.join(", ", cant));
         }
-        Loaded deck = new Loaded(mine.id(), mine.source(), mine.label(), rest, mine.extra(), mine.all(), mine.cutoff());
+        Loaded deck = new Loaded(mine.id(), mine.source(), mine.label(), rest, mine.extra(), mine.all(), mine.cutoff(), mine.ace());
         List<DuelSpec.BoardCard> hand = chosen.stream()
                 .map(c -> new DuelSpec.BoardCard(code(c, support), DuelSpec.Zone.HAND, null, null, null)).toList();
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), null, List.of(
@@ -535,7 +536,7 @@ public class Practice {
         List<Card> all = new ArrayList<>(main);
         all.addAll(extra);
         String label = deckName(r.deckName(), r.owner(), playerId) + " (" + r.gauntlet() + ")";
-        return new Loaded(ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), Source.GAUNTLET, label, main, extra, all, r.cutoff());
+        return new Loaded(ids.encode(PublicIdType.GAUNTLET_PLAYER, playerId), Source.GAUNTLET, label, main, extra, all, r.cutoff(), null);
     }
 
     /** An editor deck's variant: its Main and Extra Deck for the duel; the Side Deck counts for the ban list only. */
@@ -551,7 +552,7 @@ public class Practice {
         List<Card> all = new ArrayList<>(main);
         all.addAll(extra);
         all.addAll(cards.apply(l.side()));
-        return new Loaded(id, source, l.name(), main, extra, all, cutoff);
+        return new Loaded(id, source, l.name(), main, extra, all, cutoff, l.aceCardId());
     }
 
     private Deck deckOf(java.sql.ResultSet rs, long userId) throws java.sql.SQLException {
@@ -608,10 +609,15 @@ public class Practice {
         return new CardNotes(List.copyOf(unplayable), List.copyOf(untested));
     }
 
-    /** The deck as the engine takes it: each card's artwork passcode, or its first when the engine lacks that artwork. */
+    /**
+     * The deck as the engine takes it: each card's artwork passcode, or its first when the engine lacks that artwork.
+     * Its ace (YGO-243) goes along as the codes its copies have here: none when this list doesn't hold the card.
+     */
     private static DuelSpec.Deck duelDeck(Loaded l, Map<Integer, DuelServiceClient.CardSupport> s) {
         java.util.function.Function<List<Card>, List<Integer>> codes = cards -> cards.stream().map(c -> code(c, s)).toList();
-        return new DuelSpec.Deck(codes.apply(l.main()), codes.apply(l.extra()));
+        List<Integer> ace = l.ace() == null ? List.of() : java.util.stream.Stream.concat(l.main().stream(), l.extra().stream())
+                .filter(c -> c.cardId() == l.ace()).map(c -> code(c, s)).distinct().toList();
+        return new DuelSpec.Deck(codes.apply(l.main()), codes.apply(l.extra()), ace);
     }
 
     /** One card as the engine takes it: its artwork's passcode, or its first when the engine lacks that artwork. */

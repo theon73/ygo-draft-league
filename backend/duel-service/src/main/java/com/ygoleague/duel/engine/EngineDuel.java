@@ -47,9 +47,31 @@ public final class EngineDuel implements AutoCloseable {
     private final java.util.Map<Integer, List<Message.CardRef>> linkTargets = new java.util.HashMap<>();
     private int lastLink;
 
+    /**
+     * By seat: the codes of that player's ace (YGO-243), and whether they have summoned it yet. The first face-up
+     * summon of one is marked in what the seats see ({@link Message.Summoning#ace}); nothing in the duel depends on it.
+     */
+    private final List<java.util.Set<Integer>> aces;
+    private final boolean[] aceSummoned = new boolean[2];
+
     EngineDuel(Duel duel, int[] playerAt) {
+        this(duel, playerAt, List.of(java.util.Set.of(), java.util.Set.of()));
+    }
+
+    EngineDuel(Duel duel, int[] playerAt, List<java.util.Set<Integer>> aces) {
         this.duel = duel;
         this.playerAt = playerAt.clone();
+        this.aces = List.of(java.util.Set.copyOf(aces.get(0)), java.util.Set.copyOf(aces.get(1)));
+    }
+
+    /** {@code m} as the seats are told it: a player's first face-up summon of their ace is marked as that. */
+    private Message told(Message m) {
+        if (!(m instanceof Message.Summoning s) || s.ace()) return m;
+        int seat = s.card().controller();
+        if (seat < 0 || seat > 1 || aceSummoned[seat] || (s.card().position() & Board.POS_FACEUP) == 0
+                || !aces.get(seat).contains(s.card().code())) return m;
+        aceSummoned[seat] = true;
+        return new Message.Summoning(s.type(), s.card(), true);
     }
 
     /**
@@ -65,12 +87,13 @@ public final class EngineDuel implements AutoCloseable {
                 Message m = MessageParser.parse(raw.type(), raw.body());
                 out.add(m);
                 if (!(m instanceof Prompt || m instanceof Retry || m instanceof Message.Other || m instanceof Message.SelectHint)) {
-                    recent[0].add(Sight.of(m, 0));   // each seat's own copy: no codes it can't see
-                    recent[1].add(Sight.of(m, 1));
-                    recentRevealed[0].add(m);   // what both seats see between them: the core never names a card in a deck
-                    recentRevealed[1].add(m);
+                    Message seen = told(m);
+                    recent[0].add(Sight.of(seen, 0));   // each seat's own copy: no codes it can't see
+                    recent[1].add(Sight.of(seen, 1));
+                    recentRevealed[0].add(seen);   // what both seats see between them: the core never names a card in a deck
+                    recentRevealed[1].add(seen);
                     if (m instanceof NewTurn) recentNeutral.clear();
-                    recentNeutral.add(Sight.of(m, Sight.NEUTRAL));
+                    recentNeutral.add(Sight.of(seen, Sight.NEUTRAL));
                 }
                 switch (m) {
                     case Win w -> result = w;

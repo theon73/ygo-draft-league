@@ -29,7 +29,7 @@ export default function SeasonCardPage() {
 
   return (
     <section>
-      <h4>{c.name}</h4>
+      <h3>{c.name}</h3>
       <div className="season-card">
         <CardImage passcode={c.passcode} size="full" alt={c.name} />
         <div>

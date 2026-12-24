@@ -5,6 +5,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
   scaleLabel } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
+import { fanOf } from "./fan";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
 export function placeKey(controller: number, location: number, sequence: number): string {
@@ -19,7 +20,7 @@ export function cardKey(c: CardRef): string {
 export type Pile = "graveyard" | "banished" | "extra" | "deck";
 
 /**
- * How a card or pile is lit up now: it has actions (gold outline), it can be chained (flashing), it can be picked
+ * How a card or pile is lit up now: it has actions (lit outline), it can be chained (flashing), it can be picked
  * (outlined), it's picked, or it can be attacked.
  */
 // "selectable", not "select": that is the Select drop-down's class (min-width 12rem), which widened pickable slots.
@@ -63,7 +64,7 @@ interface Props {
 }
 
 /** Master Rule 4 and 5 have Extra Monster Zones (YGO-189). */
-function hasExtraMonsterZones(ruleset?: string) {
+export function hasExtraMonsterZones(ruleset?: string) {
   return !ruleset || ruleset === "MR4" || ruleset === "MR5";
 }
 
@@ -78,6 +79,9 @@ export default function Field(props: Props) {
   const { board } = props;
   const me = board.seat, them = 1 - board.seat;
 
+  // YGO-242: a light runs along the line between the sides each time the phase changes (its key restarts it), from
+  // the turn player's end.
+  const sweep = <span key={`${board.turn}:${board.phase}`} className={`duel-phase-sweep ${board.turnPlayer === board.seat ? "mine" : ""}`} aria-hidden="true" />;
   return (
     <div className="duel-field">
       {/* A revealed duel or a replay (YGO-151) sends the opponent's hand: face up, read on hover like yours. So does a hand an
@@ -88,9 +92,12 @@ export default function Field(props: Props) {
         </div>
       ) : <HandBacks count={board.opponent.handCount} seat={them} peeks={props.peeks} onHover={props.onHover}
             label={`${props.spectator ? `${props.spectator.top}'s` : "Opponent's"} hand`} />}
+      {/* The mat (YGO-239): both sides and the row between them. It tilts away on a desktop; the hands stay upright. */}
+      <div className="duel-mat">
       <SideRows side={board.opponent} seat={them} mine={false} {...props} />
       {hasExtraMonsterZones(props.ruleset) ? (
         <div className="duel-row duel-extra-zones">
+          {sweep}
           {/* The Extra Monster Zones are shared: the left one is your 5 and their 6, the right one your 6 and their 5. Spacers
               keep them over your 2nd and 4th Monster Zones (an empty column and the Field Zone's come first). */}
           <span className="duel-zone-spacer" />
@@ -102,7 +109,8 @@ export default function Field(props: Props) {
             const seat = mine ? me : theirs ? them : me;
             const seq = mine || !theirs ? i : 11 - i;
             return (
-              <span key={i} className="duel-extra-zone">
+              // YGO-239: an Extra Monster Zone is nobody's until a monster stands in it; then it takes its side's colour.
+              <span key={i} className={`duel-extra-zone ${mine ? "mine" : theirs ? "theirs" : ""}`}>
                 {i === 6 && <span className="duel-zone-spacer" />}
                 <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
               </span>
@@ -115,17 +123,18 @@ export default function Field(props: Props) {
       ) : (
         // YGO-189: no Extra Monster Zones before Master Rule 4. The phases take the middle as a row, which frees your
         // side's corner for Master Rule 3's left Pendulum Zone.
-        <div className="duel-row duel-middle-phases">{props.phases}</div>
+        <div className="duel-row duel-middle-phases">{sweep}{props.phases}</div>
       )}
       <SideRows side={board.me} seat={me} mine {...props} />
+      </div>
       {props.spectator && board.me.hand.length === 0 ? (
         // A spectator (YGO-193) sees neither hand: the bottom one is backs too, full-size like a player's own hand.
         <HandBacks count={board.me.handCount} seat={me} peeks={props.peeks} onHover={props.onHover} bottom
           label={`${props.spectator.bottom}'s hand`} />
       ) : (
         <div className="duel-hand" aria-label={props.spectator ? `${props.spectator.bottom}'s hand` : "Your hand"} data-anchor={`hand:${me}`}>
-          {board.me.hand.map((c) => (
-            <CardSlot key={c.sequence} card={c} {...props} />
+          {board.me.hand.map((c, i) => (
+            <CardSlot key={c.sequence} card={c} fan={fanStyle(i, board.me.hand.length)} {...props} />
           ))}
           {board.me.hand.length === 0 && <span className="muted">No cards in hand</span>}
         </div>
@@ -219,7 +228,13 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
   );
 }
 
-function CardSlot(props: Props & { card: BoardCard }) {
+/** A hand card's place in the fan (YGO-239), as the custom properties the stylesheet turns and lowers it by. */
+function fanStyle(index: number, count: number): CSSProperties {
+  const { turn, drop } = fanOf(index, count);
+  return { "--fan-turn": `${turn}deg`, "--fan-drop": drop } as CSSProperties;
+}
+
+function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
   const { card } = props;
   const mark = props.marks.get(cardKey(card));
   const onField = card.location === LOCATION.MZONE || card.location === LOCATION.SZONE;
@@ -245,6 +260,7 @@ function CardSlot(props: Props & { card: BoardCard }) {
       type="button"
       className={`duel-card ${mark ?? ""} ${defense ? "defense" : ""} ${linked ? "linked" : ""}`}
       data-anchor={anchor}
+      style={props.fan}
       onClick={(e) => props.onCard(card, e)}
       onMouseEnter={() => props.onHover(peek ?? card)}
       onFocus={() => props.onHover(peek ?? card)}

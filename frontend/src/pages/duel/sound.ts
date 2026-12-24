@@ -8,6 +8,10 @@
 export type SoundName =
   | "draw" | "land" | "summon" | "set" | "flip" | "turn" | "toGrave" | "attack" | "hit" | "damage" | "gain"
   | "chain" | "negate" | "coin" | "dice" | "shuffle" | "yourTurn" | "theirTurn" | "victory" | "defeat"
+  // YGO-242: a destroyed card breaking, a Tributed one burning away, the turn moving to its next phase.
+  | "shatter" | "tribute" | "phase"
+  // YGO-243: a player's ace arrives.
+  | "ace"
   // The draft room's reveal (YGO-138): the card shakes, flips, lands big, flies off.
   | "rumble" | "shimmer" | "reveal" | "whoosh";
 
@@ -38,15 +42,27 @@ export class Sfx {
     switch (name) {
       case "draw": return this.noise(t, 0.09, 2800, 6000, 0.25);
       case "land":
-        this.tone(t, 0.14, "sine", 150, 60, 0.55);
-        return this.noise(t, 0.04, 1800, 900, 0.2);
+        // A card coming down hard (YGO-242): a low thud under the slap.
+        this.tone(t, 0.24, "sine", 140, 42, 0.7);
+        this.tone(t, 0.3, "triangle", 72, 38, 0.3);
+        return this.noise(t, 0.07, 1500, 320, 0.3);
       case "set":
         this.tone(t, 0.1, "sine", 120, 70, 0.35);
         return this.noise(t, 0.03, 1500, 800, 0.12);
       case "summon":
-        this.tone(t, 0.14, "sine", 150, 60, 0.5);
-        [523, 659, 784, 1047].forEach((f, i) => this.tone(t + 0.04 + i * 0.05, 0.35, "triangle", f, f, 0.12));
+        // A Special Summon: the thud, light rushing up, and a bright chord over it.
+        this.tone(t, 0.3, "sine", 130, 40, 0.75);
+        this.tone(t, 0.4, "triangle", 66, 36, 0.3);
+        this.noise(t, 0.4, 350, 5200, 0.2);
+        [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(t + 0.04 + i * 0.045, 0.5, "triangle", f, f, 0.11));
         return;
+      case "ace":
+        // An ace arrives: its band sweeps in, a deep hit as it stops, and a slow rising chord held over it.
+        this.noise(t, 0.3, 500, 4200, 0.22);
+        this.tone(t + 0.26, 0.5, "sine", 110, 38, 0.7);
+        this.tone(t + 0.26, 0.6, "triangle", 55, 34, 0.25);
+        [196, 294, 392, 494, 587, 784].forEach((f, i) => this.tone(t + 0.3 + i * 0.07, 1.1, "triangle", f, f, 0.1));
+        return this.noise(t + 0.3, 0.9, 6000, 1500, 0.06);
       case "flip": return this.noise(t, 0.05, 3500, 2000, 0.25);
       case "turn": return this.tone(t, 0.12, "triangle", 330, 440, 0.15);
       case "toGrave":
@@ -54,8 +70,25 @@ export class Sfx {
         return this.tone(t, 0.2, "sine", 220, 110, 0.12);
       case "attack": return this.noise(t, 0.28, 600, 3200, 0.3 * strength);
       case "hit":
-        this.tone(t, 0.22, "sine", 110, 45, 0.7 * strength);
-        return this.noise(t, 0.08, 2500, 600, 0.35 * strength);
+        // The blow: a deep punch, a crack on top of it, and its rumble dying away.
+        this.tone(t, 0.3, "sine", 120, 36, 0.8 * strength);
+        this.noise(t, 0.05, 4200, 1800, 0.4 * strength);
+        this.noise(t, 0.16, 1400, 260, 0.3 * strength);
+        return this.tone(t + 0.02, 0.35, "triangle", 60, 34, 0.25 * strength);
+      case "shatter":
+        // Breaking: a thump, then bright fragments scattering, and two falling pings.
+        this.tone(t, 0.2, "sine", 150, 50, 0.45);
+        for (let i = 0; i < 7; i++) this.noise(t + i * 0.035 + Math.random() * 0.02, 0.05 + Math.random() * 0.05, 4000 + Math.random() * 3500, 2500, 0.2);
+        this.tone(t + 0.02, 0.3, "sine", 2300, 1100, 0.06);
+        return this.tone(t + 0.09, 0.35, "sine", 1700, 800, 0.05);
+      case "tribute":
+        // Burning away to light: a rising rush with soft notes climbing over it.
+        this.noise(t, 0.5, 700, 6500, 0.26);
+        [392, 523, 784, 1047].forEach((f, i) => this.tone(t + 0.05 + i * 0.07, 0.45, "sine", f, f * 1.01, 0.13));
+        return;
+      case "phase":
+        this.tone(t, 0.09, "triangle", 660, 880, 0.07);
+        return this.noise(t, 0.12, 2500, 6000, 0.05);
       case "damage": {
         const s = Math.min(2, strength);
         this.tone(t, 0.3 + 0.15 * s, "sawtooth", 180, 60, 0.18 * s);
@@ -117,14 +150,32 @@ export class Sfx {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     this.ctx = new Ctor();
-    this.master = this.ctx.createGain();
-    this.master.connect(this.ctx.destination);
+    this.wire(this.ctx);
+    return this.ctx;
+  }
+
+  /** The output chain and the noise, built on a context. */
+  private wire(ctx: BaseAudioContext) {
+    this.master = ctx.createGain();
+    // A soft ceiling after the volume (YGO-242): several loud sounds at once (a hit, its damage, a card breaking)
+    // used to clip and crackle at high volume. Up to 0.6 of full scale nothing changes (so every sound is exactly
+    // as loud as before at ordinary volumes); above that the peaks are rounded off towards 1 and never pass it.
+    // The curve covers inputs up to twice full scale, so the signal is halved going in.
+    const half = ctx.createGain();
+    half.gain.value = 0.5;
+    const ceiling = ctx.createWaveShaper();
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 4 - 2, a = Math.abs(x);
+      curve[i] = Math.sign(x) * (a <= 0.6 ? a : 0.6 + 0.4 * Math.tanh((a - 0.6) / 0.4));
+    }
+    ceiling.curve = curve;
+    this.master.connect(half).connect(ceiling).connect(ctx.destination);
     // One second of white noise, reused by every noise burst.
-    const buffer = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     this.noiseBuffer = buffer;
-    return this.ctx;
   }
 
   /** A tone gliding from `from` to `to` Hz, with a quick attack and an exponential fade over `dur` seconds. */

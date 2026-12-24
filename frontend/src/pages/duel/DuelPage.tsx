@@ -9,11 +9,13 @@ import {
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
-import { BANNER_MS, anchors, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
-import Field, { CardFace, type Mark, type Pile, cardKey } from "./Field";
+import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
+import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
+import { chipsOf, frameOf, statsOf } from "./cardFacts";
+import { AceIntro, LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
-  type Action, cardActions, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
+  type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
 } from "./prompts";
 import { Sfx } from "./sound";
 import { type Toss, useBoardAnimations } from "./useBoardAnimations";
@@ -24,10 +26,14 @@ import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useSession } from "../../auth/session";
+// The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
+import { THEME_OPTIONS, type ThemeSetting, useTheme } from "../../theme";
 import { currentAttack } from "./quietBattle";
 
 /**
- * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a gold outline opens a menu
+ * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a lit outline opens a menu
  * of its actions where you click it; cards you can pick light up where they are; questions that aren't about a card on
  * the field open as a dialog over the board. The bar between the two sides says what's asked and holds the phases. The
  * side panel shows the card you last hovered. Everything comes from the duel service's `state` messages; answering
@@ -122,6 +128,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
+  const [theme, setTheme] = useTheme();   // the site's theme, dark or light (YGO-238, YGO-246)
+  // YGO-240: from tablet width up the board has a left column (the players, the turn, and the phases when the field's
+  // middle row holds Extra Monster Zones). The same breakpoint as the stylesheet's workspace rules.
+  const wide = useMediaQuery("(min-width: 761px)");
+  const { session } = useSession();
   const confirm = useConfirm();
   const watching = watch !== undefined;
   const hand = useHandTest(duelId, replay, watching, onWatch);
@@ -129,6 +140,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const [motion, setMotion] = useMotionSetting();
   const [volume, setVolume] = useVolumeSetting();
   const [shake, setShake] = useShakeSetting();
+  const [aceIntros, setAceIntros] = useAceSetting();
   // One sound player for the page (YGO-117); the slider sets its volume.
   const [sfx] = useState(() => new Sfx());
   sfx.volume = motion ? volume / 100 : 0;
@@ -137,7 +149,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // How long a state holds the screen before the next one and before your prompt (YGO-115): its animations, or at
   // least the new turn's banner, so nothing happens under it.
   const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
-    (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
+    (animate ? plan(shown, next, scale, aceIntros).duration : bannerWait(shown, next)), [animate, scale, aceIntros]);
   // How you're asked "respond?" (YGO-148, YGO-235: in every duel; Bluff only against a person), and their name.
   const [respond, setRespond] = useRespondSetting();
   const person = watching || hand.summary?.purpose === "PERSON";
@@ -150,12 +162,13 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const live = useDuelSocket(duelId, speed, holdFor, !replay, serverRespond(respondMode),
     watch ? () => (watch.code ? matchApi.watch(watch.code, duelId) : duelApi.watch(duelId)) : undefined);
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
-  const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
+  const { state, instant, error, connection, answer: send, concede, playing, animating, skip, cut, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
-  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages(),
-    { sfx, shake });
+  const cardImages = useCardImages();
+  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, cardImages,
+    { sfx, shake, aces: aceIntros });
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   // "materials": an Xyz Monster's materials (YGO-188), the monster by place in `of`.
@@ -218,6 +231,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const battle = board && inBattle ? battleState(log, board) : null;
   const quiet = quietBattle !== null && quietBattle === battle && (board?.chain.length ?? 0) === 0;
   const banner = useTurnBanner(board, sfx, sides);
+  usePhaseSound(board, sfx);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
@@ -451,6 +465,21 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     </MiddleBar>
   );
 
+  // YGO-240: the two players' panels. A spectator sees both names; a player sees their own name and picture, and the
+  // opponent's name, or "Opponent" with its deck for a bot (a person's deck is never named: it's hidden information).
+  const botDeck = (name?: string | null) => name?.replace(/^\[Bot\]\s*/, "") || undefined;
+  const players: { me: Player; them: Player } = watch
+    ? { me: { name: watch.host }, them: { name: watch.guest, sub: botDeck(watch.deck) } }
+    : {
+      me: { name: session?.user?.displayName ?? "You", avatar: session?.user?.avatar },
+      them: person ? { name: opponentName } : { name: "Opponent", sub: botDeck(hand.summary?.opponent) },
+    };
+  const turnLine = watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "Your turn" : person ? `${opponentName}'s turn` : "Opponent's turn";
+  // The phases: on the line between the sides, or (Master Rule 4 and 5, whose middle row holds the Extra Monster Zones)
+  // a rail in the left column from tablet width up and a column in your side's corner on a phone.
+  const phases = <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />;
+  const rail = wide && hasExtraMonsterZones(state.ruleset);
+
   return (
     <SidesContext.Provider value={sides}>
     <div className={`duel-page ${watching ? "watching" : ""}`}>
@@ -462,7 +491,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             Watching {watch.host} against the bot{watch.deck ? ` · the bot's deck: ${watch.deck.replace(/^\[Bot\]\s*/, "")}` : ""}
           </span>
         )}
-        <span className="duel-turn">Turn {board.turn} · {watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "your turn" : person ? `${opponentName}'s turn` : "opponent's turn"}</span>
+        {/* The turn: here on a phone; from tablet width up the board's turn marker says it (YGO-240). */}
+        <span className="duel-turn">Turn {board.turn} · {watching || (!myTurn && person) ? turnLine : turnLine.toLowerCase()}</span>
         {watching && !finished && <WatchBar state={state} sides={sides} />}
         {inSeat && !finished && <PersonBar state={state} name={opponentName} onClaim={async () => {
           if (await confirm({ title: "Claim the win?", message: `${opponentName} left the duel. It counts as a win for you.`,
@@ -497,15 +527,19 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
 
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
-          <LifeBar label={opponentName} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]} active={!myTurn}
-            pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+          {/* YGO-242: specks of light drifting up the sky behind the field (the stylesheet moves them; none when animations are off). */}
+          <div className="duel-motes" aria-hidden="true">{MOTES.map((i) => <i key={i} />)}</div>
+          <PlayerPanel player={players.them} mine={false} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]}
+            active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+          <TurnMarker turn={board.turn} whose={turnLine} mine={myTurn} rail={rail ? phases : undefined} />
           <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={setting ? setting.zones : zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
-            onPile={togglePile} phases={<PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />} />
-          <LifeBar label={sides.me} seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]} active={myTurn}
-            pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+            onPile={togglePile} phases={rail ? undefined : phases} />
+          <PlayerPanel player={players.me} mine seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]}
+            active={myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
           <div className="duel-fx" ref={fxRef} aria-hidden="true" />
+          <LifeChanges pops={fx.pops} seat={board.seat} />
           {pile && (
             <PileDialog board={board} {...pile} actions={actions} actionMark={actionMark} onClose={() => setPile(null)}
               onHover={setHovered} openActions={openActions} names={replayed.names}
@@ -518,6 +552,12 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             </div>
           )}
           {fx.toss && <TossStrip toss={fx.toss} mine={fx.toss.player === board.seat} />}
+          {/* YGO-243: a player's ace, summoned for the first time. A click takes it down and stops waiting for it. */}
+          {fx.ace && (
+            <AceIntro key={fx.ace.id} ace={fx.ace} mine={fx.ace.seat === board.seat} art={cardImages}
+              owner={fx.ace.seat === board.seat && !watching ? "Your ace" : `${(fx.ace.seat === board.seat ? players.me : players.them).name}'s ace`}
+              onSkip={() => { fx.dismissAce(); cut(); }} />
+          )}
           {fx.ending && <EndOverlay state={state} />}
         </div>
 
@@ -534,10 +574,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "hand" && <HandTestPanel duelId={duelId} dealing={hand.dealing} onDeal={(h, second) => void hand.newHand({ hand: h, second })} />}
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
+          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme }}
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
+        {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} />}
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
     </div>
@@ -591,27 +632,46 @@ function ReplayBar({ controls: c }: { controls: ReplayControls }) {
 
 // ---- the bar between the two sides
 
-const PHASES: { name: string; short: string; is: (p: number) => boolean }[] = [
-  { name: "Draw Phase", short: "DP", is: (p) => p === 0x1 },
-  { name: "Standby Phase", short: "SP", is: (p) => p === 0x2 },
-  { name: "Main Phase 1", short: "M1", is: (p) => p === 0x4 },
-  { name: "Battle Phase", short: "BP", is: (p) => p >= 0x8 && p <= 0x80 },
-  { name: "Main Phase 2", short: "M2", is: (p) => p === 0x100 },
-  { name: "End Phase", short: "EP", is: (p) => p === 0x200 },
+// `word`: the phase's name without "Phase", where there is room for it (YGO-240); `short` where there isn't (a phone).
+const PHASES: { name: string; word: string; short: string; is: (p: number) => boolean }[] = [
+  { name: "Draw Phase", word: "Draw", short: "DP", is: (p) => p === 0x1 },
+  { name: "Standby Phase", word: "Standby", short: "SP", is: (p) => p === 0x2 },
+  { name: "Main Phase 1", word: "Main 1", short: "M1", is: (p) => p === 0x4 },
+  { name: "Battle Phase", word: "Battle", short: "BP", is: (p) => p >= 0x8 && p <= 0x80 },
+  { name: "Main Phase 2", word: "Main 2", short: "M2", is: (p) => p === 0x100 },
+  { name: "End Phase", word: "End", short: "EP", is: (p) => p === 0x200 },
 ];
+
+/**
+ * The two moves a turn is made of, as big buttons (YGO-240): on to the Battle Phase (or, from it, to Main Phase 2), and
+ * ending the turn. The same moves as the phase track's buttons; greyed while they can't be made.
+ */
+function PhaseActions({ prompt, answer }: { prompt: Prompt | null; answer: (a: Answer) => void }) {
+  const go = phaseMoves(prompt);
+  const inBattle = prompt?.kind === "SelectBattleCmd";
+  const next = inBattle ? go.M2 : go.BP;
+  return (
+    <div className="duel-actions">
+      <button type="button" className="duel-action-next" disabled={!next} onClick={() => next && answer(next)}
+        title={inBattle ? "Go to Main Phase 2" : "Go to the Battle Phase"}>
+        {inBattle ? "Main 2" : "Battle"}
+      </button>
+      <button type="button" className="duel-action-end" disabled={!go.EP} onClick={() => go.EP && answer(go.EP)}>End turn</button>
+    </div>
+  );
+}
+
+/** A phase's word and its short name: the stylesheet shows the one there is room for. */
+function phaseLabel(p: { word: string; short: string }) {
+  return <><span className="duel-phase-word">{p.word}</span><span className="duel-phase-short">{p.short}</span></>;
+}
 
 /**
  * The turn's phases, the current one lit. On your turn the ones you can move to are buttons: Battle Phase from Main
  * Phase 1, Main Phase 2 from the Battle Phase, and End Phase (ending your turn) from either.
  */
 function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | null; answer: (a: Answer) => void }) {
-  const idle = prompt?.kind === "SelectIdleCmd" ? prompt : null;
-  const battle = prompt?.kind === "SelectBattleCmd" ? prompt : null;
-  const go: Record<string, Answer | null> = {
-    BP: idle?.canBattle ? { action: 6 } : null,
-    M2: battle?.canMain2 ? { action: 2 } : null,
-    EP: idle?.canEnd ? { action: 7 } : battle?.canEnd ? { action: 3 } : null,
-  };
+  const go = phaseMoves(prompt);
   const mine = board.turnPlayer === board.seat;
   // A light behind the current phase that slides to the next (YGO-116), measured after each render.
   const list = useRef<HTMLOListElement>(null);
@@ -634,14 +694,14 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
       <li ref={light} className="duel-phase-light" aria-hidden="true" />
       {PHASES.map((p) => {
         const current = p.is(board.phase);
-        const to = go[p.short];
+        const to = (go as Record<string, Answer | null>)[p.short] ?? null;
         const label = p.short === "EP" ? "End your turn" : `Go to the ${p.name}`;
         return (
           <li key={p.short} className={current ? "current" : ""} aria-current={current ? "step" : undefined}>
             {to ? (
-              <button type="button" onClick={() => answer(to)} title={label} aria-label={label}>{p.short}</button>
+              <button type="button" onClick={() => answer(to)} title={label} aria-label={label}>{phaseLabel(p)}</button>
             ) : (
-              <span title={p.name}>{p.short}</span>
+              <span title={p.name}>{phaseLabel(p)}</span>
             )}
           </li>
         );
@@ -704,7 +764,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board)}</strong>{" "}
             <span className="muted">
-              · {props.hasActions ? "click a card with a gold outline"
+              · {props.hasActions ? "click a card with a lit outline"
                 : prompt.kind === "SelectBattleCmd" ? "nothing can attack: move on with the phases" : "nothing to play: move on with the phases"}
             </span>
           </span>
@@ -808,6 +868,21 @@ function ChainContext({ board, last }: { board: Board; last?: string }) {
 
 // ---- around the board
 
+const MOTES = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+
+/** A soft tick as the turn moves to its next phase (YGO-242); a new turn has its own sound. */
+function usePhaseSound(board: Board | null, sfx: Sfx) {
+  const seen = useRef<string | null>(null);
+  const turn = board?.turn ?? null, phase = board?.phase ?? null;
+  useEffect(() => {
+    if (turn === null) return;
+    const [lastTurn] = seen.current?.split(":") ?? [];
+    const changed = seen.current !== null && seen.current !== `${turn}:${phase}` && lastTurn === String(turn);
+    seen.current = `${turn}:${phase}`;
+    if (changed) sfx.play("phase");
+  }, [turn, phase, sfx]);
+}
+
 /**
  * "Your turn" / "Opponent's turn" across the board for a moment when the turn changes (not when the page opens). Its
  * key restarts the CSS animation if turns change quickly (a skip).
@@ -868,53 +943,6 @@ function EndOverlay({ state }: { state: DuelState }) {
       <span>{text}</span>
     </div>
   );
-}
-
-// YGO-154: the Deck and Extra Deck counts moved from here to their piles on the field.
-function LifeBar({ label, seat, lp, active, pops, countMs }: {
-  label: string; seat: number; lp: number; active: boolean;
-  pops: { id: number; seat: number; change: number }[];
-  /** How long the LP take to count to a new value; 0 jumps (a skip, or animations off). */
-  countMs: number;
-}) {
-  const shown = useCountTo(Math.max(0, lp), countMs);
-  return (
-    <div className={`duel-lifebar ${active ? "active" : ""}`}>
-      <span>{label}</span>
-      <strong data-anchor={anchors.lp(seat)} className="duel-lp">
-        {shown} LP
-        {pops.filter((p) => p.seat === seat).map((p) => (
-          <span key={p.id} className={`duel-lp-pop ${p.change < 0 ? "down" : "up"}`}>
-            {p.change < 0 ? "−" : "+"}{Math.abs(p.change)}
-          </span>
-        ))}
-      </strong>
-    </div>
-  );
-}
-
-/** A number that counts to `target` over `ms` instead of jumping (the LP, YGO-115). */
-function useCountTo(target: number, ms: number): number {
-  const [value, setValue] = useState(target);
-  const from = useRef(target);
-  from.current = value;
-  useEffect(() => {
-    const start = from.current;
-    if (start === target) return;
-    if (ms <= 0) {
-      setValue(target);
-      return;
-    }
-    const t0 = performance.now();
-    let frame = requestAnimationFrame(function tick(now) {
-      const p = Math.min(1, (now - t0) / ms);
-      const eased = 1 - (1 - p) ** 3;
-      setValue(Math.round(start + (target - start) * eased));
-      if (p < 1) frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [target, ms]);
-  return value;
 }
 
 /** How a game ended, for a spectator (YGO-193): who won and how, then what comes next (the watch page's `after`). */
@@ -993,7 +1021,7 @@ function ResultDialog({ state, match, onNewHand, watch }: {
     ABANDONED: won ? "your opponent left the duel" : "you left the duel",
   };
   return (
-    <Dialog title={heading}>
+    <Dialog title={heading} tone={!r || r.winner === null ? undefined : won ? "win" : "lose"}>
       {r && <p className="muted">{how[r.reason]} · {r.turns} turn{r.turns === 1 ? "" : "s"}</p>}
       <div className="duel-buttons">
         {onNewHand && <button type="button" className="primary" onClick={onNewHand}>New hand</button>}
@@ -1004,7 +1032,7 @@ function ResultDialog({ state, match, onNewHand, watch }: {
   );
 }
 
-/** A Graveyard or banished pile, over the board: hover a card to read it; one with a gold outline has actions. */
+/** A Graveyard or banished pile, over the board: hover a card to read it; one with a lit outline has actions. */
 function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHover, openActions, names = {}, onSave }: {
   board: Board; seat: number; pile: Pile | "materials"; of?: string; actions: Action[]; actionMark: Mark; onClose: () => void;
   onHover: (c: CardRef) => void; openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
@@ -1062,7 +1090,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
         )}
         {anyActions && (
           <p className="muted">
-            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a gold outline have something you can do now: click one."}
+            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a lit outline have something you can do now: click one."}
           </p>
         )}
         {onSave && pile === "deck" && (
@@ -1130,7 +1158,8 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   }
   const shown = detail && detail.passcodes.includes(code) ? detail : null;
   const live = onField && !set ? findCard(board, cardKey(card)) : null;
-  const now = live && live.monster && shown ? changedStats(live, shown) : [];
+  const now = live && live.monster && shown ? changedTraits(live, shown) : [];
+  const stats = shown ? statsOf(shown, live && live.monster ? { attack: live.attack, defense: live.defense } : null) : [];
   const relations = live ? cardRelations(board, live, sides) : [];
   return (
     <section className="duel-preview">
@@ -1143,12 +1172,20 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
         )}
         {shown && (
           <>
-            <p className="muted">
-              {shown.cardType}{shown.attribute ? ` · ${shown.attribute}` : ""}{shown.race ? ` · ${shown.race}` : ""}
-              {shown.rank ? ` · Rank ${shown.rank}` : shown.linkRating ? ` · LINK-${shown.linkRating}` : shown.level ? ` · Level ${shown.level}` : ""}
-              {shown.pendulumScale !== null && shown.pendulumScale !== undefined ? ` · Scale ${shown.pendulumScale}` : ""}
-              {shown.atk !== null ? ` · ATK ${shown.atk}${shown.linkRating ? "" : ` / DEF ${shown.def ?? "?"}`}` : ""}
-            </p>
+            <ul className="duel-card-chips" aria-label="Card type">
+              <li className={`frame ${frameOf(shown.cardType)}`}>{shown.cardType}</li>
+              {chipsOf(shown).map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            {stats.length > 0 && (
+              <dl className="duel-card-stats">
+                {stats.map((s) => (
+                  <div key={s.label} className={s.change ?? ""}>
+                    <dt>{s.label}</dt>
+                    <dd>{s.value}{s.change && <small>printed {s.printed}</small>}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {now.length > 0 && <p className="duel-preview-now">Now: {now.join(" · ")}</p>}
             {relations.length > 0 && (
               <ul className="duel-preview-relations">
@@ -1229,9 +1266,9 @@ function chainTargets(board: Board): Map<string, number[]> {
 
 /**
  * How a monster on the field differs from its printed card (YGO-121): its Attribute or Type changed by an effect
- * (Homunculus), its Level, and ATK/DEF with the change, e.g. "ATK 1500 (1100 +400)". Empty when it's as printed.
+ * (Homunculus) and its Level. Empty when it's as printed. Its ATK and DEF now are in the stat tiles (cardFacts.statsOf).
  */
-function changedStats(live: BoardCard, printed: CardDetail): string[] {
+function changedTraits(live: BoardCard, printed: CardDetail): string[] {
   const out: string[] = [];
   const attribute = bitNames(ATTRIBUTES, live.attribute);
   if (live.attribute && printed.attribute && attribute.toUpperCase() !== printed.attribute.toUpperCase())
@@ -1240,13 +1277,6 @@ function changedStats(live: BoardCard, printed: CardDetail): string[] {
   if (live.race && printed.race && race.toLowerCase() !== printed.race.toLowerCase()) out.push(`${race} (printed ${printed.race})`);
   const level = live.level & 0xff;
   if (printed.level !== null && level && level !== printed.level) out.push(`Level ${level} (printed ${printed.level})`);
-  const stat = (label: string, value: number, base: number | null) => {
-    if (base === null || value === base) return;
-    const diff = value - base;
-    out.push(`${label} ${value} (${base} ${diff > 0 ? "+" : "−"}${Math.abs(diff)})`);
-  };
-  stat("ATK", live.attack, printed.atk);
-  stat("DEF", live.defense, printed.def);
   return out;
 }
 
@@ -1268,8 +1298,10 @@ const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["sett
 /** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
 const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
-function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview, respond }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+  aceIntros: boolean; setAceIntros: (on: boolean) => void;
+  theme: ThemeSetting; setTheme: (t: ThemeSetting) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
   /** How you're asked "respond?" (YGO-148, YGO-235); Bluff is offered only against a person. */
   respond?: { mode: RespondMode; set: (m: RespondMode) => void; person: boolean };
@@ -1289,6 +1321,11 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
           </p>
         </>
       )}
+      <label className="duel-settings-theme">
+        <span className="duel-settings-label">Theme</span>
+        <Select value={theme} onChange={(v) => setTheme(v as ThemeSetting)} ariaLabel="The site's theme" options={THEME_OPTIONS} />
+      </label>
+      <p className="muted">The whole siteThe duel screen&apos;s colours, in this browser.apos;s colours, in this browser.</p>
       <label>
         <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
         <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
@@ -1318,6 +1355,14 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
       </label>
       <p className="muted">
         Sounds and the shake (2000 damage or more) play with the animations.
+      </p>
+      <label className="duel-settings-check">
+        <input type="checkbox" checked={aceIntros} disabled={!motion} onChange={(e) => setAceIntros(e.target.checked)} />
+        <span>Ace intros</span>
+      </label>
+      <p className="muted">
+        The first time a player summons their deck&apos;s ace, it is announced across the board. Click it to skip it. Choose
+        a deck&apos;s ace in the deck editor.
       </p>
     </section>
   );
@@ -1461,6 +1506,12 @@ function useShakeSetting() {
   return useStored("duel.shake", readShake, writeOnOff);
 }
 
+const readAces = (s: string | null) => s !== "off";
+/** Whether ace intros play (YGO-243): on until you switch them off. */
+function useAceSetting() {
+  return useStored("duel.aceIntros", readAces, writeOnOff);
+}
+
 const MOTION_KEY = "duel.animations";
 
 /**
@@ -1553,7 +1604,10 @@ function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides
       return { text: `Turn ${board.turn} · ${whose(sides, e.player === board.seat)} turn`, mine: e.player === board.seat, turn: true };
     case "Summoning": {
       const how = e.type === 62 ? "Special Summoned" : e.type === 64 ? "Flip Summoned" : "summoned";
-      return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}`, mine: e.card.controller === board.seat };
+      // YGO-243: the first summon of that player's ace, which the board announces, is marked in the log too.
+      const mine = e.card.controller === board.seat;
+      const ace = !e.ace ? "" : mine && !sides.spectator ? ", your deck's ace" : ", their deck's ace";
+      return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}${ace}`, mine };
     }
     case "Chaining":
       return {
