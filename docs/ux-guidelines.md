@@ -124,7 +124,14 @@ card) gets none of that, so give a new real button one of the kinds instead of a
   - **Sky:** the night behind every page is `body`'s, so a page or a section has no background of its own. Stars
     show only beside the page's column.
   - **Panel:** `panel`, or on a box with its own class `background: var(--weave), var(--surface)`, `--border`,
-    `--radius` and `box-shadow: 0 3px 0 var(--edge)`. A box inside a panel is plain (no weave, no edge).
+    `--radius` and `box-shadow: 0 3px 0 var(--edge)`. A box inside a panel is plain (no weave, no edge). Every box
+    that stands on the sky by itself is a panel (YGO-249): a deck tile, an offer card, a roster column, a toast.
+  - **Buttons:** a button with no class, or `primary`, `danger`, `sm`, `ghost`, is an Arena button (capitals, a
+    pressed edge). A button that is a row or a picture (a menu entry, a conversation, a setup step, an art to
+    pick) has no class and stays plain because its list is named in the stylesheet's Arena-button rules: a new
+    list of that kind is added there, or its buttons get a class of their own.
+  - **Chips:** a filter chip (`button.chip`) is a rounded pill, on or off. A pill is something to switch; a slanted
+    tag is a label. Don't slant a control.
   - **Headings:** a page's `h1` carries the slanted yellow mark by itself. `h4` and `h5` are small labels in
     capitals over a section; a heading that is a name or a sentence is an `h3`, or is listed with the dialog's and
     the empty state's where `h4` is styled.
@@ -135,6 +142,7 @@ card) gets none of that, so give a new real button one of the kinds instead of a
   - **Yours is in your colour:** your row, your match, your column and your name use `--you` (`--you-wash`,
     `--you-line`), as your side of the field does. Yellow (`--hot`, the accent) means something to do: a primary
     button, a "Needs you" row, your pick. Pink (`--opp`) on a "Needs you" row is a person waiting on an answer.
+    Your own chat bubbles are tinted in your colour too.
 - The duel field (YGO-239): the mat (`.duel-mat`: both sides and the row between them) is tilted from 761px up
   and flat on a phone, so anything placed inside it must work at both; hands and everything else stay upright. A
   zone's colour comes from `--side`, set to `--you-rgb` or `--opp-rgb` by its side; use `rgba(var(--side), …)` for

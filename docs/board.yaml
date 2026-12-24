@@ -604,18 +604,20 @@ items:
       scroll, a button audit, a dialog, the account menu, a result form. Not checked: a real iPhone, pages outside
       the sweep (the messages drawer, a match's lobby, invite pages, the ratings workshop's sub-pages).
 
-  - id: arena-site-leftovers
+  - id: YGO-249
     title: "Arena 10: level 2 leftovers"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-247]
     notes: >
-      Theo merges the batch through YGO-247 first (2026-12-23); this follows. What the shared pass leaves plain:
-      boxes with a class of their own that have no weave or edge (deck tiles, Gauntlet offer cards, the draft
-      room's panels, roster columns, recent pickups), toasts, filter chips (still outlined pills), your own chat
-      bubbles (a yellow tint, should be your colour), and the roster strip's solid band over the sky. Not yet
-      looked at in the new shapes: the messages drawer, a match's lobby, invite pages, the ratings workshop's
-      sub-pages, the deck import dialog, card and info pop-overs. Plus whatever Theo notes on the live site.
+      Stylesheet only. Every box that stands on the sky by itself now has the panel's weave and edge (deck tiles,
+      Gauntlet offer cards, the draft room's panels, roster columns, recent pickups, transactions, rules cards,
+      the bracket, live games, the deck editor's panes, toasts). The roster strip is a see-through bar over the
+      sky; your chat bubbles are in your colour. Buttons that are rows or pictures (menus, conversations, setup
+      steps, art pickers) no longer pick up the Arena button's capitals. Filter chips stay rounded pills on
+      purpose: a pill is a switch, a slanted tag is a label. Looked at in both themes at desktop and phone, with
+      nothing to change: the messages drawer, a match's lobby, invite and friend-link pages, the ratings
+      workshop's sub-pages, the deck import dialog, menus. Left: whatever Theo notes on the live site.
 
   - id: loading-leftovers
     title: Loading polish leftovers
