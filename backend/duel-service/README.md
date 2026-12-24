@@ -202,7 +202,8 @@ Needs git and a C++17 compiler (clang++ on a Mac, g++ on Linux). From `backend/`
   `build/native/libocgcore.dylib` (or `.so`) with the compiler alone, about 10 s. Both steps skip when already done.
 - `./gradlew :duel-service:checkEngineCoverage`: the coverage gate. Every card of every pool in `pools/` must have
   engine data, a script (or be a Normal Monster) and load with no Lua error; it exits 1 and lists the cards otherwise.
-  CI runs it on Linux x64 and macOS arm64 (the Duel engine job).
+  CI runs it on Linux x64 for every branch and pull request, and on macOS arm64 too for `main` (the Duel engine job;
+  macOS runner minutes are scarce, YGO-250).
 
 Duels load `cards.cdb` and then `cards-unofficial.cdb`, which has the World Championship prize cards our TCG pools
 include (Ulevo, Meteo the Matchless, …), with their scripts from CardScripts' `unofficial/`.
