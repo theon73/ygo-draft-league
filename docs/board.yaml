@@ -421,6 +421,18 @@ items:
       sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
       (Theo: needs rethinking). Not checked: a real iPhone.
 
+  - id: YGO-251
+    title: "A destroyed card shatters like glass, not a grid"
+    status: doing
+    epic: duel-arena
+    needs: [YGO-242]
+    notes: >
+      Theo, 2026-12-24: the shatter is "very clean and grid-like, not representative of a true shatter or crumble".
+      One look for now (shatter, no separate crumble for effects). Built: the card cracks from where it was struck
+      (in battle the edge facing the attacker, by an effect near its middle), then breaks into ~16 uneven pieces
+      (pages/duel/fracture.ts, Voronoi around the impact): splinters near it fly fast, slabs at the far edge drop a
+      beat later, all tumbling, with chips and dust. Theo judging it on a side-by-side lab page before it ships.
+
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
     status: doing

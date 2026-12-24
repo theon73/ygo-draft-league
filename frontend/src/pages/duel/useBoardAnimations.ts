@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { cracks, dist, fracture, type Pt } from "./fracture";
 import type { DuelState } from "../../api/duel";
 import { cardImageUrl } from "../../components/CardImage";
 import { hasOwnCard, tokenElement } from "./TokenCard";
@@ -289,7 +290,7 @@ class Running {
     const rgb = this.sideRgb(c.from);
     if (c.leave === "destroy") {
       frames.push({ offset: 1, transform: at(from), opacity: 1 });
-      this.shatter(c.look, from, w, h, fly, c.dur, rgb);
+      this.shatter(c.look, from, w, h, fly, c.dur, rgb, c.shake ? this.hitFrom(c.from) : 0);
       this.mote(from, to, fly, c.dur, rgb);
     } else if (c.leave === "tribute") {
       // It lifts off the field and burns away to light.
@@ -483,34 +484,115 @@ class Running {
     }
   }
 
-  /** A destroyed card breaks where it stood: its picture in twelve pieces, thrown outwards, turning and falling. */
-  private shatter(look: Look, p: Point, w: number, h: number, at: number, dur: number, rgb: string) {
-    const cols = 3, rows = 4, pw = w / cols, ph = h / rows;
+  /**
+   * A destroyed card breaks where it stood (YGO-251). It cracks from the point it was struck (in battle, the edge facing
+   * the attacker; by an effect, near its middle), then comes apart: small splinters near that point fly fast and far,
+   * large slabs at the far edge drop heavily a moment later, every piece tumbling as it falls, with chips and dust.
+   * `hit`: where the blow came from on screen, -1 above, 1 below, 0 not by battle.
+   */
+  private shatter(look: Look, p: Point, w: number, h: number, at: number, dur: number, rgb: string, hit: number) {
     const face = !look.faceDown && look.code && this.images && !(look.token && !hasOwnCard(look.code))
       ? `url("${cardImageUrl(look.code, "small")}")` : null;
-    const flash = this.bit("duel-fx-burst", p, w * 1.9, w * 1.9, rgb);
-    this.once(flash, [{ transform: "scale(0.3)", opacity: 0.9 }, { transform: "scale(1)", opacity: 0 }], { duration: dur * 0.45, delay: at, easing: "ease-out" });
-    for (let r = 0; r < rows; r++) {
-      for (let col = 0; col < cols; col++) {
-        // The piece's place on the card, from the card's middle; a card in Defense Position lies on its side.
-        const ox = (col + 0.5) * pw - w / 2, oy = (r + 0.5) * ph - h / 2;
-        const x = look.defense ? -oy : ox, y = look.defense ? ox : oy;
-        const el = this.bit(`duel-fx-shard s${(r * cols + col) % 3}${face ? "" : " back"}`, { x: p.x + x, y: p.y + y }, pw + 0.5, ph + 0.5, rgb);
-        if (face) {
-          el.style.backgroundImage = face;
-          el.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
-          el.style.backgroundPosition = `${(col / (cols - 1)) * 100}% ${(r / (rows - 1)) * 100}%`;
-        }
-        const base = look.defense ? 90 : 0;
-        const out = 0.9 + Math.random() * 1.3, spin = (Math.random() - 0.5) * 260;
-        const fx = x * out + (Math.random() - 0.5) * w * 0.5, fy = y * out - h * 0.25 * Math.random();
-        this.once(el, [
-          { transform: `translate(0, 0) rotate(${base}deg) scale(1)`, opacity: 1, easing: "cubic-bezier(.1,.7,.4,1)" },
-          { transform: `translate(${fx}px, ${fy}px) rotate(${base + spin * 0.6}deg) scale(0.95)`, opacity: 1, offset: 0.45, easing: "ease-in" },
-          { transform: `translate(${fx * 1.25}px, ${fy + h * 0.55}px) rotate(${base + spin}deg) scale(0.6)`, opacity: 0 },
-        ], { duration: dur * (0.85 + Math.random() * 0.3), delay: at + Math.random() * 40 });
-      }
+    // The card's own (upright) coordinates to the screen's, from its middle: one in Defense Position lies on its side.
+    const screen = (q: Pt) => {
+      const ox = q.x - w / 2, oy = q.y - h / 2;
+      return look.defense ? { x: -oy, y: ox } : { x: ox, y: oy };
+    };
+    const upright = (sx: number, sy: number): Pt => (look.defense ? { x: sy + w / 2, y: -sx + h / 2 } : { x: sx + w / 2, y: sy + h / 2 });
+    const sh = look.defense ? w : h, sw = look.defense ? h : w; // its size on screen
+    const impact = hit
+      ? upright((Math.random() - 0.5) * sw * 0.5, hit * sh * 0.4)
+      : upright((Math.random() - 0.5) * sw * 0.3, (Math.random() - 0.5) * sh * 0.3);
+    const pieces = fracture(w, h, impact, 16);
+    const crack = dur * 0.2; // the pause, cracked but still whole
+    const base = look.defense ? 90 : 0;
+    const imp = screen(impact), at0 = { x: p.x + imp.x, y: p.y + imp.y };
+
+    const flash = this.bit("duel-fx-burst", at0, w * 1.2, w * 1.2, rgb);
+    this.once(flash, [{ transform: "scale(0.2)", opacity: 0.95 }, { transform: "scale(1)", opacity: 0 }], { duration: dur * 0.4, delay: at, easing: "ease-out" });
+
+    // The cracks, running out from the impact across the still-whole card.
+    const svgNs = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNs, "svg");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("class", "duel-fx-cracks");
+    svg.style.cssText = `position:absolute;left:${p.x - w / 2}px;top:${p.y - h / 2}px;width:${w}px;height:${h}px;opacity:0;--fx-rgb:${rgb};`
+      + `transform:rotate(${base}deg);z-index:2`;
+    for (const [a, b] of cracks(pieces, w, h)) {
+      const line = document.createElementNS(svgNs, "line");
+      const [s, e] = dist(a, impact) <= dist(b, impact) ? [a, b] : [b, a], len = dist(s, e);
+      line.setAttribute("x1", String(s.x)); line.setAttribute("y1", String(s.y));
+      line.setAttribute("x2", String(e.x)); line.setAttribute("y2", String(e.y));
+      line.style.strokeDasharray = String(len);
+      line.style.strokeDashoffset = String(len);
+      svg.append(line);
+      const reach = dist(s, impact) / Math.hypot(w, h);
+      this.animations.push(line.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }],
+        { duration: crack * 0.5, delay: at + reach * crack * 0.9, fill: "forwards", easing: "ease-out" }));
     }
+    this.layer.append(svg);
+    this.ghosts.push(svg as unknown as HTMLElement);
+    const cracked = svg.animate([{ opacity: 1 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: crack * 1.25, delay: at });
+    cracked.onfinish = () => svg.remove();
+    this.animations.push(cracked);
+
+    for (const piece of pieces) {
+      const el = this.bit(`duel-fx-shard${face ? "" : " back"}`, p, w, h, rgb);
+      el.style.clipPath = `polygon(${piece.poly.map((q) => `${q.x.toFixed(2)}px ${q.y.toFixed(2)}px`).join(", ")})`;
+      if (face) el.style.backgroundImage = face;
+      // From the impact out through the piece's middle, on screen; pushed on away from the attacker in battle.
+      const m = screen(piece.c), dx = m.x - imp.x, dy = m.y - imp.y, len = Math.hypot(dx, dy) || 1;
+      const small = 1 - Math.min(1, piece.share * 8); // 1 for a splinter, 0 for a slab
+      const near = 1 - piece.d;
+      const throwN = Math.max(w, h) * (0.15 + 1.2 * near * near + 0.5 * small) * (0.8 + Math.random() * 0.4);
+      const tx = (dx / len) * throwN + (Math.random() - 0.5) * w * 0.2;
+      const ty = (dy / len) * throwN - hit * sh * 0.35 * near;
+      const fall = h * (0.5 + 0.5 * (1 - small)); // slabs drop more than they fly
+      const spin = (Math.random() - 0.5) * (80 + 420 * small);
+      const tumble = (Math.random() - 0.5) * (90 + 120 * small);
+      const ax = (Math.random() - 0.5).toFixed(2), ay = (Math.random() - 0.5).toFixed(2);
+      const cx = m.x, cy = m.y; // it turns about its own middle
+      const pose = (x: number, y: number, r: number, t: number, s: number) =>
+        `perspective(500px) translate(${x}px, ${y}px) translate(${cx}px, ${cy}px) rotate3d(${ax}, ${ay}, 1, ${t}deg) rotate(${r}deg) `
+        + `scale(${s}) translate(${-cx}px, ${-cy}px) rotate(${base}deg)`;
+      const gap = 1.2 + 1.5 * near; // how far it shifts on the crack: the card no longer quite fits together
+      const start = at + crack + piece.d * dur * 0.14;
+      const life = dur * (0.95 + 0.35 * small) * (0.9 + Math.random() * 0.2);
+      this.once(el, [
+        { transform: pose(0, 0, 0, 0, 1), opacity: 1, filter: "brightness(1)" },
+        { transform: pose((dx / len) * gap, (dy / len) * gap, 0, 0, 1), opacity: 1, filter: "brightness(1.15)", offset: crack / (start - at + life) },
+        { transform: pose((dx / len) * gap, (dy / len) * gap, 0, 0, 1), opacity: 1, filter: "brightness(1.15)", offset: (start - at) / (start - at + life),
+          easing: "cubic-bezier(.15,.65,.35,1)" },
+        { transform: pose(tx * 0.7, ty * 0.7 + fall * 0.15, spin * 0.5, tumble * 0.5, 0.97), opacity: 1, filter: "brightness(1.6)",
+          offset: (start - at + life * 0.4) / (start - at + life), easing: "ease-in" },
+        { transform: pose(tx, ty + fall, spin, tumble, 0.8), opacity: 0, filter: "brightness(0.7)" },
+      ], { duration: start - at + life, delay: at });
+    }
+
+    // Chips: specks of the card, the fastest things out of the impact.
+    for (let i = 0; i < 12; i++) {
+      const d = 2 + Math.random() * 3, el = this.bit("duel-fx-chip", at0, d, d * (0.6 + Math.random()), rgb);
+      const a = hit ? Math.atan2(-hit, 0) + (Math.random() - 0.5) * 2.6 : Math.random() * Math.PI * 2;
+      const r = Math.max(w, h) * (0.8 + Math.random() * 1.2);
+      this.once(el, [
+        { transform: "translate(0, 0) rotate(0deg)", opacity: 1 },
+        { transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r + h * 0.4}px) rotate(${Math.random() * 720}deg)`, opacity: 0 },
+      ], { duration: dur * (0.6 + Math.random() * 0.4), delay: at + crack, easing: "cubic-bezier(.1,.7,.4,1)" });
+    }
+    // Dust: a soft cloud where it stood, spreading and settling.
+    for (let i = 0; i < 3; i++) {
+      const el = this.bit("duel-fx-dust", { x: p.x + (Math.random() - 0.5) * sw * 0.5, y: p.y + sh * (0.1 + Math.random() * 0.25) }, sw * 0.9, sw * 0.6, rgb);
+      this.once(el, [
+        { transform: "scale(0.4)", opacity: 0 },
+        { transform: "scale(1)", opacity: 0.55, offset: 0.3 },
+        { transform: `translate(${(Math.random() - 0.5) * w * 0.6}px, ${-h * 0.15}px) scale(1.7)`, opacity: 0 },
+      ], { duration: dur * 1.4, delay: at + crack + i * dur * 0.06, easing: "ease-out" });
+    }
+  }
+
+  /** Where a blow came from on screen for a card destroyed by battle: from above on your side, from below on theirs. */
+  private hitFrom(anchor: Anchor): number {
+    return this.find(anchor)?.closest(".duel-side-mine") ? -1 : 1;
   }
 
   /** A Tributed card's light: sparks rising off where it stood. */
