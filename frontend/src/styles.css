@@ -54,6 +54,17 @@
   --page-width: 1080px;
   --gutter: 16px;
 
+  /* Roles the duel screen's theme fills in (YGO-238, below). On the rest of the site they fall back to the swatch:
+     the two players' colours, the fill for "what you can do now" with its text, and the display typeface. */
+  --you: var(--accent);
+  --opp: var(--text-2);
+  --hot: var(--accent);
+  --hot-ink: var(--accent-ink);
+  --font-display: inherit;
+  /* What sits on top of card art or the board (stat labels, banners), and the colour of glows, as an r, g, b triple. */
+  --scrim: rgba(23, 33, 33, 0.88);
+  --glow: 217, 180, 106;
+
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.5;
@@ -61,6 +72,94 @@
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
+
+/* ==========================================================================
+   The duel screen's theme: "Arena", dark and light (YGO-238).
+   While a duel screen is open, pages/duel/theme.ts puts data-duel-theme on the root element, and the tokens above
+   take these values for the whole window (top bar, dialogs and popovers included), so the duel styles need no
+   colours of their own. Every text colour here is at least 4.5:1 on --bg and the three surfaces (--text-3: 3:1).
+   Dark: an indigo night; yellow is the accent. Light: pale lilac; yellow text can't be read on it, so the accent
+   (text, outlines, primary buttons) is violet and yellow stays a fill only (--hot, with --hot-ink on it).
+   ========================================================================== */
+html[data-duel-theme] {
+  font-family: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Oxanium Variable", "Rubik Variable", system-ui, sans-serif;
+}
+html[data-duel-theme="dark"] {
+  color-scheme: dark;
+  --bg: #130d33;
+  --surface: #201750;
+  --surface-2: #2b2068;
+  --surface-3: #382b82;
+  --border: #4a3c9c;
+  --border-soft: #33287a;
+  --text: #f5f2ff;
+  --text-2: #c7bff5;
+  --text-3: #9a90d6;
+  --accent: #ffd84a;
+  --accent-strong: #ffe487;
+  --accent-ink: #1a1140;
+  --accent-wash: rgba(255, 216, 74, 0.12);
+  --accent-line: rgba(255, 216, 74, 0.5);
+  --good: #6fe0a8;
+  --good-wash: rgba(111, 224, 168, 0.12);
+  --good-line: rgba(111, 224, 168, 0.4);
+  --warn: #ffc45c;
+  --warn-wash: rgba(255, 196, 92, 0.12);
+  --warn-line: rgba(255, 196, 92, 0.4);
+  --bad: #ff8094;
+  --bad-wash: rgba(255, 128, 148, 0.12);
+  --bad-line: rgba(255, 128, 148, 0.45);
+  --you: #4de8ff;
+  --opp: #ff7cd4;
+  --hot: #ffd84a;
+  --hot-ink: #1a1140;
+  --scrim: rgba(19, 13, 51, 0.9);
+  --glow: 255, 216, 74;
+  --shadow: 0 10px 30px rgba(6, 3, 24, 0.6);
+}
+html[data-duel-theme="light"] {
+  color-scheme: light;
+  --bg: #e6e1f7;
+  --surface: #ffffff;
+  --surface-2: #f3f0fc;
+  --surface-3: #e6e0f7;
+  --border: #b3a9e0;
+  --border-soft: #d3ccee;
+  --text: #1f1650;
+  --text-2: #4d447f;
+  --text-3: #6f6699;
+  --accent: #5433c9;
+  --accent-strong: #3f22a8;
+  --accent-ink: #ffffff;
+  --accent-wash: rgba(84, 51, 201, 0.1);
+  --accent-line: rgba(84, 51, 201, 0.45);
+  --good: #146c45;
+  --good-wash: rgba(20, 108, 69, 0.1);
+  --good-line: rgba(20, 108, 69, 0.4);
+  --warn: #7d5200;
+  --warn-wash: rgba(125, 82, 0, 0.1);
+  --warn-line: rgba(125, 82, 0, 0.4);
+  --bad: #b8233a;
+  --bad-wash: rgba(184, 35, 58, 0.1);
+  --bad-line: rgba(184, 35, 58, 0.45);
+  --you: #006a76;
+  --opp: #b5157f;
+  --hot: #ffd23f;
+  --hot-ink: #1f1650;
+  --scrim: rgba(255, 255, 255, 0.92);
+  --glow: 84, 51, 201;
+  --shadow: 0 10px 30px rgba(31, 22, 80, 0.22);
+}
+/* The display face on what a duel is read by: Life Points, a monster's stats, the phases, headings and tabs. */
+html[data-duel-theme] :is(h1, h2, h3, .duel-lifebar strong, .duel-lifebar span, .duel-stats, .duel-phases li > *, .duel-tabs button,
+  .duel-lp-pop, .duel-middle strong) { font-family: var(--font-display); }
+html[data-duel-theme] .duel-lifebar strong { font-weight: 800; font-size: 1.3rem; }
+html[data-duel-theme] .duel-phases li > * { font-weight: 700; letter-spacing: 0.04em; }
+/* The top bar and footer darken what is behind them, which on the light theme reads as grey. */
+html[data-duel-theme="light"] :is(.topbar, .site-footer) { background: rgba(255, 255, 255, 0.55); }
+/* A pile's count overlaps its stack of card backs, which are dark in both themes. */
+html[data-duel-theme] .duel-pile-label { position: relative; z-index: 1; padding: 0 0.2rem; border-radius: 3px; background: var(--scrim); }
 
 /* ==========================================================================
    Base elements
@@ -2270,7 +2369,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-summon-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--zone) * 1.55); aspect-ratio: 1;
   transform: translate(-50%, -50%); pointer-events: none; z-index: 0; animation: duel-ring-in 0.5s ease-out; }
 .duel-summon-ring svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--accent-strong); stroke-width: 1.2;
-  filter: drop-shadow(0 0 2px rgba(232, 198, 130, 0.9)) drop-shadow(0 0 6px rgba(217, 180, 106, 0.55));
+  filter: drop-shadow(0 0 2px rgba(var(--glow), 0.9)) drop-shadow(0 0 6px rgba(var(--glow), 0.55));
   animation: duel-ring-glow 2.4s ease-in-out infinite alternate; }
 .duel-summon-ring-outer { animation: duel-ring-turn 18s linear infinite; }
 .duel-summon-ring-inner { stroke-width: 0.9; opacity: 0.85; animation: duel-ring-turn 12s linear infinite reverse; }
@@ -2291,24 +2390,24 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   color: var(--text-3, var(--text-2)); opacity: 0.8; pointer-events: none; }   /* sized by the zone: fits any width */
 .duel-zone:disabled { opacity: 1; cursor: default; }
 .duel-zone.pickable { border: 2px solid var(--accent); background: var(--accent-wash); cursor: pointer; }
-.duel-zone.pickable:hover { background: rgba(217, 180, 106, 0.25); }
+.duel-zone.pickable:hover { background: rgba(var(--glow), 0.25); }
 .duel-zone.picked { background: var(--accent); }
 
 /* How a card is lit up: something to do (gold), can be chained (flashing), can be picked, picked, can be attacked. */
 .duel-card { border: 1px solid transparent; }
 .duel-card:hover:not(:disabled) { background: var(--surface-2); }
-.duel-card.action, .duel-pile.action, .duel-pick.action { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(217, 180, 106, 0.35); }
+.duel-card.action, .duel-pile.action, .duel-pick.action { border: 2px solid var(--accent); box-shadow: 0 0 10px rgba(var(--glow), 0.35); }
 .duel-card.chain, .duel-pile.chain, .duel-pick.chain { border: 2px solid var(--accent-strong); animation: duel-flash 0.9s ease-in-out infinite alternate; }
 .duel-card.selectable, .duel-pile.selectable { border: 2px dashed var(--accent); background: var(--accent-wash); }
-.duel-card.picked { border: 2px solid var(--accent-strong); background: rgba(217, 180, 106, 0.3); }
+.duel-card.picked { border: 2px solid var(--accent-strong); background: rgba(var(--glow), 0.3); }
 .duel-card.target { border: 2px solid var(--bad); box-shadow: 0 0 10px rgba(229, 115, 115, 0.45); }
 .duel-card.target:hover { background: var(--bad-wash); border-color: var(--bad); }
 @keyframes duel-flash {
-  from { box-shadow: 0 0 2px rgba(232, 198, 130, 0.2); background: transparent; }
-  to { box-shadow: 0 0 16px rgba(232, 198, 130, 0.85); background: rgba(217, 180, 106, 0.22); }
+  from { box-shadow: 0 0 2px rgba(var(--glow), 0.2); background: transparent; }
+  to { box-shadow: 0 0 16px rgba(var(--glow), 0.85); background: rgba(var(--glow), 0.22); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .duel-card.chain, .duel-pile.chain, .duel-pick.chain { animation: none; box-shadow: 0 0 14px rgba(232, 198, 130, 0.8); }
+  .duel-card.chain, .duel-pile.chain, .duel-pick.chain { animation: none; box-shadow: 0 0 14px rgba(var(--glow), 0.8); }
 }
 .duel-card .card-image-small, .duel-card .duel-card-back, .duel-pile .card-image-small { width: var(--card-w); }
 .duel-card.defense .duel-card-face, .duel-card.defense .duel-card-back { transform: rotate(90deg); }
@@ -2328,7 +2427,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-card.defense .duel-xyz-under { transform: translate(calc(-50% - var(--step) * var(--layer)), calc(-50% + var(--step) * var(--layer))) rotate(90deg); }
 .duel-stats > span { display: inline-block; }
 .duel-stats { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 0.68rem; font-weight: 600;
-  background: rgba(23, 33, 33, 0.88); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
+  background: var(--scrim); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
   font-variant-numeric: tabular-nums; z-index: 2; }
 
 /* The back of a card: our own design (no game's artwork), in the theme's colours. */
@@ -2407,7 +2506,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 /* A question over the board: no backdrop, so the cards around it can still be hovered. */
 /* Coins and dice over the board (YGO-116): they spin, land on their results, and the strip fades when the effect goes on. */
 .duel-toss { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 15; display: flex; flex-direction: column;
-  align-items: center; gap: 0.5rem; padding: 0.7rem 1.2rem 0.9rem; background: rgba(23, 33, 33, 0.94); border: 1px solid var(--accent-line);
+  align-items: center; gap: 0.5rem; padding: 0.7rem 1.2rem 0.9rem; background: var(--scrim); border: 1px solid var(--accent-line);
   border-radius: var(--radius); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); pointer-events: none;
   animation: duel-toss-strip var(--toss-ms, 2200ms) ease both; }
 .duel-toss-title { font-size: 0.8rem; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -2427,7 +2526,7 @@ ul.hand-test-cards .card-image-small { width: 100%; }
   background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55), transparent 70%); animation: duel-end-bg 2.6s ease both; }
 .duel-end span { font-size: clamp(2.4rem, 8vw, 4.5rem); font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase;
   animation: duel-end-word 2.6s cubic-bezier(.2,.7,.3,1) both; }
-.duel-end.win span { color: var(--accent-strong); text-shadow: 0 0 24px rgba(232, 198, 130, 0.7); }
+.duel-end.win span { color: var(--accent-strong); text-shadow: 0 0 24px rgba(var(--glow), 0.7); }
 .duel-end.lose span { color: var(--bad); text-shadow: 0 0 24px rgba(229, 115, 115, 0.5); }
 .duel-end.draw span { color: var(--text); }
 @keyframes duel-end-bg { 0% { opacity: 0; } 10%, 88% { opacity: 1; } 100% { opacity: 0; } }
@@ -2452,16 +2551,16 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-badges { position: absolute; top: 1px; left: 1px; z-index: 1; display: flex; flex-direction: column; align-items: flex-start;
   gap: 1px; pointer-events: none; }
 .duel-counter, .duel-turns, .duel-scale { font-size: 0.62rem; font-weight: 700; line-height: 1.1; padding: 0 0.25rem; border-radius: 4px;
-  background: rgba(23, 33, 33, 0.9); color: var(--accent-strong); border: 1px solid var(--accent-line); white-space: nowrap;
+  background: var(--scrim); color: var(--accent-strong); border: 1px solid var(--accent-line); white-space: nowrap;
   font-variant-numeric: tabular-nums; }
 .duel-targeted { position: absolute; bottom: -7px; right: -7px; z-index: 2; height: 1.35rem; padding: 0 0.3rem; border-radius: 999px;
   background: var(--bad); color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 1.35rem; box-shadow: 0 0 0 2px var(--bg);
   animation: duel-link-in 0.25s ease-out; pointer-events: none; }
-.duel-card.linked { border: 2px dashed var(--accent-strong); box-shadow: 0 0 10px rgba(232, 198, 130, 0.45); }
+.duel-card.linked { border: 2px dashed var(--accent-strong); box-shadow: 0 0 10px rgba(var(--glow), 0.45); }
 .duel-pile .duel-pile-back { width: calc(var(--card-w) * 0.75); }
 .duel-preview-relations { margin: 0; padding-left: 1rem; color: var(--accent); font-size: 0.85rem; display: grid; gap: 0.1rem; }
 .duel-chain-targets { color: var(--text-2); }
-@keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(232, 198, 130, 0.8); } }
+@keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(var(--glow), 0.8); } }
 .duel-lp { position: relative; }
 .duel-lp-pop { position: absolute; right: calc(100% + 1.1rem); top: 50%; font-size: 1.35rem; font-weight: 800; pointer-events: none;
   white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); animation: duel-lp-pop calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
@@ -2545,7 +2644,7 @@ nav.tabs.duel-tabs { margin: 0; }
 .duel-turn-banner { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
   pointer-events: none; }
 .duel-turn-banner span { padding: 0.6rem 2.2rem; font-size: clamp(1.5rem, 4vw, 2.4rem); font-weight: 700; letter-spacing: 0.04em;
-  color: var(--text); background: rgba(23, 33, 33, 0.88); border-top: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2);
+  color: var(--text); background: var(--scrim); border-top: 2px solid var(--text-2); border-bottom: 2px solid var(--text-2);
   text-transform: uppercase; animation: duel-banner 1.6s ease-in-out both; }
 .duel-turn-banner.mine span { color: var(--accent-strong); border-color: var(--accent); }
 @keyframes duel-banner {

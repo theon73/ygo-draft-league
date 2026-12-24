@@ -24,6 +24,10 @@ import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 import { useWorkspace } from "../../hooks/useWorkspace";
+// The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
+import "@fontsource-variable/oxanium";
+import "@fontsource-variable/rubik";
+import { THEME_OPTIONS, type ThemeSetting, useDuelTheme } from "./theme";
 import { currentAttack } from "./quietBattle";
 
 /**
@@ -122,6 +126,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
+  const [theme, setTheme] = useDuelTheme();   // the Arena look, dark or light (YGO-238)
   const confirm = useConfirm();
   const watching = watch !== undefined;
   const hand = useHandTest(duelId, replay, watching, onWatch);
@@ -534,7 +539,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "hand" && <HandTestPanel duelId={duelId} dealing={hand.dealing} onDeal={(h, second) => void hand.newHand({ hand: h, second })} />}
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake }}
+          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, theme, setTheme }}
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
@@ -1268,8 +1273,9 @@ const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["sett
 /** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
 const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
-function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, preview, respond }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, theme, setTheme, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+  theme: ThemeSetting; setTheme: (t: ThemeSetting) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
   /** How you're asked "respond?" (YGO-148, YGO-235); Bluff is offered only against a person. */
   respond?: { mode: RespondMode; set: (m: RespondMode) => void; person: boolean };
@@ -1289,6 +1295,11 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
           </p>
         </>
       )}
+      <label className="duel-settings-theme">
+        <span className="duel-settings-label">Theme</span>
+        <Select value={theme} onChange={(v) => setTheme(v as ThemeSetting)} ariaLabel="The duel screen's theme" options={THEME_OPTIONS} />
+      </label>
+      <p className="muted">The duel screen&apos;s colours, in this browser.</p>
       <label>
         <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
         <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}

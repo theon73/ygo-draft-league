@@ -26,6 +26,15 @@ epics:
       draft, rosters, trades, and its matches played as duels here with results recorded. The top priority.
     built: [YGO-148, YGO-174, YGO-175, YGO-180, YGO-187, YGO-188, YGO-190, YGO-206]
 
+  - id: duel-arena
+    title: The Arena look for the duel screen
+    when: now
+    goal: >
+      The duel screen looks like a game of its own, modern rather than sterile or corporate (Lance, 2026-12-23: the
+      site "feels very Claude", most of all in duels; Theo picked direction D, "Arena", from the mockups at
+      claude.ai/artifact/TsxvAZPtxGPh48ro7mtrAj). One batch: the tickets stack on one another and merge together,
+      so the site's duel screen switches over at once. League pages take up the type and colours afterwards.
+
   - id: bot-duels-2008
     title: Bot duels for March 2008, rounded out
     when: soon
@@ -385,16 +394,115 @@ items:
       name. A set to pick from (like Dueling Nexus; Theo can share examples), and uploading your own file. To decide:
       who sees uploads (the opponent, spectators), moderation, sizes and storage (R2), and how titles are earned.
 
-  - id: visual-identity
-    title: A look of its own for the site and the duel board
-    status: idea
-    epic: platform
+  # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
+  - id: YGO-238
+    title: "Arena 1: the duel screen's own theme, dark and light"
+    status: doing
+    epic: duel-arena
     notes: >
-      Lance, 2026-12-23: the site "still feels very Claude", which puts him off; with a visual identity of its own
-      he'd be on board (a style thing, not specific features; Dueling Nexus still looks better to him, though Theo
-      doesn't find it clean or its UX good). Theo wants specifics from players. Starts with a direction from Theo:
-      what it should feel like (type, colour beyond the gold accent, the board's surface, card frames and motion),
-      then the duel board first. Goes with cosmetics (mats and sleeves change the same surface).
+      The duel screen's colours and type come from a token set of its own with two values each: dark (indigo night,
+      a colour per player: cyan for you, pink for the opponent, yellow for what you can do) and light (pale lilac,
+      the same roles darkened to stay readable; there the accent is violet, since yellow can't be read as text on a
+      pale page, and yellow stays as a fill). Display type Oxanium, body Rubik, served from the site. A Theme choice
+      in the duel's Settings (dark, light, or the device's; dark until chosen), kept per browser like the other duel
+      settings. The theme is on the whole page while a duel screen is open, top bar included, and comes off on
+      leaving. Nothing looks different yet except colour and type: the base the other tickets build on (the
+      player colours are defined but nothing uses them until Arena 2). The mockups' generator is not in the repo;
+      the canvas is the reference.
+
+  - id: arena-field
+    title: "Arena 2: the field (sky, floor, tilt on desktop, zones in each player's colour, fanned hand)"
+    status: next
+    epic: duel-arena
+    needs: [YGO-238]
+    notes: >
+      Night sky and a floor grid under the field; the field tilted away on desktop, flat at phone width (Theo); each
+      side's zones glow in its player's colour; new card back; the hand fanned, playable cards lifted. Every
+      ruleset's zones: Master Rule 4 and 5 keep the two Extra Monster Zones in the middle row, on the line between
+      the sides (mockup "Arena with Extra Monster Zones"); Master Rule 3's Pendulum Zones as today. Clicks and
+      card anchors (animations fly cards between zones) must still land right on the tilted field. iPhone Safari
+      checked on a real phone (YGO-236: board art vanished there without showing in any emulator).
+
+  - id: arena-hud
+    title: "Arena 3: player panels, turn and phases, Battle and End turn"
+    status: next
+    epic: duel-arena
+    needs: [arena-field]
+    notes: >
+      A panel per player (profile picture, name tag, Life Points with a bar); the turn marker; the phase track on
+      the line between the sides when the ruleset has no Extra Monster Zones, and as a rail in the left column
+      when it has (as the phases move today, YGO-189; Theo to confirm, the alternative is the rail always); the
+      big Battle button, End turn, and the hint line under the hand. The mockup prints a deck name under each
+      player: only your own and a bot's, never a person's (their deck is hidden information). Spectators and
+      replays get the same panels with both names.
+
+  - id: arena-panels
+    title: "Arena 4: card panel, log, settings, and every dialog"
+    status: next
+    epic: duel-arena
+    needs: [arena-hud]
+    notes: >
+      The side panel (card detail with its stats and type chips, "What happened", Settings) and everything asked
+      over the board: the chain prompt and its folded buttons (YGO-237), card pickers, pile views, positions,
+      declarations, the result dialog, the "can't go on" notice. Same behaviour, the Arena's panels and buttons.
+
+  - id: arena-motion
+    title: "Arena 5: motion and sound with weight"
+    status: next
+    epic: duel-arena
+    needs: [arena-panels]
+    notes: >
+      Lance: Nexus's effects and sounds add a lot; the less purely utilitarian the better, without losing
+      usability. Today's animations and synthesised sounds (YGO-116, YGO-117) made bigger: a summon lands with
+      weight, an attack lunges, a destroyed card shatters, a hit shakes the Life Point counter, a phase change
+      sweeps the line; idle life (playable cards bob, the active phase pulses, motes drift). Sounds stay made in
+      the browser (no audio files to license); sampled or voiced sounds would need files from somewhere. All of it
+      follows the Speed and Animations settings and the device's reduced-motion setting.
+
+  - id: arena-ace
+    title: "Arena 6: a deck's ace monster and its summon intro"
+    status: next
+    epic: duel-arena
+    needs: [arena-motion]
+    notes: >
+      A deck names one monster its ace (deck editor; bot decks get one too). The first time it is summoned in a duel
+      (Theo: first time only) the board dims and a banner cuts across with its picture, name and ATK, in its
+      player's colour; a click skips it, a setting turns intros off; spectators and replays see it. The picture is
+      the card art in a slanted frame for now (Theo); cutouts come in the last ticket. Backwards compatible: a deck
+      without an ace has no intro. To decide: the ace as its own field, starting from the deck's cover card when
+      that is a monster (my recommendation), or the cover card itself.
+
+  - id: arena-ship
+    title: "Arena 7: switch the site over"
+    status: next
+    epic: duel-arena
+    needs: [arena-ace]
+    notes: >
+      The old board's styles removed; every view checked at desktop and phone width in both themes: a duel
+      against a bot, a league match, spectating, a replay, the hand test, Master Rule 3 and 5; iPhone Safari on a
+      real phone; the production smoke test. Then the whole stack merges at once.
+
+  - id: arena-cutouts
+    title: "Arena 8: monsters cut out of their card art for the ace intro"
+    status: next
+    epic: duel-arena
+    needs: [arena-ace]
+    notes: >
+      Last, and can follow the switch-over (Theo). Tested 2026-12-23: macOS's built-in subject lifting (Vision,
+      from a Swift script) cut the monster out cleanly on about 10 of 12 cached art crops in 2 seconds each; one
+      had no subject, Exodia fills its frame. A tool run on the Mac for the cards chosen as aces, the cutouts
+      stored beside the card images, a list to look through before they ship, and the slanted card art kept for
+      any card without a good one.
+
+  - id: arena-site
+    title: The rest of the site in the Arena's type and colours
+    status: idea
+    epic: duel-arena
+    needs: [arena-ship]
+    notes: >
+      Lance: menus and navigation bother him less than the duel screen. After the batch: the display type, the
+      player colours (your colour in standings and matchups) and a light theme for the league pages, without
+      turning them into a game board.
 
   - id: loading-leftovers
     title: Loading polish leftovers

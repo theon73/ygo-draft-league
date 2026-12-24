@@ -103,6 +103,14 @@ a plain button whose confirm dialog is `danger`.
   your turn, the current item); don't use it for decoration.
 - `--text-3` is for icons, placeholders and disabled text only, never for something people must read.
 - Tier colours (`tier-1`…`tier-6`) mean Gauntlet tiers only.
+- The duel screen has a theme of its own (YGO-238, the Arena look), dark or light, chosen in its Settings
+  (`pages/duel/theme.ts`). While a duel screen is open `<html>` carries `data-duel-theme`, and `styles.css` gives the
+  same tokens other values under it, so duel styles keep using tokens and get both themes for free. Tokens that
+  exist for it: `--you` and `--opp` (each player's colour), `--hot` with `--hot-ink` on it (the yellow fill for what
+  you can do now), `--scrim` (the backing of a label over card art or the board), `--glow` (a glow's colour, as
+  `rgba(var(--glow), 0.4)`) and `--font-display` (Life Points, stats, phases, headings). On the light theme
+  `--accent` is violet, because yellow text can't be read on a pale page: use `--hot` only as a fill, never as text.
+  Check a duel change in both themes.
 
 ## 5. Accessibility
 
