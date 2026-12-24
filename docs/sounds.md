@@ -2,9 +2,15 @@
 
 Every sound the site plays, for finding recordings to replace them (YGO-248).
 
-Today all 28 are generated in the browser by `frontend/src/pages/duel/sound.ts` (tones and bursts of noise), so
-there are no audio files anywhere. Each sound has a name that the animations play; replacing a sound means
-giving that name a recording, and nothing else changes.
+Of the 30 sounds, 21 play recordings, and 2 of those (`land` and `spell`) are mixes of two recordings or a slowed-down one.
+The files are in `frontend/public/sounds/` (AAC, trimmed and normalised; about 480 KB in all). They are fetched on the first
+duel, not built into the page. `frontend/src/pages/duel/recordings.ts` holds each file's level. The other 9 (`summon`, `turn`,
+`toGrave`, `tribute`, `chain`, `rumble`, `shimmer`, `reveal`, `whoosh`; the last two are the draft room's) are still
+generated in the browser by `frontend/src/pages/duel/sound.ts`. Each sound has a name that the animations play, so replacing one
+means giving that name a recording; nothing else changes. Credits are at the end.
+
+The duel's Settings has three volumes: master, **Tunes** (`yourTurn`, `theirTurn`, `ace`, `victory`, `defeat`) and **Card
+sounds** (everything else). Tunes and Card sounds are shares of the master volume, and the draft room follows them too.
 
 ## What to look for
 
@@ -18,6 +24,47 @@ giving that name a recording, and nothing else changes.
 - **Format.** Any common one (WAV, MP3, OGG, FLAC). They are converted and trimmed when they are added.
 - **Name.** Call each file by its sound's name (`draw.wav`, `yourTurn.mp3`), so it is clear which is which.
 
+## Where to look
+
+- **[Kenney](https://kenney.nl/assets/category:Audio)**: everything is CC0 (no credit needed), and its packs sound
+  alike, which matters more than any one sound being great. Start here:
+  - *Casino Audio*: card slides, placing, shuffles, chips, dice (`draw`, `set`, `flip`, `shuffle`, `coin`, `dice`).
+  - *Impact Sounds*: thuds and punches (`land`, `hit`, `set`).
+  - *Interface Sounds*: ticks and blips (`phase`, `turn`).
+  - *Music Jingles*: short stingers (`victory`, `defeat`, `yourTurn`, `theirTurn`).
+- **[Freesound](https://freesound.org)**, filtered to CC0, for what Kenney lacks: glass, magic whooshes, bells.
+  Quality varies a lot, so listen to several.
+- **[Pixabay sound effects](https://pixabay.com/sound-effects/)**: free to use, no credit needed; good cinematic
+  hits and risers (`ace`, `reveal`, `summon`).
+- **Sonniss's yearly free game audio bundle**: several GB, free for commercial use with no credit; very high
+  quality, but a lot of digging.
+- Nothing taken from the Yu-Gi-Oh games or the anime, however many "Yu-Gi-Oh summon sound" uploads there are.
+
+## What to search for
+
+| Sounds | Search for |
+|---|---|
+| `draw`, `set`, `flip`, `shuffle` | "card slide", "card place", "card flip", "card shuffle", "paper flick" |
+| `land`, `hit` | "impact thud", "punch heavy", "body hit", "deep impact" |
+| `summon`, `ace`, `reveal` | "magic summon", "cinematic hit", "riser impact", "boom with reverb", "power up" |
+| `shatter` | "glass shatter short", "crystal break", "ice break" |
+| `tribute` | "magic dissolve", "energy absorb", "soul whoosh" |
+| `toGrave` | "whoosh down", "fade swish", "disappear" |
+| `attack`, `whoosh` | "sword whoosh", "swoosh fast", "air swipe" |
+| `damage`, `negate` | "hurt buzz", "energy zap down", "error buzz", "power down" |
+| `gain` | "heal", "restore chime", "potion" |
+| `chain` | "bell hit", "chime single", "magic bell" |
+| `coin`, `dice` | "coin flip", "coin spin", "dice roll" |
+| `rumble`, `shimmer` | "rumble low", "earthquake short", "sparkle", "magic twinkle" |
+| `yourTurn`, `theirTurn`, `victory`, `defeat` | "notification up", "jingle win", "jingle lose", "stinger" |
+
+- **Big moments first:** `summon`, `ace`, `reveal`, `victory`, `defeat` and `hit` are where generated sounds show
+  most. Small ones (`phase`, `turn`, `flip`) can stay generated; they're barely noticed.
+- **Too long beats too short:** files are trimmed and their volumes matched when they're wired in.
+- **Keep the link** next to any file that asks for credit; it goes in Credits below.
+
+## The sounds
+
 Lengths are approximate.
 
 ## Duel: cards
@@ -25,7 +72,9 @@ Lengths are approximate.
 | Sound | Plays when | Today | Length |
 |---|---|---|---|
 | `draw` | A card goes from the deck to a hand | Short paper swish | 0.1 s |
-| `land` | A face-up card lands on the field (a Normal Summon, an activation) | Low thud with a slap | 0.3 s |
+| `land` | A monster is Normal Summoned, or another face-up card lands | Low thud with a slap | 0.3 s |
+| `spell` | A Spell Card is activated | Recording | 0.5 s |
+| `trap` | A Trap Card is activated, a Set card springing face-up | Recording | 0.3 s |
 | `set` | A card is Set face-down | Soft thump | 0.1 s |
 | `summon` | A Special Summon lands; also the volume preview in Settings | Thud, a rush, a rising chord | 0.7 s |
 | `ace` | A deck's ace arrives, with its intro | Sweep, deep hit, slow rising chord | 1.5 s |
@@ -77,4 +126,31 @@ anything on the league pages. If one of those should have a sound, it is a new n
 
 ## Credits
 
-None yet. One line per file once recordings are in: the sound, the author, the source link and the licence.
+Kenney's packs are CC0 (no credit needed; credited anyway). The Pixabay files are under the
+[Pixabay Content License](https://pixabay.com/service/license-summary/): free to use, no credit needed.
+
+| Sound | Recording | Author | Source |
+|---|---|---|---|
+| `draw` | card-slide-5 | Kenney | [Casino Audio](https://kenney.nl/assets/casino-audio) |
+| `land` | impactSoft_heavy_000 + forceField_000, low-passed | Kenney | [Impact Sounds](https://kenney.nl/assets/impact-sounds), [Sci-fi Sounds](https://kenney.nl/assets/sci-fi-sounds) |
+| `spell` | impactBell_heavy_000, slowed to 0.8x | Kenney | [Impact Sounds](https://kenney.nl/assets/impact-sounds) |
+| `trap` | Synth bass drop impact | freesound_community | [Pixabay](https://pixabay.com/sound-effects/synth-bass-drop-impact-14706/) |
+| `set` | card-place-2 | Kenney | [Casino Audio](https://kenney.nl/assets/casino-audio) |
+| `ace` | Suspense sting (cellos) | chisper | [Pixabay](https://pixabay.com/sound-effects/suspense-sting-cellos-641770/) |
+| `flip` | bookFlip3 | Kenney | [RPG Audio](https://kenney.nl/assets/rpg-audio) |
+| `shatter` | Small rock break | lordsonny | [Pixabay](https://pixabay.com/sound-effects/small-rock-break-194553/) |
+| `shuffle` | card-fan-1 | Kenney | [Casino Audio](https://kenney.nl/assets/casino-audio) |
+| `attack` | Funny swish | freesound_community | [Pixabay](https://pixabay.com/sound-effects/funny-swish-101878/) |
+| `hit` | metal_bash3 | freesound_community | [Pixabay](https://pixabay.com/sound-effects/metal-bash3-46584/) |
+| `damage` | Turning down power | freesound_community | [Pixabay](https://pixabay.com/sound-effects/turning-down-power-48657/) |
+| `gain` | Cheerful ping | koiroylers | [Pixabay](https://pixabay.com/sound-effects/cheerful-ping-356011/) |
+| `negate` | 049 | voxmusic | [Pixabay](https://pixabay.com/sound-effects/049-375660/) |
+| `coin` | Coin flip shimmer | freesound_community | [Pixabay](https://pixabay.com/sound-effects/coin-flip-shimmer-85750/) |
+| `dice` | dice-throw-1 | Kenney | [Casino Audio](https://kenney.nl/assets/casino-audio) |
+| `phase` | click3 | Kenney | [UI Audio](https://kenney.nl/assets/ui-audio) |
+| `yourTurn` | Sliding notes synth intro | squarebun | [Pixabay](https://pixabay.com/sound-effects/sliding-notes-synth-intro-316786/) |
+| `theirTurn` | Showdown sting | freesound_community | [Pixabay](https://pixabay.com/sound-effects/showdown-sting-99978/) |
+| `victory` | Synth sting | freesound_community | [Pixabay](https://pixabay.com/sound-effects/synth-sting-94734/) |
+| `defeat` | Horror sting | chisper | [Pixabay](https://pixabay.com/sound-effects/horror-sting-641761/) |
+
+The Pixabay links are built from the downloaded files' names (author-title-id); a link that has moved can be found by its id.

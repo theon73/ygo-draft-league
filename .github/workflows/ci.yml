@@ -44,17 +44,17 @@ jobs:
           retention-days: 7
 
   engine:
-    # The duel engine (YGO-107): builds the native core from the pinned sources on both platforms we run it on, Linux
-    # x64 (Railway) and macOS arm64 (development), then the coverage gate (every card of every duel pool in
-    # backend/duel-service/pools must load in the engine) and the tests that play duels in it (@Tag("engine")).
-    # See backend/duel-service/README.md.
-    # The macOS leg runs on main only (YGO-250): macOS minutes cost ten times Linux ones and ran out on branch runs,
-    # leaving those jobs waiting for a runner; development builds the core on a Mac every day anyway.
+    # The duel engine (YGO-107): builds the native core from the pinned sources on Linux x64 (what Railway runs), then
+    # the coverage gate (every card of every duel pool in backend/duel-service/pools must load in the engine) and the
+    # tests that play duels in it (@Tag("engine")). See backend/duel-service/README.md.
+    # macOS arm64 (development) is checked by its own workflow, engine-macos.yml, weekly and by hand, never here
+    # (YGO-250, YGO-253): its runners are scarce, and a job GitHub can't find a Mac for holds both deploys (Deploy
+    # frontend needs every job here; Railway's Wait for CI waits for every check on the commit).
+    # (A matrix of one keeps the check's name, "Duel engine (ubuntu-latest)".)
     name: Duel engine (${{ matrix.os }})
     strategy:
-      fail-fast: false
       matrix:
-        os: ${{ github.ref == 'refs/heads/main' && fromJSON('["ubuntu-latest", "macos-15"]') || fromJSON('["ubuntu-latest"]') }}
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
