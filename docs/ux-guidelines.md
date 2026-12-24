@@ -135,6 +135,12 @@ a plain button whose confirm dialog is `danger`.
   never ends (the drifting specks, the breathing phase light, bobbing hand cards) is CSS, only under
   `.duel-board:not(.still)` and `prefers-reduced-motion: no-preference`, and only animates `transform`, `opacity`
   or a small element's shadow. Sounds are made in `pages/duel/sound.ts`; there are no audio files.
+- An ace's intro (YGO-243): the one moment that takes the whole board. It is a fixed length (`ACE_MS`, like the turn
+  banner: it is read, not watched), one button a click takes down, in its player's colour, and it plays once per
+  player per duel. Don't add other full-board interruptions without the same three things: rare, skippable, and a
+  switch in Settings. In the deck editor the ace is chosen on the card panel, beside the cover. Card art is square
+  and is never cropped to fit a shape (Theo, 2026-12-23): the intro's slanted frame is wider than the picture and
+  fills its corners with a blurred copy of it.
 
 ## 5. Accessibility
 

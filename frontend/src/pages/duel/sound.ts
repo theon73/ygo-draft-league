@@ -10,6 +10,8 @@ export type SoundName =
   | "chain" | "negate" | "coin" | "dice" | "shuffle" | "yourTurn" | "theirTurn" | "victory" | "defeat"
   // YGO-242: a destroyed card breaking, a Tributed one burning away, the turn moving to its next phase.
   | "shatter" | "tribute" | "phase"
+  // YGO-243: a player's ace arrives.
+  | "ace"
   // The draft room's reveal (YGO-138): the card shakes, flips, lands big, flies off.
   | "rumble" | "shimmer" | "reveal" | "whoosh";
 
@@ -54,6 +56,13 @@ export class Sfx {
         this.noise(t, 0.4, 350, 5200, 0.2);
         [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(t + 0.04 + i * 0.045, 0.5, "triangle", f, f, 0.11));
         return;
+      case "ace":
+        // An ace arrives: its band sweeps in, a deep hit as it stops, and a slow rising chord held over it.
+        this.noise(t, 0.3, 500, 4200, 0.22);
+        this.tone(t + 0.26, 0.5, "sine", 110, 38, 0.7);
+        this.tone(t + 0.26, 0.6, "triangle", 55, 34, 0.25);
+        [196, 294, 392, 494, 587, 784].forEach((f, i) => this.tone(t + 0.3 + i * 0.07, 1.1, "triangle", f, f, 0.1));
+        return this.noise(t + 0.3, 0.9, 6000, 1500, 0.06);
       case "flip": return this.noise(t, 0.05, 3500, 2000, 0.25);
       case "turn": return this.tone(t, 0.12, "triangle", 330, 440, 0.15);
       case "toGrave":

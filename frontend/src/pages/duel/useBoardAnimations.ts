@@ -19,7 +19,13 @@ export interface Animated {
   toss: Toss | null;
   /** Victory / Defeat is on show: the result waits for it. */
   ending: boolean;
+  /** An ace's intro is on show (YGO-243); `dismissAce` takes it down early (a click). */
+  ace: AceShown | null;
+  dismissAce: () => void;
 }
+
+/** An ace on show: whose (by seat), which card, its ATK if the board says, and how long it stays. */
+export interface AceShown { id: number; seat: number; code: number; name: string; atk: number | null; ms: number }
 
 export interface Toss { id: number; player: number; coins: boolean; results: number[]; ms: number }
 
@@ -46,6 +52,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   const popId = useRef(0);
   const [toss, setToss] = useState<Toss | null>(null);
   const [ending, setEnding] = useState(false);
+  const [ace, setAce] = useState<AceShown | null>(null);
 
   useLayoutEffect(() => {
     running.current?.cancel();
@@ -54,8 +61,9 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
     shown.current = state;
     setToss(null);
     setEnding(false);
+    setAce(null);
     if (!state) return;
-    const p = plan(prev, state, scale);
+    const p = plan(prev, state, scale, more.current.aces);
     const chainOver = state.board.chain.length === 0;
     if (!enabled || instant || !board.current || !layer.current || p.cues.length === 0) {
       setLinks((m) => (chainOver ? (m.size ? new Map() : m) : applyLinks(m, p.cues)));
@@ -89,6 +97,12 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
       } else if (c.kind === "end") {
         r.later(c.at, () => setEnding(true));
         r.later(c.at + c.dur, () => setEnding(false), true);
+      } else if (c.kind === "ace") {
+        const id = popId.current++;
+        // Its picture starts loading now, while the card is still on its way: the intro is short.
+        if (images) new Image().src = cardImageUrl(c.code, "cover");
+        r.later(c.at, () => setAce({ id, seat: c.seat, code: c.code, name: c.name, atk: c.atk, ms: c.dur }));
+        r.later(c.at + c.dur, () => setAce((x) => (x?.id === id ? null : x)), true);
       } else {
         r.play(c);
       }
@@ -103,7 +117,7 @@ export function useBoardAnimations(board: RefObject<HTMLElement | null>, layer: 
   // Leaving the page: stop everything.
   useLayoutEffect(() => () => running.current?.cancel(), []);
 
-  return { lp, pops, links, toss, ending };
+  return { lp, pops, links, toss, ending, ace, dismissAce: () => setAce(null) };
 }
 
 /** Sounds and the screen shake (YGO-117): played on the animations' timeline, so they follow the speed too. */
@@ -111,6 +125,8 @@ export interface Extras {
   sfx: Sfx | null;
   /** The board shakes on a big hit. */
   shake: boolean;
+  /** Ace intros play (YGO-243). */
+  aces: boolean;
 }
 
 /** Damage from this much up shakes the board (twice this, twice as hard). */
@@ -142,6 +158,7 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
       case "chain": out.push([c.at, "chain", 1]); break;
       case "link": if (c.state === "negated") out.push([c.at, "negate", 1]); break;
       case "toss": out.push([c.at, c.coins ? "coin" : "dice", 1]); break;
+      case "ace": out.push([c.at, "ace", 1]); break;
       case "shuffle": out.push([c.at, "shuffle", 1]); break;
       case "end": {
         const r = state.result;

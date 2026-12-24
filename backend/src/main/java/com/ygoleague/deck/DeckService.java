@@ -71,6 +71,12 @@ public class DeckService {
 
     public record Cover(long cardId, long passcode) {}
 
+    /**
+     * A deck's ace (YGO-243): the monster, in one artwork, whose first summon in a duel gets an intro on the duel
+     * screen. Until the player chooses, it is the chosen cover when that card is a monster.
+     */
+    public record Ace(long cardId, long passcode) {}
+
     /** A deck's tile in the library. {@code coverPasscode}: the chosen cover, else the first Main Deck card, else null. */
     public record DeckSummary(String id, String name, String folderId, Long coverPasscode, boolean coverChosen, int main,
                               int extra, int side, int variants, Instant createdAt, Instant updatedAt, Instant deletedAt,
@@ -95,10 +101,14 @@ public class DeckService {
     /** The library: folders, decks, and decks deleted in the last {@link #KEEP_DELETED} (newest first). */
     public record Library(List<Folder> folders, List<DeckSummary> decks, List<DeckSummary> deleted, List<FormatGroup> formats) {}
 
-    /** {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129). */
+    /**
+     * {@code version}: how many times the list has been saved; the next {@link #saveCards} sends it back (YGO-129).
+     * {@code ace}: the deck's ace, if it has one; {@code aceChosen}: whether the player chose it (or chose none), as
+     * opposed to it following the cover (YGO-243).
+     */
     public record DeckView(String id, String name, String folderId, Cover cover, Long coverPasscode, List<Entry> main,
                            List<Entry> extra, List<Entry> side, int version, Format format, List<VariantView> variants,
-                           Instant createdAt, Instant updatedAt, boolean readOnly) {
+                           Instant createdAt, Instant updatedAt, boolean readOnly, Ace ace, boolean aceChosen) {
 
         /**
          * The same deck, shown to someone who may look but not change it (YGO-227: a [Bot Decks] deck to a player who
@@ -106,7 +116,7 @@ public class DeckService {
          */
         public DeckView asReadOnly() {
             return new DeckView(id, name, folderId, cover, coverPasscode, main, extra, side, version, format, variants,
-                    createdAt, updatedAt, true);
+                    createdAt, updatedAt, true, ace, aceChosen);
         }
     }
 
@@ -295,7 +305,7 @@ public class DeckService {
         Cover cover = d.coverCard == null ? null : new Cover(d.coverCard, d.coverPasscode);
         return new DeckView(deckId, d.name, folderId(d.folderId), cover, cover != null ? Long.valueOf(cover.passcode()) : first,
                 sections.get(Section.MAIN), sections.get(Section.EXTRA), sections.get(Section.SIDE), d.version, format(d, user),
-                variants(d, user), d.createdAt, d.updatedAt, false);
+                variants(d, user), d.createdAt, d.updatedAt, false, d.ace, d.aceChosen);
     }
 
     // ---- Duels (YGO-132) ----------------------------------------------------------------------------------------------
@@ -312,7 +322,14 @@ public class DeckService {
     /** A card of a deck to duel with, one per copy; {@code passcode} the chosen artwork's, {@code firstPasscode} the card's. */
     public record DuelCard(long cardId, String name, long passcode, long firstPasscode) {}
 
-    public record DuelList(String name, List<DuelCard> main, List<DuelCard> extra, List<DuelCard> side) {}
+    /** {@code aceCardId}: the deck's ace (YGO-243), which this list may or may not hold; null for none. */
+    public record DuelList(String name, List<DuelCard> main, List<DuelCard> extra, List<DuelCard> side, Long aceCardId) {
+
+        /** A list without an ace. */
+        public DuelList(String name, List<DuelCard> main, List<DuelCard> extra, List<DuelCard> side) {
+            this(name, main, extra, side, null);
+        }
+    }
 
     /** Your decks (not deleted) and their variants, most recently edited first; each deck's base, then its variants. */
     @Transactional(readOnly = true)
@@ -382,7 +399,8 @@ public class DeckService {
                         e.card().passcodes().getFirst())).limit(e.copies()))
                 .toList();
         return java.util.Optional.of(new DuelList(v.base ? d.name : d.name + " › " + v.name, copies.apply(list.get(Section.MAIN)),
-                copies.apply(list.get(Section.EXTRA)), copies.apply(list.get(Section.SIDE))));
+                copies.apply(list.get(Section.EXTRA)), copies.apply(list.get(Section.SIDE)),
+                d.ace == null ? null : d.ace.cardId()));
     }
 
     /**
@@ -559,7 +577,10 @@ public class DeckService {
     private void copySettings(DeckRow from, long to) {
         jdbc.sql("""
                         update deck set format_ban_list_id = :l, format_tcg_cutoff = :c, format_season_id = :s,
-                                        combo_odds = (select combo_odds from deck where id = :from)
+                                        combo_odds = (select combo_odds from deck where id = :from),
+                                        ace_card_id = (select ace_card_id from deck where id = :from),
+                                        ace_passcode = (select ace_passcode from deck where id = :from),
+                                        ace_chosen = (select ace_chosen from deck where id = :from)
                         where id = :d""")
                 .param("l", from.formatList).param("c", from.formatCutoff).param("s", from.formatSeason, java.sql.Types.BIGINT)
                 .param("from", from.id).param("d", to).update();
@@ -1071,6 +1092,30 @@ public class DeckService {
                 .param("d", d.id).update();
     }
 
+    /**
+     * Makes one artwork of a monster the deck's ace (YGO-243), or with null gives the deck no ace. Either way the ace
+     * stops following the cover. The card needn't be in the deck: a list without it simply has no intro.
+     */
+    @Transactional
+    public void ace(String deckId, Ace ace, CurrentUser user) {
+        DeckRow d = require(deckId, user, false);
+        if (ace != null) {
+            record Card(List<Long> passcodes, boolean monster) {}
+            Card card = jdbc.sql("select passcodes, " + IS_MONSTER + " from card c where c.id = :c").param("c", ace.cardId())
+                    .query((rs, n) -> new Card(Arrays.asList((Long[]) rs.getArray(1).getArray()), rs.getBoolean(2))).optional()
+                    .orElseThrow(() -> bad("No such card"));
+            if (!card.passcodes().contains(ace.passcode())) throw bad("That artwork isn't one of the card's");
+            if (!card.monster()) throw bad("A deck's ace is a monster");
+        }
+        jdbc.sql("update deck set ace_card_id = :c, ace_passcode = :p, ace_chosen = true, updated_at = now() where id = :d")
+                .param("c", ace == null ? null : ace.cardId(), java.sql.Types.BIGINT)
+                .param("p", ace == null ? null : ace.passcode(), java.sql.Types.BIGINT)
+                .param("d", d.id).update();
+    }
+
+    /** Whether card {@code c} is a monster (not a Spell, Trap, Token or Skill), in SQL. */
+    private static final String IS_MONSTER = "(c.card_type like '%Monster%')";
+
     /** Moves decks to Recently deleted. */
     @Transactional
     public void delete(List<String> deckIds, CurrentUser user) {
@@ -1281,9 +1326,10 @@ public class DeckService {
 
     // ---- Access and validation ------------------------------------------------------------------------------------
 
+    /** {@code ace}: the chosen ace, or while none was chosen the chosen cover if that card is a monster (YGO-243). */
     private record DeckRow(long id, long variantId, String name, Long folderId, Long coverCard, Long coverPasscode,
                            int version, Long formatList, LocalDate formatCutoff, Long formatSeason, Instant createdAt,
-                           Instant updatedAt) {}
+                           Instant updatedAt, Ace ace, boolean aceChosen) {}
 
     /** The caller's (not deleted) deck's row id, or 404: for the deck's other parts' services (DeckCombos). */
     long ownedDeck(String deckId, CurrentUser user) {
@@ -1299,13 +1345,23 @@ public class DeckService {
     private DeckRow requireRow(long id, long userId, boolean deletedToo) {
         return jdbc.sql("""
                         select d.id, v.id, d.name, d.folder_id, d.cover_card_id, d.cover_passcode, d.version,
-                               d.format_ban_list_id, d.format_tcg_cutoff, d.format_season_id, d.created_at, d.updated_at
+                               d.format_ban_list_id, d.format_tcg_cutoff, d.format_season_id, d.created_at, d.updated_at,
+                               d.ace_card_id, d.ace_passcode, d.ace_chosen,
+                               coalesce((select (c.card_type like '%Monster%') from card c where c.id = d.cover_card_id), false)
                         from deck d join deck_variant v on v.deck_id = d.id and v.is_base
                         where d.id = :d and d.user_id = :u and (:all or d.deleted_at is null)""")
                 .param("d", id).param("u", userId).param("all", deletedToo)
-                .query((rs, n) -> new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
-                        rs.getObject(5, Long.class), rs.getObject(6, Long.class), rs.getInt(7), rs.getObject(8, Long.class),
-                        rs.getObject(9, LocalDate.class), rs.getObject(10, Long.class), instant(rs, 11), instant(rs, 12)))
+                .query((rs, n) -> {
+                    Long coverCard = rs.getObject(5, Long.class), coverPasscode = rs.getObject(6, Long.class);
+                    Long aceCard = rs.getObject(13, Long.class);
+                    boolean aceChosen = rs.getBoolean(15);
+                    Ace ace = aceChosen ? (aceCard == null ? null : new Ace(aceCard, rs.getLong(14)))
+                            : coverCard != null && rs.getBoolean(16) ? new Ace(coverCard, coverPasscode) : null;
+                    return new DeckRow(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getObject(4, Long.class),
+                            coverCard, coverPasscode, rs.getInt(7), rs.getObject(8, Long.class),
+                            rs.getObject(9, LocalDate.class), rs.getObject(10, Long.class), instant(rs, 11), instant(rs, 12),
+                            ace, aceChosen);
+                })
                 .optional().orElseThrow(DeckService::notFound);
     }
 

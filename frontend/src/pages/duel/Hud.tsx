@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import CardImage, { cardImageUrl } from "../../components/CardImage";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { anchors } from "./animations";
 
@@ -112,4 +113,34 @@ function useCountTo(target: number, ms: number): number {
     return () => cancelAnimationFrame(frame);
   }, [target, ms]);
   return value;
+}
+
+/**
+ * An ace's intro (YGO-243): the first time a player summons their deck's ace in a duel, the board dims and a band in
+ * that player's colour cuts across it with the card's artwork (in a slanted frame), its name and its ATK. Yours comes
+ * in from the left, the opponent's from the right. It is one big button: a click skips it. `ms` is how long
+ * it stays (the stylesheet's animations run on it); `art` false when card pictures are off.
+ */
+export function AceIntro({ ace, mine, owner, art, onSkip }: {
+  ace: { code: number; name: string; atk: number | null; ms: number }; mine: boolean;
+  /** "Your ace", "Alex's ace". */
+  owner: string; art: boolean; onSkip: () => void;
+}) {
+  return (
+    <button type="button" className={`duel-ace ${mine ? "mine" : "theirs"}`} onClick={onSkip}
+      style={{ "--ace-ms": `${ace.ms}ms` } as CSSProperties} title="Click to skip"
+      aria-label={`${owner}: ${ace.name}${ace.atk === null ? "" : `, ${ace.atk} ATK`}. Skip`}>
+      <span className="duel-ace-band" aria-hidden="true">
+        {/* --art: the same picture again, for the stylesheet to blur behind the whole one where the frame is wider. */}
+        <span className="duel-ace-art" style={art ? { "--art": `url("${cardImageUrl(ace.code, "cover")}")` } as CSSProperties : undefined}>
+          {art && <CardImage passcode={ace.code} size="cover" alt="" />}
+        </span>
+        <span className="duel-ace-text">
+          <small>{owner}</small>
+          <strong>{ace.name}</strong>
+          {ace.atk !== null && <em>ATK <b>{ace.atk}</b></em>}
+        </span>
+      </span>
+    </button>
+  );
 }

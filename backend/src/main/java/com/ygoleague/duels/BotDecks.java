@@ -147,7 +147,7 @@ public class BotDecks {
     @Transactional(readOnly = true)
     public Optional<DeckService.DuelList> list(String botDeckId) {
         return row(botDeckId).flatMap(r -> cards(r)
-                .map(l -> new DeckService.DuelList(r.name() + " (" + r.folderName() + ")", l.main(), l.extra(), List.of())));
+                .map(l -> new DeckService.DuelList(r.name() + " (" + r.folderName() + ")", l.main(), l.extra(), List.of(), l.aceCardId())));
     }
 
     /** A bot deck's game plan (YGO-152), or null for none or no such deck. */

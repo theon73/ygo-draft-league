@@ -76,7 +76,9 @@ export type Cue =
   /** A monster's ATK or DEF changed: each glows green (up) or red (down); 0 is unchanged. */
   | { kind: "stat"; at: number; dur: number; anchor: Anchor; atk: number; def: number }
   /** The duel just ended: Victory / Defeat over the board before the result. */
-  | { kind: "end"; at: number; dur: number };
+  | { kind: "end"; at: number; dur: number }
+  /** A player's ace is summoned for the first time (YGO-243): its intro crosses the board. `atk` null if unknown. */
+  | { kind: "ace"; at: number; dur: number; seat: number; code: number; name: string; atk: number | null };
 
 export interface Plan {
   cues: Cue[];
@@ -97,6 +99,8 @@ const MS = {
 };
 /** How long Victory / Defeat stays before the result (fixed, like the turn banner). */
 export const END_MS = 2600;
+/** How long an ace's intro stays (fixed, like the turn banner: it's read, not watched). */
+export const ACE_MS = 2600;
 /** How long the "Your turn" / "Opponent's turn" banner stays (its CSS animation): a new turn's actions wait for it. */
 export const BANNER_MS = 1600;
 /** Your own actions play a little faster: you know what you did. */
@@ -122,9 +126,10 @@ export function freshEvents(prev: DuelEvent[] | null, next: DuelEvent[]): DuelEv
 
 /**
  * The animations for going from `prev` (the state on screen) to `next`. `scale` stretches every duration: 2 at 50%
- * speed, 0.5 at 200%. Nothing animates on the first state (opening the page, or after a reconnect).
+ * speed, 0.5 at 200%. Nothing animates on the first state (opening the page, or after a reconnect). `aces` false
+ * leaves out the ace intros (the player's setting).
  */
-export function plan(prev: DuelState | null, next: DuelState, scale: number): Plan {
+export function plan(prev: DuelState | null, next: DuelState, scale: number, aces = true): Plan {
   if (!prev || prev === next || prev.duel !== next.duel) return EMPTY;
   const seat = next.board.seat;
   const events = freshEvents(prev.board.recent, next.board.recent);
@@ -192,6 +197,14 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number): Pl
         break;
       }
       case "Summoning": {
+        // A player's ace, summoned for the first time in the duel (YGO-243): its intro, once the card has landed.
+        if (e.ace && aces && e.card.code) {
+          const m = monsterAt(next, e.card);
+          cues.push({ kind: "ace", at: t, dur: ACE_MS, seat: e.card.controller, code: e.card.code,
+            name: e.card.name ?? m?.name ?? "", atk: m && m.code === e.card.code ? m.attack : null });
+          t += ACE_MS + MS.beat * k;
+          break;
+        }
         // A Normal Summon of a monster that didn't move: a Gemini monster summoned again on the field.
         const anchor = anchorOf(e.card);
         if (e.type !== MSG.SUMMONING || !anchor || !onField(e.card) || arrived.has(anchor)) break;

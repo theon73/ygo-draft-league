@@ -88,6 +88,15 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
     setAnimating(false);
   }, []);
 
+  // Stops waiting for the animations of the state on screen (YGO-243: an ace's intro, skipped with a click): the next
+  // queued state shows now, or your prompt if none is queued. Unlike `skip`, the states after it still play.
+  const cut = useCallback(() => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    playNext();
+  }, [playNext]);
+
   useEffect(() => {
     if (!enabled) return;   // a replay (YGO-125): no socket
     let stopped = false;
@@ -199,5 +208,5 @@ export function useDuelSocket(duelId: string, speed = 100, holdFor?: (shown: Due
   /** For "declare a card name": the duel service answers with the allowed cards matching `query` (`declarable`). */
   const searchDeclarable = useCallback((query: string) => send({ type: "declarable", query }), [send]);
 
-  return { state: shown.state, instant: shown.instant, error, connection, answer, concede, claim, playing, animating, skip, declarable, searchDeclarable, clearError: () => setError(null) };
+  return { state: shown.state, instant: shown.instant, error, connection, answer, concede, claim, playing, animating, skip, cut, declarable, searchDeclarable, clearError: () => setError(null) };
 }

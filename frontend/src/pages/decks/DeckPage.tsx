@@ -334,7 +334,18 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const makeCover = async (card: DeckCard, passcode: number) => {
     await deckApi.cover(meta.id, { cardId: card.cardId, passcode });
     reloadMeta();
-    toast(`${card.name} is the cover`);
+    // Until you choose an ace, a monster on the cover is the deck's ace too (YGO-243).
+    toast(!meta.aceChosen && card.cardType.includes("Monster") ? `${card.name} is the cover, and the deck's ace` : `${card.name} is the cover`);
+  };
+  // The deck's ace (YGO-243): a monster, or none (`passcode` null).
+  const makeAce = async (card: DeckCard, passcode: number | null) => {
+    try {
+      await deckApi.ace(meta.id, passcode === null ? null : { cardId: card.cardId, passcode });
+      reloadMeta();
+      toast(passcode === null ? "This deck has no ace now" : `${card.name} is the deck's ace: its first summon in a duel is announced`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't change the ace", "bad");
+    }
   };
 
   // Keyboard: on the selected card, + / − / Delete / S; anywhere, undo and redo. Not while typing in a box or a dialog.
@@ -533,7 +544,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       {/* The Extra and Side Decks share one row beside each other (YGO-176), each overlapping its cards once full. */}
       {((sections: Section[][]) => sections.map((group) => (
         <div key={group.join("-")} className={group.length > 1 ? "editor-extra-side" : "editor-main"}>{group.map((s) => (
-        <SectionGrid key={s} readOnly={readOnly} section={s} fixed={!phone} oneRow={!phone && s !== "main"} entries={list[s]} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
+        <SectionGrid key={s} readOnly={readOnly} section={s} fixed={!phone} oneRow={!phone && s !== "main"} entries={list[s]} aceCard={meta.ace?.cardId ?? null} marks={marks} ghosts={ghosts(s)} layout={layout} statuses={statuses} limits={limits} flagged={flagged} holdingOf={holdingOf} selected={selected} drag={drag}
                      onSelect={(e) => { setSelected({ section: s, key: entryKey(e) }); showCard(e.card, e.passcode, s, true); }}
                      onHover={(e) => showCard(e.card, e.passcode, s, false)}
                      onPlus={(e) => addCard(e.card, e.passcode, s === "side")}
@@ -686,7 +697,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} readOnly={readOnly} onCollapse={() => fold("card", true)}
                      onEnter={() => { if (pinned) setHovered(null); }}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
-                     onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)} onClose={() => {}} />
+                     onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)}
+                     aceCard={meta.ace?.cardId ?? null} onAce={(card, passcode) => void makeAce(card, passcode)} onClose={() => {}} />
         ))}
       </div>
       {sheetMode && sheetOpen && focus && (
@@ -695,6 +707,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet readOnly={readOnly}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)}
+                     aceCard={meta.ace?.cardId ?? null} onAce={(card, passcode) => void makeAce(card, passcode)}
                      onClose={() => setSheetOpen(false)} />
         </>
       )}
@@ -764,12 +777,13 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
-function SectionGrid({ readOnly, section, fixed, oneRow, entries, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
+function SectionGrid({ readOnly, section, fixed, oneRow, entries, aceCard, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   readOnly: boolean;            // YGO-227: no drag, no + and −
   section: Section;
   fixed: boolean;               // the fixed layout (YGO-176): a section keeps its space, empty or crowded
   oneRow: boolean;              // the Extra or Side Deck there: one row, overlapping past full
   entries: DeckEntry[];
+  aceCard: number | null;       // the deck's ace (YGO-243), marked on its tiles in the Main and Extra Deck
   marks: Map<string, number>;   // on a variant's tab: "section:card:passcode" → its change (+2 / −1)
   ghosts: DeckEntry[];          // on a variant's tab: base cards it takes out entirely
   limits: typeof DEFAULT_LIMITS;
@@ -861,6 +875,9 @@ function SectionGrid({ readOnly, section, fixed, oneRow, entries, marks, ghosts,
                   {(!stacked || e.copies === 1) && flagged.has(e.card.cardId) && <span className="copies over">!</span>}
                   {holdingOf(e.card.cardId) === "free" && (
                     <span className="holder-mark" title="A free agent: claim it to play it in league matches">FA</span>
+                  )}
+                  {aceCard === e.card.cardId && section !== "side" && (
+                    <span className="ace-mark" title="The deck's ace: the first time you summon it in a duel, it is announced across the board">Ace</span>
                   )}
                   {copy === 0 && marks.has(`${section}:${key}`) && (
                     <span className={`change-mark ${marks.get(`${section}:${key}`)! > 0 ? "plus" : "minus"}`} title="Changed from the base">

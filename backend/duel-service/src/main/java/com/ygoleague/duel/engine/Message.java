@@ -53,8 +53,17 @@ public sealed interface Message {
      * A monster is being summoned ({@code type} {@link #MSG_SUMMONING}, {@link #MSG_SPSUMMONING} or
      * {@link #MSG_FLIPSUMMONING}): the moment the opponent can respond to it. {@code card.code()} is 0 when it's
      * Special Summoned face-down.
+     * <p>
+     * {@code ace} isn't the core's: {@link EngineDuel} sets it in what the seats see ({@link Board#recent()}) on the first
+     * face-up summon of its deck's ace by each player (YGO-243), for the duel screen's intro.
      */
-    record Summoning(int type, CardRef card) implements Message {}
+    record Summoning(int type, CardRef card, boolean ace) implements Message {
+
+        /** A summon as the core reports it. */
+        public Summoning(int type, CardRef card) {
+            this(type, card, false);
+        }
+    }
 
     /** A card or effect is activated: link {@code link} of the chain, by {@code player}. */
     record Chaining(CardRef card, int player, long description, int link) implements Message {

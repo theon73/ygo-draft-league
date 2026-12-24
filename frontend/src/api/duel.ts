@@ -335,7 +335,8 @@ export interface Replay {
 export type DuelEvent =
   | { kind: "NewTurn"; player: number }
   | { kind: "NewPhase"; phase: number }
-  | { kind: "Summoning"; type: number; card: CardRef }
+  // `ace` (YGO-243): this player's first face-up summon of their deck's ace in this duel; absent in older duels.
+  | { kind: "Summoning"; type: number; card: CardRef; ace?: boolean }
   | { kind: "Chaining"; card: CardRef; player: number; description: number; descriptionText?: string; link: number }
   | { kind: "Attack"; attacker: CardRef; target: CardRef | null }
   | { kind: "Win"; player: number; reason: number }

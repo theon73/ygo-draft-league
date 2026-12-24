@@ -170,6 +170,7 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
     playing: false,
     animating,
     skip: noop,
+    cut: noop,   // a replay keeps its own pace: an intro skipped with a click just goes away
     declarable: null,
     searchDeclarable: noop,
     clearError: () => setError(null),

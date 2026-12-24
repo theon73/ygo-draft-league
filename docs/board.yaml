@@ -408,6 +408,19 @@ items:
       standard ones.
 
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
+  - id: duel-sound-files
+    title: "Duel sounds: a second pass with real recordings"
+    status: idea
+    epic: duel-arena
+    needs: [YGO-242]
+    notes: >
+      Theo, 2026-12-23, for later: the duel's sounds are all made in the browser (pages/duel/sound.ts: tones and
+      noise), which reads as basic chimes. Replace them with free-use recordings found online. To settle when it
+      is picked up: the licence of every file (CC0 or one that allows redistribution; keep a credits list in the
+      repo and on the site if a licence asks for it), where the files live and how they load (small, compressed,
+      fetched on the first duel, not in the page bundle), and which sounds stay generated. The names the
+      animations already play (SoundName) can stay as they are, so only sound.ts changes.
+
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
     status: doing
@@ -504,18 +517,21 @@ items:
       ceiling so loud moments no longer clip. Everything follows Speed and Animations; the idle life also stops for
       reduced motion. The sounds are measured for level, not listened to: Theo to judge them by ear.
 
-  - id: arena-ace
+  - id: YGO-243
     title: "Arena 6: a deck's ace monster and its summon intro"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-242]
     notes: >
-      A deck names one monster its ace (deck editor; bot decks get one too). The first time it is summoned in a duel
-      (Theo: first time only) the board dims and a banner cuts across with its picture, name and ATK, in its
-      player's colour; a click skips it, a setting turns intros off; spectators and replays see it. The picture is
-      the card art in a slanted frame for now (Theo); cutouts come in the last ticket. Backwards compatible: a deck
-      without an ace has no intro. To decide: the ace as its own field, starting from the deck's cover card when
-      that is a monster (my recommendation), or the cover card itself.
+      A deck names one monster its ace (the deck editor's card panel: "Make it the ace"; an Ace mark on its tiles;
+      bot decks the same way, by a site admin). The first time its player summons it face-up in a duel (Theo: first
+      time only) the board dims and a band in that player's colour cuts across with the card's art in a slanted
+      frame, its name and ATK; a click skips it, Settings has "Ace intros"; both players, spectators and replays see
+      it; the log says so. Decided with Theo: the ace is its own deck field that follows the chosen cover while that
+      is a monster, until the player chooses an ace or none (so decks from before have one where their cover says
+      so, and a deck without one has no intro). The duel service marks the summon (the spec's deck carries the
+      ace; older specs have none); a Gauntlet deck has no ace yet. Cutouts come in the last ticket. Not checked: a
+      live duel and a real iPhone; the sound is unheard.
 
   - id: YGO-244
     title: A fatal hit shows one damage number, overkill included
@@ -531,7 +547,7 @@ items:
     title: "Arena 7: switch the site over"
     status: next
     epic: duel-arena
-    needs: [arena-ace]
+    needs: [YGO-243]
     notes: >
       The old board's styles removed; every view checked at desktop and phone width in both themes: a duel
       against a bot, a league match, spectating, a replay, the hand test, Master Rule 3 and 5; iPhone Safari on a
@@ -541,7 +557,7 @@ items:
     title: "Arena 8: monsters cut out of their card art for the ace intro"
     status: next
     epic: duel-arena
-    needs: [arena-ace]
+    needs: [YGO-243]
     notes: >
       Last, and can follow the switch-over (Theo). Tested 2026-12-23: macOS's built-in subject lifting (Vision,
       from a Swift script) cut the monster out cleanly on about 10 of 12 cached art crops in 2 seconds each; one

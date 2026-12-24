@@ -54,6 +54,12 @@ export interface DeckView {
   folderId: string | null;
   cover: { cardId: number; passcode: number } | null;
   coverPasscode: number | null;
+  /**
+   * The deck's ace (YGO-243): the monster whose first summon in a duel gets an intro on the duel screen. Until you
+   * choose (`aceChosen`), it is the chosen cover when that card is a monster.
+   */
+  ace?: { cardId: number; passcode: number } | null;
+  aceChosen?: boolean;
   main: DeckEntry[];
   extra: DeckEntry[];
   side: DeckEntry[];
@@ -238,6 +244,9 @@ export const deckApi = {
   rename: (id: string, name: string) => apiPut(`/decks/${id}/name`, { name }),
   cover: (id: string, cover: { cardId: number; passcode: number } | null) =>
     apiPut(`/decks/${id}/cover`, cover ?? { cardId: null, passcode: null }),
+  /** The deck's ace (YGO-243): a monster and which artwork; null for no ace. */
+  ace: (id: string, ace: { cardId: number; passcode: number } | null) =>
+    apiPut(`/decks/${id}/ace`, ace ?? { cardId: null, passcode: null }),
   duplicate: (id: string) => apiPost<Created>(`/decks/${id}/duplicate`),
   move: (deckIds: string[], folderId: string | null) => apiPut("/decks/folder", { deckIds, folderId }),
   remove: (deckIds: string[]) => apiPost("/decks/delete", { deckIds }),

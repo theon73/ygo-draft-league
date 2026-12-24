@@ -12,7 +12,7 @@ import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
 import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
 import { chipsOf, frameOf, statsOf } from "./cardFacts";
-import { LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
+import { AceIntro, LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
   type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
@@ -142,6 +142,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const [motion, setMotion] = useMotionSetting();
   const [volume, setVolume] = useVolumeSetting();
   const [shake, setShake] = useShakeSetting();
+  const [aceIntros, setAceIntros] = useAceSetting();
   // One sound player for the page (YGO-117); the slider sets its volume.
   const [sfx] = useState(() => new Sfx());
   sfx.volume = motion ? volume / 100 : 0;
@@ -150,7 +151,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // How long a state holds the screen before the next one and before your prompt (YGO-115): its animations, or at
   // least the new turn's banner, so nothing happens under it.
   const holdFor = useCallback((shown: DuelState | null, next: DuelState) =>
-    (animate ? plan(shown, next, scale).duration : bannerWait(shown, next)), [animate, scale]);
+    (animate ? plan(shown, next, scale, aceIntros).duration : bannerWait(shown, next)), [animate, scale, aceIntros]);
   // How you're asked "respond?" (YGO-148, YGO-235: in every duel; Bluff only against a person), and their name.
   const [respond, setRespond] = useRespondSetting();
   const person = watching || hand.summary?.purpose === "PERSON";
@@ -163,12 +164,13 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const live = useDuelSocket(duelId, speed, holdFor, !replay, serverRespond(respondMode),
     watch ? () => (watch.code ? matchApi.watch(watch.code, duelId) : duelApi.watch(duelId)) : undefined);
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
-  const { state, instant, error, connection, answer: send, concede, playing, animating, skip, declarable, searchDeclarable,
+  const { state, instant, error, connection, answer: send, concede, playing, animating, skip, cut, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
-  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, useCardImages(),
-    { sfx, shake });
+  const cardImages = useCardImages();
+  const fx = useBoardAnimations(boardRef, fxRef, state, instant, scale, animate, cardImages,
+    { sfx, shake, aces: aceIntros });
   const [hovered, setHovered] = useState<CardRef | null>(null);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   // "materials": an Xyz Monster's materials (YGO-188), the monster by place in `of`.
@@ -552,6 +554,12 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             </div>
           )}
           {fx.toss && <TossStrip toss={fx.toss} mine={fx.toss.player === board.seat} />}
+          {/* YGO-243: a player's ace, summoned for the first time. A click takes it down and stops waiting for it. */}
+          {fx.ace && (
+            <AceIntro key={fx.ace.id} ace={fx.ace} mine={fx.ace.seat === board.seat} art={cardImages}
+              owner={fx.ace.seat === board.seat && !watching ? "Your ace" : `${(fx.ace.seat === board.seat ? players.me : players.them).name}'s ace`}
+              onSkip={() => { fx.dismissAce(); cut(); }} />
+          )}
           {fx.ending && <EndOverlay state={state} />}
         </div>
 
@@ -568,7 +576,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "hand" && <HandTestPanel duelId={duelId} dealing={hand.dealing} onDeal={(h, second) => void hand.newHand({ hand: h, second })} />}
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, theme, setTheme }}
+          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme }}
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={() => sfx.play("summon")} />}
         </aside>
@@ -1292,8 +1300,9 @@ const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["sett
 /** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
 const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
-function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, theme, setTheme, preview, respond }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+  aceIntros: boolean; setAceIntros: (on: boolean) => void;
   theme: ThemeSetting; setTheme: (t: ThemeSetting) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: () => void;
   /** How you're asked "respond?" (YGO-148, YGO-235); Bluff is offered only against a person. */
@@ -1348,6 +1357,14 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
       </label>
       <p className="muted">
         Sounds and the shake (2000 damage or more) play with the animations.
+      </p>
+      <label className="duel-settings-check">
+        <input type="checkbox" checked={aceIntros} disabled={!motion} onChange={(e) => setAceIntros(e.target.checked)} />
+        <span>Ace intros</span>
+      </label>
+      <p className="muted">
+        The first time a player summons their deck&apos;s ace, it is announced across the board. Click it to skip it. Choose
+        a deck&apos;s ace in the deck editor.
       </p>
     </section>
   );
@@ -1491,6 +1508,12 @@ function useShakeSetting() {
   return useStored("duel.shake", readShake, writeOnOff);
 }
 
+const readAces = (s: string | null) => s !== "off";
+/** Whether ace intros play (YGO-243): on until you switch them off. */
+function useAceSetting() {
+  return useStored("duel.aceIntros", readAces, writeOnOff);
+}
+
 const MOTION_KEY = "duel.animations";
 
 /**
@@ -1583,7 +1606,10 @@ function describe(e: DuelEvent, board: Board, previous?: DuelEvent, sides: Sides
       return { text: `Turn ${board.turn} · ${whose(sides, e.player === board.seat)} turn`, mine: e.player === board.seat, turn: true };
     case "Summoning": {
       const how = e.type === 62 ? "Special Summoned" : e.type === 64 ? "Flip Summoned" : "summoned";
-      return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}`, mine: e.card.controller === board.seat };
+      // YGO-243: the first summon of that player's ace, which the board announces, is marked in the log too.
+      const mine = e.card.controller === board.seat;
+      const ace = !e.ace ? "" : mine && !sides.spectator ? ", your deck's ace" : ", their deck's ace";
+      return { text: `${who(e.card.controller)} ${how} ${e.card.name ?? "a face-down monster"}${ace}`, mine };
     }
     case "Chaining":
       return {

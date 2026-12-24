@@ -158,6 +158,72 @@ class EngineDuelTest {
         }
     }
 
+    /**
+     * YGO-243: a player's first face-up summon of their deck's ace is marked for both seats and for a spectator, and
+     * only that one: not their second copy, and not the same card summoned by a player whose ace it isn't.
+     */
+    @Test
+    void thefirstSummonOfAPlayersAceIsMarkedOnce() {
+        Deck withAce = new Deck(Collections.nCopies(40, GEMINI_ELF), null, List.of(GEMINI_ELF));
+        DuelSpec spec = new DuelSpec(5L, null, List.of(player(withAce), player(deck(GEMINI_ELF))), 0);
+        try (EngineDuel duel = TestEngine.get().start(spec)) {
+            duel.advance();
+            int ace = duel.seatOf(0), other = 1 - ace;
+            // Turn 1: the player with the ace summons it.
+            assertThat(summon(duel)).allSatisfy(s -> assertThat(s.ace()).isTrue());
+            endTurn(duel);
+            // Turn 2: the other player summons the same card, which is no ace of theirs.
+            assertThat(duel.prompt().orElseThrow().player()).isEqualTo(other);
+            assertThat(summon(duel)).allSatisfy(s -> assertThat(s.ace()).isFalse());
+            endTurn(duel);
+            // Turn 3: a second copy of the ace gets no second intro.
+            assertThat(duel.prompt().orElseThrow().player()).isEqualTo(ace);
+            assertThat(summon(duel)).allSatisfy(s -> assertThat(s.ace()).isFalse());
+        }
+    }
+
+    /**
+     * The turn player Normal Summons their first summonable monster; returns that summon as each seat was shown it on
+     * the way (a seat's events start over when it answers, so they're read before each answer) and as a spectator is.
+     */
+    private static List<Message.Summoning> summon(EngineDuel duel) {
+        SelectIdleCmd idle = (SelectIdleCmd) duel.prompt().orElseThrow();
+        assertThat(idle.summonable()).isNotEmpty();
+        List<Message.Summoning> seen = new ArrayList<>();
+        Set<Integer> seats = new HashSet<>();
+        duel.answer(Answers.command(0, 0));
+        RandomBot bot = new RandomBot(1, null);
+        for (boolean more = true; more; ) {
+            Prompt p = duel.prompt().orElseThrow();
+            more = !(p instanceof SelectIdleCmd);
+            for (int seat = 0; seat < 2; seat++) {
+                if (more && seat != p.player()) continue;   // the seat about to answer; at the end, both
+                List<Message.Summoning> shown = summonsSeenBy(duel.board(seat));
+                if (!shown.isEmpty()) seats.add(seat);
+                seen.addAll(shown);
+            }
+            if (more) duel.answer(bot.answer(p, null));
+        }
+        assertThat(seats).as("both seats were shown the summon").containsExactlyInAnyOrder(0, 1);
+        List<Message.Summoning> spectator = summonsSeenBy(duel.neutralBoard(0));
+        assertThat(spectator).hasSize(1);
+        seen.addAll(spectator);
+        return seen;
+    }
+
+    private static List<Message.Summoning> summonsSeenBy(Board board) {
+        return board.recent().stream().filter(m -> m instanceof Message.Summoning).map(m -> (Message.Summoning) m).toList();
+    }
+
+    /** The turn player ends their turn; the duel runs to the other player's Main Phase. */
+    private static void endTurn(EngineDuel duel) {
+        int next = 1 - duel.prompt().orElseThrow().player();
+        duel.answer(Answers.command(7, 0));
+        RandomBot bot = new RandomBot(1, null);
+        while (duel.prompt().filter(p -> p instanceof SelectIdleCmd && p.player() == next).isEmpty())
+            duel.answer(bot.answer(duel.prompt().orElseThrow(), null));
+    }
+
     // ---- helpers
 
     /**

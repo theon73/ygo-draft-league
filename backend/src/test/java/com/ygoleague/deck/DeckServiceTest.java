@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.ygoleague.api.explore.ExploreController;
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.banlist.OfficialBanListImporter;
+import com.ygoleague.deck.DeckService.Ace;
 import com.ygoleague.deck.DeckService.CardList;
 import com.ygoleague.deck.DeckService.Cover;
 import com.ygoleague.deck.DeckService.Created;
@@ -191,6 +192,53 @@ class DeckServiceTest {
         decks.cover(id, null, alice);
         assertNull(decks.deck(id, alice).cover());
         assertEquals(84451804L, decks.deck(id, alice).coverPasscode(), "back to the first Main Deck card");
+    }
+
+    /**
+     * YGO-243: a deck from before aces (no ace columns set) has an ace only where its chosen cover is a monster; once
+     * the player chooses, the ace is its own.
+     */
+    @Test
+    void theAceFollowsTheChosenCoverUntilThePlayerChooses() {
+        String id = decks.importDeck("Frogs", null, FROG_LIST, alice).id();
+        assertNull(decks.deck(id, alice).ace(), "no chosen cover, no ace: the first Main Deck card isn't one");
+        assertFalse(decks.deck(id, alice).aceChosen());
+        assertNull(duelList(id).aceCardId());
+
+        decks.cover(id, new Cover(cardIds.get("Shrink"), 55713623L), alice);
+        assertNull(decks.deck(id, alice).ace(), "a Spell on the cover is no ace");
+        decks.cover(id, new Cover(cardIds.get("Dark Magician"), 46986420L), alice);
+        assertEquals(new Ace(cardIds.get("Dark Magician"), 46986420L), decks.deck(id, alice).ace());
+        assertFalse(decks.deck(id, alice).aceChosen());
+        assertEquals(cardIds.get("Dark Magician"), duelList(id).aceCardId());
+        assertEquals(decks.deck(id, alice).ace(), decks.deck(decks.duplicate(id, alice).id(), alice).ace(), "a copy's follows its cover too");
+
+        // Chosen: whatever the cover does next.
+        decks.ace(id, new Ace(cardIds.get("Des Frog"), 84451804L), alice);
+        decks.cover(id, new Cover(cardIds.get("Sangan"), 26202165L), alice);
+        DeckView chosen = decks.deck(id, alice);
+        assertEquals(new Ace(cardIds.get("Des Frog"), 84451804L), chosen.ace());
+        assertTrue(chosen.aceChosen());
+        assertEquals(cardIds.get("Des Frog"), duelList(id).aceCardId());
+        DeckView copy = decks.deck(decks.duplicate(id, alice).id(), alice);
+        assertEquals(chosen.ace(), copy.ace(), "the ace comes along");
+        assertTrue(copy.aceChosen());
+
+        // Only a monster, in one of its own artworks, on your own deck.
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.ace(id, new Ace(cardIds.get("Shrink"), 55713623L), alice)));
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.ace(id, new Ace(cardIds.get("Sangan"), 46986420L), alice)));
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> decks.ace(id, new Ace(cardIds.get("Sangan"), 26202165L), bob)));
+        assertEquals(chosen.ace(), decks.deck(id, alice).ace());
+
+        // No ace, chosen: the monster on the cover doesn't bring one back.
+        decks.ace(id, null, alice);
+        assertNull(decks.deck(id, alice).ace());
+        assertTrue(decks.deck(id, alice).aceChosen());
+        assertNull(duelList(id).aceCardId());
+    }
+
+    private DeckService.DuelList duelList(String deckId) {
+        return decks.duelList(alice.userId(), decks.deck(deckId, alice).variants().getFirst().id()).orElseThrow();
     }
 
     @Test

@@ -74,3 +74,31 @@ describe("plan: Life Points (YGO-244)", () => {
     expect(cues[0]).toMatchObject({ seat: 1, change: -4000, lp: 4000 });
   });
 });
+
+describe("plan: an ace's intro (YGO-243)", () => {
+  const dragon = (): CardRef => ({ ...ref(LOCATION.MZONE, 2, 0), position: POS.FACEUP_ATTACK });
+  const summoned = (ace?: boolean): DuelState => {
+    const card = dragon();
+    const s = state([{ kind: "Move", from: ref(LOCATION.HAND, 0, 0), to: card, reason: 0x10 }, { kind: "Summoning", type: MSG.SUMMONING, card, ace }]);
+    (s.board.me.monsters as unknown[])[2] = { ...card, attack: 2100, defense: 1600 };
+    return s;
+  };
+  const aces = (cues: Cue[]) => cues.filter((c): c is Extract<Cue, { kind: "ace" }> => c.kind === "ace");
+
+  it("follows the card's landing, names it with its ATK, and holds everything after it", () => {
+    const p = plan(state([]), summoned(true), 1);
+    const [ace] = aces(p.cues);
+    const move = p.cues.find((c) => c.kind === "move")!;
+    expect(ace).toMatchObject({ seat: 0, code: 70095154, name: "Cyber Dragon", atk: 2100 });
+    expect(ace.at).toBeGreaterThanOrEqual(move.at + move.dur);
+    expect(p.duration).toBeGreaterThanOrEqual(ace.at + ace.dur);
+  });
+
+  it("plays for no other summon: one not marked (older duels have no mark at all), or with intros switched off", () => {
+    expect(aces(plan(state([]), summoned(false), 1).cues)).toHaveLength(0);
+    expect(aces(plan(state([]), summoned(undefined), 1).cues)).toHaveLength(0);
+    const off = plan(state([]), summoned(true), 1, false);
+    expect(aces(off.cues)).toHaveLength(0);
+    expect(off.duration).toBeLessThan(plan(state([]), summoned(true), 1).duration);
+  });
+});
