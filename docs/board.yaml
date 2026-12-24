@@ -428,24 +428,42 @@ items:
       board art vanished there without showing in any emulator); the phone layout stays flat, so the risk is the
       new card back and zone styles, and Arena 7 checks it before the switch.
 
-  - id: arena-hud
+  - id: YGO-240
     title: "Arena 3: player panels, turn and phases, Battle and End turn"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-239]
     notes: >
-      A panel per player (profile picture, name tag, Life Points with a bar); the turn marker; the phase track on
-      the line between the sides when the ruleset has no Extra Monster Zones, and as a rail in the left column
-      when it has (as the phases move today, YGO-189; Theo to confirm, the alternative is the rail always); the
-      big Battle button, End turn, and the hint line under the hand. The mockup prints a deck name under each
-      player: only your own and a bot's, never a person's (their deck is hidden information). Spectators and
-      replays get the same panels with both names.
+      A panel per player (picture, name tag, Life Points with a bar), lit on that player's turn: from tablet width
+      up in a left column of the board (the opponent's at the top, yours at the bottom), on a phone a slim bar
+      above and below the field. Between them the turn marker (its number, whose it is; a phone keeps the top
+      line's text). The phases as words on pills: on the line between the sides when the ruleset has no Extra
+      Monster Zones, a rail under the turn marker when it has (Theo: agreed), and on a phone the short names as
+      today. Two big buttons, Battle (Main 2 from the Battle Phase) and End turn: under the side panel, or under
+      the board on a phone; the same moves as the phase track's buttons, greyed when they can't be made; not shown
+      to spectators or in replays. What's asked, under the hand, is a rounded bar. A bot's panel reads "Opponent"
+      with its deck's name; a person's deck is never named. Theo, 2026-12-23: the Life Point loss was hard to
+      see when an attack hit (a small number beside the Life Points, now in the left column, away from the
+      attack): the change is written large over that player's side of the field, the panel flashes and jolts, the
+      number counts down in red, and the bar keeps the lost part lit for a moment before it drains. Left for
+      Arena 3b: the opponent's picture and your
+      own deck's name aren't sent to the duel screen yet, so the opponent shows initials and you show no deck.
+
+  - id: arena-hud-pictures
+    title: "Arena 3b: the opponent's picture and your deck's name on the player panels"
+    status: next
+    epic: duel-arena
+    needs: [YGO-240]
+    notes: >
+      The duel's summary (and a watched game's) sends each player's profile picture and your own deck's name, so
+      the panels show them: today the page only knows your own picture, the opponent's name and a bot's deck.
+      Backend: Duels.View and the watch views; optional fields, absent for duels the page loaded before.
 
   - id: arena-panels
     title: "Arena 4: card panel, log, settings, and every dialog"
     status: next
     epic: duel-arena
-    needs: [arena-hud]
+    needs: [YGO-240]
     notes: >
       The side panel (card detail with its stats and type chips, "What happened", Settings) and everything asked
       over the board: the chain prompt and its folded buttons (YGO-237), card pickers, pile views, positions,

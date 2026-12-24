@@ -116,6 +116,11 @@ a plain button whose confirm dialog is `danger`.
   zone's colour comes from `--side`, set to `--you-rgb` or `--opp-rgb` by its side; use `rgba(var(--side), …)` for
   anything that belongs to one player. A card's place in your fanned hand is `pages/duel/fan.ts`. The hand uses the
   `rotate` and `translate` properties, not `transform`, which the animations own.
+- The duel's HUD (YGO-240, `pages/duel/Hud.tsx`): from 761px up the board is a grid with a left column (`--hud-w`:
+  the players' panels and the turn marker) beside the field, and the zones' size takes that column off the width; on
+  a phone the panels are bars above and below the field. A phase is written as a word where there is room and by
+  its short name on a phone (both are in the markup; the stylesheet shows one). A breakpoint that changes what is
+  rendered, not how it looks, reads `hooks/useMediaQuery`; the phases' place for Master Rule 4 and 5 is the one case.
 
 ## 5. Accessibility
 

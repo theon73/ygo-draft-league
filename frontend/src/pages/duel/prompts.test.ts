@@ -7,7 +7,7 @@ vi.hoisted(() => {
   Object.assign(globalThis, { sessionStorage: store(), localStorage: store() });
 });
 import { type Board, type BoardCard, type CardRef, LOCATION, type Prompt, TYPE } from "../../api/duel";
-import { cardActions, setZones } from "./prompts";
+import { cardActions, phaseMoves, setZones } from "./prompts";
 
 // YGO-225, player feedback: a card's Activate comes before its Set, and a Set waits for its zone so it can be cancelled.
 
@@ -57,5 +57,26 @@ describe("the zones a Set can go to", () => {
     const withField = cardActions({ ...prompt, spellSettable: [field] } as Prompt).find((a) => a.card === field)!;
     expect(setZones(withField, board([field]))).toBeNull();
     expect(setZones(cardActions(prompt).find((a) => a.label === "Activate")!, board([spell]))).toBeNull();
+  });
+});
+
+// YGO-240: the phase track's buttons and the two big buttons offer the same moves.
+describe("phaseMoves", () => {
+  const idle = (canBattle: boolean, canEnd: boolean) => ({ kind: "SelectIdleCmd", player: 0, summonable: [], specialSummonable: [],
+    repositionable: [], monsterSettable: [], spellSettable: [], activatable: [], canBattle, canEnd, canShuffle: false }) as Prompt;
+
+  it("offers nothing when nothing is asked, or something else is", () => {
+    expect(phaseMoves(null)).toEqual({ BP: null, M2: null, EP: null });
+    expect(phaseMoves({ kind: "SelectYesNo" } as unknown as Prompt)).toEqual({ BP: null, M2: null, EP: null });
+  });
+
+  it("goes to battle or ends the turn from a Main Phase, as far as the duel allows", () => {
+    expect(phaseMoves(idle(true, true))).toEqual({ BP: { action: 6 }, M2: null, EP: { action: 7 } });
+    expect(phaseMoves(idle(false, true))).toEqual({ BP: null, M2: null, EP: { action: 7 } });
+  });
+
+  it("goes to Main Phase 2 or ends the turn from the Battle Phase", () => {
+    const battle = { kind: "SelectBattleCmd", canMain2: true, canEnd: true } as unknown as Prompt;
+    expect(phaseMoves(battle)).toEqual({ BP: null, M2: { action: 2 }, EP: { action: 3 } });
   });
 });

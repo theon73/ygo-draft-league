@@ -332,3 +332,18 @@ export function shownOrder(cards: CardRef[]): number[] {
   });
   return [...indices.filter((i) => !fromDeck(i)), ...deck];
 }
+
+/**
+ * The phases you can move to now (YGO-240), by short name, each with the answer that goes there: the Battle Phase from
+ * a Main Phase, Main Phase 2 from the Battle Phase, and the End Phase (ending your turn) from either. Null: not now.
+ * The phase track's buttons and the screen's two big buttons both come from this.
+ */
+export function phaseMoves(prompt: Prompt | null): { BP: Answer | null; M2: Answer | null; EP: Answer | null } {
+  const idle = prompt?.kind === "SelectIdleCmd" ? prompt : null;
+  const battle = prompt?.kind === "SelectBattleCmd" ? prompt : null;
+  return {
+    BP: idle?.canBattle ? { action: 6 } : null,
+    M2: battle?.canMain2 ? { action: 2 } : null,
+    EP: idle?.canEnd ? { action: 7 } : battle?.canEnd ? { action: 3 } : null,
+  };
+}

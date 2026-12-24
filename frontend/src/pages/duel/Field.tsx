@@ -64,7 +64,7 @@ interface Props {
 }
 
 /** Master Rule 4 and 5 have Extra Monster Zones (YGO-189). */
-function hasExtraMonsterZones(ruleset?: string) {
+export function hasExtraMonsterZones(ruleset?: string) {
   return !ruleset || ruleset === "MR4" || ruleset === "MR5";
 }
 

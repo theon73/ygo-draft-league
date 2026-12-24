@@ -130,6 +130,11 @@ html[data-duel-theme="dark"] {
   --card-back-edge: #f5f2ff;
   --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23ff7cd4' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%234de8ff'/%3E%3C/svg%3E");
   --card-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), 0 8px 12px rgba(0, 0, 0, 0.4);
+  /* The HUD (YGO-240): text on a player's colour, the yellow as a triple and its darker edge, a panel's texture. */
+  --side-ink: #130d33;
+  --hot-rgb: 255, 216, 74;
+  --hot-low: #b8901a;
+  --panel-tex: rgba(255, 255, 255, 0.035);
   --shadow: 0 10px 30px rgba(6, 3, 24, 0.6);
 }
 html[data-duel-theme="light"] {
@@ -176,12 +181,15 @@ html[data-duel-theme="light"] {
   --card-back-edge: #4d447f;
   --card-back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 1 L19 10 L10 19 L1 10Z' fill='none' stroke='%23b5157f' stroke-width='1.8'/%3E%3Cpath d='M10 6 L14 10 L10 14 L6 10Z' fill='%23006a76'/%3E%3C/svg%3E");
   --card-shadow: 0 2px 0 rgba(31, 22, 80, 0.25), 0 6px 10px rgba(31, 22, 80, 0.2);
+  --side-ink: #ffffff;
+  --hot-rgb: 255, 210, 63;
+  --hot-low: #c79a12;
+  --panel-tex: rgba(31, 22, 80, 0.03);
   --shadow: 0 10px 30px rgba(31, 22, 80, 0.22);
 }
 /* The display face on what a duel is read by: Life Points, a monster's stats, the phases, headings and tabs. */
-html[data-duel-theme] :is(h1, h2, h3, .duel-lifebar strong, .duel-lifebar span, .duel-stats, .duel-phases li > *, .duel-tabs button,
-  .duel-lp-pop, .duel-middle strong) { font-family: var(--font-display); }
-html[data-duel-theme] .duel-lifebar strong { font-weight: 800; font-size: 1.3rem; }
+html[data-duel-theme] :is(h1, h2, h3, .duel-lp, .duel-stats, .duel-phases li > *, .duel-tabs button,
+  .duel-hit, .duel-middle strong) { font-family: var(--font-display); }
 html[data-duel-theme] .duel-phases li > * { font-weight: 700; letter-spacing: 0.04em; }
 /* The top bar and footer darken what is behind them, which on the light theme reads as grey. */
 html[data-duel-theme="light"] :is(.topbar, .site-footer) { background: rgba(255, 255, 255, 0.55); }
@@ -2371,12 +2379,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 
 .duel-board { position: relative; background: radial-gradient(ellipse at center, var(--surface) 0%, var(--bg) 75%);
   border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.5rem; overflow-x: auto; }
-.duel-lifebar { display: flex; align-items: baseline; gap: 0.75rem; padding: 0.3rem 0.6rem; color: var(--text-2); }
-.duel-lifebar strong { margin-left: auto; }
-.duel-counts { font-size: 0.78rem; color: var(--text-3); }
-.duel-lifebar strong { font-size: 1.15rem; color: var(--text); font-variant-numeric: tabular-nums; }
-.duel-lifebar.active span { color: var(--accent); }
-.duel-lifebar.active span::before { content: "● "; font-size: 0.7em; vertical-align: middle; }
+/* The players' panels and the turn (YGO-240) are styled with the Arena HUD, below. */
+.duel-phase-word { display: none; }
 
 .duel-field { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
 /* The mat (YGO-239): both sides and the row between them, laid out as the field lays out its children. */
@@ -2591,16 +2595,8 @@ ul.hand-test-cards .card-image-small { width: 100%; }
 .duel-chain-targets { color: var(--text-2); }
 @keyframes duel-link-pulse { to { transform: scale(1.25); box-shadow: 0 0 10px 3px rgba(var(--glow), 0.8); } }
 .duel-lp { position: relative; }
-.duel-lp-pop { position: absolute; right: calc(100% + 1.1rem); top: 50%; font-size: 1.35rem; font-weight: 800; pointer-events: none;
-  white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); animation: duel-lp-pop calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
-.duel-lp-pop.down { color: var(--bad); }
-.duel-lp-pop.up { color: var(--good, #7fc99a); }
-/* Sideways, not up: the board clips anything above its top edge, where the opponent's LP sit. */
-@keyframes duel-lp-pop { 0% { opacity: 0; transform: translateY(-50%) scale(1.6); } 12% { opacity: 1; transform: translateY(-50%) scale(1); }
-  75% { opacity: 1; } 100% { opacity: 0; transform: translate(-1.5rem, -50%); } }
 @media (prefers-reduced-motion: reduce) {
   .duel-link, .duel-link.solving { animation: none; }
-  .duel-lp-pop { animation-name: duel-banner-fade; transform: translateY(-50%); }
 }
 .duel-dialog-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem;
   pointer-events: none; z-index: 10; }
@@ -3814,9 +3810,11 @@ html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action,
   /* The tilt: the mat leans away as a table does, the far side smaller. The hands and everything else stay upright.
      The near edge comes out a little wider than the mat is laid out, so the zones leave room for it. */
   html[data-duel-theme] .duel-board { overflow: hidden; }
-  html.workspace[data-duel-theme] .duel-board { --board-rows: 7;
-    --zone-full: clamp(30px, min(calc((100cqw - 3.6rem) / 9.6), calc((100cqh - var(--board-fixed)) / var(--board-rows))), 120px); }
-  html.workspace[data-duel-theme] .duel-board:has(.duel-middle-phases) { --board-rows: 5.95; }
+  /* The players' panels stand beside the field, not above and below it (YGO-240): less of the height is fixed, and
+     the left column (--hud-w and its gap) comes off the width. */
+  html.workspace[data-duel-theme] .duel-board { --board-rows: 7; --board-fixed: 7.5rem;
+    --zone-full: clamp(30px, min(calc((100cqw - 4.4rem - var(--hud-w)) / 9.6), calc((100cqh - var(--board-fixed)) / var(--board-rows))), 120px); }
+  html.workspace[data-duel-theme] .duel-board:has(.duel-middle-phases) { --board-rows: 5.95; --board-fixed: 9.5rem; }
   html[data-duel-theme] .duel-field { perspective: 1300px; perspective-origin: 50% 45%; }
   html[data-duel-theme] .duel-mat { transform: rotateX(16deg); transform-origin: 50% 60%; }
   html[data-duel-theme] .duel-mat::before { inset: -14% -12%; }
@@ -3835,6 +3833,182 @@ html[data-duel-theme] .duel-hand:not(.duel-hand-theirs) > .duel-card:is(.action,
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-duel-theme] .duel-hand .duel-card { transition: none; }
+}
+
+/* ---- The Arena HUD (YGO-240) ------------------------------------------------------------------------------------
+   The players' panels, the turn, the phases and the turn's two big buttons. From tablet width up the board has a
+   left column: the opponent's panel at the top, yours at the bottom, the turn between them (with the phases as a
+   rail when the field's middle row holds Extra Monster Zones), and the buttons stand under the side panel. On a
+   phone the panels are slim bars above and below the field and the buttons sit under the board. */
+html[data-duel-theme] .duel-player { --side: var(--opp-rgb); --side-c: var(--opp); position: relative; display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.3rem 0.5rem; margin: 0.2rem 0.3rem;
+  padding: 0.35rem 0.6rem 0.45rem; border: 1.5px solid rgba(var(--side), 0.5); border-radius: 12px; background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-duel-theme] .duel-player.mine { --side: var(--you-rgb); --side-c: var(--you); margin-top: 0.45rem; }
+/* Whose turn it is: that player's panel is lit. */
+html[data-duel-theme] .duel-player.active { border-color: var(--side-c); box-shadow: 0 0 18px rgba(var(--side), 0.4); }
+html[data-duel-theme] .duel-player .player-avatar { margin: 0; width: 2rem; height: 2rem; font-size: 0.75rem; border: 2px solid var(--side-c);
+  background: var(--surface-3); color: var(--text); }
+html[data-duel-theme] .duel-player-who { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; }
+html[data-duel-theme] .duel-player-name { max-width: 100%; padding: 0.1rem 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--side-c); color: var(--side-ink); font: 800 0.85rem/1.25 var(--font-display); letter-spacing: 0.04em;
+  text-transform: uppercase; transform: skewX(-10deg); }
+html[data-duel-theme] .duel-player-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.72rem;
+  line-height: 1.3; color: var(--text-2); }
+html[data-duel-theme] .duel-player .duel-lp { font-size: 1.35rem; font-weight: 800; line-height: 1; white-space: nowrap; color: var(--text);
+  font-variant-numeric: tabular-nums; }
+html[data-duel-theme] .duel-player .duel-lp small { font-size: 0.55em; font-weight: 700; letter-spacing: 0.1em; color: var(--text-2); }
+html[data-duel-theme] .duel-lp-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-3);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25); }
+html[data-duel-theme] .duel-lp-bar { position: relative; }
+html[data-duel-theme] .duel-lp-fill { position: relative; display: block; height: 100%; border-radius: 3px; background-color: var(--side-c);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.28) 0 6px, transparent 6px 14px); }
+/* Life Points just lost stay lit on the bar for a moment, then drain. */
+html[data-duel-theme] .duel-lp-trail { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--bad); }
+html[data-duel-theme] .duel-lp-trail.falling { transition: width calc(0.5s * var(--fx-scale, 1)) ease-in calc(0.7s * var(--fx-scale, 1)); }
+/* A hit: the panel flashes red and jolts, and the number stays red while it counts down. A gain flashes green. */
+html[data-duel-theme] .duel-player { isolation: isolate; }
+html[data-duel-theme] .duel-player-flash { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--bad);
+  opacity: 0; animation: duel-panel-flash calc(1.1s * var(--fx-scale, 1)) ease-out; }
+html[data-duel-theme] .duel-player-flash.up { background: var(--good); }
+html[data-duel-theme] .duel-player:has(> .duel-player-flash.down) { animation: duel-panel-jolt 0.4s ease-out; }
+html[data-duel-theme] .duel-player:has(> .duel-player-flash.down) .duel-lp { color: var(--bad); }
+html[data-duel-theme] .duel-player:has(> .duel-player-flash.up) .duel-lp { color: var(--good); }
+@keyframes duel-panel-flash { 0% { opacity: 0.6; } 100% { opacity: 0; } }
+@keyframes duel-panel-jolt { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); } }
+
+/* The change itself, large over the side of the field it belongs to (Hud.LifeChanges): it lands, holds, and lifts
+   away. From tablet width up the layer covers the field's column; on a phone, the board. */
+html[data-duel-theme] .duel-hits { position: absolute; inset: 0; z-index: 9; pointer-events: none; }
+html[data-duel-theme] .duel-hit { position: absolute; left: 50%; top: 30%; white-space: nowrap; font-size: clamp(2.4rem, 9cqw, 4.5rem);
+  font-weight: 800; line-height: 1; letter-spacing: 0.01em; color: var(--bad); paint-order: stroke fill;
+  -webkit-text-stroke: 0.14em var(--bg); text-shadow: 0 0 0.5em var(--bad); font-variant-numeric: tabular-nums;
+  transform: translate(-50%, -50%); animation: duel-hit calc(1.8s * var(--fx-scale, 1)) ease-out forwards; }
+html[data-duel-theme] .duel-hit.mine { top: 63%; }
+html[data-duel-theme] .duel-hit.up { color: var(--good); text-shadow: 0 0 0.5em var(--good); font-size: clamp(2rem, 7cqw, 3.4rem); }
+@keyframes duel-hit { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.4); } 10% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
+  16% { transform: translate(-50%, -50%) scale(1); } 72% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -110%) scale(0.9); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-duel-theme] .duel-hit { animation-name: duel-banner-fade; }
+  html[data-duel-theme] .duel-player:has(> .duel-player-flash.down) { animation: none; }
+  html[data-duel-theme] .duel-lp-trail.falling { transition: none; }
+}
+html[data-duel-theme] .duel-turn-marker { display: none; }
+
+/* The phases. The light that slides to the current one is yellow on your turn and the opponent's colour on theirs. */
+html[data-duel-theme] .duel-phase-light { border-radius: 999px; background: var(--opp); box-shadow: 0 0 12px rgba(var(--opp-rgb), 0.5); }
+html[data-duel-theme] .duel-phases.mine .duel-phase-light { background: var(--hot); box-shadow: 0 0 14px rgba(var(--hot-rgb), 0.6); }
+html[data-duel-theme] .duel-phases li > * { border-radius: 999px; color: var(--text-2); }
+html[data-duel-theme] .duel-phases li.current > * { color: var(--side-ink); }
+html[data-duel-theme] .duel-phases.mine li.current > * { color: var(--hot-ink); }
+html[data-duel-theme] .duel-phases button { color: var(--accent); border-color: var(--accent); }
+
+/* What's asked, under your hand: a rounded bar. */
+html[data-duel-theme] .duel-field > .duel-middle { border: 1.5px solid var(--border); border-radius: 14px; background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-duel-theme] .duel-field > .duel-middle.asking { border-color: var(--accent); box-shadow: 0 0 14px rgba(var(--glow), 0.25); }
+
+/* The turn's two big buttons: on to battle (or, from the Battle Phase, to Main Phase 2), and ending the turn. */
+html[data-duel-theme] .duel-actions { display: flex; gap: 0.6rem; order: -1; }
+html[data-duel-theme] .duel-board { order: -2; }
+html[data-duel-theme] .duel-actions button { flex: 1; min-height: 2.9rem; border-radius: 14px; font-family: var(--font-display); font-weight: 800;
+  letter-spacing: 0.1em; text-transform: uppercase; transition: transform 0.06s, box-shadow 0.06s, filter 0.15s; }
+html[data-duel-theme] .duel-action-next { border: 0; color: var(--hot-ink); font-size: 1.1rem; background-color: var(--hot);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px);
+  box-shadow: 0 5px 0 var(--hot-low), 0 0 20px rgba(var(--hot-rgb), 0.35); }
+html[data-duel-theme] .duel-action-next:hover:not(:disabled) { background-color: var(--hot); color: var(--hot-ink); filter: brightness(1.07); }
+html[data-duel-theme] .duel-action-next:disabled { box-shadow: 0 5px 0 var(--hot-low); }
+html[data-duel-theme] .duel-action-end { border: 1.5px solid var(--border); color: var(--text); font-size: 0.95rem; box-shadow: 0 4px 0 var(--border);
+  background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+html[data-duel-theme] .duel-action-end:hover:not(:disabled) { border-color: var(--text-3); background-color: var(--surface-2); }
+html[data-duel-theme] .duel-actions button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--border); }
+html[data-duel-theme] .duel-action-next:active:not(:disabled) { box-shadow: 0 2px 0 var(--hot-low); }
+@media (prefers-reduced-motion: reduce) { html[data-duel-theme] .duel-actions button { transition: none; } }
+
+@media (min-width: 761px) {
+  /* The board: a left column and the field. */
+  html[data-duel-theme] .duel-board { --hud-w: 12rem; display: grid; grid-template-columns: var(--hud-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "them field" "turn field" "me field"; column-gap: 0.8rem;
+    padding: 0.7rem; }
+  html[data-duel-theme] .duel-field { grid-area: field; align-self: center; min-width: 0; }
+  html[data-duel-theme] .duel-hits { grid-area: field; }
+  html[data-duel-theme] .duel-topline .duel-turn { display: none; }
+
+  /* A panel: the picture stands out of its top corner, the name beside it, the Life Points large. */
+  html[data-duel-theme] .duel-player { grid-template-columns: minmax(0, 1fr); gap: 0.35rem; margin: 1.1rem 0 0; padding: 0.55rem 0.75rem 0.8rem;
+    border-width: 2px; border-radius: 18px; box-shadow: 0 5px 0 rgba(var(--side), 0.22); }
+  html[data-duel-theme] .duel-player.active { box-shadow: 0 5px 0 rgba(var(--side), 0.3), 0 0 24px rgba(var(--side), 0.4); }
+  html[data-duel-theme] .duel-player.theirs { grid-area: them; align-self: start; }
+  html[data-duel-theme] .duel-player.mine { grid-area: me; align-self: end; margin-top: 1.1rem; margin-bottom: 5px; }
+  html[data-duel-theme] .duel-player .player-avatar { position: absolute; left: 0.6rem; top: -1.1rem; width: 3.2rem; height: 3.2rem;
+    font-size: 1.05rem; border-width: 3px; box-shadow: 0 3px 0 rgba(var(--side), 0.35); }
+  html[data-duel-theme] .duel-player-who { margin-left: 3.5rem; min-height: 2rem; }
+  html[data-duel-theme] .duel-player-name { padding: 0.1rem 0.4rem; font-size: 0.8rem; letter-spacing: 0.02em; }
+  html[data-duel-theme] .duel-player .duel-lp { font-size: 2.3rem; }
+  html[data-duel-theme] .duel-player .duel-lp small { font-size: 0.32em; }
+  html[data-duel-theme] .duel-lp-bar { height: 10px; border-radius: 5px; }
+
+  /* The turn: a diamond with its number, and whose it is on a slanted tag in that player's colour. */
+  html[data-duel-theme] .duel-turn-marker { --side: var(--opp-rgb); --side-c: var(--opp); grid-area: turn; align-self: center; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 1rem; padding: 0.5rem 0; }
+  html[data-duel-theme] .duel-turn-marker.mine { --side: var(--you-rgb); --side-c: var(--you); }
+  html[data-duel-theme] .duel-turn-gem { position: relative; isolation: isolate; width: 7.4rem; height: 7.4rem; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font-family: var(--font-display); }
+  html[data-duel-theme] .duel-turn-gem::before { content: ""; position: absolute; inset: 14.6%; z-index: -1; transform: rotate(45deg);
+    border: 3px solid var(--accent); border-radius: 14px; box-shadow: 0 0 22px rgba(var(--glow), 0.3); background-color: var(--surface); background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+  html[data-duel-theme] .duel-turn-gem span { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-2); }
+  html[data-duel-theme] .duel-turn-gem strong { font-size: 2.6rem; font-weight: 800; line-height: 1; }
+  html[data-duel-theme] .duel-turn-whose { max-width: 100%; padding: 0.4rem 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background: var(--side-c); color: var(--side-ink); font: 800 0.82rem/1.1 var(--font-display); letter-spacing: 0.1em;
+    text-transform: uppercase; transform: skewX(-10deg) rotate(-3deg); box-shadow: 0 4px 0 rgba(var(--side), 0.35); }
+
+  /* The phases as words, each a pill. On the line between the sides they spread along it; as the rail (Master Rule 4
+     and 5) they stand in a column under the turn, which shrinks to a tag to leave them the room. */
+  html[data-duel-theme] .duel-phase-word { display: inline; }
+  html[data-duel-theme] .duel-phase-short { display: none; }
+  html[data-duel-theme] .duel-phases li > * { min-width: 0; padding: 0.3rem 0.85rem; border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 0.74rem; line-height: 1.25; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+  html[data-duel-theme] .duel-phases li.current > * { border-color: transparent; background: transparent; }
+  html[data-duel-theme] .duel-phases button:hover:not(:disabled) { background: var(--surface-2); }
+  html[data-duel-theme] .duel-phases li.current > button:hover:not(:disabled) { background: transparent; }
+  html[data-duel-theme] .duel-middle-phases .duel-phases { width: 100%; justify-content: space-between; padding: 0; border: 0; border-radius: 0;
+    background: none; }
+  html[data-duel-theme] .duel-turn-marker.with-rail { gap: 0.55rem; }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-gem { width: auto; height: auto; flex-direction: row; align-items: baseline; gap: 0.4rem;
+    padding: 0.3rem 0.8rem; }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-gem::before { inset: 0; transform: none; border-width: 2px; border-radius: 10px; box-shadow: none; }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-gem span { font-size: 0.8rem; letter-spacing: 0.1em; color: var(--text); }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-gem strong { font-size: 1rem; }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-whose { padding: 0.3rem 0.7rem; font-size: 0.72rem; transform: skewX(-10deg); box-shadow: none; }
+  html[data-duel-theme] .duel-turn-marker .duel-phases { flex-direction: column; align-items: center; gap: 0.4rem; margin-top: 0.2rem; }
+  html[data-duel-theme] .duel-turn-marker .duel-phases::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 4px;
+    margin-left: -2px; border-radius: 2px; background: linear-gradient(180deg, var(--opp), var(--you)); }
+  html[data-duel-theme] .duel-turn-marker .duel-phases li > * { display: block; min-width: 6.4rem; text-align: center; }
+
+  /* The big buttons, under the side panel. */
+  html.workspace[data-duel-theme] .duel-layout:has(> .duel-actions) { grid-template-rows: minmax(0, 1fr) auto; }
+  html.workspace[data-duel-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1 / -1; }
+  html.workspace[data-duel-theme] .duel-layout > .duel-sidebar { grid-column: 2; grid-row: 1; }
+  html.workspace[data-duel-theme] .duel-layout > .duel-actions { grid-column: 2; grid-row: 2; flex-direction: column; gap: 0.7rem; padding-bottom: 5px; }
+  html[data-duel-theme] .duel-action-next { min-height: 3.4rem; font-size: 1.3rem; border-radius: 16px; }
+}
+/* A short window: the column's pieces shrink so the three still fit its height. */
+@media (min-width: 761px) and (max-height: 760px) {
+  html[data-duel-theme] .duel-player { padding: 0.4rem 0.7rem 0.6rem; }
+  html[data-duel-theme] .duel-player .duel-lp { font-size: 1.8rem; }
+  html[data-duel-theme] .duel-turn-gem { width: 6rem; height: 6rem; }
+  html[data-duel-theme] .duel-turn-gem strong { font-size: 2rem; }
+  html[data-duel-theme] .duel-turn-marker { gap: 0.7rem; }
+  html[data-duel-theme] .duel-turn-marker.with-rail .duel-turn-whose { display: none; }
+  html[data-duel-theme] .duel-turn-marker .duel-phases { gap: 0.25rem; }
+  html[data-duel-theme] .duel-turn-marker .duel-phases li > * { padding: 0.18rem 0.7rem; font-size: 0.7rem; }
+}
+/* A window taller than wide (a tablet held upright): the buttons go between the board and the side panel. */
+@media (min-width: 761px) and (max-aspect-ratio: 1/1) {
+  html.workspace[data-duel-theme] .duel-layout:has(> .duel-actions) { grid-template-rows: auto auto minmax(0, 1fr); }
+  html.workspace[data-duel-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1; }
+  html.workspace[data-duel-theme] .duel-layout > .duel-actions { grid-column: 1; grid-row: 2; flex-direction: row; padding-bottom: 5px; }
+  html.workspace[data-duel-theme] .duel-layout > .duel-sidebar { grid-column: 1; grid-row: 3; }
 }
 
 /* The watch page with a game on screen (YGO-202): the match's line (where it's from, the score, its rules) opens the duel's
