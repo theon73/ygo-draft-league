@@ -543,15 +543,21 @@ items:
       with the full damage, and the Life Points count down to 0. On the live site too, so it gets its own branch
       from main as well as riding in the Arena stack.
 
-  - id: arena-ship
+  - id: YGO-245
     title: "Arena 7: switch the site over"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-243]
     notes: >
-      The old board's styles removed; every view checked at desktop and phone width in both themes: a duel
-      against a bot, a league match, spectating, a replay, the hand test, Master Rule 3 and 5; iPhone Safari on a
-      real phone; the production smoke test. Then the whole stack merges at once.
+      The old board's styles removed: 96 declarations that an Arena rule with the same selector always overrode,
+      and the unused .duel-choice rules (the duel screen's computed styles are the same before and after, in
+      fifteen states). Every view played on the branch against a copy of the dev database, in both themes at
+      desktop and phone width: a duel against a bot to its end (the fatal hit shows one number), Master Rule 3
+      and 5, the hand test, a replay, watching as someone else, a match between two people; the ace set in the
+      deck editor and its intro on both players' screens. Left: iPhone Safari on a real phone (Theo), then the
+      whole stack merges at once (one pull request from this branch; YGO-244's own branch first or not at all),
+      and the production smoke test after the deploy. A league's match was not played: it is the same match
+      page and duel screen as a match between two people.
 
   - id: arena-cutouts
     title: "Arena 8: monsters cut out of their card art for the ace intro"
@@ -569,7 +575,7 @@ items:
     title: The rest of the site in the Arena's type and colours
     status: idea
     epic: duel-arena
-    needs: [arena-ship]
+    needs: [YGO-245]
     notes: >
       Lance: menus and navigation bother him less than the duel screen. After the batch: the display type, the
       player colours (your colour in standings and matchups) and a light theme for the league pages, without
