@@ -48,11 +48,13 @@ jobs:
     # x64 (Railway) and macOS arm64 (development), then the coverage gate (every card of every duel pool in
     # backend/duel-service/pools must load in the engine) and the tests that play duels in it (@Tag("engine")).
     # See backend/duel-service/README.md.
+    # The macOS leg runs on main only (YGO-250): macOS minutes cost ten times Linux ones and ran out on branch runs,
+    # leaving those jobs waiting for a runner; development builds the core on a Mac every day anyway.
     name: Duel engine (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: ${{ github.ref == 'refs/heads/main' && fromJSON('["ubuntu-latest", "macos-15"]') || fromJSON('["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
