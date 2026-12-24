@@ -571,15 +571,33 @@ items:
       stored beside the card images, a list to look through before they ship, and the slanted card art kept for
       any card without a good one.
 
-  - id: arena-site
-    title: The rest of the site in the Arena's type and colours
-    status: idea
+  - id: YGO-246
+    title: "Arena 8: the whole site in the Arena's colours and type, dark and light"
+    status: doing
     epic: duel-arena
     needs: [YGO-245]
     notes: >
-      Lance: menus and navigation bother him less than the duel screen. After the batch: the display type, the
-      player colours (your colour in standings and matchups) and a light theme for the league pages, without
-      turning them into a game board.
+      Theo, 2026-12-23, after mock-ups of the league pages: level 1 (colours and type on every page) now, level 2
+      (the Arena's shapes) next, and the whole body of work merges to production only after level 2. Built: the
+      Arena dark palette is the site's default and light an override (data-theme on the root, set before the
+      first paint; theme.ts), chosen in the account menu and a duel's Settings; Rubik and Oxanium everywhere;
+      hardcoded colours moved to tokens (old gold glows, green-black overlays, white on red), the draft room's
+      card back redrawn; dark highlights are a lighter indigo, not a brown tint; four light tokens darkened to
+      pass 4.5:1. Checked: 44 pages in both themes at desktop, eight at phone width, the signed-out pages, with a
+      contrast audit of every text. Left marginal in light (4.0 to 4.5:1): small status marks inside your own
+      highlighted row. Not checked: a real iPhone.
+
+  - id: arena-site-shapes
+    title: "Arena 9: the league pages in the Arena's shapes (level 2)"
+    status: next
+    epic: duel-arena
+    needs: [YGO-246]
+    notes: >
+      From the mock-ups Theo saw on 2026-12-23: a faint night sky behind the page, buttons with a face and an
+      edge, slanted tags, tabs as one lit track, panels with the weave, your matchup and standings row in your
+      colour, without turning the pages into a game board. A page family at a time (home and league overview,
+      schedule and standings, rosters and pool, draft, decks, card database, Gauntlets, the lobbies), each shown
+      to Theo; the mock stylesheet is the starting point. The batch merges to production after this.
 
   - id: loading-leftovers
     title: Loading polish leftovers

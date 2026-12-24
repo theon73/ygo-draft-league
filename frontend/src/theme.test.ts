@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readThemeSetting, resolveTheme } from "./theme";
 
-describe("the duel screen's theme (YGO-238)", () => {
+describe("the site's theme (YGO-238, YGO-246)", () => {
   it("is dark until you choose, and for a value it doesn't know", () => {
     expect(readThemeSetting(null)).toBe("dark");
     expect(readThemeSetting("")).toBe("dark");

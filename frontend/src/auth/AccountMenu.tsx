@@ -6,6 +6,7 @@ import { useSession } from "./session";
 import { Skeleton } from "../components/Feedback";
 import { signedInHint } from "./signedInHint";
 import HeaderMenu, { type HeaderMenuItem } from "../components/HeaderMenu";
+import { THEME_OPTIONS, useTheme } from "../theme";
 
 // Header widget: signed in, your avatar opens the account menu; signed out, sign in. Under the dev profile, both offer
 // "log in as…".
@@ -14,6 +15,7 @@ export default function AccountMenu() {
   const [devUsers, setDevUsers] = useState<DevUser[]>([]);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [theme, setTheme] = useTheme();   // dark or light, for the whole site (YGO-246)
 
   useEffect(() => {
     if (session?.devLogin) apiGet<DevUser[]>("/dev/users").then(setDevUsers).catch(() => setDevUsers([]));
@@ -74,6 +76,10 @@ export default function AccountMenu() {
                         { kind: "link", to: user.userId ? `/players/${user.userId}` : "/account", label: "Your Profile" },
                         { kind: "link", to: "/friends", label: "Friends" },
                         { kind: "button", label: "Change avatar", onClick: () => setPicking(true) },
+                        { kind: "divider" },
+                        { kind: "heading", label: "Theme" },
+                        ...THEME_OPTIONS.map((o): HeaderMenuItem => ({ kind: "button",
+                          label: o.value === theme ? `${o.label} ✓` : o.label, onClick: () => setTheme(o.value) })),
                         ...devItems,
                         { kind: "divider" },
                         { kind: "button", label: "Sign out", disabled: busy, onClick: () => void run(() => apiPost("/auth/logout")) },

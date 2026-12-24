@@ -99,18 +99,23 @@ a plain button whose confirm dialog is `danger`.
 ## 4. Colour and type
 
 - Only the tokens in `styles.css` `:root` (`--bg`, `--surface*`, `--text*`, `--accent*`, `--border*`); no new hex
-  values in components. The gold `--accent` marks the one thing that matters most in a view (the primary button,
-  your turn, the current item); don't use it for decoration.
-- `--text-3` is for icons, placeholders and disabled text only, never for something people must read.
+  values in components. `--accent` marks the one thing that matters most in a view (the primary button, your turn,
+  the current item); don't use it for decoration.
+- `--text-3` is for icons, placeholders, small labels and disabled text, never for something people must read.
 - Tier colours (`tier-1`…`tier-6`) mean Gauntlet tiers only.
-- The duel screen has a theme of its own (YGO-238, the Arena look), dark or light, chosen in its Settings
-  (`pages/duel/theme.ts`). While a duel screen is open `<html>` carries `data-duel-theme`, and `styles.css` gives the
-  same tokens other values under it, so duel styles keep using tokens and get both themes for free. Tokens that
-  exist for it: `--you` and `--opp` (each player's colour), `--hot` with `--hot-ink` on it (the yellow fill for what
-  you can do now), `--scrim` (the backing of a label over card art or the board), `--glow` (a glow's colour, as
-  `rgba(var(--glow), 0.4)`) and `--font-display` (Life Points, stats, phases, headings). On the light theme
-  `--accent` is violet, because yellow text can't be read on a pale page: use `--hot` only as a fill, never as text.
-  Check a duel change in both themes.
+- The whole site wears the Arena look (YGO-238 for the duel screen, every page since YGO-246), dark or light, chosen
+  in the account menu or a duel's Settings (`theme.ts`; this browser remembers it). `<html>` carries `data-theme`
+  (`index.html` sets it before the first paint), `:root` holds the dark values and `html[data-theme="light"]` the
+  light ones, so styles that use tokens get both themes for free. **Check every UI change in both themes.**
+  - Roles beyond the basics: `--you` and `--opp` (each player's colour), `--hot` with `--hot-ink` on it (the yellow
+    fill for what you can do now), `--good-ink` and `--bad-ink` (text on a `--good` or `--bad` fill), `--scrim` (the
+    backing of a label over card art or the board), `--glow` (a glow's colour, as `rgba(var(--glow), 0.4)`) and
+    `--font-display` (headings, Life Points, stats, phases).
+  - On the light theme `--accent` is violet, because yellow text can't be read on a pale page: use `--hot` only as
+    a fill, never as text. On the dark theme `--accent-wash` is a lighter indigo, not a yellow tint (yellow over
+    indigo turns brown); pair it with `--accent-line` when the highlight needs the accent's colour.
+  - Never write "white" or "black" for text on a fill, or a dark backing over a picture: use the fill's ink token
+    and `--scrim`. A drawn object (a card back, a coin, a die, a token's face) keeps its own colours in both themes.
 - The duel field (YGO-239): the mat (`.duel-mat`: both sides and the row between them) is tilted from 761px up
   and flat on a phone, so anything placed inside it must work at both; hands and everything else stay upright. A
   zone's colour comes from `--side`, set to `--you-rgb` or `--opp-rgb` by its side; use `rgba(var(--side), …)` for

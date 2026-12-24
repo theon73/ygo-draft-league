@@ -29,9 +29,7 @@ import { useWorkspace } from "../../hooks/useWorkspace";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useSession } from "../../auth/session";
 // The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
-import "@fontsource-variable/oxanium";
-import "@fontsource-variable/rubik";
-import { THEME_OPTIONS, type ThemeSetting, useDuelTheme } from "./theme";
+import { THEME_OPTIONS, type ThemeSetting, useTheme } from "../../theme";
 import { currentAttack } from "./quietBattle";
 
 /**
@@ -130,7 +128,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
-  const [theme, setTheme] = useDuelTheme();   // the Arena look, dark or light (YGO-238)
+  const [theme, setTheme] = useTheme();   // the site's theme, dark or light (YGO-238, YGO-246)
   // YGO-240: from tablet width up the board has a left column (the players, the turn, and the phases when the field's
   // middle row holds Extra Monster Zones). The same breakpoint as the stylesheet's workspace rules.
   const wide = useMediaQuery("(min-width: 761px)");
@@ -1325,9 +1323,9 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
       )}
       <label className="duel-settings-theme">
         <span className="duel-settings-label">Theme</span>
-        <Select value={theme} onChange={(v) => setTheme(v as ThemeSetting)} ariaLabel="The duel screen's theme" options={THEME_OPTIONS} />
+        <Select value={theme} onChange={(v) => setTheme(v as ThemeSetting)} ariaLabel="The site's theme" options={THEME_OPTIONS} />
       </label>
-      <p className="muted">The duel screen&apos;s colours, in this browser.</p>
+      <p className="muted">The whole siteThe duel screen&apos;s colours, in this browser.apos;s colours, in this browser.</p>
       <label>
         <span className="duel-settings-label">Speed <strong>{speed}%</strong></span>
         <input type="range" min={25} max={400} step={25} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}
