@@ -408,20 +408,18 @@ items:
       standard ones.
 
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
-  - id: duel-sound-files
+  - id: YGO-248
     title: "Sounds: real recordings for duels and the draft room"
-    status: next
+    status: doing
     epic: duel-arena
     needs: [YGO-242]
     notes: >
       Theo, 2026-12-23: the sounds are all made in the browser (pages/duel/sound.ts: tones and noise), which
-      reads as basic chimes; he is looking for free-use recordings to replace them and has the list of all 28
-      (24 in a duel, 4 in the draft room's reveal, plus "your turn" shared by both). To settle when the files
-      arrive: the licence of every file (CC0 or one that allows redistribution; keep a credits list in the repo
-      and on the site if a licence asks for it), where the files live and how they load (small, compressed,
-      fetched on the first duel, not in the page bundle), and which sounds stay generated (a hit and a damage
-      sound scale with the size of the blow). The names the animations already play (SoundName) can stay as they
-      are, so only sound.ts changes.
+      reads as basic chimes; he is finding free-use recordings to replace them. docs/sounds.md lists all 28
+      (when each plays, what it is today, how long) and what a file needs (licence, length, name). Waiting on
+      his files. To settle when they arrive: where the files live and how they load (small, compressed, fetched
+      on the first duel, not in the page bundle), the credits list, and which sounds stay generated. The names
+      the animations already play (SoundName) stay as they are, so only sound.ts changes.
 
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
@@ -607,15 +605,17 @@ items:
       the sweep (the messages drawer, a match's lobby, invite pages, the ratings workshop's sub-pages).
 
   - id: arena-site-leftovers
-    title: "Arena 10: level 2 leftovers, from Theo's look through the pages"
+    title: "Arena 10: level 2 leftovers"
     status: next
     epic: duel-arena
     needs: [YGO-247]
     notes: >
-      Whatever Theo finds page by page after YGO-247, plus what the shared pass leaves plain: boxes with a class
-      of their own that have no weave or edge yet (roster columns, transaction cards, Gauntlet offer cards, deck
-      tiles, profile widgets), filter chips, and the pages the sweep doesn't open. The batch merges to production
-      after level 2.
+      Theo merges the batch through YGO-247 first (2026-12-23); this follows. What the shared pass leaves plain:
+      boxes with a class of their own that have no weave or edge (deck tiles, Gauntlet offer cards, the draft
+      room's panels, roster columns, recent pickups), toasts, filter chips (still outlined pills), your own chat
+      bubbles (a yellow tint, should be your colour), and the roster strip's solid band over the sky. Not yet
+      looked at in the new shapes: the messages drawer, a match's lobby, invite pages, the ratings workshop's
+      sub-pages, the deck import dialog, card and info pop-overs. Plus whatever Theo notes on the live site.
 
   - id: loading-leftovers
     title: Loading polish leftovers
