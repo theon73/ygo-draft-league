@@ -58,6 +58,7 @@ function useAvailableHeight(ref: RefObject<HTMLElement | null>) {
       const stick = Math.max(bar, 0) + GAP;
       const top = Math.max(el.getBoundingClientRect().top, stick);
       el.style.setProperty("--editor-top", `${stick}px`);
+      el.parentElement?.style.setProperty("--editor-top", `${stick}px`);   // the phone's sticky Deck / Add cards tabs (YGO-258)
       el.style.setProperty("--editor-avail", `${Math.max(window.innerHeight - top - GAP, 240)}px`);
       el.style.setProperty("--editor-full", `${Math.max(window.innerHeight - stick - GAP, 240)}px`);
     };
@@ -160,6 +161,14 @@ function Rail({ label, side, onOpen }: { label: string; side: "left" | "right"; 
   );
 }
 
+/**
+ * What the right-hand panel shows (YGO-258): the card, or the deck's stats. The stats sat under the deck, below the
+ * fold; in the panel they're one click away. Clicking a card shows the Card tab again; pointing at one doesn't.
+ */
+type SideTab = "card" | "stats";
+const SIDE_KEY = "deckEditor.sideTab";
+const storedSideTab = (): SideTab => { try { return localStorage.getItem(SIDE_KEY) === "stats" ? "stats" : "card"; } catch { return "card"; } };
+
 /** Every copy laid out side by side (the default, Dueling Nexus's way), or copies of a card as one tile with a count. */
 type Layout = "stacked" | "spread";
 const LAYOUT_KEY = "deckEditor.layout";
@@ -258,6 +267,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     return next;
   });
   const phone = useMedia(PHONE);
+  const [sideTab, setSideTabState] = useState<SideTab>(storedSideTab);
+  const setSideTab = (t: SideTab) => { setSideTabState(t); try { localStorage.setItem(SIDE_KEY, t); } catch { /* private mode */ } };
   const bodyRef = useRef<HTMLDivElement>(null);
   useAvailableHeight(bodyRef);
   useWorkspace();
@@ -381,8 +392,14 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
   const searchFolded = folded.search && !phone;
   const cardFolded = folded.card && !narrow;
   const sheetMode = narrow || cardFolded;
+  const statsInSide = !narrow && !cardFolded;   // the right-hand panel is there: the stats are its second tab
+  /** The problems chip (YGO-258): to the list under the deck (on a phone, the Deck tab first). */
+  const showProblems = () => {
+    if (phone && tab !== "deck") setTab("deck");
+    requestAnimationFrame(() => document.querySelector(".editor-checks")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  };
   const showCard = (card: DeckCard, passcode: number, section: Section | null, open: boolean) => {
-    if (open) setFocus({ card, passcode, section });
+    if (open) { setFocus({ card, passcode, section }); if (sideTab !== "card") setSideTab("card"); }
     else setHovered({ card, passcode, section });
     if (open && sheetMode) setSheetOpen(true);
   };
@@ -499,10 +516,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
     <section className={`editor-deck${layout === "spread" ? " spread" : " stacked-names"}`} aria-label="Deck" ref={deckRef}>
       {/* Variant tabs and the toolbar share one line (YGO-176): the deck keeps the height. */}
       <div className="editor-bar">
-      {names.length > 0 && (
-        <VariantTabs variants={names} current={variantId} hintOf={variantHint} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
-                     onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} readOnly={readOnly} />
-      )}
+      {/* The variant control first (YGO-258): it picks which list you edit, and "+ Variant" sits where the picker will. */}
+      <VariantTabs variants={names} current={variantId} hintOf={variantHint} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
+                   onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} readOnly={readOnly} />
       <div className="editor-toolbar">
         {!readOnly && <>
         <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>
@@ -510,15 +526,13 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         <button type="button" className="ghost sm" disabled={sortedAlready || variantId !== null} onClick={() => commit(sortAll(list))}
                 title={variantId ? "A variant follows the base's order: sort on the Base tab"
                   : "Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order."}>Sort</button>
-        {names.length === 0 && <VariantTabs variants={names} current={null} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
-                                            onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} />}
         </>}
-        <span className="layout-toggle editor-layout" role="group" aria-label="Copies">
+        {(!phone || readOnly) && <span className="layout-toggle quiet editor-layout" role="group" aria-label="Copies">
           <button type="button" className={layout === "spread" ? "on" : ""} aria-pressed={layout === "spread"} onClick={() => chooseLayout("spread")}
                   title="Every copy as its own card, side by side (as in Dueling Nexus)">Spread</button>
           <button type="button" className={layout === "stacked" ? "on" : ""} aria-pressed={layout === "stacked"} onClick={() => chooseLayout("stacked")}
                   title="One card per name, with a count (×3)">Stacked</button>
-        </span>
+        </span>}
         {variant && (
           <button type="button" className={`ghost sm${showChanges ? " on" : ""}`} aria-pressed={showChanges} onClick={toggleChanges}
                   title="What this variant changes from the base: +n / −n on its cards, and the base's cards it takes out">
@@ -560,7 +574,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
               picker={<AgainstPicker value={against} format={fmt} lists={lists} onChange={setAgainst}
                                      formatLabel={ownFormat ? "The variant's format" : "The deck's format"} />}
               onLegalIn={() => actions.setDialog(<LegalInDialog load={legalIn} onClose={actions.close} />)} />
-      <StatsPanel deckId={initial.id} list={list} readOnly={readOnly} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
+      {!statsInSide && <StatsPanel deckId={initial.id} list={list} readOnly={readOnly} onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />}
     </section>
   );
 
@@ -579,6 +593,17 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                  onDropOut={() => { if (drag && drag.from !== "search") removeOne(drag.from, drag.key); setDrag(null); }} />
   );
 
+  const sideTabs = (
+    <nav className="tabs small side-tabs" aria-label="Side panel">
+      {([["card", "Card"], ["stats", "Stats"]] as [SideTab, string][]).map(([t, label]) => (
+        <button key={t} type="button" className={sideTab === t ? "active" : ""} aria-pressed={sideTab === t} onClick={() => setSideTab(t)}>{label}</button>
+      ))}
+    </nav>
+  );
+  const collapseSide = (
+    <button type="button" className="ghost sm" onClick={() => fold("card", true)} title="Hide this panel" aria-label="Hide the card and stats panel">»</button>
+  );
+
   return (
     <div className="page deck-editor">
       {/* One toolbar row (YGO-176): where the deck is, its name, counts and format, and the actions. The cover is changed
@@ -594,7 +619,8 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
           setMeta((m) => ({ ...m, name }));
         }} />
         <p className="editor-counts muted">
-          Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong>
+          {/* On a phone only (YGO-258): wider screens show each section's count in its heading. */}
+          <span className="editor-count-line">Main <strong>{sectionTotal(list.main)}</strong> · Extra <strong>{sectionTotal(list.extra)}</strong> · Side <strong>{sectionTotal(list.side)}</strong></span>
           {readOnly ? (
             <span className={`format-chip${shownFormat ? " set" : ""}`}>
               {formatSummary(shownFormat)}{variantId && !ownFormat && meta.format ? <span className="muted"> (the deck's)</span> : null}
@@ -620,6 +646,11 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                   ))}>
             {formatSummary(shownFormat)}{variantId && !ownFormat && meta.format ? <span className="muted"> (the deck's)</span> : null} <span aria-hidden>▾</span>
           </button>}
+          {problems.length > 0 && (
+            <button type="button" className="problems-chip" onClick={showProblems} title="What the checks found: the deck still saves and plays">
+              {problems.length} problem{problems.length === 1 ? "" : "s"}
+            </button>
+          )}
           {seasonFmt && (
             <Link className="small" to={`/leagues/${seasonFmt.leagueId}/seasons/${seasonFmt.seasonId}/rosters`} title="The season's rosters">Rosters</Link>
           )}
@@ -636,7 +667,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
                       } catch (e) { toast((e as Error).message, "bad"); }
                     }}>Copy to my decks</button>
           )}
-          {!readOnly && <Menu text="Play" label="Play this deck (or the variant on screen)" items={[
+          {!readOnly && <Menu text="Play" primary label="Play this deck (or the variant on screen)" items={[
             { label: "Duel a bot", hint: "A practice duel against the bot",
               onClick: () => void saved(() => navigate(`/duels?deck=${encodeURIComponent(variantId ?? baseVariantId)}`)) },
             { label: "Test hands", hint: "Random opening hands against an opponent that does nothing",
@@ -656,6 +687,9 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
             { label: "Duplicate", onClick: () => void saved(() => actions.duplicate(ref)) },
             { label: "Change cover", onClick: () => void saved(() => actions.cover(ref)) },
             { label: "Move to…", onClick: () => actions.move([ref]) },
+            ...(phone ? [{ label: layout === "spread" ? "Stack copies" : "Show every copy",
+                           hint: layout === "spread" ? "One card per name, with a count (×3)" : "Every copy as its own card",
+                           onClick: () => chooseLayout(layout === "spread" ? "stacked" : "spread") }] : []),
             { label: "Clear the deck", onClick: async () => {
               if (await confirm({ title: "Clear the deck?", message: "Every card comes out of the Main, Extra and Side Deck. You can undo it.", confirmLabel: "Clear", danger: true })) {
                 commit({ main: [], extra: [], side: [] });
@@ -693,8 +727,13 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         {readOnly ? null : searchFolded ? <Rail label="Card search" side="left" onOpen={() => fold("search", false)} />
           : (!phone || tab === "add") && searchColumn}
         {(!phone || tab === "deck" || readOnly) && deckColumn}
-        {!narrow && (cardFolded ? <Rail label="Card info" side="right" onOpen={() => fold("card", false)} /> : (
-          <CardPanel focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} readOnly={readOnly} onCollapse={() => fold("card", true)}
+        {!narrow && (cardFolded ? <Rail label="Card and stats" side="right" onOpen={() => fold("card", false)} /> : sideTab === "stats" ? (
+          <aside className="editor-card-panel side-stats" aria-label="Deck stats">
+            <div className="panel-head">{sideTabs}{collapseSide}</div>
+            <StatsPanel deckId={initial.id} list={list} readOnly={readOnly} inPanel onShow={(card, passcode, open) => showCard(card, passcode, null, open)} />
+          </aside>
+        ) : (
+          <CardPanel tabs={sideTabs} focus={focus} list={list} limits={limits} rules={rules} listName={checkedListName} sheet={false} readOnly={readOnly} onCollapse={() => fold("card", true)}
                      onEnter={() => { if (pinned) setHovered(null); }}
                      onAdd={addCard} onRemove={(s, card, passcode) => removeOne(s, entryKey({ card, passcode }))}
                      onArt={chooseArt} coverPasscode={meta.cover?.passcode ?? null} onCover={(card, passcode) => void makeCover(card, passcode)}
@@ -777,6 +816,16 @@ function SaveNote({ status, onRetry, onReload, onKeepMine }: {
 
 const KIND_LABEL = ["M", "S", "T"];
 
+/** An empty section's hint, for a mouse or a touch screen (on touch, a tap on a result opens it first: YGO-258). */
+const MainHint = () => <>
+  <span className="hint-mouse">Click a card in the search to add it, shift-click for the Side Deck, or drag it here.</span>
+  <span className="hint-touch">Tap a card in Add cards to read it and add it, or + to add it at once.</span>
+</>;
+const SideHint = () => <>
+  <span className="hint-mouse">Shift-click a card, or press S on a selected one.</span>
+  <span className="hint-touch">S on a card in Add cards, or + Side on an open card.</span>
+</>;
+
 function SectionGrid({ readOnly, section, fixed, oneRow, entries, aceCard, marks, ghosts, layout, statuses, limits, flagged, holdingOf, selected, drag, onSelect, onHover, onPlus, onMinus, onDragStart, onDragEnd, onDrop }: {
   readOnly: boolean;            // YGO-227: no drag, no + and −
   section: Section;
@@ -838,8 +887,7 @@ function SectionGrid({ readOnly, section, fixed, oneRow, entries, aceCard, marks
       </h2>
       {entries.length === 0 && ghosts.length === 0 && !fixed ? (
         <p className="muted small section-empty">
-          {readOnly ? "None." : section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
-            : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
+          {readOnly ? "None." : section === "main" ? <MainHint /> : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : <SideHint />}
         </p>
       ) : (
         <ul className={`editor-cards${crowded ? " crowded" : ""}`} style={crowded ? {
@@ -849,8 +897,8 @@ function SectionGrid({ readOnly, section, fixed, oneRow, entries, aceCard, marks
           {/* The fixed layout keeps an empty section's space (YGO-176): the drop zone, with its hint. */}
           {entries.length === 0 && ghosts.length === 0 && (
             <li className="row-hint muted small">
-              {readOnly ? "None." : section === "main" ? "Click a card in the search to add it, shift-click for the Side Deck, or drag it here."
-                : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : "Shift-click a card, or press S on a selected one."}
+              {readOnly ? "None." : section === "main" ? <MainHint />
+                : section === "extra" ? "Fusion, Synchro, Xyz and Link monsters land here." : <SideHint />}
             </li>
           )}
           {entries.flatMap((e) => (layout === "spread" ? Array.from({ length: e.copies }, (_, i) => i) : [0]).map((copy) => {
@@ -915,22 +963,23 @@ function SectionGrid({ readOnly, section, fixed, oneRow, entries, aceCard, marks
   );
 }
 
+/**
+ * The checks under the deck (YGO-258): what they found first, then what they're checked against (a quiet drop-down:
+ * the deck's format unless you choose another list) and Legal in…, all on one line when there's nothing to report.
+ */
 function Checks({ problems, picker, note, onLegalIn }: { problems: Problem[]; picker: ReactNode; note: string | null; onLegalIn: () => void }) {
   return (
     <section className={`editor-checks${problems.length ? " has-problems" : ""}`} aria-label="Checks">
       <div className="checks-head">
-        {picker}
-        {/* Nothing to report: one line (YGO-176). */}
-        {problems.length === 0 && <span className="good small checks-ok">✓ No problems</span>}
-        <button type="button" className="ghost sm" onClick={onLegalIn} title="Every official list this deck keeps to">Legal in…</button>
+        {problems.length === 0 ? <span className="good small">✓ No problems</span>
+          : <span className="small"><strong>{problems.length} problem{problems.length === 1 ? "" : "s"}</strong> <span className="muted">(the deck still saves)</span></span>}
+        <span className="checks-tools">
+          {picker}
+          <button type="button" className="link small" onClick={onLegalIn} title="Every official list this deck keeps to">Legal in…</button>
+        </span>
       </div>
       {note && <p className="muted small">{note}</p>}
-      {problems.length === 0 ? null : (
-        <>
-          <p className="small"><strong>{problems.length} problem{problems.length === 1 ? "" : "s"}</strong> <span className="muted">(the deck still saves)</span></p>
-          <ul className="small">{problems.map((p) => <li key={p.message}>{p.message}</li>)}</ul>
-        </>
-      )}
+      {problems.length > 0 && <ul className="small">{problems.map((p) => <li key={p.message}>{p.message}</li>)}</ul>}
     </section>
   );
 }

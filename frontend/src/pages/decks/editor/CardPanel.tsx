@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { CardDetail } from "../../../api/client";
 import type { DeckCard } from "../../../api/decks";
 import CardImage from "../../../components/CardImage";
@@ -17,7 +17,8 @@ import { holding, home, maxCopies, placesOf, releasedBy, SECTION_TITLE, type Che
 
 export interface Focus { card: DeckCard; passcode: number; section: Section | null }
 
-export default function CardPanel({ focus, list, limits, rules, listName, sheet, readOnly = false, coverPasscode, aceCard, onAdd, onRemove, onArt, onCover, onAce, onClose, onCollapse, onEnter }: {
+export default function CardPanel({ tabs, focus, list, limits, rules, listName, sheet, readOnly = false, coverPasscode, aceCard, onAdd, onRemove, onArt, onCover, onAce, onClose, onCollapse, onEnter }: {
+  tabs?: ReactNode;   // the side panel's Card | Stats tabs (YGO-258), in place of the "Card" heading
   focus: Focus | null;
   list: DeckList;
   limits: Limits;
@@ -48,8 +49,8 @@ export default function CardPanel({ focus, list, limits, rules, listName, sheet,
 
   const head = onCollapse && (
     <div className="panel-head">
-      <h2>Card</h2>
-      <button type="button" className="ghost sm" onClick={onCollapse} title="Hide the card info" aria-label="Hide the card info">»</button>
+      {tabs ?? <h2>Card</h2>}
+      <button type="button" className="ghost sm" onClick={onCollapse} title="Hide this panel" aria-label="Hide the card and stats panel">»</button>
     </div>
   );
 

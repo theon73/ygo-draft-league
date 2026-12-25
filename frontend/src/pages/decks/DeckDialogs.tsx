@@ -270,8 +270,9 @@ export function CoverPicker({ deckName, entries, current, onSave, onClose }: {
  * labelled button with a caret ("Export ▾"), for grouping related actions in a toolbar (YGO-144). An item's `hint`
  * shows under its label.
  */
-export function Menu({ label, text, items, className = "" }: {
+export function Menu({ label, text, items, className = "", primary = false }: {
   label: string; text?: string; className?: string;
+  primary?: boolean;   // a labelled menu that is the view's main action (YGO-258: the editor's Play)
   items: ({ label: string; onClick: () => void; danger?: boolean; hint?: string } | "divider")[];
 }) {
   const [open, setOpen] = useState(false);
@@ -312,7 +313,7 @@ export function Menu({ label, text, items, className = "" }: {
   }, [open, anchor]);
   return (
     <div className={`menu ${className}`} ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button type="button" className={text ? "sm menu-text-button" : "menu-button"} aria-label={text ? undefined : label}
+      <button type="button" className={text ? `sm${primary ? " primary" : ""} menu-text-button` : "menu-button"} aria-label={text ? undefined : label}
               title={text ? label : undefined} aria-haspopup="menu" aria-expanded={open}
               onClick={(e) => {
                 e.preventDefault();

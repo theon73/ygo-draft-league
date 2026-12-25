@@ -211,14 +211,14 @@ export function VariantFormatDialog({ variant, own, deckFormat, lists, onSave, o
   );
 }
 
-/** "Check against": the deck's (or variant's) format (the default), none, or any list. */
+/** "Checked against": the deck's (or variant's) format (the default), none, or any list. A quiet drop-down (YGO-258). */
 export function AgainstPicker({ value, format, lists, onChange, formatLabel = "The deck's format" }: {
   value: Against; format: DeckFormat | null; lists: BanListChoice[] | null; onChange: (a: Against) => void; formatLabel?: string;
 }) {
   return (
     <label className="against">
-      <span className="muted small">Check against</span>
-      <Select value={String(value)} ariaLabel="Check against" onChange={(v) => onChange(v === "format" || v === "none" ? v : Number(v))}
+      <span className="muted small">checked against</span>
+      <Select className="sm compact" value={String(value)} ariaLabel="Check against" onChange={(v) => onChange(v === "format" || v === "none" ? v : Number(v))}
               options={[
                 ...(format && !format.unavailable ? [{ value: "format", label: formatLabel, hint: formatSummary(format) }] : []),
                 { value: "none", label: "No ban list" },

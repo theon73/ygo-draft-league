@@ -8,6 +8,7 @@ import {
 } from "./stats";
 import Select from "../../../components/Select";
 import { numberOptions } from "../../../components/selectOptions";
+import { seenLabel, useSeen } from "./useSeen";
 
 // The Stats panel under the deck (YGO-134): what's in the deck (kinds, Level curve, Types and Attributes),
 // the odds of opening with a card, and your combos' odds (YGO-135, CombosTab). Everything reads the list on screen (the variant's, on a variant's tab), so it
@@ -23,28 +24,35 @@ const storedTab = (): Tab | null => {
   } catch { return null; }
 };
 
-export default function StatsPanel({ deckId, list, readOnly = false, onShow }: { deckId: string; list: DeckList; readOnly?: boolean; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
-  const [tab, setTab] = useState<Tab | null>(storedTab);   // null: folded
+/**
+ * `inPanel` (YGO-258): the Stats tab of the editor's right-hand panel, where it's never folded and the panel's tabs
+ * stand for its heading. Otherwise (a narrower window, or that panel folded away) it sits under the deck.
+ */
+export default function StatsPanel({ deckId, list, readOnly = false, inPanel = false, onShow }: {
+  deckId: string; list: DeckList; readOnly?: boolean; inPanel?: boolean; onShow: (card: DeckCard, passcode: number, open: boolean) => void;
+}) {
+  const [stored, setTab] = useState<Tab | null>(storedTab);   // null: folded
+  const tab = inPanel ? stored ?? "breakdown" : stored;
   const choose = (t: Tab | null) => {
     setTab(t);
     try { if (t) localStorage.setItem(TAB_KEY, t); else localStorage.removeItem(TAB_KEY); } catch { /* private mode */ }
   };
-  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["odds", "Opening odds"], ["combos", "Combos"]];
+  const tabs: [Tab, string][] = [["breakdown", "Breakdown"], ["odds", inPanel ? "Odds" : "Opening odds"], ["combos", "Combos"]];
 
   return (
-    <section className="panel editor-stats" aria-label="Deck stats">
+    <section className={inPanel ? "editor-stats in-panel" : "panel editor-stats"} aria-label="Deck stats">
       <div className="stats-head">
-        <h3>Stats</h3>
+        {!inPanel && <h3>Stats</h3>}
         <nav className="tabs small" aria-label="Stats">
           {tabs.map(([t, label]) => (
-            <button key={t} type="button" className={tab === t ? "active" : ""} aria-pressed={tab === t} onClick={() => choose(tab === t ? null : t)}>{label}</button>
+            <button key={t} type="button" className={tab === t ? "active" : ""} aria-pressed={tab === t} onClick={() => choose(tab === t && !inPanel ? null : t)}>{label}</button>
           ))}
         </nav>
-        {tab && <button type="button" className="ghost sm stats-fold" onClick={() => choose(null)} title="Fold the stats away">Hide</button>}
+        {tab && !inPanel && <button type="button" className="ghost sm stats-fold" onClick={() => choose(null)} title="Fold the stats away">Hide</button>}
       </div>
       {tab === "breakdown" && <Breakdown list={list} />}
       {tab === "odds" && <Odds main={list.main} onShow={onShow} />}
-      {tab === "combos" && <CombosTab deckId={deckId} main={list.main} readOnly={readOnly} onShow={onShow} />}
+      {tab === "combos" && <CombosTab deckId={deckId} main={list.main} readOnly={readOnly} compact={inPanel || window.matchMedia("(max-width: 760px)").matches} onShow={onShow} />}
     </section>
   );
 }
@@ -96,10 +104,9 @@ function Breakdown({ list }: { list: DeckList }) {
 // ---- Opening odds ---------------------------------------------------------------------------------------------------
 
 const SEEN = [5, 6, 7, 8, 9, 10];
-const seenLabel = (n: number) => n === 5 ? "5 (opening hand, going first)" : n === 6 ? "6 (going second, or after one draw)" : `${n} (after ${n - 5} draws)`;
 
 function Odds({ main, onShow }: { main: DeckEntry[]; onShow: (card: DeckCard, passcode: number, open: boolean) => void }) {
-  const [seen, setSeen] = useState(5);
+  const [seen, setSeen] = useSeen();   // shared with the Combos tab (YGO-258)
   const [ticked, setTicked] = useState<Set<number>>(new Set());
   const rows = useMemo(() => cardsByCopies(main), [main]);
   const deck = sectionTotal(main);
@@ -124,7 +131,7 @@ function Odds({ main, onShow }: { main: DeckEntry[]; onShow: (card: DeckCard, pa
       )}
       {chosen.length <= 1 && <p className="muted small">Tick several cards (say, every starter) for the chance of opening with any of them.</p>}
       <table className="odds-table small">
-        <thead><tr><th aria-label="Tick" /><th>Card</th><th className="num">Copies</th><th className="num">Chance</th></tr></thead>
+        <thead><tr><th aria-label="Tick" /><th>Card</th><th className="num" title="Copies">#</th><th className="num">Chance</th></tr></thead>
         <tbody>
           {rows.map((r) => {
             const p = chanceOfAtLeastOne(deck, r.copies, seen);

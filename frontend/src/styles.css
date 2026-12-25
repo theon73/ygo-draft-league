@@ -2826,6 +2826,9 @@ button.danger-text:hover:not(:disabled) { color: var(--bad); background: var(--b
 .layout-toggle { display: inline-flex; gap: 0.15rem; padding: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .layout-toggle button { border: none; border-radius: 6px; background: transparent; color: var(--text-2); padding: 0.22rem 0.6rem; }
 .layout-toggle button.on, .layout-toggle button.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+/* A view preference rather than a choice that changes what's there (YGO-258: Spread / Stacked, Cards / List): no accent. */
+.layout-toggle.quiet { border-color: var(--border-soft); background: transparent; }
+.layout-toggle.quiet button.on, .layout-toggle.quiet button.on:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .deck-place-title { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; font-size: 1.15rem; margin: 1rem 0 0.75rem; }
 .deck-place-title button.crumb { font-size: inherit; padding: 0; color: var(--text-2); font-weight: 600; }
 .deck-place-title .title-menu { margin-left: 0.1rem; }
@@ -2961,6 +2964,13 @@ button.editor-name-button:focus-visible { outline: 2px solid var(--accent); outl
 .editor-name-pen { font-size: 0.9rem; color: var(--text-3); opacity: 0.4; transition: opacity 0.15s; }
 input.editor-name-input { font-size: 1.1rem; font-weight: 700; width: min(30rem, 100%); padding: 0.15rem 0.4rem; }
 .editor-counts { margin: 0; font-size: 0.88rem; }
+.editor-count-line { margin-right: 0.75rem; }
+.editor-counts :is(.format-chip, .problems-chip) { margin-left: 0; }
+@media (min-width: 761px) { .editor-count-line { display: none; } }
+/* What the checks found (YGO-258), beside the format: it scrolls to the list under the deck. */
+button.problems-chip { margin-left: 0.5rem; padding: 0.12rem 0.6rem; font-size: 0.8rem; border-radius: 999px; background: var(--bad-wash);
+  border-color: var(--bad-line); color: var(--bad); vertical-align: 0.05em; }
+button.problems-chip:hover:not(:disabled) { border-color: var(--bad); color: var(--bad); background: var(--bad-wash); }
 .editor-counts strong { color: var(--text); font-variant-numeric: tabular-nums; }
 .editor-header-actions { margin-left: auto; display: flex; gap: 0.4rem; align-items: center; }
 
@@ -2982,6 +2992,10 @@ button.editor-rail.left .editor-rail-label { transform: rotate(180deg); }
 .editor-search .panel-head, .editor-card-panel .panel-head { display: flex; align-items: center; justify-content: space-between; margin: -0.2rem 0 0.5rem; }
 .panel-head h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin: 0; }
 .panel-head button.sm { padding: 0.1rem 0.5rem; font-size: 0.95rem; }
+/* The right-hand panel's Card | Stats tabs (YGO-258), and the stats in it. */
+.panel-head nav.side-tabs { margin: 0; }
+.editor-stats.in-panel .stats-head nav.tabs.small { margin: 0; flex-basis: 100%; }
+.editor-stats.in-panel .stats-head nav.tabs.small > button { flex: 1; }
 /* Side panels fill the window's visible height below the editor and stick under the top bar while the deck scrolls
    (YGO-161; the variables are measured in DeckPage). The editor is at least one stuck panel tall, so even a short deck
    leaves them room to stay put. The search is a column: filters on top, the pager at the bottom, and only the results
@@ -3022,6 +3036,9 @@ button.filter-chip:hover:not(:disabled) { background: var(--accent-line); color:
 .editor-search-count { margin: 0 0 0.4rem; }
 .hint-touch { display: none; }
 @media (hover: none) { .hint-touch { display: inline; } .hint-mouse { display: none; } }
+/* A result's buttons for one kind of screen (YGO-258): + on touch (a tap opens the card), i with a mouse. */
+:is(.result-card-controls, .result-side) button.hint-touch { display: none; }
+@media (hover: none) { :is(.result-card-controls, .result-side) button.hint-touch { display: inline-block; } :is(.result-card-controls, .result-side) button.hint-mouse { display: none; } }
 ul.editor-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 ul.editor-results li { display: flex; align-items: center; gap: 0.25rem; border-radius: var(--radius-sm); cursor: grab; }
 ul.editor-results li:hover { background: var(--surface-2); }
@@ -3157,11 +3174,13 @@ button.format-chip { margin-left: 0.75rem; padding: 0.12rem 0.6rem; font-size: 0
 button.format-chip.set { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
 button.format-chip:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-strong); }
 .checks-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
-.checks-ok { margin-left: auto; }
 .editor-checks:not(.has-problems) .checks-head { margin-bottom: 0; }
-label.against { display: flex; align-items: center; gap: 0.45rem; flex: 1; min-width: 0; }
-label.against .select { flex: 1; min-width: 0; max-width: 28rem; }
-label.against .select-button { font-size: 0.85rem; padding: 0.25rem 0.5rem; min-height: 0; }
+/* What the checks run against and Legal in… (YGO-258): quiet, on the right; the drop-down reads as text until pointed at. */
+.checks-tools { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+label.against { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }
+label.against .select { min-width: 0; max-width: 20rem; }
+label.against .select-button { font-size: 0.82rem; padding: 0.15rem 0.4rem; min-height: 0; background: transparent; border-color: transparent; color: var(--text-2); }
+label.against .select-button:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border); color: var(--text); }
 .ban-mark { position: absolute; left: 0.2rem; top: 0.2rem; min-width: 1.25rem; height: 1.25rem; padding: 0 0.25rem; display: grid; place-items: center;
   border-radius: 999px; font-size: 0.72rem; font-weight: 800; color: #fff; border: 1px solid rgba(0, 0, 0, 0.5); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
 .ban-mark.ban-forbidden { background: var(--bad); }
@@ -3215,6 +3234,13 @@ table.odds-table .num { text-align: right; font-variant-numeric: tabular-nums; w
 .odds-fill { display: block; height: 100%; background: var(--accent); }
 table.odds-table tr.on td { background: rgba(var(--glow), 0.05); }
 table.odds-table button.link { text-align: left; }
+/* In the narrow side panel (YGO-258): the table fits its width; names wrap, the bars go, "Copies" becomes "#". */
+.editor-stats.in-panel > .odds table.odds-table { width: 100%; table-layout: fixed; }
+.editor-stats.in-panel > .odds table.odds-table td, .editor-stats.in-panel > .odds table.odds-table th { padding: 0.25rem 0.3rem; white-space: normal; }
+.editor-stats.in-panel > .odds table.odds-table th.num, .editor-stats.in-panel > .odds table.odds-table td.num { width: 3.2rem; }
+.editor-stats.in-panel > .odds table.odds-table th.num:nth-child(3), .editor-stats.in-panel > .odds table.odds-table td.num:nth-child(3) { width: 2rem; }
+.editor-stats.in-panel > .odds .odds-track { display: none; }
+.editor-stats.in-panel > .odds table.odds-table button.link { white-space: normal; text-wrap: pretty; }
 
 /* Combo odds (YGO-135): the results table, then each combo's slots, then draw cards. */
 .combos-intro { margin: 0 0 0.6rem; max-width: 52rem; }
@@ -3236,6 +3262,50 @@ ul.combo-group-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display:
 ul.combo-group-list > li { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; background: var(--surface-2); }
 ul.combo-group-list .chip-group { margin: 0; }
 .combos .odds-table-wrap { margin: 0 0 0.9rem; }
+/* YGO-258: the side panel's odds, one line a combo; editing in a wide dialog (a list of combos, then the one open). */
+.combo-seen { margin: 0 0 0.5rem; }
+ul.combo-results { list-style: none; margin: 0 0 0.7rem; padding: 0; display: grid; gap: 0.2rem; }
+ul.combo-results.working .combo-result-pct { opacity: 0.45; }
+ul.combo-results li.group { margin-top: 0.3rem; padding-top: 0.3rem; border-top: 1px solid var(--border-soft); }
+button.combo-result { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline;
+  gap: 0.15rem 0.5rem; padding: 0.35rem 0.4rem; border-radius: var(--radius-sm); cursor: pointer; }
+button.combo-result:hover { background: var(--surface-2); }
+button.combo-result:focus-visible { outline: 2px solid var(--accent); }
+.combo-result-name { font-size: 0.85rem; overflow-wrap: anywhere; }
+li.group .combo-result-name { color: var(--accent); }
+.combo-result-pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+.combo-bar, .combo-result-why, .combo-result-extra { grid-column: 1 / -1; }
+.combo-bar { height: 0.4rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.combo-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.combo-result-extra { font-size: 0.75rem; color: var(--text-2); }
+.combo-result-extra strong { color: var(--text); font-variant-numeric: tabular-nums; }
+button.link.combo-open { text-align: left; color: var(--text); }
+button.link.combo-open.on { color: var(--accent); }
+dialog.combos-dialog { width: min(64rem, calc(100vw - 2 * var(--gutter))); max-height: calc(100vh - 2rem); }
+dialog.combos-dialog nav.tabs.small { margin: 0 0 0.75rem; align-items: center; }
+.combos-dialog-status { margin: -0.4rem 0 0.5rem; min-height: 1em; }
+.combos-dialog-status:empty { display: none; }
+dialog.combos-dialog .select.combo-card-select { min-width: 8rem; }
+.combo-editor { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+ul.combo-picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
+button.combo-pick { all: unset; box-sizing: border-box; width: 100%; padding: 0.35rem 0.55rem; border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer;
+  border: 1px solid transparent; overflow-wrap: anywhere; }
+button.combo-pick:hover { background: var(--surface-2); }
+button.combo-pick.on { background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent); }
+button.combo-pick:focus-visible { outline: 2px solid var(--accent); }
+ul.combo-picker li:last-child { margin-top: 0.35rem; }
+.combo-refine > p { margin: 0 0 0.5rem; }
+.combo-refine h4 { display: flex; align-items: center; gap: 0.35rem; }
+.combo-refine > section.combo-draws:first-of-type { margin-top: 0.5rem; }
+@media (max-width: 760px) {
+  dialog.combos-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+  .combo-editor { grid-template-columns: minmax(0, 1fr); }
+  ul.combo-picker { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  ul.combo-picker li:last-child { margin-top: 0; }
+  button.combo-pick { width: auto; border-color: var(--border-soft); }
+  ol.combo-slots > li { grid-template-columns: minmax(0, 1fr) auto; }
+  ol.combo-slots > li .combo-slot-label { grid-column: 1 / -1; }
+}
 .combos .odds-table-wrap p { margin: 0.4rem 0 0; }
 ol.combo-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.6rem; }
 li.combo-edit { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 0.55rem 0.7rem; background: var(--surface-2); }
@@ -3327,6 +3397,16 @@ ul.combo-draw-list .select { min-width: 0; margin-left: 0.2rem; }
   button.editor-cover { width: 3.75rem; }
   .editor-name, input.editor-name-input { font-size: 1.25rem; }
   .editor-tabs { margin: 0 0 0.75rem; }
+  /* YGO-258: the actions share the crumbs' line, so the deck starts higher; the tabs stay under the top bar. */
+  .editor-header { margin-bottom: 0.4rem; }
+  .editor-header nav.crumbs { order: 0; }
+  .editor-header-actions { order: 1; margin-top: 0; }
+  .editor-header .editor-name { order: 2; flex-basis: 100%; }
+  .editor-header .editor-counts { order: 3; flex-basis: 100%; }
+  .editor-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem; }
+  .editor-bar .editor-toolbar { flex: 1 1 auto; }
+  .editor-bar button.new-variant { margin-left: 0; }
+  nav.editor-tabs { position: sticky; top: var(--editor-top, 4.5rem); z-index: 20; background: var(--surface); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
   ul.editor-cards { grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr)); gap: 0.45rem 0.35rem; }
   .editor-card-controls button { width: 1.45rem; height: 1.45rem; font-size: 0.8rem; }
   .editor-card-panel.sheet { grid-template-columns: 6.5rem minmax(0, 1fr); }
