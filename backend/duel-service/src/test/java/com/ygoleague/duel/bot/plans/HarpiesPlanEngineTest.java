@@ -1,5 +1,6 @@
 package com.ygoleague.duel.bot.plans;
 
+import com.ygoleague.duel.api.DuelSpec;
 import com.ygoleague.duel.api.DuelSpec.BoardCard;
 import com.ygoleague.duel.engine.Board;
 import org.junit.jupiter.api.Tag;
@@ -18,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("engine")
 class HarpiesPlanEngineTest {
 
-    static final int BIRDFACE = 45547649, SILPHEED = 73001017;
+    static final int BIRDFACE = 45547649, SILPHEED = 73001017, DD_ASSAILANT = 70074904, BOTTOMLESS = 29401950;
 
     static Turn play(List<BoardCard> mine, List<Integer> deck, List<BoardCard> theirs) {
         return PlanTurns.play(ID, mine, deck, theirs);
@@ -81,6 +82,33 @@ class HarpiesPlanEngineTest {
         assertThat(t.summoned()).contains(CYBER_HARPIE);
         assertThat(spells(t.them())).doesNotContain(MIRROR_FORCE);
         assertThat(spells(t.me())).contains(HUNTING_GROUND);
+    }
+
+    @Test
+    void withHuntingGroundUpAHarpieIsSummonedNotSetToHitTheirSpellOrTrap() {
+        // YGO-256, Lance's duel: Harpie Lady 1 Set against D.D. Assailant and a Set Bottomless Trap Hole.
+        Turn t = play(List.of(new BoardCard(HUNTING_GROUND, DuelSpec.Zone.FIELD, null, false, null), hand(HARPIE_LADY_1)), deck(),
+                List.of(monster(DD_ASSAILANT, 0), set(BOTTOMLESS, 0)));
+        assertThat(t.summoned()).contains(HARPIE_LADY_1);
+        assertThat(spells(t.them())).doesNotContain(BOTTOMLESS);
+    }
+
+    @Test
+    void theHarpieIsSummonedForTheTriggerEvenIntoABiggerMonster() {
+        // Theo: the card it takes matters more to the deck than the LP she may cost against Blue-Eyes.
+        Turn t = play(List.of(new BoardCard(HUNTING_GROUND, DuelSpec.Zone.FIELD, null, false, null), hand(HARPIE_LADY_1)), deck(),
+                List.of(monster(BLUE_EYES, 0), set(MIRROR_FORCE, 0)));
+        assertThat(t.summoned()).contains(HARPIE_LADY_1);
+        assertThat(spells(t.them())).doesNotContain(MIRROR_FORCE);
+        assertThat(t.them().fieldMonsters().map(Board.Card::code).toList()).contains(BLUE_EYES);   // no attack into it
+    }
+
+    @Test
+    void harpieLadyOneCountsHerOwnBoostAgainstTheirMonster() {
+        // YGO-256: 1300, +300 from her own effect, +200 from Hunting Ground: 1800 beats D.D. Assailant's 1700, so
+        // she's summoned (she was judged a 1500 and Set) even with no Spell or Trap of theirs for the trigger.
+        Turn t = play(List.of(new BoardCard(HUNTING_GROUND, DuelSpec.Zone.FIELD, null, false, null), hand(HARPIE_LADY_1)), deck(), List.of(monster(DD_ASSAILANT, 0)));
+        assertThat(t.summoned()).contains(HARPIE_LADY_1);
     }
 
     @Test

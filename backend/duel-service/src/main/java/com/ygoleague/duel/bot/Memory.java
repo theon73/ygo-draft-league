@@ -52,6 +52,13 @@ final class Memory {
         return theirLastSummon;
     }
 
+    /** The monsters the opponent has Special Summoned this duel, by code (YGO-256: what a Barrier Statue would stop). */
+    private final Set<Integer> theirSpecialSummons = new HashSet<>();
+
+    Set<Integer> theirSpecialSummons() {
+        return theirSpecialSummons;
+    }
+
     void update(Board board, CardTags tags) {
         update(board, tags, null);
     }
@@ -75,6 +82,8 @@ final class Memory {
                 case Message.Summoning su when su.card().controller() != board.seat() && su.card().code() != 0
                         && (su.type() == Message.MSG_SUMMONING || su.type() == Message.MSG_FLIPSUMMONING) ->
                         theirLastSummon = su.card().code();
+                case Message.Summoning su when su.card().controller() != board.seat() && su.card().code() != 0
+                        && su.type() == Message.MSG_SPSUMMONING -> theirSpecialSummons.add(su.card().code());
                 case Message.Confirm c when c.player() == board.seat() -> {
                     if (cards != null) confirmed(c, board, cards);
                     shownInHand(c, board);

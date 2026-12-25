@@ -421,52 +421,18 @@ items:
       sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
       (Theo: needs rethinking). Not checked: a real iPhone.
 
-  - id: YGO-251
-    title: "A destroyed card shatters like glass, not a grid"
+  - id: YGO-256
+    title: "The bot summons what's worth more face-up instead of Setting it"
     status: doing
-    epic: duel-arena
-    needs: [YGO-242]
+    epic: bot-duels-2008
     notes: >
-      Theo, 2026-12-24: the shatter is "very clean and grid-like, not representative of a true shatter or crumble".
-      One look for now (shatter, no separate crumble for effects). Built: the card cracks from where it was struck
-      (in battle the edge facing the attacker, by an effect near its middle), then breaks into ~16 uneven pieces
-      (pages/duel/fracture.ts, Voronoi around the impact): splinters near it fly fast, slabs at the far edge drop a
-      beat later, all tumbling, with chips and dust. Theo judging it on a side-by-side lab page before it ships.
-
-  - id: YGO-252
-    title: The chain window shows which of your cards the chain targets
-    status: doing
-    epic: duel-arena
-    notes: >
-      Theo, 2026-12-24: with Dust Tornado aimed at one of three Set cards, the target badge shows on the field only
-      when the chain window is hidden; with two copies you can't tell which one to use. The window's cards now carry
-      the same badge and a line "Targeted by Chain Link N". Rides with YGO-251.
-
-  - id: YGO-255
-    title: "What the opponent picks and calls for an effect, shown"
-    status: doing
-    epic: duel-arena
-    notes: >
-      Theo (2026-12-24): against a bot, the opponent's choice for Ordeal of a Traveler was never shown. The core sends
-      both, and the duel service dropped them: the card picked at random (MSG_RANDOM_SELECTED, named for its owner
-      only) and the option called (HINT_OPSELECTED). Now the picked card lifts out of your hand in the picker's colour,
-      the opponent's call (and their declarations: a Type, an Attribute, a card) shows over the board like a coin
-      toss, and the log says "Opponent picked your X at random" / "Opponent chose: Spell Cards".
-
-  - id: YGO-254
-    title: "Swaps, taken cards and a card's chainless effect, shown"
-    status: doing
-    epic: duel-arena
-    notes: >
-      From Lemon's prod duel vs Harpies (2026-12-24): his Meltiel, taken by Creature Swap, destroyed his Solemn
-      Judgment as it resolved (Meltiel + The Sanctuary in the Sky), and nothing showed why. Built: the core's swap
-      message (Creature Swap keeping zone numbers) becomes two moves, like the other kind; board cards carry their
-      owner (a "Yours"/"Theirs" badge on a taken card was tried and dropped, Theo); a card whose effect moves a
-      card with no chain link of its own (asked in Lua: the moved card's reason effect) lights up first, and the log
-      says what it did. The log also
-      says "X and Y swapped control" and "You took control of X". The opponent's cards now face you across the
-      table, turned 180° (Theo, as on Dueling Nexus), by the side a card stands on, so a taken card turns with it;
-      flying copies turn as they cross and shattered cards break the same way round.
+      From Lance's prod duels (2026-12-24): "the bot keeps setting things in face down defense when if they were face
+      up attack i wouldnt otherwise be able to get through it", and Harpies with Hunting Ground up still Set its
+      Harpies against his backrow. Found: Harpie Lady 1 Set against D.D. Assailant and a Set Bottomless Trap Hole,
+      judged a 1500 (her own +300 not counted) where she was 1800 and Hunting Ground's trigger had a card to take;
+      Barrier Statue of the Stormwinds Set against Crystal Beasts. Built (all three Theo's go-ahead): a monster's own
+      boost counts in its ATK; the Harpies plan summons a Harpie while Hunting Ground is up and they have a Spell or
+      Trap; a Barrier Statue is summoned once the opponent has Special Summoned a monster it would stop.
 
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"

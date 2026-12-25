@@ -52,6 +52,8 @@ Code: `backend/duel-service/src/main/java/com/ygoleague/duel/bot/plans/HarpiesPl
   Spell/Trap on the field (then before, so the summon's trigger can destroy it).
 - Its trigger: the opponent's cards first (Set ones first); if only the bot's own are left, a Set card of its own
   that's least use, a spare Hunting Ground, and Icarus Attack last.
+- Face-up with a Spell/Trap of theirs on the field: the Harpie in hand (the strongest without a Tribute) is Normal
+  Summoned, never Set, so the trigger takes that card (YGO-256, from Lance's duel).
 
 ## Claude's calls
 
