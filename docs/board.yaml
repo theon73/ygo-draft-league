@@ -421,18 +421,15 @@ items:
       sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
       (Theo: needs rethinking). Not checked: a real iPhone.
 
-  - id: YGO-256
-    title: "The bot summons what's worth more face-up instead of Setting it"
+  - id: YGO-257
+    title: "A logo: the clean cut"
     status: doing
-    epic: bot-duels-2008
+    epic: duel-arena
     notes: >
-      From Lance's prod duels (2026-12-24): "the bot keeps setting things in face down defense when if they were face
-      up attack i wouldnt otherwise be able to get through it", and Harpies with Hunting Ground up still Set its
-      Harpies against his backrow. Found: Harpie Lady 1 Set against D.D. Assailant and a Set Bottomless Trap Hole,
-      judged a 1500 (her own +300 not counted) where she was 1800 and Hunting Ground's trigger had a card to take;
-      Barrier Statue of the Stormwinds Set against Crystal Beasts. Built (all three Theo's go-ahead): a monster's own
-      boost counts in its ATK; the Harpies plan summons a Harpie while Hunting Ground is up and they have a Spell or
-      Trap; a Barrier Statue is summoned once the opponent has Special Summoned a monster it would stop.
+      Theo (2026-12-24) asked for better logo options than the placeholder card; of five directions (draft hand,
+      face-off, league crest, snake draft, clean cut) he picked the clean cut "for now": a card split by one slash,
+      the top half in your colour, the bottom in the opponent's. The header draws it in the theme's colours
+      (BrandMark in App.tsx); favicon.svg, favicon-32.png and the touch icon are the dark one.
 
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"

@@ -36,6 +36,20 @@ const NAV = [
   { to: "/cards", label: "Card Database" },
 ];
 
+/**
+ * The logo (YGO-257, "clean cut"): a card split by one slash, the top half in your colour, the bottom in the
+ * opponent's. Its colours come from the theme (.brand-mark in styles.css); public/favicon.svg is the same drawing.
+ */
+function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <path className="brand-you" transform="translate(-2.4 -2.4)" d="M20 8 H44 A4 4 0 0 1 48 12 V21 L16 45 V12 A4 4 0 0 1 20 8 Z" />
+      <path className="brand-opp" transform="translate(2.4 2.4)" d="M48 21 V52 A4 4 0 0 1 44 56 H20 A4 4 0 0 1 16 52 V45 Z" />
+      <path className="brand-slash" d="M9 50 L55 16" />
+    </svg>
+  );
+}
+
 export default function App() {
   const { session } = useSession();
   const { pathname } = useLocation();
@@ -51,7 +65,7 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="wrap">
-          <Link to="/" className="brand"><span className="brand-mark" aria-hidden="true" />YGO Draft Duel</Link>
+          <Link to="/" className="brand"><BrandMark />YGO Draft Duel</Link>
           <nav className="topnav" aria-label="Main">
             <HeaderMenu label="Play" trigger={<>Play <span className="menu-caret" aria-hidden="true" /></>}
                         active={PLAY.some((p) => pathname.startsWith(p.to))}
