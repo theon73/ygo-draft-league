@@ -7,10 +7,16 @@ import { cardsByCopies, percent } from "./stats";
 import Select from "../../../components/Select";
 import InfoTip from "../../../components/InfoTip";
 import { numberOptions } from "../../../components/selectOptions";
+import { Modal } from "../DeckDialogs";
+import { seenLabel, useSeen } from "./useSeen";
 
 // The Stats panel's Combos tab (YGO-135): your combos, each a few slots filled by any one of their cards, and how often
 // you see each in your first 5 to 10 cards. The setup is the deck's (shared by its variants, saved as you go); the odds
 // are worked out against the list on screen, in a Web Worker (comboWorker.ts) so the page never stalls.
+//
+// YGO-258: the tab shows the odds; combos are built and changed in a wide dialog ("Edit combos"). In the editor's narrow
+// side panel (`compact`) each combo is one line with one number, for the cards seen chosen (shared with the Odds tab);
+// under the deck there's room for the whole 5 to 10 table.
 
 type Show = (card: DeckCard, passcode: number, open: boolean) => void;
 
@@ -50,7 +56,9 @@ function unfinished(c: Combo): string | null {
 }
 
 /** `readOnly` (YGO-227, a [Bot Decks] deck you can only look at): changes work on screen but aren't saved. */
-export default function CombosTab({ deckId, main, readOnly = false, onShow }: { deckId: string; main: DeckEntry[]; readOnly?: boolean; onShow: Show }) {
+export default function CombosTab({ deckId, main, readOnly = false, compact = false, onShow }: {
+  deckId: string; main: DeckEntry[]; readOnly?: boolean; compact?: boolean; onShow: Show;
+}) {
   const confirm = useConfirm();
   const [setup, setSetup] = useState<ComboSetup | null>(null);
   const [loaded, setLoaded] = useState<DeckCard[]>([]);
@@ -151,18 +159,25 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
     return () => window.clearTimeout(t);
   }, [runKey]);   // eslint-disable-line react-hooks/exhaustive-deps
   const working = unique.length > 0 && !current;
+  // The editing dialog (YGO-258): which tab, and which combo is open in it.
+  const [dialog, setDialog] = useState<{ tab: "combos" | "refine"; at: number } | null>(null);
+  const [seen, setSeen] = useSeen();
 
   if (error) return <p className="error small">Couldn't load the deck's combos ({error}).</p>;
   if (!setup) return <p className="muted small">Loading combos…</p>;
 
   // ---- Edits ----
   const setCombo = (i: number, c: Combo) => edit({ ...setup, combos: setup.combos.map((x, j) => (j === i ? c : x)) });
-  const addCombo = () => edit({ ...setup, combos: [...setup.combos, { id: newId(), name: `Combo ${setup.combos.length + 1}`, slots: [{ cardIds: [], extra: false }] }] });
+  const addCombo = () => {
+    edit({ ...setup, combos: [...setup.combos, { id: newId(), name: `Combo ${setup.combos.length + 1}`, slots: [{ cardIds: [], extra: false }] }] });
+    setDialog({ tab: "combos", at: setup.combos.length });
+  };
   /** A copy right below the original, to build on: same slots, its own id (groups keep naming the original). */
   const duplicateCombo = (i: number) => {
     const c = setup.combos[i];
     const copy: Combo = { id: newId(), name: `${c.name || `Combo ${i + 1}`} (copy)`.slice(0, 60), slots: c.slots.map((s) => ({ ...s, cardIds: [...s.cardIds] })) };
     edit({ ...setup, combos: [...setup.combos.slice(0, i + 1), copy, ...setup.combos.slice(i + 1)] });
+    setDialog({ tab: "combos", at: i + 1 });
   };
   const setGroup = (i: number, g: ComboGroup | null) =>
     edit({ ...setup, groups: g ? setup.groups.map((x, j) => (j === i ? g : x)) : setup.groups.filter((_, j) => j !== i) });
@@ -174,6 +189,7 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
     const combos = [...setup.combos];
     [combos[i], combos[j]] = [combos[j], combos[i]];
     edit({ ...setup, combos });
+    setDialog((d) => (d ? { ...d, at: j } : d));
   };
   const removeCombo = async (i: number) => {
     const c = setup.combos[i];
@@ -181,6 +197,7 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
         && !(await confirm({ title: `Delete ${c.name || "this combo"}?`, message: <>Its slots and cards go with it.</>, confirmLabel: "Delete", danger: true }))) return;
     edit({ ...setup, combos: setup.combos.filter((_, j) => j !== i),
            groups: setup.groups.map((g) => ({ ...g, comboIds: g.comboIds.filter((id) => id !== c.id) })) });
+    setDialog((d) => (d ? { ...d, at: Math.max(0, Math.min(i, setup.combos.length - 2)) } : d));
   };
   const setDraws = (draws: DrawMark[]) => edit({ ...setup, draws });
   const setSummons = (normalSummons: number[]) => edit({ ...setup, normalSummons });
@@ -199,26 +216,18 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
 
   const name = (id: number) => cards.get(id)?.card.name ?? "Unknown card";
   const needs = (d: DrawMark) => d.needs ?? [];
-  const cardButton = (id: number) => {
-    const c = cards.get(id);
-    return c
-      ? <button type="button" className="link" onMouseEnter={() => onShow(c.card, c.passcode, false)} onClick={() => onShow(c.card, c.passcode, true)}>{c.card.name}</button>
-      : <span>Unknown card</span>;
-  };
+  // In the dialog a card's name is text: the card panel is behind it, so there's nothing for a click to open.
+  const cardButton = (id: number) => <span className="combo-card-name">{cards.get(id)?.card.name ?? "Unknown card"}</span>;
+  void onShow;
 
-  return (
-    <div className="combos">
-      <p className="muted small combos-intro">
-        How often you see each combo in your first 5 to 10 cards of {deckSize}. A combo is a few slots, each filled by any one of
-        its cards, and one card fills one slot. Worked out from {SHUFFLES.toLocaleString()} shuffles, so the numbers are close, not exact.
-        <span className="combos-status" aria-live="polite">
-          {readOnly ? " Try changes here; they aren't saved (copy the deck to your decks to keep them)."
-            : saving === "pending" ? " Saving…" : saving === "error" ? " Couldn't save; it will try again with your next change." : ""}
-        </span>
-      </p>
-
-      {setup.combos.length > 0 && deckSize > 0 && (
-        <div className="odds-table-wrap">
+  const status = (
+    <span className="combos-status" aria-live="polite">
+      {readOnly ? " Try changes here; they aren't saved (copy the deck to your decks to keep them)."
+        : saving === "pending" ? " Saving…" : saving === "error" ? " Couldn't save; it will try again with your next change." : ""}
+    </span>
+  );
+  const fullTable = (
+    <div className="odds-table-wrap">
           <table className={`odds-table combo-odds small${working ? " working" : ""}`} aria-busy={working}>
             <thead>
               <tr><th>Cards seen<InfoTip label="About Cards seen">5 is the opening hand going first; 6 going second, or after one draw; each column after that is one more draw.</InfoTip></th>
@@ -231,7 +240,11 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
                 const fresh = !!o;
                 return [
                   <tr key={`c${i}`}>
-                    <th scope="row">{c.name || `Combo ${i + 1}`}</th>
+                    <th scope="row">
+                      <button type="button" className={`link combo-open${dialog?.tab === "combos" && dialog.at === i ? " on" : ""}`} onClick={() => setDialog({ tab: "combos", at: i })}>
+                        {c.name || `Combo ${i + 1}`}
+                      </button>
+                    </th>
                     {why ? <td colSpan={SEEN.length} className="muted">{why}</td>
                       : SEEN.map((n, k) => <td key={n} className="num">{fresh ? percent(o.hit[k]) : "…"}</td>)}
                   </tr>,
@@ -264,19 +277,61 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
               })}
             </tbody>
           </table>
-          {drawsInList && <p className="muted small">With draw cards played as soon as they're seen, and timing and once-per-turn limits ignored, these are the best case.</p>}
-        </div>
-      )}
+      {drawsInList && <p className="muted small">With draw cards played as soon as they're seen, and timing and once-per-turn limits ignored, these are the best case.</p>}
+    </div>
+  );
+  const k = SEEN.indexOf(seen);
+  /** The side panel's odds: each combo (and group) by name, one number for the cards seen chosen, and a bar. */
+  const compactResults = (
+    <>
+      <p className="small combo-seen">
+        <label>In the first{" "}
+          <Select className="compact sm" value={String(seen)} onChange={(v) => setSeen(Number(v))} options={numberOptions(SEEN, seenLabel)} />
+        </label>{" "}<span className="muted">cards of {deckSize}</span>
+      </p>
+      <ul className={`combo-results${working ? " working" : ""}`} aria-busy={working}>
+        {setup.combos.map((c, i) => {
+          const why = unfinished(c);
+          const o = odds?.bySlots.get(slotKeys[i]);
+          const p = o ? o.hit[k] : null;
+          return (
+            <li key={c.id}>
+              <button type="button" className="combo-result" onClick={() => setDialog({ tab: "combos", at: i })}
+                      title={o ? SEEN.map((n, j) => `${n} cards: ${percent(o.hit[j])}`).join(" · ") : undefined}>
+                <span className="combo-result-name">{c.name || `Combo ${i + 1}`}</span>
+                <span className="combo-result-pct">{why ? "" : p === null ? "…" : percent(p)}</span>
+                {why ? <span className="muted small combo-result-why">{why}</span>
+                  : <span className="combo-bar" aria-hidden><span style={{ width: `${(p ?? 0) * 100}%` }} /></span>}
+                {!why && o?.withExtra && <span className="combo-result-extra">with an extra <strong>{percent(o.withExtra[k])}</strong></span>}
+              </button>
+            </li>
+          );
+        })}
+        {setup.groups.map((g, gi) => {
+          const key = groupKey(g);
+          const o = key ? odds?.byGroup.get(key) : undefined;
+          const members = setup.combos.filter((c) => g.comboIds.includes(c.id));
+          const why = members.length < 2 ? "Pick two or more combos." : !key ? "Its combos aren't finished." : null;
+          return (
+            <li key={`g${gi}`} className="group">
+              <button type="button" className="combo-result" onClick={() => setDialog({ tab: "refine", at: dialog?.at ?? 0 })}
+                      title={members.map((c) => c.name).join(" or ")}>
+                <span className="combo-result-name">{g.name || `Any of ${gi + 1}`} <span className="muted">(any of {members.length})</span></span>
+                <span className="combo-result-pct">{why ? "" : o ? percent(o.hit[k]) : "…"}</span>
+                {why ? <span className="muted small combo-result-why">{why}</span>
+                  : <span className="combo-bar" aria-hidden><span style={{ width: `${(o?.hit[k] ?? 0) * 100}%` }} /></span>}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {drawsInList && <p className="muted small">Draw cards played as soon as they're seen: the best case.</p>}
+    </>
+  );
 
-      {setup.combos.length === 0 && (
-        <p className="small combos-empty">
-          No combos yet. For a Demise deck, say: one slot for Demise or Manju, one for Advanced Ritual Art or Manju, and Doom Dozer as an extra.
-        </p>
-      )}
-
-      <ol className="combo-list">
-        {setup.combos.map((c, i) => (
-          <li key={i} className="combo-edit">
+  const at = Math.min(dialog?.at ?? 0, setup.combos.length - 1);
+  const editor = (i: number, c: Combo) => (
+          <div className="combo-edit">
             <div className="combo-edit-head">
               <input value={c.name} maxLength={60} placeholder={`Combo ${i + 1}`} aria-label="Combo name" onChange={(e) => setCombo(i, { ...c, name: e.target.value })} />
               {setup.combos.length > 1 && (
@@ -287,7 +342,7 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
               )}
               <button type="button" className="ghost sm combo-delete" disabled={setup.combos.length >= 20} onClick={() => duplicateCombo(i)}
                       title="A copy right below, to build on">Duplicate</button>
-              <button type="button" className="ghost sm" onClick={() => void removeCombo(i)}>Delete combo</button>
+              <button type="button" className="ghost sm" onClick={() => void removeCombo(i)}>Delete</button>
             </div>
             <ol className="combo-slots">
               {c.slots.map((s, si) => {
@@ -323,18 +378,60 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
               <button type="button" className="sm" disabled={c.slots.length >= 8} onClick={() => setCombo(i, { ...c, slots: [...c.slots, { cardIds: [], extra: false }] })}>Add a slot</button>
               <button type="button" className="ghost sm" disabled={c.slots.length >= 8} onClick={() => setCombo(i, { ...c, slots: [...c.slots, { cardIds: [], extra: true }] })}>Add an extra</button>
             </span>
-          </li>
-        ))}
-      </ol>
-      <button type="button" className="sm" disabled={setup.combos.length >= 20} onClick={addCombo}>New combo</button>
+          </div>
+  );
 
+  return (
+    <div className="combos">
+      <p className="muted small combos-intro">
+        How often you see each combo in your first 5 to 10 cards.{" "}
+        <InfoTip label="How combos work">
+          A combo is a few slots. Any one of a slot's cards fills it, and one card fills one slot. An extra is a slot the combo
+          doesn't need, counted separately in “with an extra”. The odds come from {SHUFFLES.toLocaleString()} shuffles of
+          the {deckSize} cards, so they're close, not exact.
+        </InfoTip>
+        {status}
+      </p>
+      {setup.combos.length === 0 ? <p className="small combos-empty">No combos yet.</p>
+        : deckSize === 0 ? null : compact ? compactResults : fullTable}
+      {setup.combos.length === 0
+        ? <button type="button" className="primary sm" onClick={addCombo}>New combo</button>
+        : <button type="button" className="sm" onClick={() => setDialog({ tab: "combos", at: 0 })}>Edit combos</button>}
+
+      {dialog && (
+        <Modal title="Combos" className="combos-dialog" onClose={() => setDialog(null)}>
+          <div className="combos">
+            <nav className="tabs small" aria-label="Combos">
+              <button type="button" className={dialog.tab === "combos" ? "active" : ""} aria-pressed={dialog.tab === "combos"} onClick={() => setDialog({ ...dialog, tab: "combos" })}>Combos</button>
+              <button type="button" className={dialog.tab === "refine" ? "active" : ""} aria-pressed={dialog.tab === "refine"} onClick={() => setDialog({ ...dialog, tab: "refine" })}>Refine the odds</button>
+            </nav>
+            <p className="muted small combos-dialog-status">{status}</p>
+            {setup.combos.length > 0 && deckSize > 0 && fullTable}
+            {dialog.tab === "combos" ? (
+              <div className="combo-editor">
+                <ul className="combo-picker" aria-label="Your combos">
+                  {setup.combos.map((c, i) => (
+                    <li key={c.id}>
+                      <button type="button" className={`combo-pick${i === at ? " on" : ""}`} aria-pressed={i === at} onClick={() => setDialog({ ...dialog, at: i })}>
+                        {c.name || `Combo ${i + 1}`}
+                      </button>
+                    </li>
+                  ))}
+                  <li><button type="button" className="sm" disabled={setup.combos.length >= 20} onClick={addCombo}>+ New combo</button></li>
+                </ul>
+                <div className="combo-detail">
+                  {at >= 0 ? editor(at, setup.combos[at]) : <p className="muted small">No combos yet: make one with New combo.</p>}
+                </div>
+              </div>
+            ) : (
+              <div className="combo-refine">
+                <p className="muted small">Optional: tell the odds how your cards are played. Without these, every card simply counts once it's seen.</p>
       {setup.combos.length > 1 && (
         <section className="combo-draws" aria-label="Any of">
-          <h4>Any of</h4>
-          <p className="muted small">
-            The chance of hitting at least one of several combos, like summoning Demise through Advanced Ritual Art or End of the World.
-            Worked out in the same shuffles, so combos that overlap aren't counted twice.
-          </p>
+          <h4>Any of <InfoTip label="About Any of">
+            The chance of hitting at least one of several combos, say two routes to the same play. They're worked out in the
+            same shuffles, so combos that overlap aren't counted twice.
+          </InfoTip></h4>
           {setup.groups.length > 0 && (
             <ul className="combo-group-list">
               {setup.groups.map((g, gi) => (
@@ -363,11 +460,10 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
       )}
 
       <section className="combo-draws" aria-label="Normal Summon">
-        <h4>Normal Summon</h4>
-        <p className="muted small">
-          Monsters that only do their part once they're Normal Summoned (Senju, Manju). You get one Normal Summon, so a combo can use
-          only one of them: Manju and Senju together fill one slot, not two.
-        </p>
+        <h4>Normal Summon <InfoTip label="About Normal Summon">
+          Monsters that only do their part once they're Normal Summoned. You get one Normal Summon, so a combo can use only one of
+          them: two such monsters together fill one slot, not two.
+        </InfoTip></h4>
         <div className="combo-draw-add">
           {setup.normalSummons.map((id) => (
             <span key={id} className={`chip-removable${inList.has(id) ? "" : " missing"}`} title={inList.has(id) ? undefined : "Not in this list"}>
@@ -381,12 +477,10 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
       </section>
 
       <section className="combo-draws" aria-label="Tribute costs">
-        <h4>Tribute costs</h4>
-        <p className="muted small">
-          Cards that tribute monsters from your hand or field to be played, like End of the World (Levels 8 or more). The tributes come
-          from monsters the combo isn't using, plus the one you Normal Summoned; nothing else counts as on the field. So Doom Dozer can
-          pay for the combo but not for “with an extra”, and Demise never pays for itself.
-        </p>
+        <h4>Tribute costs <InfoTip label="About Tribute costs">
+          Cards that tribute monsters from your hand or field to be played, such as a Ritual Spell. The tributes come from monsters
+          the combo isn't using, plus the one you Normal Summoned; nothing else counts as on the field.
+        </InfoTip></h4>
         {setup.levelCosts.length > 0 && (
           <ul className="combo-draw-list">
             {setup.levelCosts.map((c, i) => {
@@ -418,13 +512,10 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
       </section>
 
       <section className="combo-draws" aria-label="Draw cards">
-        <h4>Draw cards</h4>
-        <p className="muted small">
-          Cards that draw more when they're seen (Pot of Greed draws 2; Graceful Charity draws 3, then discards 2). They're played at once,
-          and discards go to the cards a combo needs least. One that needs a card (Trade-In discards a Level 8 monster) is played only
-          when you hold one you can spare, and uses it up: its discards are any cards on top of that. Paid after drawing (Common
-          Charity), a card it draws can pay instead. Leave them unmarked for plain odds.
-        </p>
+        <h4>Draw cards <InfoTip label="About Draw cards">
+          Cards that draw more when they're seen, played at once; discards go to the cards a combo needs least. One that needs a
+          card is played only when you hold one you can spare, and uses it up. Leave them unmarked for plain odds.
+        </InfoTip></h4>
         {setup.draws.length > 0 && (
           <ul className="combo-draw-list">
             {setup.draws.map((d, i) => {
@@ -454,9 +545,9 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
                     {needs(d).length > 0 && (
                       <span className="layout-toggle combo-pays" role="group" aria-label="When it uses the card up">
                         <button type="button" className={d.needsAfterDraw ? "" : "on"} aria-pressed={!d.needsAfterDraw} onClick={() => set({ ...d, needsAfterDraw: false })}
-                                title="Paid before drawing, as a cost (Trade-In)">Before drawing</button>
+                                title="Paid before drawing, as a cost">Before drawing</button>
                         <button type="button" className={d.needsAfterDraw ? "on" : ""} aria-pressed={!!d.needsAfterDraw} onClick={() => set({ ...d, needsAfterDraw: true })}
-                                title="Paid after drawing, so a card it draws can pay (Common Charity, Allure of Darkness)">After drawing</button>
+                                title="Paid after drawing, so a card it draws can pay">After drawing</button>
                       </span>
                     )}
                   </div>
@@ -479,6 +570,12 @@ export default function CombosTab({ deckId, main, readOnly = false, onShow }: { 
           <CardSelect rows={rows} except={[...marked]} label="Mark a draw card…" onPick={(id) => setDraws([...setup.draws, { cardId: id, draws: 1, discards: 0, needs: [], needsAfterDraw: false }])} />
         </div>
       </section>
+              </div>
+            )}
+            <div className="dialog-actions"><button type="button" className="primary" onClick={() => setDialog(null)}>Done</button></div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

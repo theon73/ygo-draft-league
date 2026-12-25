@@ -285,7 +285,7 @@ export default function SeasonSetup({ wizard = false }: { wizard?: boolean } = {
       )}
       {!wizard && <p className="muted">The calendar, format and ban list are on the Rules tab; the card pool is on the Pool tab.</p>}
       {/* Below the table rather than beside it: the table needs the width (YGO-140). */}
-      {isOwner && <InvitePanel leagueId={league.id} leagueName={league.name} invites={invites} onMembersChanged={reloadLeague} />}
+      {isOwner && <InvitePanel leagueId={league.id} leagueName={league.name} invites={invites} onMembersChanged={() => { reloadLeague(); reload(); }} />}
       {picking && (
         <TeamAvatarPicker memberId={picking.memberId} name={picking.displayName} current={avatarOf(picking.memberId)}
                           scopes={avatarScopes(league, season, picking.you, picking.placeholder, picking.seat !== null)}

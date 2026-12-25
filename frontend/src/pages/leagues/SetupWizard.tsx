@@ -96,41 +96,11 @@ function WizardFooter({ back, next, label = "Continue", disabled = false, quiet 
 // ---- 2. Players -----------------------------------------------------------------------------
 
 function PlayersStep({ footer }: { footer: ReactNode }) {
-  const { league, reload: reloadLeague } = useLeague();
-  const { season, reload } = useSeason();
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const owner = league.myRole === "OWNER";
-
-  // Someone who isn't in the league yet: a placeholder seat now, a claim link for them later.
-  const addPlaceholder = async () => {
-    setError(null);
-    try {
-      await apiPost(`/leagues/${league.id}/members/placeholders`, { displayName: name });
-      setName("");
-      reloadLeague();
-      reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-
+  const { season } = useSeason();
+  // Placeholders for people without an account are added in the invite panel (one place, not two).
   return (
     <>
       <SeasonSetup wizard />
-      {owner && (
-        <div className="panel">
-          <h5>Someone missing?</h5>
-          <p className="muted small">
-            Add them as a placeholder to set up the league now, then send them a claim link from the Players tab.
-          </p>
-          <form className="inline-form" onSubmit={(e) => { e.preventDefault(); void addPlaceholder(); }}>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" maxLength={40} />
-            <button type="submit" disabled={!name.trim()}>Add</button>
-          </form>
-          {error && <p className="bad">{error}</p>}
-        </div>
-      )}
       {season.participants.length < 2 && <p className="muted small">A league needs at least two players.</p>}
       {footer}
     </>

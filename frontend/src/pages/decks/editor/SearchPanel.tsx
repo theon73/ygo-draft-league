@@ -3,6 +3,7 @@ import { LoadMore, PerPageSelect, usePerPage, useResults, type PerPage } from ".
 import type { BanStatus, CatalogCard, PoolCard, PoolFacets } from "../../../api/client";
 import type { DeckCard } from "../../../api/decks";
 import CardImage from "../../../components/CardImage";
+import InfoTip from "../../../components/InfoTip";
 import { cardStats } from "../../../components/cardStats";
 import { Loading } from "../../../components/Feedback";
 import { useApi } from "../../../hooks/useApi";
@@ -14,7 +15,8 @@ import { statusLabel } from "../../explore/banStatus";
 import { copiesOf, holding, MAX_COPIES, type DeckList, type Limits, type SeasonCheck } from "./deckState";
 
 // The editor's left column (YGO-129): the whole catalog, searched as you type with the Cards page's filters, a page at a
-// time from the server. Click a card to add a copy to the deck, shift-click (or "Side") for the Side Deck, or drag it
+// time from the server. Click a card to add a copy to the deck (on a touch screen, a tap opens it: YGO-258), shift-click
+// (or "Side") for the Side Deck, or drag it
 // onto a section. Cards dragged out of the deck and dropped here are taken out. The search lives in the URL like the
 // Cards page's, so reloading keeps it.
 //
@@ -219,11 +221,14 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
       {total === null ? <Loading /> : total === 0 ? <p className="muted small">No cards match.</p> : (
         <>
           <p className="muted small editor-search-count">
-            {total.toLocaleString()} card{total === 1 ? "" : "s"}
-            <span className="hint-mouse"> · click to add, shift-click for the Side Deck, or drag</span>
-            <span className="hint-touch"> · tap to add, or Side for the Side Deck</span>
+            {total.toLocaleString()} card{total === 1 ? "" : "s"}{" "}
+            {/* How to add, behind an ⓘ (YGO-258): useful once, then only in the way. */}
+            <InfoTip label="How to add cards">
+              <span className="hint-mouse">Click a card to add a copy, shift-click (or S) for the Side Deck, or drag it onto the deck. Drag a deck card back here to take it out.</span>
+              <span className="hint-touch">Tap a card to read it and add it from there. + adds a copy at once, S one to the Side Deck.</span>
+            </InfoTip>
             <PerPageSelect value={per} onChange={onPer} />
-            <span className="layout-toggle result-view" role="group" aria-label="Show results as">
+            <span className="layout-toggle quiet result-view" role="group" aria-label="Show results as">
               <button type="button" className={view === "cards" ? "on" : ""} aria-pressed={view === "cards"} onClick={() => setView("cards")} title="Card art in a grid">Cards</button>
               <button type="button" className={view === "list" ? "on" : ""} aria-pressed={view === "list"} onClick={() => setView("list")} title="A compact list with each card's stats">List</button>
             </span>
@@ -247,11 +252,16 @@ function Shell({ dropping, onDropOut, onCollapse, filters, scope, error, total, 
   );
 }
 
-/** One search result: the card, its badges, "n/max" once it's in the deck, Side and info buttons. */
 /**
  * One result. Memoised on what it shows (YGO-176): the card, its copies in the deck, its limit and badges. The handlers
  * are stable (useStable), and {@code tagKey} stands for the tag, which is a fresh element every render.
  */
+/**
+ * A click adds the card; on a touch screen a tap opens it instead (YGO-258, Theo: easy to add a card by mistake while
+ * browsing on a phone), and its + adds it at once.
+ */
+const touch = () => window.matchMedia("(hover: none)").matches;
+
 const Result = memo(ResultTile, (a, b) => a.card.cardId === b.card.cardId && a.passcode === b.passcode && a.n === b.n
   && a.max === b.max && a.status === b.status && a.tagKey === b.tagKey);
 
@@ -267,14 +277,15 @@ function ResultTile({ card, item, passcode, n, max, status, tag, onAdd, onFocus,
           onDragEnd={() => onDragCard(null)}
           onMouseEnter={() => onFocus(card, false)}>
         <button type="button" className="result-art" title={`Add ${card.name} (shift-click: Side Deck)`} aria-label={`Add ${card.name}`}
-                onClick={(e) => onAdd(card, e.shiftKey)}>
+                onClick={(e) => (touch() ? onFocus(card, true) : onAdd(card, e.shiftKey))}>
           <CardImage passcode={passcode} size="small" alt="" />
           {status && <span className={`ban-mark ban-${status.toLowerCase()}`} title={statusLabel[status]}>{MAX_COPIES[status]}</span>}
           {n > 0 && <span className={`in-deck${n > max ? " over" : n >= max ? " at-limit" : ""}`} title="Copies in the deck">{n}/{max}</span>}
         </button>
         <span className="result-card-controls">
+          <button type="button" className="sm hint-touch" onClick={() => onAdd(card, false)} aria-label={`Add ${card.name}`}>+</button>
           <button type="button" className="sm" onClick={() => onAdd(card, true)} aria-label={`Add ${card.name} to the Side Deck`} title="Side Deck">S</button>
-          <button type="button" className="sm info" onClick={() => onFocus(card, true)} aria-label={`About ${card.name}`}>i</button>
+          <button type="button" className="sm info hint-mouse" onClick={() => onFocus(card, true)} aria-label={`About ${card.name}`}>i</button>
         </span>
         <span className="result-card-name" title={card.name}>{card.name}</span>
         {tag && <span className="result-card-tag">{tag}</span>}
@@ -287,7 +298,7 @@ function ResultTile({ card, item, passcode, n, max, status, tag, onAdd, onFocus,
         onDragEnd={() => onDragCard(null)}
         onMouseEnter={() => onFocus(card, false)}>
       <button type="button" className="result-main" title={`Add ${card.name} (shift-click: Side Deck)`}
-              onClick={(e) => onAdd(card, e.shiftKey)}>
+              onClick={(e) => (touch() ? onFocus(card, true) : onAdd(card, e.shiftKey))}>
         <CardImage passcode={passcode} size="small" alt="" />
         <span className="result-text">
           <span className="result-name">
@@ -298,8 +309,9 @@ function ResultTile({ card, item, passcode, n, max, status, tag, onAdd, onFocus,
       </button>
       <span className="result-side">
         {n > 0 && <span className={`in-deck${n > max ? " over" : n >= max ? " at-limit" : ""}`} title="Copies in the deck">{n}/{max}</span>}
+        <button type="button" className="ghost sm hint-touch" onClick={() => onAdd(card, false)} aria-label={`Add ${card.name}`}>+</button>
         <button type="button" className="ghost sm" onClick={() => onAdd(card, true)} aria-label={`Add ${card.name} to the Side Deck`}>Side</button>
-        <button type="button" className="ghost sm info" onClick={() => onFocus(card, true)} aria-label={`About ${card.name}`}>i</button>
+        <button type="button" className="ghost sm info hint-mouse" onClick={() => onFocus(card, true)} aria-label={`About ${card.name}`}>i</button>
       </span>
     </li>
   );

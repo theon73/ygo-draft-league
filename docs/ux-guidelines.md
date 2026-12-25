@@ -39,6 +39,7 @@ or note it on the board. Written in YGO-144; change it when a decision changes, 
 | Rare or secondary actions (Duplicate, Delete) | the `Menu` "⋯" | more buttons |
 | On/off | a checkbox in a `label.check` | a two-option select |
 | A few exclusive views or modes | a `layout-toggle` button group with `aria-pressed` | radio buttons, unless it's a form answer |
+| A view preference that changes how things look, not what's there (Spread / Stacked, Cards / List) | `layout-toggle quiet`: no accent on the chosen button | the accent, which draws the eye like an action |
 | Explain a setting | `InfoTip` beside its label | a paragraph under every field |
 | Explain a table column (a computed value, a rate, an abbreviation that isn't a standard one) | `InfoTip` right after the header text, inside its `<th>` (on a sortable header, after the sort button) | a `title` on the `<th>`: it only shows on a slow hover, never on phones |
 | Confirm something destructive or permanent | `useConfirm()` (`danger: true` when it deletes or loses something) | `window.confirm` |

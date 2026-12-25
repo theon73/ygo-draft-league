@@ -421,16 +421,24 @@ items:
       sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
       (Theo: needs rethinking). Not checked: a real iPhone.
 
-  - id: YGO-257
-    title: "A logo: the clean cut"
+  - id: YGO-258
+    title: "Deck editor UX pass; one placeholder box in league setup"
     status: doing
-    epic: duel-arena
+    epic: platform
     notes: >
-      Theo (2026-12-24) asked for better logo options than the placeholder card; of five directions (draft hand,
-      face-off, league crest, snake draft, clean cut) he picked the clean cut "for now": a card split by one slash,
-      the top half in your colour, the bottom in the opponent's. The header draws it in the theme's colours
-      (BrandMark in App.tsx); favicon.svg, favicon-32.png and the touch icon are the dark one.
-
+      Theo (2026-12-25) asked for a pass over the deck editor and took all nine suggestions: the right panel has
+      Card | Stats tabs (stats were below the fold), Play is the header's primary button, a "n problems" chip by the
+      format, the checks line is quiet (checked against ▾, Legal in…), Spread/Stacked and Cards/List are quiet
+      toggles, the search hint is behind an ⓘ, "+ Variant" sits where the variant picker goes, header counts only on
+      phones, and a shorter phone header with sticky Deck / Add cards tabs (Spread/Stacked in ⋯). On touch, a tap on
+      a result opens the card (Theo's call); + adds at once. The Combos tab lost its wall of text: one line, an ⓘ,
+      and a "New combo" / "Edit combos" button. Then (Theo: the side panel's 7-column table was brutal, and editing
+      scrolled sideways) the tab only shows odds: in the side panel and on phones one line a combo, one number for the
+      cards seen chosen (shared with Odds) and a bar; under the deck the whole 5-10 table. Building and changing combos
+      is a wide dialog (full screen on a phone): the table on top, the combos listed beside the open one's slots, and
+      a "Refine the odds" tab for any of, Normal Summon, tributes and draws. Also: the setup wizard's
+      Players step had two placeholder forms; only the invite panel's is left.
+      Next idea: rework the draft screen's pending-card art (too close to the card back).
   - id: YGO-238
     title: "Arena 1: the duel screen's own theme, dark and light"
     status: doing
