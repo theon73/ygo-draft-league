@@ -273,6 +273,8 @@ public final class GenericBot implements Bot {
             if (searcher != null) return summon(SUMMON, searcher);
             Integer faceUp = faceUpEffect(m.summonable(), board);
             if (faceUp != null) return summon(SUMMON, faceUp);
+            Integer statue = barrierStatue(m.summonable(), board);
+            if (statue != null) return summon(SUMMON, statue);
             SummonPlan best = bestSummon(m.summonable(), board, -1);
             int wall = wall(m.summonable(), board);
             if (wall >= 0) return summon(SUMMON, wall);   // rule 25: Cyber Valley against attackers it can't stop otherwise
@@ -799,6 +801,20 @@ public final class GenericBot implements Bot {
                     if (reaches && boostsMonster(e.filter(), d)) boost += e.atk();
                 }
             }
+        }
+        return boost + selfBoost(d);
+    }
+
+    /**
+     * YGO-256: the boost a monster gives itself once face-up, by the same tags (Harpie Lady 1: WIND monsters +300, her
+     * own WIND included). Lance's duel: judged a 1500 against D.D. Assailant's 1700, she was Set where her 1800 won.
+     */
+    private int selfBoost(CardData d) {
+        int boost = 0;
+        for (CardTags.Effect e : tags.card(d.code()).map(CardTags.Card::effects).orElse(List.of())) {
+            if (!"continuous".equals(e.when()) || !e.does("stat") || e.atk() == null || e.conditional()) continue;
+            if (!"all".equals(e.scope()) || !"monster".equals(e.zone()) || !"both".equals(e.side()) && !"own".equals(e.side())) continue;
+            if (boostsMonster(e.filter(), d)) boost += e.atk();
         }
         return boost;
     }
@@ -1688,6 +1704,26 @@ public final class GenericBot implements Bot {
             bestGain = v.gain();
         }
         return best;
+    }
+
+    /**
+     * The Barrier Statues (YGO-256, Theo): face-up, neither player can Special Summon except monsters of the statue's
+     * Attribute. Their tags carry nothing, so the bot used to Set them as a 1000 DEF, where they lock nothing (Lance's
+     * duels: Stormwinds Set twice against Crystal Beasts). Summoned once the opponent has shown a Special Summon the
+     * statue would have stopped (the bot doesn't guess at decks it hasn't seen), unless the summon leaves it in lethal range.
+     */
+    static final Set<Integer> BARRIER_STATUES = Set.of(84478195, 19740112, 46145256, 47961808, 73356503, 10963799);
+
+    private Integer barrierStatue(List<CardRef> summonable, Board board) {
+        for (int i = 0; i < summonable.size(); i++) {
+            CardData d = data(summonable.get(i).code());
+            if (!BARRIER_STATUES.contains(d.code())) continue;
+            boolean stops = memory.theirSpecialSummons().stream().anyMatch(c -> (data(c).attribute() & d.attribute()) == 0);
+            if (!stops) { whySummon(d.code(), "the opponent hasn't Special Summoned anything it would stop"); continue; }
+            if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
+            return i;
+        }
+        return null;
     }
 
     /** The opponent's strongest face-up monster's ATK: what a monster must beat to be safe in Attack Position. */

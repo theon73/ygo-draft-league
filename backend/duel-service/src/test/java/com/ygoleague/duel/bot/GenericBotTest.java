@@ -207,6 +207,42 @@ class GenericBotTest {
         assertThat(bot.answer(idle, board)).isNotEqualTo(Answers.command(5, 0));
     }
 
+    /**
+     * YGO-256, Lance's duels: Barrier Statue of the Stormwinds was Set against Crystal Beasts, where face-up it stops
+     * every Special Summon that isn't WIND. Summoned once they've shown one it stops, Set before.
+     */
+    @Test
+    void summonsABarrierStatueOnceTheyHaveSpecialSummonedSomethingItStops() {
+        int stormwinds = 73356503, tortoise = 68215963, pegasus = 7093411;
+        Map<Integer, CardData> data = Map.of(
+                stormwinds, new CardData(stormwinds, "Barrier Statue of the Stormwinds", TYPE_MONSTER | 0x20, 4, 0x8, 0x200, 1000, 1000),
+                tortoise, new CardData(tortoise, "Crystal Beast Emerald Tortoise", TYPE_MONSTER | 0x20, 3, 0x2, 0x8, 600, 2000),
+                pegasus, new CardData(pegasus, "Crystal Beast Sapphire Pegasus", TYPE_MONSTER | 0x20, 4, 0x8, 0x200, 1800, 1200));
+        Cards cards = new Cards() {
+            public Optional<CardData> card(int code) {
+                return Optional.ofNullable(data.get(code));
+            }
+
+            public List<Integer> declarable(List<Long> opcodes) {
+                return List.of();
+            }
+        };
+        CardRef statue = new CardRef(stormwinds, ME, LOCATION_HAND, 0, 0);
+        SelectIdleCmd idle = new SelectIdleCmd(ME, List.of(statue), List.of(), List.of(), List.of(statue), List.of(), List.of(),
+                true, true, false);
+        List<Card> theirs = List.of(monster(THEM, 0, 1800, 1200, POS_FACEUP_ATTACK));
+
+        Board wind = withRecent(board(MAIN1, List.of(), theirs, List.of()), pegasus);
+        assertThat(new GenericBot(1, cards).answer(idle, wind)).as("a WIND Special Summon: not stopped").isEqualTo(Answers.command(3, 0));
+        Board water = withRecent(board(MAIN1, List.of(), theirs, List.of()), tortoise);
+        assertThat(new GenericBot(1, cards).answer(idle, water)).as("a WATER one: stopped").isEqualTo(Answers.command(0, 0));
+    }
+
+    static Board withRecent(Board b, int theirSpecialSummon) {
+        Message summon = new Summoning(Message.MSG_SPSUMMONING, new CardRef(theirSpecialSummon, THEM, LOCATION_MZONE, 1, POS_FACEUP_ATTACK), false);
+        return new Board(b.seat(), b.turnPlayer(), b.phase(), b.turn(), b.lp(), b.me(), b.opponent(), b.chain(), List.of(summon));
+    }
+
     // ---- boards
 
     static Card monster(int controller, int seq, int attack, int defense, int position) {

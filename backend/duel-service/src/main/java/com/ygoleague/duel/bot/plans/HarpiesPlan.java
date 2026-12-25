@@ -121,11 +121,32 @@ final class HarpiesPlan extends PlanBase {
         boolean theirBackrow = board.opponent().fieldSpells().findAny().isPresent();
         if (ground != null && harpieToCome && theirBackrow && !faceUpSpell(board, HUNTING_GROUND) && use("ground"))
             return Answers.command(ACTIVATE, ground);
+        // 5. YGO-256: with Hunting Ground face-up and a Spell or Trap of theirs, the Harpie is summoned, never Set: its
+        // trigger takes that card (Lance's duel: Harpie Lady 1 Set against a Bottomless Trap Hole and Crystal Tree).
+        if (!normalSummoned && theirBackrow && faceUpSpell(board, HUNTING_GROUND)) {
+            Integer harpie = harpieToSummon(m);
+            if (harpie != null && use("harpie")) return Answers.command(SUMMON, harpie);
+        }
         boolean holdGround = harpieToCome && !theirBackrow;
         Predicate<Activatable> noEffect = a -> a.card().code() == ICARUS
                 || a.card().code() == HUNTING_GROUND && a.card().location() != LOCATION_SZONE && holdGround
                 || a.card().code() == CREATURE_SWAP && kamakiriReady(board);   // kept for the line (call 3)
         return Narrow.idle(m, board, below, r -> false, noEffect);
+    }
+
+    /** The Harpie to Normal Summon without a Tribute for Hunting Ground's trigger: the strongest, or null. */
+    private Integer harpieToSummon(SelectIdleCmd m) {
+        Integer best = null;
+        int bestAtk = -1;
+        for (int i = 0; i < m.summonable().size(); i++) {
+            int code = m.summonable().get(i).code();
+            if (!HARPIES.contains(code) || level(code) > 4) continue;
+            if (attack(code) > bestAtk) {
+                best = i;
+                bestAtk = attack(code);
+            }
+        }
+        return best;
     }
 
     private static Integer huntingGroundActivation(SelectIdleCmd m) {
