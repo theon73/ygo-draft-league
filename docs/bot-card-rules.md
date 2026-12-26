@@ -41,7 +41,7 @@ Counts are cards in the March 2008 pool whose scripts declare that effect catego
 | 24 | Floaters (Sangan, Mystic Tomato, Giant Rat, Spirit Reaper) | Decided, built (YGO-122) |
 | 25 | Card Trooper and Cyber Valley | Decided, built (YGO-122) |
 | 26 | Effects instead of attacking (Black Luster Soldier - Envoy, Chaos Sorcerer) | Decided, built (YGO-122) |
-| 27 | What the opponent's card does back (Pyramid Turtle, Coelacanth) | Built (YGO-261), Theo to confirm |
+| 27 | What the opponent's card does back (Pyramid Turtle, Reflect Bounder, Coelacanth) | Built (YGO-261), Theo to confirm |
 
 **Scenario tests (Theo, 2026-12-07):** every rule gets tests that set up a board (the engine starts duels from a spec
 with cards placed) and check the bot plays it the way Theo would, his examples first (the Demise and Torrential
@@ -677,6 +677,12 @@ back the next turn; Owen's Superancient Deepsea King Coelacanth negated and dest
   doesn't count when another of the bot's Attack Position monsters beats it (Tomato in Defense: one attacker destroys
   it, the other takes what comes), nor when their deck is empty. Searches and draws (Sangan) are not counted: no board
   presence comes of them at once.
+- **Monsters that burn back.** A monster whose effect deals the attacker's ATK back when it battles or leaves the
+  field (Reflect Bounder in face-up Attack Position, Zoma the Spirit), or a fixed amount (Giant Germ), counts that
+  damage against the attack. FLYINGMANTA's duels: Mobius and Giga Gagagigo attacked Reflect Bounder for 2400 and 2650
+  back, with a free attack on a Crystal Beast beside it, in two duels the bot lost by less.
+- **Deck plans that choose their own attacks** (Demise) don't attack a monster when the card rules would attack
+  nothing.
 - **Battle-proof monsters.** A Spirit Reaper in Defense Position gains nothing when attacked, so it is no longer a
   fallback target.
 - **Cards that refuse targeting.** A face-up monster that negates and destroys what targets it (Coelacanth, the

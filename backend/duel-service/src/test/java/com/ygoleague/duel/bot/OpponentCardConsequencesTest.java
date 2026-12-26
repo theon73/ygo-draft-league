@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class OpponentCardConsequencesTest {
 
-    static final int PYRAMID_TURTLE = 77044671, RYU_KOKKI = 57281778, MYSTIC_TOMATO = 83011277, COELACANTH = 88307361, SPIRIT_REAPER = 23205979;
+    static final int PYRAMID_TURTLE = 77044671, RYU_KOKKI = 57281778, MYSTIC_TOMATO = 83011277, COELACANTH = 88307361, SPIRIT_REAPER = 23205979, REFLECT_BOUNDER = 2851070, ZOMA = 79852326;
     static final int RACE_ZOMBIE = 0x10, RACE_FISH = 0x20000;
     static final int ATTACK = 1, TO_MAIN2 = 2;
 
@@ -75,6 +75,25 @@ class OpponentCardConsequencesTest {
                 .isEqualTo(Answers.command(ATTACK, 0));
         assertThat(battle(new GenericBot(1, CARDS), orc, board(List.of(orc), List.of(tomato), List.of(), 30)))
                 .as("alone, it gains 1100 for 1500").isEqualTo(Answers.command(TO_MAIN2, 0));
+    }
+
+    @Test
+    void attacksTheMonsterThatDoesntBurnBack() {
+        // FLYINGMANTA's duel: Giga Gagagigo attacked Reflect Bounder (2650 back) when Amethyst Cat dealt 1450 for free.
+        Card giga = monster(ME, 0, 2650, 1500, POS_FACEUP_ATTACK);
+        Card bounder = theirs(REFLECT_BOUNDER, 0, POS_FACEUP_ATTACK, 0, 1700, 1000);
+        Card cat = monster(THEM, 1, 1200, 400, POS_FACEUP_ATTACK);
+        GenericBot bot = new GenericBot(1, CARDS);
+        Board board = board(List.of(giga), List.of(bounder, cat), List.of(), 30);
+        assertThat(battle(bot, giga, board)).isEqualTo(Answers.command(ATTACK, 0));
+        assertThat(bot.answer(new SelectCard(ME, true, 1, 1, List.of(bounder.ref(), cat.ref())), board)).isEqualTo(Answers.cards(List.of(1)));
+
+        Card alone = monster(ME, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        assertThat(battle(new GenericBot(1, CARDS), alone, board(List.of(alone), List.of(bounder), List.of(), 30)))
+                .as("Mobius into Reflect Bounder alone: 700 dealt, 2400 taken").isEqualTo(Answers.command(TO_MAIN2, 0));
+        Card zoma = theirs(ZOMA, 0, POS_FACEUP_DEFENSE, RACE_ZOMBIE, 1800, 500);
+        assertThat(battle(new GenericBot(1, CARDS), giga, board(List.of(giga), List.of(zoma), List.of(), 30)))
+                .as("Zoma the Spirit burns the ATK that destroys it").isEqualTo(Answers.command(TO_MAIN2, 0));
     }
 
     @Test

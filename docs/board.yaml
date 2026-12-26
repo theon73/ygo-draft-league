@@ -217,8 +217,10 @@ items:
       Theo's playtest notes (2026-12-26): Zach's Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki;
       Owen's Coelacanth negated and destroyed every card that targeted it. Rule 27 in docs/bot-card-rules.md: a
       floater's replacement (guessed from its text and the cards seen) counts against attacking it, unless a second
-      attacker beats it; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
-      targeting is left out of targeted effects. Replays of Zach's duels: three Turtle attacks now go to Main Phase 2.
+      attacker beats it; a monster that burns back (Reflect Bounder, Zoma) counts the damage; the Demise plan follows
+      the card rules' "don't attack"; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
+      targeting is left out of targeted effects. Replays of the 36 duels of 2026-12-24 to 26: the Turtle attacks in Zach's duels 28, 29 and 32 and the Reflect Bounder
+      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere.
 
   - id: ordeal-guess
     title: "The bot guesses Ordeal of a Traveler's card type from what it has seen"

@@ -615,6 +615,13 @@ final class DemisePlan implements Layer {
                 bestTarget = t.sequence();
             }
         }
+        if (best >= 0 && bestTarget != null) {
+            // Rule 27 (YGO-261): when the card rules would attack nothing, the monsters there bring or burn back more
+            // than an attack gains (Zach's Pyramid Turtle, Reflect Bounder): the plan doesn't attack them either.
+            byte[] rules = below.answer(m, board);
+            int kind = java.nio.ByteBuffer.wrap(rules).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt() & 0xffff;
+            if (kind != ATTACK) return rules;
+        }
         if (best >= 0) {
             attackTarget = bestTarget;
             return Answers.command(ATTACK, best);

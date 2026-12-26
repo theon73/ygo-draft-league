@@ -2336,6 +2336,30 @@ final class CardRules {
      * destroyed when targeted (Spirit Reaper) is no reason to look elsewhere.
      */
     /**
+     * The damage the bot takes for attacking {@code t} with {@code attack} ATK, from {@code t}'s own effect (YGO-261,
+     * people's duels: Mobius and Giga Gagagigo attacked Reflect Bounder for 2400 and 2650 back; Giga Gagagigo destroyed a
+     * Defense Position Zoma the Spirit for 2450). A burn tied to the battle with no fixed amount (Reflect Bounder in face-up
+     * Attack Position, Zoma) costs the attacker's ATK; a fixed one (Giant Germ) its amount.
+     */
+    int attackBurn(Card t, int attack, Board board) {
+        if (t.controller() == board.seat()) return 0;
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return 0;
+        int worst = 0;
+        for (CardTags.Effect e : values.tags().effects(seen.code())) {
+            String w = e.when();
+            boolean whenAttacked = w.equals("trigger:battle_confirm") && t.faceUp() && t.inAttack();
+            boolean whenDestroyed = w.equals("trigger:destroyed-by-battle") || w.equals("trigger:leaves-field");
+            if (!(whenAttacked || whenDestroyed || w.equals("trigger:battled")) || !e.does("damage")) continue;
+            for (CardTags.Amount a : e.amounts()) {
+                if (!"opp".equals(a.to())) continue;
+                worst = Math.max(worst, a.value() != null && a.per() == null ? a.value() : attack);
+            }
+        }
+        return worst;
+    }
+
+    /**
      * What it costs the bot to destroy {@code t} in battle with its monster in zone {@code from}: the replacement it
      * brings ({@link #battleReplacement}), or nothing when another of the bot's Attack Position monsters beats the
      * replacement (YGO-261: Mystic Tomato is attacked when a second attacker takes what it brings, at most 1500 ATK).

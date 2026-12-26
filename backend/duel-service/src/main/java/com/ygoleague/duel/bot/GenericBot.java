@@ -1056,7 +1056,8 @@ public final class GenericBot implements Bot {
             else good = attack > t.defense();
             // YGO-261: a monster that brings a replacement when destroyed in battle (Pyramid Turtle) is worth attacking
             // only if destroying it gains more than what it brings.
-            if (good && rules.replacementCost(t, from, board) > 0 && targetWorth(attack, from, t, board) <= 0) good = false;
+            if (good && (rules.replacementCost(t, from, board) > 0 || rules.attackBurn(t, attack, board) > 0)
+                    && targetWorth(attack, from, t, board) <= 0) good = false;
             if (good && !t.inAttack() && rules.battleProof(t)) good = false;   // Spirit Reaper in Defense: nothing to gain
             if (good && (best == null || targetWorth(attack, from, t, board) > targetWorth(attack, from, best, board))) best = t;
         }
@@ -1070,7 +1071,8 @@ public final class GenericBot implements Bot {
      */
     private int targetWorth(int attack, int from, Card t, Board board) {
         int damage = t.faceUp() && t.inAttack() ? Math.max(0, attack - t.attack()) : 0;
-        return rules.values().worth(t, board) + damage - rules.replacementCost(t, from, board);   // YGO-261: less what it brings
+        // YGO-261: less what it brings (Pyramid Turtle) and what it burns back (Reflect Bounder)
+        return rules.values().worth(t, board) + damage - rules.replacementCost(t, from, board) - rules.attackBurn(t, attack, board);
     }
 
     /** The attack's target: the one planned, else the best one, else take the attack back. */
