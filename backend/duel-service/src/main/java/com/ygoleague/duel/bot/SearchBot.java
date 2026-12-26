@@ -89,6 +89,15 @@ public final class SearchBot implements Bot {
         fallback.knowDeck(main);
     }
 
+    /** The opponent's Main Deck (YGO-261), handed on like {@link #deck}. */
+    private List<Integer> theirDeck;
+
+    @Override
+    public void knowOpponentDeck(List<Integer> main) {
+        theirDeck = main;
+        fallback.knowOpponentDeck(main);
+    }
+
     public SearchBot(Bot fallback, LongFunction<Bot> fresh, Cards cards, long seed) {
         this.fallback = fallback;
         this.fresh = fresh;
@@ -223,6 +232,7 @@ public final class SearchBot implements Bot {
             if (refused(messages)) return null;
             Bot mine = fresh.apply(trySeed), theirs = new PassiveBot(trySeed, cards);
             if (deck != null) mine.knowDeck(deck);
+            if (theirDeck != null) mine.knowOpponentDeck(theirDeck);
             Bot forced = new RandomBot(trySeed ^ 0x5DEECE66DL, cards);
             for (int n = 0; n < MAX_TRY_ANSWERS && !copy.finished() && copy.turn() == turn; n++) {
                 Prompt p = copy.prompt().orElseThrow();

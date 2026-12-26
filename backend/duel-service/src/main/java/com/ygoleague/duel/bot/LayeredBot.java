@@ -31,6 +31,11 @@ public final class LayeredBot implements Bot {
     }
 
     @Override
+    public void knowOpponentDeck(java.util.List<Integer> main) {
+        fallback.knowOpponentDeck(main);
+    }
+
+    @Override
     public byte[] answer(Prompt prompt, Board board) {
         return answer(0, prompt, board);
     }

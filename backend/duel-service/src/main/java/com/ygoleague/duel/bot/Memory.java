@@ -146,6 +146,45 @@ final class Memory {
         return left;
     }
 
+    // ---- the opponent's deck (YGO-261): their decklist, as they entered the duel (Theo, 2026-12-26)
+
+    /** The opponent's Main Deck as built, by code with its copies; null when the bot wasn't told. */
+    private Map<Integer, Integer> theirDeckList;
+
+    void knowOpponentDeck(List<Integer> main) {
+        theirDeckList = new HashMap<>();
+        for (int code : main) theirDeckList.merge(code, 1, Integer::sum);
+    }
+
+    /** Whether the bot knows the opponent's decklist. */
+    boolean knowsTheirDeck() {
+        return theirDeckList != null;
+    }
+
+    /**
+     * What the opponent's deck and hand may still hold, unordered, by code: their decklist less every card of theirs the
+     * bot can see or knows is in their hand. Their face-down cards stay in (the bot can't tell which ones they are), so a
+     * count can be high. Empty when the bot doesn't know their decklist. Never which of these are in hand.
+     */
+    Map<Integer, Integer> theirDeckLeft(Board board) {
+        if (theirDeckList == null) return Map.of();
+        Map<Integer, Integer> left = new HashMap<>(theirDeckList);
+        java.util.function.Consumer<Card> out = c -> {
+            if (c != null && c.known() && c.code() != 0) left.computeIfPresent(c.code(), (k, n) -> n > 1 ? n - 1 : null);
+        };
+        Board.Side them = board.opponent();
+        them.fieldMonsters().map(this::recall).forEach(out);
+        them.fieldSpells().map(this::recall).forEach(out);
+        them.graveyard().forEach(out);
+        them.banished().forEach(out);
+        // The bot's own field may hold their monsters (taken); a card of theirs it holds counts as out of their deck too.
+        board.me().fieldMonsters().filter(this::borrowed).forEach(out);
+        knownHand.forEach((code, n) -> {
+            for (int i = 0; i < n; i++) left.computeIfPresent(code, (k, m) -> m > 1 ? m - 1 : null);
+        });
+        return left;
+    }
+
     // ---- the opponent's hand (YGO-184)
 
     /** The cards the bot knows are in the opponent's hand, by code, with how many copies at least. */

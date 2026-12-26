@@ -50,6 +50,32 @@ class AnswerAndClearEngineTest {
         assertThat(d.chained()).doesNotContain(SHRINK);
     }
 
+    static final int HARPIE_LADY_1 = 91932350, AMBER_MAMMOTH = 69937550, ORDEAL = 39537362, TRAP_HOLE = 4206964;
+
+    @Test
+    void shrinkSavesASetMonsterFromAnAttackerItHalves() {
+        // YGO-261, Theo's duel 15: Crystal Beast Amber Mammoth (1700) destroyed a Set Harpie Lady 1 (1400 DEF) while
+        // Shrink stayed Set; halved, the Mammoth bounces off.
+        Duel d = play(new Side(List.of(setMonster(HARPIE_LADY_1, 0), set(SHRINK, 0))).withPlan("harpies"),
+                new Side(List.of(monster(AMBER_MAMMOTH, 0))), true, 2);
+        assertThat(d.chained()).contains(SHRINK);
+        assertThat(d.field()).contains(HARPIE_LADY_1);
+    }
+
+    // ---- Ordeal of a Traveler: call the type their deck holds
+
+    @Test
+    void callsTrapIntoOrdealOfATravelerWhenTheirDeckIsTraps() {
+        // YGO-261, Theo's duel 24: attacking into Ordeal of a Traveler, the bot called Monster into a Trap four times.
+        // Their Spell & Trap Zones are full, so the one Trap Hole stays in hand; their decklist is all Trap Holes.
+        Side traps = new Side(List.of(new com.ygoleague.duel.api.DuelSpec.BoardCard(ORDEAL, com.ygoleague.duel.api.DuelSpec.Zone.SPELL_TRAP, 0, false, null),
+                set(TRAP_HOLE, 1), set(TRAP_HOLE, 2), set(TRAP_HOLE, 3), set(TRAP_HOLE, 4), hand(TRAP_HOLE)))
+                .withFiller(TRAP_HOLE);
+        Duel d = play(new Side(List.of(monster(GEMINI, 0))).withFiller(TRAP_HOLE), traps, false, 2, true);
+        assertThat(d.theirLp()).as("Gemini Elf's attack goes through").isEqualTo(8000 - 1900);
+        assertThat(d.field()).contains(GEMINI);
+    }
+
     // ---- clearing before swinging: Giant Trunade
 
     @Test

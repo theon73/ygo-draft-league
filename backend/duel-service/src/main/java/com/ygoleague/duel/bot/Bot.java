@@ -24,9 +24,19 @@ public interface Bot {
      */
     default void knowDeck(java.util.List<Integer> main) {}
 
-    /** {@link #knowDeck} from a spec's player, when it has a deck. */
+    /**
+     * The opponent's Main Deck as they entered the duel (YGO-261; Theo, 2026-12-26): what a player who knows the format
+     * would expect from it, e.g. what Pyramid Turtle can bring out. Never its order, nor which cards are in hand.
+     */
+    default void knowOpponentDeck(java.util.List<Integer> main) {}
+
+    /** {@link #knowDeck} and {@link #knowOpponentDeck} from a spec's players, for those with a deck. */
     static void knowDeck(Bot bot, com.ygoleague.duel.api.DuelSpec spec, int player) {
         var deck = spec.players().get(player).deck();
         if (deck != null && deck.main() != null) bot.knowDeck(deck.main());
+        if (spec.players().size() == 2) {
+            var theirs = spec.players().get(1 - player).deck();
+            if (theirs != null && theirs.main() != null) bot.knowOpponentDeck(theirs.main());
+        }
     }
 }

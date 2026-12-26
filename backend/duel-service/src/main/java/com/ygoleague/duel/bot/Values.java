@@ -135,6 +135,37 @@ final class Values {
     }
 
     /**
+     * Whether {@code c}, on {@code owner}'s field, would negate and destroy an effect that targets it and can pay for
+     * it now (YGO-261: Owen's Superancient Deepsea King Coelacanth Tributes another monster to do it, and kept eating
+     * the bot's targeted cards). Cards that only might (an Archfiend's die) count when the odds are half or better. A
+     * card destroyed when targeted (Spirit Reaper) is still a fine target.
+     */
+    boolean refusesTargeting(Card c, Side owner) {
+        if (c.location() != LOCATION_MZONE || !c.faceUp() || !c.known()) return false;
+        for (CardTags.Protection p : tags.protection(c.code())) {
+            if (!"negates-targeting".equals(p.kind())) continue;
+            if (p.chance() != null && p.chance() < 0.5) continue;
+            if (canPay(p.cost(), c, owner)) return true;
+        }
+        return false;
+    }
+
+    private static boolean canPay(List<String> cost, Card source, Side owner) {
+        for (String k : cost) {
+            String[] kv = k.split(":", 2);
+            int n = 1;
+            try {
+                if (kv.length == 2) n = Integer.parseInt(kv[1]);
+            } catch (NumberFormatException ignored) {
+                // "?Cost.SelfChangePosition" and the like: payable
+            }
+            if (kv[0].equals("tribute") && owner.fieldMonsters().filter(m -> m.sequence() != source.sequence()).count() < n) return false;
+            if (kv[0].equals("discard") && owner.handCount() < n) return false;
+        }
+        return true;
+    }
+
+    /**
      * The cards on {@code side} an effect would act on: its zone and filters applied, and for a card that picks its own
      * target, the one it would pick (rule 3: Fissure takes the lowest-ATK monster, the turn player can't choose).
      */
@@ -147,6 +178,7 @@ final class Values {
         pool.removeIf(c -> source != null && c.controller() == source.controller() && c.location() == source.location()
                 && c.sequence() == source.sequence());
         pool.removeIf(c -> !passes(e, c));
+        if ("target".equals(e.scope())) pool.removeIf(c -> refusesTargeting(c, side));   // YGO-261: Coelacanth
         if ("pick".equals(e.scope()) && !pool.isEmpty()) {
             Comparator<Card> by = switch (e.pick() == null ? "" : e.pick()) {
                 case "lowest-atk" -> Comparator.comparingInt(Card::attack);

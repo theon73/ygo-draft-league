@@ -209,19 +209,22 @@ items:
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
 
-  - id: target-protection
-    title: Bots avoid targeting cards that punish or refuse it
-    status: next
+  - id: YGO-261
+    title: "The bot weighs what the opponent's card does back (Pyramid Turtle, Coelacanth)"
+    status: doing
     epic: bot-research
     notes: >
-      Owen's Superancient Deepsea King Coelacanth: Tribute another Fish to negate and destroy whatever targets it, no
-      limit; the bot kept wasting targeted cards on it. The tags now read it (YGO-232: `protect` in card-tags.jsonl,
-      CardTags.Protection; 2008 pool: 16 negate targeting, 4 grant it to others, 2 destroyed when targeted, 1
-      untargetable) and the learned bot's model sees them. Left, optional: the hand-written rule (don't target a
-      protected card, use untargeted removal or battle, strip cost fodder first).
-    links: [docs/bot-card-rules.md]
+      Theo's playtest notes (2026-12-26): Zach's Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki;
+      Owen's Coelacanth negated and destroyed every card that targeted it. Rule 27 in docs/bot-card-rules.md: a
+      floater's replacement (guessed from its text and the cards seen) counts against attacking it, unless a second
+      attacker beats it; a monster that burns back (Reflect Bounder, Zoma) counts the damage; the Demise plan follows
+      the card rules' "don't attack"; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
+      targeting is left out of targeted effects. Replays of the 36 duels of 2026-12-24 to 26: the Turtle attacks in Zach's duels 28, 29 and 32 and the Reflect Bounder
+      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere. After the YGO-262 report (Theo, 2026-12-26): the
+      bot knows the opponent's decklist (never order or hand), so a floater's replacement is the strongest fitting
+      monster their deck still holds (duel 27's Ryu Kokki); Ordeal of a Traveler's type call weighs the hand cards it
+      knows and their decklist (duel 24); a battle trick counts the bot's own face-down defender (Shrink, duels 15, 16).
 
-  # ---- League features after the next league ----
   - id: seat-handoff
     title: Hand a seat to another member
     status: idea
@@ -273,22 +276,6 @@ items:
       standard ones.
 
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
-  - id: YGO-260
-    title: "Playtest notes: roster names in league duels, board pick numbers, RPS ties, challenge pop-ups, crossed challenges"
-    status: doing
-    epic: league-extras
-    notes: >
-      Theo (2026-12-25) on Arena 3b: name the league roster, never the deck, so a deck's theme stays hidden without
-      anyone having to think about it (and no anonymous setting). In a game of a league match each player's roster name
-      is the line under their name on the duel screen, for both players and spectators; Player Duels and Gauntlet
-      duels show none. Also: the draft board's filled cells keep their pick number, and a rock-paper-scissors tie comes
-      down like any other round (both hands, "A tie") before the buttons come back (Theo: it went by unseen).
-      Challenges (Theo took the recommendations): a challenge pops up at once wherever you are, top right (bottom on a
-      phone), through a new per-person stream (/api/inbox/events) that also updates the bell. A Gauntlet challenge or
-      "Play again": Accept joins and opens it, Decline turns it down. A league match: Open / Later. A lobby invite:
-      Join / Not now. Held while you play a duel. Two people challenging each other at once land in one match: the
-      second Gauntlet challenge lands in the first (its rules); an invite back to someone whose lobby already invites
-      you points you at theirs instead of sending one. A pair lock lines up the two requests.
   - id: arena-cutouts
     title: "Arena 11: monsters cut out of their card art for the ace intro"
     status: next

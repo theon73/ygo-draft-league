@@ -112,6 +112,11 @@ public final class GenericBot implements Bot {
         memory.knowDeck(main);
     }
 
+    @Override
+    public void knowOpponentDeck(List<Integer> main) {
+        memory.knowOpponentDeck(main);
+    }
+
     /**
      * Hears why the bot didn't activate a card the engine offered in its Main Phase (YGO-207: the card-power run's
      * "why not played" report). The reason is the rule's own words, or which filter passed it over.
@@ -155,6 +160,7 @@ public final class GenericBot implements Bot {
             case SelectChain m -> chain(m, board);
             case SelectEffectYesNo m -> Answers.yesNo(effectYes(m, board));
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
+            case SelectOption m when m.options().equals(DECLARE_TYPE) -> Answers.index(cardTypeGuess(board));
             case SelectOption m -> Answers.index(option(m));
             // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
             case SelectCard m when !pairTargets.isEmpty() && m.min() == pairTargets.size() -> pair(m, board);
@@ -372,6 +378,50 @@ public final class GenericBot implements Bot {
         summonOwnWay = plan.way().own();
         plannedTributes = plan.tributes();
         return answer;
+    }
+
+    /** A prompt to call a card type, Monster, Spell or Trap (the core's strings 70 to 72): Ordeal of a Traveler's. */
+    static final List<Long> DECLARE_TYPE = List.of(70L, 71L, 72L);
+
+    /**
+     * The type to call for a random card from the opponent's hand (YGO-261, Theo's duel 24: attacking into Ordeal of a
+     * Traveler, the bot called Monster four times when the one card in hand had been shown to be a Trap). Each type
+     * weighs the hand cards the bot knows are of it, plus the unknown ones by the share of their decklist's remaining
+     * cards of that type (as built, never which are in hand). Ties go Monster, Spell, Trap. 0 Monster, 1 Spell, 2 Trap.
+     */
+    int cardTypeGuess(Board board) {
+        double[] weight = new double[3];
+        int known = 0;
+        for (var en : memory.opponentHand().entrySet()) {
+            int type = cards.card(en.getKey()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+            int k = cardType(type);
+            if (k < 0) continue;
+            weight[k] += en.getValue();
+            known += en.getValue();
+        }
+        int unknown = Math.max(0, board.opponent().handCount() - known);
+        if (unknown > 0) {
+            double[] share = new double[3];
+            double all = 0;
+            for (var en : memory.theirDeckLeft(board).entrySet()) {
+                int type = cards.card(en.getKey()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+                int k = cardType(type);
+                if (k < 0) continue;
+                share[k] += en.getValue();
+                all += en.getValue();
+            }
+            for (int k = 0; k < 3; k++) weight[k] += all > 0 ? unknown * share[k] / all : k == 0 ? unknown : 0;
+        }
+        int best = 0;
+        for (int k = 1; k < 3; k++) if (weight[k] > weight[best]) best = k;
+        return best;
+    }
+
+    private static int cardType(int type) {
+        if ((type & TYPE_MONSTER) != 0) return 0;
+        if ((type & TYPE_SPELL) != 0) return 1;
+        if ((type & TYPE_TRAP) != 0) return 2;
+        return -1;
     }
 
     /**
@@ -961,10 +1011,10 @@ public final class GenericBot implements Bot {
                 }
                 continue;
             }
-            Card target = bestTarget(c.attack(), targets, board);
+            Card target = bestTarget(c.attack(), c.sequence(), targets, board);
             if (target == null && rules.canBoost(c.code(), board)) {
                 // Injection Fairy Lily (YGO-141): with her boost, on a monster worth the LP it costs.
-                Card boosted = bestTarget(rules.battleAttack(c, board), targets, board);
+                Card boosted = bestTarget(rules.battleAttack(c, board), c.sequence(), targets, board);
                 if (boosted != null && rules.boostWorth(c.code(), boosted, board)) target = boosted;
             }
             if (target != null && !rules.worthAttackCost(c.code(), rules.values().value(target), board)) target = null;
@@ -1045,7 +1095,7 @@ public final class GenericBot implements Bot {
      * The most valuable of {@code targets} an attacker with {@code attack} ATK destroys and survives ({@link
      * #targetWorth}), or null.
      */
-    private Card bestTarget(int attack, List<Card> targets, Board board) {
+    private Card bestTarget(int attack, int from, List<Card> targets, Board board) {
         int strongest = targets.stream().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         Card best = null;
         for (Card t : targets) {
@@ -1054,7 +1104,12 @@ public final class GenericBot implements Bot {
             else if (!t.known()) good = attack >= rules.values().personality().faceDownAttack();
             else if (t.inAttack()) good = attack > t.attack() || (attack == t.attack() && t.attack() == strongest && attack > 0);
             else good = attack > t.defense();
-            if (good && (best == null || targetWorth(attack, t, board) > targetWorth(attack, best, board))) best = t;
+            // YGO-261: a monster that brings a replacement when destroyed in battle (Pyramid Turtle) is worth attacking
+            // only if destroying it gains more than what it brings.
+            if (good && (rules.replacementCost(t, from, board) > 0 || rules.attackBurn(t, attack, board) > 0)
+                    && targetWorth(attack, from, t, board) <= 0) good = false;
+            if (good && !t.inAttack() && rules.battleProof(t)) good = false;   // Spirit Reaper in Defense: nothing to gain
+            if (good && (best == null || targetWorth(attack, from, t, board) > targetWorth(attack, from, best, board))) best = t;
         }
         return best;
     }
@@ -1064,9 +1119,10 @@ public final class GenericBot implements Bot {
      * threat its effect poses: Snipe Hunter's removal) and the battle damage the attack deals. Theo's case: Giant Orc
      * attacked Renge's 2100 DEF rather than an Attack Position Snipe Hunter, by the bigger of ATK and DEF alone.
      */
-    private int targetWorth(int attack, Card t, Board board) {
+    private int targetWorth(int attack, int from, Card t, Board board) {
         int damage = t.faceUp() && t.inAttack() ? Math.max(0, attack - t.attack()) : 0;
-        return rules.values().worth(t, board) + damage;
+        // YGO-261: less what it brings (Pyramid Turtle) and what it burns back (Reflect Bounder)
+        return rules.values().worth(t, board) + damage - rules.replacementCost(t, from, board) - rules.attackBurn(t, attack, board);
     }
 
     /** The attack's target: the one planned, else the best one, else take the attack back. */
@@ -1081,7 +1137,7 @@ public final class GenericBot implements Bot {
         }
         Card mine = board.me().monsters().get(who);
         List<Card> targets = options.stream().map(board::find).toList();
-        Card best = mine == null ? null : bestTarget(mine.attack(),
+        Card best = mine == null ? null : bestTarget(mine.attack(), who,
                 targets.stream().filter(c -> c != null && c.controller() != board.seat()).toList(), board);
         if (best != null) return Answers.cards(List.of(targets.indexOf(best)));
         if (forcedAttack) {
@@ -1431,7 +1487,11 @@ public final class GenericBot implements Bot {
      */
     private int preference(CardRef ref, Board board) {
         int v = value(ref, board);
-        if (ref.controller() != board.seat()) return v;
+        if (ref.controller() != board.seat()) {
+            // YGO-261: a monster that negates and destroys what targets it (Coelacanth) comes last: the pick is wasted.
+            Card c = ref.location() == LOCATION_MZONE ? board.find(ref) : null;
+            return c != null && rules.refusesTargeting(c, board) ? Math.min(v, 0) - Values.CARD : v;
+        }
         if (ref.location() == LOCATION_DECK && ref.code() != 0 && recruiting(board))
             return rules.stats().attack(ref.code(), board.seat(), board) + rules.floaterValue(ref.code()) / 2;
         // YGO-170: a search takes the card that completes a pair in hand before the most valuable one.

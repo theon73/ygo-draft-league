@@ -526,8 +526,12 @@ final class CardRules {
         for (Card t : targets) {
             if (punishesAttack(t)) continue;
             int need = statToBeat(t) + 1;
+            // YGO-261: a monster that brings a replacement (Pyramid Turtle) is beaten only for more than it brings.
+            int guess = battleReplacement(t, board), worth = values.worth(t, board);
+            int replacement = attackers.stream().filter(a -> a > guess).count() >= 2 ? 0 : guess;   // a second attacker takes it
             for (int i = 0; i < attackers.size(); i++) {
-                if (attackers.get(i) >= need) {
+                int damage = t.faceUp() && t.inAttack() ? Math.max(0, attackers.get(i) - t.attack()) : 0;
+                if (attackers.get(i) >= need && worth + damage - replacement > 0) {
                     attackers.remove(i);
                     beaten.add(t);
                     break;
@@ -941,11 +945,16 @@ final class CardRules {
         if (attacker != null && target == null && attacker.controller() != board.seat())
             return directTrick(e, halves, attacker, board);
         if (attacker == null || target == null) return Verdict.no("not in a battle");
-        if (!attacker.faceUp() || !target.faceUp()) return Verdict.no("a face-down monster");
         boolean mineAttacks = attacker.controller() == board.seat();
         Card mine = mineAttacks ? attacker : target, theirs = mineAttacks ? target : attacker;
         // Halving goes on the opponent's monster (its current ATK stands in for the original it halves).
         int delta = halves ? -(theirs.attack() / 2) : e.atk();
+        // The card it goes on must be face-up. The bot's own face-down defender is fine when the trick goes on the
+        // attacker: the bot knows its DEF (YGO-261, Theo's duels 15 and 16: Shrink stayed Set while a Set Harpie Lady 1
+        // and Hunter Owl were attacked by monsters that halved would have bounced off).
+        Card on = delta > 0 ? mine : theirs;
+        if (!on.faceUp() || !theirs.faceUp() || !mine.faceUp() && (!mine.known() || mine.code() == 0))
+            return Verdict.no("a face-down monster");
         // +ATK goes on the bot's monster, -ATK on the opponent's (the stat that fights is ATK in Attack Position).
         int[] before = battle(attacker, target, 0, 0);
         int[] after = mineAttacks
@@ -953,7 +962,9 @@ final class CardRules {
                 : battle(attacker, target, delta < 0 ? delta : 0, delta > 0 ? delta : 0);
         // before/after: {attacker destroyed, target destroyed}
         int mineIdx = mineAttacks ? 0 : 1, theirsIdx = 1 - mineIdx;
-        int swing = (before[mineIdx] - after[mineIdx]) * values.value(mine)
+        // A face-down monster of the bot's is worth its DEF (values.value sees only "a card": it never saw it face-up).
+        int mineValue = mine.faceUp() ? values.value(mine) : Math.max(Values.CARD, mine.defense());
+        int swing = (before[mineIdx] - after[mineIdx]) * mineValue
                 + (after[theirsIdx] - before[theirsIdx]) * values.worth(theirs, board);
         if (swing <= 0) return Verdict.no("doesn't flip the battle");
         return new Verdict(swing - Values.CARD, delta > 0 ? mine.ref() : theirs.ref(), "flips the battle");
@@ -2272,6 +2283,128 @@ final class CardRules {
             }
         }
         return 0;
+    }
+
+    // ---- YGO-261: what the opponent's card does when the bot acts on it
+
+    /** The ATK the bot expects of a replacement it hasn't seen the like of: a strong monster that fits the text. */
+    static final int UNSEEN_REPLACEMENT = 2000;
+
+    /**
+     * What the opponent's monster {@code t} brings onto their field when the bot destroys it in battle, as the bot can
+     * guess it (Theo's case, YGO-261: Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki from the
+     * deck). Its text says what fits (a Zombie with up to 2000 DEF); the guess is the strongest ATK among the opponent's
+     * cards the bot has seen that fit, but at least a strong monster that fits ({@link #UNSEEN_REPLACEMENT}, less for a
+     * low Level limit), and never above the text's ATK limit (Mystic Tomato: 1500). A named card is that card's ATK.
+     * 0 when it brings nothing, the bot can't tell what it is, or the zone it summons from is empty. Fair information:
+     * only the card's text and cards the bot has seen.
+     */
+    int battleReplacement(Card t, Board board) {
+        if (t.controller() == board.seat()) return 0;
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return 0;
+        Board.Side them = board.opponent();
+        int best = 0;
+        for (CardTags.Effect e : values.tags().effects(seen.code())) {
+            String w = e.when();
+            if (!w.equals("trigger:destroyed-by-battle") && !w.equals("trigger:destroyed") && !w.equals("trigger:to-grave")) continue;
+            if (!e.does("specialsummon") || !"own".equals(e.side()) || e.zone() == null) continue;
+            boolean fromDeck = e.zone().contains("deck") && them.deckCount() > 0;
+            boolean fromHand = e.zone().contains("hand") && them.handCount() > 0;
+            if (!fromDeck && !fromHand) continue;
+            Integer atkLimit = null, named = null, levelLimit = null;
+            for (String f : e.filter()) {
+                if (f.startsWith("atk<=")) atkLimit = parseOr(f.substring(5), Values.CARD);
+                if (f.startsWith("code:")) named = parseOr(f.substring(5), 0);
+                if (f.startsWith("level<=")) levelLimit = parseOr(f.substring(7), 4);
+            }
+            int guess;
+            if (named != null && named != 0) {
+                guess = cards.card(named).map(d -> Math.max(0, d.attack())).orElse(Values.CARD);
+            } else if (values.memory().knowsTheirDeck()) {
+                // Their decklist (Theo, 2026-12-26): the strongest monster it still holds that fits. Duel 27: Pyramid
+                // Turtle with Ryu Kokki in the deck is a 2400 ATK replacement, not the 2000 guess.
+                guess = 0;
+                for (int code : values.memory().theirDeckLeft(board).keySet()) {
+                    var d = cards.card(code).orElse(null);
+                    if (d == null || (d.type() & TYPE_MONSTER) == 0) continue;
+                    Card c = new Card(code, t.controller(), LOCATION_DECK, 0, POS_FACEUP_ATTACK, true, d.type(), d.level(),
+                            d.attribute(), d.race(), d.attack(), d.defense());
+                    if (Values.passes(e.filter(), c, c)) guess = Math.max(guess, Math.max(0, d.attack()));
+                }
+                if (atkLimit != null) guess = Math.min(guess, atkLimit);
+            } else {
+                guess = levelLimit == null ? UNSEEN_REPLACEMENT : Math.min(UNSEEN_REPLACEMENT, 450 * levelLimit);
+                List<Card> theirs = new ArrayList<>(them.graveyard());
+                theirs.addAll(them.banished());
+                them.fieldMonsters().filter(c -> c.known() && c.faceUp()).forEach(theirs::add);
+                for (Card c : theirs) {
+                    if (c.known() && c.isMonster() && Values.passes(e.filter(), c, c)) guess = Math.max(guess, Math.max(0, c.attack()));
+                }
+                if (atkLimit != null) guess = Math.min(guess, atkLimit);
+            }
+            best = Math.max(best, guess);
+        }
+        return best;
+    }
+
+    /**
+     * Whether the opponent's {@code c} would negate and destroy an effect that targets it, and can pay for it now
+     * (YGO-261: Owen's Superancient Deepsea King Coelacanth, which Tributes another monster to do it, kept eating the
+     * bot's targeted cards). Cards that only might (an Archfiend's die) count when the odds are half or better. A card
+     * destroyed when targeted (Spirit Reaper) is no reason to look elsewhere.
+     */
+    /**
+     * The damage the bot takes for attacking {@code t} with {@code attack} ATK, from {@code t}'s own effect (YGO-261,
+     * people's duels: Mobius and Giga Gagagigo attacked Reflect Bounder for 2400 and 2650 back; Giga Gagagigo destroyed a
+     * Defense Position Zoma the Spirit for 2450). A burn tied to the battle with no fixed amount (Reflect Bounder in face-up
+     * Attack Position, Zoma) costs the attacker's ATK; a fixed one (Giant Germ) its amount.
+     */
+    int attackBurn(Card t, int attack, Board board) {
+        if (t.controller() == board.seat()) return 0;
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return 0;
+        int worst = 0;
+        for (CardTags.Effect e : values.tags().effects(seen.code())) {
+            String w = e.when();
+            boolean whenAttacked = w.equals("trigger:battle_confirm") && t.faceUp() && t.inAttack();
+            boolean whenDestroyed = w.equals("trigger:destroyed-by-battle") || w.equals("trigger:leaves-field");
+            if (!(whenAttacked || whenDestroyed || w.equals("trigger:battled")) || !e.does("damage")) continue;
+            for (CardTags.Amount a : e.amounts()) {
+                if (!"opp".equals(a.to())) continue;
+                worst = Math.max(worst, a.value() != null && a.per() == null ? a.value() : attack);
+            }
+        }
+        return worst;
+    }
+
+    /**
+     * What it costs the bot to destroy {@code t} in battle with its monster in zone {@code from}: the replacement it
+     * brings ({@link #battleReplacement}), or nothing when another of the bot's Attack Position monsters beats the
+     * replacement (YGO-261: Mystic Tomato is attacked when a second attacker takes what it brings, at most 1500 ATK).
+     * The bot doesn't track which monsters have attacked, so one that already has still counts.
+     */
+    int replacementCost(Card t, int from, Board board) {
+        int guess = battleReplacement(t, board);
+        if (guess == 0) return 0;
+        boolean answered = board.me().fieldMonsters().anyMatch(m -> m.sequence() != from && m.faceUp() && m.inAttack() && m.attack() > guess);
+        return answered ? 0 : guess;
+    }
+
+    /**
+     * Whether the opponent's monster can't be destroyed in battle (Spirit Reaper), as far as the bot can see: attacking
+     * it in Defense Position gains nothing (YGO-261: with Pyramid Turtle ruled out, the bot turned to Zach's Spirit
+     * Reaper instead).
+     */
+    boolean battleProof(Card t) {
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return false;
+        return values.tags().effects(seen.code()).stream().anyMatch(e -> "continuous".equals(e.when()) && e.does("battle-protect")
+                && e.filter().isEmpty());
+    }
+
+    boolean refusesTargeting(Card c, Board board) {
+        return c.controller() != board.seat() && values.refusesTargeting(c, board.opponent());
     }
 
     private static int parseOr(String s, int fallback) {
