@@ -222,6 +222,8 @@ items:
       the Gauntlet bot panel (Gauntlet bot games count for nothing). Deploy the duel service before the league app: an
       older duel service refuses the profile. Measured (Monarchs vs Zombies, 100 paired duels, seed 4242): the hard bot
       won 80%, today's bot 70% on the same seeds; a decision took a median 0.65 s, 95th percentile 1.0 s, on 4 threads.
+      The learned-judge path is stopped (docs/learned-bot/phase3b-ceiling.md): YGO-234 and YGO-262 stay parked on
+      their branches, not to be merged; the write-up rides here.
 
   - id: YGO-261
     title: "The bot weighs what the opponent's card does back (Pyramid Turtle, Coelacanth)"
@@ -327,17 +329,6 @@ items:
     notes: Not a launch blocker (Theo, 2026-12-04); by email until then. What to keep and remove is in PLANNING.md.
 
   # ---- Tooling ----
-
-  - id: learned-bot-phase-3
-    title: "Learned search bot, Phase 3 (the learned search)"
-    status: next
-    epic: bot-research
-    notes: >
-      After YGO-230 to 233 (Phase 0's report and rule fixes, the board description, the first model). At the bot's
-      Main Phase decisions, try each candidate in a copy of the duel and keep the one the model gives the best chance.
-      Gates G2 to G4: wins 55% or more against today's bot, right 60% or more in the branch-point test, a decision
-      under 1 s. Design doc (claude.ai/artifact/9hqtNDZqvYVea2oa7Gusip) is the source of truth.
-    links: [docs/learned-bot/phase2-first-model.md, docs/bot-development.md]
 
   - id: normal-summon-sound
     title: "Sounds: a new Normal Summon sound"

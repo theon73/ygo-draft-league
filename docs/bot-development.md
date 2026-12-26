@@ -96,5 +96,10 @@ times in three on the other Gauntlet decks and nearly three in four on random po
 five general rules. The order stands. Two lessons for the loop: always read the "leaving out chance" rate, and run the
 random decks (`pool=`), since drafted decks are where the general rules matter most and no plan backs them up.
 
+**Where that led (2026-12-26, YGO-262 and YGO-263):** the learned board score (step 2) didn't beat the rules, but
+judging the rules' own options by playing each out to the end did, so step 3 came as search after all: the opt-in
+hard bot. The learned judge is stopped; the reasoning and numbers are in `docs/learned-bot/phase3b-ceiling.md`. Step 1
+goes on, now fed by the review of people's duels against the bot as well as the branch-point test.
+
 Background: `docs/duel-sim-plan.md` (the duel sim and its bot levels), `docs/search-bot-spike.md` (YGO-165 and YGO-166
 results).
