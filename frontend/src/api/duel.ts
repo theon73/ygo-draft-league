@@ -24,6 +24,7 @@ export interface DuelSummary {
   result: DuelResult | null;
   createdAt: string;
   match: string | null; // a game of a match against a person: the match's lobby code
+  opponentAvatar?: number | null; // YGO-259: against a person, their avatar's artwork (absent: none, or the bot)
 }
 
 /**
@@ -127,7 +128,7 @@ export const duelApi = {
    * What you may watch of a duel that isn't yours (YGO-194): its match (a game of one), or its player and the bot's deck
    * (a practice duel). 404 for any other duel.
    */
-  watchable: (id: string) => apiGet<{ match: string | null; player: string | null; opponent: string | null }>(`/duels/${id}/watchable`),
+  watchable: (id: string) => apiGet<{ match: string | null; player: string | null; opponent: string | null; playerAvatar?: number | null }>(`/duels/${id}/watchable`),
   /** A spectator's connection to a practice duel against the bot (YGO-194): anyone signed in with its link. */
   watch: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/watch`),
   connection: (id: string) => apiPost<{ socketPath: string; token: string; expiresAt: string }>(`/duels/${id}/connection`),

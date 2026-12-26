@@ -116,9 +116,11 @@ class PracticeApiTest {
         // YGO-193: a practice duel is no match's game, so its link never leads anyone to a match to watch.
         send(get("/api/duels/" + practiceId + "/match"), kaiba, null).andExpect(status().isNotFound());
         // YGO-194: anyone else with its link watches it: Yugi against the bot, from the neutral seat.
+        jdbc.update("update app_user set avatar_card_id = (select min(id) from card), avatar_passcode = 46986414 where id = ?", yugi.getId());   // YGO-259: with their avatar
         send(get("/api/duels/" + practiceId + "/watchable"), kaiba, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.match").doesNotExist())
                 .andExpect(jsonPath("$.player").value("Yugi"))
+                .andExpect(jsonPath("$.playerAvatar").value(46986414))
                 .andExpect(jsonPath("$.opponent").isNotEmpty());
         when(service.spectatorToken(UUID.fromString(practiceId))).thenReturn(new DuelServiceClient.Token("watch-token", java.time.Instant.now()));
         send(post("/api/duels/" + practiceId + "/watch"), kaiba, null).andExpect(status().isOk())

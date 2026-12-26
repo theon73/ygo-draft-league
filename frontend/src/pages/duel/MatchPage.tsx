@@ -228,7 +228,7 @@ function WatchMatch({ m }: { m: MatchView }) {
       {!board && rematch && <p className="panel">{rematch}</p>}
       {shown && guest && (
         // A game on screen (YGO-202): the duel is a workspace, so the match's header joins the duel's own top line.
-        <WatchScreen duelId={shown} watch={{ code: m.code, host: m.host.name, guest: guest.name,
+        <WatchScreen duelId={shown} watch={{ code: m.code, host: m.host.name, guest: guest.name, hostAvatar: m.host.avatarPasscode, guestAvatar: guest.avatarPasscode,
           after: m.status === "PLAYING" && m.duelId !== shown ? undefined : after }} head={(
           <MatchLine m={m} badge={badge} after={<>
             {between && <span className="watch-note">{between}</span>}

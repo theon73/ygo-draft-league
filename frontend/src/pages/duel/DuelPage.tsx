@@ -67,7 +67,7 @@ const whoseLower = (sides: Sides, mine: boolean) => (sides.spectator ? whose(sid
  * A spectator's screen (YGO-193): a game of match `code`, its host at the bottom. `after`: under the game's result. A
  * practice duel against the bot (YGO-194) has no `code`: its player is the host, the bot the guest, `deck` the bot's deck.
  */
-export interface Watching { code?: string; host: string; guest: string; after?: string; deck?: string }
+export interface Watching { code?: string; host: string; guest: string; after?: string; deck?: string; hostAvatar?: number | null; guestAvatar?: number | null }
 
 /**
  * A spectator's duel screen (YGO-193): a game of a match, live, from a neutral seat (the host's side at the bottom, no
@@ -100,7 +100,7 @@ function useHandTest(duelId: string, replay: boolean, watching = false, onWatch?
         if (!live) return;
         if (w.match) navigate(`/duels/match/${w.match}`, { replace: true });
         else if (replay) navigate(`/duels/${duelId}`, { replace: true });
-        else onWatch?.({ host: w.player ?? "Player", guest: "Bot", deck: w.opponent ?? undefined });
+        else onWatch?.({ host: w.player ?? "Player", guest: "Bot", deck: w.opponent ?? undefined, hostAvatar: w.playerAvatar });
       }, () => {});
     });
     return () => { live = false; };
@@ -477,12 +477,13 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
 
   // YGO-240: the two players' panels. A spectator sees both names; a player sees their own name and picture, and the
   // opponent's name, or "Opponent" with its deck for a bot (a person's deck is never named: it's hidden information).
+  // YGO-259: a person's picture shows on the other side too (and both to spectators): it isn't hidden, unlike a deck.
   const botDeck = (name?: string | null) => name?.replace(/^\[Bot\]\s*/, "") || undefined;
   const players: { me: Player; them: Player } = watch
-    ? { me: { name: watch.host }, them: { name: watch.guest, sub: botDeck(watch.deck) } }
+    ? { me: { name: watch.host, avatar: watch.hostAvatar }, them: { name: watch.guest, sub: botDeck(watch.deck), avatar: watch.guestAvatar } }
     : {
       me: { name: session?.user?.displayName ?? "You", avatar: session?.user?.avatar },
-      them: person ? { name: opponentName } : { name: "Opponent", sub: botDeck(hand.summary?.opponent) },
+      them: person ? { name: opponentName, avatar: hand.summary?.opponentAvatar } : { name: "Opponent", sub: botDeck(hand.summary?.opponent) },
     };
   const turnLine = watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "Your turn" : person ? `${opponentName}'s turn` : "Opponent's turn";
   // The phases: on the line between the sides, or (Master Rule 4 and 5, whose middle row holds the Extra Monster Zones)
