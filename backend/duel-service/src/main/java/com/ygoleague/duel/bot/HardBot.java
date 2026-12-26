@@ -44,8 +44,9 @@ import static com.ygoleague.duel.engine.Board.MAIN2;
  * from its spec and every answer so far, then changed so it holds nothing the bot can't know. Both decks are reshuffled
  * (playout {@code r} shuffles {@code r} times, so every option of one playout meets the same draws), and the
  * opponent's hand and face-down cards are dealt anew from their own deck ({@link EngineDuel#redealHand},
- * {@link EngineDuel#redealSetCards}). What the bot does know: the opponent's decklist, as every bot now does. A known
- * limit: a card it knows is in their hand (searched, shown) is dealt anew too.
+ * {@link EngineDuel#redealSetCards}). What the bot does know stays: the opponent's decklist, as every bot now does, the
+ * hand cards it knows are there (searched, shown: {@link Memory#opponentHand}) and the face-down cards it was shown or
+ * saw face-up before ({@link Memory#recall}); only the rest are dealt anew.
  * <p>
  * <b>Cost</b> (YGO-262's measure, one core): a decision took a median 1.6 s, 95th percentile 3 s. The playouts run on
  * a shared pool of threads ({@code hardbot.threads}, default up to 4), and a decision has {@link #BUDGET_MILLIS}: what
@@ -93,6 +94,8 @@ public final class HardBot implements Bot {
     private final Cards cards;
     private final CardRules rules;
     private final long seed;
+    /** What it has seen of the opponent's cards, kept as its fallback keeps its own: what a re-deal leaves alone. */
+    private final Memory memory = new Memory();
 
     private DuelEngine engine;
     private DuelSpec spec;
@@ -132,13 +135,14 @@ public final class HardBot implements Bot {
     @Override
     public byte[] answer(Prompt prompt, Board board) {
         byte[] own = fallback.answer(prompt, board);   // always asked, so its own bookkeeping stays as if it played
+        memory.update(board, CardTags.shipped(), cards);
         if (!searching || engine == null || !(prompt instanceof SelectIdleCmd m) || !searchable(board)) return own;
         List<byte[]> tried = candidates(m, own, board);
         if (tried.size() < 2) return own;
         long start = System.nanoTime();
         DECISIONS.incrementAndGet();
         try {
-            return decide(tried, prompt.player(), own);
+            return decide(tried, prompt.player(), own, memory.opponentHand(), shownSetCards(board));
         } finally {
             long nanos = System.nanoTime() - start;
             NANOS.addAndGet(nanos);
@@ -172,8 +176,24 @@ public final class HardBot implements Bot {
         return out;
     }
 
-    /** The rules' pick ({@code tried}'s first) unless another option's playouts beat it by the margin. */
-    private byte[] decide(List<byte[]> tried, int seat, byte[] own) {
+    /**
+     * The opponent's face-down cards the bot knows (shown to it, or seen face-up before they were turned face-down), as
+     * {@link EngineDuel#redealSetCards(int, java.util.Set)} takes their zones.
+     */
+    private java.util.Set<Integer> shownSetCards(Board board) {
+        java.util.Set<Integer> zones = new java.util.HashSet<>();
+        java.util.stream.Stream.concat(board.opponent().fieldMonsters(), board.opponent().fieldSpells())
+                .filter(c -> !c.faceUp() && memory.recall(c) != null)
+                .forEach(c -> zones.add((c.location() & 0x7f) * 100 + c.sequence()));
+        return zones;
+    }
+
+    /**
+     * The rules' pick ({@code tried}'s first) unless another option's playouts beat it by the margin. {@code knownHand}
+     * and {@code shownSet}: what each playout's re-deal leaves in place.
+     */
+    private byte[] decide(List<byte[]> tried, int seat, byte[] own, java.util.Map<Integer, Integer> knownHand,
+                          java.util.Set<Integer> shownSet) {
         AtomicBoolean stop = new AtomicBoolean();
         List<byte[]> history = List.copyOf(this.history);
         long base = seed + 31L * history.size();
@@ -184,7 +204,7 @@ public final class HardBot implements Bot {
                 if (runs[i] == null) runs[i] = new ArrayList<>();
                 byte[] option = tried.get(i);
                 int shuffles = r;
-                runs[i].add(POOL.submit(() -> playOut(history, option, seat, shuffles, base, stop)));
+                runs[i].add(POOL.submit(() -> playOut(history, option, seat, shuffles, base, stop, knownHand, shownSet)));
             }
         }
         long deadline = System.nanoTime() + BUDGET_MILLIS * 1_000_000;
@@ -236,10 +256,12 @@ public final class HardBot implements Bot {
 
     /**
      * One playout: the duel replayed to this prompt, made fair (decks reshuffled {@code shuffles} times, the opponent's
-     * hand and face-down cards dealt anew), {@code option} answered, then today's bots playing both sides to the end.
+     * hand and face-down cards dealt anew, but for those the bot knows), {@code option} answered, then today's bots
+     * playing both sides to the end.
      * The seat's share of it won (a draw a half), or null when it didn't finish or the copy went wrong.
      */
-    private Float playOut(List<byte[]> history, byte[] option, int seat, int shuffles, long base, AtomicBoolean stop) {
+    private Float playOut(List<byte[]> history, byte[] option, int seat, int shuffles, long base, AtomicBoolean stop,
+                          java.util.Map<Integer, Integer> knownHand, java.util.Set<Integer> shownSet) {
         if (stop.get()) return null;
         PLAYOUTS_RUN.incrementAndGet();
         try (EngineDuel duel = engine.start(spec)) {
@@ -271,8 +293,8 @@ public final class HardBot implements Bot {
             }
             bySeat[seat].answer(here, duel.board(seat));
             duel.reshuffleDecks(shuffles);
-            duel.redealHand(1 - seat);
-            duel.redealSetCards(1 - seat);
+            duel.redealHand(1 - seat, knownHand);
+            duel.redealSetCards(1 - seat, shownSet);
             messages = duel.answer(option);
             if (refused(messages)) return null;
             for (int answers = 0; !duel.finished(); answers++) {

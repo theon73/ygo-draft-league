@@ -320,9 +320,18 @@ public final class EngineDuel implements AutoCloseable {
      * ran without an error.
      */
     public boolean redealHand(int seat) {
+        return redealHand(seat, java.util.Map.of());
+    }
+
+    /**
+     * {@link #redealHand(int)}, keeping the hand cards the other player knows are there (YGO-263: searched, shown):
+     * {@code keep} by code, with how many copies. Only the rest are dealt anew.
+     */
+    public boolean redealHand(int seat, java.util.Map<Integer, Integer> keep) {
         if (closed) throw new IllegalStateException("the duel is closed");
         return duel.runScript("redeal.lua", """
                 local p=%d
+                local keep=%s
                 local hand=Duel.GetFieldGroup(p,LOCATION_HAND,0)
                 local deck=Duel.GetFieldGroup(p,LOCATION_DECK,0)
                 local pool={}
@@ -333,7 +342,10 @@ public final class EngineDuel implements AutoCloseable {
                 end
                 local hc=hand:GetFirst()
                 while hc do
-                  if #pool>0 and not hc:IsType(TYPE_NORMAL) then
+                  local code=hc:GetCode()
+                  if keep[code] and keep[code]>0 then
+                    keep[code]=keep[code]-1
+                  elseif #pool>0 and not hc:IsType(TYPE_NORMAL) then
                     local i=Duel.GetRandomNumber(1,#pool)
                     if i<1 then i=1 elseif i>#pool then i=#pool end
                     local d=pool[i]
@@ -346,7 +358,14 @@ public final class EngineDuel implements AutoCloseable {
                   end
                   hc=hand:GetNext()
                 end
-                """.formatted(seat));
+                """.formatted(seat, luaTable(keep)));
+    }
+
+    /** A Lua table literal of {@code m}: {@code {[k]=v,...}}. */
+    private static String luaTable(java.util.Map<Integer, ?> m) {
+        StringBuilder b = new StringBuilder("{");
+        m.forEach((k, v) -> b.append('[').append((int) k).append("]=").append(v).append(','));
+        return b.append('}').toString();
     }
 
     /**
@@ -356,9 +375,21 @@ public final class EngineDuel implements AutoCloseable {
      * Only in a copy of a duel, never the one people play. Whether the script ran without an error.
      */
     public boolean redealSetCards(int seat) {
+        return redealSetCards(seat, java.util.Set.of());
+    }
+
+    /**
+     * {@link #redealSetCards(int)}, keeping the face-down cards the other player was shown (YGO-263: Mind Haxorz, a Set
+     * card it saw face-up before): {@code keep} holds their zones, as {@code location * 100 + sequence} (a Monster Zone
+     * is {@link Board#LOCATION_MZONE}, a Spell & Trap Zone {@link Board#LOCATION_SZONE}).
+     */
+    public boolean redealSetCards(int seat, java.util.Set<Integer> keep) {
         if (closed) throw new IllegalStateException("the duel is closed");
+        java.util.Map<Integer, Boolean> zones = new java.util.HashMap<>();
+        for (int z : keep) zones.put(z, true);
         return duel.runScript("redeal-set.lua", """
                 local p=%d
+                local keep=%s
                 local deck=Duel.GetFieldGroup(p,LOCATION_DECK,0)
                 local spells,monsters={},{}
                 local dc=deck:GetFirst()
@@ -368,7 +399,7 @@ public final class EngineDuel implements AutoCloseable {
                   dc=deck:GetNext()
                 end
                 local function swap(c,pool)
-                  if #pool==0 then return end
+                  if #pool==0 or keep[c:GetLocation()*100+c:GetSequence()] then return end
                   local i=Duel.GetRandomNumber(1,#pool)
                   if i<1 then i=1 elseif i>#pool then i=#pool end
                   local d=pool[i]
@@ -391,7 +422,7 @@ public final class EngineDuel implements AutoCloseable {
                   if c:IsFacedown() and not c:IsType(TYPE_NORMAL) and not c:IsType(TYPE_EXTRA) then swap(c,monsters) end
                   c=mz:GetNext()
                 end
-                """.formatted(seat));
+                """.formatted(seat, luaTable(zones)));
     }
 
     /**
