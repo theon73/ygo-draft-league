@@ -155,10 +155,15 @@ class MatchApiTest {
         send(get("/api/duels/" + first + "/match"), joey, null).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(code));
         send(get("/api/duels/" + UUID.randomUUID() + "/match"), joey, null).andExpect(status().isNotFound());
         // Both players have the game in their duels, against each other, and may connect to their own seat.
+        // YGO-259: and each sees the other's avatar (Kaiba has none).
+        jdbc.update("update app_user set avatar_card_id = (select min(id) from card), avatar_passcode = 46986414 where id = ?", yugi.getId());
         send(get("/api/duels"), kaiba, null).andExpect(jsonPath("$[0].opponent").value("Yugi"))
+                .andExpect(jsonPath("$[0].opponentAvatar").value(46986414))
                 .andExpect(jsonPath("$[0].player").value(1))
                 .andExpect(jsonPath("$[0].match").value(code));
-        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].opponent").value("Kaiba"));
+        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].opponent").value("Kaiba"))
+                .andExpect(jsonPath("$[0].opponentAvatar").doesNotExist());
+        send(get("/api/duels/" + first), kaiba, null).andExpect(jsonPath("$.opponentAvatar").value(46986414));
 
         // Kaiba wins game 1: Yugi, who lost, chooses who goes first.
         finish(first, 1);

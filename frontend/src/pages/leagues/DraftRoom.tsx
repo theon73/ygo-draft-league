@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { DraftSlot, DraftState, PickableSlot } from "../../api/client";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { DraftSlot, DraftState, OnTheClock, PickableSlot } from "../../api/client";
 import CardImage, { cardImageUrl } from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
 import PlayerAvatar from "../../components/PlayerAvatar";
@@ -214,7 +214,7 @@ export default function DraftWorkspace({ draft: d, pool, plan, board, selected, 
                 </div>
               ) : (
                 <>
-                  <RevealStage phase={phase} card={card} names={seats} />
+                  <RevealStage phase={phase} card={card} names={seats} clock={c} mySeat={shown.mySeat} />
                   <p className="room-status" aria-live="polite">
                     {phase !== "idle" && card ? <>{card.seat === shown.mySeat ? "You" : seats.get(card.seat)?.displayName} drafted <strong>{card.pick!.name}</strong></>
                       : d.held ? <>Paused{d.heldBy ? ` by ${d.heldBy}` : ""}</>
@@ -241,8 +241,12 @@ export default function DraftWorkspace({ draft: d, pool, plan, board, selected, 
   );
 }
 
-// The card in the middle: a face-down "?" waiting for the pick, then the reveal of the pick just made.
-function RevealStage({ phase, card, names }: { phase: Phase; card: DraftSlot | null; names: Map<number, DraftState["seats"][number]> }) {
+// The card in the middle: face down, naming the pick on the clock and who's making it (YGO-259), then the reveal of the
+// pick just made (its own number and drafter on the back as it turns).
+function RevealStage({ phase, card, names, clock, mySeat }: {
+  phase: Phase; card: DraftSlot | null; names: Map<number, DraftState["seats"][number]>; clock: OnTheClock | null; mySeat: number | null;
+}) {
+  const who = (seat: number) => (seat === mySeat ? "You" : names.get(seat)?.displayName);
   const active = phase !== "idle" && card;
   return (
     <div className={`reveal-stage phase-${phase}`}>
@@ -251,14 +255,14 @@ function RevealStage({ phase, card, names }: { phase: Phase; card: DraftSlot | n
         {active && (
           <div className="reveal-card picked" key={`pick-${card.overallPick}-${card.pick!.madeAt}`}>
             <div className="reveal-inner">
-              <div className="reveal-face back"><CardBack /></div>
+              <div className="reveal-face back"><CardBack pick={card.overallPick} who={who(card.seat)} mine={card.seat === mySeat} /></div>
               <div className="reveal-face front"><CardImage passcode={card.pick!.passcode} size="full" alt={card.pick!.name} /></div>
             </div>
           </div>
         )}
         {(!active || phase === "out") && (
           <div className={`reveal-card waiting${phase === "out" ? " incoming" : ""}`} key={phase === "out" ? "incoming" : "waiting"}>
-            <div className="reveal-face back"><CardBack /></div>
+            <div className="reveal-face back">{clock ? <CardBack pick={clock.overallPick} who={who(clock.seat)} mine={clock.seat === mySeat} /> : <CardBack />}</div>
           </div>
         )}
       </div>
@@ -271,14 +275,54 @@ function RevealStage({ phase, card, names }: { phase: Phase; card: DraftSlot | n
   );
 }
 
-// A card back in the style of the game's (a dark vortex in a brown frame, an oval at its heart), made in CSS: no
-// Konami artwork or logo.
-function CardBack() {
+/**
+ * The face-down card (YGO-259, Theo's pick of the options: "on the clock, in foil"): the site's own card back (the
+ * duel screen's pink and cyan diamond on violet) with a holo foil wash and a sheen that sweeps across while the pick
+ * is waited for, and on a plate the pick's number and who makes it, underlined in cyan for you and pink for anyone else.
+ * Drawn in the theme's colours; no Konami artwork or design. With no pick (the draft not running) it's the plain back.
+ */
+function CardBack({ pick, who, mine = false }: { pick?: number; who?: string; mine?: boolean }) {
+  const id = useId().replace(/[^A-Za-z0-9_-]/g, "");
+  const name = (who ?? "").toUpperCase();
+  const long = name.length > 11;
+  const diamond = (cx: number, cy: number, h: number) => (
+    <>
+      <path d={`M${cx} ${cy - h} L${cx + h} ${cy} L${cx} ${cy + h} L${cx - h} ${cy} Z`} className="pc-ring" strokeWidth={h * 0.2} />
+      <path d={`M${cx} ${cy - h * 0.444} L${cx + h * 0.444} ${cy} L${cx} ${cy + h * 0.444} L${cx - h * 0.444} ${cy} Z`} className="pc-gem" />
+    </>
+  );
   return (
-    <span className="card-back-big" aria-label="The next pick">
-      <span className="cb-vortex" aria-hidden />
-      <span className="cb-oval"><span>?</span></span>
-    </span>
+    <svg className="pick-card" viewBox="0 0 240 350" role="img" aria-label={pick === undefined ? "The next pick" : `Pick ${pick}${who ? `, ${who}` : ""}`}>
+      <defs>
+        <linearGradient id={`foil-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" className="pc-stop-you" /><stop offset="0.35" className="pc-stop-opp" />
+          <stop offset="0.65" className="pc-stop-gold" /><stop offset="1" className="pc-stop-you" />
+        </linearGradient>
+        <linearGradient id={`sheen-${id}`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset="0.5" stopColor="#fff" stopOpacity="0.55" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <pattern id={`lattice-${id}`} width="22" height="22" patternUnits="userSpaceOnUse">
+          <path d="M11 3 L19 11 L11 19 L3 11 Z" className="pc-lattice" />
+        </pattern>
+        <clipPath id={`clip-${id}`}><rect x="8" y="8" width="224" height="334" rx="10" /></clipPath>
+      </defs>
+      <rect x="4" y="4" width="232" height="342" rx="13" className="pc-frame" />
+      <g clipPath={`url(#clip-${id})`}>
+        <rect x="8" y="8" width="224" height="334" fill={`url(#foil-${id})`} opacity="0.28" />
+        <rect x="14" y="14" width="212" height="322" rx="6" fill={`url(#lattice-${id})`} />
+        <rect className="pc-sheen" x="-120" y="-40" width="90" height="440" fill={`url(#sheen-${id})`} />
+      </g>
+      {pick === undefined ? diamond(120, 175, 58) : (
+        <>
+          {diamond(120, 100, 40)}
+          <rect x="42" y="164" width="156" height="164" rx="12" className="pc-plate" />
+          <text x="120" y="194" textAnchor="middle" className="pc-label">PICK</text>
+          <text x="120" y="256" textAnchor="middle" className="pc-number">{pick}</text>
+          <rect x="64" y="280" width="112" height="3" rx="1.5" className={mine ? "pc-line you" : "pc-line opp"} />
+          {who && <text x="120" y="310" textAnchor="middle" className="pc-name" {...(long ? { textLength: 140, lengthAdjust: "spacingAndGlyphs" } : {})}>{long ? `${name.slice(0, 16)}${name.length > 16 ? "…" : ""}` : name}</text>}
+        </>
+      )}
+    </svg>
   );
 }
 

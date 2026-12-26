@@ -32,9 +32,13 @@ public class Duels {
     /** Where the browser connects (same origin: the site's Worker forwards it, Vite does locally) and with what. */
     public record Connection(String socketPath, String token, Instant expiresAt) {}
 
-    /** {@code match}: the lobby code of the match against a person this duel is a game of (YGO-148), else null. */
+    /**
+     * {@code match}: the lobby code of the match against a person this duel is a game of (YGO-148), else null.
+     * {@code opponentAvatar}: against a person, their profile avatar's artwork (a passcode), shown on the duel screen
+     * (YGO-259); null against the bot or when they have none.
+     */
     public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
-                       Instant createdAt, String match) {}
+                       Instant createdAt, String match, Long opponentAvatar) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -107,7 +111,7 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar());
     }
 
     /**
@@ -201,13 +205,13 @@ public class Duels {
      * name and the bot's deck ({@code player}, {@code opponent}). 404 for any other duel: hand tests and site admins' test
      * duels stay private.
      */
-    public record Watchable(String match, String player, String opponent) {}
+    public record Watchable(String match, String player, String opponent, Long playerAvatar) {}
 
     public Watchable watchable(UUID duel) {
         var match = db.sql("""
                         select m.code from player_duel d join duel_match m on m.id = d.match_id where d.duel_id = ? limit 1""")
                 .param(duel).query(String.class).optional();
-        if (match.isPresent()) return new Watchable(match.get(), null, null);
+        if (match.isPresent()) return new Watchable(match.get(), null, null, null);
         return practiceDuel(duel).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such duel"));
     }
 
@@ -219,9 +223,9 @@ public class Duels {
 
     private java.util.Optional<Watchable> practiceDuel(UUID duel) {
         return db.sql("""
-                        select u.display_name, d.opponent from player_duel d join app_user u on u.id = d.user_id
+                        select u.display_name, d.opponent, u.avatar_passcode from player_duel d join app_user u on u.id = d.user_id
                         where d.duel_id = ? and d.purpose = ? limit 1""")
-                .params(duel, PRACTICE).query((rs, n) -> new Watchable(null, rs.getString(1), rs.getString(2))).optional();
+                .params(duel, PRACTICE).query((rs, n) -> new Watchable(null, rs.getString(1), rs.getString(2), (Long) rs.getObject(3))).optional();
     }
 
     /** A spectator's token for a duel's socket (YGO-193); the caller checks they may watch it. */
@@ -252,12 +256,14 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar());
     }
 
     private static final String SELECT = """
             select duel_id, player, purpose, opponent, status, result::text, created_at,
-                   (select m.code from duel_match m where m.id = player_duel.match_id) from player_duel""";
+                   (select m.code from duel_match m where m.id = player_duel.match_id),
+                   (select u.avatar_passcode from player_duel o join app_user u on u.id = o.user_id
+                    where o.duel_id = player_duel.duel_id and o.player <> player_duel.player limit 1) from player_duel""";
 
     private View seat(UUID duel, long userId) {
         return db.sql(SELECT + " where duel_id = ? and user_id = ?").params(duel, userId).query(this::row)
@@ -267,6 +273,6 @@ public class Duels {
     private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant(),
-                rs.getString(8));
+                rs.getString(8), (Long) rs.getObject(9));
     }
 }
