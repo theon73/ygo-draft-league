@@ -1,0 +1,139 @@
+package com.ygoleague.duel.bot;
+
+import com.ygoleague.duel.engine.Answers;
+import com.ygoleague.duel.engine.Board;
+import com.ygoleague.duel.engine.Board.Card;
+import com.ygoleague.duel.engine.Message.Attacker;
+import com.ygoleague.duel.engine.Message.SelectBattleCmd;
+import com.ygoleague.duel.engine.Message.SelectCard;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static com.ygoleague.duel.bot.GenericBotTest.CARDS;
+import static com.ygoleague.duel.bot.GenericBotTest.ME;
+import static com.ygoleague.duel.bot.GenericBotTest.THEM;
+import static com.ygoleague.duel.bot.GenericBotTest.monster;
+import static com.ygoleague.duel.engine.Board.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * YGO-261: the bot weighs what the opponent's card does when it acts on it. Theo's playtest notes: Zach's Pyramid
+ * Turtle, attacked for a small gain, Special Summoned Ryu Kokki from the deck; Owen's Superancient Deepsea King
+ * Coelacanth negated and destroyed every card that targeted it.
+ */
+class OpponentCardConsequencesTest {
+
+    static final int PYRAMID_TURTLE = 77044671, RYU_KOKKI = 57281778, MYSTIC_TOMATO = 83011277, COELACANTH = 88307361, SPIRIT_REAPER = 23205979;
+    static final int RACE_ZOMBIE = 0x10, RACE_FISH = 0x20000;
+    static final int ATTACK = 1, TO_MAIN2 = 2;
+
+    static Card theirs(int code, int seq, int position, int race, int attack, int defense) {
+        return new Card(code, THEM, LOCATION_MZONE, seq, position, true, TYPE_MONSTER | 0x20, 4, 0, race, attack, defense);
+    }
+
+    static Card grave(int code, int seq, int race, int attack, int defense) {
+        return new Card(code, THEM, LOCATION_GRAVE, seq, POS_FACEUP_ATTACK, true, TYPE_MONSTER | 0x20, 6, 0, race, attack, defense);
+    }
+
+    static Board board(List<Card> mine, List<Card> theirs, List<Card> theirGrave, int theirDeck) {
+        return new Board(ME, ME, MAIN1, 5, new int[]{8000, 8000}, side(mine, List.of(), 30), side(theirs, theirGrave, theirDeck),
+                List.of(), List.of());
+    }
+
+    static Side side(List<Card> monsters, List<Card> grave, int deck) {
+        List<Card> zones = new ArrayList<>(Arrays.asList(new Card[7]));
+        for (Card c : monsters) zones.set(c.sequence(), c);
+        return new Side(zones, Arrays.asList(new Card[8]), List.of(), 0, grave, List.of(), deck, 0);
+    }
+
+    static byte[] battle(GenericBot bot, Card attacker, Board board) {
+        return bot.answer(new SelectBattleCmd(ME, List.of(), List.of(new Attacker(attacker.ref(), false)), true, true), board);
+    }
+
+    @Test
+    void doesNotAttackPyramidTurtleForLessThanWhatItBrings() {
+        Card knight = monster(ME, 0, 1900, 1500, POS_FACEUP_ATTACK);   // Zach's duel: Insect Knight, 700 damage, then Ryu Kokki
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_ATTACK, RACE_ZOMBIE, 1200, 1400);
+        assertThat(battle(new GenericBot(1, CARDS), knight, board(List.of(knight), List.of(turtle), List.of(), 30)))
+                .isEqualTo(Answers.command(TO_MAIN2, 0));
+
+        Card plain = monster(THEM, 0, 1200, 1400, POS_FACEUP_ATTACK);   // the same stats without the effect: attacked
+        assertThat(battle(new GenericBot(1, CARDS), knight, board(List.of(knight), List.of(plain), List.of(), 30)))
+                .isEqualTo(Answers.command(ATTACK, 0));
+    }
+
+    @Test
+    void attacksAFloaterWhenASecondAttackerBeatsWhatItBrings() {
+        // Mystic Tomato in Defense: one attacker destroys it, the other takes the 1500 ATK it brings (BotMisplaysEngineTest).
+        Card orc = monster(ME, 0, 2200, 0, POS_FACEUP_ATTACK);
+        Card elf = monster(ME, 1, 1900, 900, POS_FACEUP_ATTACK);
+        Card tomato = theirs(MYSTIC_TOMATO, 0, POS_FACEUP_DEFENSE, 0, 1400, 1100);
+        assertThat(battle(new GenericBot(1, CARDS), orc, board(List.of(orc, elf), List.of(tomato), List.of(), 30)))
+                .isEqualTo(Answers.command(ATTACK, 0));
+        assertThat(battle(new GenericBot(1, CARDS), orc, board(List.of(orc), List.of(tomato), List.of(), 30)))
+                .as("alone, it gains 1100 for 1500").isEqualTo(Answers.command(TO_MAIN2, 0));
+    }
+
+    @Test
+    void doesNotTurnToABattleProofMonsterInstead() {
+        // Zach's duel: with Pyramid Turtle ruled out, the next target was a Defense Position Spirit Reaper.
+        Card big = monster(ME, 0, 2450, 1500, POS_FACEUP_ATTACK);
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_DEFENSE, RACE_ZOMBIE, 1200, 1400);
+        Card reaper = theirs(SPIRIT_REAPER, 1, POS_FACEUP_DEFENSE, RACE_ZOMBIE, 300, 200);
+        assertThat(battle(new GenericBot(1, CARDS), big, board(List.of(big), List.of(turtle, reaper), List.of(), 30)))
+                .isEqualTo(Answers.command(TO_MAIN2, 0));
+    }
+
+    @Test
+    void attacksPyramidTurtleWhenTheirDeckIsEmpty() {
+        Card knight = monster(ME, 0, 1900, 1500, POS_FACEUP_ATTACK);
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_ATTACK, RACE_ZOMBIE, 1200, 1400);
+        assertThat(battle(new GenericBot(1, CARDS), knight, board(List.of(knight), List.of(turtle), List.of(), 0)))
+                .isEqualTo(Answers.command(ATTACK, 0));
+    }
+
+    @Test
+    void stillAttacksAFloaterWhenTheGainIsBigger() {
+        // Mystic Tomato brings at most 1500 ATK; a 2400 attacker gains its 1400 and 1000 damage.
+        Card big = monster(ME, 0, 2400, 1000, POS_FACEUP_ATTACK);
+        Card tomato = theirs(MYSTIC_TOMATO, 0, POS_FACEUP_ATTACK, 0, 1400, 1100);
+        assertThat(battle(new GenericBot(1, CARDS), big, board(List.of(big), List.of(tomato), List.of(), 30)))
+                .isEqualTo(Answers.command(ATTACK, 0));
+    }
+
+    @Test
+    void guessesTheReplacementFromTheTextAndWhatItHasSeen() {
+        CardRules rules = new CardRules(new Values(CardTags.shipped()), CARDS);
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_ATTACK, RACE_ZOMBIE, 1200, 1400);
+        assertThat(rules.battleReplacement(turtle, board(List.of(), List.of(turtle), List.of(), 30)))
+                .as("nothing seen: a strong Zombie that fits").isEqualTo(CardRules.UNSEEN_REPLACEMENT);
+        Card kokki = grave(RYU_KOKKI, 0, RACE_ZOMBIE, 2400, 2000);
+        assertThat(rules.battleReplacement(turtle, board(List.of(), List.of(turtle), List.of(kokki), 30)))
+                .as("a Ryu Kokki seen").isEqualTo(2400);
+        Card tomato = theirs(MYSTIC_TOMATO, 0, POS_FACEUP_ATTACK, 0, 1400, 1100);
+        assertThat(rules.battleReplacement(tomato, board(List.of(), List.of(tomato), List.of(), 30)))
+                .as("the text's ATK limit").isEqualTo(1500);
+        Card plain = monster(THEM, 1, 1200, 1400, POS_FACEUP_ATTACK);
+        assertThat(rules.battleReplacement(plain, board(List.of(), List.of(plain), List.of(), 30))).isZero();
+        Card hidden = new Card(0, THEM, LOCATION_MZONE, 2, POS_FACEDOWN_DEFENSE, false, TYPE_MONSTER, 0, 0, 0, 0, 0);
+        assertThat(rules.battleReplacement(hidden, board(List.of(), List.of(hidden), List.of(), 30)))
+                .as("a Set monster it hasn't seen: no guess").isZero();
+    }
+
+    @Test
+    void targetsAnotherMonsterThanACoelacanthThatCanPayToNegate() {
+        Card king = theirs(COELACANTH, 0, POS_FACEUP_ATTACK, RACE_FISH, 2800, 2200);
+        Card fish = theirs(1999, 1, POS_FACEUP_ATTACK, RACE_FISH, 1000, 1000);
+        Board board = board(List.of(), List.of(king, fish), List.of(), 30);
+        byte[] pick = new GenericBot(1, CARDS).answer(new SelectCard(ME, false, 1, 1, List.of(king.ref(), fish.ref())), board);
+        assertThat(pick).as("the other monster").isEqualTo(Answers.cards(List.of(1)));
+
+        Board alone = board(List.of(), List.of(king), List.of(), 30);
+        Values values = new Values(CardTags.shipped());
+        assertThat(values.refusesTargeting(king, alone.opponent())).as("nothing to Tribute: it can't negate").isFalse();
+        assertThat(values.refusesTargeting(king, board.opponent())).isTrue();
+    }
+}

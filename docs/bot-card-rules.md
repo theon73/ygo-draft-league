@@ -41,6 +41,7 @@ Counts are cards in the March 2008 pool whose scripts declare that effect catego
 | 24 | Floaters (Sangan, Mystic Tomato, Giant Rat, Spirit Reaper) | Decided, built (YGO-122) |
 | 25 | Card Trooper and Cyber Valley | Decided, built (YGO-122) |
 | 26 | Effects instead of attacking (Black Luster Soldier - Envoy, Chaos Sorcerer) | Decided, built (YGO-122) |
+| 27 | What the opponent's card does back (Pyramid Turtle, Coelacanth) | Built (YGO-261), Theo to confirm |
 
 **Scenario tests (Theo, 2026-12-07):** every rule gets tests that set up a board (the engine starts duels from a spec
 with cards placed) and check the bot plays it the way Theo would, his examples first (the Demise and Torrential
@@ -659,6 +660,32 @@ Rat and similar (a summon from the deck), Spirit Reaper, Card Trooper (a draw).
 when choosing a monster to Set, a floater's DEF counts plus what it brings (a searched or summoned monster's value, a
 draw as one card), the way flip monsters get theirs (rule 18). A Sangan beats a bare 1400-DEF monster, not a 2000-DEF
 wall. Attacking into bigger monsters with them on purpose: not wanted.
+
+## 27. What the opponent's card does back
+
+Theo's playtest notes (2026-12-26): the bot acts on an opponent's card without weighing what that card does in
+response. Zach's Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki (2400) from the deck, which hit
+back the next turn; Owen's Superancient Deepsea King Coelacanth negated and destroyed each card that targeted it.
+
+**Built (YGO-261), Theo to confirm:**
+
+- **Floaters of theirs.** When the bot would destroy an opponent's monster in battle, what that monster brings counts
+  against the gain: a monster that Special Summons a replacement from the deck or hand when destroyed. The bot can't
+  know which card comes, so it guesses from the text: the strongest card that fits among the opponent's cards it has
+  seen, but at least a strong one (2000 ATK, less for a low Level limit), and never above the text's ATK limit (Mystic
+  Tomato: 1500). It attacks only when the target, plus any battle damage, is worth more than that. The replacement
+  doesn't count when another of the bot's Attack Position monsters beats it (Tomato in Defense: one attacker destroys
+  it, the other takes what comes), nor when their deck is empty. Searches and draws (Sangan) are not counted: no board
+  presence comes of them at once.
+- **Battle-proof monsters.** A Spirit Reaper in Defense Position gains nothing when attacked, so it is no longer a
+  fallback target.
+- **Cards that refuse targeting.** A face-up monster that negates and destroys what targets it (Coelacanth, the
+  Archfiends with a die of half or better) and can pay for it now (another monster to Tribute, a card to discard) is
+  left out of what a targeted effect would hit, so the bot doesn't use a targeted card on it alone, and picks another
+  target when it has one. A card destroyed when targeted (Spirit Reaper) is still a fine target.
+
+Judgement calls made without Theo (YGO-261 report): the 2000 guess, the second-attacker exception, and not counting
+searches.
 
 ## 25. Card Trooper and Cyber Valley
 

@@ -526,8 +526,12 @@ final class CardRules {
         for (Card t : targets) {
             if (punishesAttack(t)) continue;
             int need = statToBeat(t) + 1;
+            // YGO-261: a monster that brings a replacement (Pyramid Turtle) is beaten only for more than it brings.
+            int guess = battleReplacement(t, board), worth = values.worth(t, board);
+            int replacement = attackers.stream().filter(a -> a > guess).count() >= 2 ? 0 : guess;   // a second attacker takes it
             for (int i = 0; i < attackers.size(); i++) {
-                if (attackers.get(i) >= need) {
+                int damage = t.faceUp() && t.inAttack() ? Math.max(0, attackers.get(i) - t.attack()) : 0;
+                if (attackers.get(i) >= need && worth + damage - replacement > 0) {
                     attackers.remove(i);
                     beaten.add(t);
                     break;
@@ -2272,6 +2276,92 @@ final class CardRules {
             }
         }
         return 0;
+    }
+
+    // ---- YGO-261: what the opponent's card does when the bot acts on it
+
+    /** The ATK the bot expects of a replacement it hasn't seen the like of: a strong monster that fits the text. */
+    static final int UNSEEN_REPLACEMENT = 2000;
+
+    /**
+     * What the opponent's monster {@code t} brings onto their field when the bot destroys it in battle, as the bot can
+     * guess it (Theo's case, YGO-261: Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki from the
+     * deck). Its text says what fits (a Zombie with up to 2000 DEF); the guess is the strongest ATK among the opponent's
+     * cards the bot has seen that fit, but at least a strong monster that fits ({@link #UNSEEN_REPLACEMENT}, less for a
+     * low Level limit), and never above the text's ATK limit (Mystic Tomato: 1500). A named card is that card's ATK.
+     * 0 when it brings nothing, the bot can't tell what it is, or the zone it summons from is empty. Fair information:
+     * only the card's text and cards the bot has seen.
+     */
+    int battleReplacement(Card t, Board board) {
+        if (t.controller() == board.seat()) return 0;
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return 0;
+        Board.Side them = board.opponent();
+        int best = 0;
+        for (CardTags.Effect e : values.tags().effects(seen.code())) {
+            String w = e.when();
+            if (!w.equals("trigger:destroyed-by-battle") && !w.equals("trigger:destroyed") && !w.equals("trigger:to-grave")) continue;
+            if (!e.does("specialsummon") || !"own".equals(e.side()) || e.zone() == null) continue;
+            boolean fromDeck = e.zone().contains("deck") && them.deckCount() > 0;
+            boolean fromHand = e.zone().contains("hand") && them.handCount() > 0;
+            if (!fromDeck && !fromHand) continue;
+            Integer atkLimit = null, named = null, levelLimit = null;
+            for (String f : e.filter()) {
+                if (f.startsWith("atk<=")) atkLimit = parseOr(f.substring(5), Values.CARD);
+                if (f.startsWith("code:")) named = parseOr(f.substring(5), 0);
+                if (f.startsWith("level<=")) levelLimit = parseOr(f.substring(7), 4);
+            }
+            int guess;
+            if (named != null && named != 0) {
+                guess = cards.card(named).map(d -> Math.max(0, d.attack())).orElse(Values.CARD);
+            } else {
+                guess = levelLimit == null ? UNSEEN_REPLACEMENT : Math.min(UNSEEN_REPLACEMENT, 450 * levelLimit);
+                List<Card> theirs = new ArrayList<>(them.graveyard());
+                theirs.addAll(them.banished());
+                them.fieldMonsters().filter(c -> c.known() && c.faceUp()).forEach(theirs::add);
+                for (Card c : theirs) {
+                    if (c.known() && c.isMonster() && Values.passes(e.filter(), c, c)) guess = Math.max(guess, Math.max(0, c.attack()));
+                }
+                if (atkLimit != null) guess = Math.min(guess, atkLimit);
+            }
+            best = Math.max(best, guess);
+        }
+        return best;
+    }
+
+    /**
+     * Whether the opponent's {@code c} would negate and destroy an effect that targets it, and can pay for it now
+     * (YGO-261: Owen's Superancient Deepsea King Coelacanth, which Tributes another monster to do it, kept eating the
+     * bot's targeted cards). Cards that only might (an Archfiend's die) count when the odds are half or better. A card
+     * destroyed when targeted (Spirit Reaper) is no reason to look elsewhere.
+     */
+    /**
+     * What it costs the bot to destroy {@code t} in battle with its monster in zone {@code from}: the replacement it
+     * brings ({@link #battleReplacement}), or nothing when another of the bot's Attack Position monsters beats the
+     * replacement (YGO-261: Mystic Tomato is attacked when a second attacker takes what it brings, at most 1500 ATK).
+     * The bot doesn't track which monsters have attacked, so one that already has still counts.
+     */
+    int replacementCost(Card t, int from, Board board) {
+        int guess = battleReplacement(t, board);
+        if (guess == 0) return 0;
+        boolean answered = board.me().fieldMonsters().anyMatch(m -> m.sequence() != from && m.faceUp() && m.inAttack() && m.attack() > guess);
+        return answered ? 0 : guess;
+    }
+
+    /**
+     * Whether the opponent's monster can't be destroyed in battle (Spirit Reaper), as far as the bot can see: attacking
+     * it in Defense Position gains nothing (YGO-261: with Pyramid Turtle ruled out, the bot turned to Zach's Spirit
+     * Reaper instead).
+     */
+    boolean battleProof(Card t) {
+        Card seen = t.known() && t.faceUp() ? t : values.memory().recall(t);
+        if (seen == null || seen.code() == 0) return false;
+        return values.tags().effects(seen.code()).stream().anyMatch(e -> "continuous".equals(e.when()) && e.does("battle-protect")
+                && e.filter().isEmpty());
+    }
+
+    boolean refusesTargeting(Card c, Board board) {
+        return c.controller() != board.seat() && values.refusesTargeting(c, board.opponent());
     }
 
     private static int parseOr(String s, int fallback) {
