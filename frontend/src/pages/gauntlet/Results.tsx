@@ -310,10 +310,11 @@ function BotPanel({ gauntletId, bots, cant }: { gauntletId: string; bots: Gauntl
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [hardBot, setHardBot] = useState(false);   // YGO-263
   const duel = async (bot: GauntletPlayerRef) => {
     setBusy(bot.playerId);
     try {
-      const { id } = await apiPost<{ id: string }>(`/gauntlets/${gauntletId}/bot-duel`, { botId: bot.playerId });
+      const { id } = await apiPost<{ id: string }>(`/gauntlets/${gauntletId}/bot-duel`, { botId: bot.playerId, hardBot });
       navigate(`/duels/${id}`);
     } catch (e) {
       toast((e as Error).message, "bad");
@@ -327,6 +328,14 @@ function BotPanel({ gauntletId, bots, cant }: { gauntletId: string; bots: Gauntl
         <InfoTip label="Bots">
           Each bot drafted its deck as it joined. Games against bots are listed below but don't count for standings, the
           ladder rating or card stats. Add more bots from the Players list.
+        </InfoTip>
+        <label className="check small" title="It plays its options out before choosing: its turns can take several seconds.">
+          <input type="checkbox" checked={hardBot} onChange={(e) => setHardBot(e.target.checked)} />
+          Hard bot
+        </label>
+        <InfoTip label="Hard bot">
+          The hard bot plays each of its options out a few times before choosing, so it thinks for several seconds on its
+          turns. It knows your decklist, as every bot does, but never your hand or the order of your deck.
         </InfoTip>
       </div>
       <ul className="gauntlet-duel-list">

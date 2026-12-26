@@ -209,6 +209,22 @@ items:
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
 
+  - id: YGO-263
+    title: "Hard bot: an opt-in bot that plays its options out before choosing"
+    status: doing
+    epic: bot-research
+    notes: >
+      Theo, 2026-12-26, after the YGO-262 report: expose the playout bot as an opt-in "hard bot" with a short note on its
+      longer turns. Profile `hard` (HardBot): in its own Main Phase, up to 6 options (the rules' pick, then a quick
+      score's best) are each played out 4 times by today's bots in fair copies of the duel; another option replaces the
+      rules' pick only when it wins more than a quarter more of its playouts. Playouts on a shared pool (up to 4
+      threads), 4 s per decision; no search while a duel's log is replayed. "Hard bot" box in the practice lobby and on
+      the Gauntlet bot panel (Gauntlet bot games count for nothing). Deploy the duel service before the league app: an
+      older duel service refuses the profile. Measured (Monarchs vs Zombies, 100 paired duels, seed 4242): the hard bot
+      won 80%, today's bot 70% on the same seeds; a decision took a median 0.65 s, 95th percentile 1.0 s, on 4 threads.
+      The learned-judge path is stopped (docs/learned-bot/phase3b-ceiling.md): YGO-234 and YGO-262 stay parked on
+      their branches, not to be merged; the write-up rides here.
+
   - id: YGO-261
     title: "The bot weighs what the opponent's card does back (Pyramid Turtle, Coelacanth)"
     status: doing
@@ -313,17 +329,6 @@ items:
     notes: Not a launch blocker (Theo, 2026-12-04); by email until then. What to keep and remove is in PLANNING.md.
 
   # ---- Tooling ----
-
-  - id: learned-bot-phase-3
-    title: "Learned search bot, Phase 3 (the learned search)"
-    status: next
-    epic: bot-research
-    notes: >
-      After YGO-230 to 233 (Phase 0's report and rule fixes, the board description, the first model). At the bot's
-      Main Phase decisions, try each candidate in a copy of the duel and keep the one the model gives the best chance.
-      Gates G2 to G4: wins 55% or more against today's bot, right 60% or more in the branch-point test, a decision
-      under 1 s. Design doc (claude.ai/artifact/9hqtNDZqvYVea2oa7Gusip) is the source of truth.
-    links: [docs/learned-bot/phase2-first-model.md, docs/bot-development.md]
 
   - id: normal-summon-sound
     title: "Sounds: a new Normal Summon sound"

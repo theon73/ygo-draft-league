@@ -5,6 +5,7 @@ import com.ygoleague.duel.api.DuelSpec;
 import com.ygoleague.duel.bot.Bot;
 import com.ygoleague.duel.bot.Bots;
 import com.ygoleague.duel.bot.Cards;
+import com.ygoleague.duel.bot.HardBot;
 import com.ygoleague.duel.bot.RandomBot;
 import com.ygoleague.duel.engine.Answers;
 import com.ygoleague.duel.engine.Board;
@@ -69,6 +70,8 @@ public final class LiveDuel implements AutoCloseable {
     private final DuelSpec spec;
     private final EngineDuel duel;
     private final Bot[] bots = new Bot[2], fallbacks = new Bot[2];   // by player; null for a human
+    /** Every answer the core took, in order (YGO-263: the hard bot replays them into its copies of the duel). */
+    private final List<byte[]> taken = new java.util.concurrent.CopyOnWriteArrayList<>();
     private int answers;
     private DuelResult conceded;   // or timed out, or abandoned: an end the core didn't decide
     /** By player: how a person is asked "respond?" (YGO-148, YGO-235). */
@@ -97,10 +100,33 @@ public final class LiveDuel implements AutoCloseable {
             if (player.controller() == DuelSpec.Controller.BOT) {
                 bots[p] = Bots.create(player.bot(), player.plan(), player.personality(), Bots.seed(spec, p), cards);
                 com.ygoleague.duel.bot.Bot.knowDeck(bots[p], spec, p);
+                if (bots[p] instanceof HardBot h) {
+                    h.attach(engine, spec, taken);
+                    h.searching(false);   // until the duel is live: a replay's answers are thrown away
+                }
                 fallbacks[p] = new RandomBot(Bots.seed(spec, p) ^ 0x5DEECE66DL, cards);
             }
         }
         duel.advance();
+    }
+
+    /** The bots' answers count from here on: a hard bot searches again (YGO-263). */
+    private LiveDuel live() {
+        for (Bot b : bots) if (b instanceof HardBot h) h.searching(true);
+        return this;
+    }
+
+    /** {@link EngineDuel#answer}, the answer kept in {@link #taken} when the core takes it. */
+    private List<Message> send(byte[] answer, boolean onTheirBehalf) {
+        List<Message> messages = duel.answer(answer, onTheirBehalf);
+        if (!refused(messages)) taken.add(answer);
+        return messages;
+    }
+
+    private List<Message> send(byte[] answer) {
+        List<Message> messages = duel.answer(answer);
+        if (!refused(messages)) taken.add(answer);
+        return messages;
     }
 
     /**
@@ -110,7 +136,7 @@ public final class LiveDuel implements AutoCloseable {
      * @throws IllegalArgumentException if the spec can't be played
      */
     public static LiveDuel start(DuelSpec spec, DuelEngine engine) {
-        return new LiveDuel(spec, engine);
+        return new LiveDuel(spec, engine).live();
     }
 
     /** Rebuilds a duel from its spec and every answer given, in order. Bots don't play past the log. */
@@ -144,12 +170,12 @@ public final class LiveDuel implements AutoCloseable {
                 // A pass the service gave for a human keeps what they haven't seen, as it did live.
                 byte[] given = d.bots[player] == null ? forThem(p, Respond.AUTOMATIC) : null;
                 boolean onTheirBehalf = given != null && java.util.Arrays.equals(l.answer(), given);
-                if (refused(d.duel.answer(l.answer(), onTheirBehalf)))
+                if (refused(d.send(l.answer(), onTheirBehalf)))
                     throw new ReplayFailed("answer " + l.seq() + " was refused on replay");
                 d.answers++;
                 afterEach.accept(d);
             }
-            return d;
+            return d.live();
         } catch (ReplayFailed | RuntimeException e) {
             d.close();
             throw e;
@@ -170,7 +196,7 @@ public final class LiveDuel implements AutoCloseable {
     public List<Logged> answer(int player, byte[] answer, Runnable afterEach) {
         Prompt p = promptFor(player).orElseThrow(() -> new IllegalStateException("nothing is waiting for player " + player));
         if (bots[player] != null) throw new IllegalStateException("player " + player + " is a bot");
-        if (refused(duel.answer(answer))) return List.of();
+        if (refused(send(answer))) return List.of();
         List<Logged> out = new ArrayList<>();
         out.add(new Logged(answers++, player, answer));
         afterEach.run();
@@ -200,7 +226,7 @@ public final class LiveDuel implements AutoCloseable {
                 byte[] given = forThem(p, respond[player]);
                 if (given == null) break;
                 // Their "what happened" keeps growing: they haven't seen this moment (the start of their turn, say).
-                if (refused(duel.answer(given, true))) break;
+                if (refused(send(given, true))) break;
                 out.add(new Logged(answers++, player, given));
                 continue;
             }
@@ -230,7 +256,7 @@ public final class LiveDuel implements AutoCloseable {
             }
         }
         byte[] none = Answers.none();
-        if (!refused(duel.answer(none))) {
+        if (!refused(send(none))) {
             LOG.warn("Bot for player {} found no answer for {}; cancelled it", player, p);
             return none;
         }
@@ -246,7 +272,7 @@ public final class LiveDuel implements AutoCloseable {
             LOG.warn("{} for player {} failed on {}", bot.getClass().getSimpleName(), player, p, e);
             return null;
         }
-        return a != null && !refused(duel.answer(a)) ? a : null;
+        return a != null && !refused(send(a)) ? a : null;
     }
 
     /** For tests: a bot of the test's in a seat (a bot that fails, say). */

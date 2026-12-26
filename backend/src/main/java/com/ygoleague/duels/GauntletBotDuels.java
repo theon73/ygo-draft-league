@@ -32,8 +32,9 @@ public class GauntletBotDuels {
      * Which bot, and the lobby's settings for the duel; each optional, as in a practice duel. {@code botId}: the bot's
      * player id; missing means the Gauntlet's first bot.
      */
+    /** {@code hardBot}: the hard bot (YGO-263), opted in to; missing reads as today's bot. */
     public record Start(String botId, Integer startingLp, Integer botLp, Integer startingHand, Integer drawPerTurn,
-                        Practice.FirstPlayer firstPlayer, Integer masterRule) {}
+                        Practice.FirstPlayer firstPlayer, Integer masterRule, Boolean hardBot) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -59,13 +60,13 @@ public class GauntletBotDuels {
     public UUID start(String gauntletId, Start s, CurrentUser user) {
         settle();
         ResultsView view = results.results(gauntletId, user);
-        Start x = s == null ? new Start(null, null, null, null, null, null, null) : s;
+        Start x = s == null ? new Start(null, null, null, null, null, null, null, null) : s;
         GauntletResults.PlayerRef bot = view.bots().stream().filter(b -> x.botId() == null || b.playerId().equals(x.botId()))
                 .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This Gauntlet has no such bot"));
         if (view.cantDuelBot() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, view.cantDuelBot());
         GauntletService.PlayerView me = gauntlets.view(gauntletId, user).you();
         Practice.Settings settings = new Practice.Settings(me.playerId(), bot.playerId(), null, null, x.startingLp(),
-                x.botLp(), x.startingHand(), x.drawPerTurn(), x.firstPlayer(), null, false, false, x.masterRule());
+                x.botLp(), x.startingHand(), x.drawPerTurn(), x.firstPlayer(), null, false, false, x.masterRule(), x.hardBot());
         UUID duel = practice.start(user.userId(), settings);
         long gauntlet = ids.decode(PublicIdType.GAUNTLET, gauntletId).orElseThrow();
         db.sql("""

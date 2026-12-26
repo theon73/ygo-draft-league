@@ -12,6 +12,7 @@ A bot answers every prompt the engine gives one seat (`bot/Bot.java`). The profi
 | `generic` | `GenericBot`: the card rules over the board's value | Every bot duel; the default |
 | `generic` + a game plan | A deck's plan (`bot/plans/`) asked first, `GenericBot` for the rest (`LayeredBot`) | Bot decks that have a plan, picked on the Bot Decks page |
 | `search` | `SearchBot`: tries its Main Phase options in a copy of the duel (YGO-165) | Simulations only, as a misplay finder |
+| `hard` | `HardBot`: today's bot (with its plan), except that in its own Main Phase it plays up to 6 options out to the end of the duel 4 times each, in copies made fair (decks reshuffled, the opponent's hand and Set cards dealt anew from their deck), and plays the one that wins clearly more (YGO-263, from YGO-262's ceiling experiment) | People opt in ("Hard bot" in the practice lobby and on a Gauntlet's bot panel); seconds a turn. Threads: `-Dhardbot.threads` (default up to 4), time per decision `-Dhardbot.budgetMillis` (4000). `duelSim botA=hard` measures it |
 | `random`, `passive`, `generic-plain` | Level 0, a do-nothing opponent, the generic bot without card knowledge | Tests, hand tests, measuring what card knowledge is worth |
 
 Inside the generic bot, in order of authority:
@@ -94,6 +95,11 @@ raised the question whether step 1 was chasing noise. It isn't: with chance left
 times in three on the other Gauntlet decks and nearly three in four on random pool decks, where its findings became
 five general rules. The order stands. Two lessons for the loop: always read the "leaving out chance" rate, and run the
 random decks (`pool=`), since drafted decks are where the general rules matter most and no plan backs them up.
+
+**Where that led (2026-12-26, YGO-262 and YGO-263):** the learned board score (step 2) didn't beat the rules, but
+judging the rules' own options by playing each out to the end did, so step 3 came as search after all: the opt-in
+hard bot. The learned judge is stopped; the reasoning and numbers are in `docs/learned-bot/phase3b-ceiling.md`. Step 1
+goes on, now fed by the review of people's duels against the bot as well as the branch-point test.
 
 Background: `docs/duel-sim-plan.md` (the duel sim and its bot levels), `docs/search-bot-spike.md` (YGO-165 and YGO-166
 results).

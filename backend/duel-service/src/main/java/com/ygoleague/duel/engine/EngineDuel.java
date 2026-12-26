@@ -299,6 +299,133 @@ public final class EngineDuel implements AutoCloseable {
     }
 
     /**
+     * Shuffles both Main Decks {@code times} times with the core's own random numbers (YGO-234, YGO-263: a playout's own
+     * future from the same position, so the cards to come differ while the board and hands stay). Only in a copy of a
+     * duel, never the one people play. The core's shuffle is written to run inside an effect: run alone, it shuffles and
+     * then fails to hand control back, an error that's expected here and dropped.
+     */
+    public void reshuffleDecks(int times) {
+        if (closed) throw new IllegalStateException("the duel is closed");
+        for (int i = 0; i < times; i++) {
+            duel.runScript("reshuffle.lua", "Duel.ShuffleDeck(0)");
+            duel.runScript("reshuffle.lua", "Duel.ShuffleDeck(1)");
+        }
+    }
+
+    /**
+     * Deals {@code seat} a different hand from their own Main Deck, in place (YGO-262: a playout that doesn't know the
+     * opponent's hand). Each hand card trades identities with a random card of the same deck, with the core's own random
+     * numbers, so the hand and deck together hold the same cards. Normal Monsters stay out of it: the core keeps a
+     * card's old effects when it becomes one. Only in a copy of a duel, never the one people play. Whether the script
+     * ran without an error.
+     */
+    public boolean redealHand(int seat) {
+        return redealHand(seat, java.util.Map.of());
+    }
+
+    /**
+     * {@link #redealHand(int)}, keeping the hand cards the other player knows are there (YGO-263: searched, shown):
+     * {@code keep} by code, with how many copies. Only the rest are dealt anew.
+     */
+    public boolean redealHand(int seat, java.util.Map<Integer, Integer> keep) {
+        if (closed) throw new IllegalStateException("the duel is closed");
+        return duel.runScript("redeal.lua", """
+                local p=%d
+                local keep=%s
+                local hand=Duel.GetFieldGroup(p,LOCATION_HAND,0)
+                local deck=Duel.GetFieldGroup(p,LOCATION_DECK,0)
+                local pool={}
+                local dc=deck:GetFirst()
+                while dc do
+                  if not dc:IsType(TYPE_NORMAL) then table.insert(pool,dc) end
+                  dc=deck:GetNext()
+                end
+                local hc=hand:GetFirst()
+                while hc do
+                  local code=hc:GetCode()
+                  if keep[code] and keep[code]>0 then
+                    keep[code]=keep[code]-1
+                  elseif #pool>0 and not hc:IsType(TYPE_NORMAL) then
+                    local i=Duel.GetRandomNumber(1,#pool)
+                    if i<1 then i=1 elseif i>#pool then i=#pool end
+                    local d=pool[i]
+                    local a,b=hc:GetOriginalCode(),d:GetOriginalCode()
+                    if a~=b then
+                      hc:Recreate(b,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true)
+                      d:Recreate(a,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true)
+                    end
+                    table.remove(pool,i)
+                  end
+                  hc=hand:GetNext()
+                end
+                """.formatted(seat, luaTable(keep)));
+    }
+
+    /** A Lua table literal of {@code m}: {@code {[k]=v,...}}. */
+    private static String luaTable(java.util.Map<Integer, ?> m) {
+        StringBuilder b = new StringBuilder("{");
+        m.forEach((k, v) -> b.append('[').append((int) k).append("]=").append(v).append(','));
+        return b.append('}').toString();
+    }
+
+    /**
+     * {@link #redealHand} for {@code seat}'s face-down cards on the field: each Set Spell or Trap trades identities with a
+     * random Spell or Trap of their Main Deck (not a Field Spell), each face-down monster with a random monster of it
+     * (not a Normal Monster, as in {@link #redealHand}). YGO-262: a playout that doesn't know the opponent's Set cards.
+     * Only in a copy of a duel, never the one people play. Whether the script ran without an error.
+     */
+    public boolean redealSetCards(int seat) {
+        return redealSetCards(seat, java.util.Set.of());
+    }
+
+    /**
+     * {@link #redealSetCards(int)}, keeping the face-down cards the other player was shown (YGO-263: Mind Haxorz, a Set
+     * card it saw face-up before): {@code keep} holds their zones, as {@code location * 100 + sequence} (a Monster Zone
+     * is {@link Board#LOCATION_MZONE}, a Spell & Trap Zone {@link Board#LOCATION_SZONE}).
+     */
+    public boolean redealSetCards(int seat, java.util.Set<Integer> keep) {
+        if (closed) throw new IllegalStateException("the duel is closed");
+        java.util.Map<Integer, Boolean> zones = new java.util.HashMap<>();
+        for (int z : keep) zones.put(z, true);
+        return duel.runScript("redeal-set.lua", """
+                local p=%d
+                local keep=%s
+                local deck=Duel.GetFieldGroup(p,LOCATION_DECK,0)
+                local spells,monsters={},{}
+                local dc=deck:GetFirst()
+                while dc do
+                  if dc:IsType(TYPE_SPELL+TYPE_TRAP) and not dc:IsType(TYPE_FIELD) then table.insert(spells,dc)
+                  elseif dc:IsType(TYPE_MONSTER) and not dc:IsType(TYPE_NORMAL) and not dc:IsType(TYPE_PENDULUM) then table.insert(monsters,dc) end
+                  dc=deck:GetNext()
+                end
+                local function swap(c,pool)
+                  if #pool==0 or keep[c:GetLocation()*100+c:GetSequence()] then return end
+                  local i=Duel.GetRandomNumber(1,#pool)
+                  if i<1 then i=1 elseif i>#pool then i=#pool end
+                  local d=pool[i]
+                  local a,b=c:GetOriginalCode(),d:GetOriginalCode()
+                  if a~=b then
+                    c:Recreate(b,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true)
+                    d:Recreate(a,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,nil,true)
+                  end
+                  table.remove(pool,i)
+                end
+                local st=Duel.GetFieldGroup(p,LOCATION_SZONE,0)
+                local c=st:GetFirst()
+                while c do
+                  if c:IsFacedown() and c:GetSequence()<5 and not c:IsType(TYPE_FIELD) then swap(c,spells) end
+                  c=st:GetNext()
+                end
+                local mz=Duel.GetFieldGroup(p,LOCATION_MZONE,0)
+                c=mz:GetFirst()
+                while c do
+                  if c:IsFacedown() and not c:IsType(TYPE_NORMAL) and not c:IsType(TYPE_EXTRA) then swap(c,monsters) end
+                  c=mz:GetNext()
+                end
+                """.formatted(seat, luaTable(zones)));
+    }
+
+    /**
      * A seat's Main Deck in order, as engine codes, bottom first: the last one is drawn next (YGO-154). Nobody sees this
      * during a duel; a finished duel's replay shows it, for "could I have won" analysis. Reads the duel, never changes it.
      */

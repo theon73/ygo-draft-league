@@ -269,6 +269,15 @@ public final class Simulation {
             System.out.printf(Locale.ROOT, "  search: %d Main Phase decisions, %.1f tries each, %.1f ms each, %d changed (%.1f%%), %d copies that didn't match%n",
                     searches, (double) SearchBot.TRIES.get() / searches, SearchBot.NANOS.get() / 1e6 / searches,
                     SearchBot.OVERRIDES.get(), 100.0 * SearchBot.OVERRIDES.get() / searches, SearchBot.MISMATCHES.get());
+        long hard = HardBot.DECISIONS.get();
+        if (hard > 0) {   // the hard bot's numbers (YGO-263)
+            int[] ms = HardBot.MILLIS.stream().mapToInt(Integer::intValue).sorted().toArray();
+            java.util.function.IntUnaryOperator pct = q -> ms.length == 0 ? 0 : ms[Math.min(ms.length - 1, ms.length * q / 100)];
+            System.out.printf(Locale.ROOT, "  hard bot: %d decisions, %d changed (%.1f%%), %d playouts; decision median %d ms, 95th %d ms, max %d ms; %d out of time, %d copies out of step%n",
+                    hard, HardBot.OVERRIDES.get(), 100.0 * HardBot.OVERRIDES.get() / hard, HardBot.PLAYOUTS_RUN.get(),
+                    pct.applyAsInt(50), pct.applyAsInt(95), ms.length == 0 ? 0 : ms[ms.length - 1], HardBot.OUT_OF_TIME.get(),
+                    HardBot.OUT_OF_STEP.get());
+        }
     }
 
     private static String name(Path deck) {
