@@ -391,6 +391,16 @@ dialog.confirm .dialog-actions { display: flex; justify-content: flex-end; gap: 
   background: var(--weave), var(--surface-3); border: 1px solid var(--border); box-shadow: 0 3px 0 var(--edge), var(--shadow); font-size: 0.9rem; animation: toast-in 0.18s ease-out; }
 .toast::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--good); flex: 0 0 auto; }
 .toast.bad::before { background: var(--bad); }
+/* A challenge (YGO-260): top right under the header, until answered; full width on a phone. */
+.challenge-toasts { position: fixed; z-index: 101; top: 4.25rem; right: 1rem; width: min(24rem, calc(100vw - 2rem));
+  display: flex; flex-direction: column; gap: 0.5rem; }
+.challenge-toast { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.7rem; align-items: center; padding: 0.75rem 0.85rem;
+  border-radius: var(--radius); background: var(--weave), var(--surface-3); border: 1px solid var(--accent-line);
+  box-shadow: 0 3px 0 var(--edge), var(--shadow); animation: toast-in 0.18s ease-out; }
+.challenge-toast-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.challenge-toast-text strong { font-size: 0.92rem; line-height: 1.25; }
+.challenge-toast-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.4rem; }
+@media (max-width: 760px) { .challenge-toasts { top: auto; bottom: 1rem; right: 0.75rem; left: 0.75rem; width: auto; } }
 .toast.bad { color: var(--text); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(0.4rem); } }
 
@@ -615,6 +625,8 @@ table.board td.slot > div { padding: 0.1rem 0.15rem; }
 .board-pick { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 10rem; vertical-align: middle; text-align: left; }
 .board-art.card-image-small { width: 18px; flex: 0 0 auto; border-radius: 2px; }
 .board-name { overflow: hidden; text-overflow: ellipsis; }
+/* YGO-260: a filled cell keeps its pick number, quiet, in front of the card. */
+.board-no { flex: 0 0 auto; color: var(--text-3); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
 .board-pick sup { font-size: 0.65rem; }
 /* The draft plan (YGO-138): available cards in order (the first is what an auto-pick takes), then the gone ones, greyed. */
 .plan-intro { margin: 0 0 0.5rem; }
@@ -3549,6 +3561,8 @@ button.sort-dir { border-top-left-radius: 0; border-bottom-left-radius: 0; margi
 .rps-reveal-side .rps-icon { width: 4.5rem; height: 4.5rem; color: var(--text-2);
   animation: rps-shake calc(var(--reveal-ms, 2800ms) * 0.35) ease-out both, rps-won 0.4s ease calc(var(--reveal-ms, 2800ms) * 0.5) both; }
 .rps-reveal-side:not(.won) .rps-icon { animation-name: rps-shake, rps-lost; }
+.rps-reveal.tie .rps-reveal-side .rps-icon { animation-name: rps-shake, none; }   /* a tie: no one fades (YGO-260) */
+.rps-tie { font-weight: 600; margin: 0.25rem 0 0.5rem; }
 @keyframes rps-won { to { color: var(--accent); filter: drop-shadow(0 0 10px rgba(var(--glow), 0.45)); } }
 @keyframes rps-lost { to { opacity: 0.45; } }
 .match-reveal-result { text-align: center; animation: match-coin-result var(--reveal-ms, 2800ms) ease both; }

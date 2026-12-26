@@ -136,10 +136,14 @@ class LeagueDuelApiTest {
         send(get(checkUrl + joeyBadDeck), joey, null).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0]").value(org.hamcrest.Matchers.containsString("Bee")));
         send(get(checkUrl + joeyDeck), joey, null).andExpect(jsonPath("$.length()").value(0));
-        // Kaiba starts it: reserved for Joey, under the league's rules.
+        // Kaiba starts it: reserved for Joey, under the league's rules. Kaiba has named his roster, Joey hasn't (YGO-260).
+        jdbc.update("update season_player set team_name = 'Kaiba Corp' where league_member_id in (select id from league_member where user_id = ?)",
+                kaiba.getId());
         String code = read(start(kaiba, match, kaibaDeck).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.guest.name").value("Joey"))
+                .andExpect(jsonPath("$.host.team").value("Kaiba Corp"))
+                .andExpect(jsonPath("$.guest.team").doesNotExist())
                 .andExpect(jsonPath("$.settings.bestOf").value(3))
                 .andExpect(jsonPath("$.settings.masterRule").value(3))
                 .andExpect(jsonPath("$.league.league").value("Battle City"))
@@ -160,6 +164,12 @@ class LeagueDuelApiTest {
 
         // Kaiba wins two games: the match is over and the result is in the league, final.
         game(code, kaiba, joey, 0);
+        // The duel screen shows each player's roster name under their name: never a deck's.
+        String first = read(send(get("/api/duels/matches/" + code), kaiba, null), "$.games[0].duelId");
+        send(get("/api/duels/" + first), kaiba, null)
+                .andExpect(jsonPath("$.team").value("Kaiba Corp")).andExpect(jsonPath("$.opponentTeam").doesNotExist());
+        send(get("/api/duels/" + first), joey, null)
+                .andExpect(jsonPath("$.team").doesNotExist()).andExpect(jsonPath("$.opponentTeam").value("Kaiba Corp"));
         ArgumentCaptor<DuelSpec> spec = ArgumentCaptor.forClass(DuelSpec.class);
         verify(service).start(spec.capture());
         assertThat(spec.getValue().rules().ruleset()).isEqualTo(DuelSpec.Ruleset.masterRule(3));

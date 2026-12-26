@@ -60,6 +60,7 @@ class GauntletDuelApiTest {
     @Autowired Matches matches;
     @MockitoBean CardImageService images;
     @MockitoBean DuelServiceClient service;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean com.ygoleague.inbox.InboxEvents inboxEvents;
 
     AppUser yugi, kaiba, joey, mai;
     String gauntlet, kaibaPlayer, joeyPlayer;
@@ -206,6 +207,23 @@ class GauntletDuelApiTest {
         send(get("/api/duels/matches/" + code), yugi, null).andExpect(jsonPath("$.declined").value(true))
                 .andExpect(jsonPath("$.forfeitedBy").doesNotExist());
         send(post("/api/duels/matches/" + code + "/join"), kaiba, "{}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void challengesThatCrossLandInOneMatch() throws Exception {
+        String yugiPlayer = ids.encode(PublicIdType.GAUNTLET_PLAYER, yugiP);
+        String code = JsonPath.read(challenge(yugi, kaibaPlayer, "{\"bestOf\": 3}").andReturn().getResponse().getContentAsString(), "$.code");
+        verify(inboxEvents).changed(kaiba.getId());   // Kaiba's open pages hear of it at once (YGO-260)
+        // Kaiba challenges Yugi before he's seen it: he lands in Yugi's, under its rules, and Yugi isn't told twice.
+        challenge(kaiba, yugiPlayer, "{}").andExpect(jsonPath("$.code").value(code)).andExpect(jsonPath("$.you").value(1))
+                .andExpect(jsonPath("$.settings.bestOf").value(3));
+        assertThat(jdbc.queryForObject("select count(*) from duel_match", Integer.class)).isOne();
+        assertThat(jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'DUEL_INVITE'", Integer.class, yugi.getId()))
+                .isZero();
+        // Turned down, a new challenge is a new match.
+        send(post("/api/duels/matches/" + code + "/decline"), kaiba, null).andExpect(jsonPath("$.status").value("CANCELLED"));
+        challenge(kaiba, yugiPlayer, "{}").andExpect(jsonPath("$.code").value(org.hamcrest.Matchers.not(code)))
+                .andExpect(jsonPath("$.you").value(0));
     }
 
     // ---- helpers

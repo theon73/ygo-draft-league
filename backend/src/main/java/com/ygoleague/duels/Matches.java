@@ -158,7 +158,14 @@ public class Matches {
 
     public record InviteRequest(String userId) {}
 
-    public record Person(String userId, String name, Long avatarPasscode) {}
+    /**
+     * {@code joinInstead}: the invite wasn't sent because the person already invited you to an open lobby of theirs
+     * (YGO-260, two people inviting each other at once): its code, to join that one instead. Null when it was sent.
+     */
+    public record InviteResult(String joinInstead) {}
+
+    /** {@code team}: in a league match, the player's roster name in that league (YGO-260); else null. */
+    public record Person(String userId, String name, Long avatarPasscode, String team) {}
 
     /**
      * A game of the match: its duel, and once over, the winner (0 the host, 1 the guest, null a draw) and how.
@@ -326,8 +333,8 @@ public class Matches {
     public List<Person> people(CurrentUser user) {
         Friends.FriendsView f = friends.view(user);
         List<Person> out = new ArrayList<>();
-        for (Friends.Person p : f.friends()) out.add(new Person(p.userId(), p.name(), p.avatarPasscode()));
-        for (Friends.Suggestion s : f.suggestions()) out.add(new Person(s.userId(), s.name(), s.avatarPasscode()));
+        for (Friends.Person p : f.friends()) out.add(new Person(p.userId(), p.name(), p.avatarPasscode(), null));
+        for (Friends.Suggestion s : f.suggestions()) out.add(new Person(s.userId(), s.name(), s.avatarPasscode(), null));
         return out;
     }
 
@@ -359,6 +366,13 @@ public class Matches {
         Settings asked = req.settings() == null ? Settings.defaults() : req.settings();
         Settings s = new Settings(null, null, null, null, asked.bestOf(), asked.turnSeconds(), asked.firstTurn(), asked.masterRule(), null);
         check(s);
+        // Crossed challenges (YGO-260): if they challenged you first, in this Gauntlet, you land in theirs (under its
+        // rules) rather than in a second match. The pair's lock makes two challenges sent at the same moment line up.
+        lockPair(user.userId(), p.opponentUserId());
+        String crossed = db.sql("select code from duel_match where host_id = ? and guest_id = ? and gauntlet_id = ? and status = 'OPEN' and not ("
+                        + STALE + ") order by id desc limit 1")
+                .params(p.opponentUserId(), user.userId(), p.gauntletId()).query(String.class).optional().orElse(null);
+        if (crossed != null) return view(crossed, user);
         String mine = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.me()), theirs = ids.encode(PublicIdType.GAUNTLET_PLAYER, p.opponent());
         practice.personDeck(user.userId(), mine, null, "Your");
         String code = open(user.userId(), mine, p.opponentUserId(), theirs, s, p.gauntletId(), null, null);
@@ -610,9 +624,12 @@ public class Matches {
         return view(m, you);
     }
 
-    /** Invites someone to an open lobby of yours: a friend, or someone you share a Gauntlet or league with. */
+    /**
+     * Invites someone to an open lobby of yours: a friend, or someone you share a Gauntlet or league with. If they've
+     * already invited you to an open lobby of theirs (YGO-260), nothing is sent and you're pointed at theirs.
+     */
     @Transactional
-    public void invite(String code, InviteRequest req, CurrentUser user) {
+    public InviteResult invite(String code, InviteRequest req, CurrentUser user) {
         M m = lock(code);
         if (m.hostId != user.userId()) throw notFound();
         if (!"OPEN".equals(m.status)) throw conflict("This lobby is no longer open");
@@ -621,8 +638,28 @@ public class Matches {
         if (target == null || people(user).stream().noneMatch(p -> p.userId().equals(target)))
             throw bad("You can invite your friends and people you share a Gauntlet or league with");
         long to = ids.decode(PublicIdType.USER, target).orElseThrow(Matches::notFound);
+        lockPair(user.userId(), to);
+        // An invite is only a notification, so theirs is found by its link.
+        String theirs = db.sql("""
+                        select code from duel_match m where host_id = ? and guest_id is null and status = 'OPEN' and not (%s)
+                        and exists (select 1 from notification n where n.user_id = ? and n.actor_id = m.host_id
+                                    and n.kind = 'DUEL_INVITE' and n.link = '/duels/match/' || m.code)
+                        order by id desc limit 1""".formatted(STALE))
+                .params(to, user.userId()).query(String.class).optional().orElse(null);
+        if (theirs != null) return new InviteResult(theirs);
         inbox.send(to, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(), user.displayName() + " challenged you to a duel",
                 describe(m.settings), link(m)));
+        return new InviteResult(null);
+    }
+
+    /**
+     * Serialises challenges and invites between two people (two sent at the same moment would otherwise both be made):
+     * a transaction advisory lock on the pair, released at commit. The same key as {@code Friends}' pair lock, which
+     * only means the two wait for each other.
+     */
+    private void lockPair(long a, long b) {
+        db.sql("select pg_advisory_xact_lock(cast(? as int), cast(? as int))")
+                .params((int) Math.min(a, b), (int) Math.max(a, b)).query((rs, n) -> 1).single();
     }
 
     /** Closes your open lobby (no one joined yet). */
@@ -868,7 +905,7 @@ public class Matches {
                 : new GauntletRef(ids.encode(PublicIdType.GAUNTLET, m.gauntletId), gauntletName(m.gauntletId));
         boolean declined = "CANCELLED".equals(m.status) && m.forfeitedBy != null;
         LeagueRef league = m.seasonMatchId == null ? null : leagueRef(m.seasonMatchId);
-        return new View(m.code, m.status, person(m.hostId), m.guestId == null ? null : person(m.guestId), you, m.settings,
+        return new View(m.code, m.status, person(m.hostId, m.seasonMatchId), m.guestId == null ? null : person(m.guestId, m.seasonMatchId), you, m.settings,
                 banListName, yourDeck, m.hostWins, m.guestWins, decisionView(m.decision, you), m.duelId, games, winner,
                 declined ? null : m.forfeitedBy, m.createdAt, gauntlet, "OPEN".equals(m.status) && m.guestId != null, declined,
                 "FINISHED".equals(m.status) ? rematchOf(m.id) : null, league, m.replay,
@@ -897,9 +934,15 @@ public class Matches {
                 open ? null : d.host(), open ? null : d.guest(), d.ties(), d.heads(), d.call(), d.chooser(), d.first());
     }
 
-    private Person person(long userId) {
-        return db.sql("select display_name, avatar_passcode from app_user where id = ?").param(userId)
-                .query((rs, n) -> new Person(ids.encode(PublicIdType.USER, userId), rs.getString(1), (Long) rs.getObject(2)))
+    private Person person(long userId, Long seasonMatchId) {
+        return db.sql("""
+                        select u.display_name, u.avatar_passcode,
+                               (select sp.team_name from season_match sm
+                                join season_player sp on sp.id in (sm.player_a_id, sm.player_b_id)
+                                join league_member lm on lm.id = sp.league_member_id
+                                where sm.id = ? and lm.user_id = u.id)
+                        from app_user u where u.id = ?""").params(seasonMatchId, userId)
+                .query((rs, n) -> new Person(ids.encode(PublicIdType.USER, userId), rs.getString(1), (Long) rs.getObject(2), rs.getString(3)))
                 .single();
     }
 

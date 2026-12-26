@@ -25,6 +25,8 @@ export interface DuelSummary {
   createdAt: string;
   match: string | null; // a game of a match against a person: the match's lobby code
   opponentAvatar?: number | null; // YGO-259: against a person, their avatar's artwork (absent: none, or the bot)
+  team?: string | null; // YGO-260: in a league match, your roster name there (absent elsewhere)
+  opponentTeam?: string | null; // and your opponent's
 }
 
 /**
@@ -162,7 +164,7 @@ export interface MatchSettings {
   playAll?: boolean;            // YGO-192, league matches: every game of the best-of is played
 }
 
-export interface MatchPerson { userId: string; name: string; avatarPasscode: number | null }
+export interface MatchPerson { userId: string; name: string; avatarPasscode: number | null; team?: string | null } // team: roster name, league matches only (YGO-260)
 
 /** Who goes first: being decided, or how the current or last game's first player was. Players: 0 the host, 1 the guest. */
 export interface MatchDecision {
@@ -228,7 +230,9 @@ export const matchApi = {
   call: (code: string, heads: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/call`, { heads }),
   choose: (code: string, goFirst: boolean) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/choose`, { goFirst }),
   start: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/start`),
-  invite: (code: string, userId: string) => apiPost<void>(`/duels/matches/${encodeURIComponent(code)}/invite`, { userId }),
+  /** YGO-260: {@code joinInstead}, when they'd already invited you to their open lobby: nothing sent, join theirs. */
+  invite: (code: string, userId: string) =>
+    apiPost<{ joinInstead?: string | null }>(`/duels/matches/${encodeURIComponent(code)}/invite`, { userId }),
   cancel: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/cancel`),
   forfeit: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/forfeit`),
   /** YGO-192: a league match on the site, the one already started for it or a new one with your deck. */

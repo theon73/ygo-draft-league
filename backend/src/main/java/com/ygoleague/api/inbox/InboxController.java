@@ -2,6 +2,7 @@ package com.ygoleague.api.inbox;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.inbox.Inbox;
+import com.ygoleague.inbox.InboxEvents;
 import com.ygoleague.inbox.SiteInvites;
 import com.ygoleague.inbox.SiteInvites.Invitable;
 import com.ygoleague.inbox.SiteInvites.Joined;
@@ -9,6 +10,7 @@ import com.ygoleague.inbox.SiteInvites.SendRequest;
 import com.ygoleague.inbox.SiteInvites.Sent;
 import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /** The header's bell (YGO-82) and invites sent from the site to friends. */
 @RestController
@@ -25,10 +28,18 @@ public class InboxController {
 
     private final Inbox inbox;
     private final SiteInvites invites;
+    private final InboxEvents events;
 
-    public InboxController(Inbox inbox, SiteInvites invites) {
+    public InboxController(Inbox inbox, SiteInvites invites, InboxEvents events) {
         this.inbox = inbox;
         this.invites = invites;
+        this.events = events;
+    }
+
+    /** Your live notifications (YGO-260): an {@code inbox} event whenever one reaches you; refetch the inbox then. */
+    @GetMapping(value = "/api/inbox/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(@AuthenticationPrincipal CurrentUser user) {
+        return events.subscribe(user.userId());
     }
 
     @GetMapping("/api/inbox")

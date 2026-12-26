@@ -36,9 +36,12 @@ public class Duels {
      * {@code match}: the lobby code of the match against a person this duel is a game of (YGO-148), else null.
      * {@code opponentAvatar}: against a person, their profile avatar's artwork (a passcode), shown on the duel screen
      * (YGO-259); null against the bot or when they have none.
+     * {@code team} / {@code opponentTeam}: in a game of a league match, each player's roster name in that league
+     * (YGO-260), shown under their names; null elsewhere, or for a player who hasn't named their roster. Player Duels
+     * never show a deck's name, so a deck's theme can stay a surprise.
      */
     public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
-                       Instant createdAt, String match, Long opponentAvatar) {}
+                       Instant createdAt, String match, Long opponentAvatar, String team, String opponentTeam) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -111,7 +114,7 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam());
     }
 
     /**
@@ -256,14 +259,19 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam());
     }
 
     private static final String SELECT = """
             select duel_id, player, purpose, opponent, status, result::text, created_at,
                    (select m.code from duel_match m where m.id = player_duel.match_id),
                    (select u.avatar_passcode from player_duel o join app_user u on u.id = o.user_id
-                    where o.duel_id = player_duel.duel_id and o.player <> player_duel.player limit 1) from player_duel""";
+                    where o.duel_id = player_duel.duel_id and o.player <> player_duel.player limit 1),
+                   (select sp.team_name from %1$s and lm.user_id = player_duel.user_id),
+                   (select sp.team_name from %1$s and lm.user_id <> player_duel.user_id) from player_duel""".formatted("""
+                    duel_match m join season_match sm on sm.id = m.season_match_id
+                    join season_player sp on sp.id in (sm.player_a_id, sm.player_b_id)
+                    join league_member lm on lm.id = sp.league_member_id where m.id = player_duel.match_id""");
 
     private View seat(UUID duel, long userId) {
         return db.sql(SELECT + " where duel_id = ? and user_id = ?").params(duel, userId).query(this::row)
@@ -273,6 +281,6 @@ public class Duels {
     private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant(),
-                rs.getString(8), (Long) rs.getObject(9));
+                rs.getString(8), (Long) rs.getObject(9), rs.getString(10), rs.getString(11));
     }
 }

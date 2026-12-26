@@ -1,6 +1,7 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useConfirm, useToast } from "../../components/Feedback";
+import { usePlayingDuel } from "./duelFocus";
 import { ApiError, apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt, REASON,
@@ -67,7 +68,7 @@ const whoseLower = (sides: Sides, mine: boolean) => (sides.spectator ? whose(sid
  * A spectator's screen (YGO-193): a game of match `code`, its host at the bottom. `after`: under the game's result. A
  * practice duel against the bot (YGO-194) has no `code`: its player is the host, the bot the guest, `deck` the bot's deck.
  */
-export interface Watching { code?: string; host: string; guest: string; after?: string; deck?: string; hostAvatar?: number | null; guestAvatar?: number | null }
+export interface Watching { code?: string; host: string; guest: string; after?: string; deck?: string; hostAvatar?: number | null; guestAvatar?: number | null; hostTeam?: string | null; guestTeam?: string | null }
 
 /**
  * A spectator's duel screen (YGO-193): a game of a match, live, from a neutral seat (the host's side at the bottom, no
@@ -125,6 +126,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   duelId: string; replay: boolean; watch?: Watching; onWatch?: (watch: Watching) => void; head?: ReactNode;
 }) {
   useOwnTokenCards();   // which tokens are printed cards (YGO-146): shown as they are, the rest drawn as token cards
+  usePlayingDuel(!replay && !watch);   // a challenge's pop-up waits till you're out of the duel (YGO-260)
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
@@ -478,12 +480,18 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // YGO-240: the two players' panels. A spectator sees both names; a player sees their own name and picture, and the
   // opponent's name, or "Opponent" with its deck for a bot (a person's deck is never named: it's hidden information).
   // YGO-259: a person's picture shows on the other side too (and both to spectators): it isn't hidden, unlike a deck.
+  // YGO-260: in a league match each player's roster name is the line under their name (Theo: the roster, never the
+  // deck, so a deck's theme stays a surprise without anyone having to hide it).
   const botDeck = (name?: string | null) => name?.replace(/^\[Bot\]\s*/, "") || undefined;
   const players: { me: Player; them: Player } = watch
-    ? { me: { name: watch.host, avatar: watch.hostAvatar }, them: { name: watch.guest, sub: botDeck(watch.deck), avatar: watch.guestAvatar } }
+    ? {
+      me: { name: watch.host, sub: watch.hostTeam ?? undefined, avatar: watch.hostAvatar },
+      them: { name: watch.guest, sub: botDeck(watch.deck) ?? watch.guestTeam ?? undefined, avatar: watch.guestAvatar },
+    }
     : {
-      me: { name: session?.user?.displayName ?? "You", avatar: session?.user?.avatar },
-      them: person ? { name: opponentName, avatar: hand.summary?.opponentAvatar } : { name: "Opponent", sub: botDeck(hand.summary?.opponent) },
+      me: { name: session?.user?.displayName ?? "You", sub: hand.summary?.team ?? undefined, avatar: session?.user?.avatar },
+      them: person ? { name: opponentName, sub: hand.summary?.opponentTeam ?? undefined, avatar: hand.summary?.opponentAvatar }
+        : { name: "Opponent", sub: botDeck(hand.summary?.opponent) },
     };
   const turnLine = watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "Your turn" : person ? `${opponentName}'s turn` : "Opponent's turn";
   // The phases: on the line between the sides, or (Master Rule 4 and 5, whose middle row holds the Extra Monster Zones)

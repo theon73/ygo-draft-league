@@ -8,6 +8,7 @@ import AccountPage, { ChooseUsername } from "./pages/AccountPage";
 import SiteFooter from "./components/SiteFooter";
 import { useSession } from "./auth/session";
 import Bell from "./components/Bell";
+import ChallengeToasts from "./components/ChallengeToasts";
 import HeaderMenu from "./components/HeaderMenu";
 import {
   AdminPage, BundleWorkshopPage, CardReviewPage, DevBoardPage, Explore, CardView, BanListView,
@@ -79,6 +80,7 @@ export default function App() {
             {session?.user?.admin && <NavLink to="/admin">Admin</NavLink>}
           </nav>
           {session?.user && <Bell identity={session.user.identity} />}
+          {session?.user && <ChallengeToasts identity={session.user.identity} />}
           <AccountMenu />
         </div>
       </header>
