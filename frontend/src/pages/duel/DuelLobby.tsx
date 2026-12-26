@@ -7,6 +7,7 @@ import { useApi } from "../../hooks/useApi";
 import { useSession } from "../../auth/session";
 import DeckPicker, { type RandomChoices } from "./DeckPicker";
 import Select from "../../components/Select";
+import InfoTip from "../../components/InfoTip";
 
 const DEFAULT_LP = 8000;
 // The backend's limits (Practice.MAX_LP and friends).
@@ -103,6 +104,7 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
   // Site admins (YGO-151): see the bot's hand and Set cards, to check its plays.
   const admin = !!useSession().session?.user?.admin;
   const [reveal, setReveal] = useState(false);
+  const [hardBot, setHardBot] = useState(false);   // YGO-263
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<{ message: string; tooMany: boolean } | null>(null);
 
@@ -282,7 +284,7 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
       const { id } = await duelApi.startPractice({
         deck, opponent, random: opponent ? null : random, botFolder: opponent ? null : fromFolder, botFormat: !opponent && byFormat, banList,
         startingLp: numbers.lp!, botLp: numbers.botLp!, startingHand: numbers.hand!, drawPerTurn: numbers.draw!,
-        firstPlayer: first, reveal: admin && reveal, masterRule,
+        firstPlayer: first, reveal: admin && reveal, masterRule, hardBot,
       });
       navigate(`/duels/${id}`);
     } catch (e) {
@@ -410,6 +412,17 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
           <MasterRuleField value={masterRule} onChange={setMasterRule} />
         </div>
       </details>
+      {/* YGO-263: opt in to the hard bot. The tip sits outside the label, so opening it doesn't tick the box. */}
+      <div className="lobby-hard-bot">
+        <label className="check">
+          <input type="checkbox" checked={hardBot} onChange={(e) => setHardBot(e.target.checked)} />
+          Hard bot <span className="muted small">(its turns can take several seconds)</span>
+        </label>
+        <InfoTip label="Hard bot">
+          The hard bot plays each of its options out a few times before choosing, so it thinks for several seconds on its
+          turns. It knows your decklist, as every bot does, but never your hand or the order of your deck.
+        </InfoTip>
+      </div>
       {admin && (
         <label className="check lobby-reveal small" title="Site admins only: to check the bot's plays. Its deck stays hidden.">
           <input type="checkbox" checked={reveal} onChange={(e) => setReveal(e.target.checked)} />

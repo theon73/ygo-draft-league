@@ -2468,6 +2468,19 @@ final class CardRules {
         return values.tags().effects(code).stream().anyMatch(e -> e.when().equals("trigger:battletarget"));
     }
 
+    /**
+     * The decided card rule that forbids activating {@code a} in the bot's Main Phase now, or null for none (YGO-234,
+     * YGO-263): a searching bot drops such an option before trying it, whatever its playouts say. Theo's decided "never"
+     * calls whose payoff a search can't see, or that gain nothing. Reads the board and the tags only.
+     */
+    String hardRule(Activatable a, Board board) {
+        if (neverUsed(a)) return "rule 25: Cyber Valley's effect only answers an attack";
+        if (isStandingTrap(a.card().code())) return "YGO-123: a standing Trap goes on during the opponent's turn";
+        if (redundantCopy(a, board)) return "YGO-141: a second copy of a Continuous card adds nothing";
+        if (discardsForWhatsHeld(a, board)) return "YGO-195: would discard to search a card already held";
+        return null;
+    }
+
     /** Effects the rules never use: Cyber Valley's own (only its answer to an attack). */
     boolean neverUsed(Activatable a) {
         return a.card().code() == CYBER_VALLEY && a.card().location() == LOCATION_MZONE;

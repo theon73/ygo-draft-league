@@ -35,6 +35,17 @@ class MasterRuleSettingsTest {
         Practice.Settings s = JSON.readValue("""
                 {"deck": "abc", "startingLp": 8000}""", Practice.Settings.class);
         assertThat(s.masterRule()).isEqualTo(5);
+        assertThat(s.hardBot()).as("YGO-263: an older page's request plays today's bot").isFalse();
+    }
+
+    @Test
+    void theHardBotIsOptedInTo() {
+        Practice.Settings s = JSON.readValue("""
+                {"deck": "abc", "hardBot": true}""", Practice.Settings.class);
+        assertThat(s.hardBot()).isTrue();
+        GauntletBotDuels.Start old = JSON.readValue("""
+                {"botId": "b1"}""", GauntletBotDuels.Start.class);
+        assertThat(old.hardBot()).as("missing: today's bot (normalized in Practice.Settings)").isNull();
     }
 
     @Test

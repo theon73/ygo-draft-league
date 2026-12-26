@@ -25,7 +25,14 @@ public final class Bots {
      */
     public static final String SEARCH = "search";
 
-    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE, SEARCH);
+    /**
+     * The hard bot (YGO-263, {@link HardBot}): the generic bot, playing its Main Phase options out to the end of the
+     * duel a few times and keeping the one that wins most. People opt in to it; it takes seconds a turn. Searches only
+     * where a duel attaches it ({@code LiveDuel}, {@link BotDuel}); anywhere else it plays as the generic bot.
+     */
+    public static final String HARD = "hard";
+
+    public static final List<String> PROFILES = List.of(GENERIC, RANDOM, GENERIC_PLAIN, PASSIVE, SEARCH, HARD);
 
     private Bots() {}
 
@@ -43,6 +50,7 @@ public final class Bots {
      * null or unknown: balanced). Only the generic bot has one; the others ignore it.
      */
     public static Bot create(String profile, String plan, String personality, long seed, Cards cards) {
+        if (HARD.equals(profile)) return new HardBot(create(GENERIC, plan, personality, seed, cards), cards, seed);
         if (SEARCH.equals(profile))
             return new SearchBot(create(GENERIC, plan, personality, seed, cards),
                     s -> create(GENERIC, plan, personality, s, cards), cards, seed);
@@ -78,6 +86,7 @@ public final class Bots {
             case GENERIC_PLAIN -> new GenericBot(seed, cards, CardTags.none());
             case PASSIVE -> new PassiveBot(seed, cards);
             case SEARCH -> create(SEARCH, null, seed, cards);
+            case HARD -> create(HARD, null, seed, cards);
             default -> throw new IllegalArgumentException("unknown bot profile '" + profile + "'; known: " + PROFILES);
         };
     }

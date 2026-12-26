@@ -71,6 +71,7 @@ export interface PracticeSettings {
   firstPlayer?: "COIN" | "ME" | "BOT";
   reveal?: boolean;              // site admins (YGO-151): see the bot's hand and Set cards
   masterRule?: number;           // YGO-189: 1 to 5; absent: the current one (5)
+  hardBot?: boolean;             // YGO-263: the hard bot, which plays its options out before choosing; absent: today's bot
 }
 
 export interface BanViolation {

@@ -67,9 +67,11 @@ public class Practice {
      */
     public record Settings(String deck, String opponent, Source random, Long banList, Integer startingLp, Integer botLp,
                            Integer startingHand, Integer drawPerTurn, FirstPlayer firstPlayer, String botFolder, Boolean reveal,
-                           Boolean botFormat, Integer masterRule) {
+                           Boolean botFormat, Integer masterRule, Boolean hardBot) {
 
         public Settings {
+            // YGO-263: the hard bot, opted in to; missing (older pages) reads as today's bot.
+            hardBot = Boolean.TRUE.equals(hardBot);
             // YGO-189: the Master Rule the duel plays, 1 to 5; missing reads as the current one.
             masterRule = masterRule == null ? DuelSpec.Ruleset.CURRENT_MASTER_RULE : masterRule;
             firstPlayer = firstPlayer == null ? FirstPlayer.COIN : firstPlayer;
@@ -272,7 +274,8 @@ public class Practice {
         String plan = theirs.source() == Source.BOT ? bots.plan(theirs.id()) : null;
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
-                new DuelSpec.Player(DuelSpec.Controller.BOT, null, duelDeck(theirs, support), botLp, null, null, null, null, plan)), first,
+                new DuelSpec.Player(DuelSpec.Controller.BOT, s.hardBot() ? HARD_BOT : null, duelDeck(theirs, support), botLp, null, null,
+                        null, null, plan)), first,
                 s.reveal());
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label(), s.deck());
     }
@@ -402,6 +405,12 @@ public class Practice {
     private HandTest settings(long userId, UUID duel) {
         return json.readValue(duels.handTest(duel, userId), HandTest.class);
     }
+
+    /**
+     * The duel service's hard bot (its {@code Bots.HARD}, YGO-263): it plays its options out before choosing, seconds a
+     * turn. A duel service older than YGO-263 refuses the profile, so it must be deployed first.
+     */
+    static final String HARD_BOT = "hard";
 
     /** The duel service's bot that does nothing (its {@code Bots.PASSIVE}). */
     static final String PASSIVE_BOT = "passive";
