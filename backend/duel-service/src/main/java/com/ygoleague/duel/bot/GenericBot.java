@@ -112,6 +112,11 @@ public final class GenericBot implements Bot {
         memory.knowDeck(main);
     }
 
+    @Override
+    public void knowOpponentDeck(List<Integer> main) {
+        memory.knowOpponentDeck(main);
+    }
+
     /**
      * Hears why the bot didn't activate a card the engine offered in its Main Phase (YGO-207: the card-power run's
      * "why not played" report). The reason is the rule's own words, or which filter passed it over.
@@ -155,6 +160,7 @@ public final class GenericBot implements Bot {
             case SelectChain m -> chain(m, board);
             case SelectEffectYesNo m -> Answers.yesNo(effectYes(m, board));
             case SelectYesNo m -> Answers.yesNo(yesNo(m, board));
+            case SelectOption m when m.options().equals(DECLARE_TYPE) -> Answers.index(cardTypeGuess(board));
             case SelectOption m -> Answers.index(option(m));
             // A rule's one pick answers only a one-card prompt (YGO-162: it answered Dark Factory's two, and was refused).
             case SelectCard m when !pairTargets.isEmpty() && m.min() == pairTargets.size() -> pair(m, board);
@@ -372,6 +378,50 @@ public final class GenericBot implements Bot {
         summonOwnWay = plan.way().own();
         plannedTributes = plan.tributes();
         return answer;
+    }
+
+    /** A prompt to call a card type, Monster, Spell or Trap (the core's strings 70 to 72): Ordeal of a Traveler's. */
+    static final List<Long> DECLARE_TYPE = List.of(70L, 71L, 72L);
+
+    /**
+     * The type to call for a random card from the opponent's hand (YGO-261, Theo's duel 24: attacking into Ordeal of a
+     * Traveler, the bot called Monster four times when the one card in hand had been shown to be a Trap). Each type
+     * weighs the hand cards the bot knows are of it, plus the unknown ones by the share of their decklist's remaining
+     * cards of that type (as built, never which are in hand). Ties go Monster, Spell, Trap. 0 Monster, 1 Spell, 2 Trap.
+     */
+    int cardTypeGuess(Board board) {
+        double[] weight = new double[3];
+        int known = 0;
+        for (var en : memory.opponentHand().entrySet()) {
+            int type = cards.card(en.getKey()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+            int k = cardType(type);
+            if (k < 0) continue;
+            weight[k] += en.getValue();
+            known += en.getValue();
+        }
+        int unknown = Math.max(0, board.opponent().handCount() - known);
+        if (unknown > 0) {
+            double[] share = new double[3];
+            double all = 0;
+            for (var en : memory.theirDeckLeft(board).entrySet()) {
+                int type = cards.card(en.getKey()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
+                int k = cardType(type);
+                if (k < 0) continue;
+                share[k] += en.getValue();
+                all += en.getValue();
+            }
+            for (int k = 0; k < 3; k++) weight[k] += all > 0 ? unknown * share[k] / all : k == 0 ? unknown : 0;
+        }
+        int best = 0;
+        for (int k = 1; k < 3; k++) if (weight[k] > weight[best]) best = k;
+        return best;
+    }
+
+    private static int cardType(int type) {
+        if ((type & TYPE_MONSTER) != 0) return 0;
+        if ((type & TYPE_SPELL) != 0) return 1;
+        if ((type & TYPE_TRAP) != 0) return 2;
+        return -1;
     }
 
     /**

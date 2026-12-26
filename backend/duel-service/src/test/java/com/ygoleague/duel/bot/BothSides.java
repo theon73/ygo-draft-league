@@ -98,6 +98,11 @@ final class BothSides {
      * 2); else the opponent goes first.
      */
     static Duel play(Side bot, Side opponent, boolean botFirst, int turns) {
+        return play(bot, opponent, botFirst, turns, false);
+    }
+
+    /** {@link #play}, each bot told both decklists first as in a real duel ({@link Bot#knowDeck(Bot, DuelSpec, int)}). */
+    static Duel play(Side bot, Side opponent, boolean botFirst, int turns, boolean knowDecks) {
         Player p0 = new Player(DuelSpec.Controller.BOT, null, new Deck(bot.deck(), extra(bot)), bot.lp(), 0, null, null, bot.board(), bot.plan());
         Player p1 = new Player(DuelSpec.Controller.BOT, null, new Deck(opponent.deck(), extra(opponent)), opponent.lp(), 0, null, null,
                 opponent.board(), opponent.plan());
@@ -105,6 +110,7 @@ final class BothSides {
         DuelSpec spec = new DuelSpec(7L, rules, List.of(p0, p1), botFirst ? 0 : 1);
         try (EngineDuel duel = TestEngine.get().start(spec)) {
             Bot[] bots = {Bots.create(null, bot.plan(), 1, TestEngine.cards()), Bots.create(null, opponent.plan(), 2, TestEngine.cards())};
+            if (knowDecks) for (int p = 0; p < 2; p++) Bot.knowDeck(bots[p], spec, p);
             List<Message> all = new ArrayList<>(duel.advance());
             int n = 0;
             while (!duel.finished() && duel.turn() <= turns && n++ < 1000) {

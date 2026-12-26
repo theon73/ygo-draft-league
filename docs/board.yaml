@@ -220,19 +220,11 @@ items:
       attacker beats it; a monster that burns back (Reflect Bounder, Zoma) counts the damage; the Demise plan follows
       the card rules' "don't attack"; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
       targeting is left out of targeted effects. Replays of the 36 duels of 2026-12-24 to 26: the Turtle attacks in Zach's duels 28, 29 and 32 and the Reflect Bounder
-      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere.
+      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere. After the YGO-262 report (Theo, 2026-12-26): the
+      bot knows the opponent's decklist (never order or hand), so a floater's replacement is the strongest fitting
+      monster their deck still holds (duel 27's Ryu Kokki); Ordeal of a Traveler's type call weighs the hand cards it
+      knows and their decklist (duel 24); a battle trick counts the bot's own face-down defender (Shrink, duels 15, 16).
 
-  - id: ordeal-guess
-    title: "The bot guesses Ordeal of a Traveler's card type from what it has seen"
-    status: idea
-    epic: bot-research
-    notes: >
-      Found in YGO-262's review of people's duels (Theo's duel 24, 2026-12-24): attacking into a face-up Ordeal of a
-      Traveler, the bot guessed Monster four times while the one card in hand, already shown to it, was a Trap; each
-      bounce cost the attacker and left nothing to block. GenericBot.option answers any unruled option prompt with the
-      first one. Guess the shown card's type, or don't attack into Ordeal with a one-card hand of unknown type.
-
-  # ---- League features after the next league ----
   - id: seat-handoff
     title: Hand a seat to another member
     status: idea

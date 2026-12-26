@@ -142,6 +142,82 @@ class OpponentCardConsequencesTest {
                 .as("a Set monster it hasn't seen: no guess").isZero();
     }
 
+    // ---- their decklist (Theo, 2026-12-26): what a floater brings, and Ordeal of a Traveler's call
+
+    static final int ZOMBIE_MASTER = 17259470, SPIRIT_ZOMBIE = 1002, TRAP_CARD = 1003, SPELL_CARD = 1004, BEAST = 1005;
+
+    /** A card catalog with the decklist tests' cards. */
+    static final Cards DECK_CARDS = new Cards() {
+        final java.util.Map<Integer, com.ygoleague.duel.engine.DuelEngine.CardData> data = java.util.Map.of(
+                RYU_KOKKI, new com.ygoleague.duel.engine.DuelEngine.CardData(RYU_KOKKI, "Ryu Kokki", TYPE_MONSTER | 0x1, 6, 0x20, RACE_ZOMBIE, 2400, 2000),
+                ZOMBIE_MASTER, new com.ygoleague.duel.engine.DuelEngine.CardData(ZOMBIE_MASTER, "Zombie Master", TYPE_MONSTER | 0x20, 4, 0x20, RACE_ZOMBIE, 1800, 0),
+                SPIRIT_ZOMBIE, new com.ygoleague.duel.engine.DuelEngine.CardData(SPIRIT_ZOMBIE, "a big Zombie with too much DEF", TYPE_MONSTER | 0x1, 7, 0x20, RACE_ZOMBIE, 2600, 2400),
+                BEAST, new com.ygoleague.duel.engine.DuelEngine.CardData(BEAST, "a Beast", TYPE_MONSTER | 0x1, 4, 0x10, 0x4000, 2000, 1000),
+                PYRAMID_TURTLE, new com.ygoleague.duel.engine.DuelEngine.CardData(PYRAMID_TURTLE, "Pyramid Turtle", TYPE_MONSTER | 0x20, 4, 0x10, RACE_ZOMBIE, 1200, 1400),
+                TRAP_CARD, new com.ygoleague.duel.engine.DuelEngine.CardData(TRAP_CARD, "a Trap", TYPE_TRAP, 0, 0, 0, 0, 0),
+                SPELL_CARD, new com.ygoleague.duel.engine.DuelEngine.CardData(SPELL_CARD, "a Spell", TYPE_SPELL, 0, 0, 0, 0, 0));
+
+        public java.util.Optional<com.ygoleague.duel.engine.DuelEngine.CardData> card(int code) {
+            return java.util.Optional.ofNullable(data.get(code));
+        }
+
+        public List<Integer> declarable(List<Long> opcodes) {
+            return List.of();
+        }
+    };
+
+    @Test
+    void guessesTheReplacementFromTheirDecklist() {
+        Memory memory = new Memory();
+        memory.knowOpponentDeck(List.of(RYU_KOKKI, ZOMBIE_MASTER, SPIRIT_ZOMBIE, BEAST, PYRAMID_TURTLE, TRAP_CARD));
+        CardRules rules = new CardRules(new Values(CardTags.shipped(), memory), DECK_CARDS);
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_ATTACK, RACE_ZOMBIE, 1200, 1400);
+        assertThat(rules.battleReplacement(turtle, board(List.of(), List.of(turtle), List.of(), 30)))
+                .as("duel 27: Ryu Kokki is in their deck, the strongest Zombie with 2000 DEF or less").isEqualTo(2400);
+        Card kokki = grave(RYU_KOKKI, 0, RACE_ZOMBIE, 2400, 2000);
+        assertThat(rules.battleReplacement(turtle, board(List.of(), List.of(turtle), List.of(kokki), 30)))
+                .as("their one Ryu Kokki is in the Graveyard: Zombie Master next").isEqualTo(1800);
+
+        Memory none = new Memory();
+        none.knowOpponentDeck(List.of(SPIRIT_ZOMBIE, BEAST, PYRAMID_TURTLE, TRAP_CARD));
+        CardRules noFit = new CardRules(new Values(CardTags.shipped(), none), DECK_CARDS);
+        assertThat(noFit.battleReplacement(turtle, board(List.of(), List.of(turtle), List.of(), 30)))
+                .as("nothing in their deck fits: it brings nothing").isZero();
+    }
+
+    @Test
+    void attacksPyramidTurtleWhenTheirDeckHoldsNothingStrong() {
+        // Duel 27 the other way: Mother Grizzly (1400) on a Turtle whose deck holds only Zombie Master.
+        Card grizzly = monster(ME, 0, 2100, 1000, POS_FACEUP_ATTACK);
+        Card turtle = theirs(PYRAMID_TURTLE, 0, POS_FACEUP_ATTACK, RACE_ZOMBIE, 1200, 1400);
+        Board board = board(List.of(grizzly), List.of(turtle), List.of(), 30);
+        GenericBot kokki = new GenericBot(1, DECK_CARDS);
+        kokki.knowOpponentDeck(List.of(RYU_KOKKI, PYRAMID_TURTLE));
+        assertThat(battle(kokki, grizzly, board)).as("900 damage and the Turtle for a 2400 Ryu Kokki").isEqualTo(Answers.command(TO_MAIN2, 0));
+        GenericBot none = new GenericBot(1, DECK_CARDS);
+        none.knowOpponentDeck(List.of(BEAST, SPIRIT_ZOMBIE, PYRAMID_TURTLE));
+        assertThat(battle(none, grizzly, board)).as("no Zombie in their deck it could bring").isEqualTo(Answers.command(ATTACK, 0));
+    }
+
+    static Board withHand(int handCount) {
+        Side me = side(List.of(), List.of(), 30);
+        List<Card> zones = new ArrayList<>(Arrays.asList(new Card[7]));
+        Side them = new Side(zones, Arrays.asList(new Card[8]), List.of(), handCount, List.of(), List.of(), 30, 0);
+        return new Board(ME, ME, BATTLE, 5, new int[]{8000, 8000}, me, them, List.of(), List.of());
+    }
+
+    @Test
+    void callsOrdealOfATravelersTypeFromTheirDecklist() {
+        // Theo's duel 24: the bot called Monster four times into a Trap.
+        GenericBot traps = new GenericBot(1, DECK_CARDS);
+        traps.knowOpponentDeck(List.of(TRAP_CARD, TRAP_CARD, TRAP_CARD, SPELL_CARD, BEAST));
+        assertThat(traps.cardTypeGuess(withHand(1))).as("most of their deck is Traps").isEqualTo(2);
+        GenericBot monsters = new GenericBot(1, DECK_CARDS);
+        monsters.knowOpponentDeck(List.of(BEAST, BEAST, ZOMBIE_MASTER, SPELL_CARD, TRAP_CARD));
+        assertThat(monsters.cardTypeGuess(withHand(1))).isEqualTo(0);
+        assertThat(new GenericBot(1, DECK_CARDS).cardTypeGuess(withHand(1))).as("knowing nothing: Monster").isEqualTo(0);
+    }
+
     @Test
     void targetsAnotherMonsterThanACoelacanthThatCanPayToNegate() {
         Card king = theirs(COELACANTH, 0, POS_FACEUP_ATTACK, RACE_FISH, 2800, 2200);

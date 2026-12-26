@@ -945,11 +945,16 @@ final class CardRules {
         if (attacker != null && target == null && attacker.controller() != board.seat())
             return directTrick(e, halves, attacker, board);
         if (attacker == null || target == null) return Verdict.no("not in a battle");
-        if (!attacker.faceUp() || !target.faceUp()) return Verdict.no("a face-down monster");
         boolean mineAttacks = attacker.controller() == board.seat();
         Card mine = mineAttacks ? attacker : target, theirs = mineAttacks ? target : attacker;
         // Halving goes on the opponent's monster (its current ATK stands in for the original it halves).
         int delta = halves ? -(theirs.attack() / 2) : e.atk();
+        // The card it goes on must be face-up. The bot's own face-down defender is fine when the trick goes on the
+        // attacker: the bot knows its DEF (YGO-261, Theo's duels 15 and 16: Shrink stayed Set while a Set Harpie Lady 1
+        // and Hunter Owl were attacked by monsters that halved would have bounced off).
+        Card on = delta > 0 ? mine : theirs;
+        if (!on.faceUp() || !theirs.faceUp() || !mine.faceUp() && (!mine.known() || mine.code() == 0))
+            return Verdict.no("a face-down monster");
         // +ATK goes on the bot's monster, -ATK on the opponent's (the stat that fights is ATK in Attack Position).
         int[] before = battle(attacker, target, 0, 0);
         int[] after = mineAttacks
@@ -957,7 +962,9 @@ final class CardRules {
                 : battle(attacker, target, delta < 0 ? delta : 0, delta > 0 ? delta : 0);
         // before/after: {attacker destroyed, target destroyed}
         int mineIdx = mineAttacks ? 0 : 1, theirsIdx = 1 - mineIdx;
-        int swing = (before[mineIdx] - after[mineIdx]) * values.value(mine)
+        // A face-down monster of the bot's is worth its DEF (values.value sees only "a card": it never saw it face-up).
+        int mineValue = mine.faceUp() ? values.value(mine) : Math.max(Values.CARD, mine.defense());
+        int swing = (before[mineIdx] - after[mineIdx]) * mineValue
                 + (after[theirsIdx] - before[theirsIdx]) * values.worth(theirs, board);
         if (swing <= 0) return Verdict.no("doesn't flip the battle");
         return new Verdict(swing - Values.CARD, delta > 0 ? mine.ref() : theirs.ref(), "flips the battle");
@@ -2314,6 +2321,18 @@ final class CardRules {
             int guess;
             if (named != null && named != 0) {
                 guess = cards.card(named).map(d -> Math.max(0, d.attack())).orElse(Values.CARD);
+            } else if (values.memory().knowsTheirDeck()) {
+                // Their decklist (Theo, 2026-12-26): the strongest monster it still holds that fits. Duel 27: Pyramid
+                // Turtle with Ryu Kokki in the deck is a 2400 ATK replacement, not the 2000 guess.
+                guess = 0;
+                for (int code : values.memory().theirDeckLeft(board).keySet()) {
+                    var d = cards.card(code).orElse(null);
+                    if (d == null || (d.type() & TYPE_MONSTER) == 0) continue;
+                    Card c = new Card(code, t.controller(), LOCATION_DECK, 0, POS_FACEUP_ATTACK, true, d.type(), d.level(),
+                            d.attribute(), d.race(), d.attack(), d.defense());
+                    if (Values.passes(e.filter(), c, c)) guess = Math.max(guess, Math.max(0, d.attack()));
+                }
+                if (atkLimit != null) guess = Math.min(guess, atkLimit);
             } else {
                 guess = levelLimit == null ? UNSEEN_REPLACEMENT : Math.min(UNSEEN_REPLACEMENT, 450 * levelLimit);
                 List<Card> theirs = new ArrayList<>(them.graveyard());

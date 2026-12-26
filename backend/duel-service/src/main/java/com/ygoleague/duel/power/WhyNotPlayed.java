@@ -208,6 +208,11 @@ public final class WhyNotPlayed {
         }
 
         @Override
+        public void knowOpponentDeck(List<Integer> main) {
+            bot.knowOpponentDeck(main);
+        }
+
+        @Override
         public byte[] answer(Prompt prompt, Board board) {
             if (!(prompt instanceof SelectIdleCmd m) || !board.myTurn()) return bot.answer(prompt, board);
             int code = tally.card.code();

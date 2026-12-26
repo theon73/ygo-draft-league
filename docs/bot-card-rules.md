@@ -301,7 +301,9 @@ Drain, Snake Fang...).
   or dealt, minus the card; never when the result stays the same.
 - **On the bot's attacks:** when it lets an attacker beat a monster it couldn't, or the extra damage is lethal;
   otherwise held.
-- **On the opponent's attacks:** activated at the attack declaration, when it changes that battle's outcome.
+- **On the opponent's attacks:** activated at the attack declaration, when it changes that battle's outcome. The
+  bot's own face-down defender counts at its DEF (YGO-261, Theo's duel 15: Shrink stayed Set while a Set Harpie Lady 1
+  was destroyed by an attacker that, halved, would have bounced off).
 - **Prices count:** Limiter Removal's end-of-turn destruction (only for lethal or when what it wins outweighs the lost
   Machines), Power Bond's damage, Rising Energy's discard.
 - **Fewest tricks:** with two in hand, the fewest that flip the battle.
@@ -677,6 +679,14 @@ back the next turn; Owen's Superancient Deepsea King Coelacanth negated and dest
   doesn't count when another of the bot's Attack Position monsters beats it (Tomato in Defense: one attacker destroys
   it, the other takes what comes), nor when their deck is empty. Searches and draws (Sangan) are not counted: no board
   presence comes of them at once.
+- **Their decklist (Theo, 2026-12-26).** The bot knows the opponent's decklist as they entered the duel (never its
+  order, never which cards are in hand), so the guess above is exact when it can be: the strongest monster their deck
+  still holds that fits the text (their decklist less every card of theirs it can see). Duel 27: Pyramid Turtle with
+  Ryu Kokki in the deck is a 2400 replacement, so Mother Grizzly's 900-damage attack is no longer made. Nothing that
+  fits left in the deck: the floater brings nothing. The 2000 guess stays for a bot not told the decklist.
+- **Ordeal of a Traveler.** Calling the type of a random card from the opponent's hand, the bot weighs the hand cards
+  it knows (a card the Ordeal already showed it counts), and the rest by the share of each type in what their decklist
+  still holds. Theo's duel 24: it called Monster four times into a Trap it had been shown.
 - **Monsters that burn back.** A monster whose effect deals the attacker's ATK back when it battles or leaves the
   field (Reflect Bounder in face-up Attack Position, Zoma the Spirit), or a fixed amount (Giant Germ), counts that
   damage against the attack. FLYINGMANTA's duels: Mobius and Giga Gagagigo attacked Reflect Bounder for 2400 and 2650
@@ -690,8 +700,8 @@ back the next turn; Owen's Superancient Deepsea King Coelacanth negated and dest
   left out of what a targeted effect would hit, so the bot doesn't use a targeted card on it alone, and picks another
   target when it has one. A card destroyed when targeted (Spirit Reaper) is still a fine target.
 
-Judgement calls made without Theo (YGO-261 report): the 2000 guess, the second-attacker exception, and not counting
-searches.
+Judgement calls made without Theo (YGO-261 report): the 2000 guess (now only without the decklist), the
+second-attacker exception, and not counting searches.
 
 ## 25. Card Trooper and Cyber Valley
 
