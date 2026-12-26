@@ -49,10 +49,12 @@ public class Inbox {
 
     private final JdbcClient jdbc;
     private final PublicIds ids;
+    private final InboxEvents events;
 
-    public Inbox(JdbcClient jdbc, PublicIds ids) {
+    public Inbox(JdbcClient jdbc, PublicIds ids, InboxEvents events) {
         this.jdbc = jdbc;
         this.ids = ids;
+        this.events = events;
     }
 
     // ---- Sending --------------------------------------------------------------------------------
@@ -87,7 +89,7 @@ public class Inbox {
                                         order by created_at desc limit 1)""")
                     .param("t", n.title()).param("d", n.detail()).param("l", n.link()).param("a", n.actorId(), java.sql.Types.BIGINT)
                     .param("u", userId).param("g", n.groupKey()).update();
-            if (folded > 0) return;
+            if (folded > 0) { events.changed(userId); return; }
         }
         jdbc.sql("""
                         insert into notification (user_id, kind, actor_id, title, detail, link, invite_id, group_key)
@@ -95,6 +97,7 @@ public class Inbox {
                 .param("u", userId).param("k", n.kind().name()).param("a", n.actorId(), java.sql.Types.BIGINT)
                 .param("t", n.title()).param("d", n.detail()).param("l", n.link())
                 .param("i", n.inviteId(), java.sql.Types.BIGINT).param("g", n.groupKey()).update();
+        events.changed(userId);
     }
 
     // ---- Reading --------------------------------------------------------------------------------

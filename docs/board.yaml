@@ -87,58 +87,6 @@ epics:
 
 items:
   # ---- Bot duels for March 2008 ----
-  - id: YGO-217
-    title: Bot misplays the card-power run found
-    status: doing
-    epic: bot-duels-2008
-    needs: [YGO-207]
-    notes: >
-      From YGO-207's report (pools/card-power-2008.md): cards the bots play at a loss (Grinder Golem -34 points,
-      Card of Sanctity -26, Mystik Wok, Destruction Ring, Altar for Tribute), and the rule gaps whyNotPlayed found
-      (docs/card-power.md "Drawn but never played") that YGO-208 to YGO-210 leave: effect-led Tribute monsters
-      (Satellite Cannon, Darkblaze Dragon, Allure Queen LV7), Soul of Fire, the niche equips. Theo, 2026-12-17: the
-      rules for the loss cards as proposed (after reading their scripts: Golem goes to the opponent's field, Sanctity is
-      the modern text, Ring deals a flat 1000); fix Darkblaze's revival value, Satellite Cannon as a wall, Soul of Fire's
-      damage; Allure Queen LV7 left alone. Rules in docs/bot-card-rules.md "Cards played at a loss". A full cardPower
-      rerun is a later item, not this ticket.
-
-
-
-  - id: YGO-218
-    title: Bot summons Cloning's token in Attack Position
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-17: the bot put its 2400 ATK Clone Token in Defense, so his 2400 attacker destroyed it without a
-      trade. The token's card data prints 0 ATK (Cloning gives it the copied stats as it resolves); the position chooser
-      now reads the copied monster's stats.
-
-  - id: YGO-237
-    title: "Lance's playtest notes: Zaborg destroying himself, saying no to a hidden chain prompt"
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Lance, 2026-12-23. A bot Tribute Summoned Zaborg into an empty field and had to destroy him: the summon was
-      scored with his 2400 attacking directly though his forced effect takes him first (now the monster it takes
-      doesn't attack; the Monarchs plan's Instant Fusion picks its monster like Soul Exchange does). And hiding the
-      chain prompt meant opening it again to say no: the folded prompt keeps "Don't respond" beside "Show" (and
-      "Don't use it" for an optional effect). Theo, 2026-12-23: a forced effect that would take a monster of the
-      bot's own rules the summon out unless it wins the duel; and the folded prompt is better, a bit in the way of
-      the board but not badly.
-
-  # ---- Gauntlet March 2008, calibrated ----
-
-  - id: YGO-219
-    title: Cards whose pick rate disagrees with their tier
-    status: doing
-    epic: gauntlet-2008
-    notes: >
-      Built: each card's picks against what its tier would get in the same offers (PickRateModel), a Share column and
-      an "Only picked off their tier" filter on Stats > Cards and the card rating page, flagged from 20 offers. Offers
-      show one tier, so it compares a card with its tier-mates, not other tiers. Dev data (544 offers) has no card at
-      20 offers yet; flags appear as drafts add up.
-    links: [docs/hosting-readiness.md]
-
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence
     status: idea
@@ -147,26 +95,6 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: YGO-220
-    title: Extra Deck decisions for bots
-    status: doing
-    epic: bots-2017
-    notes: >
-      Built (Theo: "pretty eager"): a Synchro or Xyz when stronger than each material, the strongest offered; an
-      Xyz's material only for an effect a rule weighs or against an attack; Black Rose's wipe judged as a wipe;
-      Scales only when the range brings monsters; Pendulum Summon of everything in range but hand traps. Theo,
-      2026-12-17: no bot-duel testing until a series of fixes for known gaps lands (the items below, in order).
-
-  - id: YGO-221
-    title: Xyz effects worth a material
-    status: doing
-    epic: bots-2017
-    notes: >
-      Built: detach costs tagged (detach:N) and priced (300 a material, 500 more for the last of a monster that needs
-      one); each activation judged by the effect it names (Castel's shuffle was read as its face-down); a Synchro or
-      Xyz made for its removal effect when that and the monster left outweigh the materials, battle first. 57 Xyz
-      still have a material effect the tags drop (Abyss Dweller's, Number 101's): the tag reader's.
-
   - id: bots-2017-material-setup
     title: Summon toward a Synchro or Xyz
     status: next
@@ -271,40 +199,6 @@ items:
     needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
 
   # ---- Smarter bots (experiments) ----
-  - id: learned-search-bot
-    title: "YGO-230: Learned search bot, Phase 0 (why people win)"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo, 2026-12-18: the main bot investment; max $20 a month. Design doc "Learned search bot: design"
-      (claude.ai/artifact/9hqtNDZqvYVea2oa7Gusip), Theo commenting; it is the source of truth. Rules propose, a
-      search tries them in a copy of the duel, a small model trained offline on the Mac judges the boards; gates
-      G0 to G6. Folds in the spike's narrow-search idea. 2026-12-18: all comment threads answered and the agreed
-      changes laid as suggestions in the doc (face-up cards answer in the copy, tries stop before a reveal, plan
-      rules weighted, known gaps). 2026-12-18 Phase 0 (YGO-230): 21 duels sorted,
-      docs/learned-bot/phase0-why-people-win.md; G0 says build (9 of 18 losses deck gap, 5 misplays, 4 hidden cards),
-      seven quick rule fixes proposed for Theo to pick from.
-    links: [docs/search-bot-spike.md, docs/bot-development.md]
-
-  - id: answer-and-clear
-    title: "YGO-231: Phase 0's rule fixes (Shrink on direct attacks, Trunade before attacking, Torrential)"
-    status: doing
-    epic: bot-research
-    notes: >
-      The quick fixes from YGO-230's report that today's bot still needed, checked with humanDuels check=true
-      (replays people's duels with today's bot alongside). Positions were already fixed by YGO-224. Also the Masked
-      Beast plan's Ritual off its own copy. Rules in docs/bot-card-rules.md; tests AnswerAndClearEngineTest.
-    links: [docs/bot-card-rules.md, docs/learned-bot/phase0-why-people-win.md]
-
-  - id: learned-bot-phase-2
-    title: "YGO-233: Learned search bot, Phase 2 (first model, gate G1)"
-    status: doing
-    epic: bot-research
-    notes: >
-      learnData (generation 0's mix of decks), tools/learned_bot/train.py (Values' curve, logistic regression, the
-      network; gate G1 on held-out duels), LearnedModel (the model in Java, checked against Python's own answers).
-    links: [docs/learned-bot/phase2-first-model.md]
-
   - id: engine-hang
     title: A duel that never returns from the native core
     status: idea
@@ -314,16 +208,6 @@ items:
       thread sat in Duel.process with the CPU busy). BotDuel can't stop it: the core never hands back a prompt.
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
-
-  - id: learned-bot-phase-1
-    title: "YGO-232: Learned search bot, Phase 1 (describe the board)"
-    status: doing
-    epic: bot-research
-    notes: >
-      The model's inputs: target-protection tags, BoardFeatures (597 named numbers from one seat, fair information
-      only), the unseen pool's odds, NoPeekingEngineTest, and training data from duelSim and humanDuels
-      (positions=). Theo 2026-12-18: yes to training on replays of people's duels. Next: Phase 2, the first model.
-    links: [docs/learned-bot/phase1-board-description.md]
 
   - id: target-protection
     title: Bots avoid targeting cards that punish or refuse it
@@ -366,25 +250,6 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-226
-    title: Bot misplays from Theo's bot duels
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-17: walls (Obsidian Dragon, Grave Protector), Giant Germ and Ruby Carbuncle Normal Summoned in
-      Attack (turn 1); Grand Mole Set; The Masked Beast Tributed to Ritual Summon another; Cyber Shark's summon choice
-      read "Option 1". Bottomless Trap Hole on Mother Grizzly (1400 + A Legendary Ocean's 200) was right: it reads ATK
-      on the field.
-
-  - id: YGO-227
-    title: "Everyone can look at the [Bot Decks]"
-    status: doing
-    epic: league-2017
-    notes: >
-      Theo, 2026-12-17: players see the bot decks' cards without edit access. The [Bot Decks] tab for everyone (view
-      only: open, export, copy to my decks; the server refuses changes from non-admins) and a small "View deck" link
-      under the chosen bot deck in the practice lobby. Theo: hidden decks stay hidden from players there too.
-
   - id: cosmetics
     title: "Cosmetics: duel mats, card sleeves, titles"
     status: idea
@@ -408,168 +273,22 @@ items:
       standard ones.
 
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
-  - id: YGO-248
-    title: "Sounds: real recordings for duels and the draft room"
+  - id: YGO-260
+    title: "Playtest notes: roster names in league duels, board pick numbers, RPS ties, challenge pop-ups, crossed challenges"
     status: doing
-    epic: duel-arena
-    needs: [YGO-242]
+    epic: league-extras
     notes: >
-      Theo chose 21 recordings (Kenney packs and Pixabay, docs/sounds.md has the list and credits) with a picker
-      page on his machine; they replace the generated sounds for those names, and the rest stay generated. New
-      sounds for a Spell and a Trap being activated. After playing with them: Normal Summon, your turn and LP
-      loss turned down 8 dB (Normal Summon also softened). Settings now has Master volume, Tunes and Card
-      sounds, and is grouped (Play, Board, Sound) with less help text. Still to do: a new Normal Summon sound
-      (Theo: needs rethinking). Not checked: a real iPhone.
-
-  - id: YGO-259
-    title: "Draft room: a pick card of our own; opponent avatars in duels"
-    status: doing
-    epic: platform
-    notes: >
-      The draft room's face-down card no longer imitates the game's card back. Theo picked "on the clock, in foil"
-      from the design canvas: the site's own back (pink and cyan diamond on violet) with a holo foil wash and a
-      sheen while the pick is waited for, and on a plate PICK, the pick's number and who makes it (YOU underlined in
-      cyan, anyone else in pink). Theme colours, dark and light; the sheen stops under reduced motion. Also: in a
-      player duel only one side saw the opponent's avatar (the duel page never passed it); /api/duels now carries
-      opponentAvatar, the practice watch link the player's avatar, and a watched match both players'.
-  - id: YGO-238
-    title: "Arena 1: the duel screen's own theme, dark and light"
-    status: doing
-    epic: duel-arena
-    notes: >
-      The duel screen's colours and type come from a token set of its own with two values each: dark (indigo night,
-      a colour per player: cyan for you, pink for the opponent, yellow for what you can do) and light (pale lilac,
-      the same roles darkened to stay readable; there the accent is violet, since yellow can't be read as text on a
-      pale page, and yellow stays as a fill). Display type Oxanium, body Rubik, served from the site. A Theme choice
-      in the duel's Settings (dark, light, or the device's; dark until chosen), kept per browser like the other duel
-      settings. The theme is on the whole page while a duel screen is open, top bar included, and comes off on
-      leaving. Nothing looks different yet except colour and type: the base the other tickets build on (the
-      player colours are defined but nothing uses them until Arena 2). The mockups' generator is not in the repo;
-      the canvas is the reference.
-
-  - id: YGO-239
-    title: "Arena 2: the field (sky, floor, tilt on desktop, zones in each player's colour, fanned hand)"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-238]
-    notes: >
-      Night sky and a floor grid under the field; the mat (both sides and the row between them) tilted away from
-      tablet width up, flat at phone width (Theo); each side's zones glow in its player's colour; new card back;
-      the hand fanned from tablet width up (flat on a phone, where a long hand wraps), playable cards standing
-      higher at every width. Every ruleset's zones: Master Rule 4 and 5 keep the two Extra Monster Zones in the
-      middle row, on the line between the sides, dashed and colourless until a monster stands in one; before
-      Master Rule 4 the phases stand on that line; Master Rule 3's Pendulum Zones as today. Clicks reach the
-      right zone on the tilted mat (tested at a zone's centre and corners) and cards still fly to and from their
-      zones; the animations' flashes take the theme's glow colour. The phase column still stands in your side's
-      corner and tilts with the mat until Arena 3 moves it. Not yet done: iPhone Safari on a real phone (YGO-236:
-      board art vanished there without showing in any emulator); the phone layout stays flat, so the risk is the
-      new card back and zone styles, and Arena 7 checks it before the switch.
-
-  - id: YGO-240
-    title: "Arena 3: player panels, turn and phases, Battle and End turn"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-239]
-    notes: >
-      A panel per player (picture, name tag, Life Points with a bar), lit on that player's turn: from tablet width
-      up in a left column of the board (the opponent's at the top, yours at the bottom), on a phone a slim bar
-      above and below the field. Between them the turn marker (its number, whose it is; a phone keeps the top
-      line's text). The phases as words on pills: on the line between the sides when the ruleset has no Extra
-      Monster Zones, a rail under the turn marker when it has (Theo: agreed), and on a phone the short names as
-      today. Two big buttons, Battle (Main 2 from the Battle Phase) and End turn: under the side panel, or under
-      the board on a phone; the same moves as the phase track's buttons, greyed when they can't be made; not shown
-      to spectators or in replays. What's asked, under the hand, is a rounded bar. A bot's panel reads "Opponent"
-      with its deck's name; a person's deck is never named. Theo, 2026-12-23: the Life Point loss was hard to
-      see when an attack hit (a small number beside the Life Points, now in the left column, away from the
-      attack): the change is written large over that player's side of the field, the panel flashes and jolts, the
-      number counts down in red, and the bar keeps the lost part lit for a moment before it drains. Left for
-      Arena 3b: the opponent's picture and your
-      own deck's name aren't sent to the duel screen yet, so the opponent shows initials and you show no deck.
-
-  - id: arena-hud-pictures
-    title: "Arena 3b: the opponent's picture and your deck's name on the player panels"
-    status: next
-    epic: duel-arena
-    needs: [YGO-240]
-    notes: >
-      The duel's summary (and a watched game's) sends each player's profile picture and your own deck's name, so
-      the panels show them: today the page only knows your own picture, the opponent's name and a bot's deck.
-      Backend: Duels.View and the watch views; optional fields, absent for duels the page loaded before.
-
-  - id: YGO-241
-    title: "Arena 4: card panel, log, settings, and every dialog"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-240]
-    notes: >
-      The side panel (card detail with its stats and type chips, "What happened", Settings) and everything asked
-      over the board: the chain prompt and its folded buttons (YGO-237), card pickers, pile views, positions,
-      declarations, the result dialog, the "can't go on" notice. Same behaviour, the Arena's panels and buttons.
-      Built: the card's type as chips (the first in its frame's colour) and ATK / DEF tiles that show a monster's
-      values now, green or red with the printed value when an effect changed them; log lines start with a diamond
-      in their player's colour; dialogs and the action menu as panels with edged buttons (yellow goes on); "Your
-      turn", Victory and Defeat as slanted bands; "gold outline" in the hints is now "lit outline" (it is violet in
-      the light theme). Not tried: a live duel, a real iPhone.
-
-  - id: YGO-242
-    title: "Arena 5: motion and sound with weight"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-241]
-    notes: >
-      Lance: Nexus's effects and sounds add a lot; the less purely utilitarian the better, without losing
-      usability. Built on YGO-115 to 117: a face-up card lifts and comes down hard with a ring across the floor in
-      its player's colour; a Special Summon adds a pillar of light; an attack pulls back, strikes and lands with a
-      flash, a slash and sparks, and a direct attack charges across the field at the player; a destroyed card
-      breaks into pieces of its own picture; a Tributed one lifts and burns away; either leaves a light that
-      travels to where the card went. A light runs along the middle line when the phase changes. Idle: specks
-      drift up the sky, the current phase's light breathes, playable cards in your hand bob. Sounds (still made in
-      the browser): heavier landing, summon and hit, new ones for breaking, Tribute and the phase, and a soft
-      ceiling so loud moments no longer clip. Everything follows Speed and Animations; the idle life also stops for
-      reduced motion. The sounds are measured for level, not listened to: Theo to judge them by ear.
-
-  - id: YGO-243
-    title: "Arena 6: a deck's ace monster and its summon intro"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-242]
-    notes: >
-      A deck names one monster its ace (the deck editor's card panel: "Make it the ace"; an Ace mark on its tiles;
-      bot decks the same way, by a site admin). The first time its player summons it face-up in a duel (Theo: first
-      time only) the board dims and a band in that player's colour cuts across with the card's art in a slanted
-      frame, its name and ATK; a click skips it, Settings has "Ace intros"; both players, spectators and replays see
-      it; the log says so. Decided with Theo: the ace is its own deck field that follows the chosen cover while that
-      is a monster, until the player chooses an ace or none (so decks from before have one where their cover says
-      so, and a deck without one has no intro). The duel service marks the summon (the spec's deck carries the
-      ace; older specs have none); a Gauntlet deck has no ace yet. Cutouts come in the last ticket. Not checked: a
-      live duel and a real iPhone; the sound is unheard.
-
-  - id: YGO-244
-    title: A fatal hit shows one damage number, overkill included
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-23: the hit that ends the duel showed its damage and then a second pop-up for the overkill
-      (the engine lets Life Points go below 0, and the page took the leftover for another change). Now one pop-up
-      with the full damage, and the Life Points count down to 0. On the live site too, so it gets its own branch
-      from main as well as riding in the Arena stack.
-
-  - id: YGO-245
-    title: "Arena 7: switch the site over"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-243]
-    notes: >
-      The old board's styles removed: 96 declarations that an Arena rule with the same selector always overrode,
-      and the unused .duel-choice rules (the duel screen's computed styles are the same before and after, in
-      fifteen states). Every view played on the branch against a copy of the dev database, in both themes at
-      desktop and phone width: a duel against a bot to its end (the fatal hit shows one number), Master Rule 3
-      and 5, the hand test, a replay, watching as someone else, a match between two people; the ace set in the
-      deck editor and its intro on both players' screens. Left: iPhone Safari on a real phone (Theo), then the
-      whole stack merges at once (one pull request from this branch; YGO-244's own branch first or not at all),
-      and the production smoke test after the deploy. A league's match was not played: it is the same match
-      page and duel screen as a match between two people.
-
+      Theo (2026-12-25) on Arena 3b: name the league roster, never the deck, so a deck's theme stays hidden without
+      anyone having to think about it (and no anonymous setting). In a game of a league match each player's roster name
+      is the line under their name on the duel screen, for both players and spectators; Player Duels and Gauntlet
+      duels show none. Also: the draft board's filled cells keep their pick number, and a rock-paper-scissors tie comes
+      down like any other round (both hands, "A tie") before the buttons come back (Theo: it went by unseen).
+      Challenges (Theo took the recommendations): a challenge pops up at once wherever you are, top right (bottom on a
+      phone), through a new per-person stream (/api/inbox/events) that also updates the bell. A Gauntlet challenge or
+      "Play again": Accept joins and opens it, Decline turns it down. A league match: Open / Later. A lobby invite:
+      Join / Not now. Held while you play a duel. Two people challenging each other at once land in one match: the
+      second Gauntlet challenge lands in the first (its rules); an invite back to someone whose lobby already invites
+      you points you at theirs instead of sending one. A pair lock lines up the two requests.
   - id: arena-cutouts
     title: "Arena 11: monsters cut out of their card art for the ace intro"
     status: next
@@ -581,54 +300,6 @@ items:
       had no subject, Exodia fills its frame. A tool run on the Mac for the cards chosen as aces, the cutouts
       stored beside the card images, a list to look through before they ship, and the slanted card art kept for
       any card without a good one.
-
-  - id: YGO-246
-    title: "Arena 8: the whole site in the Arena's colours and type, dark and light"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-245]
-    notes: >
-      Theo, 2026-12-23, after mock-ups of the league pages: level 1 (colours and type on every page) now, level 2
-      (the Arena's shapes) next, and the whole body of work merges to production only after level 2. Built: the
-      Arena dark palette is the site's default and light an override (data-theme on the root, set before the
-      first paint; theme.ts), chosen in the account menu and a duel's Settings; Rubik and Oxanium everywhere;
-      hardcoded colours moved to tokens (old gold glows, green-black overlays, white on red), the draft room's
-      card back redrawn; dark highlights are a lighter indigo, not a brown tint; four light tokens darkened to
-      pass 4.5:1. Checked: 44 pages in both themes at desktop, eight at phone width, the signed-out pages, with a
-      contrast audit of every text. Left marginal in light (4.0 to 4.5:1): small status marks inside your own
-      highlighted row. Not checked: a real iPhone.
-
-  - id: YGO-247
-    title: "Arena 9: every page in the Arena's shapes (level 2)"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-246]
-    notes: >
-      From the mock-ups Theo saw on 2026-12-23, built into the shared styles so every page gets them: the night
-      sky behind the page (stars only beside the column), the top bar and headings in the display face with the
-      slanted mark on a page's title, buttons with a face and an edge (yellow for the main one in both themes),
-      slanted tags, tabs and view switches as one lit track, panels with the weave and an edge, "Needs you" rows
-      with a bar (yellow to do, pink for a person waiting), and what is yours in your colour (your match, your
-      standings row, your draft column, your name in a matchup instead of a "you" tag). On a phone the league
-      tabs bring the open one into view. The duel screen is untouched but for rounder corners (computed styles
-      compared before and after). Checked: 44 pages in both themes at desktop and phone width, no sideways
-      scroll, a button audit, a dialog, the account menu, a result form. Not checked: a real iPhone, pages outside
-      the sweep (the messages drawer, a match's lobby, invite pages, the ratings workshop's sub-pages).
-
-  - id: YGO-249
-    title: "Arena 10: level 2 leftovers"
-    status: doing
-    epic: duel-arena
-    needs: [YGO-247]
-    notes: >
-      Stylesheet only. Every box that stands on the sky by itself now has the panel's weave and edge (deck tiles,
-      Gauntlet offer cards, the draft room's panels, roster columns, recent pickups, transactions, rules cards,
-      the bracket, live games, the deck editor's panes, toasts). The roster strip is a see-through bar over the
-      sky; your chat bubbles are in your colour. Buttons that are rows or pictures (menus, conversations, setup
-      steps, art pickers) no longer pick up the Arena button's capitals. Filter chips stay rounded pills on
-      purpose: a pill is a switch, a slanted tag is a label. Looked at in both themes at desktop and phone, with
-      nothing to change: the messages drawer, a match's lobby, invite and friend-link pages, the ratings
-      workshop's sub-pages, the deck import dialog, menus. Left: whatever Theo notes on the live site.
 
   - id: loading-leftovers
     title: Loading polish leftovers
@@ -655,3 +326,31 @@ items:
     notes: Not a launch blocker (Theo, 2026-12-04); by email until then. What to keep and remove is in PLANNING.md.
 
   # ---- Tooling ----
+
+  - id: learned-bot-phase-3
+    title: "Learned search bot, Phase 3 (the learned search)"
+    status: next
+    epic: bot-research
+    notes: >
+      After YGO-230 to 233 (Phase 0's report and rule fixes, the board description, the first model). At the bot's
+      Main Phase decisions, try each candidate in a copy of the duel and keep the one the model gives the best chance.
+      Gates G2 to G4: wins 55% or more against today's bot, right 60% or more in the branch-point test, a decision
+      under 1 s. Design doc (claude.ai/artifact/9hqtNDZqvYVea2oa7Gusip) is the source of truth.
+    links: [docs/learned-bot/phase2-first-model.md, docs/bot-development.md]
+
+  - id: normal-summon-sound
+    title: "Sounds: a new Normal Summon sound"
+    status: idea
+    epic: duel-arena
+    notes: >
+      Left from YGO-248 (Theo: needs rethinking). Parked by Theo, 2026-12-25: his brothers found today's sounds
+      fine, so only if players complain.
+
+  - id: iphone-check
+    title: The Arena on a real iPhone
+    status: idea
+    epic: duel-arena
+    notes: >
+      YGO-243 to 248 were checked in headless Chrome only: Safari on a real phone, a live duel with the ace intro and
+      its sound, and pages outside YGO-247's sweep (the messages drawer, a match's lobby, invite pages, the ratings
+      workshop's sub-pages). Light theme: small status marks inside your own highlighted row are 4.0 to 4.5:1.

@@ -6,7 +6,7 @@ import PlayerAvatar from "./PlayerAvatar";
 
 // The bell in the header (YGO-82): an unread count, and a panel of what happened, newest first. Home's Needs you is the
 // to-do list; this is the record. The count is polled (once a minute, when the tab regains focus, and on each page
-// change) rather than streamed: cheap, and a minute's delay is fine for these. Opening an entry marks it read.
+// change), and at once when the inbox stream says something arrived (YGO-260). Opening an entry marks it read.
 
 const POLL_MS = 60_000;
 
@@ -41,7 +41,8 @@ export default function Bell({ identity }: { identity: string }) {
     poll();
     const timer = window.setInterval(poll, POLL_MS);
     window.addEventListener("focus", poll);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", poll); };
+    window.addEventListener("inbox-changed", poll);   // the inbox stream (ChallengeToasts, YGO-260): something new, now
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", poll); window.removeEventListener("inbox-changed", poll); };
   }, [poll, identity]);
   useEffect(() => { poll(); setOpen(false); }, [location.pathname, location.search, poll]);
   useEffect(() => { if (open) load(); }, [open, load]);

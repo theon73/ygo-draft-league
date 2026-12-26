@@ -4,8 +4,9 @@ import PlayerAvatar from "../../components/PlayerAvatar";
 import { anchors } from "./animations";
 
 /**
- * A player as the duel screen shows them (YGO-240). `sub` is the line under the name: the deck a bot plays. Never a
- * person's deck: what someone brought is hidden until they play it.
+ * A player as the duel screen shows them (YGO-240). `sub` is the line under the name: the deck a bot plays, or in a
+ * league match the player's roster name (YGO-260). Never a person's deck: what someone brought is hidden until they
+ * play it.
  */
 export interface Player { name: string; sub?: string; avatar?: number | null }
 

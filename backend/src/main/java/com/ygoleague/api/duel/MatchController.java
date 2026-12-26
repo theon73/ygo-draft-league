@@ -144,9 +144,8 @@ public class MatchController {
     }
 
     @PostMapping("/{code}/invite")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void invite(@PathVariable String code, @RequestBody Matches.InviteRequest body, @AuthenticationPrincipal CurrentUser user) {
-        matches.invite(code, body, user);
+    public Matches.InviteResult invite(@PathVariable String code, @RequestBody Matches.InviteRequest body, @AuthenticationPrincipal CurrentUser user) {
+        return matches.invite(code, body, user);
     }
 
     @PostMapping("/{code}/cancel")

@@ -163,7 +163,9 @@ class MatchApiTest {
                 .andExpect(jsonPath("$[0].match").value(code));
         send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].opponent").value("Kaiba"))
                 .andExpect(jsonPath("$[0].opponentAvatar").doesNotExist());
-        send(get("/api/duels/" + first), kaiba, null).andExpect(jsonPath("$.opponentAvatar").value(46986414));
+        send(get("/api/duels/" + first), kaiba, null).andExpect(jsonPath("$.opponentAvatar").value(46986414))
+                // Outside a league match no roster name, and never a deck's name (YGO-260).
+                .andExpect(jsonPath("$.team").doesNotExist()).andExpect(jsonPath("$.opponentTeam").doesNotExist());
 
         // Kaiba wins game 1: Yugi, who lost, chooses who goes first.
         finish(first, 1);
@@ -259,7 +261,8 @@ class MatchApiTest {
         String code = create(yugi, yugiDeck, "{\"bestOf\": 3, \"turnSeconds\": 180}");
         String kaibaId = JsonPath.read(send(get("/api/duels/matches/people"), yugi, null)
                 .andExpect(jsonPath("$.length()").value(1)).andReturn().getResponse().getContentAsString(), "$[0].userId");
-        send(post("/api/duels/matches/" + code + "/invite"), yugi, "{\"userId\": \"" + kaibaId + "\"}").andExpect(status().isNoContent());
+        send(post("/api/duels/matches/" + code + "/invite"), yugi, "{\"userId\": \"" + kaibaId + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.joinInstead").doesNotExist());
         Map<String, Object> note = jdbc.queryForMap("select title, detail, link from notification where user_id = ? and kind = 'DUEL_INVITE'", kaiba.getId());
         assertThat(note.get("title")).isEqualTo("Yugi challenged you to a duel");
         assertThat(note.get("detail")).isEqualTo("Best of 3 · 3 min per turn · rock-paper-scissors");
@@ -268,6 +271,21 @@ class MatchApiTest {
         String joeyId = ids.encode(com.ygoleague.common.PublicIdType.USER, joey.getId());
         send(post("/api/duels/matches/" + code + "/invite"), yugi, "{\"userId\": \"" + joeyId + "\"}").andExpect(status().isBadRequest());
         send(post("/api/duels/matches/" + code + "/invite"), kaiba, "{\"userId\": \"" + kaibaId + "\"}").andExpect(status().isNotFound());
+
+        // Crossed (YGO-260): Kaiba opens a lobby and invites Yugi back. Yugi's invite to him stands, so nothing is
+        // sent and Kaiba is pointed at Yugi's lobby.
+        String yugiId = ids.encode(com.ygoleague.common.PublicIdType.USER, yugi.getId());
+        String kaibas = create(kaiba, kaibaDeck, "{}");
+        send(post("/api/duels/matches/" + kaibas + "/invite"), kaiba, "{\"userId\": \"" + yugiId + "\"}")
+                .andExpect(jsonPath("$.joinInstead").value(code));
+        assertThat(jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'DUEL_INVITE'", Integer.class, yugi.getId()))
+                .isZero();
+        // Once Yugi's lobby is closed, Kaiba's invite goes out.
+        send(post("/api/duels/matches/" + code + "/cancel"), yugi, null).andExpect(jsonPath("$.status").value("CANCELLED"));
+        send(post("/api/duels/matches/" + kaibas + "/invite"), kaiba, "{\"userId\": \"" + yugiId + "\"}")
+                .andExpect(jsonPath("$.joinInstead").doesNotExist());
+        assertThat(jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'DUEL_INVITE'", Integer.class, yugi.getId()))
+                .isOne();
     }
 
     @Test

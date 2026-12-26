@@ -229,6 +229,7 @@ function WatchMatch({ m }: { m: MatchView }) {
       {shown && guest && (
         // A game on screen (YGO-202): the duel is a workspace, so the match's header joins the duel's own top line.
         <WatchScreen duelId={shown} watch={{ code: m.code, host: m.host.name, guest: guest.name, hostAvatar: m.host.avatarPasscode, guestAvatar: guest.avatarPasscode,
+          hostTeam: m.host.team, guestTeam: guest.team,
           after: m.status === "PLAYING" && m.duelId !== shown ? undefined : after }} head={(
           <MatchLine m={m} badge={badge} after={<>
             {between && <span className="watch-note">{between}</span>}
@@ -342,6 +343,7 @@ type Act = (what: () => Promise<MatchView>) => Promise<void>;
 /** The host's open lobby: the link to share, people to invite, and closing it. */
 function Waiting({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const [people, setPeople] = useState<MatchPerson[] | null>(null);
   const [invited, setInvited] = useState<Set<string>>(new Set());
@@ -361,7 +363,12 @@ function Waiting({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
 
   async function invite(p: MatchPerson) {
     try {
-      await matchApi.invite(m.code, p.userId);
+      const r = await matchApi.invite(m.code, p.userId);
+      if (r?.joinInstead) {   // they'd invited you already (YGO-260): their lobby is the one
+        toast(`${p.name} already invited you: here's their lobby`, "good");
+        navigate(`/duels/match/${r.joinInstead}`);
+        return;
+      }
       setInvited((s) => new Set(s).add(p.userId));
       toast(`Invited ${p.name}`, "good");
     } catch (e) {
@@ -645,6 +652,9 @@ function Deciding({ m, you, other, busy, act }: { m: MatchView; you: number; oth
   const players = [m.host, m.guest!];
   // The hands or the coin show once, then the choice: choosing while the coin still spins would spoil it.
   const revealing = useReveal(revealKey(m.code, game), d.chooser !== null && d.method !== "CHOICE");
+  // A tie comes down like any other round (YGO-260: it used to go straight back to the buttons, easy to miss).
+  const tie = d.method === "RPS" && d.chooser === null && d.yours === null ? d.ties[d.ties.length - 1] : undefined;
+  const tieRevealing = useReveal(`${revealKey(m.code, game)}-tie-${d.ties.length}`, tie !== undefined);
   const forfeit = (
     <button type="button" className="ghost" disabled={busy} onClick={async () => {
       if (await confirm({ title: "Forfeit the match?", message: `${other.name} wins it.`, confirmLabel: "Forfeit the match", danger: true }))
@@ -683,8 +693,16 @@ function Deciding({ m, you, other, busy, act }: { m: MatchView; you: number; oth
       <>
         <h2>Game {game}: rock-paper-scissors</h2>
         <p>The winner chooses who goes first.</p>
+        {tie && tieRevealing ? (
+          <>
+            <Hands m={m} host={tie.host} guest={tie.guest} won={null} />
+            <p className="match-reveal-result"><strong>A tie</strong>: you both played {handOf(tie.host).label.toLowerCase()}. Play again.</p>
+          </>
+        ) : <>
         {d.ties.map((t, i) => (
-          <p key={i} className="muted small">Round {i + 1}: you both played {handOf(t.host).label.toLowerCase()}. Again.</p>
+          <p key={i} className={i === d.ties.length - 1 ? "rps-tie" : "muted small"}>
+            Round {i + 1} was a tie: you both played {handOf(t.host).label.toLowerCase()}. {i === d.ties.length - 1 ? "Play again." : ""}
+          </p>
         ))}
         {d.yours === null ? (
           <div className="rps-buttons">
@@ -707,6 +725,7 @@ function Deciding({ m, you, other, busy, act }: { m: MatchView; you: number; oth
           </p>
         )}
         {d.yours === null && <p className="muted small">{d.opponentPlayed ? `${other.name} has played.` : `${other.name} hasn't played yet.`}</p>}
+        </>}
       </>
     );
   } else if (d.method === "RPS") {
@@ -714,7 +733,7 @@ function Deciding({ m, you, other, busy, act }: { m: MatchView; you: number; oth
     body = (
       <>
         <h2>Game {game}: rock-paper-scissors</h2>
-        <Hands m={m} d={d} />
+        <Hands m={m} host={d.host!} guest={d.guest!} won={d.chooser} />
         <p className="match-reveal-result"><strong>{d.chooser === you ? "You" : winner.name}</strong> won.</p>
         {!revealing && choose()}
       </>
@@ -828,7 +847,7 @@ function Playing({ m, onGo }: { m: MatchView; onGo: () => void }) {
   return (
     <section className="panel match-panel">
       <h2>Game {game}</h2>
-      {showReveal && d?.method === "RPS" && <Hands m={m} d={d} />}
+      {showReveal && d?.method === "RPS" && <Hands m={m} host={d.host!} guest={d.guest!} won={d.chooser} />}
       {showReveal && d?.method === "COIN" && <Coin m={m} d={d} you={m.you} />}
       {firstLine}
       {opening ? <p className="muted">Opening the duel…</p> : (
@@ -840,16 +859,16 @@ function Playing({ m, onGo }: { m: MatchView; onGo: () => void }) {
   );
 }
 
-/** Both hands of the round someone won, coming down together. */
-function Hands({ m, d }: { m: MatchView; d: MatchDecision }) {
+/** Both hands of a round, coming down together: the winner's lights up, or for a tie ({@code won} null) neither fades. */
+function Hands({ m, host, guest, won }: { m: MatchView; host: Hand; guest: Hand; won: number | null }) {
   return (
-    <div className="rps-reveal" style={{ "--reveal-ms": `${REVEAL_MS}ms` } as CSSProperties}>
-      <span className={`rps-reveal-side${d.chooser === 0 ? " won" : ""}`}>
-        <RpsIcon hand={d.host!} />{m.host.name}
+    <div className={`rps-reveal${won === null ? " tie" : ""}`} style={{ "--reveal-ms": `${REVEAL_MS}ms` } as CSSProperties}>
+      <span className={`rps-reveal-side${won === 0 ? " won" : ""}`}>
+        <RpsIcon hand={host} />{m.host.name}
       </span>
       <span className="muted">vs</span>
-      <span className={`rps-reveal-side${d.chooser === 1 ? " won" : ""}`}>
-        <RpsIcon hand={d.guest!} />{m.guest!.name}
+      <span className={`rps-reveal-side${won === 1 ? " won" : ""}`}>
+        <RpsIcon hand={guest} />{m.guest!.name}
       </span>
     </div>
   );

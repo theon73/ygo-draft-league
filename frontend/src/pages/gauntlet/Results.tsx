@@ -270,6 +270,8 @@ function DuelPanel({ gauntletId, opponents }: { gauntletId: string; opponents: G
     setBusy(o.playerId);
     try {
       const m = await matchApi.challenge(gauntletId, o.playerId, { bestOf: bestOf3 ? 3 : 1 });
+      // They'd challenged you first (YGO-260): you land in their challenge, under its rules.
+      if (m.you === 1) toast(`${m.host.name} challenged you first: here's their challenge`, "good");
       navigate(`/duels/match/${m.code}`);
     } catch (e) {
       toast((e as Error).message, "bad");

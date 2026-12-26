@@ -872,6 +872,7 @@ function Board({ draft: d }: { draft: DraftState }) {
                       {slot.pick ? (
                         <CardPreview cardId={slot.pick.cardId}>
                           <span className="board-pick" title={pickTitle(slot)}>
+                            <span className="board-no">#{slot.overallPick}</span>
                             <CardImage passcode={slot.pick.passcode} size="small" alt="" className="board-art" />
                             <span className="board-name">{slot.pick.name}</span>
                             {slot.pick.auto && <sup className="muted">auto</sup>}
