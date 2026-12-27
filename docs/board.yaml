@@ -86,14 +86,15 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-272
-    title: Summon toward a Synchro or Xyz
+  - id: YGO-273
+    title: Hand traps, used on purpose
     status: doing
     epic: bots-2017
     notes: >
-      Theo, 2026-12-27: the bot summons the monster that completes a Synchro or Xyz worth making (over its strongest
-      summon, the weakest that works; not when a plain summon wins the duel this turn); materials for one it can make
-      this turn are Tributed last; a Pendulum monster counts half as a material. Deck plans may say otherwise.
+      Theo, 2026-12-27: hand traps are read from their scripts (Maxx "C" and Droll & Lock Bird included); kept in
+      hand (summoned or Set only when the opponent's attacks would be lethal), discarded and Tributed last. Maxx "C"
+      after their first Special Summon of the turn; Veiler chained to an effect that removes, draws, searches or
+      Special Summons; Droll in their Main Phase; the rest only in answer to the opponent.
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
@@ -104,17 +105,6 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-hand-traps
-    title: Hand traps, used on purpose
-    status: next
-    epic: bots-2017
-    needs: [YGO-220]
-    notes: >
-      The fallback uses a monster's quick effect at the first chance, so a hand trap goes on whatever comes first.
-      Recognise them all (Maxx "C" and Droll & Lock Bird aren't, their tags don't describe them), keep them out of
-      summons, Tributes and discard costs, and use each on a play worth stopping (Veiler on a key effect, Maxx "C"
-      when they start special summoning, Droll on a search).
-
   - id: bots-2017-pendulum-effects
     title: Pendulum effects and Scales over time
     status: next
@@ -166,7 +156,7 @@ items:
     title: Misplay sweep before Theo tests 2017 bot duels
     status: next
     epic: bots-2017
-    needs: [YGO-221, YGO-272, bots-2017-hand-traps, bots-2017-pendulum-effects]
+    needs: [YGO-221, YGO-272, YGO-273, bots-2017-pendulum-effects]
     notes: >
       Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
       with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each

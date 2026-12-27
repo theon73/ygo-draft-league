@@ -139,7 +139,7 @@ final class ExtraDeckRules {
         Setup best = null;
         int bestScore = Integer.MIN_VALUE, bestCost = Integer.MAX_VALUE;
         for (int i = 0; i < summonable.size(); i++) {
-            if (!withoutTribute.test(i)) continue;
+            if (!withoutTribute.test(i) || rules.keptInHand(summonable.get(i).code(), board)) continue;   // YGO-273
             Card inHand = board.find(summonable.get(i));
             if (inHand == null || !inHand.known()) continue;
             Card summoned = onField(inHand);
@@ -448,13 +448,9 @@ final class ExtraDeckRules {
         return order;
     }
 
-    /**
-     * A monster that does its work from the hand (Effect Veiler): an effect activated by sending or discarding itself,
-     * as a quick effect or a trigger. It stays in hand.
-     */
+    /** A monster that does its work from the hand (Effect Veiler, {@link HandTraps}): it stays in hand. */
     boolean handTrap(int code) {
-        return tags.effects(code).stream().anyMatch(e -> (e.when().startsWith("quick") || e.when().startsWith("trigger"))
-                && (e.cost().contains("send-self") || e.cost().contains("discard-self")));
+        return rules.handTraps().is(code);
     }
 
     /**

@@ -2150,6 +2150,36 @@ tested from set boards in `ExtraDeckEngineTest` and in `MaterialValueTest`.
 - **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: Synchro Summons 192 to
   449, Xyz Summons 758 to 1,011; no crashes or refused answers either way.
 
+## Hand traps (YGO-273)
+
+Theo, 2026-12-27: before this a hand trap was used at the first chance the engine gave, on whatever came first, and a
+hand trap could be summoned, Set, Tributed or discarded like any monster. `HandTraps`, `GenericBot.handTrapNow`, tested
+in `HandTrapsTest` and from set boards in `HandTrapEngineTest`.
+
+- **What's a hand trap:** read from the card's script: an optional quick effect or trigger whose range includes the
+  hand and whose cost sends, discards or banishes the card itself (`Cost.SelfToGrave`, `Cost.SelfDiscard`, or a cost
+  function of its own that does it, like Droll & Lock Bird's). The tags missed Maxx "C" and Droll, whose quick
+  effects they don't describe. A monster with a trigger on its own summon is played on the field, so it isn't one
+  (Aleister the Invoker searches when summoned). Revealing a card (Golden Ladybug) or Special Summoning itself (Battle
+  Fader) isn't the cost asked for. In the March 2017 pool, 80 monsters, Kuriboh and Honest among them.
+- **Kept in hand (Theo: "only to avoid lethal"):** never Normal Summoned or Set unless the opponent's monsters would
+  deal lethal damage past the bot's field next turn; then it may be Set as a blocker like any monster. Not planned as a
+  Synchro or Xyz material either (YGO-272's setup). Discarded last for a cost, and Tributed last for a Ritual from the
+  hand.
+- **Used on a play worth stopping:** never in the bot's own Main Phase of its own accord, and on the opponent's turn:
+  - **Maxx "C" (Theo):** on the opponent's turn only, at the first chance after their first Special Summon of the
+    turn, or chained to an effect of theirs that Special Summons.
+  - **Effect Veiler (Theo: "on a play worth it"):** chained to their face-up monster's effect that removes the bot's
+    cards, draws or searches, or Special Summons; that monster is the target. Not on a stat boost or an effect from
+    the Graveyard.
+  - **Droll & Lock Bird (Theo):** in their Main Phase, where it stops their further searches that turn; not in their
+    End Phase, where it would do nothing.
+  - **The rest** the rules don't weigh already (Ghost Ogre, D.D. Crow and the negating ones go by the removal and
+    negation rules): only in answer to the opponent, to their chain link, summon or attack.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds as YGO-272: no crashes or
+  refused answers; Synchro Summons 449 to 439 and Xyz Summons 1,011 to 994, as hand traps no longer go to the field as
+  materials.
+
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 
 From Theo's bot duels and player testing, 2026-12-17. Before this a monster with 0 ATK "held the field" on an empty

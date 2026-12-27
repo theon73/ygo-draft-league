@@ -231,6 +231,10 @@ public final class GenericBot implements Bot {
                     continue;
                 }
                 if (xyzWithoutRule(a, board)) { why(a, "detaches a material for an effect no rule weighs (YGO-220)"); continue; }
+                if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {   // YGO-273
+                    why(a, "a hand trap: kept for a play of the opponent's worth stopping");
+                    continue;
+                }
                 if (rules.neverUsed(a)) { why(a, "a rule never uses it (rule 25)"); continue; }   // Cyber Valley is a wall only
                 if (rules.isStandingTrap(a.card().code())) { why(a, "kept for the opponent's turn"); continue; }   // YGO-123
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
@@ -762,6 +766,7 @@ public final class GenericBot implements Bot {
         int boost = threat >= 0 ? equipBoost(board) : 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
+            if (keptInHand(d.code(), board)) continue;
             if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) {   // Set (rule 18), or a wall (rule 25)
                 whySummon(d.code(), rules.isWall(d.code()) ? "a wall: summoned only when outclassed, Level 4 or lower (rule 25)" : "a flip monster: Set, not summoned (rule 18)");
                 continue;
@@ -993,7 +998,7 @@ public final class GenericBot implements Bot {
         if (!rules.outclassed(board)) return -1;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() <= 4 && rules.isWall(d.code())) return i;
+            if (d.level() <= 4 && rules.isWall(d.code()) && !keptInHand(d.code(), board)) return i;
         }
         return -1;
     }
@@ -1009,6 +1014,7 @@ public final class GenericBot implements Bot {
         int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
+            if (keptInHand(d.code(), board)) continue;
             int extra = 0;
             if (d.level() >= 5) {
                 int tributes = d.level() >= 7 ? 2 : 1;
@@ -1257,6 +1263,14 @@ public final class GenericBot implements Bot {
                 if (covered >= 0) return Answers.index(covered);
                 continue;
             }
+            if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {
+                CardRef target = handTrapNow(a, board, theirAttack);
+                if (target != null && use("chain:" + a.card().code() + ":" + a.description())) {
+                    if (target != NO_TARGET) intent = target;
+                    return Answers.index(i);
+                }
+                continue;
+            }
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
             if (rules.isStandingTrap(a.card().code())) {
                 // Fairy Box, Mirror Wall: on the opponent's turn when they work, never at its end (YGO-123).
@@ -1269,6 +1283,34 @@ public final class GenericBot implements Bot {
         }
         intent = pending;
         return Answers.none();
+    }
+
+    /** {@link #handTrapNow}'s answer for a hand trap that names no target. */
+    private static final CardRef NO_TARGET = new CardRef(0, 0, 0, 0, 0);
+
+    /**
+     * Whether to use a hand trap the rules don't weigh now (YGO-273, Theo: each on a play worth stopping, not at its
+     * first chance): its target ({@link #NO_TARGET} for none), or null to keep it. Maxx "C" on the opponent's turn once
+     * they've Special Summoned, or chained to an effect of theirs that Special Summons; Droll & Lock Bird in their Main
+     * Phase (in their End Phase it stops nothing); Effect Veiler chained to their monster's effect that removes the
+     * bot's cards, draws, searches or Special Summons; the rest in answer to the opponent (their chain link, summon
+     * or attack), never on an empty chain of their own accord.
+     */
+    private CardRef handTrapNow(Activatable a, Board board, boolean theirAttack) {
+        int code = a.card().code();
+        HandTraps traps = rules.handTraps();
+        if (code == HandTraps.MAXX_C) {
+            boolean summoning = !board.chain().isEmpty() && board.chain().getLast().player() != board.seat()
+                    && traps.specialSummons(board.chain().getLast());
+            return !board.myTurn() && (memory.theySpecialSummonedThisTurn(board) || summoning) ? NO_TARGET : null;
+        }
+        if (code == HandTraps.DROLL_AND_LOCK_BIRD)
+            return !board.myTurn() && (board.phase() == MAIN1 || board.phase() == MAIN2) ? NO_TARGET : null;
+        if (traps.negatesMonster(code)) {
+            Card source = traps.worthNegating(board);
+            return source == null ? null : source.ref();
+        }
+        return respondingToOpponent(board) || theirAttack ? NO_TARGET : null;
     }
 
     /**
@@ -1472,6 +1514,7 @@ public final class GenericBot implements Bot {
         int[] value = m.cards().stream().mapToInt(t -> {
             Card c = board.find(t.card());
             if (c != null && c.location() == LOCATION_MZONE && c.controller() != board.seat()) return -1;   // theirs: free (Soul Exchange)
+            if (heldHandTrap(t.card(), board)) return value(t.card(), board) + Values.LETHAL;   // YGO-273: a hand trap last
             return c != null && c.location() == LOCATION_MZONE && c.controller() == board.seat() ? rules.tributeValue(c) : value(t.card(), board);
         }).toArray();
         // The cheapest set of at most max cards whose tribute values reach min. Few cards, so try every subset.
@@ -1502,10 +1545,17 @@ public final class GenericBot implements Bot {
         List<CardRef> refs = m.cards().stream().map(SumCard::card).toList();
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < refs.size(); i++) order.add(i);
-        order.sort(Comparator.comparingInt(i -> value(refs.get(i), board)));
+        order.sort(Comparator.comparingInt(i -> value(refs.get(i), board) + (heldHandTrap(refs.get(i), board) ? Values.LETHAL : 0)));
         List<Integer> chosen = Sums.find(m, order);
         if (chosen == null) throw new IllegalStateException("no legal sum for target=" + m.target());
         return Answers.cards(chosen);
+    }
+
+    /** Whether {@code ref} is a hand trap in the bot's own hand (YGO-273: a Ritual's Tribute or sum takes it last). */
+    private boolean heldHandTrap(CardRef ref, Board board) {
+        if (ref.controller() != board.seat() || ref.location() != LOCATION_HAND) return false;
+        Card c = board.find(ref);
+        return c != null && rules.handTraps().held(c);
     }
 
     private static byte[] counter(SelectCounter m) {
@@ -1794,7 +1844,7 @@ public final class GenericBot implements Bot {
         if (board.me().deckCount() == 0) return null;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() > 4 || !rules.searchesOnSummon(d.code()) || rules.isFlipMonster(d.code())) continue;
+            if (d.level() > 4 || !rules.searchesOnSummon(d.code()) || rules.isFlipMonster(d.code()) || keptInHand(d.code(), board)) continue;
             if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
             return i;
         }
@@ -1811,7 +1861,7 @@ public final class GenericBot implements Bot {
         int bestGain = 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() > 4 || rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;
+            if (d.level() > 4 || rules.isFlipMonster(d.code()) || rules.isWall(d.code()) || keptInHand(d.code(), board)) continue;
             CardRules.Verdict v = rules.faceUpEffect(d.code(), board);
             if (v == null || v.gain() <= bestGain) continue;
             if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
@@ -1839,6 +1889,16 @@ public final class GenericBot implements Bot {
             return i;
         }
         return null;
+    }
+
+    /**
+     * A hand trap kept in hand rather than Normal Summoned or Set (YGO-273, {@link CardRules#keptInHand}): reported once
+     * to the why-not report.
+     */
+    private boolean keptInHand(int code, Board board) {
+        if (!rules.keptInHand(code, board)) return false;
+        whySummon(code, "a hand trap: kept in hand unless the opponent's attacks would be lethal (YGO-273)");
+        return true;
     }
 
     /** The opponent's strongest face-up monster's ATK: what a monster must beat to be safe in Attack Position. */

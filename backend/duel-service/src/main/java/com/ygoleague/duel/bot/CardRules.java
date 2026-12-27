@@ -60,6 +60,22 @@ final class CardRules {
         this.stats = new EffectStats(cards);
         this.boardBurn = new BoardBurn(cards);
         this.rng = rng;
+        this.handTraps = new HandTraps(cards, values.tags());
+    }
+
+    private final HandTraps handTraps;
+
+    /** The monsters that work from the hand (YGO-273). */
+    HandTraps handTraps() {
+        return handTraps;
+    }
+
+    /**
+     * Whether the hand trap {@code code} stays in hand rather than being Normal Summoned or Set (Theo, YGO-273: "only
+     * to avoid lethal"): unless the opponent's monsters would deal lethal damage past the bot's field next turn.
+     */
+    boolean keptInHand(int code, Board board) {
+        return handTraps.is(code) && !values.lethalNextTurn(board);
     }
 
     /** Stats of monsters not on the field yet, with those that come from their effect worked out (YGO-164). */
@@ -1067,10 +1083,12 @@ final class CardRules {
      * the rest (then by value). Spares: a second copy of a Continuous or Field card that doesn't stack, in hand or
      * face-up on the field (a second Skill Drain); a Tribute monster the bot's fodder can't cover once the better ones
      * are (the best one never: it may be the deck's key card). Fodder: the bot's monsters, plus one for a Level 4 or
-     * lower in hand (next turn's summon). Dead: an Equip Spell with no monster of the bot's to equip.
+     * lower in hand (next turn's summon). Dead: an Equip Spell with no monster of the bot's to equip. -1 a hand trap
+     * (YGO-273): it goes after everything else.
      */
     int discardTier(Card c, Board board) {
         if (c.location() != LOCATION_HAND || c.controller() != board.seat()) return 0;
+        if (handTraps.held(c)) return -1;   // YGO-273: a hand trap goes last
         int type = cards.card(c.code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
         List<Card> hand = board.me().hand();
         if ((type & (TYPE_CONTINUOUS | TYPE_FIELD)) != 0 && (type & (TYPE_SPELL | TYPE_TRAP)) != 0 && !stacks(c.code())) {
