@@ -147,7 +147,7 @@ const WIND_UP = 0.24, STRIKE = 0.46;
 const REACH = 0.62, REACH_DIRECT = 0.86;
 
 /** When each cue sounds, and how hard: a card lands, an attack hits, LP change, a chain link, a coin spins. */
-function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][] {
+export function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][] {
   const out: [number, SoundName, number][] = [];
   for (const c of cues) {
     switch (c.kind) {
@@ -175,7 +175,9 @@ function soundsFor(cues: Cue[], state: DuelState): [number, SoundName, number][]
       case "shuffle": out.push([c.at, "shuffle", 1]); break;
       case "end": {
         const r = state.result;
-        if (r && r.winner !== null) out.push([c.at, r.winner === 0 ? "victory" : "defeat", 1]);
+        // The winner is the spec's player; yours is state.player (YGO-265: player 1, a person's second seat, heard
+        // victory when they conceded).
+        if (r && r.winner !== null) out.push([c.at, r.winner === (state.player ?? 0) ? "victory" : "defeat", 1]);
         break;
       }
       default: break;

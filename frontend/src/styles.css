@@ -2763,6 +2763,10 @@ nav.tabs.duel-tabs { margin: 0; }
   .duel-phases:not(.duel-phase-cell .duel-phases) { justify-content: center; }
   .duel-dialog-layer { position: fixed; inset: auto 0 0 0; padding: 0.5rem; align-items: flex-end; }
   .duel-dialog { max-height: 60vh; }
+  /* YGO-266: the board isolates its layers, so the sheet's z-index counted only inside it, and what follows the board
+     (the Battle and End Turn buttons, the card panel's faded card back) showed through the sheet. The board as a whole
+     now sits above them; the sheet is the only part of it that overlaps them. */
+  .duel-board { z-index: 1; }
 }
 .duel-row-actions { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 button.danger-text { color: var(--bad); }
@@ -3829,6 +3833,10 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-card-text { max-height: none; overflow: visible; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back,
   html.workspace .duel-preview > .token-card { max-width: min(200px, 100%); }
+  /* The panel scrolls; its picture doesn't shrink. The preview is a column of limited height, and a picture (overflow
+     hidden, so no minimum height) gave up height to long card texts, its cover fit cutting the card's top and bottom
+     off (YGO-265, Theo: Raidraptor - Force Strix showed only the middle of the card). */
+  html.workspace .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { flex-shrink: 0; }
   /* A long hand overlaps (its cards shrink their slots; the pictures keep their size) instead of wrapping to a new row. */
   html.workspace .duel-hand { flex-wrap: nowrap; max-width: 100%; }
   html.workspace .duel-hand > * { flex: 0 1 auto; min-width: 0; }

@@ -4,6 +4,8 @@ import com.ygoleague.duel.api.DuelSpec;
 import com.ygoleague.duel.api.DuelSpec.Deck;
 import com.ygoleague.duel.api.DuelSpec.Player;
 import com.ygoleague.duel.engine.DuelEngine;
+import com.ygoleague.duel.session.ScreenCheck;
+import com.ygoleague.duel.session.Views;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,7 +27,8 @@ import java.util.concurrent.Future;
  * (a Synchro pool that never Synchro Summons tested nothing about it).
  * <p>
  * From {@code backend/}: {@code ./gradlew :duel-service:poolCheck --args="pool=pools/tcg-2017-03-31.tsv duels=2000
- * ruleset=MR5 out=report.md"}.
+ * ruleset=MR5 out=report.md"}. With {@code screen=true} (YGO-266), every answer also goes the screen's way
+ * ({@link ScreenCheck}): the report adds what a player couldn't see or say.
  */
 public final class PoolCheck {
 
@@ -47,10 +50,13 @@ public final class PoolCheck {
         int threads = Integer.parseInt(opts.getOrDefault("threads", String.valueOf(Runtime.getRuntime().availableProcessors())));
         DuelSpec.Ruleset ruleset = DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5"));
         PoolDecks pool = PoolDecks.read(poolFile);
+        boolean screen = Boolean.parseBoolean(opts.getOrDefault("screen", "false"));
 
         Path vendor = Path.of(System.getProperty("duel.engine.vendor"));
         DuelEngine engine = DuelEngine.load(Path.of(System.getProperty("duel.engine.library")),
                 vendor.resolve("BabelCDB"), vendor.resolve("CardScripts"));
+        Cards cards = Cards.of(engine);
+        ScreenCheck check = screen ? new ScreenCheck(Views.Texts.of(engine), cards) : null;
         long start = System.currentTimeMillis();
         ExecutorService exec = Executors.newFixedThreadPool(Math.max(1, threads));
         List<Played> played = new ArrayList<>();
@@ -65,7 +71,10 @@ public final class PoolCheck {
                                 new Player(DuelSpec.Controller.BOT, Bots.GENERIC, b, null, null, null, null, null)), i % 2);
                 futures.add(exec.submit(() -> {
                     try {
-                        return new Played(s, BotDuel.play(engine, spec), null);
+                        if (check == null) return new Played(s, BotDuel.play(engine, spec), null);
+                        Bot b0 = check.wrap(Bots.create(Bots.GENERIC, null, null, Bots.seed(spec, 0), cards));
+                        Bot b1 = check.wrap(Bots.create(Bots.GENERIC, null, null, Bots.seed(spec, 1), cards));
+                        return new Played(s, BotDuel.play(engine, spec, b0, b1), null);
                     } catch (Throwable t) {
                         return new Played(s, null, t);
                     }
@@ -75,7 +84,8 @@ public final class PoolCheck {
         } finally {
             exec.shutdownNow();
         }
-        String report = report(poolFile, ruleset, played, System.currentTimeMillis() - start);
+        String report = report(poolFile, ruleset, played, System.currentTimeMillis() - start)
+                + (check == null ? "" : "\n" + check.report());
         System.out.print(report);
         if (opts.containsKey("out")) Files.writeString(Path.of(opts.get("out")), report);
     }
