@@ -529,8 +529,10 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
         {!readOnly && <>
         <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>
         <button type="button" className="ghost sm" disabled={state.future.length === 0} onClick={() => dispatch({ type: "redo" })} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
-        <button type="button" className="ghost sm" disabled={sortedAlready || variantId !== null} onClick={() => commit(sortAll(list))}
-                title={variantId ? "A variant follows the base's order: sort on the Base tab"
+        {/* YGO-268: a variant follows the base's order, so Sort there sorts the base; a sorted base shows its variants sorted. */}
+        <button type="button" className="ghost sm" disabled={sortedAlready}
+                onClick={() => (variantId ? commitState({ ...state.value, base: sortAll(state.value.base) }) : commit(sortAll(list)))}
+                title={variantId ? "Sorts the base, which every variant follows: monsters (highest Level first), spells, traps; then by name"
                   : "Monsters (highest Level first), spells, traps; then by name. Drag cards for your own order."}>Sort</button>
         </>}
         {(!phone || readOnly) && <span className="layout-toggle quiet editor-layout" role="group" aria-label="Copies">

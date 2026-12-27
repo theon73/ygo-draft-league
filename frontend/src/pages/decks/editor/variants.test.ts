@@ -38,3 +38,26 @@ describe("a pasted list into a variant", () => {
     expect(withList(state, "v", pasted).variants[0].changes).toEqual([{ section: "main", card: card(1), passcode: 1, copies: -1 }]);
   });
 });
+
+// YGO-268: Sort on a variant tab sorts the base; a section the base keeps sorted shows sorted in every variant.
+describe("a sorted base", () => {
+  const lvl = (cardId: number, level: number, cardType = "Effect Monster"): DeckEntry =>
+    ({ card: { ...card(cardId, cardType), level } as DeckCard, passcode: cardId, copies: 1 });
+
+  it("shows a variant's added cards in their sorted places", () => {
+    const sortedBase = list([lvl(1, 8), lvl(2, 4), entry(10, 1, "Spell Card")]);
+    const state: DeckState = { base: sortedBase, variants: [{ id: "v", name: "V", changes: [
+      { section: "main", card: { ...card(3), level: 6 } as DeckCard, passcode: 3, copies: 2 },
+      { section: "main", card: card(11, "Spell Card"), passcode: 11, copies: 1 },
+    ] }] };
+    expect(listFor(state, "v").main.map((e) => e.card.cardId)).toEqual([1, 3, 2, 10, 11]);
+  });
+
+  it("leaves a base in your own order, and its variants, as they are", () => {
+    const ownOrder = list([lvl(2, 4), lvl(1, 8)]);
+    const state: DeckState = { base: ownOrder, variants: [{ id: "v", name: "V", changes: [
+      { section: "main", card: { ...card(3), level: 6 } as DeckCard, passcode: 3, copies: 1 },
+    ] }] };
+    expect(listFor(state, "v").main.map((e) => e.card.cardId)).toEqual([2, 1, 3]);   // added: the end of its kind
+  });
+});

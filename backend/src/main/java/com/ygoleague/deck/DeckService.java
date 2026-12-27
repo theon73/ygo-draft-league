@@ -449,14 +449,14 @@ public class DeckService {
         return out;
     }
 
-    /** A variant's rows (the base's list, or another variant's changes), in order, with each card's kind. */
+    /** A variant's rows (the base's list, or another variant's changes), in order, with each card's kind, Level and name. */
     private List<DeckVariants.Line> lines(long variantId) {
         return jdbc.sql("""
-                        select e.section, e.card_id, e.passcode, e.copies, c.card_type from deck_entry e
-                        join card c on c.id = e.card_id where e.variant_id = :v order by e.section, e.position""")
+                        select e.section, e.card_id, e.passcode, e.copies, c.card_type, coalesce(c.level, c.rank, c.link_rating, 0), c.name
+                        from deck_entry e join card c on c.id = e.card_id where e.variant_id = :v order by e.section, e.position""")
                 .param("v", variantId)
                 .query((rs, n) -> new DeckVariants.Line(Section.valueOf(rs.getString(1)), rs.getLong(2), rs.getLong(3), rs.getInt(4),
-                        kind(rs.getString(5))))
+                        kind(rs.getString(5)), rs.getInt(6), rs.getString(7)))
                 .list();
     }
 
