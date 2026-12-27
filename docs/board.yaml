@@ -86,16 +86,6 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-273
-    title: Hand traps, used on purpose
-    status: doing
-    epic: bots-2017
-    notes: >
-      Theo, 2026-12-27: hand traps are read from their scripts (Maxx "C" and Droll & Lock Bird included); kept in
-      hand (summoned or Set only when the opponent's attacks would be lethal), discarded and Tributed last. Maxx "C"
-      after their first Special Summon of the turn; Veiler chained to an effect that removes, draws, searches or
-      Special Summons; Droll in their Main Phase; the rest only in answer to the opponent.
-
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence
@@ -105,15 +95,26 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-pendulum-effects
-    title: Pendulum effects and Scales over time
-    status: next
+  - id: YGO-274
+    title: Pendulum effects and Scales
+    status: doing
     epic: bots-2017
-    needs: [YGO-220]
     notes: >
-      A Scale's own Pendulum effect goes to the fallback (used whenever offered; 36 Pendulum fallback cards). Judge
-      them like other effects; replace a Scale when a better range is in hand; a Pendulum monster's destruction isn't
-      a loss the way other monsters' is (it returns to the Extra Deck to be Pendulum Summoned again).
+      My calls (Theo left Pendulum play to me): a Scale effect that destroys the Scales (Igknights, Metalfoes, Luster
+      Pendulum, Lizardraw) waits for the turn's Pendulum Summon; the Metalfoes destroy a Pendulum card, never a monster
+      for good; a destroyed Pendulum monster counts at half (back to the Extra Deck). The other Pendulum effects
+      (stat boosts, negations, Extra Deck searches) stay in the fallback.
+
+  - id: bots-2017-pendulum-rest
+    title: The Pendulum effects left to the fallback
+    status: idea
+    epic: bots-2017
+    needs: [YGO-274]
+    notes: >
+      After YGO-274, about 20 Pendulum effects are still used whenever offered: D/D stat boosts, Seal Eel's and
+      Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck (Oafdragon, D/D Savant Thomas). Also
+      setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
+      Worth doing if the misplay sweep finds them in Pendulum decks' duels.
 
   - id: bots-2017-tag-reader
     title: Tag reader for 2017 scripts
@@ -156,7 +157,7 @@ items:
     title: Misplay sweep before Theo tests 2017 bot duels
     status: next
     epic: bots-2017
-    needs: [YGO-221, YGO-272, YGO-273, bots-2017-pendulum-effects]
+    needs: [YGO-221, YGO-272, YGO-273, YGO-274]
     notes: >
       Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
       with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each

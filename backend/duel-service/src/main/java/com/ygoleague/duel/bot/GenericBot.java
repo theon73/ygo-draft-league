@@ -231,6 +231,15 @@ public final class GenericBot implements Bot {
                     continue;
                 }
                 if (xyzWithoutRule(a, board)) { why(a, "detaches a material for an effect no rule weighs (YGO-220)"); continue; }
+                CardRef ownTarget = null;
+                if (extraDeck.isScaleEffect(a, board) && extraDeck.leavesScales(a, board)) {   // YGO-274
+                    String not = extraDeck.scaleEffectWaits(board, uses.getOrDefault("special:pendulum", 0) > 0);
+                    if (not != null) { why(a, "Scale effect: " + not); continue; }
+                    if (extraDeck.targetsOwnCard(a, board)) {   // the Metalfoes: a Pendulum card, never a monster for good
+                        ownTarget = extraDeck.ownTarget(a, board);
+                        if (ownTarget == null) { why(a, "Scale effect: would destroy a card that isn't a Pendulum card"); continue; }
+                    }
+                }
                 if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {   // YGO-273
                     why(a, "a hand trap: kept for a play of the opponent's worth stopping");
                     continue;
@@ -253,7 +262,10 @@ public final class GenericBot implements Bot {
                     why(a, "its mill would send nothing");
                     continue;
                 }
-                if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
+                if (use("activate:" + a.card().code() + ":" + a.description())) {
+                    if (ownTarget != null) intent = ownTarget;
+                    return Answers.command(ACTIVATE, i);
+                }
                 why(a, "already used this turn");
             }
             // YGO-220: a Pendulum Summon when the range brings something; the best Synchro or Xyz worth its materials.

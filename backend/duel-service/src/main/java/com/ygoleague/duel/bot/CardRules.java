@@ -374,7 +374,20 @@ final class CardRules {
     private int ownLoss(CardTags.Effect e, Card c, Board board) {
         if (e.does("bounce") && c.location() == LOCATION_SZONE) return Values.CARD / 2;
         if (doomedThisTurn(c, board)) return 0;
-        return values.value(c);
+        return toExtraDeck(e, c) ? values.value(c) / 2 : values.value(c);
+    }
+
+    /**
+     * Whether {@code e} sends {@code c}, a face-up Pendulum monster on the field (a monster or a Scale), to the Extra
+     * Deck face-up instead of the Graveyard (YGO-274): destroyed or sent to the Graveyard, it can be Pendulum Summoned
+     * again, so it's lost at half its value, the bot's own or the opponent's (as a Tribute, YGO-272). Banished, or back
+     * to the hand or Deck, it's gone like any card.
+     */
+    static boolean toExtraDeck(CardTags.Effect e, Card c) {
+        boolean field = c.location() == LOCATION_MZONE || c.location() == LOCATION_SZONE;
+        if (!field || !c.faceUp() || (c.type() & ExtraDeckRules.TYPE_PENDULUM) == 0) return false;
+        if (e.does("banish") || e.does("bounce") || e.does("todeck")) return false;
+        return e.does("destroy") || e.does("tograve");
     }
 
     /**
@@ -474,6 +487,7 @@ final class CardRules {
         // be activated until their next turn, a field or equip Spell must be played again): half a card (YGO-231, Phase
         // 0: Giant Trunade stayed in hand while Great Maju Garzett attacked into a Set Dimensional Prison).
         if (e.does("bounce") && !extraDeckMonster(c)) w -= c.location() == LOCATION_SZONE ? Values.CARD / 2 : Values.CARD;
+        if (toExtraDeck(e, c)) w -= values.value(c) / 2;   // YGO-274: back to their Extra Deck, to be Pendulum Summoned again
         return w;
     }
 

@@ -2110,9 +2110,9 @@ it could set, and a Pendulum Summon of the one cheapest monster.
   set, one monster in range is enough; setting both, the pair has to bring two (the pair that brings most, the weaker
   monsters on ties). A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
   instead. Planning a pair uses printed Scales (Stargazer Magician reads 4 alone in a Pendulum Zone, its own effect).
-- **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (an effect that
-  sends or discards itself as a quick effect or trigger: Ghost Ogre & Snow Rabbit, Effect Veiler), strongest first.
-  Hand traps whose tags say nothing (Maxx "C", Droll & Lock Bird) aren't recognised yet.
+- **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (Ghost Ogre &
+  Snow Rabbit, Effect Veiler; read from the scripts since YGO-273, Maxx "C" and Droll & Lock Bird included), strongest
+  first.
 - **What the tags read for this (YGO-221):** `detach:N` costs (`Cost.DetachFromSelf`, `RemoveOverlayCard` in a cost
   function, the parts of `Cost.AND`; the 235 `?Cost.DetachFromSelf` are gone), `desc` on cards with more than one
   effect, `needsMaterial` on an Xyz whose condition checks `GetOverlayCount()` (35 cards), and functions written in
@@ -2179,6 +2179,35 @@ in `HandTrapsTest` and from set boards in `HandTrapEngineTest`.
 - **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds as YGO-272: no crashes or
   refused answers; Synchro Summons 449 to 439 and Xyz Summons 1,011 to 994, as hand traps no longer go to the field as
   materials.
+
+## Pendulum effects (YGO-274)
+
+2026-12-27. Theo left Pendulum play to the bot ("I don't know much about pendulums"), so these are general calls of
+mine, made from how Pendulum decks are played. Before this, 36 Pendulum cards of the March 2017 pool were left to the
+fallback, which used a Scale's own effect at once, before the Pendulum Summon. `ExtraDeckRules.leavesScales`,
+`scaleEffectWaits`, `ownTarget` and `CardRules.toExtraDeck`, tested in `PendulumEffectsTest` and from set boards under
+Master Rule 3 in `PendulumEffectsEngineTest`.
+
+- **A Scale effect that takes Scales away waits for the Pendulum Summon.** One that destroys the bot's own cards (the
+  Igknights destroy both Scales to add a FIRE Warrior; Lizardraw and Wisdom-Eye Magician destroy themselves; Luster
+  Pendulum the other Scale; the Metalfoes a face-up card) or Special Summons the Scale itself (Performapal Whim Witch)
+  waits while the Scales set bring something, or would once the other Scale in hand is set. Then it's used, as the
+  fallback did. When the Scales bring nothing it doesn't wait: freeing the zone lets a better Scale in. The Igknights'
+  effect used to come first and leave nothing to Pendulum Summon.
+- **The Metalfoes destroy a Pendulum card.** Their effect destroys another face-up card the bot controls. It takes the
+  other Scale first, then the weakest face-up Pendulum monster, both back to the Extra Deck. With neither there, it
+  isn't used: it would destroy a monster or a Spell for good.
+- **A destroyed Pendulum monster is lost at half its value**, the bot's own or the opponent's: destroyed or sent to the
+  Graveyard from the field (a monster or a Scale), it goes to the Extra Deck face-up, to be Pendulum Summoned again (as
+  a Tribute, YGO-272). Banished, or back to the hand or the Deck, it's gone like any card. This counts in what a removal
+  takes from the opponent and what a wipe costs the bot.
+- **The coverage report** (`pools/rule-coverage.md`) routes these Scale effects and the hand traps (YGO-273) to their
+  rules: the 2017 pool's cards left to the fallback went from 1,462 to 1,430.
+- **Not yet:** the Pendulum effects that stay in the fallback, used whenever offered (D/D stat boosts, Seal Eel's and
+  Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck); setting a Scale for next turn only;
+  destroying a weak Scale on purpose to make room for a better one in hand. Board item `bots-2017-pendulum-rest`.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: no crashes or refused
+  answers; random decks rarely Pendulum Summon (18 in both runs), so the engine tests are the check.
 
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 

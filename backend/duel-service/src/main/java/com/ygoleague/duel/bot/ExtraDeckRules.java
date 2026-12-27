@@ -377,6 +377,60 @@ final class ExtraDeckRules {
                 && (data(a.card().code()).type() & TYPE_MONSTER) != 0;
     }
 
+    /** Whether {@code a} is a Scale's own effect: activated from a face-up Pendulum card in the bot's Spell & Trap Zone. */
+    boolean isScaleEffect(Activatable a, Board board) {
+        if (a.card().location() != LOCATION_SZONE) return false;
+        Card c = board.find(a.card());
+        return c != null && c.faceUp() && (c.type() & TYPE_PENDULUM) != 0;
+    }
+
+    /**
+     * Whether the Scale's effect takes Scales out of their zones (YGO-274): it destroys the bot's own cards (the
+     * Igknights destroy both Scales, Lizardraw and Wisdom-Eye Magician themselves, Luster Pendulum the other one,
+     * the Metalfoes a face-up card the bot picks), or Special Summons the Scale itself (Performapal Whim Witch).
+     */
+    boolean leavesScales(Activatable a, Board board) {
+        return rules.effectOf(a, board).map(e -> e.does("destroy") && "own".equals(e.side())
+                || e.does("specialsummon") && "self".equals(e.zone())).orElse(false);
+    }
+
+    /**
+     * Whether the Scale's effect picks one of the bot's own face-up cards to destroy (the Metalfoes: "another" face-up
+     * card, never itself).
+     */
+    boolean targetsOwnCard(Activatable a, Board board) {
+        return rules.effectOf(a, board).map(e -> e.does("destroy") && "own".equals(e.side()) && "target".equals(e.scope()))
+                .orElse(false);
+    }
+
+    /**
+     * What a Scale's effect that {@link #targetsOwnCard picks a card of the bot's} destroys (YGO-274): a Pendulum card,
+     * which goes to the Extra Deck face-up: the other Scale first, then the weakest face-up Pendulum monster. Null when
+     * there's none: it would destroy a card that's gone for good (a monster, a Spell), so it isn't used.
+     */
+    CardRef ownTarget(Activatable a, Board board) {
+        Card self = board.find(a.card());
+        for (Card c : scales(board)) if (self == null || !same(c, self)) return c.ref();
+        return board.me().fieldMonsters().filter(c -> c.faceUp() && (c.type() & TYPE_PENDULUM) != 0)
+                .min(Comparator.comparingInt(ExtraDeckRules::value)).map(Card::ref).orElse(null);
+    }
+
+    /**
+     * When a Scale's effect that {@link #leavesScales takes Scales away} waits (YGO-274): null to use it now, else why
+     * not. It waits for this turn's Pendulum Summon while the Scales set bring something (or would, with the other
+     * Scale in hand set first); once the bot has Pendulum Summoned (or the Scales bring nothing, so a better one can
+     * take the zone) it's used, as the fallback did. The
+     * Pendulum monsters it destroys go to the Extra Deck face-up, to be Pendulum Summoned again.
+     */
+    String scaleEffectWaits(Board board, boolean pendulumSummoned) {
+        if (pendulumSummoned) return null;
+        if (pendulumWorthIt(board)) return "waits for this turn's Pendulum Summon";
+        for (Card c : board.me().hand())   // the other Scale is in hand, to be set first
+            if (c.known() && (c.type() & TYPE_PENDULUM) != 0 && scales(board).size() == 1 && scaleVerdict(c, board) == null)
+                return "waits for the other Scale and this turn's Pendulum Summon";
+        return null;
+    }
+
     /** The bot's Scales set now. */
     List<Card> scales(Board board) {
         return board.me().fieldSpells().filter(c -> c.faceUp() && (c.type() & TYPE_PENDULUM) != 0).toList();
