@@ -1,5 +1,5 @@
 import type { DeckCard, DeckEntry } from "../../../api/decks";
-import { entryKey, kind, SECTIONS, type DeckList, type Section } from "./deckState";
+import { entryKey, isSorted, kind, SECTIONS, sorted, type DeckList, type Section } from "./deckState";
 
 // Deck variants (YGO-131, docs/deck-editor-plan.md decisions 1 and 10-12): a variant is the base plus changes. These are
 // the backend's rules (deck.DeckVariants) in the browser, so switching tabs and editing a variant never wait on the
@@ -17,7 +17,9 @@ const sectionKey = (section: Section, e: { card: { cardId: number }; passcode: n
 
 /**
  * The variant's list: the base's entries in the base's order with each change applied (an entry taken down to nothing
- * goes), then added cards the base doesn't have, each at the end of its kind, in the order they were added.
+ * goes), then added cards the base doesn't have, each at the end of its kind, in the order they were added. A section
+ * the base keeps in the Sort order is shown in that order, added cards in their places too (YGO-268: Sort on a
+ * variant sorts the base).
  */
 export function resolve(base: DeckList, changes: Change[]): DeckList {
   const delta = new Map<string, number>();
@@ -38,7 +40,7 @@ export function resolve(base: DeckList, changes: Change[]): DeckList {
       }
       list.splice(at, 0, { card: c.card, passcode: c.passcode, copies: c.copies });
     }
-    out[s] = list;
+    out[s] = isSorted(base[s]) ? sorted(list) : list;
   }
   return out;
 }

@@ -86,19 +86,6 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-266
-    title: "2017 playability check: every bot answer the screen's way, unworded choices, phone dialogs"
-    status: doing
-    epic: league-2017
-    notes: >
-      Pool check screen=true: each bot answer is shown as the duel page gets it and said again in the page's words through
-      AnswerCodec (3000 random 2017 duels under MR3: no crash, stuck duel or refused answer; nothing the page couldn't
-      show or say). Worded the core's choices the 2017 pool reaches ("Option 1"... before): Battle or End Phase when a
-      card skips your Main Phase, Dimensional Barrier's types, Summoning without Tributes. Screen walkthrough of captured
-      2017 states (Xyz, Pendulum Zones, face-up Extra Deck, tokens, chains, big picks, declare a card): on phones the
-      Battle and End Turn buttons showed through every prompt sheet. Left: Crashbug Road's question to its opponent has
-      no text in the card data.
-
   - id: YGO-267
     title: Import a deck list into a variant
     status: doing
@@ -110,7 +97,7 @@ items:
 
   - id: YGO-268
     title: Sort a variant (sorts the base; a sorted base shows its variants sorted)
-    status: next
+    status: doing
     notes: >
       Theo, 2026-12-26: Sort was off on variant tabs (a variant follows the base's order). Sort there sorts the base, and
       while the base is in Sort order a variant's added cards take their sorted places too (else the end of their kind),
@@ -123,17 +110,6 @@ items:
       Theo, 2026-12-26: abandoned games (left on turn 1 for another lobby) fill the 3 unfinished duels cap. Either player
       deletes an unfinished casual game on their own; it goes for both and counts for nothing. Not Gauntlet or league
       matches (everything counts there). Also show "Hard bot" on bot duels in the lists and replays.
-
-  - id: YGO-265
-    title: "Duel screen fixes: the concede sound, card pictures cut off, alike Activate items"
-    status: review
-    notes: >
-      Theo, 2026-12-26: conceding played the victory sound (the end sound took player 0 for you; a person's second seat
-      is player 1), and the duel side panel's card picture showed only the middle of the card (Raidraptor - Force Strix):
-      the panel is a column of limited height, and the picture gave up height to long card texts. It keeps its size now
-      and the panel scrolls. An effect its script gives no text (about 370 cards of the 2017 pool have one, Raidraptor -
-      Ultimate Falcon among them) shows as a bare "Activate"; alike items on one card are numbered ("Activate (1 of 2)").
-      Not done (Theo): the practice lobby keeps the ruleset the player picks, never the deck format's.
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
@@ -257,38 +233,6 @@ items:
       thread sat in Duel.process with the CPU busy). BotDuel can't stop it: the core never hands back a prompt.
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
-
-  - id: YGO-263
-    title: "Hard bot: an opt-in bot that plays its options out before choosing"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo, 2026-12-26, after the YGO-262 report: expose the playout bot as an opt-in "hard bot" with a short note on its
-      longer turns. Profile `hard` (HardBot): in its own Main Phase, up to 6 options (the rules' pick, then a quick
-      score's best) are each played out 4 times by today's bots in fair copies of the duel; another option replaces the
-      rules' pick only when it wins more than a quarter more of its playouts. Playouts on a shared pool (up to 4
-      threads), 4 s per decision; no search while a duel's log is replayed. "Hard bot" box in the practice lobby and on
-      the Gauntlet bot panel (Gauntlet bot games count for nothing). Deploy the duel service before the league app: an
-      older duel service refuses the profile. Measured (Monarchs vs Zombies, 100 paired duels, seed 4242): the hard bot
-      won 80%, today's bot 70% on the same seeds; a decision took a median 0.65 s, 95th percentile 1.0 s, on 4 threads.
-      The learned-judge path is stopped (docs/learned-bot/phase3b-ceiling.md): YGO-234 and YGO-262 stay parked on
-      their branches, not to be merged; the write-up rides here.
-
-  - id: YGO-261
-    title: "The bot weighs what the opponent's card does back (Pyramid Turtle, Coelacanth)"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo's playtest notes (2026-12-26): Zach's Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki;
-      Owen's Coelacanth negated and destroyed every card that targeted it. Rule 27 in docs/bot-card-rules.md: a
-      floater's replacement (guessed from its text and the cards seen) counts against attacking it, unless a second
-      attacker beats it; a monster that burns back (Reflect Bounder, Zoma) counts the damage; the Demise plan follows
-      the card rules' "don't attack"; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
-      targeting is left out of targeted effects. Replays of the 36 duels of 2026-12-24 to 26: the Turtle attacks in Zach's duels 28, 29 and 32 and the Reflect Bounder
-      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere. After the YGO-262 report (Theo, 2026-12-26): the
-      bot knows the opponent's decklist (never order or hand), so a floater's replacement is the strongest fitting
-      monster their deck still holds (duel 27's Ryu Kokki); Ordeal of a Traveler's type call weighs the hand cards it
-      knows and their decklist (duel 24); a battle trick counts the bot's own face-down defender (Shrink, duels 15, 16).
 
   - id: seat-handoff
     title: Hand a seat to another member

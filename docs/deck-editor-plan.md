@@ -374,14 +374,16 @@ Built 2026-12-08 on `ygo-131-deck-variants`, after decisions 1 and 10-12.
 - **Schema (V60):** `deck_entry.copies` may be negative (never zero): a non-base variant's rows are its changes. Public
   ids `DECK_VARIANT` (15).
 - **Resolving (`deck.DeckVariants`, no Spring; `editor/variants.ts` the same in the browser):** the base's entries in the
-  base's order with each change applied; added cards at the end of their kind, in the order added. A change taking out
+  base's order with each change applied; added cards at the end of their kind, in the order added. A section the base
+  keeps in the Sort order is shown in that order, added cards in their places (YGO-268; the backend orders names as the
+  browser's `localeCompare` does, `deck.CardNameOrder`, so both agree on what's sorted). A change taking out
   more than the base has is stale: kept, flagged in the summary, applied again if the base gets the card back.
 - **Editing:** the editor holds the whole deck (the base's list and every variant's changes) in one undo history. On a
   variant's tab, edits go to that variant; the list on screen is turned back into changes (`diff`), keeping stale
   removals. One save (`PUT /api/decks/{id}/cards` with `variants`) writes the base and every variant at one version;
   a save without `variants` (an old client) leaves the variants' changes alone.
-- **Order:** a variant follows the base's order, so Sort and drag-to-reorder are only on the Base tab (moving cards
-  between sections works on any tab).
+- **Order:** a variant follows the base's order, so drag-to-reorder is only on the Base tab (moving cards between
+  sections works on any tab). Sort works on any tab: on a variant's it sorts the base (YGO-268, Theo).
 - **On screen:** a drop-down above the deck (Base, then each variant, with its own ban list beside it if it has one),
   a ⋯ menu and "+ Variant"; with no variants, only "+ Variant". YGO-222 replaced the first build's tabs, which
   scrolled sideways once names got long. The ⋯ menu: Rename, Duplicate ("vs Chaos (copy)", then "(copy 2)"),
