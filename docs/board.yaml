@@ -86,30 +86,15 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-267
-    title: Import a deck list into a variant
-    status: doing
-    notes: >
-      Theo, 2026-12-26: lists from a chat with Claude are updated versions of a deck. "+ Variant" offers a copy of the
-      list on screen or a pasted list (the deck import's paste box: preview, unmatched lines, suggested names), and a
-      variant's menu has "Replace with a list…". The list becomes the variant's changes from the base in the editor, so
-      it autosaves and Undo takes it back; the base and other variants stay as they are. No backend change.
-
-  - id: YGO-268
-    title: Sort a variant (sorts the base; a sorted base shows its variants sorted)
-    status: doing
-    notes: >
-      Theo, 2026-12-26: Sort was off on variant tabs (a variant follows the base's order). Sort there sorts the base, and
-      while the base is in Sort order a variant's added cards take their sorted places too (else the end of their kind),
-      in the editor and the backend's DeckVariants alike.
-
   - id: YGO-269
-    title: Delete an unfinished casual game against a person
-    status: next
+    title: Delete an unfinished casual game against a person; "Hard bot" on bot duels
+    status: doing
     notes: >
       Theo, 2026-12-26: abandoned games (left on turn 1 for another lobby) fill the 3 unfinished duels cap. Either player
-      deletes an unfinished casual game on their own; it goes for both and counts for nothing. Not Gauntlet or league
-      matches (everything counts there). Also show "Hard bot" on bot duels in the lists and replays.
+      deletes an unfinished casual game on their own (Player Duel's open matches, or the match page); it goes for both
+      and counts for nothing, and the other player is told. A match with no other game goes too; one with games before
+      it closes with no winner. Not Gauntlet or league matches (everything counts there). Also "Hard bot" on bot duels
+      in the lists and on the duel screen and replay (player_duel.hard_bot; duels from before read as the normal bot).
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate

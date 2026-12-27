@@ -39,9 +39,10 @@ public class Duels {
      * {@code team} / {@code opponentTeam}: in a game of a league match, each player's roster name in that league
      * (YGO-260), shown under their names; null elsewhere, or for a player who hasn't named their roster. Player Duels
      * never show a deck's name, so a deck's theme can stay a surprise.
+     * {@code hardBot}: against the hard bot (YGO-263); false for duels from before YGO-269, which didn't keep it.
      */
     public record View(UUID id, int player, String purpose, String opponent, String status, DuelResult result,
-                       Instant createdAt, String match, Long opponentAvatar, String team, String opponentTeam) {}
+                       Instant createdAt, String match, Long opponentAvatar, String team, String opponentTeam, boolean hardBot) {}
 
     private final DuelServiceClient service;
     private final JdbcClient db;
@@ -83,11 +84,13 @@ public class Duels {
                     .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
             if (unfinished >= MAX_UNFINISHED)
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + unfinished
-                        + " unfinished duels. Finish or delete one in Duels to start another.");
+                        + " unfinished duels. Finish or delete one to start another: in Duels, or in Player Duel for a game against a person.");
         }
         UUID id = service.start(spec);
-        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck) values (?, 0, ?, ?, ?, ?)")
-                .params(id, userId, purpose, opponent, deck).update();
+        // YGO-269: against the hard bot, so lists and replays can say so.
+        boolean hard = spec.players().stream().anyMatch(p -> p.controller() == DuelSpec.Controller.BOT && Practice.HARD_BOT.equals(p.bot()));
+        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck, hard_bot) values (?, 0, ?, ?, ?, ?, ?)")
+                .params(id, userId, purpose, opponent, deck, hard).update();
         return id;
     }
 
@@ -114,7 +117,7 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam(), v.hardBot());
     }
 
     /**
@@ -259,7 +262,7 @@ public class Duels {
         if (s == null || s.status().equals(v.status())) return v;
         db.sql("update player_duel set status = ?, result = ?::jsonb where duel_id = ?")
                 .params(s.status(), s.result() == null ? null : json.writeValueAsString(s.result()), duel).update();
-        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam());
+        return new View(v.id(), v.player(), v.purpose(), v.opponent(), s.status(), s.result(), v.createdAt(), v.match(), v.opponentAvatar(), v.team(), v.opponentTeam(), v.hardBot());
     }
 
     private static final String SELECT = """
@@ -268,7 +271,7 @@ public class Duels {
                    (select u.avatar_passcode from player_duel o join app_user u on u.id = o.user_id
                     where o.duel_id = player_duel.duel_id and o.player <> player_duel.player limit 1),
                    (select sp.team_name from %1$s and lm.user_id = player_duel.user_id),
-                   (select sp.team_name from %1$s and lm.user_id <> player_duel.user_id) from player_duel""".formatted("""
+                   (select sp.team_name from %1$s and lm.user_id <> player_duel.user_id), hard_bot from player_duel""".formatted("""
                     duel_match m join season_match sm on sm.id = m.season_match_id
                     join season_player sp on sp.id in (sm.player_a_id, sm.player_b_id)
                     join league_member lm on lm.id = sp.league_member_id where m.id = player_duel.match_id""");
@@ -281,6 +284,6 @@ public class Duels {
     private View row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new View(rs.getObject(1, UUID.class), rs.getInt(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 rs.getString(6) == null ? null : json.readValue(rs.getString(6), DuelResult.class), rs.getTimestamp(7).toInstant(),
-                rs.getString(8), (Long) rs.getObject(9), rs.getString(10), rs.getString(11));
+                rs.getString(8), (Long) rs.getObject(9), rs.getString(10), rs.getString(11), rs.getBoolean(12));
     }
 }

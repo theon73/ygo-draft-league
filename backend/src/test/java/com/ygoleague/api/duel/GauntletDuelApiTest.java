@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -188,6 +189,8 @@ class GauntletDuelApiTest {
         play(yugi, code, "SCISSORS");
         play(kaiba, code, "PAPER");
         send(post("/api/duels/matches/" + code + "/choose"), yugi, "{\"goFirst\": true}");
+        // YGO-269: a Gauntlet game counts, so it can't be deleted like a casual one.
+        send(delete("/api/duels/matches/" + code + "/game"), kaiba, null).andExpect(status().isConflict());
         finish(duelId(code), 0, DuelResult.Reason.TIMEOUT);
         assertThat(matches.playing()).containsExactly(code);
         matches.sweep(code);

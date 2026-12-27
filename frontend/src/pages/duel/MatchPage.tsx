@@ -8,6 +8,7 @@ import InfoTip from "../../components/InfoTip";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, lastUsed } from "./DuelLobby";
+import { canDeleteGame, useDeleteGame } from "./duelLists";
 import RpsIcon from "./RpsIcon";
 import { WatchScreen } from "./DuelPage";
 import { useWorkspace } from "../../hooks/useWorkspace";
@@ -43,7 +44,7 @@ export function matchStatusLine(m: MatchView): string {
     case "OPEN": return m.challenge ? (m.you === 1 ? `waiting for you to accept · ${bestOf}` : `waiting for ${m.guest!.name} to accept · ${bestOf}`) : `waiting for an opponent · ${bestOf}`;
     case "DECIDING": return `deciding who goes first · ${bestOf}`;
     case "PLAYING": return `game ${m.games.length} in progress · ${bestOf}`;
-    case "FINISHED": return m.expired ? `closed: no game in 7 days · ${bestOf}` : m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
+    case "FINISHED": return m.expired ? `closed: ${m.gameDeletedBy != null ? "a game was deleted" : "no game in 7 days"} · ${bestOf}` : m.forfeitedBy !== null ? `forfeited · ${bestOf}` : bestOf;
     default: return m.declined ? "declined" : m.expired ? "closed: not accepted within a day" : "closed";
   }
 }
@@ -148,7 +149,8 @@ export default function MatchPage() {
         <Deciding m={m} you={you} other={other} busy={busy} act={act} />
       )}
       {m.status === "PLAYING" && m.duelId && you !== null && (
-        <Playing key={m.duelId} m={m} onGo={() => navigate(`/duels/${m.duelId}`)} />
+        <Playing key={m.duelId} m={m} onGo={() => navigate(`/duels/${m.duelId}`)}
+                 onDeleted={(left) => (left ? setMatch(left) : navigate("/duels/players"))} />
       )}
       {m.status === "FINISHED" && <Finished m={m} busy={busy} act={act} onGo={(code) => navigate(`/duels/match/${code}`)} />}
       {m.status === "CANCELLED" && (
@@ -258,7 +260,8 @@ function waitingLine(m: MatchView, players: string[]): string | null {
       return "Rock-paper-scissors for who goes first…";
     }
     case "FINISHED":
-      return m.expired ? "The match closed: no game was played in 7 days."
+      return m.gameDeletedBy != null ? `The match closed: ${players[m.gameDeletedBy]} deleted an unfinished game.`
+        : m.expired ? "The match closed: no game was played in 7 days."
         : m.forfeitedBy !== null ? `${players[m.forfeitedBy]} forfeited the match.` : null;
     case "CANCELLED":
       return m.declined ? `${players[1]} declined.` : m.expired ? "This challenge closed: nobody accepted it in time." : "This match was closed.";
@@ -815,7 +818,8 @@ function useReveal(key: string, on: boolean): boolean {
  * the toss, if this page didn't show it yet (the winner chose between two looks of the other player's page). After that,
  * a button to it.
  */
-function Playing({ m, onGo }: { m: MatchView; onGo: () => void }) {
+function Playing({ m, onGo, onDeleted }: { m: MatchView; onGo: () => void; onDeleted: (left: MatchView | null) => void }) {
+  const deleteGame = useDeleteGame(m, onDeleted);
   const openKey = `match-open-${m.duelId}`;
   const game = m.games.length;
   const d = m.decision;
@@ -854,6 +858,12 @@ function Playing({ m, onGo }: { m: MatchView; onGo: () => void }) {
         <div className="match-actions">
           <button type="button" className="primary" onClick={onGo}>Go to the duel</button>
         </div>
+      )}
+      {/* YGO-269: a casual game left unfinished (say, for another lobby) can go, for both players. */}
+      {!opening && canDeleteGame(m) && (
+        <p className="match-replay-ask">
+          <button type="button" className="ghost sm" onClick={() => void deleteGame()}>Delete game {game}…</button>
+        </p>
       )}
     </section>
   );
@@ -902,7 +912,13 @@ function Finished({ m, busy, act, onGo }: { m: MatchView; busy: boolean; act: Ac
     <section className="panel match-panel">
       <h2>{heading}</h2>
       {m.forfeitedBy !== null && <p className="muted">{m.forfeitedBy === m.you ? "You" : players[m.forfeitedBy].name} forfeited.</p>}
-      {m.expired && <p className="muted">No game was played in 7 days, so it closed with no winner.</p>}
+      {m.expired && (
+        <p className="muted">
+          {m.gameDeletedBy != null
+            ? `${m.gameDeletedBy === m.you ? "You" : players[m.gameDeletedBy].name} deleted game ${m.games.length + 1} before it finished, so the match closed with no winner.`
+            : "No game was played in 7 days, so it closed with no winner."}
+        </p>
+      )}
       {m.gauntlet && (
         <p className="muted small">
           {m.games.length === 1 ? "The game is" : "The games are"} in <Link to={`/gauntlets/${m.gauntlet.id}`}>{m.gauntlet.name}</Link>'s results.

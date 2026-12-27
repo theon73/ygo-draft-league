@@ -84,7 +84,10 @@ function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }
   const title = duel.purpose === "HAND_TEST" ? "Hand test" : duel.opponent ? `vs ${duel.opponent}` : duel.purpose === "TEST" ? "Test duel" : "Duel";
   return (
     <li className="duel-list-item">
-      <div><strong className="duel-list-name" title={title}>{title}</strong></div>
+      <div>
+        <strong className="duel-list-name" title={title}>{title}</strong>
+        {duel.hardBot && <> <span className="pill kind-pill">Hard bot</span></>}
+      </div>
       <span className="muted duel-list-date">{timeOfDay(duel.createdAt)}</span>
       <div className="duel-row-actions">
         <Link to={`/duels/${duel.id}`} className="button sm primary">Resume</Link>

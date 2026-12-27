@@ -27,6 +27,7 @@ export interface DuelSummary {
   opponentAvatar?: number | null; // YGO-259: against a person, their avatar's artwork (absent: none, or the bot)
   team?: string | null; // YGO-260: in a league match, your roster name there (absent elsewhere)
   opponentTeam?: string | null; // and your opponent's
+  hardBot?: boolean; // YGO-269: against the hard bot (YGO-263); absent or false for duels from before it was kept
 }
 
 /**
@@ -210,6 +211,7 @@ export interface MatchView {
   yourDeckId?: string | null;    // your deck, to change it between games (YGO-192)
   // YGO-205: closed because nobody accepted it within a day (CANCELLED) or no game was played in 7 days (FINISHED, no winner)
   expired?: boolean;
+  gameDeletedBy?: number | null; // YGO-269: the player who deleted its unfinished game, which closed it (expired too)
 }
 
 export const matchApi = {
@@ -236,6 +238,8 @@ export const matchApi = {
     apiPost<{ joinInstead?: string | null }>(`/duels/matches/${encodeURIComponent(code)}/invite`, { userId }),
   cancel: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/cancel`),
   forfeit: (code: string) => apiPost<MatchView>(`/duels/matches/${encodeURIComponent(code)}/forfeit`),
+  /** YGO-269: deletes a casual match's unfinished game, for both players; {@code match} is null when the match went too. */
+  deleteGame: (code: string) => apiDelete<{ match: MatchView | null }>(`/duels/matches/${encodeURIComponent(code)}/game`),
   /** YGO-192: a league match on the site, the one already started for it or a new one with your deck. */
   league: (leagueId: string, seasonId: string, matchId: string, body: { deck?: string; turnSeconds?: number | null; firstTurn?: "RPS" | "COIN" }) =>
     apiPost<MatchView>(`/duels/matches/league/${leagueId}/${seasonId}/${matchId}`, body),

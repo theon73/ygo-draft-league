@@ -521,6 +521,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
         {hand.handTest && !replay && <span className="duel-badge">Hand test</span>}
+        {hand.summary?.hardBot && <span className="duel-badge" title="The bot plays its options out before it chooses">Hard bot</span>}
         {state.revealed && !replay && (
           <span className="duel-badge" title="You see the bot's hand, Set cards and Extra Deck, never its deck (site admins)">Revealed</span>
         )}

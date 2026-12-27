@@ -387,6 +387,19 @@ class PracticeApiTest {
     }
 
     @Test
+    void aDuelAgainstTheHardBotSaysSo() throws Exception {
+        // YGO-269: lists and replays tell the hard bot's duels apart; a duel against today's bot, and older ones, don't.
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"hardBot\": true}").andExpect(status().isCreated());
+        send(get("/api/duels/" + duel), yugi, null).andExpect(jsonPath("$.hardBot").value(true));
+        send(get("/api/duels"), yugi, null).andExpect(jsonPath("$[0].hardBot").value(true));
+        // A duel from before YGO-269, which didn't keep it, reads as today's bot.
+        jdbc.update("delete from player_duel");
+        jdbc.update("insert into player_duel (duel_id, player, user_id, purpose, opponent) values (?, 0, ?, 'PRACTICE', 'Bot')", duel, yugi.getId());
+        send(get("/api/duels/" + duel), yugi, null).andExpect(jsonPath("$.hardBot").value(false));
+    }
+
+    @Test
     void theBotsDecksAreThePoolsPublicOnesAndYours() throws Exception {
         String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
         String running = deck(kaiba, "Running", "2008-03-01", "OPEN", true, magician, null);
