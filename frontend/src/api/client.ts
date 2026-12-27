@@ -83,8 +83,8 @@ export async function apiPatch<T = void>(path: string, body?: unknown): Promise<
   return apiSend<T>("PATCH", path, body);
 }
 
-export async function apiDelete(path: string, body?: unknown): Promise<void> {
-  return apiSend<void>("DELETE", path, body);
+export async function apiDelete<T = void>(path: string, body?: unknown): Promise<T> {
+  return apiSend<T>("DELETE", path, body);
 }
 
 // Told after every change (POST, PUT, PATCH, DELETE) the backend answered, whether it worked or not: api/cache.ts

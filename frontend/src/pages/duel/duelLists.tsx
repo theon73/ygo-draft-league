@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { type DuelSummary, type MatchView, duelApi } from "../../api/duel";
+import { type DuelSummary, type MatchView, duelApi, matchApi } from "../../api/duel";
 import { useConfirm, useToast } from "../../components/Feedback";
 
 /**
@@ -86,6 +86,37 @@ export function openMatchState(m: MatchView): { text: string; yours: boolean } {
 /** Unfinished matches you play in: open lobbies and challenges, deciding who goes first, or playing. */
 export function isOpenMatch(m: MatchView): boolean {
   return m.you !== null && (m.status === "OPEN" || m.status === "DECIDING" || m.status === "PLAYING");
+}
+
+/** A casual match's unfinished game can be deleted (YGO-269); not a Gauntlet's or a league's, where every game counts. */
+export function canDeleteGame(m: MatchView): boolean {
+  return m.you !== null && m.status === "PLAYING" && !m.gauntlet && !m.league;
+}
+
+/**
+ * Deleting a casual match's unfinished game, after asking (YGO-269): it goes for both players and counts for nothing.
+ * {@code onDone} gets the match, closed, or null when it had no other game and went too.
+ */
+export function useDeleteGame(m: MatchView, onDone: (left: MatchView | null) => void) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  return async () => {
+    const other = opponentOf(m)?.name ?? "your opponent";
+    if (!(await confirm({
+      title: `Delete game ${m.games.length}?`,
+      message: <>It goes for {other} too: it doesn&apos;t count, and its moves are erased.{" "}
+        {m.games.length > 1 ? "The match closes with no winner; the games before it stay." : "The match goes with it."}{" "}
+        It can&apos;t be undone.</>,
+      confirmLabel: "Delete game", danger: true,
+    }))) return;
+    try {
+      const { match } = await matchApi.deleteGame(m.code);
+      toast("Game deleted", "good");
+      onDone(match);
+    } catch (e) {
+      toast((e as Error).message, "bad");
+    }
+  };
 }
 
 /** Deleting a duel, after asking (YGO-113): an unfinished one ends, and either way its moves are erased. */

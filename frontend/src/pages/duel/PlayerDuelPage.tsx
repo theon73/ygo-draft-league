@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ExploreSummary } from "../../api/client";
 import { CURRENT_MASTER_RULE, type MatchView, type PracticeCheck, type PracticeDeck, duelApi, matchApi } from "../../api/duel";
@@ -7,9 +7,10 @@ import { EmptyState, Loading } from "../../components/Feedback";
 import InfoTip from "../../components/InfoTip";
 import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
+import { Menu } from "../decks/DeckDialogs";
 import DeckPicker from "./DeckPicker";
 import { DeckLine, EngineNotes, MasterRuleField, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
-import { ByDay, MatchKind, isOpenMatch, openMatchState, opponentOf, timeOfDay } from "./duelLists";
+import { ByDay, MatchKind, canDeleteGame, isOpenMatch, openMatchState, opponentOf, timeOfDay, useDeleteGame } from "./duelLists";
 import { useWorkspace } from "../../hooks/useWorkspace";
 
 const DEFAULT_LP = 8000;
@@ -29,10 +30,11 @@ export default function PlayerDuelPage() {
   useWorkspace();
   const [matches, setMatches] = useState<MatchView[] | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!session?.user) return;
     matchApi.mine().then(setMatches).catch(() => setMatches([]));
   }, [session?.user]);
+  useEffect(load, [load]);
 
   if (session && !session.user) {
     return (
@@ -58,7 +60,7 @@ export default function PlayerDuelPage() {
             {matches === null ? <Loading what="your matches" />
               : open.length === 0 ? <p className="muted">No open matches: open a lobby and send its link to your opponent.</p>
               : <ByDay items={open} when={(m) => m.createdAt} keyOf={(m) => m.code} label="Open matches"
-                       render={(m) => <MatchRow key={m.code} match={m} />} />}
+                       render={(m) => <MatchRow key={m.code} match={m} onChange={load} />} />}
           </div>
           {session?.user?.userId && (
             <p className="muted small duels-side-foot">
@@ -71,7 +73,8 @@ export default function PlayerDuelPage() {
   );
 }
 
-function MatchRow({ match: m }: { match: MatchView }) {
+function MatchRow({ match: m, onChange }: { match: MatchView; onChange: () => void }) {
+  const deleteGame = useDeleteGame(m, onChange);
   const other = opponentOf(m);
   const title = other ? `vs ${other.name}` : "Open lobby";
   const state = openMatchState(m);
@@ -88,6 +91,8 @@ function MatchRow({ match: m }: { match: MatchView }) {
       <div className="duel-row-actions">
         {/* The word says why it's gold (YGO-203): Play when the match waits on you, View while it waits on them. */}
         <Link to={`/duels/match/${m.code}`} className={`button sm ${state.yours ? "primary" : ""}`}>{state.yours ? "Play" : "View"}</Link>
+        {/* YGO-269: a game left unfinished (say, for another lobby) holds one of your 3 unfinished duels. */}
+        {canDeleteGame(m) && <Menu label="More" items={[{ label: `Delete game ${m.games.length}`, danger: true, onClick: () => void deleteGame() }]} />}
       </div>
     </li>
   );

@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -156,5 +157,11 @@ public class MatchController {
     @PostMapping("/{code}/forfeit")
     public Matches.View forfeit(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
         return matches.forfeit(code, user);
+    }
+
+    /** YGO-269: deletes a casual match's unfinished game, for both players. */
+    @DeleteMapping("/{code}/game")
+    public Matches.Deleted deleteGame(@PathVariable String code, @AuthenticationPrincipal CurrentUser user) {
+        return matches.deleteGame(code, user);
     }
 }

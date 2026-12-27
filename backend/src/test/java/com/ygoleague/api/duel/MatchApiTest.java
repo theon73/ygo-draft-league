@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -341,6 +342,52 @@ class MatchApiTest {
         assertThat(notes(yugi)).contains("Your challenge to Kaiba closed: Kaiba didn't accept it within a day.");
         assertThat(notes(kaiba)).contains("Yugi's challenge closed: You didn't accept it within a day.");
         send(post("/api/duels/matches/" + again + "/join"), kaiba, "{}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void eitherPlayerDeletesAnUnfinishedCasualGame() throws Exception {
+        // YGO-269: a game left on turn 1 (they went on in another lobby). Kaiba deletes it on his own: it goes for both,
+        // and with no other game the match goes too.
+        String code = create(yugi, yugiDeck, "{\"bestOf\": 3}");
+        send(post("/api/duels/matches/" + code + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}");
+        send(delete("/api/duels/matches/" + code + "/game"), kaiba, null).andExpect(status().isConflict());   // no game yet
+        String game = startGame(code);
+        send(delete("/api/duels/matches/" + code + "/game"), joey, null).andExpect(status().is4xxClientError());   // not his
+        assertThat(jdbc.queryForObject("select count(*) from player_duel where duel_id = ?", Integer.class, UUID.fromString(game))).isEqualTo(2);
+        send(delete("/api/duels/matches/" + code + "/game"), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.match").doesNotExist());
+        verify(service).delete(UUID.fromString(game));
+        assertThat(jdbc.queryForObject("select count(*) from player_duel", Integer.class)).as("gone for both").isZero();
+        send(get("/api/duels/matches/" + code), yugi, null).andExpect(status().isNotFound());
+        send(get("/api/duels/matches"), yugi, null).andExpect(jsonPath("$.length()").value(0));
+        assertThat(jdbc.queryForList("select title || ': ' || detail from notification where user_id = ? and title like '%deleted%'",
+                String.class, yugi.getId())).containsExactly("Kaiba deleted your unfinished game: It doesn't count.");
+
+        // With a game played before it, the match closes with no winner; the game before it stays.
+        String other = create(yugi, yugiDeck, "{\"bestOf\": 3}");
+        send(post("/api/duels/matches/" + other + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}");
+        finish(startGame(other), 0);
+        send(get("/api/duels/matches/" + other), kaiba, null);   // Kaiba lost game 1: he chooses
+        choose(kaiba, other, true).andExpect(jsonPath("$.status").value("PLAYING"));
+        send(delete("/api/duels/matches/" + other + "/game"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.match.status").value("FINISHED"))
+                .andExpect(jsonPath("$.match.expired").value(true))
+                .andExpect(jsonPath("$.match.gameDeletedBy").value(0))
+                .andExpect(jsonPath("$.match.games.length()").value(1));
+        send(get("/api/duels/matches/" + other), kaiba, null).andExpect(jsonPath("$.winner").doesNotExist())
+                .andExpect(jsonPath("$.hostWins").value(1))
+                .andExpect(jsonPath("$.gameDeletedBy").value(0))
+                .andExpect(jsonPath("$.canReplay").value(false));
+        assertThat(jdbc.queryForObject("select count(*) from player_duel", Integer.class)).as("game 1, for both").isEqualTo(2);
+        send(delete("/api/duels/matches/" + other + "/game"), kaiba, null).andExpect(status().isConflict());
+    }
+
+    /** Decides who goes first by rock-paper-scissors (the host wins and goes first) and returns the game's duel id. */
+    String startGame(String code) throws Exception {
+        play(yugi, code, "PAPER");
+        play(kaiba, code, "ROCK");
+        choose(yugi, code, true).andExpect(jsonPath("$.status").value("PLAYING"));
+        return JsonPath.read(send(get("/api/duels/matches/" + code), yugi, null).andReturn().getResponse().getContentAsString(), "$.duelId");
     }
 
     /** Sets a match's {@code column} (created_at or updated_at) {@code hours} back. */

@@ -192,12 +192,14 @@ public class Matches {
      * answer. {@code canReplay}: a game can be asked to be replayed now. {@code yourDeckId}: your deck (as decks are
      * chosen; a Gauntlet player in a Gauntlet duel), for changing it between games. {@code expired} (YGO-205): closed
      * because nobody accepted it in time (CANCELLED) or no game was played for too long (FINISHED, no winner).
+     * {@code gameDeletedBy} (YGO-269): the player who deleted its unfinished game, which closed it (expired too).
      */
     public record View(String code, String status, Person host, Person guest, Integer you, Settings settings,
                        String banListName, String yourDeck, int hostWins, int guestWins, DecisionView decision,
                        UUID duelId, List<Game> games, Integer winner, Integer forfeitedBy, Instant createdAt,
                        GauntletRef gauntlet, boolean challenge, boolean declined, String rematch, LeagueRef league,
-                       ReplayRequest replay, boolean canReplay, String yourDeckId, boolean expired) {}
+                       ReplayRequest replay, boolean canReplay, String yourDeckId, boolean expired,
+                       Integer gameDeletedBy) {}
 
     private final JdbcClient db;
     private final PublicIds ids;
@@ -673,6 +675,50 @@ public class Matches {
         return view(m, 0);
     }
 
+    /** What deleting a game left (YGO-269): the match, closed, or null when it had no other game and went with it. */
+    public record Deleted(View match) {}
+
+    /**
+     * Deletes the unfinished game of a casual match (YGO-269; Theo, 2026-12-26: games left on turn 1 for another lobby
+     * filled the unfinished duels cap). Either player may, on their own: the game goes for both and counts for nothing,
+     * and its moves are erased. A match with no other game goes with it; one with games played before closes with no
+     * winner (those games and their replays stay). The other player is told. Not in a Gauntlet or league match, where
+     * every game counts: concede it instead.
+     */
+    @Transactional
+    public Deleted deleteGame(String code, CurrentUser user) {
+        M m = refresh(lock(code));
+        int you = player(m, user);
+        if (m.gauntletId != null || m.seasonMatchId != null)
+            throw conflict("Every game of a " + (m.gauntletId != null ? "Gauntlet" : "league") + " match counts: concede it from the duel instead");
+        if (!"PLAYING".equals(m.status) || m.duelId == null) throw conflict("There's no unfinished game to delete");
+        UUID game = m.duelId;
+        boolean others = db.sql("select exists (select 1 from player_duel where match_id = ? and duel_id <> ?)")
+                .params(m.id, game).query(Boolean.class).single();
+        db.sql("delete from player_duel where duel_id = ?").param(game).update();
+        long otherId = you == 0 ? m.guestId : m.hostId;
+        View left = null;
+        if (others) {
+            m.status = "FINISHED";
+            m.duelId = null;
+            m.decision = null;
+            m.replay = null;
+            m.expired = true;   // closed with no winner, as an idle match closes (its list shows "Closed")
+            m.gameDeletedBy = you;
+            save(m);
+            db.sql("update duel_match set expired_at = now(), game_deleted_by = ? where id = ?").params(user.userId(), m.id).update();
+            left = view(m, you);
+        } else {
+            db.sql("delete from duel_match where id = ?").param(m.id).update();
+        }
+        inbox.send(otherId, Inbox.Note.of(Inbox.Kind.DUEL_INVITE, user.userId(), user.displayName() + " deleted your unfinished game",
+                others ? "It doesn't count. The match is closed; the games before it stay." : "It doesn't count.",
+                others ? link(m) : "/duels/players"));
+        // Last, so a duel service that can't be reached undoes it all.
+        service.delete(game);
+        return new Deleted(left);
+    }
+
     /** Gives up the match between games; the opponent wins it. During a game, concede the duel instead. */
     @Transactional
     public View forfeit(String code, CurrentUser user) {
@@ -909,7 +955,8 @@ public class Matches {
                 banListName, yourDeck, m.hostWins, m.guestWins, decisionView(m.decision, you), m.duelId, games, winner,
                 declined ? null : m.forfeitedBy, m.createdAt, gauntlet, "OPEN".equals(m.status) && m.guestId != null, declined,
                 "FINISHED".equals(m.status) ? rematchOf(m.id) : null, league, m.replay,
-                you != null && replayable(m) != null, you == null ? null : you == 0 ? m.hostDeck : m.guestDeck, m.expired);
+                you != null && replayable(m) != null, you == null ? null : you == 0 ? m.hostDeck : m.guestDeck, m.expired,
+                m.gameDeletedBy);
     }
 
     /** The league match's ids and labels, for the match page's link back to the schedule. */
@@ -993,13 +1040,14 @@ public class Matches {
         Long seasonMatchId;
         ReplayRequest replay;
         boolean expired;
+        Integer gameDeletedBy;
     }
 
     private M lock(String code) {
         return db.sql("""
                         select id, code, host_id, guest_id, host_deck, guest_deck, settings::text, status, host_wins, guest_wins,
                                decision::text, duel_id, forfeited_by, created_at, gauntlet_id, season_match_id, replay_request::text,
-                               expired_at is not null
+                               expired_at is not null, game_deleted_by
                         from duel_match where code = ? for update""")
                 .param(code)
                 .query((rs, n) -> {
@@ -1023,6 +1071,8 @@ public class Matches {
                     m.seasonMatchId = (Long) rs.getObject(16);
                     m.replay = rs.getString(17) == null ? null : json.readValue(rs.getString(17), ReplayRequest.class);
                     m.expired = rs.getBoolean(18);
+                    Long deleter = (Long) rs.getObject(19);
+                    m.gameDeletedBy = deleter == null ? null : deleter == m.hostId ? 0 : 1;
                     return m;
                 })
                 .optional().orElseThrow(Matches::notFound);
