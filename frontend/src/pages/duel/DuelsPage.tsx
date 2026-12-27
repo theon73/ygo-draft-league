@@ -6,7 +6,7 @@ import { useSession } from "../../auth/session";
 import DuelLobby, { type LobbyTab } from "./DuelLobby";
 import { useWorkspace } from "../../hooks/useWorkspace";
 import { Menu } from "../decks/DeckDialogs";
-import { ByDay, timeOfDay, useDeleteDuel } from "./duelLists";
+import { ByDay, timeOfDay, useDeleteDuel, without } from "./duelLists";
 
 /**
  * The duel lobby (YGO-127) and your duels (YGO-112): carry on the ones in progress (YGO-114), watch finished ones again
@@ -66,7 +66,7 @@ export default function DuelsPage() {
             {duels === null ? <p className="muted">Loading…</p>
               : open.length === 0 ? <p className="muted">No duel in progress.</p>
               : <ByDay items={open} when={(d) => d.createdAt} keyOf={(d) => d.id} label="Open duels"
-                       render={(d) => <DuelRow key={d.id} duel={d} onChange={reload} />} />}
+                       render={(d) => <DuelRow key={d.id} duel={d} onDeleted={(id) => { setDuels((l) => without(l, (x) => x.id === id)); reload(); }} />} />}
           </div>
           {session?.user?.userId && (
             <p className="muted small duels-side-foot">
@@ -79,16 +79,16 @@ export default function DuelsPage() {
   );
 }
 
-function DuelRow({ duel, onChange }: { duel: DuelSummary; onChange: () => void }) {
-  const remove = useDeleteDuel(duel, onChange);
+function DuelRow({ duel, onDeleted }: { duel: DuelSummary; onDeleted: (id: string) => void }) {
+  const { remove, deleting } = useDeleteDuel(duel, onDeleted);
   const title = duel.purpose === "HAND_TEST" ? "Hand test" : duel.opponent ? `vs ${duel.opponent}` : duel.purpose === "TEST" ? "Test duel" : "Duel";
   return (
-    <li className="duel-list-item">
+    <li className={`duel-list-item${deleting ? " deleting" : ""}`} aria-busy={deleting}>
       <div>
         <strong className="duel-list-name" title={title}>{title}</strong>
         {duel.hardBot && <> <span className="pill kind-pill">Hard bot</span></>}
       </div>
-      <span className="muted duel-list-date">{timeOfDay(duel.createdAt)}</span>
+      <span className="muted duel-list-date">{deleting ? "Deleting…" : timeOfDay(duel.createdAt)}</span>
       <div className="duel-row-actions">
         <Link to={`/duels/${duel.id}`} className="button sm primary">Resume</Link>
         <Menu label="More" items={[{ label: "Delete", danger: true, onClick: () => void remove() }]} />

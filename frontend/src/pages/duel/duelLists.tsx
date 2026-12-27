@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { type DuelSummary, type MatchView, duelApi, matchApi } from "../../api/duel";
 import { useConfirm, useToast } from "../../components/Feedback";
 
@@ -95,12 +95,14 @@ export function canDeleteGame(m: MatchView): boolean {
 
 /**
  * Deleting a casual match's unfinished game, after asking (YGO-269): it goes for both players and counts for nothing.
- * {@code onDone} gets the match, closed, or null when it had no other game and went too.
+ * {@code onDone} gets the match, closed, or null when it had no other game and went too: the delete's own answer, so a
+ * list can drop the row at once rather than after fetching itself again (YGO-271). {@code deleting} while it runs.
  */
 export function useDeleteGame(m: MatchView, onDone: (left: MatchView | null) => void) {
   const confirm = useConfirm();
   const toast = useToast();
-  return async () => {
+  const [deleting, setDeleting] = useState(false);
+  const remove = async () => {
     const other = opponentOf(m)?.name ?? "your opponent";
     if (!(await confirm({
       title: `Delete game ${m.games.length}?`,
@@ -109,21 +111,29 @@ export function useDeleteGame(m: MatchView, onDone: (left: MatchView | null) => 
         It can&apos;t be undone.</>,
       confirmLabel: "Delete game", danger: true,
     }))) return;
+    setDeleting(true);
     try {
       const { match } = await matchApi.deleteGame(m.code);
       toast("Game deleted", "good");
       onDone(match);
     } catch (e) {
       toast((e as Error).message, "bad");
+    } finally {
+      setDeleting(false);
     }
   };
+  return { remove, deleting };
 }
 
-/** Deleting a duel, after asking (YGO-113): an unfinished one ends, and either way its moves are erased. */
-export function useDeleteDuel(duel: DuelSummary, onChange: () => void) {
+/**
+ * Deleting a duel, after asking (YGO-113): an unfinished one ends, and either way its moves are erased. {@code onDone}
+ * once it's gone, to drop its row at once (YGO-271); {@code deleting} while it runs.
+ */
+export function useDeleteDuel(duel: DuelSummary, onDone: (id: string) => void) {
   const confirm = useConfirm();
   const toast = useToast();
-  return async () => {
+  const [deleting, setDeleting] = useState(false);
+  const remove = async () => {
     if (!(await confirm({
       title: "Delete this duel?",
       message: duel.status === "ACTIVE"
@@ -131,12 +141,24 @@ export function useDeleteDuel(duel: DuelSummary, onChange: () => void) {
         : <>It&apos;s removed from your duels and its moves are erased. It can&apos;t be undone.</>,
       confirmLabel: "Delete duel", danger: true,
     }))) return;
+    setDeleting(true);
     try {
       await duelApi.remove(duel.id);
       toast("Duel deleted", "good");
-      onChange();
+      onDone(duel.id);
     } catch (e) {
       toast((e as Error).message, "bad");
+    } finally {
+      setDeleting(false);
     }
   };
+  return { remove, deleting };
+}
+
+/**
+ * A list after deleting (YGO-271): without the deleted item at once, then fetched again quietly in case anything else
+ * changed meanwhile.
+ */
+export function without<T>(list: T[] | null, gone: (item: T) => boolean): T[] | null {
+  return list && list.filter((item) => !gone(item));
 }

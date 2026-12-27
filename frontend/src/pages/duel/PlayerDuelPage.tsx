@@ -33,7 +33,7 @@ export default function PlayerDuelPage() {
 
   const load = useCallback(() => {
     if (!session?.user) return;
-    matchApi.mine().then(setMatches).catch(() => setMatches([]));
+    matchApi.mine(true).then(setMatches).catch(() => setMatches([]));
   }, [session?.user]);
   useEffect(load, [load]);
 
@@ -61,7 +61,11 @@ export default function PlayerDuelPage() {
             {matches === null ? <Loading what="your matches" />
               : open.length === 0 ? <p className="muted">No open matches: open a lobby and send its link to your opponent.</p>
               : <ByDay items={open} when={(m) => m.createdAt} keyOf={(m) => m.code} label="Open matches"
-                       render={(m) => <MatchRow key={m.code} match={m} onChange={load} />} />}
+                       render={(m) => <MatchRow key={m.code} match={m} onDeleted={(left) => {
+                         // YGO-271: the delete's answer updates the row at once (a closed match leaves the open list).
+                         setMatches((list) => list && (left ? list.map((x) => (x.code === m.code ? left : x)) : list.filter((x) => x.code !== m.code)));
+                         load();
+                       }} />} />}
           </div>
           {session?.user?.userId && (
             <p className="muted small duels-side-foot">
@@ -74,16 +78,16 @@ export default function PlayerDuelPage() {
   );
 }
 
-function MatchRow({ match: m, onChange }: { match: MatchView; onChange: () => void }) {
-  const deleteGame = useDeleteGame(m, onChange);
+function MatchRow({ match: m, onDeleted }: { match: MatchView; onDeleted: (left: MatchView | null) => void }) {
+  const { remove: deleteGame, deleting } = useDeleteGame(m, onDeleted);
   const other = opponentOf(m);
   const title = other ? `vs ${other.name}` : "Open lobby";
   const state = openMatchState(m);
   return (
-    <li className="duel-list-item">
+    <li className={`duel-list-item${deleting ? " deleting" : ""}`} aria-busy={deleting}>
       <div>
         <strong className="duel-list-name" title={title}>{title}</strong> <MatchKind m={m} />
-        <span className={`duel-list-meta ${state.yours ? "duel-list-yours" : "muted"}`}>{state.text}</span>
+        <span className={`duel-list-meta ${state.yours && !deleting ? "duel-list-yours" : "muted"}`}>{deleting ? "Deleting…" : state.text}</span>
       </div>
       {m.guest && m.status !== "OPEN" && m.settings.bestOf > 1 && (
         <span className="duel-outcome" title="Games won">{m.you === 1 ? `${m.guestWins}–${m.hostWins}` : `${m.hostWins}–${m.guestWins}`}</span>

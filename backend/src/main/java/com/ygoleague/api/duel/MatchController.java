@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,10 +32,10 @@ public class MatchController {
         this.lobbies = lobbies;
     }
 
-    /** Your matches, newest first. */
+    /** Your matches, newest first; {@code open}: only the unfinished ones (YGO-271, the Player Duel list). */
     @GetMapping
-    public List<Matches.View> mine(@AuthenticationPrincipal CurrentUser user) {
-        return matches.mine(user);
+    public List<Matches.View> mine(@RequestParam(defaultValue = "false") boolean open, @AuthenticationPrincipal CurrentUser user) {
+        return matches.mine(user, open);
     }
 
     /** A new lobby with your deck and the match's rules. */

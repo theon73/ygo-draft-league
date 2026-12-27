@@ -345,6 +345,28 @@ class MatchApiTest {
     }
 
     @Test
+    void theOpenListLeavesFinishedMatchesOut() throws Exception {
+        // YGO-271: Player Duel asks for the unfinished ones only. A game that ended while nobody looked is still
+        // counted as the list is read, so its match leaves the open list then.
+        String lobby = create(yugi, yugiDeck, "{}");
+        String played = create(yugi, yugiDeck, "{}");
+        send(post("/api/duels/matches/" + played + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}");
+        String game = startGame(played);
+        send(get("/api/duels/matches?open=true"), yugi, null).andExpect(jsonPath("$.length()").value(2));
+        finish(game, 0);
+        send(get("/api/duels/matches?open=true"), yugi, null)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].code").value(lobby));
+        send(get("/api/duels/matches"), yugi, null)
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].code").value(played))
+                .andExpect(jsonPath("$[0].status").value("FINISHED"))
+                .andExpect(jsonPath("$[0].winner").value(0))
+                .andExpect(jsonPath("$[0].hostWins").value(1));
+        send(get("/api/duels/matches?open=true"), kaiba, null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
     void theMatchLobbyOpensOnTheLastMatchsDeckAndRules() throws Exception {
         // YGO-270: kept as a lobby opens.
         create(yugi, yugiDeck, "{\"bestOf\": 3, \"turnSeconds\": 120, \"firstTurn\": \"COIN\", \"startingLp\": 4000}");

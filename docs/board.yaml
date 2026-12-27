@@ -86,14 +86,14 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-270
-    title: Duel lobbies open on your last duel's settings
+  - id: YGO-271
+    title: Deleted duels leave their list at once
     status: doing
     notes: >
-      Theo, 2026-12-27: the bot lobby should keep the bot's deck, ruleset and options for the next game. Both lobbies
-      (bot duel and Player Duel) remember, on the server (lobby_settings), what you last started with: the rules always,
-      the ban list and the bot's deck only when the same deck of yours is preselected (another deck brings its own list).
-      Kept as a duel starts or a lobby opens, not as you click.
+      Theo, 2026-12-27: a deleted player duel lingered in Open matches. The row now greys out ("Deleting…") while the
+      delete runs and goes as soon as it answers, then the list refreshes quietly; the same for bot duels. Player Duel
+      asks for open matches only, and the list no longer locks every match it reads (only one with a game in progress,
+      which it brings up to date).
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate

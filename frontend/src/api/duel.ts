@@ -226,7 +226,8 @@ export interface MatchView {
 }
 
 export const matchApi = {
-  mine: () => apiGet<MatchView[]>("/duels/matches"),
+  /** YGO-271: {@code open}, only the unfinished ones (quicker: Player Duel lists no others). */
+  mine: (open = false) => apiGet<MatchView[]>(open ? "/duels/matches?open=true" : "/duels/matches"),
   get: (code: string) => apiGet<MatchView>(`/duels/matches/${encodeURIComponent(code)}`),
   /** A spectator's connection to one of the match's games (YGO-193): anyone signed in with the link. */
   watch: (code: string, duelId: string) =>

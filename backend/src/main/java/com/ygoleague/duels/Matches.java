@@ -234,14 +234,30 @@ public class Matches {
     // ---- reading
 
     /** Your matches (hosted or joined), newest first; closed lobbies left out. */
-    @Transactional
     public List<View> mine(CurrentUser user) {
+        return mine(user, false);
+    }
+
+    /**
+     * {@link #mine(CurrentUser)}, or with {@code openOnly} just the unfinished ones (YGO-271: Player Duel lists only
+     * those, and the list came back slowly with 30 matches built one by one). Only a match with a game in progress is
+     * brought up to date (the duel service asked whether it ended) under its lock; the others are read as they are,
+     * since nothing changes them without a player's move.
+     */
+    @Transactional
+    public List<View> mine(CurrentUser user, boolean openOnly) {
         List<String> codes = db.sql("""
                         select code from duel_match where (host_id = :me or guest_id = :me) and status <> 'CANCELLED'
+                          and (not :open or status in ('OPEN', 'DECIDING', 'PLAYING'))
                         order by created_at desc limit 30""")
-                .param("me", user.userId()).query(String.class).list();
+                .param("me", user.userId()).param("open", openOnly).query(String.class).list();
         List<View> out = new ArrayList<>();
-        for (String code : codes) out.add(view(code, user));
+        for (String code : codes) {
+            M m = load(code, false);
+            View v = "PLAYING".equals(m.status) ? view(code, user) : view(m, seat(m, user.userId()));
+            // A game that turned out to have ended can finish its match as it's brought up to date.
+            if (!openOnly || !"FINISHED".equals(v.status())) out.add(v);
+        }
         return out;
     }
 
@@ -1044,11 +1060,16 @@ public class Matches {
     }
 
     private M lock(String code) {
+        return load(code, true);
+    }
+
+    /** A match by its code; {@code forUpdate}: locked until the transaction ends, for a change. */
+    private M load(String code, boolean forUpdate) {
         return db.sql("""
                         select id, code, host_id, guest_id, host_deck, guest_deck, settings::text, status, host_wins, guest_wins,
                                decision::text, duel_id, forfeited_by, created_at, gauntlet_id, season_match_id, replay_request::text,
                                expired_at is not null, game_deleted_by
-                        from duel_match where code = ? for update""")
+                        from duel_match where code = ?""" + (forUpdate ? " for update" : ""))
                 .param(code)
                 .query((rs, n) -> {
                     M m = new M();

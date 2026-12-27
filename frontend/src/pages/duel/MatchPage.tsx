@@ -819,7 +819,7 @@ function useReveal(key: string, on: boolean): boolean {
  * a button to it.
  */
 function Playing({ m, onGo, onDeleted }: { m: MatchView; onGo: () => void; onDeleted: (left: MatchView | null) => void }) {
-  const deleteGame = useDeleteGame(m, onDeleted);
+  const { remove: deleteGame, deleting } = useDeleteGame(m, onDeleted);
   const openKey = `match-open-${m.duelId}`;
   const game = m.games.length;
   const d = m.decision;
@@ -862,7 +862,9 @@ function Playing({ m, onGo, onDeleted }: { m: MatchView; onGo: () => void; onDel
       {/* YGO-269: a casual game left unfinished (say, for another lobby) can go, for both players. */}
       {!opening && canDeleteGame(m) && (
         <p className="match-replay-ask">
-          <button type="button" className="ghost sm" onClick={() => void deleteGame()}>Delete game {game}…</button>
+          <button type="button" className="ghost sm" disabled={deleting} onClick={() => void deleteGame()}>
+            {deleting ? "Deleting…" : `Delete game ${game}…`}
+          </button>
         </p>
       )}
     </section>

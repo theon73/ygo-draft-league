@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { type DuelSummary, type MatchView, duelApi, matchApi } from "../../api/duel";
 import { Menu } from "../decks/DeckDialogs";
-import { ByDay, MatchKind, opponentOf, timeOfDay, useDeleteDuel } from "./duelLists";
+import { ByDay, MatchKind, opponentOf, timeOfDay, useDeleteDuel, without } from "./duelLists";
 
 /** How many finished duels and matches show before "Show more". */
 const PAGE = 12;
@@ -34,22 +34,22 @@ export default function DuelHistory() {
     <>
       <ByDay items={items.slice(0, shown)} when={(i) => i.at} label="Finished duels"
              keyOf={(i) => (i.kind === "duel" ? i.duel.id : i.match.code)}
-             render={(i) => (i.kind === "duel" ? <DuelItem key={i.duel.id} duel={i.duel} onChange={reload} /> : <MatchItem key={i.match.code} m={i.match} />)} />
+             render={(i) => (i.kind === "duel" ? <DuelItem key={i.duel.id} duel={i.duel} onDeleted={(id) => { setDuels((l) => without(l, (x) => x.id === id)); reload(); }} /> : <MatchItem key={i.match.code} m={i.match} />)} />
       {items.length > shown && <button className="link small" onClick={() => setShown((n) => n + PAGE)}>Show more</button>}
     </>
   );
 }
 
-function DuelItem({ duel, onChange }: { duel: DuelSummary; onChange: () => void }) {
-  const remove = useDeleteDuel(duel, onChange);
+function DuelItem({ duel, onDeleted }: { duel: DuelSummary; onDeleted: (id: string) => void }) {
+  const { remove, deleting } = useDeleteDuel(duel, onDeleted);
   const r = duel.result;
   const outcome = duel.status === "VOID" ? "Couldn't go on" : !r ? "" : r.winner === null ? "Draw" : r.winner === duel.player ? "Won" : "Lost";
   const title = duel.purpose === "HAND_TEST" ? "Hand test" : duel.opponent ? `vs ${duel.opponent}` : duel.purpose === "TEST" ? "Test duel" : "Duel";
   return (
-    <li className="duel-list-item">
+    <li className={`duel-list-item${deleting ? " deleting" : ""}`} aria-busy={deleting}>
       <div><strong className="duel-list-name" title={title}>{title}</strong> <span className="pill kind-pill">{duel.hardBot ? "Hard bot" : "Bot"}</span></div>
       <span className={`duel-outcome ${outcome === "Won" ? "won" : outcome === "Lost" ? "lost" : ""}`}>{outcome}</span>
-      <span className="muted duel-list-date">{timeOfDay(duel.createdAt)}</span>
+      <span className="muted duel-list-date">{deleting ? "Deleting…" : timeOfDay(duel.createdAt)}</span>
       <div className="duel-row-actions">
         {duel.status === "FINISHED" && <Link to={`/duels/${duel.id}/replay`} className="button sm">Watch replay</Link>}
         <Menu label="More" items={[{ label: "Delete", danger: true, onClick: () => void remove() }]} />

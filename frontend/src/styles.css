@@ -2373,6 +2373,8 @@ nav.tabs.lobby-tabs { margin: 0.25rem 0 0.75rem; }
 .duel-list-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.85rem; background: var(--surface);
   border: 1px solid var(--border-soft); border-radius: var(--radius-sm); }
 .duel-list-item > div { flex: 1; min-width: 0; }
+/* YGO-271: a row being deleted greys out until it goes, so the click shows at once. */
+.duel-list-item.deleting { opacity: 0.5; pointer-events: none; transition: opacity 0.15s; }
 .duel-outcome { font-size: 0.85rem; color: var(--text-2); }
 .duel-outcome.won { color: var(--good); }
 .duel-outcome.lost { color: var(--bad); }
