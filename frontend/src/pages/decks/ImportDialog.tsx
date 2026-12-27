@@ -33,39 +33,11 @@ export default function ImportDialog({ folders, folderId, onImported, onClose }:
   const [folder, setFolder] = useState<string | null>(folderId);
   const [content, setContent] = useState("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const fileInput = useRef<HTMLInputElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
 
-  // Preview a moment after the last change; a stale answer never replaces a newer one.
-  useEffect(() => {
-    if (!content.trim()) { setPreview(null); setPreviewError(null); return; }
-    let live = true;
-    const t = window.setTimeout(() => {
-      deckApi.preview(content)
-        .then((p) => { if (live) { setPreview(p); setPreviewError(null); } })
-        .catch((e: Error) => { if (live) { setPreview(null); setPreviewError(e.message); } });
-    }, 350);
-    return () => { live = false; window.clearTimeout(t); };
-  }, [content]);
-
-  const readFile = async (file: File) => {
-    if (file.size > 200_000) { setError("That file is too big to be a deck"); return; }
-    setContent(await file.text());
-    setError(null);
-    if (!name.trim()) setName(file.name.replace(/\.(ydk|txt)$/i, "").slice(0, 60));
-  };
-
-  const applySuggestion = (p: ImportProblem, suggestion: string) => {
-    const lines = content.split(/\r?\n/);
-    if (p.line - 1 < lines.length) lines[p.line - 1] = fixLine(lines[p.line - 1], suggestion);
-    setContent(lines.join("\n"));
-  };
-
-  const cards = preview ? total(preview.main) + total(preview.extra) + total(preview.side) : 0;
+  const cards = cardCount(preview);
   const submit = async () => {
     if (!name.trim()) { setError("Give the deck a name"); nameInput.current?.focus(); return; }
     setBusy(true);
@@ -113,56 +85,8 @@ export default function ImportDialog({ folders, folderId, onImported, onClose }:
             </label>
             {folderSelect}
           </div>
-          <div className={`import-drop${dragging ? " dragging" : ""}`}
-               onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
-               onDragLeave={() => setDragging(false)}
-               onDrop={(e) => {
-                 e.preventDefault();
-                 setDragging(false);
-                 const f = e.dataTransfer.files[0];
-                 if (f) void readFile(f);
-               }}>
-            <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={11} spellCheck={false} autoFocus
-                      aria-label="Deck list"
-                      placeholder={"Paste a deck list or a .ydk file, or drop a file here.\n\nMain Deck:\n3x Des Frog\n1x Sangan\n---------\nExtra Deck:\n3x D.3.S. Frog"} />
-            <div className="import-file-line">
-              <button type="button" className="sm" onClick={() => fileInput.current?.click()}>Choose a file…</button>
-              <input ref={fileInput} type="file" accept=".ydk,.txt,text/plain" hidden
-                     onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); e.target.value = ""; }} />
-              <span className="muted small">.ydk from Dueling Nexus or YGOPro, or a text list like "3x Des Frog".</span>
-            </div>
-          </div>
-
-          {previewError && <p className="bad small">{previewError}</p>}
-          {preview && (
-            <div className="import-preview">
-              <p className="import-counts">
-                <strong>{cards === 0 ? "No cards found" : `${cards} cards`}</strong>
-                {cards > 0 && <span className="muted"> · Main {total(preview.main)} · Extra {total(preview.extra)} · Side {total(preview.side)}</span>}
-                <span className="muted small"> · read as {preview.format === "ydk" ? "a .ydk file" : "a list"}</span>
-              </p>
-              {preview.problems.length > 0 && (
-                <div className="import-problems">
-                  <p className="small">{preview.problems.length === 1 ? "1 line" : `${preview.problems.length} lines`} won't be imported:</p>
-                  <ul>
-                    {preview.problems.slice(0, 30).map((p) => (
-                      <li key={p.line}>
-                        <span className="muted">Line {p.line}</span> <code>{p.text}</code> <span className="muted">{p.reason.toLowerCase()}</span>
-                        {p.suggestions.length > 0 && (
-                          <span className="import-suggestions">
-                            {" "}Did you mean{" "}
-                            {p.suggestions.map((s) => (
-                              <button key={s} type="button" className="chip" onClick={() => applySuggestion(p, s)} title="Use this name">{s}</button>
-                            ))}
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
+          <ListPaste content={content} onContent={setContent} onPreview={setPreview}
+                     onFile={(file) => { if (!name.trim()) setName(file.replace(/\.(ydk|txt)$/i, "").slice(0, 60)); }} />
           {error && <p className="bad small">{error}</p>}
           <div className="dialog-actions">
             <button type="button" className="ghost" onClick={onClose}>Cancel</button>
@@ -173,6 +97,112 @@ export default function ImportDialog({ folders, folderId, onImported, onClose }:
         </form>
       )}
     </Modal>
+  );
+}
+
+/** How many cards a preview found, in all three sections. */
+export const cardCount = (p: ImportPreview | null) => (p ? total(p.main) + total(p.extra) + total(p.side) : 0);
+
+/**
+ * The paste box (YGO-128; shared with a variant's import, YGO-267): a list or .ydk typed, pasted, chosen or dropped,
+ * previewed on the server as it changes, with the lines it couldn't match and their suggested names to click.
+ * `onPreview` gets each preview (null while empty or unreadable); `onFile` a chosen file's name.
+ */
+export function ListPaste({ content, onContent, onPreview, onFile, rows = 11 }: {
+  content: string;
+  onContent: (text: string) => void;
+  onPreview: (preview: ImportPreview | null) => void;
+  onFile?: (fileName: string) => void;
+  rows?: number;
+}) {
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const report = useRef(onPreview);
+  report.current = onPreview;
+
+  // Preview a moment after the last change; a stale answer never replaces a newer one.
+  useEffect(() => {
+    const show = (p: ImportPreview | null, e: string | null) => { setPreview(p); setPreviewError(e); report.current(p); };
+    if (!content.trim()) { show(null, null); return; }
+    let live = true;
+    const t = window.setTimeout(() => {
+      deckApi.preview(content)
+        .then((p) => { if (live) show(p, null); })
+        .catch((e: Error) => { if (live) show(null, e.message); });
+    }, 350);
+    return () => { live = false; window.clearTimeout(t); };
+  }, [content]);
+
+  const readFile = async (file: File) => {
+    if (file.size > 200_000) { setFileError("That file is too big to be a deck"); return; }
+    onContent(await file.text());
+    setFileError(null);
+    onFile?.(file.name);
+  };
+
+  const applySuggestion = (p: ImportProblem, suggestion: string) => {
+    const lines = content.split(/\r?\n/);
+    if (p.line - 1 < lines.length) lines[p.line - 1] = fixLine(lines[p.line - 1], suggestion);
+    onContent(lines.join("\n"));
+  };
+
+  const cards = cardCount(preview);
+  return (
+    <>
+      <div className={`import-drop${dragging ? " dragging" : ""}`}
+           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }}
+           onDragLeave={() => setDragging(false)}
+           onDrop={(e) => {
+             e.preventDefault();
+             setDragging(false);
+             const f = e.dataTransfer.files[0];
+             if (f) void readFile(f);
+           }}>
+        <textarea value={content} onChange={(e) => onContent(e.target.value)} rows={rows} spellCheck={false} autoFocus
+                  aria-label="Deck list"
+                  placeholder={"Paste a deck list or a .ydk file, or drop a file here.\n\nMain Deck:\n3x Des Frog\n1x Sangan\n---------\nExtra Deck:\n3x D.3.S. Frog"} />
+        <div className="import-file-line">
+          <button type="button" className="sm" onClick={() => fileInput.current?.click()}>Choose a file…</button>
+          <input ref={fileInput} type="file" accept=".ydk,.txt,text/plain" hidden
+                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void readFile(f); e.target.value = ""; }} />
+          <span className="muted small">.ydk from Dueling Nexus or YGOPro, or a text list like "3x Des Frog".</span>
+        </div>
+      </div>
+      {fileError && <p className="bad small">{fileError}</p>}
+      {previewError && <p className="bad small">{previewError}</p>}
+      {preview && (
+        <div className="import-preview">
+          <p className="import-counts">
+            <strong>{cards === 0 ? "No cards found" : `${cards} cards`}</strong>
+            {cards > 0 && <span className="muted"> · Main {total(preview.main)} · Extra {total(preview.extra)} · Side {total(preview.side)}</span>}
+            <span className="muted small"> · read as {preview.format === "ydk" ? "a .ydk file" : "a list"}</span>
+          </p>
+          {preview.problems.length > 0 && (
+            <div className="import-problems">
+              <p className="small">{preview.problems.length === 1 ? "1 line" : `${preview.problems.length} lines`} won't be imported:</p>
+              <ul>
+                {preview.problems.slice(0, 30).map((p) => (
+                  <li key={p.line}>
+                    <span className="muted">Line {p.line}</span> <code>{p.text}</code> <span className="muted">{p.reason.toLowerCase()}</span>
+                    {p.suggestions.length > 0 && (
+                      <span className="import-suggestions">
+                        {" "}Did you mean{" "}
+                        {p.suggestions.map((s) => (
+                          <button key={s} type="button" className="chip" onClick={() => applySuggestion(p, s)} title="Use this name">{s}</button>
+                        ))}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

@@ -23,6 +23,7 @@ import { useAutosave, type SaveStatus } from "./editor/useAutosave";
 import { applyToBase, dropChange, listFor, withList, type DeckState } from "./editor/variants";
 import { ChangesSummary, VariantTabs, type VariantName } from "./editor/VariantPieces";
 import { Menu, NameDialog } from "./DeckDialogs";
+import { NewVariantDialog, ReplaceListDialog } from "./VariantListDialogs";
 import { useDeckActions } from "./useDeckActions";
 import { useWorkspace } from "../../hooks/useWorkspace";
 
@@ -406,22 +407,27 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
 
   // ---- Variant actions: these change the deck on the server at once (after saving what's pending) and start a fresh
   // undo history from the deck as it then is.
-  const reloadDeck = async (goToId: string | null) => {
+  const reloadDeck = async (goToId: string | null, then?: (fresh: DeckState) => DeckState) => {
     const d = await deckApi.get(meta.id);
     dispatch({ type: "load", value: stateOf(d) });
+    // An edit on top of the fresh copy (YGO-267: a new variant's pasted list): saved like any edit, and undone with Undo.
+    if (then) dispatch({ type: "set", value: then(stateOf(d)) });
     setNames(namesOf(d));
     setMeta((m) => ({ ...m, variants: d.variants }));   // their formats (YGO-222)
     save.reset(d.version);
     goTo(goToId);
   };
+  // A copy of the list on screen, or a pasted list (YGO-267): made from the base, then given the list's cards.
   const newVariant = () => actions.setDialog(
-    <NameDialog title={variantName ? `New variant from ${variantName}` : "New variant"} label="Variant name" saveLabel="Create"
-                initial={names.length === 0 ? "Side plan" : ""} onClose={actions.close}
-                onSave={async (name) => {
-                  await save.flush();
-                  const v = await deckApi.createVariant(meta.id, name, variantId);
-                  await reloadDeck(v.id);
-                }} />);
+    <NewVariantDialog from={variantName ?? "Base"} initial={names.length === 0 ? "Side plan" : ""} onClose={actions.close}
+                      onCreate={async (name, list) => {
+                        await save.flush();
+                        const v = await deckApi.createVariant(meta.id, name, list ? null : variantId);
+                        await reloadDeck(v.id, list ? (fresh) => withList(fresh, v.id, list) : undefined);
+                      }} />);
+  const replaceWithList = (v: VariantName) => actions.setDialog(
+    <ReplaceListDialog variant={v.name} onClose={actions.close}
+                       onReplace={(list) => commitState(withList(state.value, v.id, list))} />);
   const renameVariant = (v: VariantName) => actions.setDialog(
     <NameDialog title="Rename variant" label="Variant name" initial={v.name} onClose={actions.close}
                 onSave={async (name) => {
@@ -518,7 +524,7 @@ function Editor({ initial, folders, reloadMeta }: { initial: DeckView; folders: 
       <div className="editor-bar">
       {/* The variant control first (YGO-258): it picks which list you edit, and "+ Variant" sits where the picker will. */}
       <VariantTabs variants={names} current={variantId} hintOf={variantHint} onPick={goTo} onNew={newVariant} onRename={renameVariant} onDuplicate={(v) => void duplicateVariant(v)}
-                   onMove={moveVariant} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} readOnly={readOnly} />
+                   onMove={moveVariant} onReplaceList={replaceWithList} onCopyOut={(v) => void copyOut(v)} onDelete={(v) => void deleteVariant(v)} readOnly={readOnly} />
       <div className="editor-toolbar">
         {!readOnly && <>
         <button type="button" className="ghost sm" disabled={state.past.length === 0} onClick={() => dispatch({ type: "undo" })} title="Undo (Ctrl+Z)">↶ Undo</button>

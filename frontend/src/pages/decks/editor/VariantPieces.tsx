@@ -13,7 +13,7 @@ export interface VariantName { id: string; name: string }
  * scrolling row beside the toolbar). Every variant by its full name, its own ban list as a hint; "+" makes a variant
  * from the one on screen, ⋯ holds the on-screen variant's actions.
  */
-export function VariantTabs({ variants, current, hintOf, readOnly = false, onPick, onNew, onRename, onDuplicate, onMove, onCopyOut, onDelete }: {
+export function VariantTabs({ variants, current, hintOf, readOnly = false, onPick, onNew, onRename, onDuplicate, onMove, onReplaceList, onCopyOut, onDelete }: {
   variants: VariantName[];
   current: string | null;
   hintOf?: (id: string) => string | undefined;   // a variant's own ban list, if it has one
@@ -23,6 +23,7 @@ export function VariantTabs({ variants, current, hintOf, readOnly = false, onPic
   onRename: (v: VariantName) => void;
   onDuplicate: (v: VariantName) => void;
   onMove: (v: VariantName, by: -1 | 1) => void;
+  onReplaceList?: (v: VariantName) => void;   // YGO-267: its cards become a pasted list's
   onCopyOut: (v: VariantName) => void;
   onDelete: (v: VariantName) => void;
 }) {
@@ -30,7 +31,7 @@ export function VariantTabs({ variants, current, hintOf, readOnly = false, onPic
     if (readOnly) return null;
     return (
       <button type="button" className="ghost sm new-variant" onClick={onNew}
-              title="A named version of this deck (vs an opponent, a side plan) that keeps only its changes from the base">
+              title="A named version of this deck (vs an opponent, a side plan, a list to paste) that keeps only its changes from the base">
         + Variant
       </button>
     );
@@ -48,6 +49,7 @@ export function VariantTabs({ variants, current, hintOf, readOnly = false, onPic
         <Menu label={`${v.name} actions`} className="variant-menu" items={[
           { label: "Rename", onClick: () => onRename(v) },
           { label: "Duplicate", onClick: () => onDuplicate(v) },
+          ...(onReplaceList ? [{ label: "Replace with a list…", onClick: () => onReplaceList(v) }] : []),
           ...(i > 0 ? [{ label: "Move up", onClick: () => onMove(v, -1) }] : []),
           ...(i < variants.length - 1 ? [{ label: "Move down", onClick: () => onMove(v, 1) }] : []),
           { label: "Make its own deck", onClick: () => onCopyOut(v) },
@@ -55,7 +57,7 @@ export function VariantTabs({ variants, current, hintOf, readOnly = false, onPic
           { label: "Delete variant", danger: true, onClick: () => onDelete(v) },
         ]} />
       )}
-      {!readOnly && <button type="button" className="ghost sm" onClick={onNew} title="A new variant, starting from the one on screen">+ Variant</button>}
+      {!readOnly && <button type="button" className="ghost sm" onClick={onNew} title="A new variant: a copy of the one on screen, or a pasted list">+ Variant</button>}
     </div>
   );
 }
