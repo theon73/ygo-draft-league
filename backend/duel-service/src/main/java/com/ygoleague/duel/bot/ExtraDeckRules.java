@@ -26,8 +26,8 @@ import static com.ygoleague.duel.engine.Board.*;
  *       those offered: one that beats their strongest monster first (the next one if its effect removes that), then
  *       ATK plus what its effect gains.
  *   <li><b>Scales:</b> a Pendulum monster goes to a Scale only when the range then lets the bot Pendulum Summon: with
- *       the other Scale already set, one monster in range is enough; setting both now, the pair has to bring two, and
- *       the two Scales are the pair that brings the most (the weaker monsters, on ties). A Pendulum monster the bot
+ *       the other Scale already set, one monster in range is enough; setting both now, the pair has to bring one
+ *       (YGO-275; two before), and the two Scales are the pair that brings the most (the weaker monsters, on ties). A Pendulum monster the bot
  *       could summon that's stronger than anything the range brings is summoned, not set.
  *   <li><b>Pendulum Summon:</b> every monster in range except a hand trap, the strongest first, up to the free zones.
  * </ul>
@@ -464,7 +464,10 @@ final class ExtraDeckRules {
                 }
             }
         }
-        if (bestPair == null || bestCount < 2) return "two Scales would bring fewer than two monsters";
+        // YGO-275: a pair that brings one monster now is set too. The Scales stay for the turns after, when the Extra
+        // Deck's Pendulum monsters come back with what's drawn (2,000 paired duels per matchup: +1 to +2 points in three
+        // of four, the fourth even, against two then).
+        if (bestPair == null || bestCount < 1) return "two Scales would bring nothing";
         if (!same(bestPair[0], card) && !same(bestPair[1], card)) return "another pair of Scales brings more";
         return null;
     }

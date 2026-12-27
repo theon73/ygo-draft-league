@@ -2107,8 +2107,8 @@ it could set, and a Pendulum Summon of the one cheapest monster.
 - **A both-sides wipe on a summon** (Black Rose Dragon's "you can destroy all cards on the field") is judged as the wipe
   it is (rules 1-4): only when the opponent loses more. Black Rose no longer wipes a board where only it would go.
 - **Scales:** a Pendulum monster goes to a Scale only when the range lets the bot Pendulum Summon: with the other Scale
-  set, one monster in range is enough; setting both, the pair has to bring two (the pair that brings most, the weaker
-  monsters on ties). A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
+  set, one monster in range is enough; setting both, the pair has to bring one (YGO-275; two before: the Scales stay
+  for the turns after), the pair that brings most, the weaker monsters on ties. A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
   instead. Planning a pair uses printed Scales (Stargazer Magician reads 4 alone in a Pendulum Zone, its own effect).
 - **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (Ghost Ogre &
   Snow Rabbit, Effect Veiler; read from the scripts since YGO-273, Maxx "C" and Droll & Lock Bird included), strongest
@@ -2208,6 +2208,42 @@ Master Rule 3 in `PendulumEffectsEngineTest`.
   destroying a weak Scale on purpose to make room for a better one in hand. Board item `bots-2017-pendulum-rest`.
 - **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: no crashes or refused
   answers; random decks rarely Pendulum Summon (18 in both runs), so the engine tests are the check.
+
+## Misplay sweep, March 2017 (YGO-275)
+
+2026-12-27. What the bots still get wrong with Synchro, Xyz and Pendulum decks, found without a person playing. There
+were no 2017 decks, so I built four 40-card decks from the March 2017 pool, now in `duel-service/src/spike/decks/2017/`
+(Blackwings, HEROes, Igknights, Metalfoes; a subfolder, so the 2008 tools that take the whole folder don't pick them
+up). `humanDuels` gained a bot-against-bot mode (`a=` `b=`) and `why=true`, which writes under each Main Phase what the
+bot passed over and why. I read 36 duels, six per pairing, and the `why` reasons over all of them.
+
+**Fine as it is:** Synchro Summons happen when they should (Armor Master, Brionac, Armed Wing, Scrap Dragon, Black-Winged
+Dragon); Maxx "C" comes out on the opponent's Special Summons and Effect Veiler on a removal or a revival (YGO-273);
+Metalfoes Fusion uses a hand trap as material only when nothing else fits; the Igknights Pendulum Summon before
+destroying their Scales (YGO-274); attacks into a face-down monster with high DEF; long stalls between two weak boards
+that end in a deck-out; Blackwing - Kalut the Moon Shadow kept in hand as a hand trap (YGO-273), even with nothing
+else to summon, and discarded in battle for its ATK (five times in these duels).
+
+**Fixed:**
+
+- **A revival brings back an Extra Deck monster that was summoned properly.** Every Fusion, Synchro and Xyz monster
+  was left out of revival targets, since one sent from the Extra Deck to the Graveyard can't be Special Summoned.
+  So Monster Reborn and Call of the Haunted took Maxx "C" over Metalfoes Orichalc. `Memory` now records each monster
+  that moved from the Extra Deck to the field (`summonedFromExtraDeck`), and those count as targets.
+  Metalfoes against HEROes, 2,000 paired duels, same seeds: 60.1% → 62.8%. Blackwings against HEROes: 60.0% → 59.6%
+  (their revivals rarely meet such a monster: within noise).
+- **Blackwing - Sirocco the Dawn gathers the attack.** Its effect (until the End Phase it gains the ATK of the other
+  face-up Blackwings, and only it can attack) was read as a battle trick and never used in the Main Phase. Now
+  (`CardRules.sirocco`) it's used in Main Phase 1 when one attack with all their ATK wins more than each attacking alone
+  (`battleGain`): say against a monster none of them beats. Blackwings against HEROes: 59.5% → 59.6% (a rare
+  spot); tested in `SweepFixesTest`.
+- **Setting two Scales needs to bring one monster.** It needed two, so a deck holding both Scales and a single monster
+  in range set neither. Setting them still brings that monster now, and the Scales stay for the turns after. 2,000
+  paired duels, Master Rule 3, same seeds, the old rule → the new: Igknights against HEROes 58.9% → 60.0%, against
+  Blackwings 44.6% → 45.7%; Metalfoes against Blackwings 60.3% → 62.0%, against HEROes 62.9% → 62.8%.
+
+**Left for later** (board item `bots-twin-twisters-trade`): Twin Twisters is passed over when it would trade two cards
+for two (gain 0), where a person would often take the trade on two set cards before attacking.
 
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 

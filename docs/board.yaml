@@ -95,15 +95,22 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: YGO-274
-    title: Pendulum effects and Scales
+  - id: YGO-275
+    title: Misplay sweep, March 2017
     status: doing
     epic: bots-2017
     notes: >
-      My calls (Theo left Pendulum play to me): a Scale effect that destroys the Scales (Igknights, Metalfoes, Luster
-      Pendulum, Lizardraw) waits for the turn's Pendulum Summon; the Metalfoes destroy a Pendulum card, never a monster
-      for good; a destroyed Pendulum monster counts at half (back to the Extra Deck). The other Pendulum effects
-      (stat boosts, negations, Extra Deck searches) stay in the fallback.
+      Four 2017 decks (Blackwings, HEROes, Igknights, Metalfoes) bot against bot, 36 duels read with the bot's reasons
+      (humanDuels a= b= why=true). Fixed: revivals bring back Fusion/Synchro/Xyz monsters that were summoned; Sirocco
+      gathers the attack; two Scales are set for one monster. Then Theo tests the 2017 bot duels.
+
+  - id: bots-twin-twisters-trade
+    title: Twin Twisters trades two for two
+    status: idea
+    epic: bots-2017
+    notes: >
+      Found in the YGO-275 sweep: the bot passes Twin Twisters when it would take two cards for two (a discard and
+      itself), where a person often clears two set cards before attacking. A rule on when an even trade opens the way.
 
   - id: bots-2017-pendulum-rest
     title: The Pendulum effects left to the fallback
@@ -114,7 +121,7 @@ items:
       After YGO-274, about 20 Pendulum effects are still used whenever offered: D/D stat boosts, Seal Eel's and
       Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck (Oafdragon, D/D Savant Thomas). Also
       setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
-      Worth doing if the misplay sweep finds them in Pendulum decks' duels.
+      Worth doing if Pendulum decks' duels show them: the YGO-275 sweep (Igknights, Metalfoes) didn't.
 
   - id: bots-2017-tag-reader
     title: Tag reader for 2017 scripts
@@ -152,16 +159,6 @@ items:
     epic: bots-2017
     needs: [YGO-207, YGO-220, bots-2017-card-rules]
     notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
-
-  - id: bots-2017-misplay-sweep
-    title: Misplay sweep before Theo tests 2017 bot duels
-    status: next
-    epic: bots-2017
-    needs: [YGO-221, YGO-272, YGO-273, YGO-274]
-    notes: >
-      Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
-      with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each
-      pattern found becomes a fix or a ticket; then Theo tests.
 
   # ---- Gauntlet March 2017 ----
   - id: gauntlet-extra-deck-picks

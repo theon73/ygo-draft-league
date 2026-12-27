@@ -886,6 +886,7 @@ final class CardRules {
      * trick destroys of the bot's), or makes the attacks lethal. Quick-Play Spells and Traps wait for the battle.
      */
     Verdict mainPhaseTrick(int code, Board board) {
+        if (code == SIROCCO) return sirocco(board);
         boolean normalSpell = cards.card(code).map(d -> (d.type() & TYPE_SPELL) != 0 && (d.type() & TYPE_QUICKPLAY) == 0).orElse(false);
         if (!normalSpell) return Verdict.no("a trick for the battle");
         if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
@@ -909,6 +910,32 @@ final class CardRules {
             int lost = wild ? values.value(m) : 0;
             Verdict v = trickOn(m, add, lost, board);
             if (v.gain() > best.gain()) best = v;
+        }
+        return best;
+    }
+
+    static final int SIROCCO = 75498415;
+
+    /**
+     * Blackwing - Sirocco the Dawn's Ignition effect (YGO-275: it waited for a battle it can't be used in, and never was):
+     * one face-up Blackwing of the bot's gains the ATK of all its other face-up Blackwings until the end of the turn, and
+     * only it can attack. In Main Phase 1, on the Blackwing whose lone attack with that ATK gains more than all the bot's
+     * attacks would without it (a monster it newly destroys, or lethal damage).
+     */
+    Verdict sirocco(Board board) {
+        if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
+        List<Card> wings = board.me().fieldMonsters().filter(c -> c.faceUp() && c.known()
+                && values.tags().card(c.code()).map(t -> t.sets().contains("SET_BLACKWING")).orElse(false)).toList();
+        if (wings.size() < 2) return Verdict.no("no other Blackwing to add");
+        int total = wings.stream().mapToInt(Card::attack).sum();
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        int without = values.battleGain(myAttackers(board), theirs, board, this::punishesAttack);
+        Verdict best = Verdict.no("all its attackers gain more");
+        for (Card m : wings) {
+            if (!m.inAttack()) continue;
+            int with = values.battleGain(List.of(total), theirs, board, this::punishesAttack);
+            int gain = with - without;
+            if (gain > best.gain()) best = new Verdict(gain, m.ref(), "its lone attack with " + total + " ATK gains " + gain + " more");
         }
         return best;
     }
@@ -1444,7 +1471,9 @@ final class CardRules {
         if (!"opp".equals(e.side())) board.me().graveyard().stream().filter(Card::isMonster).forEach(options::add);
         if ("both".equals(e.side()) || "opp".equals(e.side()))
             board.opponent().graveyard().stream().filter(Card::isMonster).forEach(options::add);
-        options.removeIf(c -> !values.passes(e, c) || extraDeckMonster(c));
+        // An Extra Deck monster only when it was summoned properly, as far as the bot saw (YGO-275: Monster Reborn passed
+        // over a Metalfoes Orichalc for Maxx "C").
+        options.removeIf(c -> !values.passes(e, c) || extraDeckMonster(c) && !values.memory().summonedFromExtraDeck(c));
         if (options.isEmpty()) return Verdict.no("nothing to revive");
         int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         int baseline = values.tags().nextTurnBaseline();
