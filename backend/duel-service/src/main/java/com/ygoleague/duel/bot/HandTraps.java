@@ -98,6 +98,7 @@ final class HandTraps {
 
     private static boolean worthStopping(CardTags.Effect e) {
         if (e.removes() && !"own".equals(e.side())) return true;   // the bot's cards
+        if (e.does("attach") && "opp".equals(e.side())) return true;   // YGO-277: taken as Xyz material (Number 101)
         return e.does("draw") || e.does("search") || e.does("specialsummon");
     }
 

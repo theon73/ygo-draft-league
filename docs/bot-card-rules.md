@@ -2299,6 +2299,50 @@ only puts them on the field, so what they do isn't an activation's tag); variabl
 (about 380, mostly fine: the amount depends on the duel); 227 filters with a check the reader can't follow (mostly
 numbers from the duel).
 
+## Card rules for the 2017 fallback (YGO-277)
+
+2026-12-27, done while Theo was away: general play, my calls, none a deck's plan. The March 2017 pool has no Gauntlet
+tiers to order the work by, so I used two things. First, which cards random duels hand to the fallback most: the pool
+check now lists them (`poolCheck`, "Used by the fallback, most first"; `GenericBot.FALLBACK_USES`). Random decks spread
+play thin (the top card 0.03 times a duel), so second, the staples and Extra Deck regulars of the format still on the
+fallback. Rather than card by card, each rule is a kind of effect read from the tags (`TagRules`, after YGO-276's
+reader), so it covers every card of that kind. A card takes one only when every effect it activates is of that kind.
+Hand traps keep their own rule (YGO-273). Tested in `TagRulesTest`.
+
+- **An Xyz taking the opponent's monster as material is removal** (Number 101: Silent Honor ARK, Number C101, Cyber
+  Dragon Infinity, Number 98): judged by the removal rule, the material it detaches counted as its cost. Before, the
+  bot never used them: an Xyz effect no rule weighed (YGO-220).
+- **Protection waits for a card about to go.** An effect that only makes a card indestructible or unaffected
+  (Stardust Spark Dragon, Bujingi Hare, Evilswarm Thanatos: 55 cards of the 2017 pool) is used in answer to the opponent, when their
+  chain link would destroy, banish or take one of the bot's cards, or their attack would destroy its monster. The
+  most valuable such card is the target. The fallback used it at the first chance, on nothing.
+- **Negating a monster waits for an effect worth stopping** (Breakthrough Skill, Black Ray Lancer, Divine Dragon Knight
+  Felgrand, D/D/D Cursed King Siegfried: 30 cards): in answer to the opponent's face-up monster's effect when it
+  removes the bot's cards, draws, searches or Special Summons. That's the test of Theo's call for Effect Veiler
+  (YGO-273, "on a play worth it"), for the Traps and monsters that do the same.
+- **An extra attack only when it wins more than it costs** (Gray Wing, Hi-Five the Sky, Gagaga Samurai, Evil HERO
+  Infernal Gainer: 27 cards, two of them in the 2008 pool): in the bot's Main Phase 1, for the attacker whose second attack gains
+  most in battle, when that's more than the card, discard, LP or material it costs.
+- **The fallback no longer pays LP into lethal range** (rule 13's limit, for every card left to it): the Kozmo
+  monsters pay 500 to 1000 a summon.
+
+**Tried and left out:** Polymerization's rule (a Fusion only when it wins a battle or holds the field, worth two cards)
+for the 2017 Fusion Spells. Metalfoes against HEROes, the same seeds: 60.3% with it, 60.2% without. It changes
+nothing measurable, and in 2017 a Fusion is often made for its effect, which that rule doesn't see; they stay with the
+fallback, which makes the Fusion when the engine offers it.
+
+**Measured**, 2,000 paired duels a pairing, Master Rule 3, same seeds, YGO-276 → YGO-277: Metalfoes against HEROes
+62.8% → 61.2%, against Blackwings 62.0% → 62.0%; Blackwings against HEROes 59.6% → 59.2%; Igknights against
+Blackwings 45.7% → 45.9%. The Metalfoes drop is HEROes' Number 101, which they now use (with that rule off: 62.1%). A
+first try let the negation rule take Effect Veiler from the hand-trap rule: Blackwings against HEROes 57.8%, so hand
+traps were left out. The 2017 cards left to the fallback: 1,564 → 1,495. 2008, the YGO-276 pairings: unchanged (65.1%, 68.8%, 78.5%). The 2017 pool
+check, 1,000 duels: no crash, refused answer or unfinished duel.
+
+**Not yet** (board items): locks on players (Anti-Magic Arrows, Abyss Dweller, Sasuke Samurai #2, which is 2008's and
+still on the fallback: the tags don't say what a lock stops, Spells and Traps or the Graveyard); the 384 cards that only
+Special Summon (used at once, which is mostly right in 2017: more monsters, more Synchros and Xyz); the 77 Level
+changes; Continuous Spells and Traps.
+
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 
 From Theo's bot duels and player testing, 2026-12-17. Before this a monster with 0 ATK "held the field" on an empty

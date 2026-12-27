@@ -44,8 +44,64 @@ YGO-277 has what I did about them.
 
 ## YGO-277: card rules for the 2017 fallback
 
-(Filled in as the ticket goes.)
+With no Gauntlet tiers to go by, I wrote rules for kinds of effect rather than single cards, read from the new tags. A
+card takes one only when every effect it activates is of that kind:
+
+1. **An Xyz that takes your monster as material is removal** (Number 101, Cyber Dragon Infinity, Number 98). The bot
+   never used them before. Judged like Dark Hole: worth it when the monster it takes is worth more than what it spends.
+2. **Protection waits until a card is about to go** (Stardust Spark Dragon, Bujingi Hare: 55 cards). It's used in
+   answer to the opponent, when their effect or attack would take one of the bot's cards. Before, the bot used it at the
+   first chance, on nothing.
+3. **Negating a monster waits for an effect worth stopping** (Breakthrough Skill, Black Ray Lancer, Felgrand: 30
+   cards). Same test as your Effect Veiler call in YGO-273 ("on a play worth it"): an effect that removes, draws,
+   searches or Special Summons.
+4. **An extra attack only when it wins more than it costs** (Gray Wing, Hi-Five the Sky, and 2008's Infernal Gainer:
+   27 cards).
+5. **The fallback no longer pays LP into lethal range** (the Kozmo monsters pay 500 to 1000 a summon).
+6. **The pool check now lists the cards the fallback used most**, as a to-do order where there are no tiers.
+
+**Measured**, same seeds, 2,000 duels a pairing, YGO-276 → YGO-277:
+
+| Pairing | Before | After |
+|---|---|---|
+| Metalfoes v HEROes | 62.8% | 61.2% |
+| Metalfoes v Blackwings | 62.0% | 62.0% |
+| Blackwings v HEROes | 59.6% | 59.2% |
+| Igknights v Blackwings | 45.7% | 45.9% |
+
+HEROes gain a little against Metalfoes because they now use Number 101: with rule 1 off it's back to 62.1%.
+
+2008, the same three pairings as YGO-276: identical (Crystal Beasts v Zombies 65.1%, Demise v Masked Beast 68.8%,
+Monarchs v Harpies 78.5%). Gray Wing and Infernal Gainer aren't in those decks.
+
+**Caught on the way:** my first version let rules 2 and 3 take over the hand traps (Effect Veiler, Swordshield),
+which skipped your YGO-273 calls for them, and Blackwings v HEROes dropped to 57.8%. Hand traps keep their own rule
+now, with a test for it (`aHandTrapKeepsItsOwnRule`).
+
+**Tried and dropped:** Polymerization's rule for every 2017 Fusion Spell. It changed nothing measurable (60.3% with
+it, 60.2% without), so I left it out (question 1 below).
+
+**Tests:** 478 unit and 219 engine tests pass; 5 new in `TagRulesTest`. The 2017 pool check, 1,000 random-deck duels: 0 crashed, 0 unfinished,
+0 refused answers.
+
+**How to audit:** each rule is one method in `TagRules.java` (`protect`, `negateMonster`, `extraAttack`), and the
+tests name what each should and shouldn't do. `pools/rule-coverage.md` lists every card by the rule that plays it.
 
 ## Things I'd like your view on
 
-(Filled in as the ticket goes.)
+Gameplay calls are yours. My recommendation comes first in each.
+
+1. **Fusion Spells in 2017.** Leave them to the fallback (the bot Fusion Summons whenever the engine offers it) until
+   2017 bot decks show a Fusion going wrong? *Recommended: yes, leave them.* Polymerization's 2008 rule made no
+   difference, and 2017 Fusions are often made for their effect, which that rule can't see.
+2. **Sasuke Samurai #2: the only 2008 card still on the fallback** (a Gauntlet tier 1 card). It's a lock: pay 800 and
+   neither player can activate Spells or Traps until the End Phase. The bot uses it whenever offered. *Recommended:*
+   use it in the bot's own Main Phase 1, when the opponent has a face-down Spell or Trap and the bot means to attack
+   or summon this turn, and never when the bot needs its own Traps this turn. The same rule would cover 2017's
+   Anti-Magic Arrows. Want it?
+3. **Protection only in answer.** Rule 2 never protects ahead of time, for example at the start of your Battle Phase
+   against a monster that could attack. *Recommended: keep it answer-only.* The engine offers the chance again when
+   the attack is declared.
+4. **Cards that only Special Summon** (384 in 2017, Kozmo, the Tour Guide kind) stay "use it when offered". *Recommended:
+   leave them.* In 2017 an extra body is nearly always right, and YGO-272 already summons toward a Synchro or Xyz.
+5. **Pushing.** YGO-276 and YGO-277 are committed on their branches, stacked on YGO-275. Say "push" and I'll push both.

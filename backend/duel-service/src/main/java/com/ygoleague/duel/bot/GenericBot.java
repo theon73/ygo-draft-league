@@ -46,6 +46,17 @@ public final class GenericBot implements Bot {
 
     /** How often one effect is used in a turn, at most: stops loops on effects the core keeps offering. */
     private static final int USES_PER_TURN = 2;
+    /**
+     * YGO-277: how often each card was used by the fallback ("used whenever offered", no rule judging it), across every
+     * generic bot in the process: the pool check reports the most used, which orders the card-rule work where the pool
+     * has no Gauntlet tiers. Bounded by the number of distinct cards.
+     */
+    static final java.util.concurrent.ConcurrentHashMap<Integer, java.util.concurrent.atomic.LongAdder> FALLBACK_USES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void countFallback(int code) {
+        FALLBACK_USES.computeIfAbsent(code, k -> new java.util.concurrent.atomic.LongAdder()).increment();
+    }
     /** Main and Battle Phase decisions in a turn before the bot moves on regardless. */
     private static final int ACTIONS_PER_TURN = 60;
     /** What a card whose stats don't apply (a Spell, a Trap, a hidden card) is worth. */
@@ -256,6 +267,7 @@ public final class GenericBot implements Bot {
                     if (covered >= 0) return Answers.command(ACTIVATE, covered);
                     continue;
                 }
+                if (!fallbackLpSafe(a, board)) { why(a, "its LP cost would leave the bot in lethal range (YGO-277)"); continue; }
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
                 if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) {   // rule 25
@@ -264,6 +276,7 @@ public final class GenericBot implements Bot {
                 }
                 if (use("activate:" + a.card().code() + ":" + a.description())) {
                     if (ownTarget != null) intent = ownTarget;
+                    else countFallback(a.card().code());
                     return Answers.command(ACTIVATE, i);
                 }
                 why(a, "already used this turn");
@@ -490,6 +503,17 @@ public final class GenericBot implements Bot {
             if (ownWay == summonOwnWay) return i;
         }
         return 0;
+    }
+
+    /**
+     * YGO-277: the fallback pays an LP cost only when that doesn't leave the bot in lethal range next turn (rule 13's
+     * limit, {@link CardRules#lpSafe}). The Kozmo monsters pay 500 to 1000 a summon; used whenever offered, they paid
+     * the bot into lethal range.
+     */
+    private boolean fallbackLpSafe(Activatable a, Board board) {
+        int lp = rules.effectOf(a, board).map(CardTags.Effect::lpCost).orElse(0);
+        if (lp == 0) return true;
+        return rules.lpSafe(lp < 0 ? board.myLp() / 2 : lp, List.of(), 0, board);
     }
 
     /**
@@ -1275,6 +1299,7 @@ public final class GenericBot implements Bot {
                 if (covered >= 0) return Answers.index(covered);
                 continue;
             }
+            if (!fallbackLpSafe(a, board)) continue;   // YGO-277
             if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {
                 CardRef target = handTrapNow(a, board, theirAttack);
                 if (target != null && use("chain:" + a.card().code() + ":" + a.description())) {
@@ -1291,7 +1316,10 @@ public final class GenericBot implements Bot {
                 continue;
             }
             if (spellOrTrap && !responding) continue;
-            if (use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
+            if (use("chain:" + a.card().code() + ":" + a.description())) {
+                countFallback(a.card().code());
+                return Answers.index(i);
+            }
         }
         intent = pending;
         return Answers.none();

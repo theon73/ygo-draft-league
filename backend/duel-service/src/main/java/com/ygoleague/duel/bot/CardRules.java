@@ -176,6 +176,9 @@ final class CardRules {
         if (x.does("negate") && (x.when().contains("summoning") || x.when().contains("chaining"))) return Family.NEGATE;
         if (x.does("negate-attack") || x.when().equals("activate:attack") && !x.removes()) return Family.ATTACK_TRAP;
         if (x.removes() && !"own".equals(x.side())) return Family.REMOVAL;
+        // YGO-277: an Xyz taking the opponent's monster as material (Number 101, Cyber Dragon Infinity): gone for good,
+        // like a banish, and no "when destroyed" effect of theirs follows.
+        if (x.does("attach") && "opp".equals(x.side())) return Family.REMOVAL;
         if (x.does("control") && !x.does("position")) return Family.STEAL;
         if (x.does("specialsummon") && x.zone() != null && x.zone().contains("grave")) return Family.REVIVAL;
         if (x.does("position") && !x.does("specialsummon") && !"own".equals(x.side()) && ("target".equals(x.scope())
@@ -495,7 +498,7 @@ final class CardRules {
      * What using the effect costs: the card if it's spent, discards, a skipped draw, Tributes, Xyz materials. {@code e}
      * null: just the card.
      */
-    private int cost(CardTags.Effect e, boolean spendsCard, Board board) {
+    int cost(CardTags.Effect e, boolean spendsCard, Board board) {
         int cost = spendsCard ? Values.CARD : 0;
         if (e == null) return cost;   // YGO-207: Brainwashing Beam's steal has no tagged effect (seed 92560 crashed here)
         cost += e.discards() * Values.CARD;

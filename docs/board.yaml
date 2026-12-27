@@ -103,7 +103,7 @@ items:
       Done while Theo was away (2026-12-27). The reader now reads Fusion and Ritual Spells, Xyz attaching, locks on
       players, functions written in place for every card and most costs: 2017 fallback cards with no tags 148 to 81,
       doubtful 166 to 83, costs not understood 353 to 19. 128 2008 cards changed, each read by hand; 2008 duels the
-      same (docs/bot-card-rules.md, "Tag reader for 2017 scripts").
+      same (docs/bot-card-rules.md, "Tag reader for 2017 scripts"). Committed, not pushed: remove once pushed.
 
   - id: bots-twin-twisters-trade
     title: Twin Twisters trades two for two
@@ -124,17 +124,29 @@ items:
       setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
       Worth doing if Pendulum decks' duels show them: the YGO-275 sweep (Igknights, Metalfoes) didn't.
 
-  - id: bots-2017-card-rules
-    title: Card rules for the 2017 fallback cards
-    status: next
+  - id: YGO-277
+    title: Card rules for the 2017 fallback
+    status: doing
     epic: bots-2017
-    needs: [bots-2017-tag-reader]
     notes: >
-      Like YGO-181/182/185, highest impact first. 2017 has no Gauntlet tiers to order by, so a staples list or play
-      rate instead. Starting points from YGO-200: pools/rule-coverage.md's 2017 section (1,463 fallback cards, 148
-      untagged), the 19 cards with targets in two places that no rule weighs yet (FurtherTargetsTest.NOT_COUNTED), and
-      the review list (pools/tags-review.md).
-      The Xyz detach cost, hand traps and Pendulum effects have their own items above; this is the rest.
+      Done while Theo was away (2026-12-27), committed, not pushed. Rules by kind of effect, read from the tags
+      (TagRules): an Xyz taking the opponent's monster as material is removal; protection waits for a card about to
+      go; negating a monster waits for an effect worth stopping; an extra attack only when it gains more than it
+      costs; the fallback no longer pays LP into lethal range. The pool check lists the cards the fallback used most.
+      2017 fallback cards 1,564 to 1,495 (docs/bot-card-rules.md, "Card rules for the 2017 fallback").
+
+  - id: bots-2017-card-rules-rest
+    title: The rest of the 2017 fallback
+    status: idea
+    epic: bots-2017
+    needs: [YGO-277]
+    notes: >
+      What YGO-277 left: locks on players (Anti-Magic Arrows, Abyss Dweller, and 2008's Sasuke Samurai #2: the tags
+      don't yet say what a lock stops), the 77 Level changes (a Synchro or Xyz needs them), Continuous Spells and
+      Traps, Fusion Spells (Polymerization's rule measured neutral, so they're still used when offered), and the 384
+      cards that only Special Summon (used at once, mostly right). Order by the pool check's "Used by the fallback"
+      list or the 2017 bot decks' duels. Also the 19 cards with targets in two places (FurtherTargetsTest.NOT_COUNTED)
+      and pools/tags-review.md.
 
   - id: bot-decks-2017
     title: Bot decks for March 2017
@@ -146,7 +158,7 @@ items:
     title: Card-power sim on the 2017 pool
     status: idea
     epic: bots-2017
-    needs: [YGO-207, YGO-220, bots-2017-card-rules]
+    needs: [YGO-207, YGO-220, YGO-277]
     notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
 
   # ---- Gauntlet March 2017 ----
