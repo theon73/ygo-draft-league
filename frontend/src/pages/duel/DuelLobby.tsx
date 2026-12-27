@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, type ExploreSummary } from "../../api/client";
-import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type PracticeCheck, type PracticeDeck, type PracticeSettings,
+import { type BanViolation, type BotFolder, type CardNotes, type DeckSource, type LobbySettings, type PracticeCheck, type PracticeDeck, type PracticeSettings,
   CURRENT_MASTER_RULE, MASTER_RULES, duelApi } from "../../api/duel";
 import { useApi } from "../../hooks/useApi";
 import { useSession } from "../../auth/session";
 import DeckPicker, { type RandomChoices } from "./DeckPicker";
+import { botChoice, botRules } from "./lobbyMemory";
 import Select from "../../components/Select";
 import InfoTip from "../../components/InfoTip";
 
@@ -106,6 +107,9 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
   const [reveal, setReveal] = useState(false);
   const [hardBot, setHardBot] = useState(false);   // YGO-263
   const [starting, setStarting] = useState(false);
+  // YGO-270: the last duel's settings, and the bot deck it played, to choose once the bot's decks for yours load.
+  const [remembered, setRemembered] = useState<LobbySettings["bot"]>(null);
+  const pendingOpponent = useRef<string | null>(null);
   const [error, setError] = useState<{ message: string; tooMany: boolean } | null>(null);
 
   // Everything at once: the bot deck folders (whether there are any bot decks decides the default category), your
@@ -115,9 +119,15 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
       duelApi.botFolders().catch(() => [] as BotFolder[]),
       duelApi.practiceDecks(),
       duelApi.recentDecks().catch(() => [] as string[]),
-    ]).then(([folders, list, last]) => {
+      duelApi.lobbySettings().then((l) => l.bot).catch(() => null),
+    ]).then(([folders, list, last, bot]) => {
       setBotFolders(folders);
       setRecent(last);
+      // YGO-270: the rules come back whichever deck is preselected (the ban list and the bot's deck: below).
+      const r = botRules(bot, DEFAULT_LP);
+      setLp(r.lp); setBotLp(r.botLp); setHand(r.hand); setDraw(r.draw);
+      setFirst(r.first); setMasterRule(r.masterRule); setHardBot(r.hardBot); setReveal(r.reveal);
+      setRemembered(bot);
       setDecks(list);
     }).catch(() => setDecks([]));
   }, []);
@@ -131,13 +141,33 @@ export default function DuelLobby({ initialDeck, tab: chosenTab, onTab }: {
   useEffect(() => {
     if (!decks) return;
     const chosen = own.find((d) => d.id === initialDeck) ?? lastUsed(own, recent);
-    if (chosen) chooseDeck(chosen);
-    else { setDeck(""); setOpponents(null); }
+    if (chosen) {
+      chooseDeck(chosen);
+      // YGO-270: the deck of the last duel brings back its ban list and the bot's side.
+      const c = botChoice(remembered, chosen.id, botFolders);
+      if (c) {
+        setBanList(c.banList);
+        if (c.random) setRandom(c.random);
+        setBotFolder(c.botFolder);
+        setBotFormat(c.botFormat);
+        pendingOpponent.current = c.opponent;
+      }
+    } else { setDeck(""); setOpponents(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [decks, tab, initialDeck]);
 
+  // The last duel's bot deck, once the bot's decks for yours are in (YGO-270); one that's gone leaves it random.
+  useEffect(() => {
+    const want = pendingOpponent.current;
+    if (!opponents || !want) return;
+    pendingOpponent.current = null;
+    const o = opponents.find((x) => x.id === want);
+    if (o) { setRandom(o.source); setOpponent(o.id); }
+  }, [opponents]);
+
   // A new deck of yours: the decks the bot can play against it, its own ban list as the default, and its random category.
   function chooseDeck(d: PracticeDeck) {
+    pendingOpponent.current = null;
     setDeck(d.id);
     setOpponent(null);
     setOpponents(null);

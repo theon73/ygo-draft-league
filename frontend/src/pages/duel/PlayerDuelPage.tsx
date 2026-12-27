@@ -12,6 +12,7 @@ import DeckPicker from "./DeckPicker";
 import { DeckLine, EngineNotes, MasterRuleField, NumberField, Violations, inRange, lastUsed, whole } from "./DuelLobby";
 import { ByDay, MatchKind, canDeleteGame, isOpenMatch, openMatchState, opponentOf, timeOfDay, useDeleteGame } from "./duelLists";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import { matchBanList, matchRules } from "./lobbyMemory";
 
 const DEFAULT_LP = 8000;
 // The backend's limits (Matches.MAX_LP and friends).
@@ -123,13 +124,22 @@ function NewMatch() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // YGO-159: the deck you last duelled with (against the bot or a person) is the default.
-    Promise.all([duelApi.practiceDecks(), duelApi.recentDecks().catch(() => [] as string[])]).then(([list, recent]) => {
+    // YGO-159: the deck you last duelled with (against the bot or a person) is the default. YGO-270: the last match's
+    // rules come back, and its ban list too when that's its deck.
+    Promise.all([
+      duelApi.practiceDecks(),
+      duelApi.recentDecks().catch(() => [] as string[]),
+      duelApi.lobbySettings().then((l) => l.player).catch(() => null),
+    ]).then(([list, recent, last]) => {
+      const r = matchRules(last, DEFAULT_LP, CLOCK_CHOICES);
+      setLp(r.lp); setHand(r.hand); setDraw(r.draw); setBestOf(r.bestOf);
+      setClock(r.clock); setClockSeconds(r.clockSeconds); setFirstTurn(r.firstTurn); setMasterRule(r.masterRule);
       setDecks(list);
       const chosen = lastUsed(list, recent);
       if (chosen) {
         setDeck(chosen.id);
-        setBanList(chosen.banListId);
+        const kept = matchBanList(last, chosen.id);
+        setBanList(kept === undefined ? chosen.banListId : kept);
       }
     }).catch(() => setDecks([]));
   }, []);

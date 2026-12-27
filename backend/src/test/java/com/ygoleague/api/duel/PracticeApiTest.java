@@ -387,6 +387,39 @@ class PracticeApiTest {
     }
 
     @Test
+    void theLobbyOpensOnTheLastDuelsSettings() throws Exception {
+        // YGO-270: none before the first duel; then the last duel's, as it started (a refused start keeps nothing).
+        send(get("/api/duels/lobby-settings"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bot").doesNotExist()).andExpect(jsonPath("$.player").doesNotExist());
+        String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);
+        String chosen = deck(kaiba, "Kaiba Land", "2008-03-01", "ENDED", true, magician, null);
+        send(post("/api/duels/practice"), yugi, "{\"deck\": \"" + mine + "\", \"startingLp\": 0}").andExpect(status().isBadRequest());
+        send(get("/api/duels/lobby-settings"), yugi, null).andExpect(jsonPath("$.bot").doesNotExist());
+        send(post("/api/duels/practice"), yugi, """
+                {"deck": "%s", "opponent": "%s", "startingLp": 4000, "botLp": 16000, "startingHand": 6, "drawPerTurn": 2,
+                 "firstPlayer": "BOT", "masterRule": 3, "hardBot": true}""".formatted(mine, chosen)).andExpect(status().isCreated());
+        send(get("/api/duels/lobby-settings"), yugi, null)
+                .andExpect(jsonPath("$.bot.deck").value(mine))
+                .andExpect(jsonPath("$.bot.opponent").value(chosen))
+                .andExpect(jsonPath("$.bot.startingLp").value(4000))
+                .andExpect(jsonPath("$.bot.botLp").value(16000))
+                .andExpect(jsonPath("$.bot.firstPlayer").value("BOT"))
+                .andExpect(jsonPath("$.bot.masterRule").value(3))
+                .andExpect(jsonPath("$.bot.hardBot").value(true));
+        send(get("/api/duels/lobby-settings"), kaiba, null).andExpect(jsonPath("$.bot").doesNotExist());   // each their own
+
+        // Kept before a field existed: it reads as its default.
+        jdbc.update("update lobby_settings set settings = ?::jsonb", "{\"deck\": \"" + mine + "\", \"startingLp\": 4000}");
+        send(get("/api/duels/lobby-settings"), yugi, null)
+                .andExpect(jsonPath("$.bot.startingLp").value(4000))
+                .andExpect(jsonPath("$.bot.hardBot").value(false))
+                .andExpect(jsonPath("$.bot.firstPlayer").value("COIN"));
+        // Kept settings that no longer read at all: the lobby's defaults.
+        jdbc.update("update lobby_settings set settings = '{\"startingLp\": \"lots\"}'::jsonb");
+        send(get("/api/duels/lobby-settings"), yugi, null).andExpect(status().isOk()).andExpect(jsonPath("$.bot").doesNotExist());
+    }
+
+    @Test
     void aDuelAgainstTheHardBotSaysSo() throws Exception {
         // YGO-269: lists and replays tell the hard bot's duels apart; a duel against today's bot, and older ones, don't.
         String mine = deck(yugi, "Battle City", "2008-03-01", "ENDED", true, elf, null);

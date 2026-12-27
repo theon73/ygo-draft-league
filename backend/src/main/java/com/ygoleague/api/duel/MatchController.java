@@ -1,6 +1,7 @@
 package com.ygoleague.api.duel;
 
 import com.ygoleague.auth.CurrentUser;
+import com.ygoleague.duels.LobbyMemory;
 import com.ygoleague.duels.Matches;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,9 +24,11 @@ import java.util.List;
 public class MatchController {
 
     private final Matches matches;
+    private final LobbyMemory lobbies;
 
-    public MatchController(Matches matches) {
+    public MatchController(Matches matches, LobbyMemory lobbies) {
         this.matches = matches;
+        this.lobbies = lobbies;
     }
 
     /** Your matches, newest first. */
@@ -38,7 +41,9 @@ public class MatchController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Matches.View create(@RequestBody Matches.CreateRequest body, @AuthenticationPrincipal CurrentUser user) {
-        return matches.create(body, user);
+        Matches.View created = matches.create(body, user);
+        lobbies.player(user.userId(), body);   // YGO-270: the lobby opens on these next time
+        return created;
     }
 
     /** Who you can invite: friends, then people you share a Gauntlet or league with. */

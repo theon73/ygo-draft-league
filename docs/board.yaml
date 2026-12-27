@@ -86,15 +86,14 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-269
-    title: Delete an unfinished casual game against a person; "Hard bot" on bot duels
+  - id: YGO-270
+    title: Duel lobbies open on your last duel's settings
     status: doing
     notes: >
-      Theo, 2026-12-26: abandoned games (left on turn 1 for another lobby) fill the 3 unfinished duels cap. Either player
-      deletes an unfinished casual game on their own (Player Duel's open matches, or the match page); it goes for both
-      and counts for nothing, and the other player is told. A match with no other game goes too; one with games before
-      it closes with no winner. Not Gauntlet or league matches (everything counts there). Also "Hard bot" on bot duels
-      in the lists and on the duel screen and replay (player_duel.hard_bot; duels from before read as the normal bot).
+      Theo, 2026-12-27: the bot lobby should keep the bot's deck, ruleset and options for the next game. Both lobbies
+      (bot duel and Player Duel) remember, on the server (lobby_settings), what you last started with: the rules always,
+      the ban list and the bot's deck only when the same deck of yours is preselected (another deck brings its own list).
+      Kept as a duel starts or a lobby opens, not as you click.
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate

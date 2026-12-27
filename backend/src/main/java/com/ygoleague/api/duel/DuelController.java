@@ -2,6 +2,7 @@ package com.ygoleague.api.duel;
 
 import com.ygoleague.auth.CurrentUser;
 import com.ygoleague.duels.Duels;
+import com.ygoleague.duels.LobbyMemory;
 import com.ygoleague.duels.Practice;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,10 +25,12 @@ public class DuelController {
 
     private final Duels duels;
     private final Practice practice;
+    private final LobbyMemory lobbies;
 
-    public DuelController(Duels duels, Practice practice) {
+    public DuelController(Duels duels, Practice practice, LobbyMemory lobbies) {
         this.duels = duels;
         this.practice = practice;
+        this.lobbies = lobbies;
     }
 
     /** Your duels, newest first. */
@@ -92,7 +95,15 @@ public class DuelController {
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
     public Started startPractice(@org.springframework.web.bind.annotation.RequestBody Practice.Settings body,
                                  @AuthenticationPrincipal CurrentUser user) {
-        return new Started(practice.start(user.userId(), body, user.admin()));
+        Started started = new Started(practice.start(user.userId(), body, user.admin()));
+        lobbies.bot(user.userId(), body);   // YGO-270: the lobby opens on these next time
+        return started;
+    }
+
+    /** The duel lobbies' last settings (YGO-270), which they open on: a bot duel's, and a match's against a person. */
+    @GetMapping("/lobby-settings")
+    public LobbyMemory.Remembered lobbySettings(@AuthenticationPrincipal CurrentUser user) {
+        return lobbies.recall(user.userId());
     }
 
     /** A hand test (YGO-137): your deck against an opponent that does nothing, replacing your earlier hand tests. */
