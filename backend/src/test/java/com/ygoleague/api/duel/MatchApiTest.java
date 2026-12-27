@@ -67,7 +67,7 @@ class MatchApiTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate duel_match, player_duel, notification, friendship, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate lobby_settings, duel_match, player_duel, notification, friendship, ban_list_entry, ban_list_revision, ban_list, card, user_identity, app_user restart identity cascade");
         duels.clear();
         yugi = users.save(new AppUser("Yugi"));
         kaiba = users.save(new AppUser("Kaiba"));
@@ -342,6 +342,24 @@ class MatchApiTest {
         assertThat(notes(yugi)).contains("Your challenge to Kaiba closed: Kaiba didn't accept it within a day.");
         assertThat(notes(kaiba)).contains("Yugi's challenge closed: You didn't accept it within a day.");
         send(post("/api/duels/matches/" + again + "/join"), kaiba, "{}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void theMatchLobbyOpensOnTheLastMatchsDeckAndRules() throws Exception {
+        // YGO-270: kept as a lobby opens.
+        create(yugi, yugiDeck, "{\"bestOf\": 3, \"turnSeconds\": 120, \"firstTurn\": \"COIN\", \"startingLp\": 4000}");
+        send(get("/api/duels/lobby-settings"), yugi, null)
+                .andExpect(jsonPath("$.player.deck").value(yugiDeck))
+                .andExpect(jsonPath("$.player.settings.bestOf").value(3))
+                .andExpect(jsonPath("$.player.settings.turnSeconds").value(120))
+                .andExpect(jsonPath("$.player.settings.firstTurn").value("COIN"))
+                .andExpect(jsonPath("$.player.settings.startingLp").value(4000))
+                .andExpect(jsonPath("$.bot").doesNotExist());
+        // The next one replaces it.
+        create(yugi, yugiDeck, "{}");
+        send(get("/api/duels/lobby-settings"), yugi, null)
+                .andExpect(jsonPath("$.player.settings.bestOf").value(1))
+                .andExpect(jsonPath("$.player.settings.turnSeconds").doesNotExist());
     }
 
     @Test

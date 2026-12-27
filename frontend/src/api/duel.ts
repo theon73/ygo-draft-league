@@ -75,6 +75,15 @@ export interface PracticeSettings {
   hardBot?: boolean;             // YGO-263: the hard bot, which plays its options out before choosing; absent: today's bot
 }
 
+/**
+ * The duel lobbies' last settings (YGO-270): the last bot duel's as it started, and the last match's (deck and rules)
+ * as its lobby opened. Any field can be missing in settings kept before it existed.
+ */
+export interface LobbySettings {
+  bot: Partial<PracticeSettings> | null;
+  player: { deck?: string | null; settings?: MatchSettings | null } | null;
+}
+
 export interface BanViolation {
   card: string;
   status: "FORBIDDEN" | "LIMITED" | "SEMI_LIMITED";
@@ -105,6 +114,8 @@ export const duelApi = {
   botFolders: () => apiGet<BotFolder[]>("/duels/practice/bot-folders"),
   /** The decks you last duelled with, most recent first (YGO-159): bot duels and games against people. */
   recentDecks: () => apiGet<string[]>("/duels/practice/recent"),
+  /** YGO-270: the lobbies' last settings, which they open on (null: none started from yet). */
+  lobbySettings: () => apiGet<LobbySettings>("/duels/lobby-settings"),
   checkPractice: (deck: string, opponent: string | null, random: DeckSource | null, banList: number | null, botFolder: string | null = null,
                   botFormat = false) => {
     const q = new URLSearchParams({ deck });
