@@ -80,3 +80,21 @@ describe("phaseMoves", () => {
     expect(phaseMoves(battle)).toEqual({ BP: null, M2: { action: 2 }, EP: { action: 3 } });
   });
 });
+
+describe("effects with no text (YGO-265)", () => {
+  it("numbers a card's alike Activate items and leaves a single one alone", () => {
+    const falcon = { ...inHand(0, TYPE.MONSTER), location: LOCATION.MZONE } as BoardCard;
+    const other = { ...inHand(1, TYPE.MONSTER), location: LOCATION.MZONE, sequence: 1 } as BoardCard;
+    const prompt = {
+      kind: "SelectIdleCmd", player: 0, summonable: [], specialSummonable: [], repositionable: [], monsterSettable: [],
+      spellSettable: [], activatable: [
+        { card: falcon, description: 0, clientMode: 0 }, { card: falcon, description: 0, clientMode: 0 },
+        { card: falcon, description: 5, clientMode: 0, descriptionText: "Add 1 card" },
+        { card: other, description: 0, clientMode: 0 },
+      ],
+    } as unknown as Prompt;
+    const labels = (c: CardRef) => cardActions(prompt).filter((a) => a.card === c).map((a) => a.label);
+    expect(labels(falcon)).toEqual(["Activate (1 of 2)", "Activate (2 of 2)", "Activate: Add 1 card"]);
+    expect(labels(other)).toEqual(["Activate"]);
+  });
+});

@@ -86,6 +86,17 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
+  - id: YGO-265
+    title: "Duel screen fixes: the concede sound, card pictures cut off, alike Activate items"
+    status: doing
+    notes: >
+      Theo, 2026-12-26: conceding played the victory sound (the end sound took player 0 for you; a person's second seat
+      is player 1), and the duel side panel's card picture showed only the middle of the card (Raidraptor - Force Strix):
+      the panel is a column of limited height, and the picture gave up height to long card texts. It keeps its size now
+      and the panel scrolls. An effect its script gives no text (about 370 cards of the 2017 pool have one, Raidraptor -
+      Ultimate Falcon among them) shows as a bare "Activate"; alike items on one card are numbered ("Activate (1 of 2)").
+      Not done (Theo): the practice lobby keeps the ruleset the player picks, never the deck format's.
+
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence

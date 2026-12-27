@@ -3829,6 +3829,10 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-card-text { max-height: none; overflow: visible; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back,
   html.workspace .duel-preview > .token-card { max-width: min(200px, 100%); }
+  /* The panel scrolls; its picture doesn't shrink. The preview is a column of limited height, and a picture (overflow
+     hidden, so no minimum height) gave up height to long card texts, its cover fit cutting the card's top and bottom
+     off (YGO-265, Theo: Raidraptor - Force Strix showed only the middle of the card). */
+  html.workspace .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { flex-shrink: 0; }
   /* A long hand overlaps (its cards shrink their slots; the pictures keep their size) instead of wrapping to a new row. */
   html.workspace .duel-hand { flex-wrap: nowrap; max-width: 100%; }
   html.workspace .duel-hand > * { flex: 0 1 auto; min-width: 0; }

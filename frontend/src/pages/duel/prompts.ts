@@ -39,7 +39,26 @@ export function cardActions(prompt: Prompt | null): Action[] {
   } else if (prompt.kind === "SelectChain") {
     prompt.chains.forEach((a, index) => out.push({ label: activateLabel(a.descriptionText), card: a.card, answer: { index } }));
   }
-  return out;
+  return numberAlike(out);
+}
+
+/**
+ * YGO-265: a card whose script gives an effect no text is offered as a bare "Activate"; with two such effects
+ * (or two alike texts) its menu held two identical items. Alike labels on one card are numbered in the core's order,
+ * which follows the card's own effects.
+ */
+function numberAlike(actions: Action[]): Action[] {
+  const count = new Map<string, number>();
+  const key = (a: Action) => `${cardKey(a.card)}|${a.label}`;
+  for (const a of actions) if (a.label.startsWith("Activate")) count.set(key(a), (count.get(key(a)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return actions.map((a) => {
+    const k = key(a);
+    if ((count.get(k) ?? 0) < 2) return a;
+    const n = (seen.get(k) ?? 0) + 1;
+    seen.set(k, n);
+    return { ...a, label: `${a.label} (${n} of ${count.get(k)})` };
+  });
 }
 
 function activateLabel(text?: string): string {
