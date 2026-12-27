@@ -101,11 +101,12 @@ items:
 
   - id: YGO-267
     title: Import a deck list into a variant
-    status: next
+    status: doing
     notes: >
-      Theo, 2026-12-26: lists from a chat with Claude are updated versions of a deck; paste one straight into a variant
-      (new, or replacing the one on screen) with the import's preview and suggested names, rather than importing a new
-      deck. Reuses /decks/import/preview, createVariant and the editor's save.
+      Theo, 2026-12-26: lists from a chat with Claude are updated versions of a deck. "+ Variant" offers a copy of the
+      list on screen or a pasted list (the deck import's paste box: preview, unmatched lines, suggested names), and a
+      variant's menu has "Replace with a list…". The list becomes the variant's changes from the base in the editor, so
+      it autosaves and Undo takes it back; the base and other variants stay as they are. No backend change.
 
   - id: YGO-268
     title: Sort a variant (sorts the base; a sorted base shows its variants sorted)
