@@ -2763,6 +2763,10 @@ nav.tabs.duel-tabs { margin: 0; }
   .duel-phases:not(.duel-phase-cell .duel-phases) { justify-content: center; }
   .duel-dialog-layer { position: fixed; inset: auto 0 0 0; padding: 0.5rem; align-items: flex-end; }
   .duel-dialog { max-height: 60vh; }
+  /* YGO-266: the board isolates its layers, so the sheet's z-index counted only inside it, and what follows the board
+     (the Battle and End Turn buttons, the card panel's faded card back) showed through the sheet. The board as a whole
+     now sits above them; the sheet is the only part of it that overlaps them. */
+  .duel-board { z-index: 1; }
 }
 .duel-row-actions { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 button.danger-text { color: var(--bad); }

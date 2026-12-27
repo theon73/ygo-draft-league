@@ -113,6 +113,17 @@ final class CardDb {
             java.util.Map.entry(5, "Special Summoned"),
             java.util.Map.entry(6, "Flip Summoned"),
             java.util.Map.entry(60, "Heads"),
+            // YGO-266, the 2017 pool: the core asks 80 or 81 when a card skips your Main Phase; Dimensional Barrier
+            // declares one of the Extra Deck and Ritual types (1057, 1056, 1063, 1073, 1074).
+            java.util.Map.entry(80, "Enter the Battle Phase"),
+            java.util.Map.entry(81, "Go to the End Phase"),
+            // A monster that may be Normal Summoned or Set without Tributes, with Tributes on the field: yes skips them.
+            java.util.Map.entry(90, "Summon it without Tributing?"),
+            java.util.Map.entry(1056, "Fusion"),
+            java.util.Map.entry(1057, "Ritual"),
+            java.util.Map.entry(1063, "Synchro"),
+            java.util.Map.entry(1073, "Xyz"),
+            java.util.Map.entry(1074, "Pendulum"),
             java.util.Map.entry(61, "Tails"),
             java.util.Map.entry(65, "Use Effect"),
             java.util.Map.entry(70, "Monster Cards"),
