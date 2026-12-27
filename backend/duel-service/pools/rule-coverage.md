@@ -6,9 +6,9 @@ fallback uses it whenever the engine offers it. The fallback cards are listed be
 first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 2715
-- With an effect the bot activates: 1335
-- Judged by a rule everywhere: 1335
-- **Left to the fallback somewhere: 0** (by Gauntlet tier: )
+- With an effect the bot activates: 1339
+- Judged by a rule everywhere: 1336
+- **Left to the fallback somewhere: 3** (by Gauntlet tier: tier 2 1, tier 1 2)
 - Of those, with no tags at all (the bot can't judge them until they're tagged): 0
 
 The fallback, by where the card is offered:
@@ -18,10 +18,13 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 48, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 84, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 72, equip 113, face-down in Main Phase 2 11, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 9, hand trap: on a play worth stopping (YGO-273) 9, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 114, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, position or attack stopper: what it wins or stops 64, recover 31, removal 355, revival 78, standing Trap timing (YGO-123) 26, steal 21, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 47, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 56, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 48, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 84, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 72, equip 113, face-down in Main Phase 2 11, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 10, hand trap: on a play worth stopping (YGO-273) 10, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 114, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, position or attack stopper: what it wins or stops 64, recover 31, removal 355, revival 78, standing Trap timing (YGO-123) 27, steal 21, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 56, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
+| 2 | Evil HERO Infernal Gainer (95943058) | effect | Main Phase | extra-attack |  |
+| 1 | Gray Wing (29618570) | effect | Main Phase | extra-attack | discards |
+| 1 | Sasuke Samurai #2 (11760174) | effect | Main Phase | no-activate | pays 800 LP; affects both sides |
 
 # Bot rule coverage: tcg-2017-03-31
 
@@ -31,10 +34,10 @@ fallback uses it whenever the engine offers it. The fallback cards are listed be
 first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 7887
-- With an effect the bot activates: 4325
-- Judged by a rule everywhere: 2895
-- **Left to the fallback somewhere: 1430** (by Gauntlet tier: unrated 1430)
-- Of those, with no tags at all (the bot can't judge them until they're tagged): 148
+- With an effect the bot activates: 4450
+- Judged by a rule everywhere: 2886
+- **Left to the fallback somewhere: 1564** (by Gauntlet tier: tier 2 1, tier 1 2, unrated 1561)
+- Of those, with no tags at all (the bot can't judge them until they're tagged): 81
 
 The fallback, by where the card is offered:
 
@@ -43,22 +46,27 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 2, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Scale effect: after the Pendulum Summon (YGO-274) 19, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 162, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 170, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 8, draw/search 381, equip 234, face-down in Main Phase 2 28, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 60, hand trap: on a play worth stopping (YGO-273) 60, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 449, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 66, position or attack stopper: what it wins or stops 64, recover 67, removal 1028, revival 393, standing Trap timing (YGO-123) 48, steal 74, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 47, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 238, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 2, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Scale effect: after the Pendulum Summon (YGO-274) 19, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 162, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 170, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 8, draw/search 376, equip 236, face-down in Main Phase 2 28, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 66, hand trap: on a play worth stopping (YGO-273) 66, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 445, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 66, position or attack stopper: what it wins or stops 64, recover 67, removal 1027, revival 392, standing Trap timing (YGO-123) 49, steal 74, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 238, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
-| – | 1st Movement Solo (44256816) | spell | Main Phase | specialsummon | doubtful tags |
+| 2 | Evil HERO Infernal Gainer (95943058) | effect | Main Phase | extra-attack |  |
+| 1 | Gray Wing (29618570) | effect | Main Phase | extra-attack | discards |
+| 1 | Sasuke Samurai #2 (11760174) | effect | Main Phase | no-activate | pays 800 LP; affects both sides |
+| – | 1st Movement Solo (44256816) | spell | Main Phase | specialsummon |  |
 | – | A Hero Lives (8949584) | spell | Main Phase | specialsummon | pays half its LP |
 | – | A Wild Monster Appears! (23587624) | spell | Main Phase | todeck, specialsummon |  |
-| – | Absolute King Back Jack (60990740) | effect | Main Phase, Response | tograve |  |
-| – | Absorb Fusion (71422989) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Absolute King Back Jack (60990740) | effect | Main Phase, Response | tograve, set |  |
+| – | Absorb Fusion (71422989) | spell | Main Phase | fusionsummon |  |
 | – | Abyss Actors Back Stage (59057953) | trap | Main Phase, Response | toextra |  |
+| – | Abyss Dweller (21044178) | xyz | Main Phase, Response | no-activate |  |
 | – | Abyss Prop - Wild Wagon (86578200) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Abyss Script - Fantasy Magic (87390798) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Abyss Script - Fire Dragon's Lair (50179591) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Abyss Stungray (97232518) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Abyss-sphere (60202749) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| – | Accellight (34838437) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Accel Synchron (37675907) | synchro | Main Phase, Response | level | doubtful tags |
+| – | Accellight (34838437) | spell | Main Phase | specialsummon |  |
 | – | Acorno (21051977) | effect | Main Phase | tograve, specialsummon | doubtful tags |
 | – | Advance Force (38589847) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Advance Zone (76224717) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
@@ -74,15 +82,16 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Amazoness Scouts (71209500) | effect | Main Phase, Response | effect-protect |  |
 | – | Amazoness Shamanism (6459419) | trap | Main Phase, Response | destroy, specialsummon |  |
 | – | Amazoness Village (712559) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Amores of Prophecy (40213117) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Amores of Prophecy (40213117) | effect | Main Phase | specialsummon |  |
 | – | Amorphage Infection (50554729) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Amorphage Lysis (47598941) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Amorphous Persona (23160024) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Amorphous Persona (23160024) | spell | Main Phase | places itself (no tagged activation); ritualsummon |  |
 | – | Ancient Fairy Dragon (25862681) | synchro | Main Phase | specialsummon, no-battle | doubtful tags |
 | – | Ancient Forest (87624166) | spell | Main Phase | position | affects both sides |
+| – | Ancient Gear Hunting Hound (42878636) | effect | Main Phase | fusionsummon |  |
 | – | Ancient Gear Reborn (47482043) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | And the Band Played On (47594939) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Anti-Magic Arrows (97120394) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Anti-Magic Arrows (97120394) | spell | Main Phase, Response | no-activate | affects both sides |
 | – | Apoqliphort Towers (27279764) | effect | Main Phase | tograve |  |
 | – | Aqua Jet (7653207) | spell | Main Phase | stat |  |
 | – | Aquaactress Guppy (66668900) | effect | Main Phase | specialsummon |  |
@@ -94,52 +103,58 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Arcana Call (99189322) | trap | Main Phase, Response | banish |  |
 | – | Arcane Barrier (17896384) | spell | Main Phase | places itself (no tagged activation) | doubtful tags; Continuous (copies stack) |
 | – | Archfiend Palabyrinth (63883999) | spell | Main Phase | places itself (no tagged activation); banish, specialsummon |  |
-| – | Armageddon Designator (28493337) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Armageddon Designator (28493337) | trap | Main Phase, Response | no-activate | affects both sides |
 | – | Armor Ninjitsu Art of Alchemy (16272453) | spell | Main Phase | destroy, draw |  |
 | – | Armor Ninjitsu Art of Rust Mist (2148918) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Armored Kappa (50789693) | xyz | Main Phase, Response | stat | discards |
 | – | Aroma Garden (5050644) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Artifact Chakram (8873112) | effect | Main Phase, Response | specialsummon | doubtful tags |
-| – | Artifact Sanctum (12444060) | trap | Main Phase, Response | specialsummon, no-battle | doubtful tags |
-| – | Artifacts Unleashed (56611470) | spell | Main Phase, Response | cannot-attack |  |
+| – | Artifact Chakram (8873112) | effect | Main Phase, Response | specialsummon |  |
+| – | Artifact Sanctum (12444060) | trap | Main Phase, Response | specialsummon, no-battle |  |
+| – | Artifacts Unleashed (56611470) | spell | Main Phase, Response | xyzsummon |  |
 | – | Ascending Soul (88301833) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Asceticism of the Six Samurai (27821104) | spell | Main Phase, Response | specialsummon |  |
+| – | Assault Blackwing - Kunai the Drizzle (70456282) | effect | Main Phase | level |  |
+| – | Assault Blackwing - Onimaru the Divine Thunder (80773359) | synchro | Main Phase | level |  |
 | – | Assault Blackwing - Sohaya the Rain Storm (53389254) | synchro | Main Phase | specialsummon |  |
-| – | Assault Mode Activate (80280737) | trap | Main Phase, Response | specialsummon | doubtful tags |
-| – | Assault Spirits (87043568) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Assault Mode Activate (80280737) | trap | Main Phase, Response | specialsummon | Tributes |
+| – | Assault Spirits (87043568) | trap | Main Phase, Response | equip |  |
 | – | Attack Pheromones (68786330) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Attack of the Cornered Rat (84389640) | trap | Main Phase, Response | places itself (no tagged activation) | doubtful tags; Continuous (copies stack) |
 | – | Attack the Moon! (83715234) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Attraffic Control (46083380) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Augmented Heraldry (59048135) | spell | Main Phase | places itself (no tagged activation) | discards |
-| – | Aye-Iron (42969214) | effect | Main Phase | stat | doubtful tags |
-| – | BIG Win!? (84677654) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Aye-Iron (42969214) | effect | Main Phase | stat |  |
+| – | BIG Win!? (84677654) | trap | Main Phase, Response | level |  |
 | – | BOXer (61156777) | effect | Main Phase | specialsummon |  |
 | – | Baby Tiragon (12533811) | xyz | Main Phase | direct-attack |  |
 | – | Bahamut Shark (440556) | xyz | Main Phase | specialsummon |  |
 | – | Bamboo Scrap (28062325) | trap | Main Phase, Response | specialsummon | Tributes |
 | – | Barbar, Malebranche of the Burning Abyss (81992475) | effect | Main Phase | specialsummon |  |
-| – | Barkion's Bark (11813722) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Barkion's Bark (11813722) | spell | Main Phase | no-activate |  |
 | – | Battle Break (22047978) | trap | Main Phase, Response | destroy, negate |  |
 | – | Battle Mania (31245780) | trap | Main Phase, Response | position |  |
 | – | Battle Teleportation (71652522) | trap | Main Phase, Response | direct-attack |  |
-| – | Battle Tuned (5052212) | spell | Main Phase, Response | banish | doubtful tags |
+| – | Battle Tuned (5052212) | spell | Main Phase, Response | banish |  |
 | – | Battle Waltz (15629801) | spell | Main Phase | specialsummon |  |
 | – | Battle of the Elements (60530944) | trap | Main Phase, Response | tograve |  |
+| – | Battleguard King (39389320) | effect | Main Phase | extra-attack | Tributes |
 | – | Battleguard Rage (42233477) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Battlin' Boxer Big Bandage (86325573) | effect | Main Phase | level |  |
 | – | Battlin' Boxer Rib Gardna (24184846) | effect | Main Phase, Response | banish |  |
 | – | Battlin' Boxer Shadow (35537251) | effect | Main Phase | tograve, specialsummon |  |
 | – | Beast Rage (9999961) | spell | Main Phase | stat |  |
 | – | Beast Rising (84962466) | trap | Main Phase, Response | places itself (no tagged activation); stat | Continuous (copies stack) |
 | – | Beast Striker (21362970) | effect | Main Phase | specialsummon | discards |
-| – | Beastly Mirror Ritual (81933259) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Beastly Mirror Ritual (81933259) | spell | Main Phase | ritualsummon |  |
 | – | Beatrice, Lady of the Eternal (27552504) | xyz | Main Phase, Response | tograve |  |
 | – | Beginning of Heaven and Earth (32360466) | trap | Main Phase, Response | search, tograve |  |
 | – | Berlineth the Firestorm Vassal (59808784) | effect | Main Phase | specialsummon | discards |
 | – | Berry Magician Girl (20747792) | effect | Main Phase, Response | position, specialsummon |  |
 | – | Berserking (56535497) | trap | Main Phase, Response | places itself (no tagged activation) | affects both sides; Continuous (copies stack) |
 | – | Beta The Electromagnet Warrior (79418928) | effect | Main Phase, Response | specialsummon |  |
+| – | Bi'an, Earth of the Yang Zing (66500065) | effect | Main Phase, Response | synchrosummon |  |
 | – | Big One Warrior (89235196) | effect | Main Phase | specialsummon |  |
+| – | Bixi, Water of the Yang Zing (2095764) | effect | Main Phase, Response | synchrosummon |  |
 | – | Black Cat-astrophe (67381587) | trap | Main Phase, Response | places itself (no tagged activation) | affects both sides |
 | – | Black Feather Beacon (40279770) | trap | Main Phase, Response | specialsummon | damage step |
 | – | Black Garden (71645242) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -152,30 +167,35 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Blackwing - Boreas the Sharp (16516630) | effect | Main Phase | battle-protect |  |
 | – | Blackwing - Gale the Whirlwind (2009101) | effect | Main Phase | stat |  |
 | – | Blackwing - Steam the Cloak (9047460) | effect | Main Phase | specialsummon | Tributes |
-| – | Blackwing - Zephyros the Elite (14785765) | effect | Main Phase | damage, specialsummon | doubtful tags |
-| – | Blaster, Dragon Ruler of Infernos (53804307) | effect | Main Phase | specialsummon | affects both sides; doubtful tags |
+| – | Blackwing - Zephyros the Elite (14785765) | effect | Main Phase | damage, specialsummon |  |
+| – | Blade Armor Ninja (82944432) | xyz | Main Phase | extra-attack |  |
+| – | Blaster, Dragon Ruler of Infernos (53804307) | effect | Main Phase | specialsummon | discards; affects both sides |
 | – | Blaze Accelerator Reload (52198054) | trap | Main Phase, Response | places itself (no tagged activation); tograve, draw | doubtful tags; Continuous (copies stack) |
 | – | Blizzard Thunderbird (50920465) | effect | Main Phase | tohand, specialsummon | discards |
 | – | Blue Dragon Ninja (14568951) | effect | Main Phase, Response | cannot-attack | doubtful tags |
 | – | Blustering Winds (22346472) | spell | Main Phase | stat |  |
-| – | Booby Trap E (24425055) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Booby Trap E (24425055) | trap | Main Phase, Response | set | discards |
 | – | Book of Eclipse (35480699) | spell | Main Phase, Response | position | affects both sides |
 | – | Brain Hazard (39531794) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Brain Research Lab (85668449) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Breakthrough Skill (78474168) | trap | Main Phase, Response | negate-effects |  |
 | – | Bright Future (24707869) | trap | Main Phase, Response | tograve, draw |  |
-| – | Brilliant Fusion (7394770) | spell | Main Phase | places itself (no tagged activation) | discards; Continuous (copies stack) |
+| – | Brilliant Fusion (7394770) | spell | Main Phase | fusionsummon | discards; Continuous (copies stack) |
 | – | Brilliant Spark (3105404) | trap | Response | tohand | doubtful tags; discards |
 | – | Broken Blocker (60930169) | trap | Main Phase, Response | specialsummon |  |
-| – | Brotherhood of the Fire Fist - Buffalo (92572371) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Brotherhood of the Fire Fist - Buffalo (92572371) | effect | Main Phase | specialsummon |  |
+| – | Brotherhood of the Fire Fist - Leopard (39699564) | effect | Main Phase | set | Tributes |
 | – | Brotherhood of the Fire Fist - Rhino (66084673) | effect | Main Phase, Response | stat | damage step |
+| – | Brotherhood of the Fire Fist - Rooster (30929786) | effect | Main Phase | set |  |
 | – | Brotherhood of the Fire Fist - Tiger King (96381979) | xyz | Main Phase | negate-effects | affects both sides |
 | – | Bubble Barrier (79777187) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Bubble Bringer (58531587) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Bug Matrix (86643777) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Bujin Regalia - The Jewel (63049052) | trap | Main Phase, Response | equip | doubtful tags |
-| – | Bujin Regalia - The Mirror (35183853) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Bug Emergency (10971759) | trap | Response | level |  |
+| – | Bug Matrix (86643777) | spell | Main Phase | places itself (no tagged activation); attach |  |
+| – | Bujin Regalia - The Jewel (63049052) | trap | Main Phase, Response | equip; attach |  |
+| – | Bujin Regalia - The Mirror (35183853) | spell | Main Phase | no-activate | affects both sides |
 | – | Bujincident (11221418) | trap | Main Phase, Response | banish, bounce |  |
+| – | Bujingi Hare (59251766) | effect | Main Phase, Response | protect |  |
 | – | Bujingi Ibis (16157341) | effect | Main Phase | pierce |  |
 | – | Bujingi Ophidian (94096616) | effect | Main Phase | direct-attack |  |
 | – | Bujingi Sinyou (56574543) | effect | Main Phase, Response | stat |  |
@@ -185,25 +205,25 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Bujintervention (55599882) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Bujinunity (33611061) | spell | Main Phase | search, todeck, tograve |  |
 | – | Burgeoning Whirlflame (86690572) | trap | Response | tohand |  |
-| – | Burner, Dragon Ruler of Sparks (53797637) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Burner, Dragon Ruler of Sparks (53797637) | effect | Main Phase | specialsummon | discards |
 | – | Burnout (25669282) | trap | Main Phase, Response | specialsummon |  |
-| – | Butterflyoke (75987257) | trap | Response | position | doubtful tags |
+| – | Butterflyoke (75987257) | trap | Response | position |  |
 | – | Cagna, Malebranche of the Burning Abyss (9342162) | effect | Main Phase | specialsummon |  |
 | – | Calcab, Malebranche of the Burning Abyss (73213494) | effect | Main Phase | specialsummon |  |
 | – | Call of Darkness (78637313) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Calming Magic (51773900) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Calming Magic (51773900) | spell | Main Phase | no-summon | affects both sides |
 | – | Caninetaur (91754175) | effect | Main Phase, Response | tograve | damage step |
 | – | Canon the Melodious Diva (16021142) | effect | Main Phase | position |  |
 | – | Caravan of the Ice Barrier (37806313) | effect | Main Phase | todeck, draw |  |
 | – | Carboneddon (15981690) | effect | Main Phase | specialsummon |  |
 | – | Card Advance (52112003) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Card Rotator (72767833) | spell | Main Phase | position | discards |
-| – | Cards from the Sky (54977057) | spell | Main Phase | banish, draw, no-battle | doubtful tags |
+| – | Cards from the Sky (54977057) | spell | Main Phase | banish, draw, no-battle |  |
 | – | Cards of the Red Stone (32566831) | spell | Main Phase | tograve, draw | discards |
 | – | Castle of Dragon Souls (13513663) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Catalyst Field (65959844) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Catapult Zone (14289852) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Cattle Call (50619462) | spell | Main Phase, Response | tograve, specialsummon | doubtful tags |
+| – | Cattle Call (50619462) | spell | Main Phase, Response | tograve, specialsummon |  |
 | – | Celestia (43912676) | spell | Main Phase | places itself (no tagged activation) | affects both sides |
 | – | Celtic Guard of Noble Arms (45531624) | effect | Main Phase | specialsummon |  |
 | – | Chain Dispel (3171055) | trap | Main Phase, Response | destroy | doubtful tags |
@@ -220,16 +240,21 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Chimeratech Rampage Dragon (84058253) | fusion | Main Phase | tograve |  |
 | – | Chosen of Zefra (98076754) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Chronomaly City Babylon (4357063) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Chronomaly Nebra Disk (24861088) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Chronomaly Golden Jet (88552992) | effect | Main Phase | level |  |
+| – | Chronomaly Nebra Disk (24861088) | effect | Main Phase | specialsummon |  |
 | – | Chronomaly Pyramid Eye Tablet (26345570) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Chronomaly Technology (90951921) | spell | Main Phase | banish, search, tograve | doubtful tags |
-| – | Cipher Bit (99397762) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Chronomaly Sol Monolith (93543806) | effect | Main Phase | level |  |
+| – | Chronomaly Technology (90951921) | spell | Main Phase | banish, search, tograve |  |
+| – | Cipher Bit (99397762) | trap | Main Phase, Response | attach |  |
+| – | Cipher Etranger (79094383) | effect | Main Phase | attach |  |
 | – | Cipher Spectrum (98905) | trap | Main Phase, Response | specialsummon |  |
 | – | Cipher Twin Raptor (21999001) | effect | Main Phase | tograve, specialsummon | doubtful tags |
+| – | Cipher Wing (81974607) | effect | Main Phase | level |  |
 | – | Cir, Malebranche of the Burning Abyss (57143342) | effect | Main Phase | specialsummon |  |
 | – | Clashing Souls (57496978) | spell | Main Phase, Response | stat | damage step |
 | – | Clear World (33900648) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Closed Forest (78082039) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Coach Captain Bearman (67136033) | effect | Main Phase | level |  |
 | – | Code A Ancient Ruins (99342953) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Cold Feet (40383551) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Command Performance (78184733) | trap | Main Phase, Response | position |  |
@@ -238,15 +263,19 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Confusion Chaff (67630339) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Constellar Belt (86825483) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Constellar Hyades (47579719) | xyz | Main Phase | position |  |
+| – | Constellar Kaus (70908596) | effect | Main Phase | level | affects both sides |
 | – | Constellar Meteor (63545861) | trap | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Constellar Omega (26329679) | xyz | Main Phase, Response | immune |  |
 | – | Constellar Ptolemy M7 (38495396) | xyz | Main Phase | tohand | affects both sides |
+| – | Constellar Siat (44635489) | effect | Main Phase | level |  |
 | – | Constellar Star Chart (35631584) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Constellar Tempest (4820694) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Constellar Twinkle (35544402) | spell | Main Phase | places itself (no tagged activation); tohand |  |
+| – | Constellar Twinkle (35544402) | spell | Main Phase | level; tohand |  |
 | – | Contact with the Aquamirror (10925955) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Contrast HERO Chaos (23204029) | fusion | Main Phase, Response | negate-effects | affects both sides |
-| – | Converging Wishes (20007374) | trap | Main Phase, Response | equip, specialsummon | doubtful tags |
+| – | Converging Wishes (20007374) | trap | Main Phase, Response | equip, specialsummon |  |
 | – | Copy Knight (21843307) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
+| – | Copy Plant (66457407) | effect | Main Phase | level | affects both sides |
 | – | Core Blast (18517177) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Core Overclock (36560997) | spell | Main Phase | places itself (no tagged activation) | discards; Continuous (copies stack) |
 | – | Core Transport Unit (30770156) | spell | Main Phase | places itself (no tagged activation) | discards; Continuous (copies stack) |
@@ -265,31 +294,37 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Crystron Entry (52176579) | trap | Response | tograve |  |
 | – | Crystron Impact (99274184) | trap | Main Phase, Response | specialsummon |  |
 | – | Crystron Prasiortle (56049970) | effect | Main Phase | destroy, specialsummon |  |
-| – | Crystron Quan (93665266) | effect | Main Phase, Response | specialsummon |  |
-| – | Crystron Rion (66938505) | effect | Main Phase, Response | specialsummon |  |
+| – | Crystron Quan (93665266) | effect | Main Phase, Response | specialsummon, synchrosummon |  |
+| – | Crystron Quandax (39964797) | synchro | Main Phase, Response | synchrosummon | doubtful tags |
+| – | Crystron Rion (66938505) | effect | Main Phase, Response | specialsummon, synchrosummon |  |
 | – | Crystron Rosenix (55326322) | effect | Main Phase | destroy, specialsummon |  |
 | – | Crystron Smiger (83443619) | effect | Main Phase | destroy, specialsummon |  |
-| – | Crystron Sulfefnir (3422200) | effect | Main Phase | destroy, specialsummon | doubtful tags |
+| – | Crystron Sulfefnir (3422200) | effect | Main Phase | destroy, specialsummon | discards |
 | – | Crystron Thystvern (29838323) | effect | Main Phase | destroy, specialsummon |  |
+| – | Cuben (17530001) | effect | Main Phase | no-summon | affects both sides |
 | – | Cubic Karma (9659580) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Cubic Wave (35058588) | spell | Main Phase | stat | doubtful tags |
+| – | Curse of Dragonfire (7241272) | effect | Main Phase | fusionsummon |  |
 | – | Curse of the Circle (12863633) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Curse of the Shadow Prison (81788994) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Cyber Dragon Core (23893227) | effect | Main Phase | specialsummon |  |
+| – | Cyber Dragon Infinity (10443957) | xyz | Main Phase, Response | attach | affects both sides |
 | – | Cyber Network (12670770) | trap | Main Phase, Response | banish | Continuous (copies stack) |
 | – | Cyber Repair Plant (86686671) | spell | Main Phase | search, todeck |  |
 | – | Cybernetic Fusion Support (58199906) | spell | Main Phase, Response | places itself (no tagged activation) |  |
 | – | D - Formation (74329404) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | D - Fortune (9201964) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | D-Fusion (26841274) | trap | Main Phase, Response | places itself (no tagged activation) |  |
+| – | D-Fusion (26841274) | trap | Main Phase, Response | fusionsummon |  |
 | – | D.D.R. - Different Dimension Reincarnation (9622164) | spell | Main Phase | specialsummon, equip | discards |
+| – | D/D Berfomet (19808608) | effect | Main Phase | level |  |
 | – | D/D Cerberus (39153655) | effect_pendulum | Main Phase | stat |  |
 | – | D/D Lamia (19580308) | effect | Main Phase | specialsummon |  |
+| – | D/D Necro Slime (72291412) | effect | Main Phase | fusionsummon |  |
 | – | D/D Proud Chevalier (17979378) | effect_pendulum | Main Phase | stat | pays 500 LP |
 | – | D/D Proud Ogre (81571633) | effect_pendulum | Main Phase | stat | pays 500 LP |
 | – | D/D Reroll (71069715) | trap | Main Phase, Response | places itself (no tagged activation); todeck | Continuous (a second copy waits, unless it has a target) |
 | – | D/D Savant Thomas (41546) | effect_pendulum | Main Phase | tohand |  |
-| – | D/D Swirl Slime (45206713) | effect | Main Phase | specialsummon |  |
+| – | D/D Swirl Slime (45206713) | effect | Main Phase | fusionsummon |  |
 | – | D/D/D Chaos King Apocalypse (83303851) | effect_pendulum | Response | specialsummon | doubtful tags |
 | – | D/D/D Contract Change (811734) | trap | Main Phase, Response | banish, tohand |  |
 | – | D/D/D Cursed King Siegfried (44852429) | synchro | Main Phase, Response | negate-effects | affects both sides |
@@ -298,6 +333,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | D/D/D Supreme King Kaiser (44186624) | effect | Main Phase | destroy |  |
 | – | D2 Shield (71249758) | trap | Main Phase, Response | stat |  |
 | – | DZW - Chimera Clad (6330307) | effect | Main Phase | tograve |  |
+| – | Daigusto Phoenix (2766877) | xyz | Main Phase | extra-attack |  |
 | – | Damage Diet (95448692) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Damage Translation (35268887) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Dangerous Machine Type-6 (76895648) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
@@ -305,10 +341,10 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Dark Contract with Errors (37209439) | trap | Main Phase, Response | places itself (no tagged activation); negate-effects | Continuous (copies stack) |
 | – | Dark Contract with the Entities (60168186) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Dark Contract with the Gate (46372010) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Dark Contract with the Swamp King (73360025) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Dark Contract with the Swamp King (73360025) | spell | Main Phase | places itself (no tagged activation); fusionsummon | Continuous (copies stack) |
 | – | Dark Contract with the Witch (9765723) | trap | Main Phase, Response | places itself (no tagged activation) | discards; affects both sides; Continuous (copies stack) |
-| – | Dark Contract with the Yamimakai (45974017) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Dark Dragon Ritual (18803791) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Dark Contract with the Yamimakai (45974017) | spell | Main Phase | places itself (no tagged activation); place | Continuous (copies stack) |
+| – | Dark Dragon Ritual (18803791) | spell | Main Phase | ritualsummon |  |
 | – | Dark Horizon (16964437) | trap | Main Phase, Response | specialsummon | damage step |
 | – | Dark Rebellion Xyz Dragon (16195942) | xyz | Main Phase | stat |  |
 | – | Dark Renewal (9287078) | trap | Main Phase, Response | tograve, specialsummon |  |
@@ -317,26 +353,30 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Dark Scheme (69402394) | trap | Main Phase, Response | tograve, draw, negate, discard |  |
 | – | Dark Simorgh (11366199) | effect | Main Phase | specialsummon |  |
 | – | Dark Smog (41930553) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
+| – | Dark Spider (81759748) | effect | Main Phase | level |  |
 | – | Dark Summoning Beast (87917187) | effect | Main Phase | specialsummon |  |
 | – | Darklord Asmodeus (85771019) | effect | Main Phase | tograve |  |
 | – | Darklord Descent (58787301) | trap | Main Phase, Response | specialsummon | pays half its LP |
 | – | Darklord Nasten (25339070) | effect | Main Phase, Response | specialsummon | discards; pays 1000 LP |
 | – | Darklord Tezcatlipoca (88234365) | effect | Main Phase, Response | todeck | pays 1000 LP |
 | – | Darkness Neosphere (60417395) | effect | Main Phase | bounce |  |
-| – | Darktellarknight Batlamyus (64414267) | xyz | Main Phase, Response | specialsummon | doubtful tags |
+| – | Darktellarknight Batlamyus (64414267) | xyz | Main Phase, Response | specialsummon, attach | discards |
 | – | Dawn of the Herald (27383110) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Deck Lockdown (1149109) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Defenders Intersect (71417170) | trap | Main Phase, Response | position |  |
+| – | Delta Flyer (57568840) | effect | Main Phase | level |  |
 | – | Demise of the Land (48934760) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Denglong, First of the Yang Zing (65536818) | synchro | Main Phase | level |  |
 | – | Deskbot 004 (22227683) | effect | Main Phase, Response | tograve | damage step |
 | – | Deskbot Base (12215894) | spell | Main Phase | places itself (no tagged activation); todeck, draw | doubtful tags |
 | – | Deskbot Jet (89544521) | synchro | Main Phase | destroy, specialsummon | doubtful tags; affects both sides |
-| – | Desperate Tag (34149830) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Destruction Sword Memories (32104431) | trap | Main Phase, Response | specialsummon | discards |
-| – | Destruction Swordsman Fusion (41940225) | spell | Main Phase, Response | places itself (no tagged activation); tohand | discards |
+| – | Desperate Tag (34149830) | trap | Main Phase, Response | places itself (no tagged activation); no-battle-damage | damage step; Continuous (copies stack) |
+| – | Destruction Sword Memories (32104431) | trap | Main Phase, Response | specialsummon; fusionsummon | discards |
+| – | Destruction Swordsman Fusion (41940225) | spell | Main Phase, Response | fusionsummon; tohand | discards |
 | – | Detonate (89086566) | spell | Main Phase, Response | destroy |  |
 | – | Dewloren, Tiger King of the Ice Barrier (70583986) | synchro | Main Phase | bounce |  |
-| – | Diceversity (96015976) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Diamond Core of Koa'ki Meiru (81994591) | spell | Main Phase | protect |  |
+| – | Diceversity (96015976) | trap | Main Phase, Response | places itself (no tagged activation); level | affects both sides; Continuous (a second copy waits, unless it has a target) |
 | – | Different Dimension Deepsea Trench (62437430) | spell | Main Phase | banish | Continuous (copies stack) |
 | – | Different Dimension Encounter (39900763) | trap | Main Phase, Response | specialsummon |  |
 | – | Different Dimension Ground (31849106) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
@@ -354,19 +394,20 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Diskblade Rider (41113025) | effect | Main Phase | banish | doubtful tags |
 | – | Divine Dragon Aquabizarre (67964209) | effect | Main Phase | todeck | Tributes; doubtful tags |
 | – | Divine Dragon Knight Felgrand (1639384) | xyz | Main Phase, Response | negate-effects | affects both sides |
-| – | Divine Relic Mjollnir (89914395) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Divine Relic Mjollnir (89914395) | trap | Main Phase, Response | extra-attack |  |
 | – | Divine Wind of Mist Valley (15854426) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Dizzying Winds of Yosen Village (62681049) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Doki Doki (42143067) | effect | Main Phase | tograve, specialsummon | doubtful tags |
-| – | Domain of the True Monarchs (84171830) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Dododo Driver (85310252) | effect | Main Phase | level |  |
+| – | Doki Doki (42143067) | effect | Main Phase | tograve, specialsummon |  |
+| – | Domain of the True Monarchs (84171830) | spell | Main Phase | places itself (no tagged activation); level |  |
 | – | Domino Effect (32663969) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Don Thousand's Throne (93238626) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Doppelganger (66395299) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Double Cipher (63992027) | trap | Main Phase, Response | tograve, specialsummon |  |
 | – | Double Defender (44883600) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Double Payback (5914184) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Double or Nothing! (94770493) | spell | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Draco Face-Off (14733538) | spell | Main Phase, Response | specialsummon, toextra |  |
+| – | Double or Nothing! (94770493) | spell | Main Phase, Response | extra-attack |  |
+| – | Draco Face-Off (14733538) | spell | Main Phase, Response | specialsummon, toextra, place |  |
 | – | Dracocension (16960351) | spell | Main Phase | places itself (no tagged activation); specialsummon | Tributes; Continuous (copies stack) |
 | – | Draconnection (90887783) | spell | Main Phase | search, todeck |  |
 | – | Draghig, Malebranche of the Burning Abyss (45593826) | effect | Main Phase | specialsummon |  |
@@ -376,12 +417,12 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Dragon Shrine (41620959) | spell | Main Phase | tograve |  |
 | – | Dragon Spirit of White (45467446) | effect | Main Phase, Response | specialsummon |  |
 | – | Dragon's Bind (16278116) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Dragon's Fighting Spirit (95697223) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Dragon's Fighting Spirit (95697223) | spell | Main Phase, Response | extra-attack |  |
 | – | Dragon's Rebirth (20638610) | trap | Main Phase, Response | banish, specialsummon |  |
 | – | Dragoncarnation (5325424) | trap | Main Phase, Response | tohand |  |
 | – | Dragonic Guard (78009994) | effect | Main Phase | specialsummon |  |
 | – | Dragonic Knight (38109772) | effect | Main Phase, Response | specialsummon |  |
-| – | Dragonic Tactics (72549351) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Dragonic Tactics (72549351) | spell | Main Phase | specialsummon | Tributes |
 | – | Dragunity Knight - Gae Bulg (900787) | synchro | Main Phase, Response | stat |  |
 | – | Dragunity Knight - Vajrayana (21249921) | synchro | Main Phase | stat |  |
 | – | Dragunity Militum (81661951) | effect | Main Phase | specialsummon |  |
@@ -389,16 +430,16 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Dried Winds (28265983) | trap | Main Phase, Response | places itself (no tagged activation) | doubtful tags; Continuous (a second copy waits, unless it has a target) |
 | – | Duck Fighter (54813225) | effect | Main Phase | specialsummon | Tributes |
 | – | Dueltaining (19162134) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Dust Storm of Gusto (8414337) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Dust Storm of Gusto (8414337) | trap | Main Phase, Response | no-activate |  |
 | – | Duston Roller (25700114) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Duza the Meteor Cubic Vessel (20137754) | effect | Main Phase, Response | stat |  |
 | – | Dystopia the Despondent (52085072) | effect | Main Phase, Response | battle-protect |  |
 | – | Earthshattering Event (54407825) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Ebon Illusion Magician (96471335) | xyz | Main Phase | specialsummon |  |
 | – | Echo Oscillation (15582767) | trap | Main Phase, Response | places itself (no tagged activation); destroy, draw | Continuous (copies stack) |
-| – | Edge Imp Sabres (30068120) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Edge Imp Sabres (30068120) | effect | Main Phase | specialsummon |  |
 | – | Eisbahn (54059040) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | El Shaddoll Fusion (6417578) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | El Shaddoll Fusion (6417578) | spell | Main Phase, Response | fusionsummon |  |
 | – | El Shaddoll Wendigo (74009824) | fusion | Main Phase, Response | battle-protect |  |
 | – | Electromagnetic Shield (91107093) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Elemental HERO Blazeman (63060238) | effect | Main Phase | tograve |  |
@@ -412,13 +453,14 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Everliving Underworld Cannon (31467372) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Evigishki Tetrogre (21496848) | ritual | Main Phase | tograve, discard | doubtful tags |
 | – | Evilswarm Salamandra (4058065) | effect | Main Phase | stat |  |
+| – | Evilswarm Thanatos (65884091) | xyz | Main Phase, Response | immune |  |
 | – | Evo-Branch (64815084) | trap | Main Phase, Response | destroy, specialsummon |  |
 | – | Evo-Force (5338223) | spell | Main Phase | specialsummon | Tributes |
 | – | Evo-Instant (24362891) | trap | Main Phase, Response | specialsummon | Tributes |
 | – | Evo-Karma (8632967) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Evo-Miracle (34026662) | spell | Main Phase, Response | battle-protect, effect-protect | affects both sides; its target may be the opponent's |
 | – | Evo-Price (14154221) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Exchange of Night and Day (3160805) | trap | Main Phase, Response | tohand, tograve; search, tograve | doubtful tags; Continuous (copies stack) |
+| – | Exchange of Night and Day (3160805) | trap | Main Phase, Response | tohand, tograve; search, tograve | Continuous (copies stack) |
 | – | Explosive Urchin (52140003) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Extinction on Schedule (95676943) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Extra Buck (94937430) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
@@ -436,10 +478,10 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Fairy Tail - Snow (55623480) | effect | Main Phase, Response | specialsummon |  |
 | – | Fake Feather (22628574) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Fallen Paradise (13301895) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Falling Current (26099457) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Falling Current (26099457) | spell | Main Phase | level |  |
 | – | Farfa, Malebranche of the Burning Abyss (36553319) | effect | Main Phase | specialsummon |  |
 | – | Fiendish Chain (50078509) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Fiery Fervor (68054593) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Fiery Fervor (68054593) | trap | Main Phase, Response | equip |  |
 | – | Final Gesture (23269426) | spell | Main Phase | specialsummon |  |
 | – | Finite Cards (48310593) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Fire Formation - Gyokkou (19059929) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
@@ -455,69 +497,83 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Fishborg Doctor (10560119) | effect | Main Phase | specialsummon |  |
 | – | Fishborg Planter (51282878) | effect | Main Phase | specialsummon |  |
 | – | Flamvell Baby (13761956) | effect | Main Phase | stat |  |
-| – | Flash Fusion (17236839) | spell | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Flash Fusion (17236839) | spell | Main Phase, Response | fusionsummon |  |
+| – | Flelf (61807040) | effect | Main Phase | level |  |
 | – | Floodgate Trap Hole (69599136) | trap | Main Phase, Response | position |  |
-| – | Flower Cardian Cherry Blossom with Curtain (5489987) | effect | Main Phase | tograve, draw, specialsummon | doubtful tags |
+| – | Flower Cardian Boardefly (3966653) | synchro | Main Phase | no-activate, no-summon |  |
+| – | Flower Cardian Cherry Blossom with Curtain (5489987) | effect | Main Phase | tograve, draw, specialsummon |  |
 | – | Flower Cardian Paulownia (80630522) | effect | Main Phase | specialsummon |  |
 | – | Flower Cardian Willow (54135423) | effect | Main Phase | specialsummon |  |
 | – | Flower Cardian Zebra Grass (17141718) | effect | Main Phase | specialsummon |  |
-| – | Flower Gathering (78785392) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Flower Gathering (78785392) | spell | Main Phase | specialsummon |  |
 | – | Flower Stacking (30786387) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Fluffal Mouse (6142488) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Fluffal Bear (3841833) | effect | Main Phase | set |  |
+| – | Fluffal Mouse (6142488) | effect | Main Phase | specialsummon |  |
+| – | Fluffal Owl (65331686) | effect | Main Phase | fusionsummon | pays 500 LP |
 | – | Fluffal Penguin (13241004) | effect | Main Phase | specialsummon |  |
 | – | Fluffal Wings (72413000) | effect | Main Phase | banish, tograve, draw |  |
 | – | Fool of Prophecy (63175639) | effect | Main Phase | tograve |  |
 | – | Foolish Burial Goods (35726888) | spell | Main Phase | tograve |  |
-| – | Forbidden Arts of the Gishki (28429121) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Forbidden Arts of the Gishki (28429121) | spell | Main Phase | ritualsummon |  |
 | – | Forbidden Dark Contract with the Swamp King (10833828) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Forbidden Scripture (54773234) | spell | Main Phase, Response | stat, negate-effects | damage step |
 | – | Forgotten Temple of the Deep (43889633) | trap | Main Phase, Response | places itself (no tagged activation); banish | Continuous (copies stack) |
 | – | Form Change (84536654) | spell | Main Phase, Response | todeck, specialsummon |  |
+| – | Formula Synchron (50091196) | synchro | Main Phase, Response | synchrosummon | doubtful tags |
 | – | Fortissimo (11493868) | spell | Main Phase | places itself (no tagged activation); stat | Continuous (copies stack) |
 | – | Fortissimo the Mobile Fortress (86997073) | spell | Main Phase | places itself (no tagged activation); specialsummon |  |
 | – | Fortune's Future (68663748) | spell | Main Phase | tograve, draw |  |
-| – | Fragment Fusion (72029628) | trap | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Fragment Fusion (72029628) | trap | Main Phase, Response | fusionsummon |  |
 | – | Fraud Freeze (26781870) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Frightfur Factory (43698897) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Frightfur Fusion (6077601) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Frightfur Factory (43698897) | spell | Main Phase | places itself (no tagged activation); fusionsummon | Continuous (a second copy waits, unless it has a target) |
+| – | Frightfur Fusion (6077601) | spell | Main Phase | fusionsummon |  |
 | – | Frightfur Sanctuary (74839123) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Full Armored Crystalzero Lancer (99469936) | xyz | Main Phase | negate-effects |  |
 | – | Full-Force Strike (81000306) | spell | Main Phase | battle-protect |  |
-| – | Fullmetalfoes Fusion (39564736) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Fullmetalfoes Fusion (39564736) | spell | Main Phase, Response | fusionsummon |  |
 | – | Fusion Recycling Plant (22829942) | spell | Main Phase | places itself (no tagged activation) | discards |
-| – | Fusion Substitute (74335036) | spell | Main Phase | places itself (no tagged activation); todeck, draw |  |
+| – | Fusion Substitute (74335036) | spell | Main Phase | fusionsummon; todeck, draw |  |
 | – | Fusion Tag (59432181) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Future Glow (64107820) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Future Visions (87902575) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Gadarla, the Mystery Dust Kaiju (36956512) | effect | Main Phase, Response | stat | affects both sides |
 | – | Gadget Hauler (28002611) | effect | Main Phase | tograve |  |
-| – | Gagaga Academy Emergency Network (21715135) | spell | Main Phase | specialsummon | doubtful tags |
-| – | Gagagashield (18446701) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Gagaga Academy Emergency Network (21715135) | spell | Main Phase | specialsummon |  |
+| – | Gagaga Caesar (9583383) | effect | Main Phase | level |  |
+| – | Gagaga Girl (3606728) | effect | Main Phase | level |  |
+| – | Gagaga Magician (26082117) | effect | Main Phase | level |  |
+| – | Gagaga Samurai (91499077) | xyz | Main Phase | extra-attack |  |
+| – | Gagaga Sister (387282) | effect | Main Phase | level |  |
+| – | Gagagashield (18446701) | trap | Main Phase, Response | equip |  |
 | – | Gagagatag (917796) | spell | Main Phase | stat |  |
 | – | Gagagawind (57782164) | spell | Main Phase | specialsummon |  |
 | – | Galaxy Expedition (60222582) | spell | Main Phase | specialsummon |  |
-| – | Galaxy Queen's Light (52340274) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Galaxy Queen's Light (52340274) | spell | Main Phase | level |  |
 | – | Galaxy Soldier (46659709) | effect | Main Phase | specialsummon | discards |
 | – | Galaxy Stealth Dragon (54358015) | xyz | Main Phase | specialsummon |  |
 | – | Galaxy Wave (77098449) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Galaxy Wizard (98555327) | effect | Main Phase | level |  |
+| – | Galaxy-Eyes Full Armor Photon Dragon (39030163) | xyz | Main Phase | attach |  |
 | – | Gale Dogra (16229315) | effect | Main Phase | tograve | pays 3000 LP |
 | – | Gamma The Electromagnet Warrior (15502037) | effect | Main Phase, Response | specialsummon |  |
 | – | Gamushara (85709845) | trap | Main Phase, Response | position |  |
-| – | Garum the Storm Vassal (22382087) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Garum the Storm Vassal (22382087) | effect | Main Phase | specialsummon |  |
 | – | Gateway of the Six (27970830) | spell | Main Phase | places itself (no tagged activation) | affects both sides; its target may be the opponent's; Continuous (copies stack) |
 | – | Gauntlet Warrior (79337169) | effect | Main Phase, Response | stat |  |
 | – | Geargiagear (6148016) | trap | Main Phase, Response | specialsummon |  |
+| – | Geargiagear Gigant XG (19891310) | xyz | Main Phase, Response | no-activate |  |
 | – | Geargiarsenal (73428497) | effect | Main Phase | specialsummon |  |
 | – | Geartown (37694547) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Gem-Elephant (19019586) | effect | Main Phase, Response | tohand | damage step |
 | – | Gem-Knight Alexandrite (90019393) | effect | Main Phase | specialsummon |  |
 | – | Gem-Knight Amber (72056560) | effect | Main Phase | tohand |  |
-| – | Gem-Knight Fusion (1264319) | spell | Main Phase | places itself (no tagged activation); tohand |  |
+| – | Gem-Knight Fusion (1264319) | spell | Main Phase | fusionsummon; tohand |  |
 | – | Gem-Knight Lady Brilliant Diamond (19355597) | fusion | Main Phase | tograve, specialsummon |  |
 | – | Gem-Knight Ruby (76614340) | fusion | Main Phase | stat | Tributes |
 | – | Genetic Woman (98147766) | effect | Main Phase | tohand | pays 1000 LP |
-| – | Genex Ally Birdman (64034255) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Genex Ally Birdman (64034255) | effect | Main Phase | specialsummon |  |
 | – | Genex Worker (93882364) | effect | Main Phase | specialsummon |  |
+| – | Ghost Fairy Elfobia (44663232) | effect | Main Phase | no-activate | affects both sides |
 | – | Ghost of a Grudge (67113830) | trap | Main Phase, Response | stat |  |
 | – | Ghostrick Doll (46925518) | effect | Main Phase | position |  |
 | – | Ghostrick Ghoul (85463083) | effect | Main Phase | position |  |
@@ -533,14 +589,15 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Ghostrick Scare (86516889) | trap | Main Phase, Response | position |  |
 | – | Ghostrick Specter (81907872) | effect | Main Phase | position |  |
 | – | Ghostrick Stein (16279989) | effect | Main Phase | position |  |
-| – | Ghostrick Vanish (50527144) | trap | Main Phase, Response | effect-protect | doubtful tags |
+| – | Ghostrick Vanish (50527144) | trap | Main Phase, Response | effect-protect |  |
 | – | Ghostrick Witch (27491571) | effect | Main Phase | position |  |
 | – | Ghostrick Yuki-onna (54490275) | effect | Main Phase | position |  |
 | – | Ghostrick-Go-Round (37055344) | trap | Main Phase, Response | places itself (no tagged activation); position | doubtful tags; Continuous (a second copy waits, unless it has a target) |
 | – | Giant Pairfish (92723496) | effect | Main Phase | specialsummon | discards |
 | – | Giant Soldier of Steel (57043117) | xyz | Main Phase, Response | stat |  |
 | – | Gimmick Puppet Dreary Doll (92418590) | effect | Main Phase | specialsummon |  |
-| – | Gishki Aquamirror (46159582) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Gimmick Puppet Gear Changer (56427559) | effect | Main Phase | level |  |
+| – | Gishki Aquamirror (46159582) | spell | Main Phase | ritualsummon |  |
 | – | Gishki Photomirror (9236985) | spell | Main Phase | specialsummon |  |
 | – | Gladiator Lash (97234686) | trap | Main Phase, Response | discard |  |
 | – | Gladiator Taming (9780364) | spell | Main Phase, Response | position, control |  |
@@ -548,7 +605,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Goblin Circus (18658572) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Gogogo Talisman (63583431) | spell | Main Phase, Response | places itself (no tagged activation); battle-protect | Continuous (a second copy waits, unless it has a target) |
 | – | Goka, the Pyre of Malice (23116808) | effect | Main Phase | stat | Tributes |
-| – | Good & Evil in the Burning Abyss (62835876) | spell | Main Phase | places itself (no tagged activation) | discards |
+| – | Good & Evil in the Burning Abyss (62835876) | spell | Main Phase | ritualsummon | discards |
 | – | Googly-Eyes Drum Dragon (77799846) | xyz | Main Phase | stat |  |
 | – | Gorgonic Ghoul (90764875) | effect | Main Phase | specialsummon | pays 300 LP |
 | – | Goyo Defender (58901502) | synchro | Main Phase | specialsummon |  |
@@ -564,7 +621,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Half or Nothing (15552258) | trap | Main Phase, Response | stat |  |
 | – | Hammer Shark (17201174) | effect | Main Phase | specialsummon |  |
 | – | Harmonic Oscillation (31531170) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Harmonic Waves (58441120) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Harmonic Waves (58441120) | spell | Main Phase | level | affects both sides |
 | – | Harpie Channeler (90238142) | effect | Main Phase | specialsummon | discards |
 | – | Harpie Dancer (68815132) | effect | Main Phase | bounce |  |
 | – | Harpie's Feather Storm (87639778) | trap | Main Phase, Response | places itself (no tagged activation) |  |
@@ -572,26 +629,29 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Hazy Flame Mantikor (96051150) | effect | Main Phase, Response | effect-protect |  |
 | – | Hazy Flame Peryton (37803172) | effect | Main Phase | specialsummon | discards; Tributes |
 | – | Hazy Glory (43708041) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Hazy Pillar (83108603) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Heat Wave (45141013) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Hazy Pillar (83108603) | spell | Main Phase | places itself (no tagged activation); attach | Continuous (a second copy waits, unless it has a target) |
+| – | Heat Wave (45141013) | spell | Main Phase | no-summon | affects both sides |
 | – | Heavy Armored Train Ironwolf (49121795) | xyz | Main Phase | cannot-attack, direct-attack |  |
+| – | Heliosphere Dragon (51043053) | effect | Main Phase | level |  |
 | – | Herald of Pure Light (1249315) | xyz | Main Phase | search, todeck |  |
 | – | Heraldic Beast Amphisbaena (87255382) | effect | Main Phase | specialsummon | discards |
+| – | Heraldic Beast Twin-Headed Eagle (19310321) | effect | Main Phase | attach | doubtful tags |
 | – | Herculean Power (57441100) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Hero Blast (37412656) | trap | Main Phase, Response | destroy, search |  |
 | – | Hero Mask (75141056) | spell | Main Phase | tograve |  |
 | – | Heroic Challenger - Thousand Blades (1833916) | effect | Main Phase | position, specialsummon | discards |
 | – | Heroic Champion - Excalibur (60645181) | xyz | Main Phase | stat |  |
-| – | Heroic Retribution Sword (49551909) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Heroic Retribution Sword (49551909) | trap | Main Phase, Response | equip |  |
 | – | Hexatellarknight (70422863) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Hi-Five the Sky (91677585) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Hi-Speed Re-Level (15555120) | spell | Main Phase | banish | doubtful tags |
-| – | Hi-Speedroid Hagoita (21516908) | synchro | Main Phase | specialsummon |  |
+| – | Hi-Five the Sky (91677585) | trap | Main Phase, Response | no-activate, extra-attack |  |
+| – | Hi-Speed Re-Level (15555120) | spell | Main Phase | banish |  |
+| – | Hi-Speedroid Hagoita (21516908) | synchro | Main Phase, Response | level | affects both sides; doubtful tags |
 | – | Hidden Temples of Necrovalley (70000776) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Hieratic Dragon King of Atum (27337596) | xyz | Main Phase | specialsummon | doubtful tags |
+| – | Hieratic Dragon King of Atum (27337596) | xyz | Main Phase | specialsummon |  |
+| – | Hieratic Dragon of Eset (4022819) | effect | Main Phase | level | affects both sides |
 | – | Hieratic Seal From the Ashes (53670497) | trap | Main Phase, Response | places itself (no tagged activation); tograve | Continuous (copies stack) |
 | – | Hieratic Seal of Supremacy (51365514) | spell | Main Phase | specialsummon |  |
-| – | High Priestess of Prophecy (86585274) | effect | Main Phase | specialsummon | doubtful tags; affects both sides |
+| – | High Priestess of Prophecy (86585274) | effect | Main Phase | specialsummon | affects both sides |
 | – | Hippo Carnival (18027138) | spell | Main Phase, Response | specialsummon |  |
 | – | Honest (37742478) | effect | Main Phase | tohand |  |
 | – | Hot Red Dragon Archfiend Abyss (9753964) | synchro | Main Phase, Response | negate-effects |  |
@@ -599,7 +659,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Humhumming the Key Djinn (90098780) | xyz | Main Phase | direct-attack |  |
 | – | Humid Winds (92266279) | trap | Main Phase, Response | places itself (no tagged activation) | pays 1000 LP; Continuous (copies stack) |
 | – | Hushed Psychic Cleric (25343017) | effect | Main Phase | banish | discards |
-| – | Hymn of Light (80566312) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Hymn of Light (80566312) | spell | Main Phase | ritualsummon |  |
 | – | Ice Beast Zerofyne (86848580) | xyz | Main Phase | stat, negate-effects |  |
 | – | Ice Princess Zereort (13183454) | xyz | Main Phase | stat |  |
 | – | Igknight Burst (65872270) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
@@ -612,27 +672,28 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Illusion Balloons (62161698) | spell | Main Phase, Response | specialsummon |  |
 | – | Imperial Custom (9995766) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Imperial Iron Wall (30459350) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Indomitable Gladiator Beast (55136228) | spell | Main Phase, Response | places itself (no tagged activation); tohand | doubtful tags |
+| – | Indomitable Gladiator Beast (55136228) | spell | Main Phase, Response | places itself (no tagged activation); tohand |  |
 | – | Infected Mail (6430659) | spell | Main Phase | places itself (no tagged activation); direct-attack | Continuous (a second copy waits, unless it has a target) |
 | – | Infernal Flame Vixen (58712976) | xyz | Main Phase | stat |  |
 | – | Infernity Beetle (49080532) | effect | Main Phase | specialsummon |  |
 | – | Infernity Inferno (14550855) | trap | Main Phase, Response | tograve, discard |  |
 | – | Infernity Launcher (66957584) | spell | Main Phase | places itself (no tagged activation); tograve | Continuous (copies stack) |
-| – | Infestation Infection (35419032) | trap | Main Phase, Response | tohand, todeck | doubtful tags; Continuous (copies stack) |
-| – | Infestation Pandemic (27541267) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Infestation Infection (35419032) | trap | Main Phase, Response | tohand, todeck | Continuous (copies stack) |
+| – | Infestation Pandemic (27541267) | spell | Main Phase, Response | immune |  |
 | – | Inherited Fortune (20057949) | trap | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Insect Neglect (22991179) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Insect Neglect (22991179) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Intercept Wave (39440937) | spell | Main Phase, Response | position | affects both sides |
 | – | Interrupted Kaiju Slumber (99330325) | spell | Main Phase | destroy, specialsummon |  |
-| – | Intrigue Shield (23122036) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Intrigue Shield (23122036) | trap | Main Phase, Response | equip |  |
 | – | Inverse Universe (79161790) | trap | Main Phase, Response | stat | affects both sides |
-| – | Invocation (74063034) | spell | Main Phase | places itself (no tagged activation); tohand, todeck |  |
+| – | Invocation (74063034) | spell | Main Phase | fusionsummon; tohand, todeck |  |
 | – | Invoked Elysium (11270236) | fusion | Main Phase, Response | banish |  |
-| – | Inzektor Gauntlet (259314) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Inzektor Gauntlet (259314) | trap | Main Phase, Response | equip |  |
 | – | Inzektor Giga-Cricket (65844845) | effect | Main Phase | equip |  |
 | – | Inzektor Giga-Mantis (94573223) | effect | Main Phase | tograve, equip |  |
 | – | Inzektor Giga-Weevil (21977828) | effect | Main Phase | tograve, equip |  |
 | – | Inzektor Hopper (52601736) | effect | Main Phase | direct-attack |  |
+| – | Inzektor Ladybug (2461031) | effect | Main Phase | level |  |
 | – | Iron Chain Coil (53152590) | effect | Main Phase | stat |  |
 | – | Iron Chain Dragon (19974580) | synchro | Main Phase | banish |  |
 | – | Iron Chain Snake (80769747) | effect | Main Phase | equip | its target may be the opponent's |
@@ -640,6 +701,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Iron Core Specimen Lab (53039326) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Iron Core of Koa'ki Meiru (36623431) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Ironhammer the Giant (79185500) | effect | Main Phase | direct-attack |  |
+| – | Isolde, Belle of the Underworld (22657402) | effect | Main Phase | level |  |
 | – | Ivy Shackles (14730606) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Jackpot 7 (81171949) | spell | Main Phase | todeck |  |
 | – | Jar of Avarice (98954106) | trap | Main Phase, Response | todeck, draw |  |
@@ -655,12 +717,13 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Karakuri Showdown Castle (22751868) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Karma of the Destruction Swordsman (78348934) | spell | Main Phase | tohand | discards |
 | – | Kayenn, the Master Magma Blacksmith (51554871) | effect | Main Phase | stat |  |
+| – | Key Man the Key Warrior (23168060) | effect | Main Phase | level |  |
 | – | Kickfire (11501629) | trap | Main Phase, Response | places itself (no tagged activation) | doubtful tags; Continuous (copies stack) |
 | – | King Scarlet (60433216) | trap | Main Phase, Response | specialsummon | damage step; Continuous (copies stack) |
 | – | King of the Beasts (67757079) | effect | Main Phase | specialsummon | Tributes |
-| – | Koa'ki Meiru Hydro Barrier (31692182) | effect | Main Phase | negate-effects | doubtful tags |
+| – | Koa'ki Meiru Hydro Barrier (31692182) | effect | Main Phase | negate-effects |  |
 | – | Koa'ki Meiru Sea Panther (74576482) | effect | Main Phase | todeck |  |
-| – | Koa'ki Meiru Urnight (30936186) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Koa'ki Meiru Urnight (30936186) | effect | Main Phase | specialsummon |  |
 | – | Kozmo Delta Shuttle (37679169) | effect | Main Phase | stat | affects both sides |
 | – | Kozmo Farmgirl (31061682) | effect | Main Phase, Response | specialsummon |  |
 | – | Kozmo Goodwitch (67050396) | effect | Main Phase, Response | specialsummon | pays 500 LP |
@@ -673,12 +736,12 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Kozmoll Wickedwitch (93302695) | effect | Main Phase, Response | specialsummon | pays 1000 LP |
 | – | Kozmotown (67237709) | spell | Main Phase | places itself (no tagged activation); tohand | doubtful tags |
 | – | Kozmourning (12385638) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Kunai with Chain (37390589) | trap | Main Phase, Response | position, equip | doubtful tags |
+| – | Kunai with Chain (37390589) | trap | Main Phase, Response | position, equip |  |
 | – | Kuriphoton (35112613) | effect | Main Phase | tohand |  |
 | – | Kurivolt (40817915) | effect | Main Phase | specialsummon | affects both sides; doubtful tags |
 | – | Kyoutou Waterfront (56111151) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Lady of the Lake (10736540) | effect | Main Phase | specialsummon |  |
-| – | Landoise's Luminous Moss (74717840) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Landoise's Luminous Moss (74717840) | spell | Main Phase | no-activate |  |
 | – | Landrobe the Rock Vassal (95993388) | effect | Main Phase | position, specialsummon |  |
 | – | Laser Qlip (43034264) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Last Chapter of the Noble Knights (66970385) | spell | Main Phase | specialsummon, equip |  |
@@ -688,11 +751,11 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Legacy of the Duelist (88851326) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Legendary Atlantean Tridon (28754338) | effect | Main Phase | specialsummon | Tributes |
 | – | Legendary Wind-Up Key (69320362) | spell | Main Phase, Response | position |  |
-| – | Lemuria, the Forgotten City (34103656) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Lemuria, the Forgotten City (34103656) | spell | Main Phase | places itself (no tagged activation); level |  |
 | – | Level Eater (57421866) | effect | Main Phase | specialsummon |  |
-| – | Level Lifter (37198732) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Level Retuner (86223870) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Level Tuning (74741494) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Level Lifter (37198732) | spell | Main Phase | level |  |
+| – | Level Retuner (86223870) | trap | Main Phase, Response | level |  |
+| – | Level Tuning (74741494) | spell | Main Phase | level |  |
 | – | Leviair the Sea Dragon (95992081) | xyz | Main Phase | specialsummon | affects both sides |
 | – | Libic, Malebranche of the Burning Abyss (62957424) | effect | Main Phase | specialsummon |  |
 | – | Light Barrier (73206827) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -700,7 +763,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Light Wing Shield (83880087) | spell | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Light of Destruction (83027236) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Light of Redemption (2362787) | spell | Main Phase | tohand | pays 800 LP |
-| – | Lightning, Dragon Ruler of Drafts (89185742) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Lightning, Dragon Ruler of Drafts (89185742) | effect | Main Phase | specialsummon | discards |
 | – | Lightray Grepher (27407330) | effect | Main Phase | banish | discards |
 | – | Lightsworn Barrier (22201234) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Lightsworn Judgment (66194206) | trap | Main Phase, Response | todeck |  |
@@ -708,22 +771,26 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Lightwave Tuning (78845026) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Lillybot (68812773) | effect | Main Phase | specialsummon | Tributes |
 | – | Limit Impulse (82324105) | trap | Main Phase, Response | specialsummon |  |
-| – | Limit Overdrive (35014241) | spell | Main Phase, Response | specialsummon | doubtful tags |
+| – | Limit Overdrive (35014241) | spell | Main Phase, Response | specialsummon |  |
 | – | Limiter Overload (92450185) | trap | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Lineage of Destruction (29307554) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Lineage of Destruction (29307554) | trap | Main Phase, Response | extra-attack |  |
+| – | Little Fairy (45939611) | effect | Main Phase | level | discards |
 | – | Localized Tornado (64681263) | trap | Main Phase, Response | todeck |  |
 | – | Lose 1 Turn (24348804) | trap | Main Phase, Response | position | Continuous (a second copy waits, unless it has a target) |
 | – | Lost Wind (74003290) | trap | Main Phase, Response | negate-effects | affects both sides |
 | – | Lucius the Shadow Vassal (58786132) | effect | Main Phase | specialsummon |  |
 | – | Lucky Chance (96012004) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Luminous Dragon Ritual (34834619) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Luminous Dragon Ritual (34834619) | spell | Main Phase | ritualsummon |  |
+| – | Lunalight Cat Dancer (51777272) | fusion | Main Phase | protect | Tributes |
+| – | Lunalight Panther Dancer (97165977) | fusion | Main Phase | protect |  |
+| – | Lunalight Wolf (47705572) | effect_pendulum | Main Phase | fusionsummon |  |
 | – | M-X-Saber Invoker (4423206) | xyz | Main Phase | specialsummon |  |
 | – | Machina Armored Unit (31828916) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Machina Megaform (51617185) | effect | Main Phase | specialsummon |  |
 | – | Machine Angel Absolute Ritual (11398951) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Machine Angel Ritual (39996157) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Machine Angel Ritual (39996157) | spell | Main Phase | ritualsummon |  |
 | – | Machine Assembly Line (25518020) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Machine King - 3000 B.C. (70406920) | trap | Main Phase, Response | specialsummon | doubtful tags; Tributes; Continuous (copies stack) |
+| – | Machine King - 3000 B.C. (70406920) | trap | Main Phase, Response | specialsummon | Tributes; Continuous (copies stack) |
 | – | Madolche Anjelly (34680482) | effect | Main Phase | specialsummon |  |
 | – | Madolche Baaple (49374988) | effect | Main Phase | position |  |
 | – | Madolche Chateau (14001430) | spell | Main Phase | todeck |  |
@@ -736,24 +803,25 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Magic Deflector (96474800) | trap | Main Phase, Response | negate-effects |  |
 | – | Magical Citadel of Endymion (39910367) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Magical Mid-Breaker Field (71650854) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Magical Something (43930492) | effect | Main Phase | set | doubtful tags |
 | – | Magician Navigation (7922915) | trap | Main Phase, Response | specialsummon; negate-effects |  |
 | – | Magician's Robe (71696014) | effect | Main Phase, Response | specialsummon | discards |
 | – | Magicians' Defense (89448140) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Magnet Conversion (77133792) | trap | Response | specialsummon |  |
-| – | Magnet Force (17841166) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Magnet Force (17841166) | trap | Main Phase, Response | immune |  |
 | – | Magnetic Field (4740489) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Majespecter Gust (5153769) | trap | Main Phase, Response | specialsummon |  |
 | – | Majespecter Supercell (78949372) | trap | Main Phase, Response | places itself (no tagged activation); todeck, draw | Continuous (copies stack) |
 | – | Majester Paladin, the Ascending Dracoslayer (88722973) | xyz | Main Phase | specialsummon |  |
 | – | Majesty with Eyes of Blue (2783661) | spell | Main Phase, Response | cannot-attack | affects both sides |
 | – | Majesty's Pegasus (76473843) | spell | Main Phase | places itself (no tagged activation); specialsummon | Tributes |
-| – | Makiu, the Magical Mist (27827272) | spell | Main Phase | destroy, no-battle | doubtful tags |
+| – | Makiu, the Magical Mist (27827272) | spell | Main Phase | destroy, no-battle |  |
 | – | Malefic World (27564031) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Malicevorous Fork (61791132) | effect | Main Phase | specialsummon |  |
 | – | March Towards Ragnarok (28643791) | spell | Main Phase, Response | negate-effects |  |
 | – | March of the Monarchs (19870120) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Mare Mare (54537489) | effect | Main Phase | specialsummon |  |
-| – | Marshalling Field (63881033) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Marshalling Field (63881033) | trap | Main Phase, Response | places itself (no tagged activation); level | Continuous (copies stack) |
 | – | Mask Change (21143940) | spell | Main Phase, Response | tograve, specialsummon |  |
 | – | Mask Change II (93600443) | spell | Main Phase, Response | tograve, specialsummon | discards |
 | – | Massivemorph (67820935) | trap | Main Phase, Response | stat |  |
@@ -764,22 +832,25 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Mecha Phantom Beast Dracossack (22110647) | xyz | Main Phase | specialsummon | Tributes; affects both sides |
 | – | Mecha Phantom Beast Harrliard (20368763) | effect | Main Phase | specialsummon | Tributes |
 | – | Mecha Phantom Beast Kalgriffin (41329458) | effect | Main Phase | specialsummon | Tributes; discards |
+| – | Mecha Phantom Beast Warbluran (31480215) | effect | Main Phase | level | Tributes |
 | – | Mechquipped Angineer (15914410) | xyz | Main Phase, Response | position |  |
 | – | Meklord Emperor Granel (4545683) | effect | Main Phase | specialsummon |  |
 | – | Meklord Emperor Skiel (31930787) | effect | Main Phase | direct-attack |  |
 | – | Meklord Factory (77864539) | trap | Main Phase, Response | destroy, search |  |
 | – | Meklord Fortress (67328336) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Melodious Illusion (63804637) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Merlin (3580032) | effect | Main Phase | specialsummon | Tributes |
+| – | Melodious Illusion (63804637) | trap | Main Phase, Response | extra-attack, immune |  |
+| – | Melomelody the Brass Djinn (88942504) | xyz | Main Phase | extra-attack |  |
+| – | Merlin (3580032) | effect | Main Phase, Response | specialsummon | Tributes |
 | – | Mermail Abyssbalaen (75180828) | effect | Main Phase | specialsummon | discards |
 | – | Mermail Abyssgaios (74371660) | xyz | Main Phase, Response | negate-effects |  |
 | – | Mermail Abyssleed (37781520) | effect | Main Phase | specialsummon | discards; Tributes |
-| – | Mermail Abyssmegalo (21954587) | effect | Main Phase | specialsummon | discards |
+| – | Mermail Abyssmander (21767650) | effect | Main Phase | level |  |
+| – | Mermail Abyssmegalo (21954587) | effect | Main Phase | specialsummon | discards; Tributes |
 | – | Mermail Abyssocea (28577986) | effect | Main Phase | tograve, specialsummon |  |
 | – | Mermail Abyssteus (22446869) | effect | Main Phase | specialsummon | discards |
 | – | Metalfoes Combination (69711728) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Metalfoes Counter (33327029) | trap | Main Phase, Response | specialsummon; tohand |  |
-| – | Metalfoes Fusion (73594093) | spell | Main Phase | places itself (no tagged activation); todeck, draw |  |
+| – | Metalfoes Fusion (73594093) | spell | Main Phase | fusionsummon; todeck, draw |  |
 | – | Metalhold the Moving Blockade (42237854) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Metamorformation (46500985) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Metamorphortress (43959432) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
@@ -788,19 +859,20 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Mind Master (96782886) | effect | Main Phase | specialsummon | pays 800 LP; Tributes |
 | – | Miniaturize (34815282) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Minoan Centaur (43708640) | effect | Main Phase | specialsummon |  |
-| – | Miracle Contact (35255456) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Miracle Fertilizer (44887817) | spell | Main Phase | places itself (no tagged activation) | doubtful tags; Continuous (copies stack) |
-| – | Miracle Synchro Fusion (36484016) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Miracle Contact (35255456) | spell | Main Phase | fusionsummon |  |
+| – | Miracle Fertilizer (44887817) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Miracle Synchro Fusion (36484016) | spell | Main Phase | fusionsummon |  |
 | – | Mirror Mail (67232306) | trap | Main Phase, Response | stat |  |
 | – | Mirror Resonator (40159926) | effect | Main Phase | specialsummon |  |
 | – | Mirror of the Ice Barrier (10691144) | spell | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Mischief of the Gnomes (164710) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Mischief of the Yokai (29795530) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Mist Valley Shaman (95443805) | effect | Main Phase | stat | doubtful tags |
+| – | Miscellaneousaurus (38572779) | effect | Main Phase | immune |  |
+| – | Mischief of the Gnomes (164710) | trap | Main Phase, Response | level | affects both sides; doubtful tags |
+| – | Mischief of the Yokai (29795530) | trap | Main Phase, Response | level | affects both sides |
+| – | Mist Valley Shaman (95443805) | effect | Main Phase | stat |  |
 | – | Mist Valley Thunder Lord (89310929) | synchro | Main Phase, Response | bounce |  |
 | – | Mist Valley Windmaster (92933195) | effect | Main Phase | tograve |  |
 | – | Mistake (59305593) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Mistaken Accusation (89883517) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Mistaken Accusation (89883517) | spell | Main Phase, Response | no-activate | affects both sides |
 | – | Mistaken Arrest (4227096) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Mithra the Thunder Vassal (22404675) | effect | Main Phase | specialsummon |  |
 | – | Molten Conduction Field (72142276) | spell | Main Phase | tograve |  |
@@ -818,11 +890,13 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Morphtronic Scopen (10591919) | effect | Main Phase | specialsummon |  |
 | – | Mound of the Bound Creator (269012) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Mount Sylvania (70222318) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Mozarta the Melodious Maestra (3395226) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Mozarta the Melodious Maestra (3395226) | effect | Main Phase | specialsummon |  |
 | – | Multiply (40703222) | spell | Main Phase, Response | specialsummon | Tributes |
 | – | Musto, Oracle of Gusto (9837195) | effect | Main Phase | todeck | doubtful tags |
+| – | Mystic Macrocarpa Seed (51912531) | effect | Main Phase | level | affects both sides |
 | – | Mystical Cards of Light (48356796) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Mystical Refpanel (35563539) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Mythic Tree Dragon (50457953) | effect | Main Phase | level |  |
 | – | Natural Tune (62896588) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Nature's Reflection (83467607) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Naturia Forest (37322745) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -831,14 +905,15 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Naturia Sacred Tree (3734202) | trap | Main Phase, Response | places itself (no tagged activation); specialsummon | Tributes; Continuous (copies stack) |
 | – | Necro Defender (77700347) | effect | Main Phase | battle-protect | doubtful tags |
 | – | Needlebug Nest (84968490) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Nekroz Cycle (97211663) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Nekroz Cycle (97211663) | spell | Main Phase | ritualsummon |  |
 | – | Nekroz Kaleidoscope (51124303) | spell | Main Phase | tograve, specialsummon |  |
 | – | Nekroz Mirror (14735698) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Nekroz of Sophia (21105106) | ritual | Main Phase, Response | no-summon |  |
 | – | Neo Galaxy-Eyes Photon Dragon (39272762) | xyz | Main Phase | tograve |  |
-| – | Neutron Blast (43845801) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Neutron Blast (43845801) | spell | Main Phase | extra-attack |  |
 | – | Night Papilloperative (2191144) | xyz | Main Phase | stat |  |
 | – | Nightmare Archfiends (42956963) | trap | Main Phase, Response | specialsummon | Tributes |
-| – | Ninjitsu Art Notebook (79324191) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Ninjitsu Art Notebook (79324191) | spell | Main Phase | places itself (no tagged activation); set | Continuous (a second copy waits, unless it has a target) |
 | – | Ninjitsu Art of Duplication (50766506) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Noble Knight Bedwyr (30575681) | effect | Main Phase, Response | equip | affects both sides; its target may be the opponent's |
 | – | Noble Knight Borz (47120245) | effect | Main Phase | search, tograve | doubtful tags |
@@ -848,14 +923,17 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Noble Knight Medraut (59057152) | effect | Main Phase | destroy, specialsummon |  |
 | – | Noble Knights of the Round Table (55742055) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Nobledragon Magician (88935103) | effect_pendulum | Main Phase | specialsummon |  |
+| – | Noisy Gnat (45620686) | effect | Main Phase | level | affects both sides |
 | – | Nopenguin (32623004) | effect | Main Phase, Response | specialsummon |  |
 | – | Number 100: Numeron Dragon (57314798) | xyz | Main Phase | stat | affects both sides |
+| – | Number 101: Silent Honor ARK (48739166) | xyz | Main Phase | attach |  |
 | – | Number 102: Star Seraph Sentry (49678559) | xyz | Main Phase | stat, negate-effects |  |
 | – | Number 105: Battlin' Boxer Star Cestus (59627393) | xyz | Main Phase, Response | battle-protect |  |
 | – | Number 106: Giant Hand (63746411) | xyz | Main Phase, Response | negate-effects |  |
 | – | Number 10: Illumiknight (11411223) | xyz | Main Phase | tograve, draw |  |
 | – | Number 12: Crimson Shadow Armor Ninja (19333131) | xyz | Main Phase, Response | battle-protect, effect-protect |  |
 | – | Number 13: Embodiment of Crime (69058960) | xyz | Main Phase, Response | position |  |
+| – | Number 16: Shock Master (54719828) | xyz | Main Phase | no-activate | affects both sides |
 | – | Number 17: Leviathan Dragon (69610924) | xyz | Main Phase | stat |  |
 | – | Number 20: Giga-Brilliant (47805931) | xyz | Main Phase | stat |  |
 | – | Number 25: Force Focus (64554883) | xyz | Main Phase, Response | negate-effects |  |
@@ -871,35 +949,44 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Number 64: Ronin Raccoon Sandayu (39972129) | xyz | Main Phase | specialsummon | affects both sides |
 | – | Number 66: Master Key Beetle (76067258) | xyz | Main Phase | effect-protect | doubtful tags |
 | – | Number 73: Abyss Splash (36076683) | xyz | Main Phase, Response | stat |  |
-| – | Number 78: Number Archive (29085954) | xyz | Main Phase, Response | specialsummon |  |
+| – | Number 78: Number Archive (29085954) | xyz | Main Phase, Response | specialsummon, attach |  |
+| – | Number 79: Battlin' Boxer Nova Kaiser (71921856) | xyz | Main Phase | attach |  |
 | – | Number 80: Rhapsody in Berserk (93568288) | xyz | Main Phase | tograve, equip |  |
+| – | Number 81: Superdreadnought Rail Cannon Super Dora (49032236) | xyz | Main Phase, Response | immune | affects both sides |
 | – | Number 82: Heartlandraco (31437713) | xyz | Main Phase | cannot-attack, direct-attack |  |
 | – | Number 83: Galaxy Queen (48928529) | xyz | Main Phase | battle-protect, pierce |  |
-| – | Number 88: Gimmick Puppet of Leo (48995978) | xyz | Main Phase | no-battle | doubtful tags |
+| – | Number 88: Gimmick Puppet of Leo (48995978) | xyz | Main Phase | no-battle |  |
 | – | Number 93: Utopia Kaiser (23187256) | xyz | Main Phase | specialsummon |  |
+| – | Number 95: Galaxy-Eyes Dark Matter Dragon (58820923) | xyz | Main Phase | extra-attack |  |
 | – | Number 96: Dark Mist (55727845) | xyz | Main Phase, Response | stat |  |
-| – | Number 98: Antitopian (55470553) | xyz | Main Phase, Response | specialsummon | affects both sides |
+| – | Number 98: Antitopian (55470553) | xyz | Main Phase, Response | specialsummon, attach | affects both sides |
+| – | Number C101: Silent Honor DARK (12744567) | xyz | Main Phase | attach |  |
 | – | Number C102: Archfiend Seraph (67173574) | xyz | Main Phase | stat, negate-effects |  |
-| – | Number C107: Neo Galaxy-Eyes Tachyon Dragon (68396121) | xyz | Main Phase | negate-effects | affects both sides |
+| – | Number C107: Neo Galaxy-Eyes Tachyon Dragon (68396121) | xyz | Main Phase | negate-effects | affects both sides; Tributes |
 | – | Number C43: High Manipulator of Chaos (32446630) | xyz | Main Phase | specialsummon |  |
 | – | Number C80: Requiem in Berserk (20563387) | xyz | Main Phase | tograve, equip | affects both sides |
 | – | Number C92: Heart-eartH Chaos Dragon (47017574) | xyz | Main Phase | negate-effects |  |
 | – | Number C96: Dark Storm (77205367) | xyz | Main Phase, Response | stat |  |
-| – | Number S39: Utopia the Lightning (56832966) | xyz | Main Phase, Response | stat | damage step; doubtful tags |
+| – | Number S0: Utopic ZEXAL (52653092) | xyz | Main Phase, Response | no-activate |  |
+| – | Number S39: Utopia the Lightning (56832966) | xyz | Main Phase, Response | stat | damage step |
 | – | Number Wall (847915) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Numbers Overlay Boost (97738431) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Numbers Overlay Boost (97738431) | trap | Main Phase, Response | attach |  |
 | – | Oafdragon Magician (14920218) | effect_pendulum | Main Phase | tohand |  |
 | – | Obedience Schooled (72537897) | spell | Main Phase | specialsummon |  |
 | – | Obliterate!!! (64043465) | trap | Main Phase, Response | places itself (no tagged activation) | affects both sides; Continuous (copies stack) |
-| – | Odd-Eyes Advent (16494704) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Odd-Eyes Fusion (48144509) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Odd-Eyes Advent (16494704) | spell | Main Phase | ritualsummon |  |
+| – | Odd-Eyes Fusion (48144509) | spell | Main Phase | fusionsummon |  |
+| – | Odd-Eyes Mirage Dragon (67754901) | effect_pendulum | Main Phase, Response | protect |  |
 | – | Odd-Eyes Persona Dragon (21250202) | effect_pendulum | Main Phase, Response | negate-effects | affects both sides |
+| – | Odd-Eyes Raging Dragon (86238081) | xyz_pendulum | Main Phase | place |  |
+| – | Odd-Eyes Rebellion Dragon (45627618) | xyz_pendulum | Main Phase | place |  |
 | – | Odd-Eyes Saber Dragon (19221310) | effect | Main Phase | tograve, specialsummon | Tributes |
 | – | Odin's Eye (88069166) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
+| – | Odin, Father of the Aesir (93483212) | synchro | Main Phase | immune |  |
 | – | Ojama Country (90011152) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Omega Summon (47457347) | trap | Main Phase, Response | tograve, specialsummon |  |
-| – | One for One (2295440) | spell | Main Phase | tograve, specialsummon | doubtful tags |
-| – | Oni-Gami Combo (90470931) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | One for One (2295440) | spell | Main Phase | tograve, specialsummon |  |
+| – | Oni-Gami Combo (90470931) | spell | Main Phase | extra-attack |  |
 | – | Onomatopia (26493435) | spell | Main Phase | places itself (no tagged activation); specialsummon |  |
 | – | Onslaught of the Fire Kings (22993208) | spell | Main Phase | specialsummon |  |
 | – | Oracle of the Herald (79306385) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
@@ -908,13 +995,15 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Overdoom Line (87046457) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Overdrive Teleporter (1834753) | effect | Main Phase | specialsummon | pays 2000 LP |
 | – | Overlay Booster (75214390) | effect | Main Phase | stat |  |
-| – | Overlay Regen (27068117) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Overlay Eater (81816475) | effect | Main Phase | attach |  |
+| – | Overlay Regen (27068117) | spell | Main Phase | attach | affects both sides |
 | – | Overlay Sentinel (39229392) | effect | Main Phase | stat |  |
 | – | Overmind Archfiend (24221808) | synchro | Main Phase | banish |  |
 | – | Overpowering Eye (60577362) | spell | Main Phase | direct-attack |  |
 | – | PSY-Frame Accelerator (51053997) | trap | Main Phase, Response | places itself (no tagged activation); banish | pays 500 LP; Continuous (copies stack) |
 | – | PSY-Frame Circuit (575512) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | PSY-Frame Overload (36970611) | trap | Main Phase, Response | places itself (no tagged activation) | affects both sides; Continuous (copies stack) |
+| – | Pain Painter (21620076) | effect | Main Phase | level |  |
 | – | Painful Decision (1033312) | spell | Main Phase | search, tograve |  |
 | – | Painful Return (57902193) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Paladin of Dark Dragon (71408082) | ritual | Main Phase | specialsummon |  |
@@ -929,9 +1018,9 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Paleozoic Pikaia (24903843) | trap | Response | specialsummon |  |
 | – | Pandemic Dragon (68299524) | effect | Main Phase | stat | affects both sides; doubtful tags |
 | – | Parallel Selection (23327298) | trap | Main Phase, Response | tohand |  |
-| – | Parallel World Fusion (54283059) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Parallel World Fusion (54283059) | spell | Main Phase | fusionsummon |  |
 | – | Paralyzing Chain (79707116) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Particle Fusion (39261576) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Particle Fusion (39261576) | spell | Main Phase | fusionsummon |  |
 | – | Peeking Goblin (52263685) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Pendulum Area (2359348) | trap | Main Phase, Response | destroy |  |
 | – | Pendulum Impenetrable (60434189) | spell | Main Phase, Response | effect-protect |  |
@@ -939,55 +1028,66 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Pendulum Rising (74926274) | spell | Main Phase | tograve, specialsummon | doubtful tags |
 | – | Pendulum Shift (69982329) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Performage Flame Eater (4807253) | effect | Main Phase, Response | specialsummon |  |
+| – | Performage Trapeze Magician (17016362) | xyz | Main Phase, Response | extra-attack |  |
+| – | Performapal Bit Bite Turtle (89113320) | effect_pendulum | Main Phase | level | doubtful tags |
 | – | Performapal Cheermole (17857780) | effect_pendulum | Main Phase | stat | affects both sides; its target may be the opponent's |
 | – | Performapal Dramatic Theater (55553602) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Performapal Flip Hippo (91449532) | effect | Main Phase | position |  |
 | – | Performapal Handstandaccoon (81055000) | effect_pendulum | Main Phase | bounce |  |
+| – | Performapal Monkeyboard (17330916) | effect_pendulum | Main Phase | level |  |
 | – | Performapal Radish Horse (71863024) | effect_pendulum | Main Phase | stat | doubtful tags |
 | – | Performapal Recasting (71705144) | spell | Main Phase | todeck, draw | doubtful tags |
 | – | Performapal Seal Eel (33833230) | effect_pendulum | Main Phase | negate-effects |  |
 | – | Performapal Spikeagle (22091345) | effect | Main Phase | pierce |  |
+| – | Performapal Splashmammoth (52963531) | effect_pendulum | Main Phase | fusionsummon |  |
 | – | Performapal Springoose (128454) | effect | Main Phase | bounce | doubtful tags |
+| – | Performapal Stamp Turtle (65195959) | effect | Main Phase | level | affects both sides |
+| – | Performapal Trump Girl (42002073) | effect_pendulum | Main Phase | fusionsummon |  |
+| – | Performapal Trump Witch (91584698) | effect_pendulum | Main Phase | fusionsummon |  |
 | – | Performapal Turn Toad (4239451) | effect_pendulum | Main Phase, Response | position |  |
-| – | Performapal Uni (7714344) | effect | Main Phase | specialsummon |  |
+| – | Performapal Uni (7714344) | effect | Main Phase, Response | specialsummon |  |
 | – | Phantasmal Lord Ultimitl Bishbaalkin (90884403) | synchro | Main Phase, Response | specialsummon |  |
 | – | Phantom Hand (40555959) | trap | Main Phase, Response | places itself (no tagged activation); banish | Continuous (a second copy waits, unless it has a target) |
 | – | Phantom Knights' Fog Blade (25542642) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Phantom Knights' Spear (98153934) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Phantom Knights' Sword (61936647) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Phoenixian Seed (96553688) | effect | Main Phase | specialsummon |  |
-| – | Photon Chargeman (2618045) | effect | Main Phase | stat | doubtful tags |
+| – | Photon Chargeman (2618045) | effect | Main Phase | stat |  |
 | – | Photon Current (43813459) | trap | Main Phase, Response | stat |  |
 | – | Photon Lead (35848254) | spell | Main Phase, Response | specialsummon |  |
 | – | Photon Pirate (36834155) | effect | Main Phase | stat |  |
-| – | Photon Sanctuary (17418744) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Photon Sanctuary (17418744) | spell | Main Phase | specialsummon |  |
+| – | Photon Satellite (63223260) | effect | Main Phase | level |  |
 | – | Photon Veil (9354555) | spell | Main Phase | search, todeck |  |
 | – | Pianissimo (70899775) | spell | Main Phase, Response | battle-protect, effect-protect |  |
 | – | Piercing Moray (69846323) | effect | Main Phase | stat | Tributes |
 | – | Pixie Ring (46502013) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Plaguespreader Zombie (33420078) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Plaguespreader Zombie (33420078) | effect | Main Phase | specialsummon |  |
 | – | Playful Possum (69529567) | effect | Main Phase | destroy |  |
 | – | Poison Chain (33302407) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Poisonous Winds (95561280) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Pop-Up (15248873) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Poseidra, the Atlantean Dragon (47826112) | effect | Main Phase | specialsummon | Tributes |
-| – | Pot of Dichotomy (98672567) | spell | Main Phase | todeck, draw, no-battle | doubtful tags |
-| – | Pot of Riches (96598015) | spell | Main Phase | todeck, draw | doubtful tags |
+| – | Pot of Dichotomy (98672567) | spell | Main Phase | todeck, draw, no-battle |  |
+| – | Pot of Riches (96598015) | spell | Main Phase | todeck, draw |  |
 | – | Power Filter (19844995) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Power Supplier (55063681) | effect | Main Phase | stat |  |
 | – | Power Tool Mecha Dragon (68084557) | synchro | Main Phase, Response | equip | affects both sides; its target may be the opponent's |
-| – | Power Wall (76403456) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Power-Up Adapter (78586116) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Power Wall (76403456) | trap | Main Phase, Response | no-battle-damage | damage step |
+| – | Power-Up Adapter (78586116) | trap | Main Phase, Response | equip |  |
 | – | Powersink Stone (67234805) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Predaplanet (51858200) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Predaplanet (51858200) | trap | Main Phase, Response | places itself (no tagged activation); fusionsummon | Continuous (copies stack) |
+| – | Predaplant Chlamydosundew (89181134) | effect | Main Phase | fusionsummon |  |
 | – | Predaplant Drosophyllum Hydra (99913726) | effect | Main Phase, Response | stat | affects both sides |
+| – | Predaplant Flytrap (96622984) | effect | Main Phase | level | doubtful tags |
 | – | Predaponics (88069597) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Prediction Ritual (30392583) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Prediction Ritual (30392583) | spell | Main Phase | ritualsummon |  |
 | – | Premature Return (95083785) | trap | Main Phase, Response | specialsummon |  |
 | – | Prevention Star (94303232) | spell | Main Phase | cannot-attack | doubtful tags |
 | – | Pride of the Weak (86016245) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Prideful Roar (66518841) | trap | Main Phase, Response | stat | damage step; doubtful tags |
 | – | Priestess with Eyes of Blue (36734924) | effect | Main Phase, Response | search, tograve |  |
+| – | Primitive Butterfly (98154550) | effect | Main Phase | level |  |
 | – | Primordial Soup (78933589) | spell | Main Phase | places itself (no tagged activation); todeck, draw | doubtful tags; Continuous (copies stack) |
 | – | Prominence, Molten Swordsman (89770167) | effect | Main Phase, Response | stat |  |
 | – | Prophecy Destroyer (56174248) | effect | Main Phase | specialsummon |  |
@@ -1000,12 +1100,14 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Psychic Overload (82633308) | trap | Main Phase, Response | todeck, draw |  |
 | – | Psychic Path (25401880) | spell | Main Phase | tohand | pays 800 LP |
 | – | Psychic Shockwave (72563071) | trap | Main Phase, Response | specialsummon | discards |
+| – | Psychic Snail (58453942) | effect | Main Phase | extra-attack | pays 800 LP |
 | – | Psychic Trigger (55673611) | trap | Main Phase, Response | banish, draw |  |
+| – | Pulao, Wind of the Yang Zing (35089369) | effect | Main Phase, Response | synchrosummon |  |
 | – | Purge Ray (64161630) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Purushaddoll Aeon (78942513) | trap | Main Phase, Response | tograve |  |
 | – | Puzzle Reborn (30585393) | trap | Main Phase, Response | specialsummon |  |
 | – | Pyramid of Wonders (66835946) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Pyroxene Fusion (55824220) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Pyroxene Fusion (55824220) | trap | Main Phase, Response | fusionsummon |  |
 | – | Qlife's End (20447641) | trap | Main Phase, Response | specialsummon |  |
 | – | Qlimate Change (4450854) | trap | Main Phase, Response | tohand |  |
 | – | Quantum Cat (87772572) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
@@ -1016,8 +1118,9 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Radian, the Multidimensional Kaiju (28674152) | effect | Main Phase | specialsummon |  |
 | – | Raging Cloudian (23639291) | trap | Main Phase, Response | specialsummon |  |
 | – | Raiden, Hand of the Lightsworn (77558536) | effect | Main Phase | stat |  |
-| – | Raidraptor - Call (50692511) | spell | Main Phase | specialsummon | doubtful tags |
-| – | Raidraptor - Fuzzy Lanius (5929801) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Raidraptor - Call (50692511) | spell | Main Phase | specialsummon |  |
+| – | Raidraptor - Fuzzy Lanius (5929801) | effect | Main Phase | specialsummon |  |
+| – | Raidraptor - Mimicry Lanius (96345188) | effect | Main Phase | level |  |
 | – | Raidraptor - Nest (8559793) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Raidraptor - Pain Lanius (46589034) | effect | Main Phase | damage, specialsummon | doubtful tags |
 | – | Raidraptor - Rise Falcon (73887236) | xyz | Main Phase | stat |  |
@@ -1026,32 +1129,33 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Raidraptor - Ultimate Falcon (86221741) | xyz | Main Phase | stat |  |
 | – | Raidraptor - Vanishing Lanius (53251824) | effect | Main Phase | specialsummon |  |
 | – | Raigeki Bottle (11741041) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Rank-Down-Magic Numeron Fall (71345905) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic - The Seventh One (57734012) | spell | Main Phase | specialsummon | doubtful tags |
-| – | Rank-Up-Magic Argent Chaos Force (94220427) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Astral Force (45950291) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Barian's Force (47660516) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Cipher Ascension (47882565) | spell | Main Phase, Response | specialsummon |  |
-| – | Rank-Up-Magic Limited Barian's Force (92365601) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Numeron Force (48333324) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Quick Chaos (33252803) | spell | Main Phase, Response | specialsummon |  |
-| – | Rank-Up-Magic Raid Force (41201386) | spell | Main Phase | specialsummon |  |
-| – | Rank-Up-Magic Skip Force (58988903) | spell | Main Phase | specialsummon |  |
-| – | Rapid Warrior (255998) | effect | Main Phase | direct-attack | doubtful tags |
+| – | Rank-Down-Magic Numeron Fall (71345905) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic - The Seventh One (57734012) | spell | Main Phase | specialsummon, attach | doubtful tags |
+| – | Rank-Up-Magic Argent Chaos Force (94220427) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Astral Force (45950291) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Barian's Force (47660516) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Cipher Ascension (47882565) | spell | Main Phase, Response | specialsummon, attach |  |
+| – | Rank-Up-Magic Limited Barian's Force (92365601) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Numeron Force (48333324) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Quick Chaos (33252803) | spell | Main Phase, Response | specialsummon, attach |  |
+| – | Rank-Up-Magic Raid Force (41201386) | spell | Main Phase | specialsummon, attach |  |
+| – | Rank-Up-Magic Skip Force (58988903) | spell | Main Phase | specialsummon, attach |  |
+| – | Rapid Warrior (255998) | effect | Main Phase | direct-attack |  |
 | – | Re-Cover (58695102) | effect | Main Phase | specialsummon | pays 2000 LP |
+| – | Re-dyce-cle (85704698) | trap | Response | synchrosummon |  |
 | – | Re-qliate (20426907) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Reactan, Dragon Ruler of Pebbles (91020571) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Reactan, Dragon Ruler of Pebbles (91020571) | effect | Main Phase | specialsummon | discards |
 | – | Realm of Light (36099620) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Reanimation Wave (60312997) | trap | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Red Cocoon (2542230) | trap | Main Phase, Response | equip | doubtful tags |
-| – | Red Supremacy (50584941) | trap | Main Phase, Response | banish | doubtful tags |
-| – | Red-Eyes Fusion (6172122) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Red Cocoon (2542230) | trap | Main Phase, Response | equip |  |
+| – | Red Supremacy (50584941) | trap | Main Phase, Response | banish |  |
+| – | Red-Eyes Fusion (6172122) | spell | Main Phase | fusionsummon |  |
 | – | Red-Eyes Toon Dragon (31733941) | effect | Main Phase | specialsummon |  |
 | – | Red-Eyes Transmigration (45410988) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Redox, Dragon Ruler of Boulders (90411554) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Redox, Dragon Ruler of Boulders (90411554) | effect | Main Phase | specialsummon | discards |
 | – | Regretful Rebirth (79544790) | trap | Main Phase, Response | specialsummon |  |
 | – | Regulus (20210570) | effect | Main Phase | todeck |  |
-| – | Reinforce Truth (10118318) | trap | Main Phase, Response | specialsummon, no-battle | doubtful tags |
+| – | Reinforce Truth (10118318) | trap | Main Phase, Response | specialsummon, no-battle |  |
 | – | Reinforced Human Psychic Borg (80102359) | effect | Main Phase | stat |  |
 | – | Relay Soul (42776960) | trap | Main Phase, Response | specialsummon |  |
 | – | Release Restraint Wave (98847704) | spell | Main Phase | destroy |  |
@@ -1060,25 +1164,27 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Reptilianne Spawn (21179143) | spell | Main Phase | specialsummon |  |
 | – | Rescue Hamster (50485594) | effect_pendulum | Main Phase | tohand |  |
 | – | Rescue Rabbit (85138716) | effect | Main Phase | specialsummon |  |
-| – | Resonance Device (26864586) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Resonance Device (26864586) | spell | Main Phase | level |  |
 | – | Resonant Destruction (59593925) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Resonator Engine (15576074) | spell | Main Phase | search, todeck |  |
-| – | Resurrection of Chakra (39399168) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Retaliating "C" (46502744) | effect | Main Phase, Response | specialsummon | doubtful tags |
+| – | Resurrection of Chakra (39399168) | spell | Main Phase | ritualsummon |  |
+| – | Retaliating "C" (46502744) | effect | Main Phase, Response | specialsummon |  |
 | – | Return of the Monarchs (61466310) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Return of the Red-Eyes (39387565) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Reversal of Fate (36690018) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Revolving Switchyard (76136345) | spell | Main Phase | places itself (no tagged activation) | discards |
 | – | Rider of the Storm Winds (14235211) | effect | Main Phase | tograve, equip |  |
 | – | Rise to Full Height (19254117) | trap | Main Phase, Response | stat | affects both sides |
-| – | Ritual Beast Ulti-Apelio (86274272) | fusion | Main Phase, Response | tograve, specialsummon | doubtful tags |
-| – | Ritual Beast Ulti-Cannahawk (48063985) | fusion | Main Phase, Response | search, tograve | doubtful tags |
-| – | Ritual Beast Ulti-Pettlephin (12678870) | fusion | Main Phase, Response | tograve, specialsummon | doubtful tags |
+| – | Risebell the Star Psycher (14812659) | effect | Main Phase, Response | level | affects both sides |
+| – | Risebell the Summoner (45103815) | normal_pendulum | Main Phase | level | affects both sides |
+| – | Ritual Beast Ulti-Apelio (86274272) | fusion | Main Phase, Response | tograve, specialsummon |  |
+| – | Ritual Beast Ulti-Cannahawk (48063985) | fusion | Main Phase, Response | search, tograve |  |
+| – | Ritual Beast Ulti-Pettlephin (12678870) | fusion | Main Phase, Response | tograve, specialsummon |  |
 | – | Ritual Beast's Bond (75457624) | spell | Main Phase, Response | specialsummon |  |
-| – | Ritual Buster (54094821) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Ritual Buster (54094821) | trap | Main Phase, Response | no-activate |  |
 | – | Ritual Cage (25796442) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Ritual of Destruction (52913738) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Ritual of Grace (60234913) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Ritual of Destruction (52913738) | spell | Main Phase | ritualsummon |  |
+| – | Ritual of Grace (60234913) | spell | Main Phase | ritualsummon |  |
 | – | Road Warrior (2322421) | synchro | Main Phase | specialsummon |  |
 | – | Robot Buster Destruction Sword (38601126) | effect | Main Phase | tograve, equip |  |
 | – | Ronintoadin (1357146) | effect | Main Phase | specialsummon |  |
@@ -1096,6 +1202,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | SPYRAL Super Agent (41091257) | effect | Main Phase | specialsummon |  |
 | – | SZW - Fenrir Sword (12927849) | effect | Main Phase | tograve |  |
 | – | Saambell the Summoner (45282603) | effect | Main Phase | specialsummon |  |
+| – | Saber Shark (63193879) | effect | Main Phase | level | affects both sides |
 | – | Saber Vault (73787254) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Sacred Serpent's Wake (98850929) | spell | Main Phase, Response | bounce |  |
 | – | Safe Zone (38296564) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
@@ -1105,6 +1212,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Sargasso the D.D. Battlefield (1127737) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Satellarknight Skybridge (18205590) | spell | Main Phase, Response | todeck, specialsummon |  |
 | – | Savage Colosseum (32391631) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Scanner (75198893) | effect | Main Phase | level |  |
 | – | Scarm, Malebranche of the Burning Abyss (84764038) | effect | Main Phase | specialsummon |  |
 | – | Scramble!! Scramble!! (83054225) | spell | Main Phase, Response | specialsummon |  |
 | – | Scrap Factory (28388296) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -1121,7 +1229,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Seal of Wickedness (17874674) | trap | Main Phase, Response | negate-effects | affects both sides; Continuous (a second copy waits, unless it has a target) |
 | – | Sealing Ceremony of Katon (52971944) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Sealing Ceremony of Mokuton (1802450) | trap | Main Phase, Response | places itself (no tagged activation) | Tributes; Continuous (a second copy waits, unless it has a target) |
-| – | Sealing Ceremony of Raiton (42425831) | trap | Main Phase, Response | places itself (no tagged activation) | doubtful tags; Continuous (a second copy waits, unless it has a target) |
+| – | Sealing Ceremony of Raiton (42425831) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Sealing Ceremony of Suiton (81443745) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Searing Fire Wall (47658964) | spell | Main Phase, Response | specialsummon |  |
 | – | Secret Sanctuary of the Spellcasters (25407643) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
@@ -1133,11 +1241,12 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Serpent Suppression (19451302) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Seven Swords Warrior (43366227) | synchro | Main Phase | tograve |  |
 | – | Shaddoll Core (4904633) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| – | Shaddoll Fusion (44394295) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Shaddoll Fusion (44394295) | spell | Main Phase | fusionsummon |  |
 | – | Shadow Impulse (35329581) | trap | Main Phase, Response | specialsummon |  |
 | – | Shapesister (92099232) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Shard of Greed (33904024) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Shared Ride (1372887) | spell | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Shark Fortress (50449881) | xyz | Main Phase | extra-attack |  |
 | – | Shield Warrior (95360850) | effect | Main Phase, Response | battle-protect | damage step |
 | – | Shien's Dojo (47436247) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Shien's Scheme (77847678) | trap | Main Phase, Response | specialsummon |  |
@@ -1149,10 +1258,12 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Shiranui Solitaire (94801854) | effect | Main Phase | specialsummon | Tributes |
 | – | Shiranui Style Samsara (78765160) | trap | Main Phase, Response | places itself (no tagged activation); todeck, draw | Continuous (copies stack) |
 | – | Shiranui Style Synthesis (40005099) | spell | Main Phase | places itself (no tagged activation) | discards; doubtful tags |
+| – | Shogi Lance (32476434) | effect | Main Phase | level |  |
 | – | Shooting Star Dragon (24696097) | synchro | Main Phase, Response | cannot-attack |  |
 | – | Shrine of Mist Valley (4215636) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Shuffle Reborn (14816688) | spell | Main Phase | todeck, draw |  |
 | – | Silent Graveyard (53778229) | spell | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Silent Strider (18235577) | effect | Main Phase | level | affects both sides |
 | – | Silent Wobby (71015787) | effect | Main Phase | specialsummon |  |
 | – | Sinister Shadow Games (77505534) | trap | Main Phase, Response | tograve, position |  |
 | – | Sinister Yorishiro (72497366) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
@@ -1166,14 +1277,16 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Solemn Authority (16308000) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Solidarity (86780027) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Solitaire Magician (28966434) | effect | Main Phase | destroy |  |
+| – | Soprano the Melodious Songstress (62895219) | effect | Main Phase | fusionsummon |  |
 | – | Sorcerous Spell Wall (81231742) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Soul Drain (73599290) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Sound the Retreat! (81665333) | trap | Main Phase, Response | bounce |  |
-| – | Soundproofed (42314669) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Soundproofed (42314669) | spell | Main Phase | no-summon | affects both sides |
 | – | Space Cyclone (69176131) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Space Dragster (92092092) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Spacegate (97151365) | trap | Main Phase, Response | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Speed Warrior (9365703) | effect | Main Phase, Response | stat |  |
+| – | Speedroid Gum Prize (70939418) | effect | Main Phase, Response | synchrosummon |  |
 | – | Speedroid Horse Stilts (17328157) | effect | Main Phase | tograve |  |
 | – | Speedroid Taketomborg (53932291) | effect | Main Phase | specialsummon |  |
 | – | Spell Gear (313513) | spell | Main Phase | destroy, specialsummon |  |
@@ -1182,58 +1295,68 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Spellbook Star Hall (56321639) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Spellbook of Eternity (61592395) | spell | Main Phase | tohand |  |
 | – | Spellbook of Judgment (46448938) | spell | Main Phase, Response | places itself (no tagged activation) |  |
-| – | Spellbook of Wisdom (88616795) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Spellbook of Wisdom (88616795) | spell | Main Phase, Response | immune | affects both sides |
 | – | Spellbook of the Master (56981417) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Spellbreaker of the Ice Barrier (73061465) | effect | Main Phase | no-activate | discards; affects both sides |
 | – | Spider Web (69408987) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Spiders' Lair (26640671) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Spirit Converter (20802187) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
+| – | Spirit Converter (20802187) | spell | Main Phase | places itself (no tagged activation); attach | Continuous (copies stack) |
 | – | Spiritual Beast Apelio (86396750) | effect | Main Phase, Response | stat |  |
 | – | Spiritual Beast Cannahawk (49885567) | effect | Main Phase | banish |  |
 | – | Spiritual Beast Rampengu (88123329) | effect | Main Phase | banish, tograve |  |
 | – | Spiritual Forest (69112325) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Spiritual Light Art - Hijiri (5037726) | trap | Main Phase, Response | specialsummon, negate | Tributes; affects both sides |
 | – | Spore (11747708) | effect | Main Phase | specialsummon |  |
-| – | Sprite's Blessing (37626500) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Sprite's Blessing (37626500) | spell | Main Phase | ritualsummon |  |
 | – | Stand-Off (65384188) | spell | Main Phase | negate-effects | doubtful tags |
-| – | Star Blast (67196946) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Star Changer (63485233) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Star Light, Star Bright (43661068) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Star Blast (67196946) | spell | Main Phase | level | doubtful tags |
+| – | Star Changer (63485233) | spell | Main Phase, Response | level | affects both sides |
+| – | Star Light, Star Bright (43661068) | spell | Main Phase | level |  |
 | – | Star Seraph Sage (44273680) | effect | Main Phase | specialsummon | discards |
 | – | Star Seraph Sword (70668285) | effect | Main Phase | stat |  |
 | – | Star Siphon (70391588) | trap | Main Phase, Response | specialsummon |  |
+| – | Stardust Chronicle Spark Dragon (89474727) | synchro | Main Phase, Response | immune |  |
+| – | Stardust Phantom (80244114) | effect | Main Phase | protect |  |
+| – | Stardust Spark Dragon (83994433) | synchro | Main Phase, Response | protect |  |
+| – | Starfish (44717069) | effect | Main Phase | level |  |
 | – | Starliege Lord Galaxion (40390147) | xyz | Main Phase | specialsummon | doubtful tags |
 | – | Starliege Paladynamo (61344030) | xyz | Main Phase | stat, negate-effects |  |
 | – | Starlight Junktion (1003840) | spell | Main Phase | places itself (no tagged activation); specialsummon | Tributes |
 | – | Statue of Anguish Pattern (23626223) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
-| – | Steelswarm Scout (90727556) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Steam Synchron (83295594) | effect | Main Phase, Response | synchrosummon | doubtful tags |
+| – | Steelswarm Scout (90727556) | effect | Main Phase | specialsummon |  |
 | – | Stegocyber (99733359) | effect | Main Phase, Response | specialsummon | pays 1000 LP; damage step |
 | – | Stellarknight Triverr (42589641) | xyz | Main Phase | tograve |  |
 | – | Stellarnova Wave (5026221) | trap | Main Phase, Response | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Stonehenge Methods (86555018) | trap | Main Phase, Response | specialsummon |  |
 | – | Storm (13210191) | spell | Main Phase | destroy |  |
-| – | Stream, Dragon Ruler of Droplets (27415516) | effect | Main Phase | specialsummon | doubtful tags |
-| – | Strength of Prophecy (13002461) | effect | Main Phase | stat | affects both sides; its target may be the opponent's; doubtful tags |
+| – | Stream, Dragon Ruler of Droplets (27415516) | effect | Main Phase | specialsummon | discards |
+| – | Strength of Prophecy (13002461) | effect | Main Phase | stat | affects both sides; its target may be the opponent's |
 | – | Stygian Dirge (81489939) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Stygian Street Patrol (13521194) | effect | Main Phase | specialsummon |  |
+| – | Suanni, Fire of the Yang Zing (30106950) | effect | Main Phase, Response | synchrosummon |  |
 | – | Substitoad (20663556) | effect | Main Phase | specialsummon | Tributes |
 | – | Subterror Behemoth Burrowing (28369508) | trap | Main Phase, Response | effect-protect; position |  |
 | – | Subterror Cave Clash (68001309) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Subterror Nemesis Warrior (16719140) | effect | Main Phase, Response | tograve, specialsummon | doubtful tags |
+| – | Subterror Nemesis Warrior (16719140) | effect | Main Phase, Response | tograve, specialsummon |  |
 | – | Summon Breaker (18114794) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Summon Gate (29724053) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Summon Limit (23516703) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Summoner Monk (423585) | effect | Main Phase | specialsummon | discards |
 | – | Summoning Curse (61650133) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
+| – | Super Defense Robot Elephan (45496268) | effect | Main Phase | level |  |
 | – | Super Koi Koi (66171432) | spell | Main Phase | specialsummon | Tributes |
-| – | Super Quantal Fairy Alphan (58753372) | effect | Main Phase | tograve, specialsummon |  |
-| – | Super Quantal Mech Ship Magnacarrier (10424147) | spell | Main Phase | places itself (no tagged activation); specialsummon | discards |
-| – | Super Quantal Mech Sword - Magnaslayer (47819246) | trap | Main Phase, Response | equip | doubtful tags |
+| – | Super Quantal Fairy Alphan (58753372) | effect | Main Phase | level |  |
+| – | Super Quantal Mech Ship Magnacarrier (10424147) | spell | Main Phase | places itself (no tagged activation); specialsummon, attach | discards |
+| – | Super Quantal Mech Sword - Magnaslayer (47819246) | trap | Main Phase, Response | equip; extra-attack |  |
 | – | Super Rush Headlong (48422921) | spell | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Super Solar Nutrient (28529976) | spell | Main Phase | specialsummon | Continuous (copies stack) |
 | – | Super Soldier Rebirth (73694478) | trap | Main Phase, Response | tograve, specialsummon |  |
-| – | Super Soldier Ritual (14094090) | spell | Main Phase | places itself (no tagged activation); specialsummon |  |
-| – | Super Soldier Synthesis (45948430) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Super Soldier Ritual (14094090) | spell | Main Phase | ritualsummon; specialsummon |  |
+| – | Super Soldier Shield (799183) | trap | Response | set |  |
+| – | Super Soldier Synthesis (45948430) | spell | Main Phase | ritualsummon |  |
 | – | Superheavy Samurai Flutist (27978707) | effect | Main Phase, Response | specialsummon |  |
+| – | Superheavy Samurai General Jade (42880485) | effect_pendulum | Main Phase | level |  |
 | – | Superheavy Samurai Soulbang Cannon (3064425) | effect | Main Phase, Response | tograve, equip | affects both sides |
 | – | Superheavy Samurai Soulbeads (27756115) | effect | Main Phase | tograve, equip |  |
 | – | Superheavy Samurai Soulbreaker Armor (77679716) | effect | Main Phase | tograve, equip | affects both sides; doubtful tags |
@@ -1245,8 +1368,9 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Superheavy Samurai Soulpiercer (90361010) | effect | Main Phase | tograve, equip |  |
 | – | Superheavy Samurai Soulshield Wall (31181711) | effect | Main Phase | tograve, equip |  |
 | – | Superheavy Samurai Stealth Ninja (50065971) | synchro | Main Phase | direct-attack |  |
+| – | Superheavy Samurai Warlord Susanowo (494922) | synchro | Main Phase, Response | set |  |
 | – | Supply Squad (17626381) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Swallow's Nest (94145683) | spell | Main Phase, Response | specialsummon | doubtful tags |
+| – | Swallow's Nest (94145683) | spell | Main Phase, Response | specialsummon | Tributes |
 | – | Swamp Mirrorer (50277973) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Sweet Corn (74983881) | effect | Main Phase | specialsummon | pays 500 LP |
 | – | Swords at Dawn (25067275) | spell | Main Phase, Response | equip | doubtful tags |
@@ -1255,23 +1379,26 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Sylvan Charity (82016179) | spell | Main Phase | todeck, draw |  |
 | – | Sylvan Princessprout (20579538) | effect | Main Phase | todeck, tograve |  |
 | – | Symph Amplifire (75304793) | spell | Main Phase | places itself (no tagged activation) | doubtful tags |
+| – | Symphonic Warrior Basses (68933343) | effect | Main Phase | level | affects both sides |
 | – | Symphonic Warrior Guitaar (12525049) | effect_pendulum | Main Phase | specialsummon | discards |
 | – | Symphonic Warrior Synthess (49919798) | effect | Main Phase | specialsummon |  |
 | – | Synchro Barrier (21879581) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Synchro Change (36737092) | spell | Main Phase | banish, specialsummon | doubtful tags |
+| – | Synchro Change (36737092) | spell | Main Phase | banish, specialsummon |  |
 | – | Synchro Cracker (41097056) | spell | Main Phase | destroy, todeck |  |
-| – | Synchro Material (14507213) | trap | Main Phase, Response | no-battle | doubtful tags |
+| – | Synchro Material (14507213) | trap | Main Phase, Response | no-battle |  |
 | – | Synchronized Realm (61032879) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | T.G. Catapult Dragon (64898834) | effect | Main Phase | specialsummon |  |
 | – | T.G. Recipro Dragonfly (62560742) | synchro | Main Phase | tograve, specialsummon |  |
+| – | T.G. Wonder Magician (98558751) | synchro | Main Phase, Response | synchrosummon | doubtful tags |
 | – | TGX1-HL (11264180) | spell | Main Phase, Response | destroy |  |
 | – | TGX3-DX2 (3868277) | trap | Main Phase, Response | todeck, draw |  |
 | – | TGX300 (58258899) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Tannhauser Gate (9831539) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Tannhauser Gate (9831539) | spell | Main Phase | level |  |
+| – | Taotie, Shadow of the Yang Zing (99946920) | effect | Main Phase, Response | synchrosummon |  |
 | – | Teleport (6795211) | spell | Main Phase | places itself (no tagged activation); specialsummon | pays 800 LP; Continuous (copies stack) |
-| – | Tellarknight Ptolemaeus (18326736) | xyz | Main Phase, Response | specialsummon | doubtful tags |
+| – | Tellarknight Ptolemaeus (18326736) | xyz | Main Phase, Response | specialsummon, attach |  |
 | – | Temperance of Prophecy (87608852) | effect | Main Phase | specialsummon | Tributes |
-| – | Tempest, Dragon Ruler of Storms (89399912) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Tempest, Dragon Ruler of Storms (89399912) | effect | Main Phase | specialsummon | discards |
 | – | Temple of the Kings (29762407) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Temple of the Six (53819808) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Temple of the Sun (91468551) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
@@ -1281,12 +1408,12 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Terra Firma Gravity (26509612) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | That Grass Looks Greener (11110587) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | That Six (39454112) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | That Wacky Magic! (50427388) | spell | Main Phase | destroy, banish | doubtful tags |
+| – | That Wacky Magic! (50427388) | spell | Main Phase | destroy, banish |  |
 | – | The Agent of Entropy - Uranus (97750534) | effect | Main Phase | tograve |  |
 | – | The Big Saturn (34004470) | effect | Main Phase | stat | pays 1000 LP; discards |
 | – | The Black Stone of Legend (66574418) | effect | Main Phase | specialsummon |  |
 | – | The Blazing Mars (15033525) | effect | Main Phase | specialsummon | doubtful tags |
-| – | The Book of the Law (458748) | spell | Main Phase, Response | specialsummon | doubtful tags |
+| – | The Book of the Law (458748) | spell | Main Phase, Response | specialsummon | Tributes |
 | – | The Claw of Hermos (46232525) | spell | Main Phase | tograve, specialsummon |  |
 | – | The Eye of Timaeus (1784686) | spell | Main Phase | tograve, specialsummon |  |
 | – | The Fabled Chawa (29905795) | effect | Main Phase | tograve, specialsummon |  |
@@ -1302,38 +1429,39 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | The Kaiju Files (11163040) | spell | Main Phase | places itself (no tagged activation) | affects both sides; Continuous (copies stack) |
 | – | The Monarchs Awaken (26822796) | trap | Main Phase, Response | negate-effects |  |
 | – | The Monarchs Erupt (48716527) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | The Monarchs Stormforth (79844764) | spell | Main Phase, Response | tribute-theirs | doubtful tags |
+| – | The Monarchs Stormforth (79844764) | spell | Main Phase, Response | tribute-theirs |  |
 | – | The Nordic Lights (50433147) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | The Phantom Knights of Dark Gauntlets (24212820) | trap | Main Phase, Response | tograve; specialsummon |  |
 | – | The Phantom Knights of Ragged Gloves (63821877) | effect | Main Phase | tograve | doubtful tags |
 | – | The Phantom Knights of Shade Brigandine (98827725) | trap | Main Phase, Response | specialsummon |  |
 | – | The Phantom Knights of Shadow Veil (77462146) | trap | Main Phase, Response | stat; specialsummon |  |
 | – | The Phantom Knights of Tomb Shield (51606429) | trap | Main Phase, Response | specialsummon; negate-effects |  |
-| – | The Phantom Knights' Rank-Up-Magic Launch (3298689) | spell | Main Phase, Response | specialsummon |  |
-| – | The Prime Monarch (54241725) | trap | Main Phase, Response | places itself (no tagged activation); todeck, draw | doubtful tags; Continuous (copies stack) |
+| – | The Phantom Knights' Rank-Up-Magic Launch (3298689) | spell | Main Phase, Response | specialsummon, attach; attach |  |
+| – | The Prime Monarch (54241725) | trap | Main Phase, Response | places itself (no tagged activation); todeck, draw | Continuous (copies stack) |
 | – | The Resolute Meklord Army (59371387) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | The Seal of Orichalcos (48179391) | spell | Main Phase | destroy |  |
-| – | The Terminus of the Burning Abyss (44771289) | spell | Main Phase | places itself (no tagged activation) | affects both sides; its target may be the opponent's |
+| – | The Terminus of the Burning Abyss (44771289) | spell | Main Phase | fusionsummon | affects both sides; its target may be the opponent's |
 | – | The True Name (39913299) | spell | Main Phase | search, tograve, specialsummon |  |
 | – | The Winged Dragon of Ra - Sphere Mode (10000080) | effect | Main Phase | specialsummon |  |
 | – | The World Tree (5973663) | spell | Main Phase | places itself (no tagged activation) | affects both sides; its target may be the opponent's; Continuous (copies stack) |
 | – | Thor, Lord of the Aesir (30604579) | synchro | Main Phase | negate-effects |  |
-| – | Tidal, Dragon Ruler of Waterfalls (26400609) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Thunder King, the Lightningstrike Kaiju (48770333) | effect | Main Phase | no-activate, extra-attack |  |
+| – | Tidal, Dragon Ruler of Waterfalls (26400609) | effect | Main Phase | specialsummon | discards |
 | – | Ties of the Brethren (40450317) | spell | Main Phase | specialsummon, no-battle | pays 2000 LP |
 | – | Tiki Curse (3129635) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Tiki Soul (49514333) | trap | Main Phase, Response | specialsummon | Continuous (copies stack) |
 | – | Timaeus the Knight of Destiny (53315891) | fusion | Main Phase, Response | stat | affects both sides; damage step |
 | – | Time Machine (80987696) | trap | Main Phase, Response | specialsummon |  |
-| – | Time Passage (94068856) | spell | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Time Passage (94068856) | spell | Main Phase, Response | level |  |
 | – | Token Stampede (14342283) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Token Sundae (52971673) | spell | Main Phase | destroy |  |
 | – | Toon Mask (79447365) | trap | Main Phase, Response | specialsummon |  |
-| – | Toon Rollback (70560957) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Toon Rollback (70560957) | spell | Main Phase | extra-attack |  |
 | – | Tour of Doom (62784717) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Toy Vendor (70245411) | spell | Main Phase | places itself (no tagged activation); tograve, draw, specialsummon | discards; Continuous (copies stack) |
 | – | Trance Archfiend (94283662) | effect | Main Phase | discard |  |
 | – | Transforming Sphere (66094973) | effect | Main Phase | discard |  |
-| – | Transmodify (5288597) | spell | Main Phase | tograve, specialsummon | doubtful tags |
+| – | Transmodify (5288597) | spell | Main Phase | tograve, specialsummon |  |
 | – | Trap Stun (59616123) | trap | Main Phase, Response | negate-effects |  |
 | – | Trap of Darkness (79766336) | trap | Main Phase, Response | banish | pays 1000 LP; doubtful tags |
 | – | Trial and Tribulation (26285788) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -1347,7 +1475,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Tricky Spell 4 (75622824) | spell | Main Phase, Response | specialsummon |  |
 | – | Trifortressops (12275533) | effect | Main Phase, Response | specialsummon |  |
 | – | Tsukumo Slash (25334372) | spell | Main Phase, Response | stat | damage step |
-| – | Tuner's High (85821180) | spell | Main Phase | tograve, specialsummon | doubtful tags |
+| – | Tuner's High (85821180) | spell | Main Phase | tograve, specialsummon |  |
 | – | Tuning Magician (54941203) | effect | Main Phase | specialsummon |  |
 | – | Turnabout (74611888) | trap | Main Phase, Response | position | affects both sides |
 | – | Twin Photon Lizard (29455728) | fusion | Main Phase | specialsummon |  |
@@ -1357,42 +1485,44 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Tyrant's Throes (55271628) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Tyrant's Tirade (76721030) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Tyrant's Tummyache (48357738) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | U.A. Goalkeeper (9485511) | effect | Main Phase, Response | protect |  |
 | – | U.A. Midfielder (72491806) | effect | Main Phase, Response | bounce, specialsummon |  |
 | – | U.A. Penalty Box (70043345) | trap | Main Phase, Response | places itself (no tagged activation); banish | Continuous (copies stack) |
 | – | U.A. Signing Deal (43658697) | spell | Main Phase | specialsummon |  |
 | – | U.A. Stadium (19814508) | spell | Main Phase | places itself (no tagged activation) |  |
-| – | Umbral Horror Ghost (59708927) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Umbral Horror Ghost (59708927) | effect | Main Phase | specialsummon |  |
 | – | Umbral Horror Ghoul (7152333) | effect | Main Phase | specialsummon |  |
 | – | Unexpected Dai (911883) | spell | Main Phase | specialsummon |  |
 | – | Unformed Void (38180759) | xyz | Main Phase, Response | stat |  |
-| – | Uni-Zombie (49959355) | effect | Main Phase | discard | affects both sides; doubtful tags |
+| – | Uni-Zombie (49959355) | effect | Main Phase | discard | affects both sides |
 | – | Unification (95352218) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
-| – | Unification of the Cubic Lords (34325937) | trap | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Unification of the Cubic Lords (34325937) | trap | Main Phase, Response | fusionsummon |  |
 | – | Union Attack (60399954) | spell | Main Phase | cannot-attack |  |
 | – | Union Scramble (39778366) | trap | Main Phase, Response | tograve, specialsummon; tohand |  |
 | – | Unpossessed (25704359) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Upstart Golden Ninja (58911105) | effect | Main Phase | specialsummon |  |
 | – | Urgent Ritual Art (38844957) | trap | Main Phase, Response | banish | doubtful tags |
-| – | Urgent Tuning (94634433) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Urgent Tuning (94634433) | trap | Main Phase, Response | synchrosummon | doubtful tags |
 | – | Utopian Aura (59070329) | trap | Main Phase, Response | effect-protect |  |
 | – | V Salamander (33725002) | effect | Main Phase | tograve, equip | doubtful tags |
 | – | Vain Betrayer (94933468) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Valhalla, Hall of the Fallen (1353770) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Vampire Grace (40607210) | effect | Main Phase | tograve | doubtful tags |
 | – | Vampire Kingdom (62188962) | spell | Main Phase | places itself (no tagged activation) |  |
+| – | Vanadis of the Nordic Ascendant (61777313) | effect | Main Phase | level |  |
 | – | Vanguard of the Dragon (77135531) | effect | Main Phase | stat |  |
 | – | Vanity's Emptiness (5851097) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Variable Form (64038662) | trap | Main Phase, Response | places itself (no tagged activation); specialsummon, equip | Continuous (copies stack) |
 | – | Verdant Sanctuary (80402389) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Vertical Landing (904185) | spell | Main Phase, Response | specialsummon | Tributes |
 | – | Vijam the Cubic Seed (15610297) | effect | Main Phase | specialsummon |  |
-| – | Virus Cannon (54591086) | trap | Main Phase, Response | tograve | doubtful tags |
+| – | Virus Cannon (54591086) | trap | Main Phase, Response | tograve | Tributes |
 | – | Void Expansion (34822850) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Void Feast (31548814) | trap | Main Phase, Response | specialsummon |  |
-| – | Void Imagination (31444249) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Void Imagination (31444249) | spell | Main Phase | places itself (no tagged activation); fusionsummon | Continuous (a second copy waits, unless it has a target) |
 | – | Void Launch (94432298) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
 | – | Void Purification (61965407) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
-| – | Void Seer (8437145) | spell | Main Phase, Response | places itself (no tagged activation) |  |
+| – | Void Seer (8437145) | spell | Main Phase, Response | immune |  |
 | – | Void Trap Hole (1005587) | trap | Main Phase, Response | destroy |  |
 | – | Void Vanishment (78748366) | spell | Main Phase | places itself (no tagged activation) | discards; Continuous (copies stack) |
 | – | Vylon Element (92035412) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
@@ -1401,7 +1531,8 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Vylon Polytope (65659181) | spell | Main Phase, Response | tograve, specialsummon |  |
 | – | Vylon Sphere (75886890) | effect | Main Phase | equip |  |
 | – | Vylon Stigma (10712320) | effect | Main Phase, Response | equip |  |
-| – | War-Lion Ritual (54539105) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | War-Lion Ritual (54539105) | spell | Main Phase | ritualsummon |  |
+| – | Watch Dog (86889202) | effect | Main Phase | set | discards |
 | – | Water Hazard (49669730) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Wattcannon (95084054) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Wattcastle (58924378) | spell | Main Phase | places itself (no tagged activation) |  |
@@ -1418,32 +1549,35 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Wind-Up Factory (95714077) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Wind-Up Hunter (16923472) | effect | Main Phase | tograve | Tributes |
 | – | Wind-Up Rabbit (42874792) | effect | Main Phase, Response | banish |  |
+| – | Wind-Up Shark (25484449) | effect | Main Phase | level |  |
 | – | Wind-Up Soldier (12299841) | effect | Main Phase | stat |  |
 | – | Wind-Up Zenmaister (68597372) | xyz | Main Phase | position |  |
-| – | Windwitch - Ice Bell (43722862) | effect | Main Phase | specialsummon | doubtful tags |
+| – | Windwitch - Ice Bell (43722862) | effect | Main Phase | specialsummon |  |
 | – | Windwitch - Snow Bell (70117860) | effect | Main Phase | specialsummon |  |
 | – | Winged Kuriboh LV9 (33776734) | effect | Main Phase, Response | specialsummon |  |
 | – | Wizard Buster Destruction Sword (2602411) | effect | Main Phase | tograve, equip |  |
-| – | Wolf in Sheep's Clothing (83546647) | trap | Main Phase, Response | specialsummon | damage step; doubtful tags |
+| – | Wolf in Sheep's Clothing (83546647) | trap | Main Phase, Response | specialsummon | damage step |
 | – | Wonder Balloons (78574395) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Wonder Clover (38568567) | spell | Main Phase | cannot-attack |  |
-| – | Wonder Xyz (73860462) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Wonder Xyz (73860462) | trap | Main Phase, Response | xyzsummon | doubtful tags |
 | – | World Carrotweight Champion (44928016) | effect | Main Phase | specialsummon |  |
-| – | Worm Bait (43140791) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Worm Bait (43140791) | spell | Main Phase | specialsummon |  |
 | – | Worm Call (28506708) | spell | Main Phase | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
 | – | Worm Erokin (14936691) | effect | Main Phase | position |  |
 | – | Worm Queen (81254059) | effect | Main Phase | specialsummon | Tributes |
+| – | Worm Tentacles (30299166) | effect | Main Phase | extra-attack |  |
 | – | Worm Yagan (47111934) | effect | Main Phase | specialsummon |  |
 | – | Wrath of Neos (52098461) | spell | Main Phase | destroy, todeck |  |
 | – | X-Saber Souza (63612442) | synchro | Main Phase | effect-protect | Tributes |
 | – | XX-Saber Gottoms (52352005) | synchro | Main Phase | tograve | Tributes |
 | – | Xiangke Magician (71692913) | effect_pendulum | Main Phase, Response | negate-effects | affects both sides |
 | – | Xing Zhen Hu Replica (40736921) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Xyz Agent (72502414) | effect | Main Phase | attach |  |
 | – | Xyz Change Tactics (11705261) | spell | Main Phase | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Xyz Dimension Splash (71541986) | trap | Main Phase, Response | places itself (no tagged activation) |  |
 | – | Xyz Override (32999573) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Xyz Reception (74728028) | spell | Main Phase | specialsummon |  |
-| – | Xyz Shift (8339504) | spell | Main Phase | specialsummon | doubtful tags |
+| – | Xyz Shift (8339504) | spell | Main Phase | specialsummon, attach | Tributes |
 | – | Xyz Territory (4545854) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Xyz Veil (96457619) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Xyz-Raypierce (86559484) | effect | Main Phase | specialsummon |  |
@@ -1451,7 +1585,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Yang Zing Creation (30398342) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | Yang Zing Path (17183908) | spell | Main Phase | todeck, draw |  |
 | – | Yang Zing Prana (43577607) | spell | Main Phase | places itself (no tagged activation) | affects both sides; Continuous (copies stack) |
-| – | Yang Zing Unleashed (77783947) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
+| – | Yang Zing Unleashed (77783947) | trap | Main Phase, Response | places itself (no tagged activation); synchrosummon | doubtful tags; Continuous (a second copy waits, unless it has a target) |
 | – | Yellow-Bellied Oni (53090623) | effect | Main Phase | stat | affects both sides |
 | – | Yosen Training Grounds (27918963) | spell | Main Phase | places itself (no tagged activation); bounce | Continuous (copies stack) |
 | – | Yosen Whirlwind (79861914) | spell | Main Phase | places itself (no tagged activation) | Continuous (a second copy waits, unless it has a target) |
@@ -1465,8 +1599,9 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | ZW - Ultimate Shield (18865703) | effect | Main Phase | tograve |  |
 | – | ZW - Unicorn Spear (76080032) | effect | Main Phase | tograve |  |
 | – | Zefra Path (5255013) | spell | Main Phase | todeck | doubtful tags; Continuous (a second copy waits, unless it has a target) |
+| – | Zefrasaber, Swordmaster of the Nekroz (84388461) | effect_pendulum | Main Phase | ritualsummon |  |
 | – | Zekt Conversion (74854609) | trap | Main Phase, Response | equip |  |
-| – | Zenmaiday (83319610) | trap | Main Phase, Response | places itself (no tagged activation); specialsummon | Continuous (copies stack) |
+| – | Zenmaiday (83319610) | trap | Main Phase, Response | places itself (no tagged activation); attach | Continuous (copies stack) |
 | – | Zenmailstrom (91422370) | trap | Main Phase, Response | specialsummon | Tributes |
 | – | Zenmairch (29999161) | trap | Main Phase, Response | bounce, specialsummon |  |
 | – | Zero Force (17521642) | trap | Main Phase, Response | stat | affects both sides |
@@ -1475,5 +1610,7 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Zodiac Sign (675319) | spell | Main Phase | places itself (no tagged activation) |  |
 | – | Zombie World (4064256) | spell | Main Phase | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
 | – | Zoodiac Barrage (46060017) | spell | Main Phase | places itself (no tagged activation); destroy, specialsummon | Continuous (copies stack) |
-| – | Zoodiac Combo (73881652) | trap | Main Phase, Response | places itself (no tagged activation); todeck, draw |  |
+| – | Zoodiac Combo (73881652) | trap | Main Phase, Response | attach; todeck, draw |  |
 | – | Zoodiac Ratpier (78872731) | effect | Main Phase | specialsummon |  |
+| – | Zoodiac Tigermortar (11510448) | xyz | Main Phase | attach | doubtful tags |
+| – | Zoodiac Whiptail (31755044) | effect | Main Phase, Response | attach |  |

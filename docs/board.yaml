@@ -95,14 +95,15 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: YGO-275
-    title: Misplay sweep, March 2017
+  - id: YGO-276
+    title: Tag reader for 2017 scripts
     status: doing
     epic: bots-2017
     notes: >
-      Four 2017 decks (Blackwings, HEROes, Igknights, Metalfoes) bot against bot, 36 duels read with the bot's reasons
-      (humanDuels a= b= why=true). Fixed: revivals bring back Fusion/Synchro/Xyz monsters that were summoned; Sirocco
-      gathers the attack; two Scales are set for one monster. Then Theo tests the 2017 bot duels.
+      Done while Theo was away (2026-12-27). The reader now reads Fusion and Ritual Spells, Xyz attaching, locks on
+      players, functions written in place for every card and most costs: 2017 fallback cards with no tags 148 to 81,
+      doubtful 166 to 83, costs not understood 353 to 19. 128 2008 cards changed, each read by hand; 2008 duels the
+      same (docs/bot-card-rules.md, "Tag reader for 2017 scripts").
 
   - id: bots-twin-twisters-trade
     title: Twin Twisters trades two for two
@@ -122,18 +123,6 @@ items:
       Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck (Oafdragon, D/D Savant Thomas). Also
       setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
       Worth doing if Pendulum decks' duels show them: the YGO-275 sweep (Igknights, Metalfoes) didn't.
-
-  - id: bots-2017-tag-reader
-    title: Tag reader for 2017 scripts
-    status: next
-    epic: bots-2017
-    notes: >
-      Before card rules can judge 2017 cards, the tags have to describe them: 148 fallback cards untagged, 196 with
-      doubtful tags, 458 that "place themselves" with no tagged activation (Continuous and Field cards), 25 tag-audit
-      differences (pools/tag-audit-2017.md). Extend tools/card_tags.py, highest-count patterns first.
-      From YGO-221: functions written in place (SetOperation(function() ... end)) are read for Xyz only; for every
-      card they add effects to 2008 cards too (Call of the Haunted, Firewall, Judgment of the Pharaoh), so check those.
-      57 Xyz have a material effect with no action the reader knows (Abyss Dweller, Number 101).
 
   - id: bots-2017-card-rules
     title: Card rules for the 2017 fallback cards
@@ -185,21 +174,6 @@ items:
     needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
 
   # ---- Smarter bots (experiments) ----
-  - id: YGO-264
-    title: "Hard bot confirms its skips and holds battle tricks; Reflect Bounder never Set"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo's hard-bot duels of 2026-12-26 (Khuf, 18 duels): the Harpies went to battle with an empty field and summoned
-      after it; Reflect Bounder was Set against an Insect Knight. Replays put 4 playouts a side mostly measuring luck
-      (Harpies: 0.60 against 0.56 over 300 a side). Going to battle is tried only with a monster that can attack, and
-      going to battle or ending the turn in place of the rules' pick needs 16 fresh playouts each to agree (more than 3
-      in 16 better); of the 17 changes in those duels, 7 no longer happen. Confirming every change kept 4 of 17 but cost
-      the hard bot its lead (Monarchs vs Zombies, 100 paired duels: 70%, today's bot's rate; skips only: 75%; before:
-      80%; the three within noise of each other). Reflect Bounder joins Grand Mole as never Set, and never goes to
-      Defense Position. Theo: Shrink has gone on Defense Position monsters before; the hard bot no longer tries a
-      Quick-Play or Trap battle trick in its Main Phase (duel 13's Main Phase 2 Shrink on Marshmallon).
-
   - id: engine-hang
     title: A duel that never returns from the native core
     status: idea

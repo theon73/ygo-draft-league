@@ -174,7 +174,11 @@ class FurtherTargetsTest {
             java.util.Map.entry("Arcana Call", "2017: an Arcana Force monster's effect borrowed"),
             java.util.Map.entry("Monster Slots", "2017: a draw for a Level match"),
             java.util.Map.entry("Fusion Fright Waltz", "2017: burn from destroying two monsters"),
-            java.util.Map.entry("Solitaire Magician", "2017: its first target's action isn't hinted"));
+            java.util.Map.entry("Solitaire Magician", "2017: its first target's action isn't hinted"),
+            // YGO-276: the tag reader reads Duel.Overlay now: material from the bot's own Graveyard to its own Xyz.
+            java.util.Map.entry("Heraldic Beast Twin-Headed Eagle", "2017: Xyz material from its own Graveyard"),
+            java.util.Map.entry("Constellar Tempest", "2017: Xyz material from its own Graveyard"),
+            java.util.Map.entry("Zoodiac Tigermortar", "2017: Xyz material from its own Graveyard"));
 
     @Test
     void everyCardWithFurtherTargetsIsWeighedByARuleThatCountsThem() {

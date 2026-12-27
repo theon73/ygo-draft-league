@@ -2245,6 +2245,60 @@ else to summon, and discarded in battle for its ATK (five times in these duels).
 **Left for later** (board item `bots-twin-twisters-trade`): Twin Twisters is passed over when it would trade two cards
 for two (gain 0), where a person would often take the trade on two set cards before attacking.
 
+## Tag reader for 2017 scripts (YGO-276)
+
+2026-12-27, done while Theo was away; nothing here is a gameplay rule. The tags describe what a card does
+(`tools/card_tags.py`, `src/main/resources/bot/card-tags.jsonl`); the rules decide when. Card rules for the cards still
+on the fallback are the next ticket (YGO-277). Tested in `TagReader2017Test`.
+
+**What the reader reads now:**
+
+- **Fusion and Ritual Spells.** The scripts build them with helpers (`Fusion.CreateSummonEff`, Polymerization's
+  `Fusion.RegisterSummonEff`, `Fusion.SummonEffOP` in an ordinary effect, `Ritual.AddProc...`, `Ritual.CreateProc`), so
+  Polymerization and every Ritual Spell had no tags. Now: `fusionsummon` (from the Extra Deck) and `ritualsummon` (from
+  the hand). A Synchro or Xyz Summon an effect makes is `synchrosummon` / `xyzsummon` (Urgent Tuning, Wonder Xyz).
+- **Attaching material** (`Duel.Overlay`): `attach`, with the side it takes from. Number 101: Silent Honor ARK attaches
+  the opponent's Special Summoned monster, a removal no rule counts yet (YGO-277).
+- **Locks on players**, from what an effect registers: `no-activate`, `no-summon`, with the side they reach
+  (Anti-Magic Arrows: both; Sonic Jammer's flip: the opponent). A lock on the player's own side alone ("you can't
+  Special Summon this turn") is a drawback, so it isn't the effect; as a cost it's `lock-self` (Scapegoat). Also
+  `extra-attack`, `level`, `immune`, `protect`, `no-battle-damage`. Only for an effect the player uses: what a resolving
+  effect registers on a card for a while (Level Tuning's -1 Level) isn't read as another effect of the card.
+- **Functions written in place, for every card**, over several lines (YGO-221 read them for Xyz Monsters only), and
+  `place` (`Duel.MoveToField`: Crystal Pair puts a Crystal Beast in the Spell & Trap Zone) and `set` (`Duel.SSet`).
+- **Costs.** 353 effects had a cost the reader didn't understand; 19 now. A cost function that only sets a label means
+  the target function pays (Metamorphosis' Tribute, Gift of the Martyr's monster): that one is read. `Cost.Discard`,
+  `Cost.Replaceable`, the Dragon Rulers' discards, a reveal, cards back to the Deck or hand (Card Trader), a restriction
+  taken on (`lock-self`), Continuous Traps' `aux.RemainFieldCost` (nothing paid).
+
+**My calls:**
+
+- **Enemy Controller keeps its cost unread.** It Tributes for its second mode only; tagged as a Tribute, the bot would
+  think its position mode needs a monster to pay. Any cost paid in a target function that picks a mode stays unread.
+- **The Immortal of Thunder keeps no tagged effect** (`pools/tag-overrides.jsonl`): its flip's 3000 LP comes with a 5000
+  loss when it leaves the field, which no tag holds, so the 3000 alone would make flipping it look good.
+
+**The 2008 cards it changes**, each read by hand (128 of the 2,715). 64 only in their costs, now read. 64 in their
+effects: the 22 Ritual Spells and 5 Fusion Spells (still judged by the same coverage rules as before: their routes
+don't change); Call of the Haunted, Escape from the Dark Dimension, Soul Resurrection, Mask of Dispel ("destroy it when
+the monster leaves": a lasting effect, never matched to an activation); Firewall's attack negation (judged by the attack
+Trap rules now, not the fallback); Dust Tornado's "then Set a card"; the floodgate monsters' locks (Sage of Silence,
+Sonic Jammer, Guard Dog: flip or forced, nothing for the bot to choose); the Crystal Beasts' placing (Crystal Pair,
+Crystal Tree, Crystal Release, Crystal Blessing, Counter Gem, Sapphire Pegasus: `place`, which no rule reads, so they
+play as before), Destiny Board's and The First Sarcophagus' forced placing. Three 2008 monsters'
+effects are visible to the coverage report for the first time (Gray Wing, Evil HERO Infernal Gainer, Sasuke Samurai #2):
+the bot already used them whenever offered, untagged; they're YGO-277's.
+
+**Numbers**, the March 2017 pool: fallback cards with no tags 148 → 81, with doubtful tags 166 → 83; the review list
+(`pools/tags-review.md`) 1,147 → 887 cards. The coverage report lists 1,564 cards on the fallback against 1,430: no card
+left a rule, the 134 more are effects the bot already used untagged and the report now sees (55 Level changes, the
+Synchro, Xyz and Fusion Summons by effect, attaching).
+
+**Not yet:** a Continuous Spell or Trap's lasting effect (436 2017 fallback cards "place themselves": activating them
+only puts them on the field, so what they do isn't an activation's tag); variable damage, recover and draw amounts
+(about 380, mostly fine: the amount depends on the duel); 227 filters with a check the reader can't follow (mostly
+numbers from the duel).
+
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 
 From Theo's bot duels and player testing, 2026-12-17. Before this a monster with 0 ATK "held the field" on an empty

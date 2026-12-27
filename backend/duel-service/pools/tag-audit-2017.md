@@ -1,6 +1,6 @@
 # Tag audit (YGO-199)
 
-Pool `pools/tcg-2017-03-31.tsv`. 1410 cards with a targeting effect the bot starts itself; 414 activated on the audit's boards; 25 where the engine's targets and the tag's differ.
+Pool `pools/tcg-2017-03-31.tsv`. 1502 cards with a targeting effect the bot starts itself; 441 activated on the audit's boards; 29 where the engine's targets and the tag's differ.
 
 Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/tag-audit.md"`.
 
@@ -117,6 +117,17 @@ Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/
 - tag: ignition [bounce], side both, zone monster, filter []
   - the tag admits, the engine doesn't offer: mine: 31477025 Set Defense monster L5 2100/1300 race 0x80 attr 0x4
 
+### Harmonic Waves (58441120)
+
+- tag: activate [level], side both, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 1184620 face-up Attack monster L4 1500/1200 race 0x1 attr 0x1; theirs: 3134241 face-up Defense monster L4 1500/800 race 0x800 attr 0x8
+- tag: activate [level], side both, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 3134241 face-up Defense monster L4 1500/800 race 0x800 attr 0x8; theirs: 15480588 face-up Attack monster L4 1500/1200 race 0x80000 attr 0x1
+- tag: activate [level], side both, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 15480588 face-up Attack monster L4 1500/1200 race 0x80000 attr 0x1; theirs: 2118022 face-up Attack monster L4 1500/900 race 0x40 attr 0x2; theirs: 7459013 face-up Defense monster L4 1800/1500 race 0x8 attr 0x20
+- tag: activate [level], side both, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 2118022 face-up Attack monster L4 1500/900 race 0x40 attr 0x2; mine: 7459013 face-up Defense monster L4 1800/1500 race 0x8 attr 0x20; theirs: 1184620 face-up Attack monster L4 1500/1200 race 0x1 attr 0x1
+
 ### Lightray Daedalus (38737148)
 
 - tag: ignition [destroy], side both, zone field, filter []
@@ -197,12 +208,35 @@ Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/
 - tag: quick [specialsummon], side own, zone grave, filter [monster, set:SET_THE_PHANTOM_KNIGHTS]
   - the engine offers, the tag rules out: mine: 2118022 face-up Attack monster L4 1500/900 race 0x40 attr 0x2; mine: 7459013 face-up Defense monster L4 1800/1500 race 0x8 attr 0x20; mine: 11761845 face-up Attack monster L6 2400/2150 race 0x8 attr 0x20; theirs: 32864 face-up Attack monster L3 1200/900 race 0x10 attr 0x20; theirs: 487395 face-up Defense monster L1 400/1200 race 0x40 attr 0x2; theirs: 1184620 face-up Attack monster L4 1500/1200 race 0x1 attr 0x1
 
+### Predaplant Flytrap (96622984)
+
+- tag: ignition [level], side opp, zone monster, filter []
+  - the tag admits, the engine doesn't offer: theirs: 3557275 Set Defense monster L1 0/1000 race 0x8 attr 0x10
+- tag: ignition [level], side opp, zone monster, filter []
+  - the tag admits, the engine doesn't offer: theirs: 18108166 Set Defense monster L4 2000/0 race 0x800000 attr 0x20
+- tag: ignition [level], side opp, zone monster, filter []
+  - the tag admits, the engine doesn't offer: theirs: 31477025 Set Defense monster L5 2100/1300 race 0x80 attr 0x4
+- tag: ignition [level], side opp, zone monster, filter []
+  - the tag admits, the engine doesn't offer: theirs: 549481 Set Defense monster L4 500/2000 race 0x4000 attr 0x1
+
 ### Predaplant Pterapenthes (26308721)
 
 - tag: ignition [control], side opp, zone monster, filter [faceup]
   - the tag admits, the engine doesn't offer: theirs: 15480588 face-up Attack monster L4 1500/1200 race 0x80000 attr 0x1
 - tag: ignition [control], side opp, zone monster, filter [faceup]
   - the tag admits, the engine doesn't offer: theirs: 1184620 face-up Attack monster L4 1500/1200 race 0x1 attr 0x1
+
+### Resonance Device (26864586)
+
+- tag: activate [level], side own, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 2118022 face-up Attack monster L4 1500/900 race 0x40 attr 0x2
+- tag: activate [level], side own, zone monster, filter [faceup]
+  - the tag admits, the engine doesn't offer: mine: 2118022 face-up Attack monster L4 1500/900 race 0x40 attr 0x2; mine: 7459013 face-up Defense monster L4 1800/1500 race 0x8 attr 0x20
+
+### Star Light, Star Bright (43661068)
+
+- tag: activate [level], side own, zone monster, filter [faceup, level>=1]
+  - the tag admits, the engine doesn't offer: mine: 32864 face-up Attack monster L3 1200/900 race 0x10 attr 0x20
 
 ### Tragoedia (98777036)
 
@@ -277,6 +311,8 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Artifact Ignition (29223325): never offered to activate on these boards
 - Asceticism of the Six Samurai (27821104): never offered to activate on these boards
 - Asleep at the Switch (99657399): never offered to activate on these boards
+- Assault Blackwing - Kunai the Drizzle (70456282): never offered to activate on these boards
+- Assault Blackwing - Onimaru the Divine Thunder (80773359): error: the duel can't be played: player 0 starting board: Assault Blackwing - Onimaru the Divine Thunder (80773359) can't be in the hand
 - Assault Blackwing - Raikiri the Rain Shower (16051717): error: the duel can't be played: player 0 starting board: Assault Blackwing - Raikiri the Rain Shower (16051717) can't be in the hand
 - Assault Mercenary (77036039): never offered to activate on these boards
 - Assault Revival (56252810): never offered to activate on these boards
@@ -292,6 +328,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Battle Waltz (15629801): never offered to activate on these boards
 - Battleguard Howling (78621186): never offered to activate on these boards
 - Battlestorm (69695704): never offered to activate on these boards
+- Battlin' Boxer Big Bandage (86325573): never offered to activate on these boards
 - Battlin' Boxer Rib Gardna (24184846): never offered to activate on these boards
 - Battlin' Boxing Spirits (36916401): never offered to activate on these boards
 - Beacon of White (50371210): never offered to activate on these boards
@@ -321,6 +358,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Blackwing - Hurricane the Tornado (36442179): never offered to activate on these boards
 - Blackwing - Vayu the Emblem of Honor (72714392): never offered to activate on these boards
 - Blackwing Tamer - Obsidian Hawk Joe (81983656): error: the duel can't be played: player 0 starting board: Blackwing Tamer - Obsidian Hawk Joe (81983656) can't be in the hand
+- Blade Armor Ninja (82944432): error: the duel can't be played: player 0 starting board: Blade Armor Ninja (82944432) can't be in the hand
 - Blast Magician (21051146): never offered to activate on these boards
 - Blaze Accelerator (69537999): activated, but no target prompt
 - Blazewing Butterfly (16984449): never offered to activate on these boards
@@ -342,6 +380,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Brotherhood of the Fire Fist - Lion Emperor (37057743): error: the duel can't be played: player 0 starting board: Brotherhood of the Fire Fist - Lion Emperor (37057743) can't be in the hand
 - Bubble Shuffle (61968753): never offered to activate on these boards
 - Bug Emergency (10971759): never offered to activate on these boards
+- Bug Matrix (86643777): activated, but no target prompt
 - Bujin Regalia - The Jewel (63049052): never offered to activate on these boards
 - Bujin Regalia - The Sword (30338466): never offered to activate on these boards
 - Bujincarnation (73906480): never offered to activate on these boards
@@ -349,6 +388,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Bujinfidel (66727115): never offered to activate on these boards
 - Bujingi Boar (42551040): never offered to activate on these boards
 - Bujingi Centipede (88940154): never offered to activate on these boards
+- Bujingi Hare (59251766): never offered to activate on these boards
 - Bujingi Ibis (16157341): never offered to activate on these boards
 - Bujingi Ophidian (94096616): never offered to activate on these boards
 - Bujingi Quilin (69723159): never offered to activate on these boards
@@ -374,7 +414,10 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Chiron the Mage (16956455): never offered to activate on these boards
 - Chronomaly Cabrera Trebuchet (20154092): never offered to activate on these boards
 - Chronomaly City Babylon (4357063): activated, but no target prompt
+- Chronomaly Sol Monolith (93543806): never offered to activate on these boards
 - Chronomaly Technology (90951921): never offered to activate on these boards
+- Cipher Bit (99397762): never offered to activate on these boards
+- Cipher Etranger (79094383): never offered to activate on these boards
 - Circle of the Fire Kings (59388357): never offered to activate on these boards
 - Cloudian - Acid Cloud (17810268): never offered to activate on these boards
 - Cloudian - Cirrostratus (43318266): never offered to activate on these boards
@@ -388,10 +431,13 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Common Soul (14772491): never offered to activate on these boards
 - Constellar Pleiades (73964868): error: the duel can't be played: player 0 starting board: Constellar Pleiades (73964868) can't be in the hand
 - Constellar Ptolemy M7 (38495396): error: the duel can't be played: player 0 starting board: Constellar Ptolemy M7 (38495396) can't be in the hand
+- Constellar Siat (44635489): never offered to activate on these boards
 - Constellar Sombre (78358521): never offered to activate on these boards
 - Constellar Star Cradle (90156158): never offered to activate on these boards
+- Constellar Twinkle (35544402): never offered to activate on these boards
 - Contact Out (69270537): never offered to activate on these boards
 - Contact with Gusto (83544697): never offered to activate on these boards
+- Copy Plant (66457407): never offered to activate on these boards
 - Core Reinforcement (8057630): never offered to activate on these boards
 - Corrupted Keys (67949763): never offered to activate on these boards
 - Covering Fire (74458486): never offered to activate on these boards
@@ -401,6 +447,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Cross Porter (73146473): never offered to activate on these boards
 - Crusader of Endymion (73853830): never offered to activate on these boards
 - Crystal Beast Emerald Tortoise (68215963): never offered to activate on these boards
+- Crystal Blessing (35486099): never offered to activate on these boards
 - Crystal Promise (8275702): never offered to activate on these boards
 - Crystal Raigeki (96331676): never offered to activate on these boards
 - Crystron Citree (20050865): never offered to activate on these boards
@@ -421,6 +468,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - D - Chain (43405287): never offered to activate on these boards
 - D.D. Jet Iron (15574615): never offered to activate on these boards
 - D.D.M. - Different Dimension Master (82112775): never offered to activate on these boards
+- D/D Berfomet (19808608): never offered to activate on these boards
 - D/D Cerberus (39153655): activated, but no target prompt
 - D/D Proud Chevalier (17979378): activated, but no target prompt
 - D/D Proud Ogre (81571633): activated, but no target prompt
@@ -432,12 +480,14 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - D/D Savant Thomas (41546): activated, but no target prompt
 - D/D/D Chaos King Apocalypse (83303851): activated, but no target prompt
 - D/D/D Doom King Armageddon (47198668): activated, but no target prompt
+- D/D/D Duo-Dawn King Kali Yuga (15939229): error: the duel can't be played: player 0 starting board: D/D/D Duo-Dawn King Kali Yuga (15939229) can't be in the hand
 - D/D/D Marksman King Tell (71612253): error: the duel can't be played: player 0 starting board: D/D/D Marksman King Tell (71612253) can't be in the hand
 - D/D/D Oblivion King Abyss Ragnarok (74069667): activated, but no target prompt
 - D/D/D Supreme King Kaiser (44186624): never offered to activate on these boards
 - DZW - Chimera Clad (6330307): never offered to activate on these boards
 - Daigusto Emeral (581014): error: the duel can't be played: player 0 starting board: Daigusto Emeral (581014) can't be in the hand
 - Daigusto Gulldos (84766279): error: the duel can't be played: player 0 starting board: Daigusto Gulldos (84766279) can't be in the hand
+- Daigusto Phoenix (2766877): error: the duel can't be played: player 0 starting board: Daigusto Phoenix (2766877) can't be in the hand
 - Damage Gate (87106146): never offered to activate on these boards
 - Dance Princess of the Ice Barrier (59546528): never offered to activate on these boards
 - Dark Advance (97001138): never offered to activate on these boards
@@ -445,6 +495,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Dark Blade the Captain of the Evil World (57784563): never offered to activate on these boards
 - Dark Catapulter (33875961): never offered to activate on these boards
 - Dark Contract with the Witch (9765723): activated, but no target prompt
+- Dark Contract with the Yamimakai (45974017): activated, but no target prompt
 - Dark Eruption (674561): never offered to activate on these boards
 - Dark Flattop (67904682): error: the duel can't be played: player 0 starting board: Dark Flattop (67904682) can't be in the hand
 - Dark Highlander (75326861): error: the duel can't be played: player 0 starting board: Dark Highlander (75326861) can't be in the hand
@@ -454,6 +505,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Dark Requiem Xyz Dragon (1621413): error: the duel can't be played: player 0 starting board: Dark Requiem Xyz Dragon (1621413) can't be in the hand
 - Dark Smog (41930553): activated, but no target prompt
 - Dark Spirit of the Silent (93599951): never offered to activate on these boards
+- Dark Valkyria (83269557): never offered to activate on these boards
 - Darkflare Dragon (25460258): never offered to activate on these boards
 - Darklord Amdusc (51728779): never offered to activate on these boards
 - Darklord Ixchel (52840267): never offered to activate on these boards
@@ -471,6 +523,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Diamond Dire Wolf (95169481): error: the duel can't be played: player 0 starting board: Diamond Dire Wolf (95169481) can't be in the hand
 - Diamond-Dust Cyclone (19980975): never offered to activate on these boards
 - Dice Roll Battle (88482761): never offered to activate on these boards
+- Diceversity (96015976): activated, but no target prompt
 - Diffusion Wave-Motion (87880531): never offered to activate on these boards
 - Digital Bug Cocoondenser (32465539): never offered to activate on these boards
 - Digital Bug Corebage (58600555): error: the duel can't be played: player 0 starting board: Digital Bug Corebage (58600555) can't be in the hand
@@ -484,6 +537,8 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Diskblade Rider (41113025): never offered to activate on these boards
 - Divine Dragon Aquabizarre (67964209): never offered to activate on these boards
 - Divine Dragon Knight Felgrand (1639384): error: the duel can't be played: player 0 starting board: Divine Dragon Knight Felgrand (1639384) can't be in the hand
+- Divine Relic Mjollnir (89914395): never offered to activate on these boards
+- Dododo Driver (85310252): never offered to activate on these boards
 - Doomstar Magician (58369990): never offered to activate on these boards
 - Double Cipher (63992027): never offered to activate on these boards
 - Double Snare (3682106): never offered to activate on these boards
@@ -493,6 +548,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Dragon Knight Draco-Equiste (14017402): error: the duel can't be played: player 0 starting board: Dragon Knight Draco-Equiste (14017402) can't be in the hand
 - Dragon Laser (29228350): never offered to activate on these boards
 - Dragon Mastery (99659159): activated, but no target prompt
+- Dragon's Fighting Spirit (95697223): never offered to activate on these boards
 - Dragon's Gunfire (55991637): activated, but no target prompt
 - Dragoncarnation (5325424): never offered to activate on these boards
 - Dragonox, the Empowered Warrior (92870717): activated, but no target prompt
@@ -565,7 +621,10 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Fusion Substitute (74335036): never offered to activate on these boards
 - Future Samurai (90642597): never offered to activate on these boards
 - Gadget Driver (54497620): never offered to activate on these boards
+- Gagaga Girl (3606728): never offered to activate on these boards
 - Gagaga Mancer (28884172): never offered to activate on these boards
+- Gagaga Samurai (91499077): error: the duel can't be played: player 0 starting board: Gagaga Samurai (91499077) can't be in the hand
+- Gagaga Sister (387282): never offered to activate on these boards
 - Gagagabolt (17494901): never offered to activate on these boards
 - Gagagarevenge (90673413): never offered to activate on these boards
 - Gagagashield (18446701): never offered to activate on these boards
@@ -573,6 +632,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Galaxy Storm (80887714): never offered to activate on these boards
 - Galaxy Zero (97617181): never offered to activate on these boards
 - Galaxy-Eyes Cipher Dragon (18963306): error: the duel can't be played: player 0 starting board: Galaxy-Eyes Cipher Dragon (18963306) can't be in the hand
+- Galaxy-Eyes Cloudragon (9260791): never offered to activate on these boards
 - Galaxy-Eyes Full Armor Photon Dragon (39030163): error: the duel can't be played: player 0 starting board: Galaxy-Eyes Full Armor Photon Dragon (39030163) can't be in the hand
 - Gateway of the Six (27970830): activated, but no target prompt
 - Gateway to Dark World (93431518): never offered to activate on these boards
@@ -602,6 +662,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Ghostrick Socuteboss (32224143): error: the duel can't be played: player 0 starting board: Ghostrick Socuteboss (32224143) can't be in the hand
 - Ghostrick Witch (27491571): activated, but no target prompt
 - Ghostrick-Go-Round (37055344): activated, but no target prompt
+- Gimmick Puppet Gear Changer (56427559): never offered to activate on these boards
 - Gishki Aquamirror (46159582): never offered to activate on these boards
 - Gladiator's Return (24285858): never offered to activate on these boards
 - Glorious Illusion (61962135): never offered to activate on these boards
@@ -628,9 +689,11 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Harpie's Pet Baby Dragon (6924874): never offered to activate on these boards
 - Hazy Flame Basiltrice (23776077): error: the duel can't be played: player 0 starting board: Hazy Flame Basiltrice (23776077) can't be in the hand
 - Hazy Glory (43708041): activated, but no target prompt
+- Hazy Pillar (83108603): activated, but no target prompt
 - Heavy Armored Train Ironwolf (49121795): error: the duel can't be played: player 0 starting board: Heavy Armored Train Ironwolf (49121795) can't be in the hand
 - Herald of Pure Light (1249315): error: the duel can't be played: player 0 starting board: Herald of Pure Light (1249315) can't be in the hand
 - Heraldic Beast Aberconway (60316373): never offered to activate on these boards
+- Heraldic Beast Twin-Headed Eagle (19310321): never offered to activate on these boards
 - Heraldic Beast Unicorn (45705025): never offered to activate on these boards
 - Heraldry Reborn (84220251): never offered to activate on these boards
 - Hero Blast (37412656): never offered to activate on these boards
@@ -680,6 +743,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Inzektor Giga-Mantis (94573223): never offered to activate on these boards
 - Inzektor Giga-Weevil (21977828): never offered to activate on these boards
 - Inzektor Hornet (69207766): never offered to activate on these boards
+- Inzektor Ladybug (2461031): never offered to activate on these boards
 - Inzektor Orb (38643567): never offered to activate on these boards
 - Iron Call (64662453): never offered to activate on these boards
 - Iron Chain Repairman (53274132): never offered to activate on these boards
@@ -720,6 +784,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Lightning Chidori (22653490): error: the duel can't be played: player 0 starting board: Lightning Chidori (22653490) can't be in the hand
 - Lightray Sorcerer (91349449): never offered to activate on these boards
 - Lightsworn Sanctuary (52665542): activated, but no target prompt
+- Lineage of Destruction (29307554): never offered to activate on these boards
 - Lord of the Red (19025379): never offered to activate on these boards
 - Lost Wind (74003290): never offered to activate on these boards
 - Lumina, Lightsworn Summoner (95503687): never offered to activate on these boards
@@ -740,6 +805,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Magical Arm Shield (96008713): never offered to activate on these boards
 - Magical Dimension (28553439): never offered to activate on these boards
 - Magical Marionette (8034697): never offered to activate on these boards
+- Magical Something (43930492): never offered to activate on these boards
 - Magician Navigation (7922915): never offered to activate on these boards
 - Magicians Unite (36045450): never offered to activate on these boards
 - Magna-Slash Dragon (72903645): never offered to activate on these boards
@@ -776,6 +842,8 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Meklord Factory (77864539): never offered to activate on these boards
 - Mektimed Blast (41475424): never offered to activate on these boards
 - Meliae of the Trees (64245689): error: the duel can't be played: player 0 starting board: Meliae of the Trees (64245689) can't be in the hand
+- Melodious Illusion (63804637): never offered to activate on these boards
+- Melomelody the Brass Djinn (88942504): error: the duel can't be played: player 0 starting board: Melomelody the Brass Djinn (88942504) can't be in the hand
 - Mermail Abyssocea (28577986): never offered to activate on these boards
 - Metalfoes Goldriver (33256280): activated, but no target prompt
 - Metalfoes Mithrilium (4688231): error: the duel can't be played: player 0 starting board: Metalfoes Mithrilium (4688231) can't be in the hand
@@ -795,6 +863,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Miracle's Wake (21636650): never offered to activate on these boards
 - Miraculous Descent (80551130): never offered to activate on these boards
 - Miraculous Rebirth (37011715): never offered to activate on these boards
+- Mischief of the Yokai (29795530): activated, but no target prompt
 - Missing Force (12836042): never offered to activate on these boards
 - Mist Valley Apex Avian (29587993): never offered to activate on these boards
 - Monster Rebone (60621361): never offered to activate on these boards
@@ -806,6 +875,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Musto, Oracle of Gusto (9837195): never offered to activate on these boards
 - Mysterious Triangle (53291093): never offered to activate on these boards
 - Mystical Wind Typhoon (63516460): never offered to activate on these boards
+- Mythic Tree Dragon (50457953): never offered to activate on these boards
 - NEX (81913510): never offered to activate on these boards
 - Naturia Ladybug (19605133): never offered to activate on these boards
 - Naturia Marron (24694698): never offered to activate on these boards
@@ -816,6 +886,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Nekroz of Clausolas (99185129): never offered to activate on these boards
 - Nekroz of Gungnir (74122412): never offered to activate on these boards
 - Nekroz of Unicore (89463537): never offered to activate on these boards
+- Neutron Blast (43845801): never offered to activate on these boards
 - Next to be Lost (7076131): never offered to activate on these boards
 - Ninjitsu Art of Shadow Sealing (13629812): never offered to activate on these boards
 - Ninjitsu Art of Super-Transformation (90200789): never offered to activate on these boards
@@ -827,6 +898,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Nordic Relic Gungnir (15286412): never offered to activate on these boards
 - Nordic Relic Laevateinn (89792713): never offered to activate on these boards
 - Nordic Relic Megingjord (86827882): never offered to activate on these boards
+- Number 101: Silent Honor ARK (48739166): error: the duel can't be played: player 0 starting board: Number 101: Silent Honor ARK (48739166) can't be in the hand
 - Number 102: Star Seraph Sentry (49678559): error: the duel can't be played: player 0 starting board: Number 102: Star Seraph Sentry (49678559) can't be in the hand
 - Number 106: Giant Hand (63746411): error: the duel can't be played: player 0 starting board: Number 106: Giant Hand (63746411) can't be in the hand
 - Number 11: Big Eye (80117527): error: the duel can't be played: player 0 starting board: Number 11: Big Eye (80117527) can't be in the hand
@@ -849,11 +921,13 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Number 70: Malevolent Sin (80796456): error: the duel can't be played: player 0 starting board: Number 70: Malevolent Sin (80796456) can't be in the hand
 - Number 72: Shogi Rook (75253697): error: the duel can't be played: player 0 starting board: Number 72: Shogi Rook (75253697) can't be in the hand
 - Number 80: Rhapsody in Berserk (93568288): error: the duel can't be played: player 0 starting board: Number 80: Rhapsody in Berserk (93568288) can't be in the hand
+- Number 81: Superdreadnought Rail Cannon Super Dora (49032236): error: the duel can't be played: player 0 starting board: Number 81: Superdreadnought Rail Cannon Super Dora (49032236) can't be in the hand
 - Number 87: Queen of the Night (89516305): error: the duel can't be played: player 0 starting board: Number 87: Queen of the Night (89516305) can't be in the hand
 - Number 8: Heraldic King Genom-Heritage (47387961): error: the duel can't be played: player 0 starting board: Number 8: Heraldic King Genom-Heritage (47387961) can't be in the hand
 - Number 94: Crystalzero (62070231): error: the duel can't be played: player 0 starting board: Number 94: Crystalzero (62070231) can't be in the hand
 - Number 98: Antitopian (55470553): error: the duel can't be played: player 0 starting board: Number 98: Antitopian (55470553) can't be in the hand
 - Number 99: Utopic Dragon (51543904): error: the duel can't be played: player 0 starting board: Number 99: Utopic Dragon (51543904) can't be in the hand
+- Number C101: Silent Honor DARK (12744567): error: the duel can't be played: player 0 starting board: Number C101: Silent Honor DARK (12744567) can't be in the hand
 - Number C102: Archfiend Seraph (67173574): error: the duel can't be played: player 0 starting board: Number C102: Archfiend Seraph (67173574) can't be in the hand
 - Number C103: Ragnafinity (20785975): error: the duel can't be played: player 0 starting board: Number C103: Ragnafinity (20785975) can't be in the hand
 - Number C105: Battlin' Boxer Comet Cestus (85121942): error: the duel can't be played: player 0 starting board: Number C105: Battlin' Boxer Comet Cestus (85121942) can't be in the hand
@@ -862,19 +936,23 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Number C39: Utopia Ray V (66970002): error: the duel can't be played: player 0 starting board: Number C39: Utopia Ray V (66970002) can't be in the hand
 - Number C69: Heraldry Crest of Horror (11522979): error: the duel can't be played: player 0 starting board: Number C69: Heraldry Crest of Horror (11522979) can't be in the hand
 - Number C80: Requiem in Berserk (20563387): error: the duel can't be played: player 0 starting board: Number C80: Requiem in Berserk (20563387) can't be in the hand
+- Numbers Overlay Boost (97738431): never offered to activate on these boards
 - O - Oversoul (63703130): never offered to activate on these boards
 - Oath of Companionship (99311109): never offered to activate on these boards
 - Obliterate!!! (64043465): activated, but no target prompt
+- Odd-Eyes Mirage Dragon (67754901): activated, but no target prompt
 - Odd-Eyes Persona Dragon (21250202): activated, but no target prompt
 - Oh Tokenbaum! (97173708): never offered to activate on these boards
 - Ojama Country (90011152): activated, but no target prompt
 - Ojamuscle (98259197): never offered to activate on these boards
+- Oni-Gami Combo (90470931): never offered to activate on these boards
 - Orbital 7 (71071546): never offered to activate on these boards
 - Orbital Bombardment (96875080): never offered to activate on these boards
 - Orca Mega-Fortress of Darkness (63120904): never offered to activate on these boards
 - Over Destiny (72204747): never offered to activate on these boards
 - Overlay Booster (75214390): never offered to activate on these boards
 - Overlay Capture (74852810): never offered to activate on these boards
+- Overlay Regen (27068117): never offered to activate on these boards
 - Overlay Sentinel (39229392): never offered to activate on these boards
 - Overwind (24920410): never offered to activate on these boards
 - PSY-Frame Accelerator (51053997): activated, but no target prompt
@@ -886,6 +964,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Parallel Selection (23327298): never offered to activate on these boards
 - Past Image (50292967): never offered to activate on these boards
 - Pendulum Back (76660409): never offered to activate on these boards
+- Performage Trapeze Magician (17016362): error: the duel can't be played: player 0 starting board: Performage Trapeze Magician (17016362) can't be in the hand
 - Performance Hurricane (46066477): never offered to activate on these boards
 - Performapal Bowhopper (37745740): activated, but no target prompt
 - Performapal Camelump (44481227): activated, but no target prompt
@@ -905,6 +984,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Phantom of Chaos (30312361): never offered to activate on these boards
 - Photon Booster (71233859): never offered to activate on these boards
 - Photon Papilloperative (28150174): error: the duel can't be played: player 0 starting board: Photon Papilloperative (28150174) can't be in the hand
+- Photon Satellite (63223260): never offered to activate on these boards
 - Photon Stream of Destruction (72044448): never offered to activate on these boards
 - Photon Trident (51589188): never offered to activate on these boards
 - Physical Double (63442604): never offered to activate on these boards
@@ -930,6 +1010,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Psychic Jumper (52430902): never offered to activate on these boards
 - Psychic Overload (82633308): never offered to activate on these boards
 - Psychic Path (25401880): never offered to activate on these boards
+- Psychic Snail (58453942): never offered to activate on these boards
 - Psychic Trigger (55673611): never offered to activate on these boards
 - Psychokinesis (32180819): never offered to activate on these boards
 - Puppet Ritual (1969506): never offered to activate on these boards
@@ -992,6 +1073,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Revival Gift (93912845): never offered to activate on these boards
 - Revival of the Immortals (39967326): never offered to activate on these boards
 - Ring of Destruction (83555666): never offered to activate on these boards
+- Risebell the Summoner (45103815): activated, but no target prompt
 - Rite of Spirit (30450531): never offered to activate on these boards
 - Ritual Beast Ambush (57815601): never offered to activate on these boards
 - Ritual Beast Return (8321183): never offered to activate on these boards
@@ -1028,6 +1110,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Sealing Ceremony of Katon (52971944): activated, but no target prompt
 - Shadow Delver (57827484): never offered to activate on these boards
 - Shadow Toon (6958551): never offered to activate on these boards
+- Shark Fortress (50449881): error: the duel can't be played: player 0 starting board: Shark Fortress (50449881) can't be in the hand
 - Shinobird Pigeon (92200612): never offered to activate on these boards
 - Shiranui Spectralsword (36630403): never offered to activate on these boards
 - Shiranui Style Samsara (78765160): activated, but no target prompt
@@ -1035,6 +1118,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Shiranui Style Synthesis (40005099): activated, but no target prompt
 - Shock Surprise (15609017): never offered to activate on these boards
 - Shock Troops of the Ice Barrier (38528901): never offered to activate on these boards
+- Shogi Lance (32476434): never offered to activate on these boards
 - Shooting Star (47264717): never offered to activate on these boards
 - Shreddder (3603242): never offered to activate on these boards
 - Shuffle Reborn (14816688): never offered to activate on these boards
@@ -1062,10 +1146,13 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Spellbook of Life (52628687): never offered to activate on these boards
 - Spellbook of Miracles (43841694): never offered to activate on these boards
 - Spellbook of Power (25123082): never offered to activate on these boards
+- Spellbook of Wisdom (88616795): never offered to activate on these boards
 - Spellstone Sorcerer Karood (20630765): never offered to activate on these boards
+- Spirit Converter (20802187): activated, but no target prompt
 - Spiritual Beast Pettlephin (13890468): never offered to activate on these boards
 - Stand-Off (65384188): never offered to activate on these boards
 - Stardust Flash (27196937): never offered to activate on these boards
+- Stardust Phantom (80244114): never offered to activate on these boards
 - Stardust Shimmer (89181369): never offered to activate on these boards
 - Stardust Sifr Divine Dragon (26268488): error: the duel can't be played: player 0 starting board: Stardust Sifr Divine Dragon (26268488) can't be in the hand
 - Starliege Paladynamo (61344030): error: the duel can't be played: player 0 starting board: Starliege Paladynamo (61344030) can't be in the hand
@@ -1075,6 +1162,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Strength of Prophecy (13002461): never offered to activate on these boards
 - Strike of the Monarchs (5795980): never offered to activate on these boards
 - Subterror Behemoth Burrowing (28369508): never offered to activate on these boards
+- Super Defense Robot Elephan (45496268): never offered to activate on these boards
 - Super Defense Robot Monki (71880877): never offered to activate on these boards
 - Super Quantal Mech Beast Aeroboros (11646785): error: the duel can't be played: player 0 starting board: Super Quantal Mech Beast Aeroboros (11646785) can't be in the hand
 - Super Quantal Mech Beast Grampulse (85252081): error: the duel can't be played: player 0 starting board: Super Quantal Mech Beast Grampulse (85252081) can't be in the hand
@@ -1084,6 +1172,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Super Rush Recklessly (32854013): never offered to activate on these boards
 - Super Soldier Rebirth (73694478): never offered to activate on these boards
 - Superheavy Samurai Battleball (9402966): never offered to activate on these boards
+- Superheavy Samurai General Jade (42880485): activated, but no target prompt
 - Superheavy Samurai Ninja Sarutobi (76471944): error: the duel can't be played: player 0 starting board: Superheavy Samurai Ninja Sarutobi (76471944) can't be in the hand
 - Superheavy Samurai Soulbang Cannon (3064425): never offered to activate on these boards
 - Superheavy Samurai Soulbeads (27756115): never offered to activate on these boards
@@ -1095,6 +1184,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Superheavy Samurai Soulpeacemaker (95500396): never offered to activate on these boards
 - Superheavy Samurai Soulpiercer (90361010): never offered to activate on these boards
 - Superheavy Samurai Soulshield Wall (31181711): never offered to activate on these boards
+- Superheavy Samurai Warlord Susanowo (494922): error: the duel can't be played: player 0 starting board: Superheavy Samurai Warlord Susanowo (494922) can't be in the hand
 - Supreme Arcanite Magician (21113684): error: the duel can't be played: player 0 starting board: Supreme Arcanite Magician (21113684) can't be in the hand
 - Surface (33057951): never offered to activate on these boards
 - Survival of the Fittest (58272005): never offered to activate on these boards
@@ -1118,6 +1208,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - TGX3-DX2 (3868277): never offered to activate on these boards
 - Tail Swipe (83682725): never offered to activate on these boards
 - Tailor of the Fickle (43641473): never offered to activate on these boards
+- Tannhauser Gate (9831539): never offered to activate on these boards
 - Telekinetic Power Well (28741524): never offered to activate on these boards
 - Temtempo the Percussion Djinn (52558805): error: the duel can't be played: player 0 starting board: Temtempo the Percussion Djinn (52558805) can't be in the hand
 - Test Tiger (92373006): never offered to activate on these boards
@@ -1148,8 +1239,10 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Three of a Kind (47594192): never offered to activate on these boards
 - Ties of the Brethren (40450317): never offered to activate on these boards
 - Time Escaper (73625877): never offered to activate on these boards
+- Time Passage (94068856): never offered to activate on these boards
 - Tin Archduke (66506689): error: the duel can't be played: player 0 starting board: Tin Archduke (66506689) can't be in the hand
 - Toon Mask (79447365): never offered to activate on these boards
+- Toon Rollback (70560957): never offered to activate on these boards
 - Tradetoad (23408872): never offered to activate on these boards
 - Trap of Darkness (79766336): never offered to activate on these boards
 - Trap of the Imperial Tomb (80955168): never offered to activate on these boards
@@ -1163,6 +1256,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Tuner Capture (50951359): never offered to activate on these boards
 - Turbo Booster (60187739): never offered to activate on these boards
 - Twilight Ninja Getsuga, the Shogun (76930964): never offered to activate on these boards
+- U.A. Goalkeeper (9485511): never offered to activate on these boards
 - U.A. Midfielder (72491806): never offered to activate on these boards
 - Unbreakable Spirit (88494120): never offered to activate on these boards
 - Unicorn Beacon (63595262): never offered to activate on these boards
@@ -1175,6 +1269,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Viper's Rebirth (64973456): never offered to activate on these boards
 - Virgil, Rock Star of the Burning Abyss (601193): error: the duel can't be played: player 0 starting board: Virgil, Rock Star of the Burning Abyss (601193) can't be in the hand
 - Vision HERO Adoration (45170821): error: the duel can't be played: player 0 starting board: Vision HERO Adoration (45170821) can't be in the hand
+- Void Seer (8437145): never offered to activate on these boards
 - Volcanic Recharge (33725271): never offered to activate on these boards
 - Vylon Epsilon (75779210): error: the duel can't be played: player 0 starting board: Vylon Epsilon (75779210) can't be in the hand
 - Vylon Hept (168917): never offered to activate on these boards
@@ -1200,6 +1295,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Wrath of Neos (52098461): never offered to activate on these boards
 - XX-Saber Faultroll (51808422): never offered to activate on these boards
 - Xiangke Magician (71692913): activated, but no target prompt
+- Xyz Agent (72502414): never offered to activate on these boards
 - Xyz Double Back (57836546): never offered to activate on these boards
 - Xyz Effect (58628539): never offered to activate on these boards
 - Xyz Encore (78610936): never offered to activate on these boards
@@ -1228,8 +1324,11 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Zenmairch (29999161): never offered to activate on these boards
 - Zombie Master (17259470): never offered to activate on these boards
 - Zoodiac Barrage (46060017): activated, but no target prompt
+- Zoodiac Combo (73881652): never offered to activate on these boards
 - Zoodiac Drident (48905153): error: the duel can't be played: player 0 starting board: Zoodiac Drident (48905153) can't be in the hand
+- Zoodiac Tigermortar (11510448): error: the duel can't be played: player 0 starting board: Zoodiac Tigermortar (11510448) can't be in the hand
+- Zoodiac Whiptail (31755044): never offered to activate on these boards
 
 Targeting only from a trigger or a flip (not probed here):
 
-Abyss Actor - Leading Lady, Abyss Actor - Sassy Rookie, Abyss Script - Fantasy Magic, Aether, the Empowering Dragon, Alich, Malebranche of the Burning Abyss, Alien Ammonite, Ally of Justice Enemy Catcher, Alsei, the Sylvan High Protector, Amazoness Blowpiper, Amazoness Sage, Amulet Dragon, Anarchist Monk Ranshin, Ancient Gear Engineer, Apocatequil, Aqua Spirit, Aquarium Lighting, Aquarium Set, Aquarium Stage, Arcana Force EX - The Light Ruler, Arcana Force XVIII - The Moon, Arcanite Magician/Assault Mode, Archfiend Black Skull Dragon, Archfiend Cavalry, Archfiend Commander, Archfiend Empress, Archfiend of Gilfer, Archlord Kristya, Arkbrave Dragon, Armed Changer, Armed Ninja, Armor Breaker, Aromage Cananga, Aromage Rosemary, Aromaseraphy Rosemary, Artifact Sanctum, Assault Blackwing - Chidori the Rain Sprinkling, Assault Blackwing - Sohaya the Rain Storm, Aswan Apparition, Atlantean Heavy Infantry, Atlantean Marksman, Attack Gainer, Attack the Moon!, Aussa the Earth Charmer, Azure-Eyes Silver Dragon, Barbar, Malebranche of the Burning Abyss, Battlin' Boxer Glassjaw, Battlin' Boxer Switchitter, Beast of the Pharaoh, Behemoth the King of All Animals, Bite Bug, Bite Shoes, Black Brachios, Black Luster Soldier - Envoy of the Evening Twilight, Black Luster Soldier - Sacred Soldier, Black Rose Moonlight Dragon, Black Salvo, Blackwing - Blizzard the Far North, Blackwing - Elphin the Raven, Blackwing - Fane the Steel Chain, Blackwing - Hillen the Tengu-wind, Blackwing - Oroshi the Squall, Blackwing - Silverwind the Ascendant, Blackwing - Tornado the Reverse Wind, Blade Garoodia the Cubic Beast, Blade Rabbit, Blast Juggler, Bloom Prima the Melodious Choir, Blue Flame Swordsman, Blue Rose Dragon, Bombardment Beetle, Bone Crusher, Bonfire Colossus, Brain Crusher, Brain Jacker, Branch!, Brotherhood of the Fire Fist - Spirit, Bujintei Tsukuyomi, Burning Beast, Burnout, Buster Gundil the Cubic Behemoth, CXyz Mechquipped Djinn Angeneral, Caius the Mega Monarch, Caius the Shadow Monarch, Calcab, Malebranche of the Burning Abyss, Celestia, Lightsworn Angel, Celestial Sword - Eatos, Celestial Wolf Lord, Blue Sirius, Centrifugal Field, Chain Ignition, Changer Synchron, Chimera the Flying Mythical Beast, Chimeratech Rampage Dragon, Chocolate Magician Girl, Chopman the Desperate Outlaw, Chronomaly Winged Sphinx, Cir, Malebranche of the Burning Abyss, Cloudcastle, Colossal Fighter, Colossal Fighter/Assault Mode, Constellar Antares, Constellar Tempest, Copycat, Crane Crane, Crass Clown, Crimson Ninja, Crystron Ametrix, Crystron Phoenix, Crystron Quandax, Crystron Quariongandrax, Curse of Dragonfire, Cursed Armaments, Cyber Angel Dakini, Cyber Dragon Drei, Cyber Raider, Cyber Tutubon, Cyclone Blade, D.D. Destroyer, D.D. Guide, D.D. Unicorn Knight, D/D Lilith, D/D Nighthowl, D/D Savant Kepler, D/D/D Flame King Genghis, D/D/D Gust King Alexander, D/D/D Wave Oblivion King Caesar Ragnarok, DUCKER Mobile Cannon, Daigusto Eguls, Daigusto Sphreez, Dance Princess of the Nekroz, Dante, Traveler of the Burning Abyss, Dark Blade the Dragon Knight, Dark Bug, Dark Cat with White Tail, Dark Desertapir, Dark Garnex the Cubic Beast, Dark Horus, Dark Jeroid, Dark Magical Circle, Dark Magician Knight, Dark Magician of Chaos, Dark Necrofear, Dark Nephthys, Dark Scorpion - Chick the Yellow, Dark Scorpion - Cliff the Trap Remover, Dark Scorpion - Gorg the Strong, Dark Scorpion - Meanae the Thorn, Dark Voltanis, Dark-Eyes Illusionist, Darklord Superbia, Dawn Knight, Debris Dragon, Decoy Dragon, Deep-Eyes White Dragon, Delg the Dark Monarch, Delta Tri, Des Feral Imp, Desertapir, Deskbot 005, Deskbot 006, Destiny HERO - Celestial, Destiny HERO - Dread Servant, Destiny HERO - Fear Monger, Dharc the Dark Charmer, Dimensional Alchemist, Divine Dragon Lord Felgrand, Dododo Buster, Dododo Swordsman, Domino Effect, Doomkaiser Dragon, Doomkaiser Dragon/Assault Mode, Dotedotengu, Double Fin Shark, Dragocytos Corrupted Nethersoul Dragon, Dragon Manipulator, Dragon Seeker, Dragon Spirit of White, Dragunity Aklys, Dragunity Primus Pilus, Dream Clown, Dried Winds, Dverg of the Nordic Alfar, Earthbound Immortal Wiraqocha Rasca, Earthquake Giant, Earthshattering Event, Ebon Illusion Magician, Edea the Heavenly Squire, El Shaddoll Anoyatyllis, El Shaddoll Construct, El Shaddoll Grysta, El Shaddoll Shekhinaga, El Shaddoll Winda, Elder Entity Norden, Electromagnetic Bagworm, Elemental HERO Core, Elemental HERO Darkbright, Elemental HERO Flash, Elemental HERO Gaia, Elemental HERO Ice Edge, Elemental HERO Necroid Shaman, Elemental HERO Ocean, Elemental HERO The Shining, Elemental HERO Voltic, Elephun, Emperor Sem, Enlightenment Paladin, Eria the Water Charmer, Evigishki Mind Augus, Evil Dragon Ananta, Evilswarm Azzathoth, Evilswarm Coppelia, Evilswarm Hraesvelg, Evilswarm Zahak, Evo-Price, Evolsaur Diplo, Evolsaur Vulcano, Evoltile Gephyro, Exa, Enforcer of the Nekroz, Expressroid, Fabled Krus, Fabled Leviathan, Fairy Tail - Snow, Falchion Beta, Farfa, Malebranche of the Burning Abyss, Felgrand Dragon, Fencing Fire Ferret, Final Psychic Ogre, Fire Ant Ascator, Fire Hand, Flint, Fluffal Cat, Fluffal Octopus, Fluffal Rabbit, Fortune Lady Dark, Fortune Lady Fire, Foucault's Cannon, Freezing Beast, Frightfur Factory, Frightfur Sabre-Tooth, Frightfur Sanctuary, Frightfur Tiger, Full Armored Black Ray Lancer, Fushioh Richie, Fusion Recycling Plant, Gadget Arms, Gagaga Child, Gagaga Girl, Gagaga Head, Galaxy Knight, Gale Lizard, Garuda the Wind Spirit, Gear Gigant X, Gearfried the Swordmaster, Geargiaccelerator, Geargiagear Gigant XG, Geira Guile the Cubic King, Gem-Knight Aquamarine, Gem-Knight Lazuli, Gem-Knight Obsidian, General Gantala of the Ice Barrier, Genex Ally Crusher, Genex Army, Ghost Gardna, Ghostrick Yeti, Gishki Beast, Gishki Marker, Gishki Natalia, Gishki Reliever, Gladiator Beast Bestiari, Gladiator Beast Darius, Gladiator Beast Equeste, Gladiator Beast Gyzarus, Gladiator Beast Lanista, Gladiator Beast Murmillo, Gladiator Beast Octavius, Gladiator Beast Retiari, Gladiator Beast's Battle Halberd, Goddess Bow, Gogogo Ghost, Gogogo Giant, Goka, the Pyre of Malice, Goldd, Wu-Lord of Dark World, Golem Sentry, Grandmaster of the Six Samurai, Grandsoil the Elemental Lord, Granmarg the Mega Monarch, Granmarg the Rock Monarch, Grapha, Dragon Lord of Dark World, Grapple Blocker, Grave Squirmer, Gravekeeper's Ambusher, Gravekeeper's Assailant, Gravekeeper's Chief, Gravekeeper's Guard, Graydle Alligator, Graydle Cobra, Graydle Dragon, Graydle Eagle, Graydle Parasite, Graydle Slime Jr., Green Duston, Green Turtle Summoner, Gren, Tactician of Dark World, Guardian Elma, Guardian Statue, Guiding Light, Hade-Hane, Hane-Hane, Hard-sellin' Goblin, Hard-sellin' Zombie, Harpie Harpist, Harpies' Hunting Ground, Harvest Angel of Wisdom, Heavy Freight Train Derricrane, Heavy Mech Support Armor, Hebo, Lord of the River, Heroic Challenger - Spartan, Hi-Speedroid Chanbara, Hi-Speedroid Puzzle, Hiita the Fire Charmer, Holding Arms, Hot Red Dragon Archfiend King Calamity, Hydrotortoise, the Empowered Warrior, Hyper Psychic Blaster/Assault Mode, Hyper-Ancient Shark Megalodon, Hypnocorn, Ice Hand, Ice Queen, Ignition Beast Volcannon, Imprisoned Queen Archfiend, Indiora Doom Volt the Cubic Emperor, Infernal Flame Vixen, Infernalqueen Archfiend, Inferno Hammer, Infinity Dark, Informer Spider, Invader of the Throne, Invitation to a Dark Sleep, Inzektor Sword - Zektkaliber, Izanami, Jester Confit, Jet Warrior, Jinzo - Returner, Jowls of Dark Demise, Junk Destroyer, Junk Synchron, Jurrac Iguanon, Kahkki, Guerilla of Dark World, Kaiser Glider, Kalantosa, Mystical Beast of the Forest, Karakuri Ninja mdl 339 "Sazank", Karakuri Ninja mdl 919 "Kuick", Karakuri Showdown Castle, Karakuri Strategist mdl 248 "Nishipachi", Kinka-byo, Knight Day Grepher, Koa'ki Meiru Crusader, Koa'ki Meiru Rooklord, Kozmo Dark Destroyer, Kozmo Sliprider, Kuraz the Light Monarch, Kuribohrn, Kycoo the Ghost Destroyer, Latinum, Exarch of Dark World, Laval Cannon, Laval Lancelord, Legacy of the Duelist, Legendary Knight Critias, Legendary Knight Hermos, Legendary Knight Timaeus, Legendary Six Samurai - Shinai, Light and Darkness Dragon, Lightning Punisher, Lightning Tricorn, Lightpulsar Dragon, Lightsworn Sabre, Lillybot, Ljosalf of the Nordic Alfar, Lock Cat, Loki, Lord of the Aesir, Lord British Space Fighter, Lord Poison, Lunalight Blue Cat, Lyna the Light Charmer, Machina Fortress, Madolche Chickolates, Madolche Marmalmaide, Madolche Puddingcess, Magical Undertaker, Magicat, Magician of Dark Illusion, Magician of Faith, Magicians' Defense, Magidog, Magma Dragon, Malefic Paradox Dragon, Malicevorous Knife, Malicevorous Spoon, Man-Eater Bug, Marina, Princess of Sunflowers, Mask of Darkness, Masked Beast Des Gardius, Masked Chameleon, Mayosenju Daibak, Mecha Bunny, Mecha Phantom Beast Concoruda, Medusa Worm, Meklord Army of Granel, Meklord Astro Dragon Asterisk, Mermail Abyssbalaen, Mermail Abyssdine, Mermail Abyssgunde, Mermail Abyssleed, Mermail Abysstrite, Mermail Abyssturge, Metabo-Shark, Metalfoes Combination, Metalfoes Orichalc, Metaphys Horus, Meteor Black Comet Dragon, Minefieldriller, Miracle Flipper, Mist Wurm, Mobius the Frost Monarch, Mobius the Mega Monarch, Moja, Moon Dragon Quilla, Morphtronic Cord, Morphtronic Map, Morphtronic Staplen, Mutant Mindmaster, Naturia Eggplant, Needle Sunfish, Nefarious Archfiend Eater of Nefariousness, Neo Flamvell Garuda, Neo Flamvell Hedgehog, Neo Flamvell Shaman, Neptabyss, the Atlantean Prince, Newdoria, Night Assailant, Night's End Sorcerer, Nightmare Penguin, Nirvana High Paladin, Nitro Warrior, Noble Arms - Caliburn, Noble Arms - Gallatin, Noble Arms of Destiny, Noble Knight Drystan, Noble Knight Joan, Noble Knight Peredur, Noble Knights of the Round Table, Nobleman-Eater Bug, Nomadic Force, Nubian Guard, Number 23: Lancelot, Dark Knight of the Underworld, Number 37: Hope Woven Dragon Spider Shark, Number 38: Hope Harbinger Dragon Titanic Galaxy, Number 57: Tri-Head Dust Dragon, Number 79: Battlin' Boxer Nova Kaiser, Number C104: Umbral Horror Masquerade, Number C5: Chaos Chimera Dragon, Oafdragon Magician, Odd-Eyes Meteorburst Dragon, Odd-Eyes Vortex Dragon, Odin's Eye, Old Entity Hastorr, Old Vindictive Magician, Orient Dragon, Otohime, P.M. Captor, Panzer Dragon, Penguin Soldier, Performage Trick Clown, Performapal Changeraffe, Performapal Laugh Maker, Performapal Momoncarpet, Performapal Odd-Eyes Unicorn, Performapal Pendulum Sorcerer, Performapal Teeter Totter Hopper, Performapal Trampolynx, Performapal Trump Girl, Peropero Cerperus, Phantom Cricket, Pharaoh's Treasure, Phoenix Gearfried, Pilica, Descendant of Gusto, Pixie Knight, Power Breaker, Princess Cologne, Puny Penguin, Puppet Master, Putrid Pudding Body Buddies, Pyrorex the Elemental Lord, Qliphort Carrier, Qliphort Helix, Qliphort Stealth, Quick-Span Knight, R-Genex Ultimum, Rafflesia Seduction, Rai-Jin, Raidraptor - Blaze Falcon, Raidraptor - Skull Eagle, Raiza the Mega Monarch, Raiza the Storm Monarch, Rasetsu, Reaper of the Cards, Recycle, Red Dragon Archfiend/Assault Mode, Red Dragon Ninja, Red Ogre, Red Resonator, Red-Eyes Black Dragon Sword, Red-Eyes Wyvern, Red-Headed Oni, Reptilianne Rage, Reptilianne Viper, Rescue Warrior, Resonant Destruction, Reverse Breaker, Rinyan, Lightsworn Rogue, Ritual Beast Tamer Lara, Ritual Beast Tamer Wen, Ritual Beast Tamer Zeframpilica, Roaring Earth, Rocket Hermos Cannon, Royal Firestorm Guards, Ryu-Kishin Clown, SPYRAL Super Agent, Samsara, Dragon of Rebirth, Satellarknight Altair, Satellarknight Betelgeuse, Satellarknight Rigel, Satellarknight Sirius, Scrap Beast, Scrap Breaker, Scrap Chimera, Scrap Goblin, Scrap Kong, Scrap Orthros, Scrap Soldier, Scrap Worm, Scrap-Iron Statue, Secret Sect Druid Dru, Security Orb, Seed of Flame, Seismic Shockwave, Seven Swords Warrior, Shaddoll Core, Shaddoll Dragon, Shaddoll Falco, Shaddoll Hound, Shaddoll Squamata, Shaddoll Zefracore, Shaddoll Zefranaga, Shadow Tamer, Shinobird Salvation, Shiranui Samurai, Shiranui Shogunsaga, Shiranui Solitaire, Shiranui Spiritmaster, Shogi Knight, Silent Paladin, Silent Psychic Wizard, Silver Sentinel, Simorgh, Bird of Ancestry, Sinister Sprocket, Sishunder, Skull Flame, Skull Kraken, Sky Dragoons of Draconia, Snowman Eater, Snoww, Unlight of Dark World, Soprano the Melodious Songstress, Sorciere de Fleur, Soul of Silvermountain, Space-Time Police, Spear Cretin, Speed Bird, Speedroid Double Yoyo, Speedroid Ohajikid, Spell Recycler, Spirit Caller, Spirit of the Pharaoh, Spyder Spider, Star Seraph Scepter, Stardust Chronicle Spark Dragon, Stardust Dragon/Assault Mode, Stardust Phantom, Starlight Junktion, Starship Spy Plane, Statue of Anguish Pattern, Stealthroid, Steelswarm Girastag, Steelswarm Mantis, Steelswarm Moth, Steelswarm Sting, Stellarknight Triverr, Subterror Behemoth Stygokraken, Subterror Behemoth Umastryx, Subterror Behemoth Voltelluric, Subterror Cave Clash, Sun Dragon Inti, Super Quantum Blue Layer, Super Quantum Red Layer, Superheavy Samurai Drum, Superheavy Samurai Scales, Supersonic Skull Flame, Supervise, Svartalf of the Nordic Alfar, Swallowtail Butterspy, Swarm of Locusts, Swarm of Scarabs, Sword of Sparkles, Sylvan Guardioak, Sylvan Komushroomo, Sylvan Lotuswain, Sylvan Marshalleaf, Sylvan Peaskeeper, Sylvan Sagequoia, Symphonic Warrior Guitaar, Symphonic Warrior Miccs, Synchron Explorer, Synkron Resonator, T.G. Halberd Cannon, T.G. Wonder Magician, Tachyon Chaos Hole, Tackle Crusader, Tamtam the Melodious Diva, The Fabled Catsith, The Grand Jupiter, The Kick Man, Tiger Dragon, Time Magic Hammer, Tiras, Keeper of Genesis, Toadally Awesome, Tokkosho of Ghost Destroying, Tour Bus From the Underworld, Trance Archfiend, Trap Master, Traptrix Dionaea, Traptrix Myrmeleo, Triamid Fortress, Trident Dragion, Trigon, Tristan, Knight of the Underworld, Tsukuyomi, Twin-Barrel Dragon, Twin-Shield Defender, U.A. Dreadnought Dunker, Ultimate Ancient Gear Golem, Underworld Fighter Balmung, Unifrog, Vampire Duke, Vampire Kingdom, Van'Dalgyon the Dark Dragon Lord, Vanguard of the Dragon, Ventdra, the Empowered Warrior, Viser Des, Void Purification, Vola-Chemicritter Methydraco, Vulcan Dragni the Cubic King, Vulcan the Divine, Vylon Alpha, Vylon Ohm, Vylon Pentachloro, Vylon Prism, Vylon Soldier, Vylon Stella, Vylon Tesseract, Vylon Tetra, Water Dragon, Wattpheasant, Wattsychic Fighter, Weapon Change, Wheel of Prophecy, White Ninja, White-Horned Dragon, Wind-Up Zenmaines, Windaar, Sage of Gusto, Windwitch - Crystal Bell, Witch Doctor of Chaos, World of Prophecy, Worm Apocalypse, Worm Barses, Worm Millidith, Worm Solid, Worm Yagan, Wynn the Wind Charmer, XX-Saber Fulhelmknight, XX-Saber Hyunlei, XX-Saber Ragigura, Xyz Remora, Yaksha, Yamato-no-Kami, Yellow Duston, Yosen Whirlwind, Yosenju Misak, Z-ONE, Zaborg the Mega Monarch, Zaborg the Thunder Monarch, Zoodiac Bunnyblast, Zoodiac Kataroost, Zoodiac Ramram
+Abyss Actor - Leading Lady, Abyss Actor - Sassy Rookie, Abyss Script - Fantasy Magic, Aether, the Empowering Dragon, Air Armor Ninja, Alich, Malebranche of the Burning Abyss, Alien Ammonite, Ally of Justice Enemy Catcher, Alsei, the Sylvan High Protector, Amazoness Blowpiper, Amazoness Sage, Amulet Dragon, Anarchist Monk Ranshin, Ancient Gear Engineer, Apocatequil, Aqua Spirit, Aquarium Lighting, Aquarium Set, Aquarium Stage, Arcana Force EX - The Light Ruler, Arcana Force XVIII - The Moon, Arcanite Magician/Assault Mode, Archfiend Black Skull Dragon, Archfiend Cavalry, Archfiend Commander, Archfiend Empress, Archfiend of Gilfer, Archlord Kristya, Arkbrave Dragon, Armed Changer, Armed Ninja, Armor Breaker, Aromage Cananga, Aromage Rosemary, Aromaseraphy Rosemary, Artifact Failnaught, Artifact Sanctum, Assault Blackwing - Chidori the Rain Sprinkling, Assault Blackwing - Sohaya the Rain Storm, Aswan Apparition, Atlantean Heavy Infantry, Atlantean Marksman, Attack Gainer, Attack the Moon!, Aussa the Earth Charmer, Azure-Eyes Silver Dragon, Barbar, Malebranche of the Burning Abyss, Battlin' Boxer Glassjaw, Battlin' Boxer Switchitter, Beast of the Pharaoh, Behemoth the King of All Animals, Bite Bug, Bite Shoes, Black Brachios, Black Luster Soldier - Envoy of the Evening Twilight, Black Luster Soldier - Sacred Soldier, Black Rose Moonlight Dragon, Black Salvo, Blackwing - Blizzard the Far North, Blackwing - Decay the Ill Wind, Blackwing - Elphin the Raven, Blackwing - Fane the Steel Chain, Blackwing - Harmattan the Dust, Blackwing - Hillen the Tengu-wind, Blackwing - Oroshi the Squall, Blackwing - Silverwind the Ascendant, Blackwing - Tornado the Reverse Wind, Blade Garoodia the Cubic Beast, Blade Rabbit, Blast Juggler, Bloom Prima the Melodious Choir, Blue Flame Swordsman, Blue Rose Dragon, Bombardment Beetle, Bone Crusher, Bonfire Colossus, Brain Crusher, Brain Jacker, Branch!, Bright Star Dragon, Brotherhood of the Fire Fist - Spirit, Bujintei Tsukuyomi, Burning Beast, Burnout, Buster Gundil the Cubic Behemoth, CXyz Mechquipped Djinn Angeneral, Caius the Mega Monarch, Caius the Shadow Monarch, Calcab, Malebranche of the Burning Abyss, Celestia, Lightsworn Angel, Celestial Sword - Eatos, Celestial Wolf Lord, Blue Sirius, Centrifugal Field, Chain Ignition, Changer Synchron, Chimera the Flying Mythical Beast, Chimeratech Rampage Dragon, Chocolate Magician Girl, Chopman the Desperate Outlaw, Chronomaly Winged Sphinx, Cir, Malebranche of the Burning Abyss, Cloudcastle, Colossal Fighter, Colossal Fighter/Assault Mode, Constellar Antares, Constellar Tempest, Copycat, Crane Crane, Crass Clown, Crimson Ninja, Crystron Ametrix, Crystron Phoenix, Crystron Quandax, Crystron Quariongandrax, Curse of Dragonfire, Cursed Armaments, Cyber Angel Dakini, Cyber Dragon Drei, Cyber Raider, Cyber Tutubon, Cyclone Blade, D.D. Destroyer, D.D. Guide, D.D. Unicorn Knight, D/D Lilith, D/D Nighthowl, D/D Savant Kepler, D/D/D Flame King Genghis, D/D/D Gust King Alexander, D/D/D Wave Oblivion King Caesar Ragnarok, DUCKER Mobile Cannon, Daigusto Eguls, Daigusto Sphreez, Dance Princess of the Nekroz, Dante, Traveler of the Burning Abyss, Dark Blade the Dragon Knight, Dark Bug, Dark Cat with White Tail, Dark Desertapir, Dark Garnex the Cubic Beast, Dark Horus, Dark Jeroid, Dark Magical Circle, Dark Magician Knight, Dark Magician of Chaos, Dark Necrofear, Dark Nephthys, Dark Scorpion - Chick the Yellow, Dark Scorpion - Cliff the Trap Remover, Dark Scorpion - Gorg the Strong, Dark Scorpion - Meanae the Thorn, Dark Voltanis, Dark-Eyes Illusionist, Darklord Superbia, Dawn Knight, Debris Dragon, Decoy Dragon, Deep-Eyes White Dragon, Delg the Dark Monarch, Delta Tri, Des Feral Imp, Desertapir, Deskbot 005, Deskbot 006, Destiny HERO - Celestial, Destiny HERO - Dread Servant, Destiny HERO - Fear Monger, Dharc the Dark Charmer, Dimensional Alchemist, Divine Dragon Lord Felgrand, Dododo Buster, Dododo Swordsman, Domino Effect, Doomkaiser Dragon, Doomkaiser Dragon/Assault Mode, Dotedotengu, Double Fin Shark, Dragocytos Corrupted Nethersoul Dragon, Dragon Manipulator, Dragon Seeker, Dragon Spirit of White, Dragunity Aklys, Dragunity Primus Pilus, Dream Clown, Dried Winds, Dverg of the Nordic Alfar, Earthbound Immortal Wiraqocha Rasca, Earthquake Giant, Earthshattering Event, Ebon Illusion Magician, Edea the Heavenly Squire, El Shaddoll Anoyatyllis, El Shaddoll Construct, El Shaddoll Grysta, El Shaddoll Shekhinaga, El Shaddoll Winda, Elder Entity Norden, Electromagnetic Bagworm, Elemental HERO Core, Elemental HERO Darkbright, Elemental HERO Flash, Elemental HERO Gaia, Elemental HERO Ice Edge, Elemental HERO Necroid Shaman, Elemental HERO Ocean, Elemental HERO The Shining, Elemental HERO Voltic, Elephun, Emperor Sem, Enlightenment Paladin, Eria the Water Charmer, Evigishki Mind Augus, Evil Dragon Ananta, Evilswarm Azzathoth, Evilswarm Coppelia, Evilswarm Hraesvelg, Evilswarm Zahak, Evo-Price, Evolsaur Darwino, Evolsaur Diplo, Evolsaur Vulcano, Evoltile Gephyro, Exa, Enforcer of the Nekroz, Expressroid, Fabled Krus, Fabled Leviathan, Fairy Tail - Snow, Falchion Beta, Farfa, Malebranche of the Burning Abyss, Feedback Warrior, Felgrand Dragon, Fencing Fire Ferret, Final Psychic Ogre, Fire Ant Ascator, Fire Hand, Flame Armor Ninja, Flint, Fluffal Cat, Fluffal Octopus, Fluffal Rabbit, Fortune Lady Dark, Fortune Lady Fire, Foucault's Cannon, Freezing Beast, Frightfur Factory, Frightfur Sabre-Tooth, Frightfur Sanctuary, Frightfur Tiger, Full Armored Black Ray Lancer, Fushioh Richie, Fusion Recycling Plant, Gadget Arms, Gagaga Child, Gagaga Head, Galaxy Knight, Gale Lizard, Garuda the Wind Spirit, Gear Gigant X, Gearfried the Swordmaster, Geargiaccelerator, Geargiagear Gigant XG, Geira Guile the Cubic King, Gem-Knight Aquamarine, Gem-Knight Lazuli, Gem-Knight Obsidian, General Gantala of the Ice Barrier, Genex Ally Crusher, Genex Army, Ghost Gardna, Ghostrick Yeti, Gishki Beast, Gishki Marker, Gishki Natalia, Gishki Reliever, Gladiator Beast Bestiari, Gladiator Beast Darius, Gladiator Beast Equeste, Gladiator Beast Gyzarus, Gladiator Beast Lanista, Gladiator Beast Murmillo, Gladiator Beast Octavius, Gladiator Beast Retiari, Gladiator Beast's Battle Halberd, Goddess Bow, Gogogo Ghost, Gogogo Giant, Goka, the Pyre of Malice, Goldd, Wu-Lord of Dark World, Golem Sentry, Grandmaster of the Six Samurai, Grandsoil the Elemental Lord, Granmarg the Mega Monarch, Granmarg the Rock Monarch, Grapha, Dragon Lord of Dark World, Grapple Blocker, Grave Squirmer, Gravekeeper's Ambusher, Gravekeeper's Assailant, Gravekeeper's Chief, Gravekeeper's Guard, Graydle Alligator, Graydle Cobra, Graydle Dragon, Graydle Eagle, Graydle Parasite, Graydle Slime Jr., Green Duston, Green Turtle Summoner, Gren, Tactician of Dark World, Guardian Elma, Guardian Statue, Guiding Light, Hade-Hane, Hane-Hane, Hard-sellin' Goblin, Hard-sellin' Zombie, Harpie Harpist, Harpies' Hunting Ground, Harvest Angel of Wisdom, Hazy Flame Hydra, Heavy Freight Train Derricrane, Heavy Mech Support Armor, Hebo, Lord of the River, Heroic Challenger - Spartan, Hi-Speedroid Chanbara, Hi-Speedroid Puzzle, Hiita the Fire Charmer, Holding Arms, Hot Red Dragon Archfiend King Calamity, Hydrotortoise, the Empowered Warrior, Hyper Psychic Blaster/Assault Mode, Hyper-Ancient Shark Megalodon, Hypnocorn, Ice Hand, Ice Queen, Ignition Beast Volcannon, Imprisoned Queen Archfiend, Indiora Doom Volt the Cubic Emperor, Infernal Flame Vixen, Infernalqueen Archfiend, Inferno Hammer, Infinity Dark, Informer Spider, Invader of the Throne, Invitation to a Dark Sleep, Inzektor Sword - Zektkaliber, Izanami, Jester Confit, Jet Warrior, Jinzo - Returner, Jowls of Dark Demise, Junk Changer, Junk Destroyer, Junk Synchron, Jurrac Iguanon, Kahkki, Guerilla of Dark World, Kaiser Glider, Kalantosa, Mystical Beast of the Forest, Karakuri Ninja mdl 339 "Sazank", Karakuri Ninja mdl 919 "Kuick", Karakuri Showdown Castle, Karakuri Strategist mdl 248 "Nishipachi", Kinka-byo, Knight Day Grepher, Koa'ki Meiru Crusader, Koa'ki Meiru Rooklord, Kozmo Dark Destroyer, Kozmo Sliprider, Kuraz the Light Monarch, Kuribohrn, Kycoo the Ghost Destroyer, Latinum, Exarch of Dark World, Laval Cannon, Laval Lancelord, Legacy of the Duelist, Legendary Knight Critias, Legendary Knight Hermos, Legendary Knight Timaeus, Legendary Six Samurai - Shinai, Light and Darkness Dragon, Lightning Punisher, Lightning Tricorn, Lightpulsar Dragon, Lightsworn Sabre, Lillybot, Ljosalf of the Nordic Alfar, Lock Cat, Loki, Lord of the Aesir, Lord British Space Fighter, Lord Poison, Lunalight Blue Cat, Lyna the Light Charmer, Machina Fortress, Madolche Chickolates, Madolche Marmalmaide, Madolche Puddingcess, Magical King Moonstar, Magical Undertaker, Magicat, Magician of Dark Illusion, Magician of Faith, Magicians' Defense, Magidog, Magma Dragon, Malefic Paradox Dragon, Malicevorous Knife, Malicevorous Spoon, Man-Eater Bug, Marina, Princess of Sunflowers, Mask of Darkness, Masked Beast Des Gardius, Masked Chameleon, Mayosenju Daibak, Mecha Bunny, Mecha Phantom Beast Concoruda, Medusa Worm, Meklord Army of Granel, Meklord Astro Dragon Asterisk, Mermail Abyssbalaen, Mermail Abyssdine, Mermail Abyssgunde, Mermail Abyssleed, Mermail Abysstrite, Mermail Abyssturge, Metabo-Shark, Metalfoes Combination, Metalfoes Orichalc, Metaphys Horus, Meteor Black Comet Dragon, Minefieldriller, Miracle Flipper, Mist Wurm, Mobius the Frost Monarch, Mobius the Mega Monarch, Moja, Moon Dragon Quilla, Morphtronic Cord, Morphtronic Map, Morphtronic Staplen, Mutant Mindmaster, Naturia Eggplant, Needle Sunfish, Nefarious Archfiend Eater of Nefariousness, Neo Flamvell Garuda, Neo Flamvell Hedgehog, Neo Flamvell Shaman, Neptabyss, the Atlantean Prince, Newdoria, Night Assailant, Night's End Sorcerer, Nightmare Penguin, Nirvana High Paladin, Nitro Warrior, Noble Arms - Caliburn, Noble Arms - Gallatin, Noble Arms of Destiny, Noble Knight Drystan, Noble Knight Joan, Noble Knight Peredur, Noble Knights of the Round Table, Nobleman-Eater Bug, Nomadic Force, Nubian Guard, Number 23: Lancelot, Dark Knight of the Underworld, Number 37: Hope Woven Dragon Spider Shark, Number 38: Hope Harbinger Dragon Titanic Galaxy, Number 57: Tri-Head Dust Dragon, Number 79: Battlin' Boxer Nova Kaiser, Number 9: Dyson Sphere, Number C104: Umbral Horror Masquerade, Number C5: Chaos Chimera Dragon, Oafdragon Magician, Odd-Eyes Meteorburst Dragon, Odd-Eyes Vortex Dragon, Odin's Eye, Old Entity Hastorr, Old Vindictive Magician, Orient Dragon, Otohime, P.M. Captor, Panzer Dragon, Penguin Soldier, Performage Trick Clown, Performapal Changeraffe, Performapal Laugh Maker, Performapal Momoncarpet, Performapal Odd-Eyes Unicorn, Performapal Pendulum Sorcerer, Performapal Teeter Totter Hopper, Performapal Trampolynx, Performapal Trump Girl, Peropero Cerperus, Phantom Cricket, Pharaoh's Treasure, Phoenix Gearfried, Pilica, Descendant of Gusto, Pixie Knight, Power Breaker, Predaplant Spinodionaea, Princess Cologne, Puny Penguin, Puppet Master, Putrid Pudding Body Buddies, Pyrorex the Elemental Lord, Qliphort Carrier, Qliphort Helix, Qliphort Stealth, Quick-Span Knight, R-Genex Ultimum, Rafflesia Seduction, Rai-Jin, Raidraptor - Blaze Falcon, Raidraptor - Skull Eagle, Raiza the Mega Monarch, Raiza the Storm Monarch, Rasetsu, Reaper of the Cards, Recycle, Red Dragon Archfiend/Assault Mode, Red Dragon Ninja, Red Ogre, Red Resonator, Red-Eyes Black Dragon Sword, Red-Eyes Wyvern, Red-Headed Oni, Reptilianne Rage, Reptilianne Viper, Rescue Warrior, Resonant Destruction, Reverse Breaker, Rinyan, Lightsworn Rogue, Risebell the Star Adjuster, Ritual Beast Tamer Lara, Ritual Beast Tamer Wen, Ritual Beast Tamer Zeframpilica, Roaring Earth, Rocket Hermos Cannon, Royal Firestorm Guards, Ryu-Kishin Clown, SPYRAL Super Agent, Samsara, Dragon of Rebirth, Satellarknight Altair, Satellarknight Betelgeuse, Satellarknight Rigel, Satellarknight Sirius, Scrap Beast, Scrap Breaker, Scrap Chimera, Scrap Goblin, Scrap Kong, Scrap Orthros, Scrap Soldier, Scrap Worm, Scrap-Iron Statue, Secret Sect Druid Dru, Secret Sect Druid Wid, Security Orb, Seed of Flame, Seismic Shockwave, Seven Swords Warrior, Shaddoll Core, Shaddoll Dragon, Shaddoll Falco, Shaddoll Hound, Shaddoll Squamata, Shaddoll Zefracore, Shaddoll Zefranaga, Shadow Tamer, Shinobird Salvation, Shiranui Samurai, Shiranui Shogunsaga, Shiranui Solitaire, Shiranui Spiritmaster, Shogi Knight, Silent Paladin, Silent Psychic Wizard, Silver Sentinel, Simorgh, Bird of Ancestry, Sinister Sprocket, Sishunder, Skull Flame, Skull Kraken, Sky Dragoons of Draconia, Snowman Eater, Snoww, Unlight of Dark World, Soprano the Melodious Songstress, Sorciere de Fleur, Soul of Silvermountain, Space-Time Police, Spear Cretin, Speed Bird, Speedroid Double Yoyo, Speedroid Ohajikid, Speedroid Red-Eyed Dice, Spell Recycler, Spirit Caller, Spirit of the Pharaoh, Spyder Spider, Star Seraph Scepter, Stardust Chronicle Spark Dragon, Stardust Dragon/Assault Mode, Starlight Junktion, Starship Spy Plane, Statue of Anguish Pattern, Stealthroid, Steelswarm Girastag, Steelswarm Mantis, Steelswarm Moth, Steelswarm Sting, Stellarknight Triverr, Subterror Behemoth Stygokraken, Subterror Behemoth Umastryx, Subterror Behemoth Voltelluric, Subterror Cave Clash, Sun Dragon Inti, Super Quantum Blue Layer, Super Quantum Red Layer, Superheavy Samurai Drum, Superheavy Samurai Scales, Supersonic Skull Flame, Supervise, Svartalf of the Nordic Alfar, Swallowtail Butterspy, Swarm of Locusts, Swarm of Scarabs, Sword of Sparkles, Sylvan Guardioak, Sylvan Komushroomo, Sylvan Lotuswain, Sylvan Marshalleaf, Sylvan Peaskeeper, Sylvan Sagequoia, Symphonic Warrior Guitaar, Symphonic Warrior Miccs, Synchron Explorer, Synkron Resonator, T.G. Halberd Cannon, T.G. Wonder Magician, Tachyon Chaos Hole, Tackle Crusader, Tamtam the Melodious Diva, The Fabled Catsith, The Grand Jupiter, The Kick Man, Tiger Dragon, Time Magic Hammer, Tiras, Keeper of Genesis, Toadally Awesome, Tokkosho of Ghost Destroying, Tour Bus From the Underworld, Trance Archfiend, Trap Master, Traptrix Dionaea, Traptrix Myrmeleo, Triamid Fortress, Trident Dragion, Trigon, Tripod Fish, Tristan, Knight of the Underworld, Tsukuyomi, Twin-Barrel Dragon, Twin-Shield Defender, U.A. Dreadnought Dunker, Ultimate Ancient Gear Golem, Umbral Horror Will o' the Wisp, Underworld Fighter Balmung, Unifrog, Vampire Duke, Vampire Kingdom, Van'Dalgyon the Dark Dragon Lord, Vanguard of the Dragon, Ventdra, the Empowered Warrior, Viser Des, Void Purification, Vola-Chemicritter Methydraco, Vulcan Dragni the Cubic King, Vulcan the Divine, Vylon Alpha, Vylon Ohm, Vylon Pentachloro, Vylon Prism, Vylon Soldier, Vylon Stella, Vylon Tesseract, Vylon Tetra, Water Dragon, Wattpheasant, Wattsychic Fighter, Weapon Change, Wheel of Prophecy, White Ninja, White-Horned Dragon, Wind-Up Zenmaines, Windaar, Sage of Gusto, Windwitch - Crystal Bell, Witch Doctor of Chaos, World of Prophecy, Worm Apocalypse, Worm Barses, Worm Millidith, Worm Solid, Worm Yagan, Wynn the Wind Charmer, XX-Saber Fulhelmknight, XX-Saber Hyunlei, XX-Saber Ragigura, Xyz Remora, Yaksha, Yamato-no-Kami, Yellow Duston, Yosen Whirlwind, Yosenju Misak, Z-ONE, Zaborg the Mega Monarch, Zaborg the Thunder Monarch, Zoodiac Bunnyblast, Zoodiac Kataroost, Zoodiac Ramram
