@@ -36,9 +36,12 @@ import static com.ygoleague.duel.engine.Board.MAIN2;
  * <p>
  * <b>A decision.</b> At its Main Phase prompt, no chain going, with two or more options: the rules' own pick and the
  * best others by a quick score ({@link #prior}), up to {@link #CANDIDATES}, going to battle and ending the turn
- * included; options a decided card rule forbids ({@link CardRules#hardRule}) are left out. Each is played out
- * {@link #PLAYOUTS} times by today's bots on both sides, in copies of the duel. An option replaces the rules' pick only
- * when its share of playouts won is more than {@link #MARGIN} higher. Every other prompt is the rules' own answer.
+ * included; options a decided card rule forbids ({@link CardRules#hardRule}) are left out, and so is going to battle
+ * with nothing that can attack ({@link #canAttack}). Each is played out {@link #PLAYOUTS} times by today's bots on both
+ * sides, in copies of the duel. An option replaces the rules' pick only when its share of playouts won is more than
+ * {@link #MARGIN} higher; going to battle or ending the turn instead of the rules' pick must be higher again in
+ * {@link #CONFIRM_PLAYOUTS} fresh playouts each (YGO-264, {@link #passes}). Every other prompt
+ * is the rules' own answer.
  * <p>
  * <b>Fair information</b> (docs/bot-card-rules.md; Theo, 2026-12-17 and 2026-12-26): a copy is the real duel replayed
  * from its spec and every answer so far, then changed so it holds nothing the bot can't know. Both decks are reshuffled
@@ -63,13 +66,23 @@ public final class HardBot implements Bot {
     static final double MARGIN = 0.25;
     /** A decision's time; playouts still running then are dropped. */
     static final long BUDGET_MILLIS = Long.getLong("hardbot.budgetMillis", 4000);
+    /**
+     * Fresh playouts each for the rules' pick and an option that {@link #passes}, before the option replaces it
+     * (YGO-264): in Khuf's duels of 2026-12-26, 4 a side often measured luck. The Harpies on turn 3 went to battle with
+     * no monster and summoned in Main Phase 2, instead of summoning Harpie Lady 1 and attacking an empty field (over 300
+     * playouts a side: 0.60 against 0.56, too close to tell). Of the 17 changes in those duels, 7 fail this check.
+     */
+    static final int CONFIRM_PLAYOUTS = 16;
+    /** How much higher the option's share of the fresh playouts must be: more than three in sixteen. */
+    static final double CONFIRM_MARGIN = 3.0 / 16;
     /** Fewest playouts an option needs, the rules' pick included, to be compared. */
     static final int MIN_PLAYOUTS = 2;
     /** A playout longer than this many answers is dropped (a loop). */
     static final int MAX_PLAYOUT_ANSWERS = 5000;
 
     /** Numbers over every HardBot in the JVM: for simulations' reports and the service's logs. */
-    public static final AtomicLong DECISIONS = new AtomicLong(), OVERRIDES = new AtomicLong(), PLAYOUTS_RUN = new AtomicLong(),
+    public static final AtomicLong DECISIONS = new AtomicLong(), OVERRIDES = new AtomicLong(), UNCONFIRMED = new AtomicLong(),
+            PLAYOUTS_RUN = new AtomicLong(),
             OUT_OF_TIME = new AtomicLong(), NANOS = new AtomicLong(), OUT_OF_STEP = new AtomicLong();
     /** Each decision's time in milliseconds, for a simulation's percentiles (simulations only read it). */
     public static final java.util.Queue<Integer> MILLIS = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -166,6 +179,7 @@ public final class HardBot implements Bot {
             }
             int[] ti = kind(o);
             if (ti[0] == SearchBot.ACTIVATE && rules.hardRule(m.activatable().get(ti[1]), board) != null) continue;
+            if (ti[0] == SearchBot.TO_BATTLE && !canAttack(board)) continue;   // YGO-264: Main Phase 1 given away for nothing
             others.add(o);
         }
         if (!ownListed) return List.of(own);   // a pick no option names (a shuffle): nothing to compare it with
@@ -174,6 +188,15 @@ public final class HardBot implements Bot {
         out.add(own);
         for (byte[] o : others) if (out.size() < CANDIDATES) out.add(o);
         return out;
+    }
+
+    /**
+     * Whether going to battle now can do anything: a monster of the bot's in face-up Attack Position. Without one, the
+     * Battle Phase is the rules' pick put off to Main Phase 2 less its attacks (YGO-264: the Harpies went to battle
+     * with an empty field and summoned two monsters after it).
+     */
+    static boolean canAttack(Board board) {
+        return board.me().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack());
     }
 
     /**
@@ -189,69 +212,121 @@ public final class HardBot implements Bot {
     }
 
     /**
-     * The rules' pick ({@code tried}'s first) unless another option's playouts beat it by the margin. {@code knownHand}
-     * and {@code shownSet}: what each playout's re-deal leaves in place.
+     * The rules' pick ({@code tried}'s first) unless another option's playouts beat it by the margin; an option that
+     * {@link #passes} must then beat it again by {@link #CONFIRM_MARGIN} in {@link #CONFIRM_PLAYOUTS} fresh ones each
+     * (YGO-264), all in the one budget.
+     * {@code knownHand} and {@code shownSet}: what each playout's re-deal leaves in place.
      */
     private byte[] decide(List<byte[]> tried, int seat, byte[] own, java.util.Map<Integer, Integer> knownHand,
                           java.util.Set<Integer> shownSet) {
-        AtomicBoolean stop = new AtomicBoolean();
         List<byte[]> history = List.copyOf(this.history);
         long base = seed + 31L * history.size();
+        long deadline = System.nanoTime() + BUDGET_MILLIS * 1_000_000;
+        Tally screen = play(tried, 1, PLAYOUTS, deadline, history, seat, base, knownHand, shownSet);
+        if (screen == null) return own;
+        int best = screen.best(MARGIN);
+        if (best < 0) return own;
+        if (!passes(tried.get(best))) {
+            OVERRIDES.incrementAndGet();
+            return tried.get(best);
+        }
+        // The screen's best of five was picked for beating the rules' pick, luck included: only fresh playouts can
+        // say whether it really does (playout r+PLAYOUTS reshuffles differently from every screen playout).
+        Tally fresh = play(List.of(own, tried.get(best)), PLAYOUTS + 1, PLAYOUTS + CONFIRM_PLAYOUTS, deadline, history,
+                seat, base, knownHand, shownSet);
+        if (fresh == null || fresh.best(CONFIRM_MARGIN, CONFIRM_PLAYOUTS / 2) < 0) {
+            UNCONFIRMED.incrementAndGet();
+            return own;
+        }
+        OVERRIDES.incrementAndGet();
+        return tried.get(best);
+    }
+
+    /**
+     * Whether an option gives something up: going to battle or ending the turn, where the rules' pick would summon,
+     * activate or attack. Only these are confirmed (YGO-264): they're the changes people see as the bot forgetting to
+     * play (Khuf's duels: no attack with Hydrogeddon into 50 LP, Crystal Release and Advanced Ritual Art left in
+     * hand), and in a measure of every change confirmed the hard bot lost its whole lead (Monarchs against Zombies,
+     * 100 paired duels: 70%, today's bot's own rate, against 80% unconfirmed), as most changes are small gains
+     * 16 playouts can't tell from luck one at a time.
+     */
+    static boolean passes(byte[] option) {
+        int t = kind(option)[0];
+        return t == SearchBot.TO_BATTLE || t == SearchBot.TO_END;
+    }
+
+    /** Each option's playouts won and played, the first option being the rules' pick. */
+    private record Tally(double[] sum, int[] n) {
+        /** The option beating the rules' pick by more than {@code margin}, the best such, or -1. */
+        int best(double margin) {
+            return best(margin, MIN_PLAYOUTS);
+        }
+
+        int best(double margin, int fewest) {
+            if (n[0] < fewest) return -1;
+            int best = -1;
+            double bestShare = sum[0] / n[0] + margin;
+            for (int i = 1; i < n.length; i++) {
+                if (n[i] < fewest) continue;
+                double share = sum[i] / n[i];
+                if (share > bestShare) {
+                    best = i;
+                    bestShare = share;
+                }
+            }
+            return best;
+        }
+    }
+
+    /**
+     * Playouts {@code from} to {@code to} (each one's number of reshuffles) of every option, those done by the deadline
+     * counted; null if the thread was interrupted.
+     */
+    private Tally play(List<byte[]> options, int from, int to, long deadline, List<byte[]> history, int seat, long base,
+                       java.util.Map<Integer, Integer> knownHand, java.util.Set<Integer> shownSet) {
+        AtomicBoolean stop = new AtomicBoolean();
         @SuppressWarnings("unchecked")
-        List<Future<Float>>[] runs = new List[tried.size()];
-        for (int r = 1; r <= PLAYOUTS; r++) {   // playout 1 of every option first, so a short budget still compares them
-            for (int i = 0; i < tried.size(); i++) {
-                if (runs[i] == null) runs[i] = new ArrayList<>();
-                byte[] option = tried.get(i);
+        List<Future<Float>>[] runs = new List[options.size()];
+        for (int i = 0; i < options.size(); i++) runs[i] = new ArrayList<>();
+        for (int r = from; r <= to; r++) {   // playout r of every option before r+1, so a short budget still compares them
+            for (int i = 0; i < options.size(); i++) {
+                byte[] option = options.get(i);
                 int shuffles = r;
                 runs[i].add(POOL.submit(() -> playOut(history, option, seat, shuffles, base, stop, knownHand, shownSet)));
             }
         }
-        long deadline = System.nanoTime() + BUDGET_MILLIS * 1_000_000;
-        double[] sum = new double[tried.size()];
-        int[] n = new int[tried.size()];
+        double[] sum = new double[options.size()];
+        int[] n = new int[options.size()];
         boolean late = false;
-        for (int r = 0; r < PLAYOUTS; r++) {
-            for (int i = 0; i < tried.size(); i++) {
-                Future<Float> f = runs[i].get(r);
-                long left = deadline - System.nanoTime();
-                try {
-                    Float won = left > 0 ? f.get(left, TimeUnit.NANOSECONDS) : f.isDone() ? f.get() : null;
-                    if (won == null) {
-                        if (!f.isDone()) late = true;
-                        continue;
+        try {
+            for (int r = 0; r <= to - from; r++) {
+                for (int i = 0; i < options.size(); i++) {
+                    Future<Float> f = runs[i].get(r);
+                    long left = deadline - System.nanoTime();
+                    try {
+                        Float won = left > 0 ? f.get(left, TimeUnit.NANOSECONDS) : f.isDone() ? f.get() : null;
+                        if (won == null) {
+                            if (!f.isDone()) late = true;
+                            continue;
+                        }
+                        sum[i] += won;
+                        n[i]++;
+                    } catch (TimeoutException e) {
+                        late = true;
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return null;
+                    } catch (java.util.concurrent.ExecutionException e) {
+                        // a playout that failed is just not counted
                     }
-                    sum[i] += won;
-                    n[i]++;
-                } catch (TimeoutException e) {
-                    late = true;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    stop.set(true);
-                    return own;
-                } catch (java.util.concurrent.ExecutionException e) {
-                    // a playout that failed is just not counted
                 }
             }
+        } finally {
+            stop.set(true);   // what's still running ends at its next answer; what hasn't started returns at once
+            for (List<Future<Float>> l : runs) for (Future<Float> f : l) f.cancel(false);
+            if (late) OUT_OF_TIME.incrementAndGet();
         }
-        stop.set(true);   // what's still running ends at its next answer; what hasn't started returns at once
-        for (List<Future<Float>> l : runs) for (Future<Float> f : l) f.cancel(false);
-        if (late) OUT_OF_TIME.incrementAndGet();
-        if (n[0] < MIN_PLAYOUTS) return own;
-        double ownShare = sum[0] / n[0];
-        int best = -1;
-        double bestShare = ownShare + MARGIN;
-        for (int i = 1; i < tried.size(); i++) {
-            if (n[i] < MIN_PLAYOUTS) continue;
-            double share = sum[i] / n[i];
-            if (share > bestShare) {
-                best = i;
-                bestShare = share;
-            }
-        }
-        if (best < 0) return own;
-        OVERRIDES.incrementAndGet();
-        return tried.get(best);
+        return new Tally(sum, n);
     }
 
     /**

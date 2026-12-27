@@ -307,6 +307,9 @@ Drain, Snake Fang...).
 - **Prices count:** Limiter Removal's end-of-turn destruction (only for lethal or when what it wins outweighs the lost
   Machines), Power Bond's damage, Rising Energy's discard.
 - **Fewest tricks:** with two in hand, the fewest that flip the battle.
+- **Not in the Main Phase** (YGO-264, Theo): a Quick-Play Spell or Trap trick waits for a battle; the hard bot doesn't
+  try one in its Main Phase either (Khuf's duel of 2026-12-26: it Shrank a face-up Defense Position Marshmallon in Main
+  Phase 2, which did nothing). Normal Spells keep their own Main Phase 1 rule (Riryoku).
 
 Tests: Rush Recklessly turns a 1600 attacker into a winner against a 2000 monster; held when the attacker already wins;
 Reinforcements at the declaration of an attack that would destroy the bot's monster; one trick, not two, when one is
@@ -2128,7 +2131,10 @@ board (anything beats 0), so walls went into Attack on turn 1.
   Carbuncle), or when it burns the opponent on being destroyed in battle (Giant Germ). An attack that takes the
   opponent's last LP is summoned anyway (Gravekeeper's Spy). Searches and face-up effects keep their own rules, before
   this; with nothing else to do the monster can still be summoned later in the turn's order.
-- **Never Set:** Neo-Spacian Grand Mole (its bounce needs it to attack).
+- **Never Set:** Neo-Spacian Grand Mole (its bounce needs it to attack). Reflect Bounder (YGO-264, Theo): its burn works
+  only while it's attacked in face-up Attack Position, so it's never Set, the bot never moves it to Defense Position, and
+  an effect that lets the bot choose puts it in Attack (Khuf's duel of 2026-12-26: Set against an Insect Knight, it died
+  as a 1000 DEF instead of burning 1900 back).
 - **Positions an effect lets the bot choose** (Cyber Jar, YGO-224): a Flip monster face-down; 0 ATK never in Attack; a
   face-down monster opposite counts as 1000; out of the bot's own Main Phase 1, Attack only with ATK at least DEF.
 - **Ritual Spells:** used only when monsters worth less than the Ritual Monster (in hand and on the field, Ritual

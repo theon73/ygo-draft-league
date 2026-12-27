@@ -194,6 +194,43 @@ class GenericBotTest {
         assertThat(bot.answer(idle, board(MAIN1, List.of(), List.of(), List.of()))).isNotEqualTo(Answers.command(3, 0));
     }
 
+    static final int REFLECT_BOUNDER = 2851070;
+
+    /** GenericBotTest's cards and Reflect Bounder. */
+    static final Cards WITH_BOUNDER = new Cards() {
+        public Optional<CardData> card(int code) {
+            return code == REFLECT_BOUNDER
+                    ? Optional.of(new CardData(REFLECT_BOUNDER, "Reflect Bounder", TYPE_MONSTER | 0x20, 4, 0, 0, 1700, 1000))
+                    : CARDS.card(code);
+        }
+
+        public List<Integer> declarable(List<Long> opcodes) {
+            return List.of();
+        }
+    };
+
+    /**
+     * YGO-264 (Theo, Khuf's duel of 2026-12-26): Reflect Bounder was Set against an Insect Knight it can't beat, where
+     * it dies as a 1000 DEF; face-up in Attack Position the same attack burns the attacker's 1900 back. Never Set, and
+     * never moved to Defense Position by the bot.
+     */
+    @Test
+    void summonsReflectBounderAgainstAStrongerMonsterAndKeepsItInAttack() {
+        Card knight = monster(THEM, 0, 1900, 1500, POS_FACEUP_ATTACK);
+        CardRef inHand = new CardRef(REFLECT_BOUNDER, ME, LOCATION_HAND, 0, 0);
+        Card held = new Card(REFLECT_BOUNDER, ME, LOCATION_HAND, 0, POS_FACEDOWN, true, TYPE_MONSTER | 0x20, 4, 0, 0, 1700, 1000);
+        SelectIdleCmd idle = new SelectIdleCmd(ME, List.of(inHand), List.of(), List.of(), List.of(inHand), List.of(), List.of(),
+                true, true, false);
+        assertThat(new GenericBot(1, WITH_BOUNDER).answer(idle, board(MAIN1, List.of(), List.of(knight), List.of(held))))
+                .isEqualTo(Answers.command(0, 0));   // Normal Summon, not Set (3)
+
+        Card bounder = new Card(REFLECT_BOUNDER, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, TYPE_MONSTER | 0x20, 4, 0, 0, 1700, 1000);
+        SelectIdleCmd standing = new SelectIdleCmd(ME, List.of(), List.of(), List.of(bounder.ref()), List.of(), List.of(), List.of(),
+                false, true, false);
+        assertThat(new GenericBot(1, WITH_BOUNDER).answer(standing, board(MAIN2, List.of(bounder), List.of(knight), List.of())))
+                .isNotEqualTo(Answers.command(2, 0));   // no change to Defense Position
+    }
+
     /** YGO-226: the bot Tributed a face-up The Masked Beast to Ritual Summon another. */
     @Test
     void noRitualSummonWhoseTributesAreWorthAsMuch() {

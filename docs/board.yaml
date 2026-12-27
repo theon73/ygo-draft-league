@@ -199,6 +199,21 @@ items:
     needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
 
   # ---- Smarter bots (experiments) ----
+  - id: YGO-264
+    title: "Hard bot confirms its skips and holds battle tricks; Reflect Bounder never Set"
+    status: doing
+    epic: bot-research
+    notes: >
+      Theo's hard-bot duels of 2026-12-26 (Khuf, 18 duels): the Harpies went to battle with an empty field and summoned
+      after it; Reflect Bounder was Set against an Insect Knight. Replays put 4 playouts a side mostly measuring luck
+      (Harpies: 0.60 against 0.56 over 300 a side). Going to battle is tried only with a monster that can attack, and
+      going to battle or ending the turn in place of the rules' pick needs 16 fresh playouts each to agree (more than 3
+      in 16 better); of the 17 changes in those duels, 7 no longer happen. Confirming every change kept 4 of 17 but cost
+      the hard bot its lead (Monarchs vs Zombies, 100 paired duels: 70%, today's bot's rate; skips only: 75%; before:
+      80%; the three within noise of each other). Reflect Bounder joins Grand Mole as never Set, and never goes to
+      Defense Position. Theo: Shrink has gone on Defense Position monsters before; the hard bot no longer tries a
+      Quick-Play or Trap battle trick in its Main Phase (duel 13's Main Phase 2 Shrink on Marshmallon).
+
   - id: engine-hang
     title: A duel that never returns from the native core
     status: idea
@@ -208,38 +223,6 @@ items:
       thread sat in Duel.process with the CPU busy). BotDuel can't stop it: the core never hands back a prompt.
       learnData now leaves such a duel out after two minutes and names it; a duel against a person would hang its
       session. Find the duel (learnData names it on the next run), then the card script or core loop behind it.
-
-  - id: YGO-263
-    title: "Hard bot: an opt-in bot that plays its options out before choosing"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo, 2026-12-26, after the YGO-262 report: expose the playout bot as an opt-in "hard bot" with a short note on its
-      longer turns. Profile `hard` (HardBot): in its own Main Phase, up to 6 options (the rules' pick, then a quick
-      score's best) are each played out 4 times by today's bots in fair copies of the duel; another option replaces the
-      rules' pick only when it wins more than a quarter more of its playouts. Playouts on a shared pool (up to 4
-      threads), 4 s per decision; no search while a duel's log is replayed. "Hard bot" box in the practice lobby and on
-      the Gauntlet bot panel (Gauntlet bot games count for nothing). Deploy the duel service before the league app: an
-      older duel service refuses the profile. Measured (Monarchs vs Zombies, 100 paired duels, seed 4242): the hard bot
-      won 80%, today's bot 70% on the same seeds; a decision took a median 0.65 s, 95th percentile 1.0 s, on 4 threads.
-      The learned-judge path is stopped (docs/learned-bot/phase3b-ceiling.md): YGO-234 and YGO-262 stay parked on
-      their branches, not to be merged; the write-up rides here.
-
-  - id: YGO-261
-    title: "The bot weighs what the opponent's card does back (Pyramid Turtle, Coelacanth)"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo's playtest notes (2026-12-26): Zach's Pyramid Turtle, attacked for a small gain, Special Summoned Ryu Kokki;
-      Owen's Coelacanth negated and destroyed every card that targeted it. Rule 27 in docs/bot-card-rules.md: a
-      floater's replacement (guessed from its text and the cards seen) counts against attacking it, unless a second
-      attacker beats it; a monster that burns back (Reflect Bounder, Zoma) counts the damage; the Demise plan follows
-      the card rules' "don't attack"; a Defense Position Spirit Reaper is no fallback target; a monster that can pay to negate
-      targeting is left out of targeted effects. Replays of the 36 duels of 2026-12-24 to 26: the Turtle attacks in Zach's duels 28, 29 and 32 and the Reflect Bounder
-      attacks in FLYINGMANTA's duels 13, 14 and 22 now go elsewhere. After the YGO-262 report (Theo, 2026-12-26): the
-      bot knows the opponent's decklist (never order or hand), so a floater's replacement is the strongest fitting
-      monster their deck still holds (duel 27's Ryu Kokki); Ordeal of a Traveler's type call weighs the hand cards it
-      knows and their decklist (duel 24); a battle trick counts the bot's own face-down defender (Shrink, duels 15, 16).
 
   - id: seat-handoff
     title: Hand a seat to another member

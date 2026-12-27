@@ -2478,7 +2478,20 @@ final class CardRules {
         if (isStandingTrap(a.card().code())) return "YGO-123: a standing Trap goes on during the opponent's turn";
         if (redundantCopy(a, board)) return "YGO-141: a second copy of a Continuous card adds nothing";
         if (discardsForWhatsHeld(a, board)) return "YGO-195: would discard to search a card already held";
+        if (waitsForBattle(a, board)) return "rule 7: a battle trick waits for a battle";
         return null;
+    }
+
+    /**
+     * A battle trick (rule 7: a stat change until the end of the turn) that can wait for a battle: a Quick-Play Spell or
+     * a Trap (Shrink), not a Normal Spell (Riryoku has its Main Phase 1 rule). The rules use these only mid-battle,
+     * where they flip a result; out of one they gain nothing (YGO-264, Theo: Khuf's duel of 2026-12-26, the hard bot
+     * Shrank a face-up Defense Position Marshmallon in Main Phase 2, and Shrink had gone on defenders before).
+     */
+    boolean waitsForBattle(Activatable a, Board board) {
+        if (family(a, board) != Family.TRICK) return false;
+        int type = data(a.card().code()).type();
+        return (type & TYPE_TRAP) != 0 || (type & TYPE_SPELL) != 0 && (type & TYPE_QUICKPLAY) != 0;
     }
 
     /** Effects the rules never use: Cyber Valley's own (only its answer to an attack). */

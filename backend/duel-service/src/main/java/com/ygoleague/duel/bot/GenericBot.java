@@ -309,7 +309,8 @@ public final class GenericBot implements Bot {
                 if (!c.faceUp()) attack += rules.flipBoost(c.code());   // Slate Warrior's flip (YGO-167)
                 boolean toAttack = !c.inAttack() && board.phase() == MAIN1 && m.canBattle()
                         && (attack > threat || destroysInBattle(attack, board));
-                boolean toDefense = c.inAttack() && c.faceUp() && attack < threat * rules.values().personality().defenseAgainst();
+                boolean toDefense = c.inAttack() && c.faceUp() && attack < threat * rules.values().personality().defenseAgainst()
+                        && !WANTS_ATTACKING.contains(c.code());
                 // YGO-171: the turn ends with a low-DEF monster in Defense Position (Lei Lei and Goblin Attack Force
                 // after attacking): there it dies to anything; in Attack Position it holds against what it isn't
                 // outclassed by (branch-point test, search right 17 to 0).
@@ -884,8 +885,15 @@ public final class GenericBot implements Bot {
         return true;
     }
 
-    /** YGO-226 (Theo): Neo-Spacian Grand Mole bounces what it battles, so it's summoned to attack, never Set. */
-    static final Set<Integer> NEVER_SET = Set.of(80344569);
+    /**
+     * YGO-264 (Theo): Reflect Bounder burns the attacker's ATK back only while it's attacked in face-up Attack Position,
+     * so it's never Set (Khuf's duel of 2026-12-26: Set as a 1000 DEF against an Insect Knight, it died for nothing) and
+     * never put into Defense Position by the bot.
+     */
+    static final Set<Integer> WANTS_ATTACKING = Set.of(2851070);
+
+    /** YGO-226 (Theo): Neo-Spacian Grand Mole bounces what it battles, so it's summoned to attack, never Set; YGO-264's. */
+    static final Set<Integer> NEVER_SET = Set.of(80344569, 2851070);
 
     /** Below this ATK a Level 4 or lower monster is Set rather than summoned for its stats alone (YGO-226: Ruby Carbuncle). */
     static final int WEAK_ATTACK = 1000;
@@ -976,7 +984,7 @@ public final class GenericBot implements Bot {
                 }
                 extra = worth - cost;
             } else if (rules.isWall(d.code())) continue;
-            if (NEVER_SET.contains(d.code())) { whySummon(d.code(), "never Set: its effect needs it to attack (YGO-226)"); continue; }
+            if (NEVER_SET.contains(d.code())) { whySummon(d.code(), "never Set: its effect needs it face-up in Attack Position (YGO-226, YGO-264)"); continue; }
             int score = d.defense() + (rules.isFlipMonster(d.code()) ? 1000 : 0) + rules.floaterValue(d.code()) + extra;
             if (score > bestScore) {
                 best = i;
@@ -1557,7 +1565,7 @@ public final class GenericBot implements Bot {
         // YGO-224 (player testing): a Flip monster is Set, so its effect can come (Dark-Eyes Illusionist went face-up in
         // Attack from Cyber Jar).
         if ((d.type() & CoverageTier2.TYPE_FLIP) != 0 && (allowed & POS_FACEDOWN_DEFENSE) != 0) return Answers.index(POS_FACEDOWN_DEFENSE);
-        boolean attack = attackPosition(atk, d.defense(), board);
+        boolean attack = WANTS_ATTACKING.contains(d.code()) || attackPosition(atk, d.defense(), board);   // YGO-264
         int[] preference = attack
                 ? new int[]{POS_FACEUP_ATTACK, POS_FACEUP_DEFENSE, POS_FACEDOWN_DEFENSE, POS_FACEDOWN_ATTACK}
                 : new int[]{POS_FACEDOWN_DEFENSE, POS_FACEUP_DEFENSE, POS_FACEUP_ATTACK, POS_FACEDOWN_ATTACK};
