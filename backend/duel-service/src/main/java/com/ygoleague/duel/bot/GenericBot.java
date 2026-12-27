@@ -150,6 +150,7 @@ public final class GenericBot implements Bot {
             skippedAttackers.clear();
             forcedAttack = false;
             rules.normalSummonUsed = false;
+            rules.reserveMaterials(List.of(), 0);   // YGO-272: materials are kept for this turn only
         }
         memory.update(board, tags, cards);
         if (board.myTurn() && normalSummonSeen(board)) rules.normalSummonUsed = true;
@@ -202,6 +203,7 @@ public final class GenericBot implements Bot {
         coverage.tier3.costPick = null;   // an unused cost pick doesn't outlive its card's prompts
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
+        ExtraDeckRules.Setup setup = reserveMaterials(m, board);
 
         if (tired) for (Activatable a : m.activatable()) why(a, "the bot's limit of actions for the turn");
         if (!tired) {
@@ -271,6 +273,19 @@ public final class GenericBot implements Bot {
                 if (use("special:" + code)) return Answers.command(SPECIAL_SUMMON, i);
             }
 
+            // YGO-272: summon the monster that completes a Synchro or Xyz worth making (made at the next prompt), over
+            // the strongest summon, unless that one wins the duel this turn and the Synchro or Xyz wouldn't.
+            if (setup != null) {
+                SummonPlan plain = bestSummon(m.summonable(), board, -1);
+                int target = rules.stats().attack(setup.target().code(), board.seat(), board);
+                boolean plainWins = plain != null && plain.line() >= Values.LETHAL
+                        && rules.summonLineWith(setup.target().code(), target, setup.fieldMaterials(), board) < Values.LETHAL;
+                if (!plainWins) {
+                    if (plain != null && plain.index() != setup.index())
+                        whySummon(m.summonable().get(plain.index()).code(), "summoning a material instead, " + setup.why() + " (YGO-272)");
+                    return summon(SUMMON, setup.index());
+                }
+            }
             // The best summon that holds the field (beats their strongest, or its effect takes their monsters); a better
             // line that doesn't (Senju's search on a 1400) mustn't stop a beater from being summoned.
             SummonPlan safe = bestSummon(m.summonable(), board, threat);
@@ -758,7 +773,7 @@ public final class GenericBot implements Bot {
                     if (line == Integer.MIN_VALUE || line <= none || line <= bestLine) continue;
                     if (threat >= 0 && t.attack() < threat && !opponentHasNoMonsters(board) && !destroysInBattle(t.attack(), board)) continue;
                     best = new SummonPlan(i, t.attack(), new CardRules.SummonWay(t.tributes().size(), false, false), false,
-                            t.tributes().stream().map(Card::ref).toList());
+                            t.tributes().stream().map(Card::ref).toList(), line);
                     bestLine = line;
                 }
                 continue;
@@ -786,7 +801,7 @@ public final class GenericBot implements Bot {
                     whySummon(d.code(), "wouldn't hold the field against their monsters");
                     continue;
                 }
-                best = new SummonPlan(i, attack, way, clears, List.of());
+                best = new SummonPlan(i, attack, way, clears, List.of(), line);
                 bestLine = line;
             }
         }
@@ -812,9 +827,41 @@ public final class GenericBot implements Bot {
     /**
      * The summon chosen: the monster's index, its ATK this turn (Card Trooper's after its mill), the way, and whether
      * its summon effect takes opposing monsters (then it's summoned even if it doesn't beat their strongest), and the
-     * Tributes it was worked out with when that matters (the Garzetts), else none.
+     * Tributes it was worked out with when that matters (the Garzetts), else none; {@code line}, the turn's worth with it
+     * (rule 19).
      */
-    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes) {}
+    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes, int line) {}
+
+    /**
+     * YGO-272 (Theo, 2026-12-27: "this turn only"): the materials of a Synchro or Xyz the bot can make this turn are
+     * Tributed last, so a cost paid first doesn't take them: one it can make now, or else one a Normal Summon from hand
+     * would complete (returned, for the summon). Nothing kept once the turn's Normal Summon is used and nothing can be made.
+     */
+    private ExtraDeckRules.Setup reserveMaterials(SelectIdleCmd m, Board board) {
+        rules.reserveMaterials(List.of(), 0);
+        if (!board.myTurn()) return null;
+        ExtraDeckRules.Pick now = extraDeck.bestExtraDeck(m.specialSummonable(), board, (i, why) -> {});
+        if (now != null) {
+            CardData d = data(m.specialSummonable().get(now.index()).code());
+            rules.reserveMaterials(extraDeck.materials(d, board), rules.stats().attack(d.code(), board.seat(), board));
+            return null;
+        }
+        if (rules.normalSummonUsed) return null;
+        ExtraDeckRules.Setup setup = extraDeck.setup(m.summonable(), board, i -> withoutTribute(m.summonable().get(i), board));
+        if (setup != null)
+            rules.reserveMaterials(setup.fieldMaterials(), rules.stats().attack(setup.target().code(), board.seat(), board));
+        return setup;
+    }
+
+    /** Whether a monster in hand can be Normal Summoned without a Tribute (YGO-272): Level 4 or lower, or a way that needs none. */
+    private boolean withoutTribute(CardRef ref, Board board) {
+        CardData d = data(ref.code());
+        Card inHand = board.find(ref);
+        int level = inHand != null && inHand.level() > 0 ? Math.min(d.level(), inHand.level()) : d.level();
+        if (level <= 4) return true;
+        return rules.summonWays(d.code(), level).stream().anyMatch(w -> w.tributes() == 0 && !w.leaves()
+                && (!w.alone() || board.me().hand().size() == 1));
+    }
 
     /**
      * A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25), and one whose ATK comes from its

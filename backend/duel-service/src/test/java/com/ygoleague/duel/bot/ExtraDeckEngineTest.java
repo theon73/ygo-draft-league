@@ -111,6 +111,40 @@ class ExtraDeckEngineTest {
         assertThat(duel.field()).containsExactly(BLACK_ROSE);
     }
 
+    // ---- Summoning toward a Synchro or Xyz (YGO-272)
+
+    @Test
+    void summonsTheWeakestSecondLevel4ForAnXyz() {
+        // Warwolf on the field; Mystical Elf and Gagaga Magician in hand, both Level 4: the weaker goes into Gem-Knight
+        // Pearl, Gagaga stays in hand.
+        Duel duel = turn(new Side(List.of(monster(WARWOLF, 0), hand(GAGAGA), hand(MYSTICAL_ELF))).withExtra(PEARL),
+                new Side(List.of(monster(SKULL, 0))));
+        assertThat(duel.summoned()).containsSubsequence(MYSTICAL_ELF, PEARL);
+        assertThat(duel.field()).contains(PEARL);
+        assertThat(duel.me().hand()).extracting(c -> c.code()).contains(GAGAGA);
+    }
+
+    @Test
+    void summonsTheTunerForASynchroOverAStrongerMonster() {
+        // Warwolf (Level 4) and Junk Synchron (Tuner, Level 3) make Black Rose Dragon (Level 7); Gagaga (1500) would be
+        // the stronger summon on its own.
+        Duel duel = turn(new Side(List.of(monster(WARWOLF, 0), hand(GAGAGA), hand(JUNK_SYNCHRON))).withExtra(BLACK_ROSE),
+                new Side(List.of(monster(SKULL, 0))));
+        assertThat(duel.summoned()).containsSubsequence(JUNK_SYNCHRON, BLACK_ROSE);
+        assertThat(duel.me().hand()).extracting(c -> c.code()).contains(GAGAGA);
+    }
+
+    @Test
+    void aSummonThatWinsTheDuelComesFirst() {
+        // 3300 LP left and nothing to block: Warwolf (2000) and Junk Synchron (1300) attacking win; Mystical Elf into
+        // Gem-Knight Pearl (2600 alone) wouldn't. The bot goes second, so it can attack; the opponent draws only
+        // Blue-Eyes, which it can't summon.
+        Duel duel = BothSides.play(new Side(List.of(monster(WARWOLF, 0), hand(MYSTICAL_ELF), hand(JUNK_SYNCHRON))).withExtra(PEARL)
+                .masterRule3(), new Side(List.of()).withFiller(BLUE_EYES).withLp(3300), false, 2);
+        assertThat(duel.summoned()).contains(JUNK_SYNCHRON).doesNotContain(PEARL);
+        assertThat(duel.theirLp()).isZero();
+    }
+
     // ---- Pendulum
 
     @Test

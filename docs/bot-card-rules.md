@@ -2121,6 +2121,35 @@ it could set, and a Pendulum Summon of the one cheapest monster.
   left to the 2017 tag reader. 57 Xyz still have a material effect the tags drop (no action the reader knows: Abyss
   Dweller's, Number 101's); they keep their materials.
 
+## Summoning toward a Synchro or Xyz (YGO-272)
+
+Theo, 2026-12-27: before this the bot made a Synchro or Xyz only when the engine happened to offer one; it never
+summoned a monster to make one. Now it looks one summon ahead. `ExtraDeckRules.setup`, `GenericBot.reserveMaterials`,
+tested from set boards in `ExtraDeckEngineTest` and in `MaterialValueTest`.
+
+- **The summon:** when Normal Summoning a monster from hand (without a Tribute) completes a Synchro or Xyz in the bot's
+  own Extra Deck with its face-up monsters, and that monster passes the test above (stronger than each material, or
+  its removal effect worth them), the bot summons that monster, over its strongest summon; the Synchro or Xyz is made
+  at the next prompt by the rule above. Theo: "Truthfully it depends on the deck, and deck lists will probably have
+  tailored instructions. In this case, let's go with yes": a deck's game plan, asked first, can say otherwise.
+  - **Which:** the best Synchro or Xyz by the rule above's order, then the weakest monster that completes it (Theo),
+    so the stronger ones stay in hand.
+  - **Except** when a plain summon wins the duel this turn and the Synchro or Xyz wouldn't.
+  - **What's read:** each Extra Deck monster's procedure in its script: an Xyz's Rank and material count, a Synchro's
+    Level, its Tuner and its non-Tuners (how many). Filters by Type, Attribute or Race are read
+    (`aux.FilterBoolFunctionEx(Card.IsRace,RACE_DRAGON)`); one by archetype, a card's own function or an alternative
+    procedure isn't, and that monster isn't planned for (the engine might not offer it). Tokens are never an Xyz's
+    material.
+  - **Not yet:** two turns ahead (a lone Level 4 now for a second one next turn), and summons that bring a second
+    monster (a Tuner that Special Summons from the Graveyard).
+- **Materials kept (Theo: this turn only):** the monsters a Synchro or Xyz the bot can make this turn would use (now,
+  or after the summon above) are worth that monster's ATK more as a Tribute, so a Tribute Summon or a cost paid first
+  takes them last, and a cost that takes one is priced with the summon it loses.
+- **A Pendulum monster is a cheap material (Theo):** half its value as a Tribute or material, since it goes to the
+  Extra Deck face-up to be Pendulum Summoned again.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: Synchro Summons 192 to
+  449, Xyz Summons 758 to 1,011; no crashes or refused answers either way.
+
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 
 From Theo's bot duels and player testing, 2026-12-17. Before this a monster with 0 ATK "held the field" on an empty

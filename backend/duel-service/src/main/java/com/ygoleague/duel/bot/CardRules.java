@@ -1268,7 +1268,10 @@ final class CardRules {
 
     /**
      * What a monster of the bot's is worth as a Tribute (rule 19): the least valuable go first: one taken from the
-     * opponent is free, a token only its stats, a face-up flip monster has spent its effect.
+     * opponent is free, a token only its stats, a face-up flip monster has spent its effect. YGO-272 (Theo,
+     * 2026-12-27): a Pendulum monster at half, since it goes to the Extra Deck face-up to be Pendulum Summoned again;
+     * a material {@link #reserveMaterials reserved} for a Synchro or Xyz this turn is worth that monster's ATK more,
+     * so it's Tributed last and a cost that takes it is priced with the summon it loses.
      */
     int tributeValue(Card c) {
         if (values.memory().borrowed(c)) return 0;
@@ -1276,7 +1279,22 @@ final class CardRules {
                 && c.controller() == soulTarget.controller()) return -1;   // Soul Exchange's target: Tributed first
         int v = values.value(c);
         if (c.faceUp() && isFlipMonster(c.code())) v /= 2;
+        if (c.faceUp() && (c.type() & ExtraDeckRules.TYPE_PENDULUM) != 0) v /= 2;
+        if (c.location() == LOCATION_MZONE && reserved.stream().anyMatch(r -> same(r, c))) v += reservedFor;
         return v;
+    }
+
+    /** The bot's monsters kept for a Synchro or Xyz it can make this turn (YGO-272), and that monster's ATK. */
+    private List<Card> reserved = List.of();
+    private int reservedFor;
+
+    /**
+     * Keeps {@code materials} for a Synchro or Xyz of {@code attack} the bot can make this turn (YGO-272, Theo: "this
+     * turn only"): set at each of its Main Phase decisions, cleared by an empty list.
+     */
+    void reserveMaterials(List<Card> materials, int attack) {
+        reserved = List.copyOf(materials);
+        reservedFor = materials.isEmpty() ? 0 : Math.max(attack, Values.CARD);
     }
 
     /**

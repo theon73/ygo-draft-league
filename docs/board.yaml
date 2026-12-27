@@ -86,14 +86,14 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-270
-    title: Duel lobbies open on your last duel's settings
+  - id: YGO-272
+    title: Summon toward a Synchro or Xyz
     status: doing
+    epic: bots-2017
     notes: >
-      Theo, 2026-12-27: the bot lobby should keep the bot's deck, ruleset and options for the next game. Both lobbies
-      (bot duel and Player Duel) remember, on the server (lobby_settings), what you last started with: the rules always,
-      the ban list and the bot's deck only when the same deck of yours is preselected (another deck brings its own list).
-      Kept as a duel starts or a lobby opens, not as you click.
+      Theo, 2026-12-27: the bot summons the monster that completes a Synchro or Xyz worth making (over its strongest
+      summon, the weakest that works; not when a plain summon wins the duel this turn); materials for one it can make
+      this turn are Tributed last; a Pendulum monster counts half as a material. Deck plans may say otherwise.
 
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
@@ -104,17 +104,6 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-material-setup
-    title: Summon toward a Synchro or Xyz
-    status: next
-    epic: bots-2017
-    needs: [YGO-221]
-    notes: >
-      The bot makes a Synchro or Xyz only when the engine happens to offer one. Look one summon ahead: Normal Summon
-      the Tuner or the second monster of a Level when the Extra Deck then has one worth making, rather than the
-      strongest monster in hand; don't spend those materials first (Tributes, costs). A Pendulum monster is a cheap
-      material (it comes back from the Extra Deck).
-
   - id: bots-2017-hand-traps
     title: Hand traps, used on purpose
     status: next
@@ -177,7 +166,7 @@ items:
     title: Misplay sweep before Theo tests 2017 bot duels
     status: next
     epic: bots-2017
-    needs: [YGO-221, bots-2017-material-setup, bots-2017-hand-traps, bots-2017-pendulum-effects]
+    needs: [YGO-221, YGO-272, bots-2017-hand-traps, bots-2017-pendulum-effects]
     notes: >
       Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
       with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each
