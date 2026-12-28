@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -35,7 +36,11 @@ import org.springframework.stereotype.Service;
  *   <li><b>Background fetches</b> (pool prefetches, the warm-up at start: {@link ImageWarmer}) run one at a time
  *       from a queue and wait while anyone is waiting on an image, so page views always go first.
  *   <li>A caller waits at most {@link #MAX_WAIT}; after that it gets "unavailable, retry" while the
- *       fetch carries on and lands in the cache.
+ *       fetch carries on and lands in the cache. <b>Bounded (YGO-290, from the security review):</b> at most
+ *       {@link #MAX_WAITING} requests wait at once, the rest are told to retry at once (their fetch still starts), and
+ *       at most {@link #MAX_QUEUED} fetches queue, the rest refused unqueued. Each wait holds a server thread, and the
+ *       throttle lets only a few fetches a second through: requests for many images nobody has viewed yet used to
+ *       hold every thread, and the site stopped answering. Pages retry a refusal 5 s later (CardImage.tsx).
  *   <li><b>WebP</b> (YGO-215): pages load WebP, made from the stored JPEG ({@link WebpEncoder}) the first time it's
  *       asked for and stored next to it. The JPEG stays the master copy: only it is ever fetched from YGOPRODeck, so
  *       making WebPs of images already stored costs no upstream requests. Background fetches queue the WebP (which
@@ -50,7 +55,9 @@ import org.springframework.stereotype.Service;
 public class CardImageService {
 
     private static final Logger log = LoggerFactory.getLogger(CardImageService.class);
-    static final Duration MAX_WAIT = Duration.ofSeconds(20);
+    static final Duration MAX_WAIT = Duration.ofSeconds(5);
+    static final int MAX_WAITING = 32;
+    static final int MAX_QUEUED = 300;
     private static final int LIST_ABOVE = 20;
     private static final long YIELD_MILLIS = 25;
 
@@ -62,6 +69,8 @@ public class CardImageService {
     private final ConcurrentHashMap<ImageKey, CompletableFuture<Optional<byte[]>>> inFlight = new ConcurrentHashMap<>();
     private final ExecutorService fetchers = Executors.newFixedThreadPool(4, Thread.ofPlatform().name("image-fetch-", 0).daemon().factory());
     private final AtomicInteger foreground = new AtomicInteger();   // fetches someone is waiting for
+    private volatile Semaphore waiting = new Semaphore(MAX_WAITING);        // requests waiting on a fetch
+    private volatile int maxQueued = MAX_QUEUED;
     private final TokenStandIns tokens = TokenStandIns.bundled();
     private final Set<ImageKey> backlog = new LinkedHashSet<>();     // background fetches, oldest first; guarded by itself
     private boolean draining;                                         // guarded by backlog
@@ -112,12 +121,16 @@ public class CardImageService {
                 .param("codes", all).query(Long.class).list();
     }
 
-    /** Fetches a catalog image, waiting at most {@link #MAX_WAIT}. */
+    /** Fetches a catalog image, waiting at most {@link #MAX_WAIT}, and only while few others are waiting. */
     private Optional<byte[]> fetchWaiting(ImageKey key) {
+        if (!inFlight.containsKey(key) && inFlight.size() >= maxQueued)
+            throw new ImageUnavailableException("Too many images being fetched to queue " + key.path() + "; try again shortly");
         // Counted until the fetch ends (even past MAX_WAIT): the background queue waits for it.
         foreground.incrementAndGet();
         CompletableFuture<Optional<byte[]>> fetch = fetchOnce(key);
         fetch.whenComplete((r, e) -> foreground.decrementAndGet());
+        Semaphore turn = waiting;
+        if (!turn.tryAcquire()) throw new ImageUnavailableException("Fetching " + key.path() + "; try again shortly");
         try {
             return fetch.get(MAX_WAIT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -128,7 +141,15 @@ public class CardImageService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ImageUnavailableException("Interrupted fetching " + key.path());
+        } finally {
+            turn.release();
         }
+    }
+
+    /** Tests: other limits than {@link #MAX_WAITING} and {@link #MAX_QUEUED}. */
+    void limits(int maxWaiting, int queued) {
+        waiting = new Semaphore(maxWaiting);
+        maxQueued = queued;
     }
 
     /**
