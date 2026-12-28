@@ -46,6 +46,17 @@ public final class GenericBot implements Bot {
 
     /** How often one effect is used in a turn, at most: stops loops on effects the core keeps offering. */
     private static final int USES_PER_TURN = 2;
+    /**
+     * YGO-277: how often each card was used by the fallback ("used whenever offered", no rule judging it), across every
+     * generic bot in the process: the pool check reports the most used, which orders the card-rule work where the pool
+     * has no Gauntlet tiers. Bounded by the number of distinct cards.
+     */
+    static final java.util.concurrent.ConcurrentHashMap<Integer, java.util.concurrent.atomic.LongAdder> FALLBACK_USES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static void countFallback(int code) {
+        FALLBACK_USES.computeIfAbsent(code, k -> new java.util.concurrent.atomic.LongAdder()).increment();
+    }
     /** Main and Battle Phase decisions in a turn before the bot moves on regardless. */
     private static final int ACTIONS_PER_TURN = 60;
     /** What a card whose stats don't apply (a Spell, a Trap, a hidden card) is worth. */
@@ -150,6 +161,7 @@ public final class GenericBot implements Bot {
             skippedAttackers.clear();
             forcedAttack = false;
             rules.normalSummonUsed = false;
+            rules.reserveMaterials(List.of(), 0);   // YGO-272: materials are kept for this turn only
         }
         memory.update(board, tags, cards);
         if (board.myTurn() && normalSummonSeen(board)) rules.normalSummonUsed = true;
@@ -202,6 +214,7 @@ public final class GenericBot implements Bot {
         coverage.tier3.costPick = null;   // an unused cost pick doesn't outlive its card's prompts
         rules.summonableAttack = m.summonable().stream().map(r -> data(r.code())).filter(d -> d.level() <= 4)
                 .mapToInt(d -> effectiveAttack(d, board)).max().orElse(0);
+        ExtraDeckRules.Setup setup = reserveMaterials(m, board);
 
         if (tired) for (Activatable a : m.activatable()) why(a, "the bot's limit of actions for the turn");
         if (!tired) {
@@ -229,6 +242,19 @@ public final class GenericBot implements Bot {
                     continue;
                 }
                 if (xyzWithoutRule(a, board)) { why(a, "detaches a material for an effect no rule weighs (YGO-220)"); continue; }
+                CardRef ownTarget = null;
+                if (extraDeck.isScaleEffect(a, board) && extraDeck.leavesScales(a, board)) {   // YGO-274
+                    String not = extraDeck.scaleEffectWaits(board, uses.getOrDefault("special:pendulum", 0) > 0);
+                    if (not != null) { why(a, "Scale effect: " + not); continue; }
+                    if (extraDeck.targetsOwnCard(a, board)) {   // the Metalfoes: a Pendulum card, never a monster for good
+                        ownTarget = extraDeck.ownTarget(a, board);
+                        if (ownTarget == null) { why(a, "Scale effect: would destroy a card that isn't a Pendulum card"); continue; }
+                    }
+                }
+                if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {   // YGO-273
+                    why(a, "a hand trap: kept for a play of the opponent's worth stopping");
+                    continue;
+                }
                 if (rules.neverUsed(a)) { why(a, "a rule never uses it (rule 25)"); continue; }   // Cyber Valley is a wall only
                 if (rules.isStandingTrap(a.card().code())) { why(a, "kept for the opponent's turn"); continue; }   // YGO-123
                 if (a.card().code() == CardRules.AFTER_THE_STRUGGLE) continue;   // its own rule, after the summons (YGO-141)
@@ -241,13 +267,18 @@ public final class GenericBot implements Bot {
                     if (covered >= 0) return Answers.command(ACTIVATE, covered);
                     continue;
                 }
+                if (!fallbackLpSafe(a, board)) { why(a, "its LP cost would leave the bot in lethal range (YGO-277)"); continue; }
                 Card source = board.find(a.card());
                 int boost = rules.millBoost(a.card().code());
                 if (boost > 0 && source != null && rules.millCount(source.attack(), boost, board) == 0) {   // rule 25
                     why(a, "its mill would send nothing");
                     continue;
                 }
-                if (use("activate:" + a.card().code() + ":" + a.description())) return Answers.command(ACTIVATE, i);
+                if (use("activate:" + a.card().code() + ":" + a.description())) {
+                    if (ownTarget != null) intent = ownTarget;
+                    else countFallback(a.card().code());
+                    return Answers.command(ACTIVATE, i);
+                }
                 why(a, "already used this turn");
             }
             // YGO-220: a Pendulum Summon when the range brings something; the best Synchro or Xyz worth its materials.
@@ -271,6 +302,19 @@ public final class GenericBot implements Bot {
                 if (use("special:" + code)) return Answers.command(SPECIAL_SUMMON, i);
             }
 
+            // YGO-272: summon the monster that completes a Synchro or Xyz worth making (made at the next prompt), over
+            // the strongest summon, unless that one wins the duel this turn and the Synchro or Xyz wouldn't.
+            if (setup != null) {
+                SummonPlan plain = bestSummon(m.summonable(), board, -1);
+                int target = rules.stats().attack(setup.target().code(), board.seat(), board);
+                boolean plainWins = plain != null && plain.line() >= Values.LETHAL
+                        && rules.summonLineWith(setup.target().code(), target, setup.fieldMaterials(), board) < Values.LETHAL;
+                if (!plainWins) {
+                    if (plain != null && plain.index() != setup.index())
+                        whySummon(m.summonable().get(plain.index()).code(), "summoning a material instead, " + setup.why() + " (YGO-272)");
+                    return summon(SUMMON, setup.index());
+                }
+            }
             // The best summon that holds the field (beats their strongest, or its effect takes their monsters); a better
             // line that doesn't (Senju's search on a 1400) mustn't stop a beater from being summoned.
             SummonPlan safe = bestSummon(m.summonable(), board, threat);
@@ -459,6 +503,17 @@ public final class GenericBot implements Bot {
             if (ownWay == summonOwnWay) return i;
         }
         return 0;
+    }
+
+    /**
+     * YGO-277: the fallback pays an LP cost only when that doesn't leave the bot in lethal range next turn (rule 13's
+     * limit, {@link CardRules#lpSafe}). The Kozmo monsters pay 500 to 1000 a summon; used whenever offered, they paid
+     * the bot into lethal range.
+     */
+    private boolean fallbackLpSafe(Activatable a, Board board) {
+        int lp = rules.effectOf(a, board).map(CardTags.Effect::lpCost).orElse(0);
+        if (lp == 0) return true;
+        return rules.lpSafe(lp < 0 ? board.myLp() / 2 : lp, List.of(), 0, board);
     }
 
     /**
@@ -747,6 +802,7 @@ public final class GenericBot implements Bot {
         int boost = threat >= 0 ? equipBoost(board) : 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
+            if (keptInHand(d.code(), board)) continue;
             if (rules.isFlipMonster(d.code()) || rules.isWall(d.code())) {   // Set (rule 18), or a wall (rule 25)
                 whySummon(d.code(), rules.isWall(d.code()) ? "a wall: summoned only when outclassed, Level 4 or lower (rule 25)" : "a flip monster: Set, not summoned (rule 18)");
                 continue;
@@ -758,7 +814,7 @@ public final class GenericBot implements Bot {
                     if (line == Integer.MIN_VALUE || line <= none || line <= bestLine) continue;
                     if (threat >= 0 && t.attack() < threat && !opponentHasNoMonsters(board) && !destroysInBattle(t.attack(), board)) continue;
                     best = new SummonPlan(i, t.attack(), new CardRules.SummonWay(t.tributes().size(), false, false), false,
-                            t.tributes().stream().map(Card::ref).toList());
+                            t.tributes().stream().map(Card::ref).toList(), line);
                     bestLine = line;
                 }
                 continue;
@@ -786,7 +842,7 @@ public final class GenericBot implements Bot {
                     whySummon(d.code(), "wouldn't hold the field against their monsters");
                     continue;
                 }
-                best = new SummonPlan(i, attack, way, clears, List.of());
+                best = new SummonPlan(i, attack, way, clears, List.of(), line);
                 bestLine = line;
             }
         }
@@ -812,9 +868,41 @@ public final class GenericBot implements Bot {
     /**
      * The summon chosen: the monster's index, its ATK this turn (Card Trooper's after its mill), the way, and whether
      * its summon effect takes opposing monsters (then it's summoned even if it doesn't beat their strongest), and the
-     * Tributes it was worked out with when that matters (the Garzetts), else none.
+     * Tributes it was worked out with when that matters (the Garzetts), else none; {@code line}, the turn's worth with it
+     * (rule 19).
      */
-    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes) {}
+    private record SummonPlan(int index, int attack, CardRules.SummonWay way, boolean clears, List<CardRef> tributes, int line) {}
+
+    /**
+     * YGO-272 (Theo, 2026-12-27: "this turn only"): the materials of a Synchro or Xyz the bot can make this turn are
+     * Tributed last, so a cost paid first doesn't take them: one it can make now, or else one a Normal Summon from hand
+     * would complete (returned, for the summon). Nothing kept once the turn's Normal Summon is used and nothing can be made.
+     */
+    private ExtraDeckRules.Setup reserveMaterials(SelectIdleCmd m, Board board) {
+        rules.reserveMaterials(List.of(), 0);
+        if (!board.myTurn()) return null;
+        ExtraDeckRules.Pick now = extraDeck.bestExtraDeck(m.specialSummonable(), board, (i, why) -> {});
+        if (now != null) {
+            CardData d = data(m.specialSummonable().get(now.index()).code());
+            rules.reserveMaterials(extraDeck.materials(d, board), rules.stats().attack(d.code(), board.seat(), board));
+            return null;
+        }
+        if (rules.normalSummonUsed) return null;
+        ExtraDeckRules.Setup setup = extraDeck.setup(m.summonable(), board, i -> withoutTribute(m.summonable().get(i), board));
+        if (setup != null)
+            rules.reserveMaterials(setup.fieldMaterials(), rules.stats().attack(setup.target().code(), board.seat(), board));
+        return setup;
+    }
+
+    /** Whether a monster in hand can be Normal Summoned without a Tribute (YGO-272): Level 4 or lower, or a way that needs none. */
+    private boolean withoutTribute(CardRef ref, Board board) {
+        CardData d = data(ref.code());
+        Card inHand = board.find(ref);
+        int level = inHand != null && inHand.level() > 0 ? Math.min(d.level(), inHand.level()) : d.level();
+        if (level <= 4) return true;
+        return rules.summonWays(d.code(), level).stream().anyMatch(w -> w.tributes() == 0 && !w.leaves()
+                && (!w.alone() || board.me().hand().size() == 1));
+    }
 
     /**
      * A monster's ATK this turn: Card Trooper's with the cards it would mill (rule 25), and one whose ATK comes from its
@@ -946,7 +1034,7 @@ public final class GenericBot implements Bot {
         if (!rules.outclassed(board)) return -1;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() <= 4 && rules.isWall(d.code())) return i;
+            if (d.level() <= 4 && rules.isWall(d.code()) && !keptInHand(d.code(), board)) return i;
         }
         return -1;
     }
@@ -962,6 +1050,7 @@ public final class GenericBot implements Bot {
         int best = -1, bestScore = -1;
         for (int i = 0; i < settable.size(); i++) {
             CardData d = data(settable.get(i).code());
+            if (keptInHand(d.code(), board)) continue;
             int extra = 0;
             if (d.level() >= 5) {
                 int tributes = d.level() >= 7 ? 2 : 1;
@@ -1210,6 +1299,15 @@ public final class GenericBot implements Bot {
                 if (covered >= 0) return Answers.index(covered);
                 continue;
             }
+            if (!fallbackLpSafe(a, board)) continue;   // YGO-277
+            if (a.card().location() == LOCATION_HAND && rules.handTraps().is(a.card().code())) {
+                CardRef target = handTrapNow(a, board, theirAttack);
+                if (target != null && use("chain:" + a.card().code() + ":" + a.description())) {
+                    if (target != NO_TARGET) intent = target;
+                    return Answers.index(i);
+                }
+                continue;
+            }
             boolean spellOrTrap = (data(a.card().code()).type() & (TYPE_SPELL | TYPE_TRAP)) != 0;
             if (rules.isStandingTrap(a.card().code())) {
                 // Fairy Box, Mirror Wall: on the opponent's turn when they work, never at its end (YGO-123).
@@ -1218,10 +1316,41 @@ public final class GenericBot implements Bot {
                 continue;
             }
             if (spellOrTrap && !responding) continue;
-            if (use("chain:" + a.card().code() + ":" + a.description())) return Answers.index(i);
+            if (use("chain:" + a.card().code() + ":" + a.description())) {
+                countFallback(a.card().code());
+                return Answers.index(i);
+            }
         }
         intent = pending;
         return Answers.none();
+    }
+
+    /** {@link #handTrapNow}'s answer for a hand trap that names no target. */
+    private static final CardRef NO_TARGET = new CardRef(0, 0, 0, 0, 0);
+
+    /**
+     * Whether to use a hand trap the rules don't weigh now (YGO-273, Theo: each on a play worth stopping, not at its
+     * first chance): its target ({@link #NO_TARGET} for none), or null to keep it. Maxx "C" on the opponent's turn once
+     * they've Special Summoned, or chained to an effect of theirs that Special Summons; Droll & Lock Bird in their Main
+     * Phase (in their End Phase it stops nothing); Effect Veiler chained to their monster's effect that removes the
+     * bot's cards, draws, searches or Special Summons; the rest in answer to the opponent (their chain link, summon
+     * or attack), never on an empty chain of their own accord.
+     */
+    private CardRef handTrapNow(Activatable a, Board board, boolean theirAttack) {
+        int code = a.card().code();
+        HandTraps traps = rules.handTraps();
+        if (code == HandTraps.MAXX_C) {
+            boolean summoning = !board.chain().isEmpty() && board.chain().getLast().player() != board.seat()
+                    && traps.specialSummons(board.chain().getLast());
+            return !board.myTurn() && (memory.theySpecialSummonedThisTurn(board) || summoning) ? NO_TARGET : null;
+        }
+        if (code == HandTraps.DROLL_AND_LOCK_BIRD)
+            return !board.myTurn() && (board.phase() == MAIN1 || board.phase() == MAIN2) ? NO_TARGET : null;
+        if (traps.negatesMonster(code)) {
+            Card source = traps.worthNegating(board);
+            return source == null ? null : source.ref();
+        }
+        return respondingToOpponent(board) || theirAttack ? NO_TARGET : null;
     }
 
     /**
@@ -1425,6 +1554,7 @@ public final class GenericBot implements Bot {
         int[] value = m.cards().stream().mapToInt(t -> {
             Card c = board.find(t.card());
             if (c != null && c.location() == LOCATION_MZONE && c.controller() != board.seat()) return -1;   // theirs: free (Soul Exchange)
+            if (heldHandTrap(t.card(), board)) return value(t.card(), board) + Values.LETHAL;   // YGO-273: a hand trap last
             return c != null && c.location() == LOCATION_MZONE && c.controller() == board.seat() ? rules.tributeValue(c) : value(t.card(), board);
         }).toArray();
         // The cheapest set of at most max cards whose tribute values reach min. Few cards, so try every subset.
@@ -1455,10 +1585,17 @@ public final class GenericBot implements Bot {
         List<CardRef> refs = m.cards().stream().map(SumCard::card).toList();
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < refs.size(); i++) order.add(i);
-        order.sort(Comparator.comparingInt(i -> value(refs.get(i), board)));
+        order.sort(Comparator.comparingInt(i -> value(refs.get(i), board) + (heldHandTrap(refs.get(i), board) ? Values.LETHAL : 0)));
         List<Integer> chosen = Sums.find(m, order);
         if (chosen == null) throw new IllegalStateException("no legal sum for target=" + m.target());
         return Answers.cards(chosen);
+    }
+
+    /** Whether {@code ref} is a hand trap in the bot's own hand (YGO-273: a Ritual's Tribute or sum takes it last). */
+    private boolean heldHandTrap(CardRef ref, Board board) {
+        if (ref.controller() != board.seat() || ref.location() != LOCATION_HAND) return false;
+        Card c = board.find(ref);
+        return c != null && rules.handTraps().held(c);
     }
 
     private static byte[] counter(SelectCounter m) {
@@ -1747,7 +1884,7 @@ public final class GenericBot implements Bot {
         if (board.me().deckCount() == 0) return null;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() > 4 || !rules.searchesOnSummon(d.code()) || rules.isFlipMonster(d.code())) continue;
+            if (d.level() > 4 || !rules.searchesOnSummon(d.code()) || rules.isFlipMonster(d.code()) || keptInHand(d.code(), board)) continue;
             if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
             return i;
         }
@@ -1764,7 +1901,7 @@ public final class GenericBot implements Bot {
         int bestGain = 0;
         for (int i = 0; i < summonable.size(); i++) {
             CardData d = data(summonable.get(i).code());
-            if (d.level() > 4 || rules.isFlipMonster(d.code()) || rules.isWall(d.code())) continue;
+            if (d.level() > 4 || rules.isFlipMonster(d.code()) || rules.isWall(d.code()) || keptInHand(d.code(), board)) continue;
             CardRules.Verdict v = rules.faceUpEffect(d.code(), board);
             if (v == null || v.gain() <= bestGain) continue;
             if (rules.summonLine(d.code(), effectiveAttack(d, board), 0, true, board) == Integer.MIN_VALUE) continue;
@@ -1792,6 +1929,16 @@ public final class GenericBot implements Bot {
             return i;
         }
         return null;
+    }
+
+    /**
+     * A hand trap kept in hand rather than Normal Summoned or Set (YGO-273, {@link CardRules#keptInHand}): reported once
+     * to the why-not report.
+     */
+    private boolean keptInHand(int code, Board board) {
+        if (!rules.keptInHand(code, board)) return false;
+        whySummon(code, "a hand trap: kept in hand unless the opponent's attacks would be lethal (YGO-273)");
+        return true;
     }
 
     /** The opponent's strongest face-up monster's ATK: what a monster must beat to be safe in Attack Position. */

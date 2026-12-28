@@ -66,7 +66,10 @@ public final class RuleCoverage {
         this.cards = cards;
         this.rules = new CardRules(new Values(tags), cards);
         this.coverage = new CoverageRules(rules, cards);
+        this.extraDeck = new ExtraDeckRules(rules, cards, tags);
     }
+
+    private final ExtraDeckRules extraDeck;
 
     /** How the bot routes each of a card's activations, the way {@link GenericBot#answer} does. */
     Coverage cover(int code, String name) {
@@ -91,9 +94,28 @@ public final class RuleCoverage {
         } else {
             Card up = new Card(code, 0, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, true, d.type(), d.level(), d.attribute(),
                     d.race(), d.attack(), d.defense());
-            if (effects.stream().anyMatch(e -> e.when().equals("ignition") || e.when().startsWith("quick")))
-                routes.add(route(Context.MAIN_PHASE, up));
-            if (effects.stream().anyMatch(e -> e.when().startsWith("quick"))) routes.add(route(Context.RESPONSE, up));
+            boolean ignition = effects.stream().anyMatch(e -> e.when().equals("ignition"));
+            boolean quick = effects.stream().anyMatch(e -> e.when().startsWith("quick"));
+            // A Scale's effect (YGO-274): the tags don't tell it from the monster's, so a Pendulum monster whose
+            // ignition effect the Scale rule takes is routed there instead of from the Monster Zone.
+            Route scale = null;
+            if ((d.type() & ExtraDeckRules.TYPE_PENDULUM) != 0 && ignition) {
+                Card set = new Card(code, 0, LOCATION_SZONE, 0, POS_FACEUP, true, d.type(), d.level(), d.attribute(),
+                        d.race(), d.attack(), d.defense());
+                scale = route(Context.MAIN_PHASE, set);
+                if (scale.rule() != null) routes.add(scale);
+            }
+            // YGO-273: a hand trap's quick effect is used from the hand, on a play worth stopping, and kept in the
+            // bot's own Main Phase.
+            boolean handTrap = quick && rules.handTraps().is(code);
+            String quickDoes = effects.stream().filter(e -> e.when().startsWith("quick")).findFirst()
+                    .map(e -> String.join(", ", e.actions())).orElse("an untagged effect");
+            boolean fromField = ignition || quick && !handTrap;
+            if (fromField && (scale == null || scale.rule() == null)) routes.add(route(Context.MAIN_PHASE, up));
+            if (handTrap) {
+                routes.add(new Route(Context.MAIN_PHASE, "hand trap: kept for the opponent's play (YGO-273)", quickDoes));
+                routes.add(new Route(Context.RESPONSE, "hand trap: on a play worth stopping (YGO-273)", quickDoes));
+            } else if (quick) routes.add(route(Context.RESPONSE, up));
         }
         return new Coverage(code, name, kind, routes, flags(code, d, tagged, routes));
     }
@@ -112,6 +134,8 @@ public final class RuleCoverage {
         if (card.location() == LOCATION_MZONE && rules.battleBoost(code) != null) return new Route(context, "battle boost (YGO-141)", does);
         if (rules.isDodge(a, board)) return new Route(context, "dodge when threatened (YGO-121)", does);
         if (rules.millBoost(code) > 0) return new Route(context, "Card Trooper's mill (rule 25)", does);
+        if (extraDeck.isScaleEffect(a, board) && extraDeck.leavesScales(a, board))
+            return new Route(context, "Scale effect: after the Pendulum Summon (YGO-274)", does);
         CardRules.Family family = rules.family(a, board);
         if (family == CardRules.Family.OTHER) {
             CoverageRules.Cover cover = coverage.cover(code);   // YGO-145

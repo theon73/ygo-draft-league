@@ -86,15 +86,6 @@ epics:
     built: [YGO-213, YGO-214, YGO-215, YGO-216]
 
 items:
-  - id: YGO-270
-    title: Duel lobbies open on your last duel's settings
-    status: doing
-    notes: >
-      Theo, 2026-12-27: the bot lobby should keep the bot's deck, ruleset and options for the next game. Both lobbies
-      (bot duel and Player Duel) remember, on the server (lobby_settings), what you last started with: the rules always,
-      the ban list and the bot's deck only when the same deck of yours is preselected (another deck brings its own list).
-      Kept as a duel starts or a lobby opens, not as you click.
-
   # ---- Bot duels for March 2008 ----
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence
@@ -104,61 +95,37 @@ items:
     notes: Theo reviews the cards both reports flag, on the rating page, then exports the CSV.
 
   # ---- Bots for the March 2017 pool ----
-  - id: bots-2017-material-setup
-    title: Summon toward a Synchro or Xyz
-    status: next
+  - id: bots-twin-twisters-trade
+    title: Twin Twisters trades two for two
+    status: idea
     epic: bots-2017
-    needs: [YGO-221]
     notes: >
-      The bot makes a Synchro or Xyz only when the engine happens to offer one. Look one summon ahead: Normal Summon
-      the Tuner or the second monster of a Level when the Extra Deck then has one worth making, rather than the
-      strongest monster in hand; don't spend those materials first (Tributes, costs). A Pendulum monster is a cheap
-      material (it comes back from the Extra Deck).
+      Found in the YGO-275 sweep: the bot passes Twin Twisters when it would take two cards for two (a discard and
+      itself), where a person often clears two set cards before attacking. A rule on when an even trade opens the way.
 
-  - id: bots-2017-hand-traps
-    title: Hand traps, used on purpose
-    status: next
+  - id: bots-2017-pendulum-rest
+    title: The Pendulum effects left to the fallback
+    status: idea
     epic: bots-2017
-    needs: [YGO-220]
+    needs: [YGO-274]
     notes: >
-      The fallback uses a monster's quick effect at the first chance, so a hand trap goes on whatever comes first.
-      Recognise them all (Maxx "C" and Droll & Lock Bird aren't, their tags don't describe them), keep them out of
-      summons, Tributes and discard costs, and use each on a play worth stopping (Veiler on a key effect, Maxx "C"
-      when they start special summoning, Droll on a search).
+      After YGO-274, about 20 Pendulum effects are still used whenever offered: D/D stat boosts, Seal Eel's and
+      Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck (Oafdragon, D/D Savant Thomas). Also
+      setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
+      Worth doing if Pendulum decks' duels show them: the YGO-275 sweep (Igknights, Metalfoes) didn't.
 
-  - id: bots-2017-pendulum-effects
-    title: Pendulum effects and Scales over time
-    status: next
+  - id: bots-2017-card-rules-rest
+    title: The rest of the 2017 fallback
+    status: idea
     epic: bots-2017
-    needs: [YGO-220]
+    needs: [YGO-277]
     notes: >
-      A Scale's own Pendulum effect goes to the fallback (used whenever offered; 36 Pendulum fallback cards). Judge
-      them like other effects; replace a Scale when a better range is in hand; a Pendulum monster's destruction isn't
-      a loss the way other monsters' is (it returns to the Extra Deck to be Pendulum Summoned again).
-
-  - id: bots-2017-tag-reader
-    title: Tag reader for 2017 scripts
-    status: next
-    epic: bots-2017
-    notes: >
-      Before card rules can judge 2017 cards, the tags have to describe them: 148 fallback cards untagged, 196 with
-      doubtful tags, 458 that "place themselves" with no tagged activation (Continuous and Field cards), 25 tag-audit
-      differences (pools/tag-audit-2017.md). Extend tools/card_tags.py, highest-count patterns first.
-      From YGO-221: functions written in place (SetOperation(function() ... end)) are read for Xyz only; for every
-      card they add effects to 2008 cards too (Call of the Haunted, Firewall, Judgment of the Pharaoh), so check those.
-      57 Xyz have a material effect with no action the reader knows (Abyss Dweller, Number 101).
-
-  - id: bots-2017-card-rules
-    title: Card rules for the 2017 fallback cards
-    status: next
-    epic: bots-2017
-    needs: [bots-2017-tag-reader]
-    notes: >
-      Like YGO-181/182/185, highest impact first. 2017 has no Gauntlet tiers to order by, so a staples list or play
-      rate instead. Starting points from YGO-200: pools/rule-coverage.md's 2017 section (1,463 fallback cards, 148
-      untagged), the 19 cards with targets in two places that no rule weighs yet (FurtherTargetsTest.NOT_COUNTED), and
-      the review list (pools/tags-review.md).
-      The Xyz detach cost, hand traps and Pendulum effects have their own items above; this is the rest.
+      What YGO-277 left: the other locks on players (Abyss Dweller and the Graveyard, Forced Ceasefire, a named
+      card's or monsters' effects; Spell and Trap locks are done), the 77 Level changes (a Synchro or Xyz needs them), Continuous Spells and
+      Traps, Fusion Spells (Polymerization's rule measured neutral, so they're still used when offered), and the 384
+      cards that only Special Summon (used at once, mostly right). Order by the pool check's "Used by the fallback"
+      list or the 2017 bot decks' duels. Also the 19 cards with targets in two places (FurtherTargetsTest.NOT_COUNTED)
+      and pools/tags-review.md.
 
   - id: bot-decks-2017
     title: Bot decks for March 2017
@@ -170,18 +137,8 @@ items:
     title: Card-power sim on the 2017 pool
     status: idea
     epic: bots-2017
-    needs: [YGO-207, YGO-220, bots-2017-card-rules]
+    needs: [YGO-207, YGO-220, YGO-277]
     notes: Bot misplays skew it until the 2017 bots stop leaning on the fallback.
-
-  - id: bots-2017-misplay-sweep
-    title: Misplay sweep before Theo tests 2017 bot duels
-    status: next
-    epic: bots-2017
-    needs: [YGO-221, bots-2017-material-setup, bots-2017-hand-traps, bots-2017-pendulum-effects]
-    notes: >
-      Find what's left without a person playing: bot-against-bot 2017 duels (whyNotPlayed, as YGO-207 did for 2008)
-      with Synchro, Xyz and Pendulum decks, plus a read of their logs for plays a person would call wrong. Each
-      pattern found becomes a fix or a ticket; then Theo tests.
 
   # ---- Gauntlet March 2017 ----
   - id: gauntlet-extra-deck-picks
@@ -208,21 +165,6 @@ items:
     needs: [gauntlet-2017-ratings, gauntlet-extra-deck-picks]
 
   # ---- Smarter bots (experiments) ----
-  - id: YGO-264
-    title: "Hard bot confirms its skips and holds battle tricks; Reflect Bounder never Set"
-    status: doing
-    epic: bot-research
-    notes: >
-      Theo's hard-bot duels of 2026-12-26 (Khuf, 18 duels): the Harpies went to battle with an empty field and summoned
-      after it; Reflect Bounder was Set against an Insect Knight. Replays put 4 playouts a side mostly measuring luck
-      (Harpies: 0.60 against 0.56 over 300 a side). Going to battle is tried only with a monster that can attack, and
-      going to battle or ending the turn in place of the rules' pick needs 16 fresh playouts each to agree (more than 3
-      in 16 better); of the 17 changes in those duels, 7 no longer happen. Confirming every change kept 4 of 17 but cost
-      the hard bot its lead (Monarchs vs Zombies, 100 paired duels: 70%, today's bot's rate; skips only: 75%; before:
-      80%; the three within noise of each other). Reflect Bounder joins Grand Mole as never Set, and never goes to
-      Defense Position. Theo: Shrink has gone on Defense Position monsters before; the hard bot no longer tries a
-      Quick-Play or Trap battle trick in its Main Phase (duel 13's Main Phase 2 Shrink on Marshmallon).
-
   - id: engine-hang
     title: A duel that never returns from the native core
     status: idea

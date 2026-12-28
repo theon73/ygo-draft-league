@@ -60,6 +60,22 @@ final class CardRules {
         this.stats = new EffectStats(cards);
         this.boardBurn = new BoardBurn(cards);
         this.rng = rng;
+        this.handTraps = new HandTraps(cards, values.tags());
+    }
+
+    private final HandTraps handTraps;
+
+    /** The monsters that work from the hand (YGO-273). */
+    HandTraps handTraps() {
+        return handTraps;
+    }
+
+    /**
+     * Whether the hand trap {@code code} stays in hand rather than being Normal Summoned or Set (Theo, YGO-273: "only
+     * to avoid lethal"): unless the opponent's monsters would deal lethal damage past the bot's field next turn.
+     */
+    boolean keptInHand(int code, Board board) {
+        return handTraps.is(code) && !values.lethalNextTurn(board);
     }
 
     /** Stats of monsters not on the field yet, with those that come from their effect worked out (YGO-164). */
@@ -160,6 +176,9 @@ final class CardRules {
         if (x.does("negate") && (x.when().contains("summoning") || x.when().contains("chaining"))) return Family.NEGATE;
         if (x.does("negate-attack") || x.when().equals("activate:attack") && !x.removes()) return Family.ATTACK_TRAP;
         if (x.removes() && !"own".equals(x.side())) return Family.REMOVAL;
+        // YGO-277: an Xyz taking the opponent's monster as material (Number 101, Cyber Dragon Infinity): gone for good,
+        // like a banish, and no "when destroyed" effect of theirs follows.
+        if (x.does("attach") && "opp".equals(x.side())) return Family.REMOVAL;
         if (x.does("control") && !x.does("position")) return Family.STEAL;
         if (x.does("specialsummon") && x.zone() != null && x.zone().contains("grave")) return Family.REVIVAL;
         if (x.does("position") && !x.does("specialsummon") && !"own".equals(x.side()) && ("target".equals(x.scope())
@@ -358,7 +377,20 @@ final class CardRules {
     private int ownLoss(CardTags.Effect e, Card c, Board board) {
         if (e.does("bounce") && c.location() == LOCATION_SZONE) return Values.CARD / 2;
         if (doomedThisTurn(c, board)) return 0;
-        return values.value(c);
+        return toExtraDeck(e, c) ? values.value(c) / 2 : values.value(c);
+    }
+
+    /**
+     * Whether {@code e} sends {@code c}, a face-up Pendulum monster on the field (a monster or a Scale), to the Extra
+     * Deck face-up instead of the Graveyard (YGO-274): destroyed or sent to the Graveyard, it can be Pendulum Summoned
+     * again, so it's lost at half its value, the bot's own or the opponent's (as a Tribute, YGO-272). Banished, or back
+     * to the hand or Deck, it's gone like any card.
+     */
+    static boolean toExtraDeck(CardTags.Effect e, Card c) {
+        boolean field = c.location() == LOCATION_MZONE || c.location() == LOCATION_SZONE;
+        if (!field || !c.faceUp() || (c.type() & ExtraDeckRules.TYPE_PENDULUM) == 0) return false;
+        if (e.does("banish") || e.does("bounce") || e.does("todeck")) return false;
+        return e.does("destroy") || e.does("tograve");
     }
 
     /**
@@ -458,6 +490,7 @@ final class CardRules {
         // be activated until their next turn, a field or equip Spell must be played again): half a card (YGO-231, Phase
         // 0: Giant Trunade stayed in hand while Great Maju Garzett attacked into a Set Dimensional Prison).
         if (e.does("bounce") && !extraDeckMonster(c)) w -= c.location() == LOCATION_SZONE ? Values.CARD / 2 : Values.CARD;
+        if (toExtraDeck(e, c)) w -= values.value(c) / 2;   // YGO-274: back to their Extra Deck, to be Pendulum Summoned again
         return w;
     }
 
@@ -465,7 +498,7 @@ final class CardRules {
      * What using the effect costs: the card if it's spent, discards, a skipped draw, Tributes, Xyz materials. {@code e}
      * null: just the card.
      */
-    private int cost(CardTags.Effect e, boolean spendsCard, Board board) {
+    int cost(CardTags.Effect e, boolean spendsCard, Board board) {
         int cost = spendsCard ? Values.CARD : 0;
         if (e == null) return cost;   // YGO-207: Brainwashing Beam's steal has no tagged effect (seed 92560 crashed here)
         cost += e.discards() * Values.CARD;
@@ -856,6 +889,7 @@ final class CardRules {
      * trick destroys of the bot's), or makes the attacks lethal. Quick-Play Spells and Traps wait for the battle.
      */
     Verdict mainPhaseTrick(int code, Board board) {
+        if (code == SIROCCO) return sirocco(board);
         boolean normalSpell = cards.card(code).map(d -> (d.type() & TYPE_SPELL) != 0 && (d.type() & TYPE_QUICKPLAY) == 0).orElse(false);
         if (!normalSpell) return Verdict.no("a trick for the battle");
         if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
@@ -879,6 +913,32 @@ final class CardRules {
             int lost = wild ? values.value(m) : 0;
             Verdict v = trickOn(m, add, lost, board);
             if (v.gain() > best.gain()) best = v;
+        }
+        return best;
+    }
+
+    static final int SIROCCO = 75498415;
+
+    /**
+     * Blackwing - Sirocco the Dawn's Ignition effect (YGO-275: it waited for a battle it can't be used in, and never was):
+     * one face-up Blackwing of the bot's gains the ATK of all its other face-up Blackwings until the end of the turn, and
+     * only it can attack. In Main Phase 1, on the Blackwing whose lone attack with that ATK gains more than all the bot's
+     * attacks would without it (a monster it newly destroys, or lethal damage).
+     */
+    Verdict sirocco(Board board) {
+        if (!myMain1(board)) return Verdict.no("only before the bot's attacks");
+        List<Card> wings = board.me().fieldMonsters().filter(c -> c.faceUp() && c.known()
+                && values.tags().card(c.code()).map(t -> t.sets().contains("SET_BLACKWING")).orElse(false)).toList();
+        if (wings.size() < 2) return Verdict.no("no other Blackwing to add");
+        int total = wings.stream().mapToInt(Card::attack).sum();
+        List<Card> theirs = board.opponent().fieldMonsters().toList();
+        int without = values.battleGain(myAttackers(board), theirs, board, this::punishesAttack);
+        Verdict best = Verdict.no("all its attackers gain more");
+        for (Card m : wings) {
+            if (!m.inAttack()) continue;
+            int with = values.battleGain(List.of(total), theirs, board, this::punishesAttack);
+            int gain = with - without;
+            if (gain > best.gain()) best = new Verdict(gain, m.ref(), "its lone attack with " + total + " ATK gains " + gain + " more");
         }
         return best;
     }
@@ -1067,10 +1127,12 @@ final class CardRules {
      * the rest (then by value). Spares: a second copy of a Continuous or Field card that doesn't stack, in hand or
      * face-up on the field (a second Skill Drain); a Tribute monster the bot's fodder can't cover once the better ones
      * are (the best one never: it may be the deck's key card). Fodder: the bot's monsters, plus one for a Level 4 or
-     * lower in hand (next turn's summon). Dead: an Equip Spell with no monster of the bot's to equip.
+     * lower in hand (next turn's summon). Dead: an Equip Spell with no monster of the bot's to equip. -1 a hand trap
+     * (YGO-273): it goes after everything else.
      */
     int discardTier(Card c, Board board) {
         if (c.location() != LOCATION_HAND || c.controller() != board.seat()) return 0;
+        if (handTraps.held(c)) return -1;   // YGO-273: a hand trap goes last
         int type = cards.card(c.code()).map(com.ygoleague.duel.engine.DuelEngine.CardData::type).orElse(0);
         List<Card> hand = board.me().hand();
         if ((type & (TYPE_CONTINUOUS | TYPE_FIELD)) != 0 && (type & (TYPE_SPELL | TYPE_TRAP)) != 0 && !stacks(c.code())) {
@@ -1268,7 +1330,10 @@ final class CardRules {
 
     /**
      * What a monster of the bot's is worth as a Tribute (rule 19): the least valuable go first: one taken from the
-     * opponent is free, a token only its stats, a face-up flip monster has spent its effect.
+     * opponent is free, a token only its stats, a face-up flip monster has spent its effect. YGO-272 (Theo,
+     * 2026-12-27): a Pendulum monster at half, since it goes to the Extra Deck face-up to be Pendulum Summoned again;
+     * a material {@link #reserveMaterials reserved} for a Synchro or Xyz this turn is worth that monster's ATK more,
+     * so it's Tributed last and a cost that takes it is priced with the summon it loses.
      */
     int tributeValue(Card c) {
         if (values.memory().borrowed(c)) return 0;
@@ -1276,7 +1341,22 @@ final class CardRules {
                 && c.controller() == soulTarget.controller()) return -1;   // Soul Exchange's target: Tributed first
         int v = values.value(c);
         if (c.faceUp() && isFlipMonster(c.code())) v /= 2;
+        if (c.faceUp() && (c.type() & ExtraDeckRules.TYPE_PENDULUM) != 0) v /= 2;
+        if (c.location() == LOCATION_MZONE && reserved.stream().anyMatch(r -> same(r, c))) v += reservedFor;
         return v;
+    }
+
+    /** The bot's monsters kept for a Synchro or Xyz it can make this turn (YGO-272), and that monster's ATK. */
+    private List<Card> reserved = List.of();
+    private int reservedFor;
+
+    /**
+     * Keeps {@code materials} for a Synchro or Xyz of {@code attack} the bot can make this turn (YGO-272, Theo: "this
+     * turn only"): set at each of its Main Phase decisions, cleared by an empty list.
+     */
+    void reserveMaterials(List<Card> materials, int attack) {
+        reserved = List.copyOf(materials);
+        reservedFor = materials.isEmpty() ? 0 : Math.max(attack, Values.CARD);
     }
 
     /**
@@ -1394,7 +1474,9 @@ final class CardRules {
         if (!"opp".equals(e.side())) board.me().graveyard().stream().filter(Card::isMonster).forEach(options::add);
         if ("both".equals(e.side()) || "opp".equals(e.side()))
             board.opponent().graveyard().stream().filter(Card::isMonster).forEach(options::add);
-        options.removeIf(c -> !values.passes(e, c) || extraDeckMonster(c));
+        // An Extra Deck monster only when it was summoned properly, as far as the bot saw (YGO-275: Monster Reborn passed
+        // over a Metalfoes Orichalc for Maxx "C").
+        options.removeIf(c -> !values.passes(e, c) || extraDeckMonster(c) && !values.memory().summonedFromExtraDeck(c));
         if (options.isEmpty()) return Verdict.no("nothing to revive");
         int theirBest = board.opponent().fieldMonsters().filter(Card::faceUp).mapToInt(Card::attack).max().orElse(0);
         int baseline = values.tags().nextTurnBaseline();

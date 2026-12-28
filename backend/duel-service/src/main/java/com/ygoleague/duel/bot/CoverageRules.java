@@ -57,7 +57,12 @@ final class CoverageRules {
         NOT_OFFERED("never offered: another card places it"),
         // YGO-217, cards the card-power run found played at a loss (CardPowerRules).
         OWN_MONSTER("the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway"),
-        EMPTY_HAND("a near-empty hand and field: banishes one card at most");
+        EMPTY_HAND("a near-empty hand and field: banishes one card at most"),
+        // YGO-277, read from the tags (TagRules): the 2017 pool's cards of a kind no rule judged.
+        PROTECT("protection: when a card of the bot's is about to go (YGO-277)"),
+        NEGATE_MONSTER("negates a monster: on an effect worth stopping (YGO-277)"),
+        EXTRA_ATTACK("extra attack: when it wins more than it costs (YGO-277)"),
+        SPELL_TRAP_LOCK("a lock on Spells and Traps: before the bot's attacks, against set cards (YGO-277, Theo's call)");
 
         final String label;
 
@@ -298,6 +303,7 @@ final class CoverageRules {
     final CoverageTier1 tier1;
     /** YGO-217: the cards the card-power run found played at a loss. */
     final CardPowerRules cardPower;
+    private final TagRules tagRules;
 
     CoverageRules(CardRules rules, Cards cards) {
         this.rules = rules;
@@ -307,6 +313,7 @@ final class CoverageRules {
         this.tier2 = new CoverageTier2(rules, this);
         this.tier1 = new CoverageTier1(rules, this);
         this.cardPower = new CardPowerRules(rules);
+        this.tagRules = new TagRules(rules);
     }
 
     Cards cards() {
@@ -327,7 +334,8 @@ final class CoverageRules {
         c = CardPowerRules.TABLE.get(code);   // YGO-217
         if (c != null) return c;
         boolean flips = values.tags().effects(code).stream().anyMatch(e -> e.when().equals("flip") || e.when().startsWith("trigger:flip"));
-        return rules.turnsFaceDown(code) && flips ? Cover.FACE_DOWN : null;
+        if (rules.turnsFaceDown(code) && flips) return Cover.FACE_DOWN;
+        return tagRules.cover(code);   // YGO-277
     }
 
     // ---- what the bot remembers between the verdict and the prompts that follow
@@ -394,6 +402,7 @@ final class CoverageRules {
             case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
             case FIELD_SPELL, BOOST, NARROW, BLUFF, NOT_OFFERED -> CardRules.Verdict.no("a tier 1 or 2 card outside its table");
             case OWN_MONSTER, EMPTY_HAND -> CardRules.Verdict.no("a card-power card outside its table");
+            case PROTECT, NEGATE_MONSTER, EXTRA_ATTACK, SPELL_TRAP_LOCK -> tagRules.verdict(cover, a, board, response);
         };
     }
 

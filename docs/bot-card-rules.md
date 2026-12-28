@@ -2107,12 +2107,12 @@ it could set, and a Pendulum Summon of the one cheapest monster.
 - **A both-sides wipe on a summon** (Black Rose Dragon's "you can destroy all cards on the field") is judged as the wipe
   it is (rules 1-4): only when the opponent loses more. Black Rose no longer wipes a board where only it would go.
 - **Scales:** a Pendulum monster goes to a Scale only when the range lets the bot Pendulum Summon: with the other Scale
-  set, one monster in range is enough; setting both, the pair has to bring two (the pair that brings most, the weaker
-  monsters on ties). A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
+  set, one monster in range is enough; setting both, the pair has to bring one (YGO-275; two before: the Scales stay
+  for the turns after), the pair that brings most, the weaker monsters on ties. A Pendulum monster the bot could summon that's stronger than all the range brings is summoned
   instead. Planning a pair uses printed Scales (Stargazer Magician reads 4 alone in a Pendulum Zone, its own effect).
-- **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (an effect that
-  sends or discards itself as a quick effect or trigger: Ghost Ogre & Snow Rabbit, Effect Veiler), strongest first.
-  Hand traps whose tags say nothing (Maxx "C", Droll & Lock Bird) aren't recognised yet.
+- **Pendulum Summon:** when the Scales set bring something; every monster in range except a hand trap (Ghost Ogre &
+  Snow Rabbit, Effect Veiler; read from the scripts since YGO-273, Maxx "C" and Droll & Lock Bird included), strongest
+  first.
 - **What the tags read for this (YGO-221):** `detach:N` costs (`Cost.DetachFromSelf`, `RemoveOverlayCard` in a cost
   function, the parts of `Cost.AND`; the 235 `?Cost.DetachFromSelf` are gone), `desc` on cards with more than one
   effect, `needsMaterial` on an Xyz whose condition checks `GetOverlayCount()` (35 cards), and functions written in
@@ -2120,6 +2120,240 @@ it could set, and a Pendulum Summon of the one cheapest monster.
   only: on other cards it adds effects to 2008 cards (Call of the Haunted's "destroy it when the monster leaves"),
   left to the 2017 tag reader. 57 Xyz still have a material effect the tags drop (no action the reader knows: Abyss
   Dweller's, Number 101's); they keep their materials.
+
+## Summoning toward a Synchro or Xyz (YGO-272)
+
+Theo, 2026-12-27: before this the bot made a Synchro or Xyz only when the engine happened to offer one; it never
+summoned a monster to make one. Now it looks one summon ahead. `ExtraDeckRules.setup`, `GenericBot.reserveMaterials`,
+tested from set boards in `ExtraDeckEngineTest` and in `MaterialValueTest`.
+
+- **The summon:** when Normal Summoning a monster from hand (without a Tribute) completes a Synchro or Xyz in the bot's
+  own Extra Deck with its face-up monsters, and that monster passes the test above (stronger than each material, or
+  its removal effect worth them), the bot summons that monster, over its strongest summon; the Synchro or Xyz is made
+  at the next prompt by the rule above. Theo: "Truthfully it depends on the deck, and deck lists will probably have
+  tailored instructions. In this case, let's go with yes": a deck's game plan, asked first, can say otherwise.
+  - **Which:** the best Synchro or Xyz by the rule above's order, then the weakest monster that completes it (Theo),
+    so the stronger ones stay in hand.
+  - **Except** when a plain summon wins the duel this turn and the Synchro or Xyz wouldn't.
+  - **What's read:** each Extra Deck monster's procedure in its script: an Xyz's Rank and material count, a Synchro's
+    Level, its Tuner and its non-Tuners (how many). Filters by Type, Attribute or Race are read
+    (`aux.FilterBoolFunctionEx(Card.IsRace,RACE_DRAGON)`); one by archetype, a card's own function or an alternative
+    procedure isn't, and that monster isn't planned for (the engine might not offer it). Tokens are never an Xyz's
+    material.
+  - **Not yet:** two turns ahead (a lone Level 4 now for a second one next turn), and summons that bring a second
+    monster (a Tuner that Special Summons from the Graveyard).
+- **Materials kept (Theo: this turn only):** the monsters a Synchro or Xyz the bot can make this turn would use (now,
+  or after the summon above) are worth that monster's ATK more as a Tribute, so a Tribute Summon or a cost paid first
+  takes them last, and a cost that takes one is priced with the summon it loses.
+- **A Pendulum monster is a cheap material (Theo):** half its value as a Tribute or material, since it goes to the
+  Extra Deck face-up to be Pendulum Summoned again.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: Synchro Summons 192 to
+  449, Xyz Summons 758 to 1,011; no crashes or refused answers either way.
+
+## Hand traps (YGO-273)
+
+Theo, 2026-12-27: before this a hand trap was used at the first chance the engine gave, on whatever came first, and a
+hand trap could be summoned, Set, Tributed or discarded like any monster. `HandTraps`, `GenericBot.handTrapNow`, tested
+in `HandTrapsTest` and from set boards in `HandTrapEngineTest`.
+
+- **What's a hand trap:** read from the card's script: an optional quick effect or trigger whose range includes the
+  hand and whose cost sends, discards or banishes the card itself (`Cost.SelfToGrave`, `Cost.SelfDiscard`, or a cost
+  function of its own that does it, like Droll & Lock Bird's). The tags missed Maxx "C" and Droll, whose quick
+  effects they don't describe. A monster with a trigger on its own summon is played on the field, so it isn't one
+  (Aleister the Invoker searches when summoned). Revealing a card (Golden Ladybug) or Special Summoning itself (Battle
+  Fader) isn't the cost asked for. In the March 2017 pool, 80 monsters, Kuriboh and Honest among them.
+- **Kept in hand (Theo: "only to avoid lethal"):** never Normal Summoned or Set unless the opponent's monsters would
+  deal lethal damage past the bot's field next turn; then it may be Set as a blocker like any monster. Not planned as a
+  Synchro or Xyz material either (YGO-272's setup). Discarded last for a cost, and Tributed last for a Ritual from the
+  hand.
+- **Used on a play worth stopping:** never in the bot's own Main Phase of its own accord, and on the opponent's turn:
+  - **Maxx "C" (Theo):** on the opponent's turn only, at the first chance after their first Special Summon of the
+    turn, or chained to an effect of theirs that Special Summons.
+  - **Effect Veiler (Theo: "on a play worth it"):** chained to their face-up monster's effect that removes the bot's
+    cards, draws or searches, or Special Summons; that monster is the target. Not on a stat boost or an effect from
+    the Graveyard.
+  - **Droll & Lock Bird (Theo):** in their Main Phase, where it stops their further searches that turn; not in their
+    End Phase, where it would do nothing.
+  - **The rest** the rules don't weigh already (Ghost Ogre, D.D. Crow and the negating ones go by the removal and
+    negation rules): only in answer to the opponent, to their chain link, summon or attack.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds as YGO-272: no crashes or
+  refused answers; Synchro Summons 449 to 439 and Xyz Summons 1,011 to 994, as hand traps no longer go to the field as
+  materials.
+
+## Pendulum effects (YGO-274)
+
+2026-12-27. Theo left Pendulum play to the bot ("I don't know much about pendulums"), so these are general calls of
+mine, made from how Pendulum decks are played. Before this, 36 Pendulum cards of the March 2017 pool were left to the
+fallback, which used a Scale's own effect at once, before the Pendulum Summon. `ExtraDeckRules.leavesScales`,
+`scaleEffectWaits`, `ownTarget` and `CardRules.toExtraDeck`, tested in `PendulumEffectsTest` and from set boards under
+Master Rule 3 in `PendulumEffectsEngineTest`.
+
+- **A Scale effect that takes Scales away waits for the Pendulum Summon.** One that destroys the bot's own cards (the
+  Igknights destroy both Scales to add a FIRE Warrior; Lizardraw and Wisdom-Eye Magician destroy themselves; Luster
+  Pendulum the other Scale; the Metalfoes a face-up card) or Special Summons the Scale itself (Performapal Whim Witch)
+  waits while the Scales set bring something, or would once the other Scale in hand is set. Then it's used, as the
+  fallback did. When the Scales bring nothing it doesn't wait: freeing the zone lets a better Scale in. The Igknights'
+  effect used to come first and leave nothing to Pendulum Summon.
+- **The Metalfoes destroy a Pendulum card.** Their effect destroys another face-up card the bot controls. It takes the
+  other Scale first, then the weakest face-up Pendulum monster, both back to the Extra Deck. With neither there, it
+  isn't used: it would destroy a monster or a Spell for good.
+- **A destroyed Pendulum monster is lost at half its value**, the bot's own or the opponent's: destroyed or sent to the
+  Graveyard from the field (a monster or a Scale), it goes to the Extra Deck face-up, to be Pendulum Summoned again (as
+  a Tribute, YGO-272). Banished, or back to the hand or the Deck, it's gone like any card. This counts in what a removal
+  takes from the opponent and what a wipe costs the bot.
+- **The coverage report** (`pools/rule-coverage.md`) routes these Scale effects and the hand traps (YGO-273) to their
+  rules: the 2017 pool's cards left to the fallback went from 1,462 to 1,430.
+- **Not yet:** the Pendulum effects that stay in the fallback, used whenever offered (D/D stat boosts, Seal Eel's and
+  Xiangke Magician's negations, Turn Toad, the searches from the Extra Deck); setting a Scale for next turn only;
+  destroying a weak Scale on purpose to make room for a better one in hand. Board item `bots-2017-pendulum-rest`.
+- **Measured:** 2,000 random-deck duels from the March 2017 pool, Master Rule 3, same seeds: no crashes or refused
+  answers; random decks rarely Pendulum Summon (18 in both runs), so the engine tests are the check.
+
+## Misplay sweep, March 2017 (YGO-275)
+
+2026-12-27. What the bots still get wrong with Synchro, Xyz and Pendulum decks, found without a person playing. There
+were no 2017 decks, so I built four 40-card decks from the March 2017 pool, now in `duel-service/src/spike/decks/2017/`
+(Blackwings, HEROes, Igknights, Metalfoes; a subfolder, so the 2008 tools that take the whole folder don't pick them
+up). `humanDuels` gained a bot-against-bot mode (`a=` `b=`) and `why=true`, which writes under each Main Phase what the
+bot passed over and why. I read 36 duels, six per pairing, and the `why` reasons over all of them.
+
+**Fine as it is:** Synchro Summons happen when they should (Armor Master, Brionac, Armed Wing, Scrap Dragon, Black-Winged
+Dragon); Maxx "C" comes out on the opponent's Special Summons and Effect Veiler on a removal or a revival (YGO-273);
+Metalfoes Fusion uses a hand trap as material only when nothing else fits; the Igknights Pendulum Summon before
+destroying their Scales (YGO-274); attacks into a face-down monster with high DEF; long stalls between two weak boards
+that end in a deck-out; Blackwing - Kalut the Moon Shadow kept in hand as a hand trap (YGO-273), even with nothing
+else to summon, and discarded in battle for its ATK (five times in these duels).
+
+**Fixed:**
+
+- **A revival brings back an Extra Deck monster that was summoned properly.** Every Fusion, Synchro and Xyz monster
+  was left out of revival targets, since one sent from the Extra Deck to the Graveyard can't be Special Summoned.
+  So Monster Reborn and Call of the Haunted took Maxx "C" over Metalfoes Orichalc. `Memory` now records each monster
+  that moved from the Extra Deck to the field (`summonedFromExtraDeck`), and those count as targets.
+  Metalfoes against HEROes, 2,000 paired duels, same seeds: 60.1% → 62.8%. Blackwings against HEROes: 60.0% → 59.6%
+  (their revivals rarely meet such a monster: within noise).
+- **Blackwing - Sirocco the Dawn gathers the attack.** Its effect (until the End Phase it gains the ATK of the other
+  face-up Blackwings, and only it can attack) was read as a battle trick and never used in the Main Phase. Now
+  (`CardRules.sirocco`) it's used in Main Phase 1 when one attack with all their ATK wins more than each attacking alone
+  (`battleGain`): say against a monster none of them beats. Blackwings against HEROes: 59.5% → 59.6% (a rare
+  spot); tested in `SweepFixesTest`.
+- **Setting two Scales needs to bring one monster.** It needed two, so a deck holding both Scales and a single monster
+  in range set neither. Setting them still brings that monster now, and the Scales stay for the turns after. 2,000
+  paired duels, Master Rule 3, same seeds, the old rule → the new: Igknights against HEROes 58.9% → 60.0%, against
+  Blackwings 44.6% → 45.7%; Metalfoes against Blackwings 60.3% → 62.0%, against HEROes 62.9% → 62.8%.
+
+**Left for later** (board item `bots-twin-twisters-trade`): Twin Twisters is passed over when it would trade two cards
+for two (gain 0), where a person would often take the trade on two set cards before attacking.
+
+## Tag reader for 2017 scripts (YGO-276)
+
+2026-12-27, done while Theo was away; nothing here is a gameplay rule. The tags describe what a card does
+(`tools/card_tags.py`, `src/main/resources/bot/card-tags.jsonl`); the rules decide when. Card rules for the cards still
+on the fallback are the next ticket (YGO-277). Tested in `TagReader2017Test`.
+
+**What the reader reads now:**
+
+- **Fusion and Ritual Spells.** The scripts build them with helpers (`Fusion.CreateSummonEff`, Polymerization's
+  `Fusion.RegisterSummonEff`, `Fusion.SummonEffOP` in an ordinary effect, `Ritual.AddProc...`, `Ritual.CreateProc`), so
+  Polymerization and every Ritual Spell had no tags. Now: `fusionsummon` (from the Extra Deck) and `ritualsummon` (from
+  the hand). A Synchro or Xyz Summon an effect makes is `synchrosummon` / `xyzsummon` (Urgent Tuning, Wonder Xyz).
+- **Attaching material** (`Duel.Overlay`): `attach`, with the side it takes from. Number 101: Silent Honor ARK attaches
+  the opponent's Special Summoned monster, a removal no rule counts yet (YGO-277).
+- **Locks on players**, from what an effect registers: `no-activate`, `no-summon`, with the side they reach
+  (Anti-Magic Arrows: both; Sonic Jammer's flip: the opponent). A lock on the player's own side alone ("you can't
+  Special Summon this turn") is a drawback, so it isn't the effect; as a cost it's `lock-self` (Scapegoat). Also
+  `extra-attack`, `level`, `immune`, `protect`, `no-battle-damage`. Only for an effect the player uses: what a resolving
+  effect registers on a card for a while (Level Tuning's -1 Level) isn't read as another effect of the card.
+- **Functions written in place, for every card**, over several lines (YGO-221 read them for Xyz Monsters only), and
+  `place` (`Duel.MoveToField`: Crystal Pair puts a Crystal Beast in the Spell & Trap Zone) and `set` (`Duel.SSet`).
+- **Costs.** 353 effects had a cost the reader didn't understand; 19 now. A cost function that only sets a label means
+  the target function pays (Metamorphosis' Tribute, Gift of the Martyr's monster): that one is read. `Cost.Discard`,
+  `Cost.Replaceable`, the Dragon Rulers' discards, a reveal, cards back to the Deck or hand (Card Trader), a restriction
+  taken on (`lock-self`), Continuous Traps' `aux.RemainFieldCost` (nothing paid).
+
+**My calls:**
+
+- **Enemy Controller keeps its cost unread.** It Tributes for its second mode only; tagged as a Tribute, the bot would
+  think its position mode needs a monster to pay. Any cost paid in a target function that picks a mode stays unread.
+- **The Immortal of Thunder keeps no tagged effect** (`pools/tag-overrides.jsonl`): its flip's 3000 LP comes with a 5000
+  loss when it leaves the field, which no tag holds, so the 3000 alone would make flipping it look good.
+
+**The 2008 cards it changes**, each read by hand (128 of the 2,715). 64 only in their costs, now read. 64 in their
+effects: the 22 Ritual Spells and 5 Fusion Spells (still judged by the same coverage rules as before: their routes
+don't change); Call of the Haunted, Escape from the Dark Dimension, Soul Resurrection, Mask of Dispel ("destroy it when
+the monster leaves": a lasting effect, never matched to an activation); Firewall's attack negation (judged by the attack
+Trap rules now, not the fallback); Dust Tornado's "then Set a card"; the floodgate monsters' locks (Sage of Silence,
+Sonic Jammer, Guard Dog: flip or forced, nothing for the bot to choose); the Crystal Beasts' placing (Crystal Pair,
+Crystal Tree, Crystal Release, Crystal Blessing, Counter Gem, Sapphire Pegasus: `place`, which no rule reads, so they
+play as before), Destiny Board's and The First Sarcophagus' forced placing. Three 2008 monsters'
+effects are visible to the coverage report for the first time (Gray Wing, Evil HERO Infernal Gainer, Sasuke Samurai #2):
+the bot already used them whenever offered, untagged; they're YGO-277's.
+
+**Numbers**, the March 2017 pool: fallback cards with no tags 148 → 81, with doubtful tags 166 → 83; the review list
+(`pools/tags-review.md`) 1,147 → 887 cards. The coverage report lists 1,564 cards on the fallback against 1,430: no card
+left a rule, the 134 more are effects the bot already used untagged and the report now sees (55 Level changes, the
+Synchro, Xyz and Fusion Summons by effect, attaching).
+
+**Not yet:** a Continuous Spell or Trap's lasting effect (436 2017 fallback cards "place themselves": activating them
+only puts them on the field, so what they do isn't an activation's tag); variable damage, recover and draw amounts
+(about 380, mostly fine: the amount depends on the duel); 227 filters with a check the reader can't follow (mostly
+numbers from the duel).
+
+## Card rules for the 2017 fallback (YGO-277)
+
+2026-12-27, done while Theo was away: general play, my calls, none a deck's plan. The March 2017 pool has no Gauntlet
+tiers to order the work by, so I used two things. First, which cards random duels hand to the fallback most: the pool
+check now lists them (`poolCheck`, "Used by the fallback, most first"; `GenericBot.FALLBACK_USES`). Random decks spread
+play thin (the top card 0.03 times a duel), so second, the staples and Extra Deck regulars of the format still on the
+fallback. Rather than card by card, each rule is a kind of effect read from the tags (`TagRules`, after YGO-276's
+reader), so it covers every card of that kind. A card takes one only when every effect it activates is of that kind.
+Hand traps keep their own rule (YGO-273). Tested in `TagRulesTest`.
+
+- **An Xyz taking the opponent's monster as material is removal** (Number 101: Silent Honor ARK, Number C101, Cyber
+  Dragon Infinity, Number 98): judged by the removal rule, the material it detaches counted as its cost. Before, the
+  bot never used them: an Xyz effect no rule weighed (YGO-220).
+- **Protection waits for a card about to go.** An effect that only makes a card indestructible or unaffected
+  (Stardust Spark Dragon, Bujingi Hare, Evilswarm Thanatos: 55 cards of the 2017 pool) is used in answer to the opponent, when their
+  chain link would destroy, banish or take one of the bot's cards, or their attack would destroy its monster. The
+  most valuable such card is the target. The fallback used it at the first chance, on nothing.
+- **Negating a monster waits for an effect worth stopping** (Breakthrough Skill, Black Ray Lancer, Divine Dragon Knight
+  Felgrand, D/D/D Cursed King Siegfried: 30 cards): in answer to the opponent's face-up monster's effect when it
+  removes the bot's cards, draws, searches or Special Summons. That's the test of Theo's call for Effect Veiler
+  (YGO-273, "on a play worth it"), for the Traps and monsters that do the same.
+- **An extra attack only when it wins more than it costs** (Gray Wing, Hi-Five the Sky, Gagaga Samurai, Evil HERO
+  Infernal Gainer: 27 cards, two of them in the 2008 pool): in the bot's Main Phase 1, for the attacker whose second attack gains
+  most in battle, when that's more than the card, discard, LP or material it costs.
+- **A lock on every Spell and Trap goes before the bot's attacks, against set cards** (Theo's call, 2026-12-27: Sasuke
+  Samurai #2, the last 2008 card on the fallback, and Anti-Magic Arrows, Bujin Regalia - The Mirror). In the bot's own
+  turn, Main Phase 1 or the start of its Battle Phase, when the opponent has a face-down Spell or Trap and the bot
+  attacks (a monster in Attack Position after its first turn) or summons (a monster in hand, Main Phase 1). Never while
+  it still holds a Spell in Main Phase 1, since the lock stops its own: those go first. The tag reader reads what a
+  lock stops from its script's value function (`no-spell-trap`: `re:IsSpellTrapEffect()`, or every card's activation);
+  a lock on only Traps (Barkion's Bark), only Spells (Spellbreaker of the Ice Barrier), a named card or monsters'
+  effects isn't this kind.
+- **The fallback no longer pays LP into lethal range** (rule 13's limit, for every card left to it): the Kozmo
+  monsters pay 500 to 1000 a summon.
+
+**Tried and left out:** Polymerization's rule (a Fusion only when it wins a battle or holds the field, worth two cards)
+for the 2017 Fusion Spells. Metalfoes against HEROes, the same seeds: 60.3% with it, 60.2% without. It changes
+nothing measurable, and in 2017 a Fusion is often made for its effect, which that rule doesn't see; they stay with the
+fallback, which makes the Fusion when the engine offers it.
+
+**Measured**, 2,000 paired duels a pairing, Master Rule 3, same seeds, YGO-276 → YGO-277: Metalfoes against HEROes
+62.8% → 61.2%, against Blackwings 62.0% → 62.0%; Blackwings against HEROes 59.6% → 59.2%; Igknights against
+Blackwings 45.7% → 45.9%. The Metalfoes drop is HEROes' Number 101, which they now use (with that rule off: 62.1%). A
+first try let the negation rule take Effect Veiler from the hand-trap rule: Blackwings against HEROes 57.8%, so hand
+traps were left out. The 2017 cards left to the fallback: 1,564 → 1,495, then 1,492 with the lock rule, which also takes the last
+2008 card (none left). 2008, the YGO-276 pairings: unchanged (65.1%, 68.8%, 78.5%). The 2017 pool
+check, 1,000 duels: no crash, refused answer or unfinished duel.
+
+**Theo's answers (2026-12-27)**, to the questions in `docs/notes-for-theo-2026-12-27.md`: Fusion Spells stay with the
+fallback until 2017 bot decks show one going wrong; Sasuke Samurai #2 gets the lock rule above; protection stays
+answer-only; the cards that only Special Summon stay "used when offered".
+
+**Not yet** (board items): the other locks on players (Abyss Dweller and the Graveyard, Forced Ceasefire, locks on a
+named card or on monsters' effects); the 384 cards that only Special Summon (used at once, which is mostly right in
+2017: more monsters, more Synchros and Xyz); the 77 Level changes; Continuous Spells and Traps.
 
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 

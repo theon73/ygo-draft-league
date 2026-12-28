@@ -230,7 +230,7 @@ tasks.register('cardPower', JavaExec) {
 // export from the admin page; keep in= and out= outside the repository, as they hold people's games.
 tasks.register('humanDuels', JavaExec) {
     group = 'duel engine'
-    description = 'Readable logs of exported duels (YGO-230): --args="in=<unzipped admin duel export> out=<folder>"'
+    description = 'Readable logs of exported duels (YGO-230): --args="in=<unzipped admin duel export> out=<folder>"; bot against bot (YGO-275): --args="a=<deck.ydk> b=<deck.ydk> duels=10 ruleset=MR3 out=<folder>"'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.ygoleague.duel.review.HumanDuels'
     dependsOn 'buildEngineCore'

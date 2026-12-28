@@ -36,7 +36,9 @@ import java.util.stream.Stream;
  * activated something or begun their Battle Phase, unless {@code passes=all}. {@code check=true} (YGO-231) also asks
  * today's bot, built as the duel built it (profile, plan, personality, seed), at each of the bot's decisions, and marks
  * where it would answer differently: what's fixed since the duel, or what a rule change does at the real moment.
- * {@code positions=<file>} (YGO-232) writes the learned bot's training data from these duels, both seats, as
+ * {@code why=true} (YGO-275) lists, before each of the bot's Main Phase answers, the cards today's bot passed over and
+ * its reason for each. {@code a=<deck.ydk> b=<deck.ydk>} plays bot against bot instead of reading an export
+ * ({@link #botDuels}). {@code positions=<file>} (YGO-232) writes the learned bot's training data from these duels, both seats, as
  * {@code duelSim} does ({@link PositionWriter}; {@code sample=1} keeps every position). The exports hold people's games,
  * so keep every folder and file this writes out of the repository.
  */
@@ -51,7 +53,7 @@ public final class HumanDuels {
             if (kv.length != 2) throw new IllegalArgumentException("expected key=value, got " + arg);
             opts.put(kv[0], kv[1]);
         }
-        Path in = Path.of(Objects.requireNonNull(opts.get("in"), "in=<unzipped export folder>"));
+        Path in = opts.containsKey("a") ? null : Path.of(Objects.requireNonNull(opts.get("in"), "in=<unzipped export folder>"));
         Path out = Path.of(opts.getOrDefault("out", "build/human-duels"));
         Files.createDirectories(out);
         Path vendor = Path.of(System.getProperty("duel.engine.vendor"));
@@ -60,6 +62,14 @@ public final class HumanDuels {
         JsonMapper json = JsonMapper.builder().build();
         Review.allPasses = "all".equals(opts.get("passes"));
         if ("true".equals(opts.get("check"))) Review.cards = Cards.of(engine);
+        if ("true".equals(opts.get("why"))) {   // YGO-275: the bot's own reasons for what it passed over
+            Review.cards = Cards.of(engine);
+            Review.why = true;
+        }
+        if (opts.containsKey("a")) {
+            botDuels(opts, engine, out, json);
+            return;
+        }
         PositionWriter positions = opts.containsKey("positions")
                 ? new PositionWriter(Path.of(opts.get("positions")), Integer.parseInt(opts.getOrDefault("sample", "1"))) : null;
         Cards engineCards = Cards.of(engine);
@@ -99,6 +109,46 @@ public final class HumanDuels {
         System.out.println("Wrote " + n + " duels to " + out.toAbsolutePath());
     }
 
+    /**
+     * {@code a=<deck.ydk> b=<deck.ydk> [duels=10] [seed=1] [ruleset=MR5] [botA=generic] [botB=generic] [planA=] [planB=]}
+     * (YGO-275, the misplay sweep): bot against bot, written out as the people's duels are, deck A's seat as "the bot"
+     * (its options at each decision) and deck B's as the other player. A goes first in even duels.
+     */
+    private static void botDuels(Map<String, String> opts, DuelEngine engine, Path out, JsonMapper json) throws Exception {
+        Path a = Path.of(opts.get("a")), b = Path.of(Objects.requireNonNull(opts.get("b"), "b=<deck.ydk>"));
+        String nameA = a.getFileName().toString().replace(".ydk", ""), nameB = b.getFileName().toString().replace(".ydk", "");
+        int duels = Integer.parseInt(opts.getOrDefault("duels", "10"));
+        long seed = Long.parseLong(opts.getOrDefault("seed", "1"));
+        DuelSpec.Rules rules = new DuelSpec.Rules(DuelSpec.Ruleset.valueOf(opts.getOrDefault("ruleset", "MR5")), null, null, null);
+        DuelSpec.Player pa = new DuelSpec.Player(DuelSpec.Controller.BOT, opts.getOrDefault("botA", Bots.GENERIC),
+                com.ygoleague.duel.bot.Ydk.read(a), null, null, null, null, null, opts.get("planA"));
+        DuelSpec.Player pb = new DuelSpec.Player(DuelSpec.Controller.BOT, opts.getOrDefault("botB", Bots.GENERIC),
+                com.ygoleague.duel.bot.Ydk.read(b), null, null, null, null, null, opts.get("planB"));
+        JsonNode seats = json.readTree("{\"seats\":[{\"player\":0,\"bot\":true,\"deck\":" + json.writeValueAsString(nameA)
+                + "},{\"player\":1,\"bot\":false,\"name\":" + json.writeValueAsString(nameB) + "}]}");
+        StringBuilder index = new StringBuilder("# Bot duels: " + nameA + " (the bot) against " + nameB + "\n\n"
+                + "| # | First | Winner | How | Turns | LP at the end |\n|---|---|---|---|---|---|\n");
+        for (int i = 0; i < duels; i++) {
+            DuelSpec spec = new DuelSpec(seed + i, rules, List.of(pa, pb), i % 2);
+            List<LiveDuel.Logged> log;
+            LiveDuel live = LiveDuel.start(spec, engine);
+            try {
+                log = live.runBots();
+            } finally {
+                live.close();
+            }
+            Review r = new Review(engine, spec, log, seats);
+            String text = r.write();
+            int n = i + 1;
+            Files.writeString(out.resolve(n + ".md"), "# Duel " + n + " (seed " + (seed + i) + ")\n\n" + text);
+            index.append("| [").append(n).append("](").append(n).append(".md) | ").append(r.name(r.firstPlayer)).append(" | ")
+                    .append(r.winner).append(" | ").append(r.how).append(" | ").append(r.turns).append(" | ").append(r.endLp).append(" |\n");
+            System.out.println(n + ": " + r.winner + " (" + r.how + ", " + r.turns + " turns)");
+        }
+        Files.writeString(out.resolve("index.md"), index.toString());
+        System.out.println("Wrote " + duels + " duels to " + out.toAbsolutePath());
+    }
+
     private static List<LiveDuel.Logged> answers(JsonNode list) {
         List<LiveDuel.Logged> out = new ArrayList<>();
         for (JsonNode a : list)
@@ -127,7 +177,11 @@ public final class HumanDuels {
         boolean responseWindow;
         static boolean allPasses;
         static Cards cards;   // check=true
+        static boolean why;   // why=true
         Bot shadow;
+        /** why=true: the shadow's reasons for the cards it passed over at the prompt being asked. */
+        final List<String> reasons = new ArrayList<>();
+        String whyNote;
         String note;
         int differs;
 
@@ -158,7 +212,9 @@ public final class HumanDuels {
         private Bot shadow() {
             int bot = 1 - human;
             DuelSpec.Player p = spec.players().get(bot);
-            Bot b = Bots.create(p.bot(), p.plan(), p.personality(), Bots.seed(spec, bot), cards);
+            Bot b = why && p.plan() == null && (p.bot() == null || Bots.GENERIC.equals(p.bot()))
+                    ? Bots.generic(Bots.seed(spec, bot), cards, (code, reason) -> reasons.add(card(code) + ": " + reason))
+                    : Bots.create(p.bot(), p.plan(), p.personality(), Bots.seed(spec, bot), cards);
             Bot.knowDeck(b, spec, bot);
             return b;
         }
@@ -223,6 +279,10 @@ public final class HumanDuels {
                     text.append("- **Today's bot** (").append(promptName(pending)).append(") would ").append(note).append("\n");
                     note = null;
                 }
+                if (whyNote != null) {
+                    text.append("- *").append(name(1 - human)).append(" passed over:* ").append(whyNote).append("\n");
+                    whyNote = null;
+                }
                 List<Message> fresh = a.player() == bot || recent.size() < seen ? recent : recent.subList(seen, recent.size());
                 List<String> events = events(d, view, fresh);
                 String options = pending == null ? null : options(d, pending, a.player());
@@ -273,8 +333,11 @@ public final class HumanDuels {
          */
         private void ask(LiveDuel d, Board view, byte[] then) {
             byte[] now;
+            reasons.clear();
             try {
                 now = shadow.answer(pending, d.board(1 - human));
+                if (why && pending instanceof Message.SelectIdleCmd && !reasons.isEmpty())
+                    whyNote = String.join("; ", new java.util.LinkedHashSet<>(reasons));
             } catch (RuntimeException e) {
                 note = "fail: " + e;
                 differs++;

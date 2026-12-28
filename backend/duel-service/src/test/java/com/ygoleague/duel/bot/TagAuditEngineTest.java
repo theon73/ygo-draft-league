@@ -48,6 +48,11 @@ class TagAuditEngineTest {
             Map.entry("Predaplant Pterapenthes", "Level up to this card's"),
             Map.entry("Tragoedia", "the Level of the monster sent from the hand"),
             Map.entry("Xyz Reception", "the Level of a monster in the hand"),
+            // YGO-276: Level changes the tag reader reads now
+            Map.entry("Harmonic Waves", "a Level other than 4"),
+            Map.entry("Resonance Device", "another monster of its Type and Attribute, of a different Level"),
+            Map.entry("Star Light, Star Bright", "the ATK or DEF of the other target"),
+            Map.entry("Predaplant Flytrap", "a monster that can take a Predator Counter"),
             Map.entry("Lightray Daedalus", "the second target: any card but the first"),
             // the cost is chosen first, and can't be the target
             Map.entry("Golden Dragon Summoner", "the cost card can't be the target"),

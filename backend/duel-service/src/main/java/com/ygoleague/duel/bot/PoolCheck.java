@@ -106,6 +106,26 @@ public final class PoolCheck {
         s.append("## Special Summons by kind\n\n");
         summons.forEach((k, v) -> s.append(String.format(Locale.ROOT, "- %s: %d (%.2f per duel)%n", k, v, (double) v / Math.max(1, ok.size()))));
 
+        // YGO-277: the cards the fallback used most (no rule judged them), the order for the card-rule work.
+        s.append("\n## Used by the fallback, most first\n\n");
+        Map<Integer, String> names = new java.util.HashMap<>();
+        try {
+            for (String line : java.nio.file.Files.readAllLines(pool)) {
+                String[] f = line.split("\t");
+                if (f.length >= 3 && f[0].matches("\\d+")) names.put(Integer.parseInt(f[0]), f[2]);
+            }
+        } catch (java.io.IOException e) {
+            // names only label the list
+        }
+        int fallbackTop = 60;
+        java.util.function.IntFunction<String> cardName = code -> names.getOrDefault(code, String.valueOf(code));
+        List<Map.Entry<Integer, Long>> fallback = GenericBot.FALLBACK_USES.entrySet().stream()
+                .map(e -> Map.entry(e.getKey(), e.getValue().sum()))
+                .sorted(Map.Entry.<Integer, Long>comparingByValue().reversed()).toList();
+        if (fallback.isEmpty()) s.append("None.\n");
+        fallback.stream().limit(fallbackTop).forEach(e -> s.append(String.format(Locale.ROOT, "- %s (%d): %d (%.2f per duel)%n",
+                cardName.apply(e.getKey()), e.getKey(), e.getValue(), (double) e.getValue() / Math.max(1, ok.size()))));
+
         s.append("\n## Crashes\n\n");
         if (crashed.isEmpty()) s.append("None.\n");
         Map<String, List<Long>> byCause = new LinkedHashMap<>();

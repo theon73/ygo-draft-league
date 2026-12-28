@@ -1,6 +1,6 @@
 # Tag audit (YGO-199)
 
-Pool `pools/tcg-2008-03-01.tsv`. 301 cards with a targeting effect the bot starts itself; 146 activated on the audit's boards; 8 where the engine's targets and the tag's differ.
+Pool `pools/tcg-2008-03-01.tsv`. 303 cards with a targeting effect the bot starts itself; 147 activated on the audit's boards; 8 where the engine's targets and the tag's differ.
 
 Regenerate from `backend/`: `./gradlew :duel-service:tagAudit --args="out=pools/tag-audit.md"`.
 
@@ -124,6 +124,7 @@ The card never activated on the audit's boards (a condition, a cost or a timing 
 - Covering Fire (74458486): never offered to activate on these boards
 - Crimson Sentry (28358902): never offered to activate on these boards
 - Crystal Beast Emerald Tortoise (68215963): never offered to activate on these boards
+- Crystal Blessing (35486099): never offered to activate on these boards
 - Crystal Promise (8275702): never offered to activate on these boards
 - Crystal Raigeki (96331676): never offered to activate on these boards
 - Cunning of the Six Samurai (27178262): never offered to activate on these boards

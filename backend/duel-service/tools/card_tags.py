@@ -103,14 +103,54 @@ class Effect:
         return self.props.get(key)
 
 
+# YGO-276: the summon procedures the scripts build with a helper instead of Effect.CreateEffect: a Fusion Spell
+# (Fusion.CreateSummonEff, Polymerization's Fusion.RegisterSummonEff), a Ritual Spell (Ritual.AddProc..., Ritual.CreateProc).
+HELPER_EFFECTS = [(r"Fusion\.(?:CreateSummonEff|RegisterSummonEff)", "fusionsummon"),
+                  (r"Ritual\.(?:CreateProc|AddProcGreater|AddProcGreaterCode|AddProcEqual|AddProcEqualCode)", "ritualsummon")]
+
+
+def helper_effect(kind):
+    e = Effect()
+    e.props = {"Type": "EFFECT_TYPE_ACTIVATE", "Code": "EVENT_FREE_CHAIN", "Helper": kind}
+    return e
+
+
+def logical_lines(src):
+    """The script's lines, with a call whose brackets close on a later line joined into one (YGO-276: a function written
+    in place, `e1:SetOperation(function(e,tp) ... end)`, over several lines)."""
+    out, buf, depth = [], "", 0
+    for line in src.splitlines():
+        stripped = line.strip()
+        if not buf and not re.match(r"\w+:Set\w+\(", stripped):
+            out.append(stripped)
+            continue
+        buf = (buf + "\n" + stripped) if buf else stripped
+        depth = sum(1 for ch in re.sub(r"\"(?:\\.|[^\"])*\"|'(?:\\.|[^'])*'", "", buf) if ch == "(") - \
+            sum(1 for ch in re.sub(r"\"(?:\\.|[^\"])*\"|'(?:\\.|[^'])*'", "", buf) if ch == ")")
+        if depth <= 0:
+            out.append(buf)
+            buf = ""
+    if buf:
+        out.append(buf)
+    return out
+
+
 def effect_blocks(src):
     """The effects a script registers: Effect.CreateEffect(...) variables with their Set* calls, and :Clone() copies."""
     effects, order = {}, []
-    for line in src.splitlines():
+    for line in logical_lines(src):
         line = line.strip()
         m = re.match(r"(?:local\s+)?(\w+)\s*=\s*Effect\.CreateEffect\(", line)
         if m:
             effects[m.group(1)] = Effect()
+            continue
+        helper = next(((p, kind) for p, kind in HELPER_EFFECTS if re.search(p + r"\(", line)), None)
+        if helper:
+            m = re.match(r"(?:local\s+)?(\w+)\s*=\s*" + helper[0] + r"\(", line)
+            if m:   # local e1=Fusion.CreateSummonEff(c,...), then its Set* calls and c:RegisterEffect(e1)
+                effects[m.group(1)] = helper_effect(helper[1])
+            else:   # registered at once: Fusion.RegisterSummonEff(c), c:RegisterEffect(Fusion.CreateSummonEff(...))
+                order.append(helper_effect(helper[1]))
             continue
         m = re.match(r"(?:local\s+)?(\w+)\s*=\s*(\w+):Clone\(\)", line)
         if m and m.group(2) in effects:
@@ -118,7 +158,7 @@ def effect_blocks(src):
             e.props = dict(effects[m.group(2)].props)
             effects[m.group(1)] = e
             continue
-        m = re.match(r"(\w+):Set(\w+)\((.*)\)\s*$", line)
+        m = re.match(r"(\w+):Set(\w+)\((.*)\)\s*$", line, re.S)
         if m and m.group(1) in effects:
             effects[m.group(1)].props[m.group(2)] = m.group(3).strip()
             continue
@@ -160,7 +200,13 @@ ACTIONS = [  # (Duel function, action name)
     ("Duel.NegateEffect", "negate"), ("Duel.Equip", "equip"), ("Duel.DiscardHand", "discard"),
     ("Duel.SendtoExtraP", "toextra"), ("Duel.SwapControl", "control"), ("Duel.SpecialSummonStep", "specialsummon"),
     ("Duel.NegateAttack", "negate-attack"),
+    # YGO-276: the 2017 pool's. A card attached to an Xyz as material (Number 101 takes the opponent's monster), a Synchro
+    # or Xyz Summon an effect makes (Urgent Tuning, Wonder Xyz), a card Set by an effect.
+    ("Duel.Overlay", "attach"), ("Duel.SynchroSummon", "synchrosummon"), ("Duel.XyzSummon", "xyzsummon"),
+    ("Duel.SSet", "set"), ("Duel.MoveToField", "place"),   # Crystal Pair: a Crystal Beast from the Deck to the Spell Zone
 ]
+# YGO-276: the Fusion and Ritual helpers an ordinary effect calls (Absorb Fusion's Fusion.SummonEffOP(params)).
+HELPER_CALLS = [(r"Fusion\.(?:SummonEffOP|CreateSummonEff)\(", "fusionsummon"), (r"Ritual\.(?:Operation|CreateProc)\(", "ritualsummon")]
 
 FILTERS = [  # (pattern in a filter body, tag)
     (r"IsFaceup\(\)", "faceup"), (r"IsFacedown\(\)", "facedown"), (r"IsDefensePos\(\)", "defense"),
@@ -504,12 +550,26 @@ def costs_of(e, fns):
     out, ok = [], True
     if not name:
         return out, ok
-    m = re.match(r"Cost\.(\w+)(?:\((.*)\))?$", name)
+    m = re.match(r"Cost\.(\w+)(?:\((.*)\))?$", name, re.S)
     if m:
         kind, arg = m.group(1), (m.group(2) or "").strip()
         known = {"SelfTribute": "tribute-self", "SelfToGrave": "send-self", "SelfDiscardToGrave": "discard-self",
                  "SelfDiscard": "discard-self", "SelfBanish": "banish-self", "SelfToDeck": "self-to-deck",
-                 "SelfToHand": "self-to-hand", "SelfRelease": "tribute-self"}
+                 "SelfToHand": "self-to-hand", "SelfRelease": "tribute-self",
+                 # YGO-276
+                 "SelfReveal": "reveal-self", "SelfToExtra": "self-to-extra", "SelfChangePosition": "position-self",
+                 "RemoveCounterFromSelf": "counters", "RemoveCounterFromField": "counters"}
+        if kind in ("HintSelectedEffect", "SoftOncePerBattle"):
+            return [], True   # YGO-276: bookkeeping, nothing paid
+        if kind == "Replaceable":
+            # YGO-276: Cost.Replaceable(base): the base cost, which another card may pay instead
+            parts = args("(" + arg + ")")
+            return costs_of({"Cost": parts[0]}, fns) if parts else (["?Cost.Replaceable"], False)
+        if kind == "Discard":
+            # YGO-276: Cost.Discard(filter, other, min, max): min cards, 1 when it isn't given
+            parts = args("(" + arg + ")")
+            n = first_number(parts[2]) if len(parts) > 2 else 1
+            return [f"discard:{n if n is not None else '?'}"], n is not None
         if kind == "PayLP":
             n = first_number(arg)
             return [f"lp:{n}" if n is not None else "lp:?"], n is not None
@@ -528,6 +588,12 @@ def costs_of(e, fns):
         if kind in known:
             return [known[kind]], True
         return ["?Cost." + kind], False
+    if name.startswith("DragonRuler.") and "Discard" in name:
+        return ["discard-self", "discard:1"], True   # YGO-276: this card and another of its Attribute (or a Dragon)
+    if name in ("aux.RemainFieldCost", "aux.TRUE"):
+        return [], True   # YGO-276: a Continuous Trap that stays on the field: bookkeeping, nothing paid
+    if name.startswith("aux.IceBarrierDiscardCost"):
+        return ["discard:1"], True
     if name.startswith("aux."):
         if "bfgcost" in name:
             return ["banish-self-from-grave"], True
@@ -570,7 +636,31 @@ def costs_of(e, fns):
         out.append(f"detach:{nums[0] if nums else 1}")
     if re.search(r"DiscardDeck\(", body):
         out.append("mill")
+    # YGO-276: more of what a cost function does
+    if re.search(r"Duel\.SendtoDeck\(", body):
+        out.append("return-to-deck")   # Card Trader, Assault Teleport: cards back to the Deck
+    if re.search(r"Duel\.SendtoHand\(", body):
+        out.append("return-to-hand")   # Blackwing - Zephyros: a face-up card back to the hand
+    if re.search(r"Duel\.ConfirmCards\(", body) and not out:
+        out.append("reveal")   # a card in hand shown to the opponent
+    if re.search(r"Duel\.Destroy\(", body) and not out:
+        out.append("destroy-own")
     if not out:
+        calls_other = [n for n in re.findall(r"\bs\.(\w+)\(", body) if "filter" not in n.lower() and "chk" not in n.lower()]
+        if re.search(r"(?:Duel|\w+):RegisterEffect\(|Duel\.RegisterEffect\(", body) and not calls_other:
+            # "You can't Special Summon except ... this turn": a restriction the player takes on, nothing paid
+            return ["lock-self"], True
+        if not calls_other and not re.search(r"Duel\.(?!Hint|IsExisting|Get|IsPlayer|SetTarget|SetOperationInfo|"
+                                             r"RegisterFlagEffect|SelectYesNo|SelectOption|HintSelection|Is)\w+\(", body):
+            # Only a label or a flag. Often the label tells the target function to pay the cost there (Gift of the
+            # Martyr, Metamorphosis: `e:SetLabel(1)`, then the Tribute in the target): read what that one pays.
+            target = fns.get((e.get("Target") or "").replace("s.", ""), "")
+            if "SetLabel" in body and re.search(r"REASON_COST|Duel\.Release\(|PayLPCost|DiscardHand\(", target):
+                if re.search(r"SelectOption|SelectEffect", target):
+                    return ["?mode-cost"], False   # paid for one of its modes only (Enemy Controller's Tribute)
+                paid, paid_ok = costs_of({"Cost": "s._paid_in_target"}, dict(fns, _paid_in_target=target))
+                return paid, paid_ok
+            return [], True   # nothing paid (Assault Mode Activate's label is read again by its operation)
         ok = False
         out.append("?other")
     return out, ok
@@ -748,7 +838,80 @@ def variable_amount(expr, bodies):
     return out if "per" in out else {}
 
 
+# YGO-276: what an effect registers when it calls nothing that acts on cards: locks, extra attacks, Levels, immunity.
+REGISTERED = [(r"EFFECT_CANNOT_ACTIVATE\b", "no-activate", True),
+              (r"EFFECT_CANNOT_(?:SPECIAL_SUMMON|SUMMON|FLIP_SUMMON|MSET)\b", "no-summon", True),
+              (r"EFFECT_EXTRA_ATTACK(?:_MONSTER)?\b", "extra-attack", False),
+              (r"EFFECT_(?:UPDATE_LEVEL|CHANGE_LEVEL(?:_FINAL)?)\b", "level", False),
+              (r"EFFECT_IMMUNE_EFFECT\b", "immune", False),
+              (r"EFFECT_INDESTRUCTABLE(?:_COUNT)?\b", "protect", False),
+              (r"EFFECT_AVOID_BATTLE_DAMAGE\b", "no-battle-damage", False)]
+
+
+def registered_actions(e, code, bodies):
+    """The actions an effect registers (REGISTERED). A lock on players counts only when it reaches the opponent: one on
+    its own player alone (SetTargetRange(1,0): "you can't Special Summon this turn") is a drawback, not what it does."""
+    out = []
+    text = code + "\n" + bodies
+    for pattern, action, players in REGISTERED:
+        found = [m for m in re.finditer(pattern, text)]
+        if not found:
+            continue
+        if players:
+            ranges = [re.search(r"SetTargetRange\(\s*(\d)\s*,\s*(\d)\s*\)", text[m.end():m.end() + 400]) for m in found]
+            if pattern and code and re.fullmatch(pattern, code):
+                ranges.append(re.match(r"\s*(\d)\s*,\s*(\d)\s*", e.get("TargetRange") or "") )
+            if ranges and all(r and r.group(1) == "1" and r.group(2) == "0" for r in ranges if r) and any(ranges):
+                continue
+        if action not in out:
+            out.append(action)
+    return out
+
+
+SPELL_TRAP_VALUE = re.compile(r"IsSpellTrapEffect\(\)|IsActiveType\(\s*TYPE_SPELL\s*[+|]\s*TYPE_TRAP\s*\)"
+                              r"|IsHasType\(\s*EFFECT_TYPE_ACTIVATE\s*\)")
+
+
+def stops_spell_traps(e, code, bodies, fns):
+    """YGO-277: a lock on activating (EFFECT_CANNOT_ACTIVATE) that stops every Spell and Trap, from its value function
+    (Sasuke Samurai #2, Anti-Magic Arrows: re:IsSpellTrapEffect(); Whirlwind Weasel: every card's activation). Locks on
+    a named card, a declared type, only Spells or only Traps, or monsters' effects don't count."""
+    values = []
+    for m in re.finditer(r"EFFECT_CANNOT_ACTIVATE\b", bodies):
+        v = re.search(r"SetValue\(\s*(s\.\w+|function[\s\S]*?end\s*\))", bodies[m.end():m.end() + 400])
+        if v:
+            values.append(fns.get(v.group(1)[2:], "") if v.group(1).startswith("s.") else v.group(1))
+    if code == "EFFECT_CANNOT_ACTIVATE" and e.get("Value"):
+        values.append(fns.get(e["Value"].replace("s.", ""), ""))
+    # "and" narrows it: Barkion's Bark stops only Traps (IsTrap() and ...), Spellbreaker only Spells.
+    return bool(values) and all(SPELL_TRAP_VALUE.search(v) and not re.search(r"\band\b", v) for v in values)
+
+
+def lock_side(e, code, bodies):
+    """Who a lock on players reaches (YGO-276): opp, both, or None when it isn't one (SetTargetRange(own, theirs))."""
+    text = code + "\n" + bodies
+    sides = set()
+    for m in re.finditer(r"EFFECT_CANNOT_(?:ACTIVATE|SPECIAL_SUMMON|SUMMON|FLIP_SUMMON|MSET)\b", text):
+        r = re.search(r"SetTargetRange\(\s*(\d)\s*,\s*(\d)\s*\)", text[m.end():m.end() + 400])
+        if r is None and re.fullmatch(r"EFFECT_CANNOT_\w+", code or ""):
+            r = re.match(r"\s*(\d)\s*,\s*(\d)\s*", e.get("TargetRange") or "")
+        if r:
+            sides.add({("0", "1"): "opp", ("1", "1"): "both", ("1", "0"): "own"}.get((r.group(1), r.group(2)), "?"))
+    sides.discard("own")
+    return None if not sides else "both" if "both" in sides or len(sides) > 1 else sides.pop()
+
+
 def read_effect(e, fns, card_kind):
+    if e.get("Helper"):
+        # YGO-276: a Fusion or Ritual Spell's summon, built by the scripts' helper: the bot's own monster from the Extra
+        # Deck (Fusion) or the hand (Ritual), its materials from the hand or field.
+        out = {"when": when_of(e), "actions": [e.get("Helper")], "side": "own",
+               "zone": "extra" if e.get("Helper") == "fusionsummon" else "hand", "scope": "choose", "count": 1}
+        if e.get("CountLimit"):
+            out["oncePerTurn"] = True
+        if e.get("Condition"):
+            out["conditional"] = True
+        return out
     t = target_info(e, fns)
     bodies = t.pop("bodies")
     out = {"when": when_of(e)}
@@ -757,6 +920,11 @@ def read_effect(e, fns, card_kind):
     for fn, action in ACTIONS:
         if fn + "(" in bodies and action not in actions:
             actions.append(action)
+    for pattern, action in HELPER_CALLS:
+        if re.search(pattern, bodies + (e.get("Operation") or "")) and action not in actions:
+            actions.append(action)
+            if "side" not in t:
+                t.update({"side": "own", "zone": "extra" if action == "fusionsummon" else "hand", "scope": "choose"})
     cat = e.get("Category") or ""
     if not actions:
         # Stat changes and restrictions are registered effects, not Duel calls.
@@ -784,6 +952,15 @@ def read_effect(e, fns, card_kind):
             value = fns.get((e.get("Value") or "").replace("s.", ""), "")
             if "IsBattlePhase" in cond and "IsTrap" in value:
                 actions.append("no-traps-in-battle")   # Mirage Dragon (YGO-123)
+        if not actions and when_of(e) != "continuous":
+            # Only for an effect the player uses: the lasting effects a resolving effect registers on cards (Level
+            # Tuning's -1 Level) are read with the effect that registers them, not as the card's own.
+            actions += registered_actions(e, code, bodies)
+            if "no-activate" in actions and stops_spell_traps(e, code, bodies, fns):
+                actions.append("no-spell-trap")
+            lock = lock_side(e, code, bodies)
+            if lock:
+                t.update({"side": lock, "zone": "player", "scope": "all"})
     if "EFFECT_EXTRA_RELEASE" in bodies:
         actions.append("tribute-theirs")   # Soul Exchange: the opponent's monster can be Tributed this turn (YGO-126)
     if "EFFECT_CANNOT_BP" in fns.get((e.get("Cost") or "").replace("s.", ""), "") + bodies:
@@ -1000,10 +1177,10 @@ def read_card(code, name, kind):
     fns = functions(src)
     card = {"code": code, "name": name, "kind": kind, "effects": []}
     blocks = effect_blocks(src)
-    for i, e in enumerate(blocks if kind.startswith("xyz") else []):
+    for i, e in enumerate(blocks):
         # YGO-221: a function written in place (Utopia's SetOperation(function() Duel.NegateAttack() end)) is read like a
-        # named one. Xyz Monsters only for now: other cards gain effects from it (Call of the Haunted's "destroy it when
-        # the monster leaves"), which is the 2017 tag reader's to judge (board: bots-2017-tag-reader).
+        # named one. YGO-276: for every card, and over several lines (the 2008 cards it changes are checked by hand in
+        # docs/bot-card-rules.md, "Tag reader for 2017 scripts").
         for key in ("Target", "Operation", "Cost", "Condition"):
             v = e.get(key) or ""
             m = re.match(r"function\s*\([^)]*\)(.*)\bend\s*$", v, re.S)

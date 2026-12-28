@@ -59,6 +59,23 @@ final class Memory {
         return theirSpecialSummons;
     }
 
+    /**
+     * The Extra Deck monsters each player has summoned to the field this duel, as (controller, code) (YGO-275): one in a
+     * Graveyard was summoned properly, so a revival can bring it back (one sent there from the Extra Deck can't be).
+     */
+    private final Set<List<Integer>> fromExtraDeck = new HashSet<>();
+
+    boolean summonedFromExtraDeck(Board.Card c) {
+        return fromExtraDeck.contains(List.of(c.owner(), c.code())) || fromExtraDeck.contains(List.of(c.controller(), c.code()));
+    }
+
+    /** The last turn the opponent Special Summoned (YGO-273: Maxx "C" waits for their first of the turn); -1 for none. */
+    private int theirSpecialSummonTurn = -1;
+
+    boolean theySpecialSummonedThisTurn(Board board) {
+        return theirSpecialSummonTurn == board.turn();
+    }
+
     void update(Board board, CardTags tags) {
         update(board, tags, null);
     }
@@ -71,6 +88,8 @@ final class Memory {
         for (Message m : board.recent()) {
             switch (m) {
                 case Message.Move mv -> {
+                    if (mv.from().location() == Board.LOCATION_EXTRA && mv.to().location() == Board.LOCATION_MZONE && mv.to().code() != 0)
+                        fromExtraDeck.add(List.of(mv.to().controller(), mv.to().code()));
                     moved(mv.from(), mv.to());
                     handMove(mv.from(), mv.to(), board, cards);
                 }
@@ -82,8 +101,10 @@ final class Memory {
                 case Message.Summoning su when su.card().controller() != board.seat() && su.card().code() != 0
                         && (su.type() == Message.MSG_SUMMONING || su.type() == Message.MSG_FLIPSUMMONING) ->
                         theirLastSummon = su.card().code();
-                case Message.Summoning su when su.card().controller() != board.seat() && su.card().code() != 0
-                        && su.type() == Message.MSG_SPSUMMONING -> theirSpecialSummons.add(su.card().code());
+                case Message.Summoning su when su.card().controller() != board.seat() && su.type() == Message.MSG_SPSUMMONING -> {
+                    if (su.card().code() != 0) theirSpecialSummons.add(su.card().code());
+                    theirSpecialSummonTurn = board.turn();
+                }
                 case Message.Confirm c when c.player() == board.seat() -> {
                     if (cards != null) confirmed(c, board, cards);
                     shownInHand(c, board);

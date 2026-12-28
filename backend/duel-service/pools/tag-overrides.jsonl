@@ -61,3 +61,6 @@
 # YGO-217: Satellite Cannon can't be destroyed by battle with a Level 7 or lower monster: the filter says which
 # attackers its protection holds against (the Tribute wall rule reads it).
 {"code":50400231,"name":"Satellite Cannon","kind":"effect","effects":[{"when":"continuous","actions":["battle-protect"],"filter":["level<=7"]},{"when":"trigger:end","actions":["stat"],"side":"own","zone":"self","scope":"self","stat":{"atk":1000},"forced":true,"oncePerTurn":true,"conditional":true},{"when":"continuous","actions":["stat"],"stat":{"atk":1000}}]}
+# YGO-276: The Immortal of Thunder's flip gains 3000 LP, but it costs 5000 when it leaves the field, which no tag holds:
+# read alone, the 3000 would make flipping it look good. Kept as before the reader read it (no tagged effect).
+{"code":84926738,"name":"The Immortal of Thunder","kind":"effect","effects":[]}
