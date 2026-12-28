@@ -60,6 +60,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 | YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click", Leftmost free, Use it | committed |
 | YGO-285 | Taps and small text across the rest of the site on phones | committed |
 | YGO-286 | From Theo's phone: the Play menu's descriptions ran off the screen; sideways never showed on an iPhone with a notch | committed |
+| YGO-287 | From Theo's phone: sideways with Safari's bars showing, the field ran off the bottom of the screen | committed |
 
 Theo's calls before the work (28 Dec):
 - hide the top bar in duels on phones;
@@ -254,6 +255,37 @@ Desktops with a mouse are unchanged.
 - If sideways still shows the upright layout, your phone is narrower than 761 px even at full width (an iPhone SE or
   mini). That case is the bigger change noted under YGO-282.
 
+### YGO-287: sideways with Safari's bars showing
+
+**Problem (Theo's screenshot, 28 Dec):** with YGO-286 the sideways layout showed on his iPhone, but with Safari's
+address and tab bars showing the field ran off the bottom: his hand, his Life Points and Battle / End turn were cut
+off.
+
+**Causes:**
+- **The page's height:** a duel (any workspace page) is the visible height (`body { height: 100dvh }`), but the
+  site-wide `body` and `#root` rules keep a `min-height: 100vh`, and a minimum beats a smaller height. On iOS Safari
+  `100vh` is the height with the browser's bars hidden, so the page was taller than what shows and its bottom was cut
+  off. In Chrome `vh` and `dvh` are the same, which is why my checks never saw it.
+- **Too little room:** what's left is about 280 px of the screen's 390, and 21 px of that is the home bar's margin.
+  The left column (both players, the turn and six phases) needed about 290, and the field's zones stopped shrinking at
+  30 px.
+
+**Change:**
+- Workspace pages drop the 100vh minimum (desktops are unchanged: there the two are the same).
+- Sideways on a screen 320 px tall or less:
+  - each player's strip is the name over the Life Points, without the picture;
+  - the turn and phases are tighter;
+  - zones may shrink to 20 px;
+  - the right-hand column's line, tabs and buttons are a little shorter, so the card panel keeps about 100 px.
+
+**Checked** at 844 × 280 with the iPhone's side and bottom margins added by hand (headless Chrome has no notch): the
+whole field, both players, the card panel and Battle / End turn fit, and the tap menu opens inside the screen.
+844 × 390 and 780 × 330 are unchanged.
+
+**For Theo:**
+- **Buttons:** at that height the right-hand buttons and tabs are 32 to 36 px tall, under the 40 px used elsewhere. Hiding
+  Safari's bars (scroll, or aA → Hide Toolbar) gives the roomier layout.
+
 ## For Theo, all in one place
 
 1. **YGO-281:** no bell or account menu in a duel on a phone. Should the duel's Menu show notifications?
@@ -266,7 +298,9 @@ Desktops with a mouse are unchanged.
    - "Leftmost free" shows on desktops too;
    - the effect dialog says "Use it / Don't use it".
 5. **YGO-285:** taps are 40 px rather than Apple's 44.
-6. **YGO-286:** try a duel sideways on your phone again: it should now be the sideways layout with the whole field.
+6. **YGO-286 and YGO-287:** try a duel sideways on your phone again, with Safari's bars showing and hidden: the whole
+   field should fit both ways. With the bars showing, the right-hand buttons and tabs are 32 to 36 px tall, a little under the
+   site's 40.
 
 **Not done:** a turn passing unseen when you've scrolled away from the board upright. With the top bar gone in a duel
 (YGO-281), the board fills more of the screen, so I left it. It's worth asking players whether it still happens.
