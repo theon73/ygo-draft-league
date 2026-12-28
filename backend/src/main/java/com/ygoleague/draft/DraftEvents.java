@@ -23,9 +23,9 @@ public class DraftEvents {
 
     private final SseStreams<Boolean> streams = new SseStreams<>("draft-events");
 
-    /** Opens a stream for a season. The caller has already checked the viewer may see it. */
-    public SseEmitter subscribe(long seasonId, DraftChanged current) {
-        return streams.open(seasonId, Boolean.TRUE, "draft", current);
+    /** Opens a stream for a season, {@code userId}'s. The caller has already checked the viewer may see it. */
+    public SseEmitter subscribe(long seasonId, long userId, DraftChanged current) {
+        return streams.open(seasonId, userId, Boolean.TRUE, "draft", current);
     }
 
     /** Tells the season's streams the draft changed, once the current transaction (if any) commits. */

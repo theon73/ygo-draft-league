@@ -15,6 +15,11 @@ spring:
     default-schema: duel
     create-schemas: true
     locations: classpath:db/duel
+  # YGO-293: the heartbeat, the turn clocks and the idle sweep each on a thread, so none waits on another.
+  task:
+    scheduling:
+      pool:
+        size: 3
 
 server:
   # Not 8080, so it runs next to the league app locally.

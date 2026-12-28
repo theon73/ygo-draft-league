@@ -91,6 +91,11 @@ public class InternalApi {
         return sessions.replay(id, player, turn, sealed);
     }
 
+    @ExceptionHandler(DuelSessions.Busy.class)
+    ResponseEntity<Map<String, String>> busy(DuelSessions.Busy e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "2").body(Map.of("error", e.getMessage()));
+    }
+
     @ExceptionHandler(DuelSessions.NotOver.class)
     ResponseEntity<Map<String, String>> notOver(DuelSessions.NotOver e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));

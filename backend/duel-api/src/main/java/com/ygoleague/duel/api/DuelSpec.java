@@ -26,6 +26,11 @@ import java.util.Objects;
 public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer, Boolean reveal, Integer shuffle) {
 
     public static final int LEGACY_SHUFFLE = 1, SECURE_SHUFFLE = 2;
+    /**
+     * The most cards a saved duel takes in a Main and an Extra Deck (YGO-293): the rules' 60, and twice the modern 15,
+     * for old formats' Fusion Decks. A deck can hold thousands; the duel service refuses more than these.
+     */
+    public static final int MAX_MAIN = 60, MAX_EXTRA = 30;
 
     /** A duel without the reveal. */
     public DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer) {

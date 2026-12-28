@@ -103,6 +103,9 @@ public class DuelServiceClient {
         return call(() -> http.get().uri("/internal/duels/{id}/replay?player={p}&turn={t}&sealed={s}", duel, player, turn, sealed).retrieve()
                 .onStatus(HttpStatus.CONFLICT::equals, (req, res) -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
+                })
+                .onStatus(HttpStatus.SERVICE_UNAVAILABLE::equals, (req, res) -> {   // YGO-293: a few replays at once
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Replays are busy: try again in a moment");
                 }).body(String.class));
     }
 

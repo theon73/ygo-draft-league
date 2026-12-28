@@ -79,20 +79,31 @@ public class Duels {
      *                                 test duels)
      */
     UUID start(long userId, DuelSpec spec, String purpose, String opponent, String deck) {
-        if (!TEST.equals(purpose)) {
-            long unfinished = list(userId).stream()
-                    .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
-            if (unfinished >= MAX_UNFINISHED)
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + unfinished
-                        + " unfinished duels. Finish or delete one to start another: in Duels, or in Player Duel for a game against a person.");
+        // YGO-293: one start at a time per user, so a burst of them can't all pass the count below before any is
+        // recorded. The league app runs as one instance, so a lock here is enough.
+        java.util.concurrent.locks.ReentrantLock lock = STARTING[(int) Math.floorMod(userId, (long) STARTING.length)];
+        lock.lock();
+        try {
+            if (!TEST.equals(purpose)) {
+                long unfinished = list(userId).stream()
+                        .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
+                if (unfinished >= MAX_UNFINISHED)
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + unfinished
+                            + " unfinished duels. Finish or delete one to start another: in Duels, or in Player Duel for a game against a person.");
+            }
+            UUID id = service.start(spec);
+            // YGO-269: against the hard bot, so lists and replays can say so.
+            boolean hard = spec.players().stream().anyMatch(p -> p.controller() == DuelSpec.Controller.BOT && Practice.HARD_BOT.equals(p.bot()));
+            db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck, hard_bot) values (?, 0, ?, ?, ?, ?, ?)")
+                    .params(id, userId, purpose, opponent, deck, hard).update();
+            return id;
+        } finally {
+            lock.unlock();
         }
-        UUID id = service.start(spec);
-        // YGO-269: against the hard bot, so lists and replays can say so.
-        boolean hard = spec.players().stream().anyMatch(p -> p.controller() == DuelSpec.Controller.BOT && Practice.HARD_BOT.equals(p.bot()));
-        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck, hard_bot) values (?, 0, ?, ?, ?, ?, ?)")
-                .params(id, userId, purpose, opponent, deck, hard).update();
-        return id;
     }
+
+    private static final java.util.concurrent.locks.ReentrantLock[] STARTING = java.util.stream.IntStream.range(0, 64)
+            .mapToObj(i -> new java.util.concurrent.locks.ReentrantLock()).toArray(java.util.concurrent.locks.ReentrantLock[]::new);
 
     /**
      * A game of a match against a person (YGO-148): the spec's player 0 is {@code hostId}, player 1 {@code guestId}; each

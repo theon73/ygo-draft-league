@@ -19,7 +19,7 @@ public class InboxEvents {
 
     /** Opens a stream for a person; its first event says to look now (catching up on anything missed). */
     public SseEmitter subscribe(long userId) {
-        return streams.open(userId, Boolean.TRUE, "inbox", Map.of());
+        return streams.open(userId, userId, Boolean.TRUE, "inbox", Map.of());
     }
 
     /** Tells the person's open pages something new is in their inbox. */

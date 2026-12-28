@@ -238,6 +238,7 @@ public class Practice {
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
         if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
+        fits("Your", mine);
         Map<Long, BanStatus> list = banList(s.banList());
 
         List<Violation> yours = violations(mine, list);
@@ -246,6 +247,7 @@ public class Practice {
         if (s.opponent() != null) {
             theirs = opponent(userId, mine, s.opponent(), admin);
             if (theirs.main().isEmpty()) throw bad("The bot's deck has no Main Deck cards");
+            fits("The bot's", theirs);
             List<Violation> broken = violations(theirs, list);
             if (!broken.isEmpty()) throw bad("The bot's deck breaks the ban list: " + describe(broken));
         } else {
@@ -292,6 +294,7 @@ public class Practice {
     public DuelSpec.Deck personDeck(long userId, String deckId, Long banListId, String whose) {
         Loaded d = load(userId, deckId).orElseThrow(Practice::noDeck);
         if (d.main().isEmpty()) throw bad(whose + " deck has no Main Deck cards");
+        fits(whose, d);
         List<Violation> broken = violations(d, banList(banListId));
         if (!broken.isEmpty()) throw bad(whose + " deck breaks the ban list: " + describe(broken));
         Map<Integer, DuelServiceClient.CardSupport> support = support(List.of(d)).orElse(null);
@@ -353,6 +356,7 @@ public class Practice {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         Loaded mine = load(userId, t.deck()).orElseThrow(Practice::noDeck);
         if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
+        fits("Your", mine);
         if (t.hand().size() > t.handSize()) throw bad("Choose at most " + t.handSize() + " cards for your opening hand");
         // The chosen copies leave the deck for the hand.
         List<Card> rest = new ArrayList<>(mine.main()), chosen = new ArrayList<>();
@@ -688,6 +692,14 @@ public class Practice {
 
     private static ResponseStatusException noDeck() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "No such deck of yours");
+    }
+
+    /** 400 for a deck bigger than a duel takes (YGO-293; the duel service refuses one too). */
+    private static void fits(String whose, Loaded d) {
+        if (d.main().size() > DuelSpec.MAX_MAIN)
+            throw bad(whose + " deck has " + d.main().size() + " Main Deck cards: a duel takes at most " + DuelSpec.MAX_MAIN);
+        if (d.extra().size() > DuelSpec.MAX_EXTRA)
+            throw bad(whose + " deck has " + d.extra().size() + " Extra Deck cards: a duel takes at most " + DuelSpec.MAX_EXTRA);
     }
 
     private static ResponseStatusException noOpponent() {

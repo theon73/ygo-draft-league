@@ -38,7 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "app.engine.vendor=${duel.engine.vendor}",
         "app.sessions.idle=0s",
         "app.sessions.sweep=1h",
-        "app.sessions.allowed-origins=*"})
+        "app.sessions.allowed-origins=*",
+        "app.sessions.socket-rate=100000"})   // the tests answer at machine speed (RateLimitTest has the limit)
 @Import({PostgresTestConfig.class, DuelSocketTest.TestClock.class})
 class DuelSocketTest {
 
@@ -278,6 +279,35 @@ class DuelSocketTest {
         assertThat(state.at("/result/reason").asString()).isEqualTo("CONCEDED");
         assertThat(internal("GET", "/internal/duels/" + id, null, 200).at("/result/winner").intValue()).isEqualTo(1);
         client.close();
+    }
+
+    /** YGO-293: a token connects once; a duel takes a few tabs per player; a deck over a duel's size is refused. */
+    @Test
+    void socketsAreLimited() throws Exception {
+        String id = internal("POST", "/internal/duels", JSON.writeValueAsString(LiveDuelTest.humanVsBot(0)), 201).get("id").asString();
+        String token = internal("POST", "/internal/duels/" + id + "/tokens", "{\"player\": 0}", 200).get("token").asString();
+        Client first = connectWith(token);
+        first.next("state");
+        Client again = connectWith(token);
+        assertThat(again.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(1008);   // policy: a valid token is needed
+
+        java.util.List<Client> tabs = new java.util.ArrayList<>(java.util.List.of(first));
+        for (int i = 1; i < DuelSessions.MAX_PER_PLAYER; i++) {
+            Client c = connect(id, 0);
+            c.next("state");
+            tabs.add(c);
+        }
+        Client tooMany = connect(id, 0);
+        assertThat(tooMany.next("error").get("message").asString()).contains("too many tabs");
+        assertThat(tooMany.closed.poll(5, TimeUnit.SECONDS)).isNotNull();
+        for (Client c : tabs) c.close();
+
+        DuelSpec spec = LiveDuelTest.humanVsBot(0);
+        java.util.List<Integer> big = java.util.Collections.nCopies(DuelSpec.MAX_MAIN + 1, spec.players().get(0).deck().main().getFirst());
+        DuelSpec tooBig = new DuelSpec(spec.seed(), spec.rules(), java.util.List.of(
+                new DuelSpec.Player(spec.players().get(0).controller(), null, new DuelSpec.Deck(big, java.util.List.of()), null, null, null, null, null),
+                spec.players().get(1)), spec.firstPlayer());
+        internal("POST", "/internal/duels", JSON.writeValueAsString(tooBig), 400);
     }
 
     @Test
@@ -703,6 +733,12 @@ class DuelSocketTest {
 
     Client connect(String id, int player) throws Exception {
         return connect(id, player, null);
+    }
+
+    Client connectWith(String token) throws Exception {
+        Client c = new Client();
+        c.ws = http.newWebSocketBuilder().buildAsync(URI.create("ws://localhost:" + port + "/duel-socket?token=" + token), c).join();
+        return c;
     }
 
     /** {@code respond}: the socket's {@code respond} setting ("every"), or null. */

@@ -248,7 +248,7 @@ public class DraftService {
     @Transactional(readOnly = true)
     public SseEmitter subscribe(String leagueId, String seasonId, CurrentUser caller) {
         Season season = access.member(leagueId, seasonId, caller).season();
-        return events.subscribe(season.getId(), changeOf(season));
+        return events.subscribe(season.getId(), caller.userId(), changeOf(season));
     }
 
     @Transactional(readOnly = true)

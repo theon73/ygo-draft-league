@@ -73,7 +73,7 @@ public class DuelSessions {
         }
     }
 
-    /** One duel in memory. Everything on it is done holding its lock. */
+    /** One duel in memory. Everything on it is done holding its {@link #lock}. */
     private static final class Live {
         final UUID id;
         final LiveDuel duel;   // null when VOID
@@ -82,6 +82,11 @@ public class DuelSessions {
         boolean closed;
         Instant lastActive;
         final Set<Connection> connections = ConcurrentHashMap.newKeySet();
+        /**
+         * Held for everything done on the duel. A lock rather than the monitor (YGO-293), so the sweeps can pass a duel
+         * that's busy rather than wait: an engine call that hangs stopped every duel's clock.
+         */
+        final java.util.concurrent.locks.ReentrantLock lock = new java.util.concurrent.locks.ReentrantLock();
         /** The turn clock, if the duel has one (YGO-148). */
         final TurnClock turnClock;
         /** By player: since when a human has had no socket open (null while connected, and for a bot). */
@@ -137,6 +142,11 @@ public class DuelSessions {
     public UUID create(DuelSpec spec) {
         if (spec.players().stream().noneMatch(p -> p.controller() == DuelSpec.Controller.HUMAN))
             throw new IllegalArgumentException("a saved duel needs a human player; bot-only duels belong to the headless runner");
+        for (DuelSpec.Player p : spec.players()) {   // YGO-293
+            if (p.deck() == null) continue;
+            if (p.deck().main().size() > DuelSpec.MAX_MAIN) throw new IllegalArgumentException("a Main Deck takes at most " + DuelSpec.MAX_MAIN + " cards");
+            if (p.deck().extra().size() > DuelSpec.MAX_EXTRA) throw new IllegalArgumentException("an Extra Deck takes at most " + DuelSpec.MAX_EXTRA + " cards");
+        }
         UUID id = UUID.randomUUID();
         LiveDuel duel = LiveDuel.start(spec, engine.get());   // a bot going first plays when its opponent connects
         try {
@@ -146,9 +156,12 @@ public class DuelSessions {
             throw e;
         }
         Live l = new Live(id, duel, Status.ACTIVE, null, clock.instant());
-        synchronized (l) {
+        l.lock.lock();
+        try {
             live.put(id, l);
             finishIfOver(l);
+        } finally {
+            l.lock.unlock();
         }
         return id;
     }
@@ -191,12 +204,15 @@ public class DuelSessions {
     public void delete(UUID id) {
         Live l = live.get(id);
         if (l != null) {
-            synchronized (l) {
+            l.lock.lock();
+            try {
                 for (Connection c : l.connections) {
                     c.send(Views.error(json, "this duel was deleted"));
                     c.close("deleted");
                 }
                 drop(l);
+            } finally {
+                l.lock.unlock();
             }
         }
         if (!store.delete(id)) throw new NotFound("no duel " + id);
@@ -204,8 +220,17 @@ public class DuelSessions {
 
     // ---- players' sockets
 
+    /** YGO-293: sockets one duel takes, spectators' and each player's (their tabs); past that a new one is refused. */
+    static final int MAX_SPECTATORS = 20, MAX_PER_PLAYER = 4;
+
     public void connect(UUID id, Connection c) {
         withLive(id, l -> {
+            long same = l.connections.stream().filter(o -> o.player() == c.player()).count();
+            if (same >= (watching(c) ? MAX_SPECTATORS : MAX_PER_PLAYER)) {
+                c.send(Views.error(json, watching(c) ? "too many people are watching this duel" : "this duel is open in too many tabs"));
+                c.close("too many sockets");
+                return;
+            }
             l.connections.add(c);
             l.lastActive = clock.instant();
             if (l.status == Status.VOID) {
@@ -257,7 +282,8 @@ public class DuelSessions {
     public void disconnect(UUID id, Connection c) {
         Live l = live.get(id);
         if (l == null) return;
-        synchronized (l) {
+        l.lock.lock();
+        try {
             if (!l.connections.remove(c)) return;   // told already
             l.lastActive = clock.instant();
             if (watching(c)) return;   // a spectator leaving changes nothing for the players
@@ -266,6 +292,8 @@ public class DuelSessions {
                 tick(l);   // the last person gone pauses the turn clock
                 if (!l.closed) tellOthers(l, c.player());   // their opponent sees they've gone (YGO-148)
             }
+        } finally {
+            l.lock.unlock();
         }
     }
 
@@ -403,11 +431,14 @@ public class DuelSessions {
     public void checkClocks() {
         for (Live l : live.values()) {
             if (l.turnClock == null) continue;
-            synchronized (l) {
+            if (!l.lock.tryLock()) continue;   // busy (a slow engine call): next time
+            try {
                 if (l.closed || l.status != Status.ACTIVE) continue;
                 tick(l);
                 Integer out = l.turnClock.expired(clock.instant());
                 if (out != null) end(l, l.duel.lose(out, DuelResult.Reason.TIMEOUT));
+            } finally {
+                l.lock.unlock();
             }
         }
     }
@@ -434,8 +465,11 @@ public class DuelSessions {
     public void closeIdle() {
         Instant cutoff = clock.instant().minus(idle);
         for (Live l : live.values()) {
-            synchronized (l) {
+            if (!l.lock.tryLock()) continue;   // busy (a slow engine call): next time
+            try {
                 if (l.connections.isEmpty() && l.lastActive.isBefore(cutoff)) drop(l);
+            } finally {
+                l.lock.unlock();
             }
         }
     }
@@ -448,8 +482,11 @@ public class DuelSessions {
     @PreDestroy
     void closeAll() {
         for (Live l : live.values()) {
-            synchronized (l) {
+            l.lock.lock();
+            try {
                 drop(l);
+            } finally {
+                l.lock.unlock();
             }
         }
     }
@@ -490,6 +527,27 @@ public class DuelSessions {
 
     /** {@link #replay(UUID, int, int)}, sealed or not. */
     public tools.jackson.databind.node.ObjectNode replay(UUID id, int player, int turn, boolean sealed) {
+        // YGO-293: each replays the duel from its start in an engine of its own, so only a few at once.
+        if (!replaying.tryAcquire()) throw new Busy("replays are busy");
+        try {
+            return replayed(id, player, turn, sealed);
+        } finally {
+            replaying.release();
+        }
+    }
+
+    /** Replays at once (YGO-293); past that, {@link Busy}. */
+    static final int MAX_REPLAYS = 2;
+    private final java.util.concurrent.Semaphore replaying = new java.util.concurrent.Semaphore(MAX_REPLAYS);
+
+    /** Too much is being done already: try again in a moment (YGO-293). */
+    public static final class Busy extends RuntimeException {
+        Busy(String message) {
+            super(message);
+        }
+    }
+
+    private tools.jackson.databind.node.ObjectNode replayed(UUID id, int player, int turn, boolean sealed) {
         DuelStore.Row row = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));
         if (row.status() != Status.FINISHED || row.result() == null) throw new NotOver("duel " + id + " isn't over");
         if (player < 0 || player > 1) throw new IllegalArgumentException("no player " + player);
@@ -583,10 +641,13 @@ public class DuelSessions {
     private void withLive(UUID id, Consumer<Live> action) {
         while (true) {
             Live l = live.computeIfAbsent(id, this::load);
-            synchronized (l) {
+            l.lock.lock();
+            try {
                 if (l.closed) continue;   // dropped while we waited for the lock: load it again
                 action.accept(l);
                 return;
+            } finally {
+                l.lock.unlock();
             }
         }
     }

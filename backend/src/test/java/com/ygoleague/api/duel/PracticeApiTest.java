@@ -91,6 +91,15 @@ class PracticeApiTest {
         return decks.deck(id, u).variants().getFirst().id();
     }
 
+    /** YGO-293: a deck can hold more than a duel takes; such a deck is refused with the count, before the duel service. */
+    @Test
+    void aDeckOverSixtyCardsCantDuel() throws Exception {
+        String big = editorDeck(kaiba, "Pile", "61 Blue-Eyes White Dragon");
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + big + "\"}").andExpect(status().isBadRequest())
+                .andExpect(r -> assertThat(r.getResponse().getContentAsString()).contains("61 Main Deck cards"));
+        verify(service, org.mockito.Mockito.never()).start(any());
+    }
+
     @Test
     void editorDecksAndVariantsAreDecksToo() throws Exception {
         String base = editorDeck(yugi, "Dragons", "3 Blue-Eyes White Dragon\n1 Blue-Eyes Ultimate Dragon");

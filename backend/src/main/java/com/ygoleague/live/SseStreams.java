@@ -25,6 +25,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  *       a proxy can keep the browser's side open after the backend has gone (Vite's dev proxy does
  *       when the backend restarts), and a page that hears nothing for a while reconnects (YGO-35). A stream ends after {@link #TIMEOUT}; the browser's
  *       EventSource reconnects by itself, which also re-checks access.
+ *   <li>YGO-293: each person has at most {@link #MAX_PER_USER} open in a set (tabs, reconnects); opening one more ends
+ *       their oldest, which a page still showing reconnects. Every open stream holds a connection.
  *   <li>Streams are held in this process's memory, which is right for one backend instance. With
  *       several, a change on one must reach streams on the others (e.g. Postgres LISTEN/NOTIFY).
  * </ul>
@@ -38,7 +40,13 @@ public final class SseStreams<T> {
 
     private static final Logger log = LoggerFactory.getLogger(SseStreams.class);
 
+    public static final int MAX_PER_USER = 10;
+
     private final Map<Long, Map<SseEmitter, T>> streams = new ConcurrentHashMap<>();
+    /** Each person's open streams, oldest first, and whose each is (YGO-293). */
+    private final Map<Long, java.util.Deque<SseEmitter>> byUser = new ConcurrentHashMap<>();
+    private record Owned(long user, long season) {}
+    private final Map<SseEmitter, Owned> owner = new ConcurrentHashMap<>();
     private final ScheduledExecutorService heartbeat;
 
     public SseStreams(String name) {
@@ -50,10 +58,26 @@ public final class SseStreams<T> {
         heartbeat.scheduleAtFixedRate(this::ping, HEARTBEAT.toSeconds(), HEARTBEAT.toSeconds(), TimeUnit.SECONDS);
     }
 
-    /** Opens a stream for a season and sends it {@code first} right away, so a (re)connecting client knows it's current. */
-    public SseEmitter open(long seasonId, T tag, String event, Object first) {
+    /**
+     * Opens a stream for a season, {@code userId}'s, and sends it {@code first} right away, so a (re)connecting client
+     * knows it's current. Past {@link #MAX_PER_USER} of theirs, their oldest ends.
+     */
+    public SseEmitter open(long seasonId, long userId, T tag, String event, Object first) {
         SseEmitter emitter = new SseEmitter(TIMEOUT.toMillis());
         streams.computeIfAbsent(seasonId, id -> new ConcurrentHashMap<>()).put(emitter, tag);
+        owner.put(emitter, new Owned(userId, seasonId));
+        java.util.Deque<SseEmitter> mine = byUser.computeIfAbsent(userId, u -> new java.util.concurrent.ConcurrentLinkedDeque<>());
+        mine.addLast(emitter);
+        SseEmitter oldest = mine.size() > MAX_PER_USER ? mine.peekFirst() : null;
+        if (oldest != null) {
+            Owned o = owner.get(oldest);
+            if (o != null) forget(o.season(), oldest);
+            try {
+                oldest.complete();
+            } catch (RuntimeException ignored) {
+                // already gone
+            }
+        }
         Runnable remove = () -> forget(seasonId, emitter);
         emitter.onCompletion(remove);
         emitter.onTimeout(remove);
@@ -132,6 +156,17 @@ public final class SseStreams<T> {
             map.remove(emitter);
             return map.isEmpty() ? null : map;
         });
+        Owned o = owner.remove(emitter);
+        if (o != null) byUser.computeIfPresent(o.user(), (u, mine) -> {
+            mine.remove(emitter);
+            return mine.isEmpty() ? null : mine;
+        });
+    }
+
+    /** How many streams {@code userId} has open in this set (YGO-293). */
+    public int openFor(long userId) {
+        java.util.Deque<SseEmitter> mine = byUser.get(userId);
+        return mine == null ? 0 : mine.size();
     }
 
     public void shutdown() {

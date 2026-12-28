@@ -25,6 +25,19 @@ class DuelTokensTest {
         assertThat(c.expires()).isEqualTo(NOW.plusSeconds(600));
     }
 
+    /** YGO-293: a token connects once; each issued is a new one. */
+    @Test
+    void aTokenIsClaimedOnce() {
+        String token = tokens.issue(DUEL, 0, Duration.ofMinutes(10));
+        assertThat(tokens.claim(token)).isPresent();
+        assertThat(tokens.claim(token)).isEmpty();
+        assertThat(tokens.issue(DUEL, 0, Duration.ofMinutes(10))).isNotEqualTo(token);
+        assertThat(tokens.claim(tokens.issue(DUEL, 0, Duration.ofMinutes(10)))).isPresent();
+        // One from before the nonce isn't taken.
+        String old = "duel:0:" + NOW.plusSeconds(600).getEpochSecond();
+        assertThat(tokens.verify(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(old.getBytes()) + ".x")).isEmpty();
+    }
+
     @Test
     void refusesExpiredForgedAndForeignTokens() {
         String token = tokens.issue(DUEL, 0, Duration.ofMinutes(10));
