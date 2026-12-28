@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The card rules read from the tags for the March 2017 fallback (YGO-277, {@link TagRules}). */
 class TagRulesTest {
 
-    static final int STARDUST_SPARK_DRAGON = 83994433, BREAKTHROUGH_SKILL = 78474168, BREAKER = 71413901, GRAY_WING = 29618570;
+    static final int STARDUST_SPARK_DRAGON = 83994433, BREAKTHROUGH_SKILL = 78474168, BREAKER = 71413901, GRAY_WING = 29618570,
+            SASUKE_SAMURAI_2 = 11760174, BARKIONS_BARK = 11813722, POT_OF_GREED = 55144522;
     static final int EFFECT_MONSTER = TYPE_MONSTER | 0x20;
 
     final CardRules rules = new CardRules(new Values(CardTags.shipped()), CARDS);
@@ -83,5 +84,32 @@ class TagRulesTest {
         assertThat(coverage.verdict(effect, board(ME, MAIN1, 2000, List.of(wing), List.of(wall), List.of()), false).use()).isFalse();
         // Not after the battles.
         assertThat(coverage.verdict(effect, board(ME, MAIN2, 2000, List.of(wing), List.of(), List.of()), false).use()).isFalse();
+    }
+
+    @Test
+    void aSpellAndTrapLockIsUsedBeforeAttackingIntoSetCards() {
+        // Theo's call (2026-12-27): in the bot's own turn before its attacks, against a face-down Spell or Trap.
+        Card sasuke = card(SASUKE_SAMURAI_2, ME, LOCATION_MZONE, 0, POS_FACEUP_ATTACK, 1000, 1000, EFFECT_MONSTER);
+        Card set = card(0, THEM, LOCATION_SZONE, 0, POS_FACEDOWN, 0, 0, 0);
+        Activatable effect = new Activatable(sasuke.ref(), 0, 0);
+        assertThat(coverage.cover(SASUKE_SAMURAI_2)).isEqualTo(CoverageRules.Cover.SPELL_TRAP_LOCK);
+
+        assertThat(coverage.verdict(effect, board(ME, MAIN1, 8000, List.of(sasuke), List.of(set), List.of()), false).use()).isTrue();
+        // Nothing set to stop, or after the battles, or in answer: no.
+        assertThat(coverage.verdict(effect, board(ME, MAIN1, 8000, List.of(sasuke), List.of(), List.of()), false).use()).isFalse();
+        assertThat(coverage.verdict(effect, board(ME, MAIN2, 8000, List.of(sasuke), List.of(set), List.of()), false).use()).isFalse();
+        assertThat(coverage.verdict(effect, board(THEM, MAIN1, 8000, List.of(sasuke), List.of(set), List.of()), true).use()).isFalse();
+        // A Spell still in hand comes first: the lock would stop it too.
+        Card pot = card(POT_OF_GREED, ME, LOCATION_HAND, 0, POS_FACEDOWN, 0, 0, TYPE_SPELL);
+        Board holding = new Board(ME, ME, MAIN1, 3, new int[]{8000, 8000}, side(List.of(sasuke), List.of(pot), 30),
+                side(List.of(set), List.of(), 30), List.of(), List.<Message>of());
+        assertThat(coverage.verdict(effect, holding, false).use()).isFalse();
+    }
+
+    @Test
+    void onlyALockOnEverySpellAndTrapCounts() {
+        // Barkion's Bark stops only Traps (re:GetHandler():IsTrap() and ...): not this rule's kind.
+        assertThat(CardTags.shipped().effects(BARKIONS_BARK).stream().anyMatch(e -> e.does("no-spell-trap"))).isFalse();
+        assertThat(coverage.cover(BARKIONS_BARK)).isNotEqualTo(CoverageRules.Cover.SPELL_TRAP_LOCK);
     }
 }

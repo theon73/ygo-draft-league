@@ -2323,6 +2323,14 @@ Hand traps keep their own rule (YGO-273). Tested in `TagRulesTest`.
 - **An extra attack only when it wins more than it costs** (Gray Wing, Hi-Five the Sky, Gagaga Samurai, Evil HERO
   Infernal Gainer: 27 cards, two of them in the 2008 pool): in the bot's Main Phase 1, for the attacker whose second attack gains
   most in battle, when that's more than the card, discard, LP or material it costs.
+- **A lock on every Spell and Trap goes before the bot's attacks, against set cards** (Theo's call, 2026-12-27: Sasuke
+  Samurai #2, the last 2008 card on the fallback, and Anti-Magic Arrows, Bujin Regalia - The Mirror). In the bot's own
+  turn, Main Phase 1 or the start of its Battle Phase, when the opponent has a face-down Spell or Trap and the bot
+  attacks (a monster in Attack Position after its first turn) or summons (a monster in hand, Main Phase 1). Never while
+  it still holds a Spell in Main Phase 1, since the lock stops its own: those go first. The tag reader reads what a
+  lock stops from its script's value function (`no-spell-trap`: `re:IsSpellTrapEffect()`, or every card's activation);
+  a lock on only Traps (Barkion's Bark), only Spells (Spellbreaker of the Ice Barrier), a named card or monsters'
+  effects isn't this kind.
 - **The fallback no longer pays LP into lethal range** (rule 13's limit, for every card left to it): the Kozmo
   monsters pay 500 to 1000 a summon.
 
@@ -2335,13 +2343,17 @@ fallback, which makes the Fusion when the engine offers it.
 62.8% → 61.2%, against Blackwings 62.0% → 62.0%; Blackwings against HEROes 59.6% → 59.2%; Igknights against
 Blackwings 45.7% → 45.9%. The Metalfoes drop is HEROes' Number 101, which they now use (with that rule off: 62.1%). A
 first try let the negation rule take Effect Veiler from the hand-trap rule: Blackwings against HEROes 57.8%, so hand
-traps were left out. The 2017 cards left to the fallback: 1,564 → 1,495. 2008, the YGO-276 pairings: unchanged (65.1%, 68.8%, 78.5%). The 2017 pool
+traps were left out. The 2017 cards left to the fallback: 1,564 → 1,495, then 1,492 with the lock rule, which also takes the last
+2008 card (none left). 2008, the YGO-276 pairings: unchanged (65.1%, 68.8%, 78.5%). The 2017 pool
 check, 1,000 duels: no crash, refused answer or unfinished duel.
 
-**Not yet** (board items): locks on players (Anti-Magic Arrows, Abyss Dweller, Sasuke Samurai #2, which is 2008's and
-still on the fallback: the tags don't say what a lock stops, Spells and Traps or the Graveyard); the 384 cards that only
-Special Summon (used at once, which is mostly right in 2017: more monsters, more Synchros and Xyz); the 77 Level
-changes; Continuous Spells and Traps.
+**Theo's answers (2026-12-27)**, to the questions in `docs/notes-for-theo-2026-12-27.md`: Fusion Spells stay with the
+fallback until 2017 bot decks show one going wrong; Sasuke Samurai #2 gets the lock rule above; protection stays
+answer-only; the cards that only Special Summon stay "used when offered".
+
+**Not yet** (board items): the other locks on players (Abyss Dweller and the Graveyard, Forced Ceasefire, locks on a
+named card or on monsters' effects); the 384 cards that only Special Summon (used at once, which is mostly right in
+2017: more monsters, more Synchros and Xyz); the 77 Level changes; Continuous Spells and Traps.
 
 ## Summon or Set, positions and Rituals (YGO-224, YGO-226)
 

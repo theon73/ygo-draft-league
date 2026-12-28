@@ -39,6 +39,7 @@ final class TagRules {
         if (activated.stream().allMatch(TagRules::protects)) return CoverageRules.Cover.PROTECT;
         if (activated.stream().allMatch(TagRules::negatesMonster)) return CoverageRules.Cover.NEGATE_MONSTER;
         if (activated.stream().allMatch(TagRules::extraAttack)) return CoverageRules.Cover.EXTRA_ATTACK;
+        if (activated.stream().allMatch(TagRules::locksSpellTraps)) return CoverageRules.Cover.SPELL_TRAP_LOCK;
         return null;
     }
 
@@ -47,6 +48,7 @@ final class TagRules {
             case PROTECT -> protect(a, board, response);
             case NEGATE_MONSTER -> negateMonster(board, response);
             case EXTRA_ATTACK -> extraAttack(a, board, response);
+            case SPELL_TRAP_LOCK -> spellTrapLock(a, board, response);
             default -> CardRules.Verdict.no("not a tag rule");
         };
     }
@@ -74,6 +76,15 @@ final class TagRules {
     /** A second attack for one of the bot's monsters (Gray Wing, Hi-Five the Sky, Gagaga Samurai). */
     static boolean extraAttack(CardTags.Effect e) {
         return plain(e) && e.does("extra-attack");
+    }
+
+    /**
+     * Neither player (or the opponent) can activate Spells and Traps, and nothing else (Sasuke Samurai #2, Anti-Magic
+     * Arrows, Bujin Regalia - The Mirror). The tag reader reads what the lock stops from its script (no-spell-trap).
+     */
+    static boolean locksSpellTraps(CardTags.Effect e) {
+        return e.does("no-spell-trap") && ("both".equals(e.side()) || "opp".equals(e.side()))
+                && e.actions().stream().allMatch(x -> x.equals("no-activate") || x.equals("no-spell-trap"));
     }
 
     // ---- protection: when a card of the bot's is about to go
@@ -120,6 +131,34 @@ final class TagRules {
         Card c = rules.handTraps().worthNegating(board);
         if (c == null) return CardRules.Verdict.no("no effect worth stopping");
         return new CardRules.Verdict(values.worth(c, board), c.ref(), "stops an effect worth stopping");
+    }
+
+    // ---- a lock on Spells and Traps: before the bot's attacks, against set cards
+
+    /**
+     * Theo's call (2026-12-27): in the bot's own turn, before its attacks (Main Phase 1, or the start of the Battle
+     * Phase for the cards that wait for it), when the opponent has a face-down Spell or Trap and the bot means to
+     * attack or summon (it has a monster in Attack Position after its first turn, or a monster in hand in Main Phase 1).
+     * Never while the bot still holds a Spell in hand in Main Phase 1: the lock stops its own Spells too, so those come
+     * first. Never when its LP cost would leave the bot in lethal range. Used at once, the fallback paid for it with
+     * nothing set to stop.
+     */
+    private CardRules.Verdict spellTrapLock(Activatable a, Board board, boolean response) {
+        if (response || !board.myTurn() || board.phase() != MAIN1 && board.phase() != BATTLE_START)
+            return CardRules.Verdict.no("in the bot's own turn, before its attacks");
+        long theirSet = board.opponent().fieldSpells().filter(c -> !c.faceUp() && c.location() == LOCATION_SZONE).count();
+        if (theirSet == 0) return CardRules.Verdict.no("the opponent has no face-down Spell or Trap");
+        boolean attacks = board.turn() > 1 && board.me().fieldMonsters().anyMatch(c -> c.faceUp() && c.inAttack());
+        boolean summons = board.phase() == MAIN1 && board.me().hand().stream().anyMatch(Card::isMonster);
+        if (!attacks && !summons) return CardRules.Verdict.no("the bot neither attacks nor summons this turn");
+        Card self = board.find(a.card());
+        if (board.phase() == MAIN1 && board.me().hand().stream().anyMatch(c -> c.isSpell() && (self == null || !CardRules.same(c, self))))
+            return CardRules.Verdict.no("the bot's own Spells first: the lock stops them too");
+        Optional<CardTags.Effect> e = rules.effectOf(a, board);
+        int lp = e.map(CardTags.Effect::lpCost).orElse(0);
+        if (lp != 0 && !rules.lpSafe(lp < 0 ? board.myLp() / 2 : lp, List.of(), 0, board))
+            return CardRules.Verdict.no("its LP cost would leave the bot in lethal range");
+        return new CardRules.Verdict((int) theirSet, null, "locks " + theirSet + " set Spell or Trap before the bot's attacks");
     }
 
     // ---- extra attack: when the attack wins more than it costs

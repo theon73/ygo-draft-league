@@ -868,6 +868,25 @@ def registered_actions(e, code, bodies):
     return out
 
 
+SPELL_TRAP_VALUE = re.compile(r"IsSpellTrapEffect\(\)|IsActiveType\(\s*TYPE_SPELL\s*[+|]\s*TYPE_TRAP\s*\)"
+                              r"|IsHasType\(\s*EFFECT_TYPE_ACTIVATE\s*\)")
+
+
+def stops_spell_traps(e, code, bodies, fns):
+    """YGO-277: a lock on activating (EFFECT_CANNOT_ACTIVATE) that stops every Spell and Trap, from its value function
+    (Sasuke Samurai #2, Anti-Magic Arrows: re:IsSpellTrapEffect(); Whirlwind Weasel: every card's activation). Locks on
+    a named card, a declared type, only Spells or only Traps, or monsters' effects don't count."""
+    values = []
+    for m in re.finditer(r"EFFECT_CANNOT_ACTIVATE\b", bodies):
+        v = re.search(r"SetValue\(\s*(s\.\w+|function[\s\S]*?end\s*\))", bodies[m.end():m.end() + 400])
+        if v:
+            values.append(fns.get(v.group(1)[2:], "") if v.group(1).startswith("s.") else v.group(1))
+    if code == "EFFECT_CANNOT_ACTIVATE" and e.get("Value"):
+        values.append(fns.get(e["Value"].replace("s.", ""), ""))
+    # "and" narrows it: Barkion's Bark stops only Traps (IsTrap() and ...), Spellbreaker only Spells.
+    return bool(values) and all(SPELL_TRAP_VALUE.search(v) and not re.search(r"\band\b", v) for v in values)
+
+
 def lock_side(e, code, bodies):
     """Who a lock on players reaches (YGO-276): opp, both, or None when it isn't one (SetTargetRange(own, theirs))."""
     text = code + "\n" + bodies
@@ -937,6 +956,8 @@ def read_effect(e, fns, card_kind):
             # Only for an effect the player uses: the lasting effects a resolving effect registers on cards (Level
             # Tuning's -1 Level) are read with the effect that registers them, not as the card's own.
             actions += registered_actions(e, code, bodies)
+            if "no-activate" in actions and stops_spell_traps(e, code, bodies, fns):
+                actions.append("no-spell-trap")
             lock = lock_side(e, code, bodies)
             if lock:
                 t.update({"side": lock, "zone": "player", "scope": "all"})

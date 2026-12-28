@@ -89,6 +89,10 @@ tests name what each should and shouldn't do. `pools/rule-coverage.md` lists eve
 
 ## Things I'd like your view on
 
+**Answered 2026-12-27:** "That all sounds good to me": every recommendation below taken. Question 2's rule is
+built (a second YGO-277 commit): no 2008 card is left to the fallback now, 2017 is down to 1,492. Both
+branches pushed. Recorded in `docs/bot-card-rules.md`.
+
 Gameplay calls are yours. My recommendation comes first in each.
 
 1. **Fusion Spells in 2017.** Leave them to the fallback (the bot Fusion Summons whenever the engine offers it) until

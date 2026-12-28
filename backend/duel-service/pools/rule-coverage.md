@@ -7,8 +7,8 @@ first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 2715
 - With an effect the bot activates: 1339
-- Judged by a rule everywhere: 1338
-- **Left to the fallback somewhere: 1** (by Gauntlet tier: tier 1 1)
+- Judged by a rule everywhere: 1339
+- **Left to the fallback somewhere: 0** (by Gauntlet tier: )
 - Of those, with no tags at all (the bot can't judge them until they're tagged): 0
 
 The fallback, by where the card is offered:
@@ -18,11 +18,10 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 48, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 84, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 72, equip 113, extra attack: when it wins more than it costs (YGO-277) 2, face-down in Main Phase 2 11, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 10, hand trap: on a play worth stopping (YGO-273) 10, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 114, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, position or attack stopper: what it wins or stops 64, recover 31, removal 355, revival 78, standing Trap timing (YGO-123) 27, steal 21, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 56, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 1, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Trap monster: a blocker, or a Tribute at their End Phase 6, a lock on Spells and Traps: before the bot's attacks, against set cards (YGO-277, Theo's call) 1, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 48, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 84, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 4, draw/search 72, equip 113, extra attack: when it wins more than it costs (YGO-277) 2, face-down in Main Phase 2 11, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 10, hand trap: on a play worth stopping (YGO-273) 10, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 114, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 16, position or attack stopper: what it wins or stops 64, recover 31, removal 355, revival 78, standing Trap timing (YGO-123) 27, steal 21, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 56, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
-| 1 | Sasuke Samurai #2 (11760174) | effect | Main Phase | no-activate | pays 800 LP; affects both sides |
 
 # Bot rule coverage: tcg-2017-03-31
 
@@ -33,8 +32,8 @@ first, with what the fallback does and what in their tags may go wrong.
 
 - Cards in the pool: 7887
 - With an effect the bot activates: 4450
-- Judged by a rule everywhere: 2955
-- **Left to the fallback somewhere: 1495** (by Gauntlet tier: tier 1 1, unrated 1494)
+- Judged by a rule everywhere: 2958
+- **Left to the fallback somewhere: 1492** (by Gauntlet tier: unrated 1492)
 - Of those, with no tags at all (the bot can't judge them until they're tagged): 81
 
 The fallback, by where the card is offered:
@@ -44,11 +43,10 @@ The fallback, by where the card is offered:
 - **Response:** a Trap or Quick-Play Spell is chained in response to any action of the opponent's (a summon,
   an attack, a chain link, the end of their turn); a monster's quick effect is used at the first chance.
 
-Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 2, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Scale effect: after the Pendulum Summon (YGO-274) 19, Trap monster: a blocker, or a Tribute at their End Phase 6, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 162, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 170, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 8, draw/search 376, equip 236, extra attack: when it wins more than it costs (YGO-277) 27, face-down in Main Phase 2 28, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 66, hand trap: on a play worth stopping (YGO-273) 66, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 445, negates a monster: on an effect worth stopping (YGO-277) 30, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 66, position or attack stopper: what it wins or stops 64, protection: when a card of the bot's is about to go (YGO-277) 55, recover 67, removal 1029, revival 392, standing Trap timing (YGO-123) 49, steal 74, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 238, when the bot's hand is the worse 2.
+Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rule 25) 2, Field Spell: when it helps the bot's monsters more, never over its own 20, Rope of Life: blocks lethal, or worth the hand (YGO-162) 2, Scale effect: after the Pendulum Summon (YGO-274) 19, Trap monster: a blocker, or a Tribute at their End Phase 6, a lock on Spells and Traps: before the bot's attacks, against set cards (YGO-277, Theo's call) 4, a near-empty hand and field: banishes one card at most 1, at their End Phase 2, attack/trap 162, battle boost (YGO-141) 2, battle response, at its moment 14, battle trick or boost: when it wins more battles 50, blocker on a direct attack 4, bluff: Set, never activated 39, burn 170, deck and hand: whenever offered 5, dodge when threatened (YGO-121) 8, draw/search 376, equip 236, extra attack: when it wins more than it costs (YGO-277) 27, face-down in Main Phase 2 28, fine whenever offered 168, hand trap: kept for the opponent's play (YGO-273) 66, hand trap: on a play worth stopping (YGO-273) 66, its family rule, the sacrifice its cost 88, lock: when it costs the opponent more 109, narrow use: its one good moment 71, negate 445, negates a monster: on an effect worth stopping (YGO-277) 30, never offered: another card places it 6, never used (rule 25) 1, never, unless a deck plan uses it 7, on a direct attack, or their End Phase 2, on a threatening summon 2, on an attack, at the attacker 4, on the opponent's turn: blocks an attack, or Tokens at their End Phase 2, position 66, position or attack stopper: what it wins or stops 64, protection: when a card of the bot's is about to go (YGO-277) 55, recover 67, removal 1029, revival 392, standing Trap timing (YGO-123) 49, steal 74, summon rule: wins a battle or holds the field 173, support: placed whenever, never over the bot's own Field Spell 48, the bot's own monster for LP or burn: when it saves the bot, wins, or the monster is lost anyway 6, trick 238, when the bot's hand is the worse 2.
 
 | Tier | Card | Kind | Fallback | Does | Flags |
 |---|---|---|---|---|---|
-| 1 | Sasuke Samurai #2 (11760174) | effect | Main Phase | no-activate | pays 800 LP; affects both sides |
 | – | 1st Movement Solo (44256816) | spell | Main Phase | specialsummon |  |
 | – | A Hero Lives (8949584) | spell | Main Phase | specialsummon | pays half its LP |
 | – | A Wild Monster Appears! (23587624) | spell | Main Phase | todeck, specialsummon |  |
@@ -85,7 +83,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Ancient Gear Hunting Hound (42878636) | effect | Main Phase | fusionsummon |  |
 | – | Ancient Gear Reborn (47482043) | trap | Main Phase, Response | places itself (no tagged activation) | Continuous (copies stack) |
 | – | And the Band Played On (47594939) | trap | Main Phase, Response | places itself (no tagged activation) | no tags: the bot knows nothing of its effects |
-| – | Anti-Magic Arrows (97120394) | spell | Main Phase, Response | no-activate | affects both sides |
 | – | Apoqliphort Towers (27279764) | effect | Main Phase | tograve |  |
 | – | Aqua Jet (7653207) | spell | Main Phase | stat |  |
 | – | Aquaactress Guppy (66668900) | effect | Main Phase | specialsummon |  |
@@ -183,7 +180,6 @@ Routes judged by rules: After the Struggle (YGO-141) 1, Card Trooper's mill (rul
 | – | Bug Emergency (10971759) | trap | Response | level |  |
 | – | Bug Matrix (86643777) | spell | Main Phase | places itself (no tagged activation); attach |  |
 | – | Bujin Regalia - The Jewel (63049052) | trap | Main Phase, Response | equip; attach |  |
-| – | Bujin Regalia - The Mirror (35183853) | spell | Main Phase | no-activate | affects both sides |
 | – | Bujincident (11221418) | trap | Main Phase, Response | banish, bounce |  |
 | – | Bujingi Ibis (16157341) | effect | Main Phase | pierce |  |
 | – | Bujingi Ophidian (94096616) | effect | Main Phase | direct-attack |  |

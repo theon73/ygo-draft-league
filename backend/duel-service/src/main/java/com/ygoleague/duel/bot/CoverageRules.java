@@ -61,7 +61,8 @@ final class CoverageRules {
         // YGO-277, read from the tags (TagRules): the 2017 pool's cards of a kind no rule judged.
         PROTECT("protection: when a card of the bot's is about to go (YGO-277)"),
         NEGATE_MONSTER("negates a monster: on an effect worth stopping (YGO-277)"),
-        EXTRA_ATTACK("extra attack: when it wins more than it costs (YGO-277)");
+        EXTRA_ATTACK("extra attack: when it wins more than it costs (YGO-277)"),
+        SPELL_TRAP_LOCK("a lock on Spells and Traps: before the bot's attacks, against set cards (YGO-277, Theo's call)");
 
         final String label;
 
@@ -401,7 +402,7 @@ final class CoverageRules {
             case NEVER -> CardRules.Verdict.no("never, unless a deck plan uses it");
             case FIELD_SPELL, BOOST, NARROW, BLUFF, NOT_OFFERED -> CardRules.Verdict.no("a tier 1 or 2 card outside its table");
             case OWN_MONSTER, EMPTY_HAND -> CardRules.Verdict.no("a card-power card outside its table");
-            case PROTECT, NEGATE_MONSTER, EXTRA_ATTACK -> tagRules.verdict(cover, a, board, response);
+            case PROTECT, NEGATE_MONSTER, EXTRA_ATTACK, SPELL_TRAP_LOCK -> tagRules.verdict(cover, a, board, response);
         };
     }
 
