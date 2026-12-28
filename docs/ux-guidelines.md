@@ -70,9 +70,12 @@ card) gets none of that, so give a new real button one of the kinds instead of a
   An empty list never shows as blank space.
 - **Loading smoothly** (YGO-216). A page fades in as it opens (styles.css, on `main`'s children), and `Loading` only
   shows after 0.3 s, so quick answers never flash a spinner; neither needs anything from a page. Where the content's
-  shape is known and the page is a landing spot (Home), draw it with `Skeleton` blocks in the real layout's classes,
-  wait for all its sections, then show them together in a `.appear` wrapper instead of section by section. Keep the
-  heading the same component across both, so it doesn't redraw. Opacity only: no transforms on page wrappers, which
+  shape is known and the page is a landing spot (Home, My leagues, a league's Overview), draw it with `Skeleton`
+  blocks in the real layout's classes, sized like what replaces them, wait for all its sections, then show them
+  together in a `.appear` wrapper instead of section by section. Keep the heading the same component across both, so
+  it doesn't redraw. Nested layouts each draw the outline of what's below them (YGO-278: the league bar, then the
+  season's pills and tabs, then Overview, `pages/leagues/LeagueSkeletons.tsx`), and use what's already kept to get
+  it right: the list of your leagues has a league's name and its season's status before the league itself answers. Opacity only: no transforms on page wrappers, which
   would break `position: fixed` inside them. Anything that animates honours `prefers-reduced-motion`.
 - **Notes:** `muted small` for supporting text under a control. Keep it to one or two lines; longer explanations go in
   an `InfoTip`.

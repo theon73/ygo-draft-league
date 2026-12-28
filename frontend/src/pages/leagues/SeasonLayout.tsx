@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatch, useNavigate, useParams } from "react-router-dom";
 import type { DraftChanged, SeasonDetail, SeasonStatus } from "../../api/client";
-import { Loading } from "../../components/Feedback";
+import { OverviewSkeleton, SeasonHeadSkeleton, opensOverview } from "./LeagueSkeletons";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
 import { seasonStatusLabel } from "./seasonStatus";
@@ -146,7 +146,11 @@ export default function SeasonLayout() {
     return <p className="bad">Not found. <Link to={`/leagues/${league.id}`}>Back to {league.name}</Link></p>;
   }
   if (season.error) return <p className="bad">Couldn't load the league ({season.error})</p>;
-  if (!season.data) return <Loading what="the league" />;
+  if (!season.data) {
+    // The league's outline until the season comes (YGO-278); its status, if the league already says, picks Overview's.
+    const status = league.seasons.find((x) => x.id === seasonId)?.status ?? null;
+    return <><SeasonHeadSkeleton />{opensOverview(location.pathname) && <OverviewSkeleton status={status} manages={league.myRole === "OWNER"} />}</>;
+  }
 
   const s = season.data;
   // The tab being viewed, e.g. "rosters" for …/rosters/free-agents; added to the row if the state hides it.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiPost, apiPut } from "../../api/client";
 import { useConfirm } from "../../components/Feedback";
@@ -8,11 +8,11 @@ import type {
 } from "../../api/client";
 import CardImage from "../../components/CardImage";
 import CardPreview from "../../components/CardPreview";
-import { Loading } from "../../components/Feedback";
 import NeedsYou from "../../components/NeedsYou";
 import PlayerAvatar from "../../components/PlayerAvatar";
 import { useApi } from "../../hooks/useApi";
 import { useLeague } from "./LeagueLayout";
+import { OverviewSkeleton } from "./LeagueSkeletons";
 import PlayoffBracket from "./PlayoffBracket";
 import { Matchups, matchLength } from "./SchedulePage";
 import { DraftSummary, RecentPicks } from "./SeasonDraftPage";
@@ -35,21 +35,31 @@ export default function OverviewPage() {
   const base = `/leagues/${league.id}/seasons/${season.id}`;
   // Live: refetched as the draft moves and when one of your conversations changes (YGO-35).
   const needs = useApi<NeedsYouItem[]>(`${base}/needs-you`, `${draftVersion}-${messagesVersion}`);
+  // "Finish setting up" is the setup section's own job here (Continue setup, the checklist).
+  const top = needs.data && needs.data.some((i) => i.kind !== "FINISH_SETUP") ? (
+    <section className="overview-section">
+      <h4>Needs you</h4>
+      <NeedsYou items={needs.data.filter((i) => i.kind !== "FINISH_SETUP")} />
+    </section>
+  ) : null;
+  // Every section appears at once (YGO-278, like Home's dashboard): each view shows the outline until both Needs you
+  // and its own data are in, then all of it together. Needs you failing to load only leaves it out, as before.
+  const view = { top, waiting: needs.loading };
 
   return (
     <div className="overview">
-      {/* "Finish setting up" is the setup section's own job here (Continue setup, the checklist). */}
-      {needs.data && needs.data.some((i) => i.kind !== "FINISH_SETUP") && (
-        <section className="overview-section">
-          <h4>Needs you</h4>
-          <NeedsYou items={needs.data.filter((i) => i.kind !== "FINISH_SETUP")} />
-        </section>
-      )}
-      {season.status === "SETUP" && <SetupOverview base={base} />}
-      {season.status === "DRAFTING" && <DraftingOverview base={base} />}
-      {(season.status === "ACTIVE" || season.status === "COMPLETE") && <SeasonOverview base={base} />}
+      {season.status === "SETUP" && <SetupOverview base={base} {...view} />}
+      {season.status === "DRAFTING" && <DraftingOverview base={base} {...view} />}
+      {(season.status === "ACTIVE" || season.status === "COMPLETE") && <SeasonOverview base={base} {...view} />}
     </div>
   );
+}
+
+/** What each view gets from the page: Needs you, shown first, and whether it's still loading. */
+interface ViewProps {
+  base: string;
+  top: ReactNode;
+  waiting: boolean;
 }
 
 // ---- Setup ----------------------------------------------------------------------------------
@@ -57,12 +67,12 @@ export default function OverviewPage() {
 /** Where each readiness item is fixed. */
 const READINESS_TAB: Record<string, string> = { players: "players", rounds: "draft", pool: "pool", "enough cards": "pool", calendar: "rules" };
 
-function SetupOverview({ base }: { base: string }) {
+function SetupOverview({ base, top, waiting }: ViewProps) {
   const { season, draftVersion, reload } = useSeason();
   const navigate = useNavigate();
   const draft = useApi<DraftState>(`${base}/draft`, String(draftVersion));
   const rules = useApi<SeasonRules>(`${base}/rules`);
-  if (!draft.data || !rules.data) return <Loading />;
+  if (waiting || !draft.data || !rules.data) return <OverviewSkeleton status="SETUP" manages={season.canManage} />;
   const d = draft.data;
   const r = rules.data;
   const done = d.readiness.filter((c) => c.ok).length;
@@ -75,7 +85,8 @@ function SetupOverview({ base }: { base: string }) {
   const resume = season.setupStep ? SETUP_STEPS[season.setupStep - 1] : null;
 
   return (
-    <>
+    <div className="appear">
+      {top}
       {season.canManage && resume && (
         <div className="callout setup-resume">
           <span className="grow"><strong>Continue setup</strong> · step {resume.n} of {SETUP_STEPS.length}: {resume.title}</span>
@@ -144,7 +155,7 @@ function SetupOverview({ base }: { base: string }) {
           </ul>
         )}
       </section>
-    </>
+    </div>
   );
 }
 
@@ -239,32 +250,35 @@ function WhatsNext() {
 
 // ---- Drafting -------------------------------------------------------------------------------
 
-function DraftingOverview({ base }: { base: string }) {
+function DraftingOverview({ base, top, waiting }: ViewProps) {
   const { draftVersion } = useSeason();
   const draft = useApi<DraftState>(`${base}/draft`, String(draftVersion));
-  if (!draft.data) return <Loading />;
+  if (waiting || !draft.data) return <OverviewSkeleton status="DRAFTING" />;
   const d = draft.data;
   const c = d.onTheClock;
   const mine = !d.held && c && d.mySeat === c.seat;
   return (
-    <section className="overview-section">
-      <div className={`callout${mine ? " mine" : ""}`}>
-        <span className="grow">
-          {d.held ? <><strong>The draft is paused.</strong>{c && ` ${c.displayName} is up next.`}</>
-            : c ? <>{mine ? <strong>You're on the clock.</strong> : <><strong>{c.displayName}</strong> is on the clock</>} · pick #{c.overallPick}, round {c.round}</>
-            : "The draft is under way."}
-        </span>
-        <Link className={`button sm${mine ? " primary" : ""}`} to="../draft">Go to the draft</Link>
-      </div>
-      <DraftSummary draft={d} />
-      <RecentPicks draft={d} />
-    </section>
+    <div className="appear">
+      {top}
+      <section className="overview-section">
+        <div className={`callout${mine ? " mine" : ""}`}>
+          <span className="grow">
+            {d.held ? <><strong>The draft is paused.</strong>{c && ` ${c.displayName} is up next.`}</>
+              : c ? <>{mine ? <strong>You're on the clock.</strong> : <><strong>{c.displayName}</strong> is on the clock</>} · pick #{c.overallPick}, round {c.round}</>
+              : "The draft is under way."}
+          </span>
+          <Link className={`button sm${mine ? " primary" : ""}`} to="../draft">Go to the draft</Link>
+        </div>
+        <DraftSummary draft={d} />
+        <RecentPicks draft={d} />
+      </section>
+    </div>
   );
 }
 
 // ---- Active / complete ----------------------------------------------------------------------
 
-function SeasonOverview({ base }: { base: string }) {
+function SeasonOverview({ base, top, waiting }: ViewProps) {
   const { league } = useLeague();
   const { season, messagesVersion } = useSeason();
   const navigate = useNavigate();
@@ -278,7 +292,7 @@ function SeasonOverview({ base }: { base: string }) {
   const playoffs = useApi<Playoffs>(`${base}/playoffs`, String(tick));
   const standings = useApi<SeasonStandings>(`${base}/standings`);
   const feed = useApi<SeasonTransaction[]>(`${base}/transactions`, String(messagesVersion));   // a trade can land live
-  if (!schedule.data || !playoffs.data || !standings.data) return <Loading />;
+  if (waiting || !schedule.data || !playoffs.data || !standings.data) return <OverviewSkeleton status={season.status} />;
   const s = schedule.data;
   const p = playoffs.data;
   const complete = season.status === "COMPLETE";
@@ -289,7 +303,8 @@ function SeasonOverview({ base }: { base: string }) {
   const bracket = p.started && p.matches.length > 0;
 
   return (
-    <>
+    <div className="appear">
+      {top}
       {p.champion && (
         <p className="panel champion overview-champion">
           <PlayerAvatar name={p.champion.name} passcode={p.champion.avatar} size="lg" />
@@ -345,7 +360,7 @@ function SeasonOverview({ base }: { base: string }) {
           <RecentPickups feed={feed.data ?? []} />
         </section>
       </div>
-    </>
+    </div>
   );
 }
 

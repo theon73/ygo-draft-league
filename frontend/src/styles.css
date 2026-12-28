@@ -367,8 +367,21 @@ div.loading { animation: appear 0.2s ease-out 0.3s both; }
 @keyframes skeleton-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .skeleton-list { display: flex; flex-direction: column; gap: 0.5rem; }
 .skeleton-row { height: 3.1rem; }
-.skeleton-card { height: 5.4rem; }
+.skeleton-card { height: 6.8rem; }
 .skeleton-avatar { width: 2.1rem; height: 2.1rem; border-radius: 50%; }
+/* A league's outline (YGO-278, pages/leagues/LeagueSkeletons.tsx), sized like what replaces it. */
+.skeleton-title { display: inline-block; width: 9rem; height: 1.15rem; vertical-align: middle; }
+.skeleton-pill { width: 6rem; height: 1.3rem; border-radius: 999px; }
+nav.tabs > .skeleton-tab { flex: none; width: 5.5rem; height: 1.8rem; border-radius: 9px; border: 0; }
+.skeleton-heading { width: 10rem; height: 1.1rem; margin: 0 0 1.1rem; }
+.skeleton-tile { height: 5.45rem; }
+.skeleton-matchups { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.5rem; }
+.skeleton-matchups > .skeleton-row { height: 4.9rem; }
+.skeleton-table { height: 12.5rem; }
+.skeleton-chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.skeleton-chip { width: 6rem; height: 2.4rem; border-radius: 999px; }
+.stat-tiles.skeleton-after { margin-top: 0.75rem; }
+.skeleton-strip { height: 4.6rem; }
 @media (prefers-reduced-motion: reduce) {
   :where(main.wrap > *), .appear { animation: none; }
   div.loading { animation-duration: 0s; }
