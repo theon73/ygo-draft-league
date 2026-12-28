@@ -13,6 +13,7 @@ import { UsernameField } from "./AccountPage";
 import MyDiscordWidget from "../components/MyDiscord";
 import DuelHistory from "./duel/DuelHistory";
 import { useWorkspace } from "../hooks/useWorkspace";
+import DuelLookTab from "./DuelLookTab";
 
 // A player's profile (YGO-84; Theo 2026-12-03): widgets rather than one long page. Who they are (their first and last
 // name only for friends); their Gauntlet stats with the rating chart and results; their top 3 most-picked cards; the
@@ -22,8 +23,8 @@ import { useWorkspace } from "../hooks/useWorkspace";
 
 const RECENT = 5;
 
-type ProfileTab = "overview" | "replays" | "discord";
-const PROFILE_TABS: [ProfileTab, string][] = [["overview", "Overview"], ["replays", "Replays"], ["discord", "Discord"]];
+type ProfileTab = "overview" | "replays" | "look" | "discord";
+const PROFILE_TABS: [ProfileTab, string][] = [["overview", "Overview"], ["replays", "Replays"], ["look", "Duel look"], ["discord", "Discord"]];
 
 function since(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "long", year: "numeric" });
@@ -59,9 +60,9 @@ export default function ProfilePage() {
   const ladder = p.gauntlet.ladder;
   const entries = ladder.entries;
   // Your own profile has tabs (YGO-203): the overview, your finished duels and matches with their replays, and your
-  // Discord pings.
+  // Discord pings, and your sleeve and mat (YGO-279).
   const asked = params.get("tab");
-  const tab: ProfileTab = h.you && (asked === "replays" || asked === "discord") ? asked : "overview";
+  const tab: ProfileTab = h.you && (asked === "replays" || asked === "look" || asked === "discord") ? asked : "overview";
 
   return (
     <section className="profile">
@@ -95,6 +96,7 @@ export default function ProfilePage() {
           <DuelHistory />
         </section>
       )}
+      {tab === "look" && <div className="profile-tab-panel"><DuelLookTab /></div>}
       {tab === "discord" && <section className="panel widget widget-discord profile-tab-panel"><MyDiscordWidget /></section>}
 
       {tab === "overview" && <div className="profile-grid">

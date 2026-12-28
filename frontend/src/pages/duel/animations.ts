@@ -42,7 +42,9 @@ function onField(c: CardRef): boolean {
 
 /** How a flying card looks: its face (code 0 is a back), and turned sideways in Defense Position. */
 /** How a flying card looks. `token`: drawn as a token card (YGO-146). */
-export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean; token?: boolean; st?: SpellTrap }
+export interface Look { code: number; name?: string; faceDown: boolean; defense: boolean; token?: boolean; st?: SpellTrap;
+  /** Whose card (YGO-279): a face-down one flies in its owner's sleeve. */
+  seat?: number }
 /** A Spell or a Trap, when one lands face-up or is turned face-up: it has a sound of its own (YGO-248). */
 export type SpellTrap = "spell" | "trap";
 
@@ -181,7 +183,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
         const land = fieldTo ? "field" : (e.to.location & 0x7f) === LOCATION.GRAVE || (e.to.location & 0x7f) === LOCATION.REMOVED ? "pile" : "away";
         const shown = fieldTo ? e.to : fieldFrom ? e.from : e.to;
         const look: Look = {
-          code: e.to.code, name: e.to.name,
+          code: e.to.code, name: e.to.name, seat: e.to.controller,
           // Set on the field, or banished face-down (Different Dimension Capsule, YGO-141): it flies as a card back.
           faceDown: !e.to.code || ((fieldTo || fieldFrom) && isFaceDown(shown.position))
             || ((e.to.location & 0x7f) === LOCATION.REMOVED && isFaceDown(e.to.position)),
@@ -209,7 +211,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
           const at = t + i * MS.stagger * k;
           cues.push({
             kind: "move", at, dur: MS.draw * k, from: anchors.deck(e.player), to: anchors.hand(e.player),
-            look: { code: c.code, name: c.name, faceDown: !c.code, defense: false }, hold: false, shake: 0, land: "away", flash: false,
+            look: { code: c.code, name: c.name, faceDown: !c.code, defense: false, seat: e.player }, hold: false, shake: 0, land: "away", flash: false,
             slot: hands[e.player]++,
           });
         });
@@ -243,7 +245,7 @@ export function plan(prev: DuelState | null, next: DuelState, scale: number, ace
           const dur = MS.flip * k;
           const st = !down ? spellTrapAt(next, e.card) : undefined;
           cues.push({ kind: "flip", at: t, dur, anchor,
-            before: { code: e.card.code, name: e.card.name, faceDown: wasDown, defense: monster && wasDefense }, ...(st ? { st } : {}) });
+            before: { code: e.card.code, name: e.card.name, faceDown: wasDown, defense: monster && wasDefense, seat: e.card.controller }, ...(st ? { st } : {}) });
           t += dur + MS.beat * k;
         } else if (monster && wasDefense !== defense) {
           const dur = MS.turn * k;

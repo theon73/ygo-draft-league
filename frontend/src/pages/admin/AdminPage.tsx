@@ -11,6 +11,7 @@ import InfoTip from "../../components/InfoTip";
 import Select from "../../components/Select";
 import { useApi } from "../../hooks/useApi";
 import { CatalogAdmin, ImageCache } from "./AdminTools";
+import ReportedUploads from "./ReportedUploads";
 
 export default function AdminPage() {
   const { session } = useSession();
@@ -32,6 +33,11 @@ export default function AdminPage() {
           <Link to="/gauntlets/ratings">Card ratings</Link>{" "}
           <span className="muted small">rate cards and bundles, edit bundles and unlock rules, review cards</span>
         </p>
+      </div>
+
+      <h2>Reported pictures</h2>
+      <div className="panel">
+        <ReportedUploads />
       </div>
 
       <h2>Bots</h2>

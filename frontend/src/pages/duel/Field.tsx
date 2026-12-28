@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent, ReactNode } from "react";
+import { type CSSProperties, type MouseEvent, type ReactNode, useContext } from "react";
 import CardImage from "../../components/CardImage";
 import { TokenFace, drawnAsToken } from "./TokenCard";
 import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, counterLabel, isDefense, isFaceDown,
@@ -6,6 +6,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
 import { fanOf } from "./fan";
+import { CardBack, LookFill, LooksContext, backSeat } from "../../components/Look";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
 export function placeKey(controller: number, location: number, sequence: number): string {
@@ -147,7 +148,7 @@ export default function Field(props: Props) {
 function Banished(props: Props & { side: Side; seat: number }) {
   const { side, seat } = props;
   return (
-    <PileButton label="Banished" anchor={`pile:${seat}:banished`} cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
+    <PileButton seat={seat} label="Banished" anchor={`pile:${seat}:banished`} cards={side.banished} mark={props.marks.get(`pile:${seat}:banished`)}
       onClick={(e) => props.onPile(seat, "banished", e)} onHover={props.onHover} />
   );
 }
@@ -176,7 +177,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
       ))}
-      <PileButton label="Graveyard" anchor={`pile:${seat}:graveyard`} cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
+      <PileButton seat={seat} label="Graveyard" anchor={`pile:${seat}:graveyard`} cards={side.graveyard} mark={props.marks.get(`pile:${seat}:graveyard`)}
         onClick={(e) => props.onPile(seat, "graveyard", e)} onHover={props.onHover} />
       <Banished {...props} />
     </div>
@@ -185,7 +186,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
     <div className="duel-row">
       {/* Your side's empty corner holds the phases, growing upwards from this row's bottom (YGO-154). */}
       <span className="duel-zone-spacer duel-phase-cell">{mine && hasExtraMonsterZones(props.ruleset) && props.phases}</span>
-      <PileButton label="Extra" anchor={anchors.extra(seat)} cards={extraCards} count={side.extraCount} back
+      <PileButton seat={seat} label="Extra" anchor={anchors.extra(seat)} cards={extraCards} count={side.extraCount} back
         mark={props.marks.get(`pile:${seat}:extra`)} title={extraOpens ? undefined : "Extra Deck"}
         ring={mine && props.marks.get(`pile:${seat}:extra`) === "action"}
         onClick={extraOpens ? (e) => props.onPile(seat, "extra", e) : undefined} onHover={() => {}} />
@@ -194,7 +195,7 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
       ))}
       {/* The Deck (YGO-154): a count, and in a replay its cards in order. Its top card when face-up (YGO-183, Convulsion
           of Nature), read on hover. */}
-      <PileButton label="Deck" anchor={anchors.deck(seat)} cards={side.deckTop ? [side.deckTop] : []} count={side.deckCount}
+      <PileButton seat={seat} label="Deck" anchor={anchors.deck(seat)} cards={side.deckTop ? [side.deckTop] : []} count={side.deckCount}
         back={!side.deckTop} title={side.deck ? "Deck: see it in order" : side.deckTop ? `Deck, ${side.deckTop.name ?? "top card"} on top` : "Deck"}
         onClick={side.deck ? (e) => props.onPile(seat, "deck", e) : undefined} onHover={side.deckTop ? props.onHover : () => {}} />
       {pendulum(7)}
@@ -202,9 +203,21 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   );
   return (
     <div className={`duel-side ${mine ? "duel-side-mine" : "duel-side-theirs"}`}>
+      <SideMat seat={seat} />
       {mine ? <>{monsters}{spells}</> : <>{spells}{monsters}</>}
     </div>
   );
+}
+
+/**
+ * A player's mat (YGO-279) under their half of the field: their upload, a card's art or a design, turned to face them
+ * as a real one would (the opponent's is upside down to you). None: the plain field.
+ */
+function SideMat({ seat }: { seat: number }) {
+  const looks = useContext(LooksContext);
+  const mat = looks.seats[seat]?.mat;
+  if (!mat) return null;
+  return <LookFill look={mat} wide className={`duel-side-mat ${seat === looks.me ? "look-mine" : "look-theirs"}`} />;
 }
 
 function Zone(props: Props & { card: BoardCard | null | undefined; zone: string; label: string;
@@ -272,7 +285,7 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
           <CardImage passcode={m.code} size="small" alt="" eager />
         </span>
       ))}
-      {peek ? <Peek card={peek} /> : faceDown ? <span className="duel-card-back" /> : <CardFace card={card} />}
+      {peek ? <Peek card={peek} seat={backSeat(card)} /> : faceDown ? <CardBack seat={backSeat(card)} /> : <CardFace card={card} />}
       {card.location === LOCATION.MZONE && card.known && !faceDown && (
         <span className="duel-stats">
           <span className="duel-stat-atk">{card.attack}</span><span className="duel-stat-sep">/</span><span className="duel-stat-def">{card.defense}</span>
@@ -299,8 +312,8 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
 const SHORT_PILE: Record<string, string> = { Graveyard: "GY", Banished: "Ban" };
 
 /** A card's picture: its artwork, the back for a card you can't see, or a token drawn as a token card (YGO-146). */
-export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: number } }) {
-  if (!card.code || card.known === false) return <span className="duel-card-back" aria-label="Face-down card" />;
+export function CardFace({ card }: { card: CardRef & { known?: boolean; type?: number; owner?: number } }) {
+  if (!card.code || card.known === false) return <CardBack seat={backSeat(card)} aria-label="Face-down card" />;
   if (drawnAsToken(card)) return <span className="duel-card-face"><TokenFace card={card} /></span>;
   return (
     <span className="duel-card-face">
@@ -320,8 +333,8 @@ function HandBacks({ count, seat, peeks, onHover, label = "Opponent's hand", bot
       {Array.from({ length: count }, (_, i) => {
         const peek = peeks?.get(placeKey(seat, LOCATION.HAND, i));
         return peek
-          ? <span key={i} className="duel-hand-peek" onMouseEnter={() => onHover(peek)}><Peek card={peek} /></span>
-          : <span key={i} className={`duel-card-back ${bottom ? "" : "small"}`} />;
+          ? <span key={i} className="duel-hand-peek" onMouseEnter={() => onHover(peek)}><Peek card={peek} seat={seat} /></span>
+          : <CardBack key={i} seat={seat} className={bottom ? "" : "small"} />;
       })}
     </div>
   );
@@ -331,18 +344,20 @@ function HandBacks({ count, seat, peeks, onHover, label = "Opponent's hand", bot
  * A face-down card an effect just showed (YGO-183: Mind Haxorz, Seal of the Ancients, a card drawn face-up): it turns
  * over to show its face, holds, and turns back, as a player shows a card at the table. The log keeps its name.
  */
-function Peek({ card }: { card: CardRef }) {
+function Peek({ card, seat }: { card: CardRef; seat: number }) {
   return (
     <span className="duel-peek" aria-label={`${card.name ?? "A card"}, shown for a moment`}>
       <span className="duel-peek-inner">
-        <span className="duel-peek-side"><span className="duel-card-back" /></span>
+        <span className="duel-peek-side"><CardBack seat={seat} /></span>
         <span className="duel-peek-side duel-peek-face"><CardFace card={card} /></span>
       </span>
     </span>
   );
 }
 
-function PileButton({ label, anchor, cards, count = cards.length, mark, onClick, onHover, back, title, ring }: {
+function PileButton({ seat, label, anchor, cards, count = cards.length, mark, onClick, onHover, back, title, ring }: {
+  /** Whose pile: its card backs are in their sleeve (YGO-279). */
+  seat: number;
   label: string; anchor: string; cards: BoardCard[]; mark?: Mark; onClick?: (e: MouseEvent) => void; onHover: (c: CardRef) => void;
   /** How many cards it holds, when its cards aren't all sent (a Deck, the opponent's Extra Deck). */
   count?: number;
@@ -361,8 +376,8 @@ function PileButton({ label, anchor, cards, count = cards.length, mark, onClick,
     <button type="button" className={`duel-pile ${mark ?? ""} ${onClick ? "" : "still"}`} onClick={onClick} title={`${title ?? label}: ${count}`}
       data-anchor={anchor} onMouseEnter={() => top && onHover(top)} aria-disabled={!onClick || undefined}>
       {count === 0 ? <span className="duel-zone-empty-pile" />
-        : back ? <span className={`duel-card-back duel-pile-back duel-pile-stack depth-${depth}`} />
-        : top && isFaceDown(top.position) ? <span className="duel-card-back duel-pile-back" />
+        : back ? <CardBack seat={seat} className={`duel-pile-back duel-pile-stack depth-${depth}`} />
+        : top && isFaceDown(top.position) ? <CardBack seat={backSeat(top)} className="duel-pile-back" />
         : top ? <CardFace card={top} /> : <span className="duel-zone-empty-pile" />}
       {/* YGO-236: a phone's zones are too narrow for "Graveyard 12": a short name there (CSS picks one). */}
       <span className="duel-pile-label">

@@ -87,6 +87,15 @@ export async function apiDelete<T = void>(path: string, body?: unknown): Promise
   return apiSend<T>("DELETE", path, body);
 }
 
+/** A file in a multipart POST (YGO-279: a sleeve or mat picture), as the form field `field`. */
+export async function apiUpload<T = void>(path: string, file: Blob, filename: string, field = "file",
+                                         fields: Record<string, string> = {}): Promise<T> {
+  const form = new FormData();
+  form.append(field, file, filename);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  return apiSend<T>("POST", path, form);
+}
+
 // Told after every change (POST, PUT, PATCH, DELETE) the backend answered, whether it worked or not: api/cache.ts
 // then refreshes every kept answer before showing it again (YGO-214). A refused change can still mean the page's data
 // was out of date.
@@ -111,10 +120,11 @@ async function apiSendOnce<T>(method: string, path: string, body: unknown, keepa
     keepalive,
     headers: {
       ...libraryHeader(path),
-      ...(body !== undefined && { "Content-Type": "application/json" }),
+      // A form sets its own Content-Type (multipart, with its boundary).
+      ...(body !== undefined && !(body instanceof FormData) && { "Content-Type": "application/json" }),
       ...(token && { "X-XSRF-TOKEN": decodeURIComponent(token) }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
   const text = await res.text();
   if (!res.ok) {

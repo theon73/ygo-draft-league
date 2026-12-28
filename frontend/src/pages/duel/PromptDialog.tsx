@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { CardBack, backSeat } from "../../components/Look";
 import {
   ATTRIBUTES, type Answer, type Board, type CardRef, type Declarable, LOCATION_NAMES, POS, type Prompt, RACES,
 } from "../../api/duel";
@@ -141,7 +142,7 @@ function PositionPicker({ prompt, answer, onHover }: {
         <button key={bit} type="button" className="duel-position" onClick={() => answer({ position: bit })}
           onMouseEnter={() => card && onHover(card)} onFocus={() => card && onHover(card)}>
           <span className={`duel-position-card ${sideways ? "sideways" : ""}`}>
-            {faceDown || !prompt.code ? <span className="duel-card-back" /> : <CardImage passcode={prompt.code} size="small" alt={prompt.name ?? "Card"} />}
+            {faceDown || !prompt.code ? <CardBack seat={card ? backSeat(card) : undefined} mine /> : <CardImage passcode={prompt.code} size="small" alt={prompt.name ?? "Card"} />}
           </span>
           <small>{label}</small>
         </button>

@@ -18,6 +18,11 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # A sleeve or mat upload (YGO-279): the browser sends it already cut to shape, so well under this.
+      max-file-size: 6MB
+      max-request-size: 6MB
   session:
     timeout: 30d
     jdbc:
@@ -66,6 +71,10 @@ app:
       scheduled: true
       cron: "0 0 9 * * MON"   # Mondays 09:00 UTC; skipped cheaply if YGOPRODeck hasn't changed
       on-empty-at-startup: false   # prod turns it on: a fresh database fetches the catalog at first start
+  cosmetics:
+    # Players' card sleeves and duel mats (YGO-279, docs/cosmetics.md). Uploads live beside the card images: on disk
+    # here, in the R2 bucket under cosmetics/ when app.images.store is r2.
+    local-dir: ${COSMETICS_DIR:data/cosmetics}   # relative to backend/; gitignored
   images:
     # Card image cache (see image.CardImageService and PLANNING.md "Card images").
     # false = text-only cards: nothing is served or fetched, and the frontend shows cards by name. The switch
