@@ -1102,7 +1102,17 @@ function useCopyWatchLink(duelId: string | null) {
 function useDuelScreen() {
   useEffect(() => {
     document.documentElement.classList.add("duel-screen");
-    return () => document.documentElement.classList.remove("duel-screen");
+    // YGO-286: the whole screen. Without viewport-fit=cover, Safari on an iPhone with a notch holds the page in from both
+    // sides when it's turned sideways (an iPhone 14's 844 px became about 750), under the sideways layout's 761, so the
+    // upright layout showed at full width with a board taller than the screen. The stylesheet keeps the duel clear of
+    // the notch and the home bar (env(safe-area-inset-*)). Other pages keep the inset view.
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const before = meta?.content;
+    if (meta && before && !before.includes("viewport-fit")) meta.content = `${before}, viewport-fit=cover`;
+    return () => {
+      document.documentElement.classList.remove("duel-screen");
+      if (meta && before !== undefined) meta.content = before;
+    };
   }, []);
 }
 

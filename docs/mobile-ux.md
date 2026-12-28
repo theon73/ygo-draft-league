@@ -59,6 +59,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 | YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | committed |
 | YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click", Leftmost free, Use it | committed |
 | YGO-285 | Taps and small text across the rest of the site on phones | committed |
+| YGO-286 | From Theo's phone: the Play menu's descriptions ran off the screen; sideways never showed on an iPhone with a notch | committed |
 
 Theo's calls before the work (28 Dec):
 - hide the top bar in duels on phones;
@@ -225,6 +226,34 @@ Desktops with a mouse are unchanged.
   - the Card Database's long filter lists, which are taller now (each tick box row is 36 px) but stay folded inside
     "More filters".
 
+### YGO-286: fixes from Theo's phone
+
+**Problems (Theo, 28 Dec, on his own phone):**
+- The Play menu's descriptions ran past the right edge of the menu, and some ran off the screen.
+- Held sideways, the duel showed a board bigger than the screen: Theo could look closely at his own side but not see
+  the whole field, so upright was the better view.
+
+**Causes:**
+- **Play menu:** on a phone the top bar's links are kept on one line (`white-space: nowrap` on `.topnav`), and the menu,
+  which sits inside the nav, inherited it. Each description was one line up to 377 px wide, in a 290 px menu.
+- **Sideways:** the page didn't ask for the whole screen (`viewport-fit=cover`). Without it, Safari on an iPhone with a
+  notch holds the page in from both sides when the phone is turned: an iPhone 14's 844 px becomes about 750. That is
+  under 761 px, where the sideways layout starts, so the phone got the upright layout stretched to full width, with
+  zones sized to the width and a board several screens tall. My checks emulated the full 844 px, so they never saw it.
+
+**Change:**
+- The Play menu wraps its descriptions on phones.
+- A duel asks for the whole screen while it's open (the duel page adds `viewport-fit=cover` to the viewport tag and
+  takes it off when you leave). Its edges keep clear of the notch, the rounded corners and the home bar
+  (`env(safe-area-inset-*)`): the page, the sheets at the bottom and the full-screen card. Other pages are unchanged.
+
+**For Theo:**
+- **Needs a real iPhone:** headless Chrome has no notch, so I could only check that the duel page sets the tag and
+  puts it back, and that nothing moves where there is no notch. Turn a duel sideways on your phone: you should now get
+  the layout with the Life Points on the left and the panel on the right, the whole field on screen.
+- If sideways still shows the upright layout, your phone is narrower than 761 px even at full width (an iPhone SE or
+  mini). That case is the bigger change noted under YGO-282.
+
 ## For Theo, all in one place
 
 1. **YGO-281:** no bell or account menu in a duel on a phone. Should the duel's Menu show notifications?
@@ -237,6 +266,7 @@ Desktops with a mouse are unchanged.
    - "Leftmost free" shows on desktops too;
    - the effect dialog says "Use it / Don't use it".
 5. **YGO-285:** taps are 40 px rather than Apple's 44.
+6. **YGO-286:** try a duel sideways on your phone again: it should now be the sideways layout with the whole field.
 
 **Not done:** a turn passing unseen when you've scrolled away from the board upright. With the top bar gone in a duel
 (YGO-281), the board fills more of the screen, so I left it. It's worth asking players whether it still happens.
