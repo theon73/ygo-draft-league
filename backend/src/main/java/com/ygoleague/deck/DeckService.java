@@ -55,6 +55,16 @@ public class DeckService {
     static final int MAX_FOLDERS = 200;
     static final int MAX_NAME = 60;
     static final int MAX_IMPORT_CHARS = 50_000;
+    /**
+     * An imported list's lines and their length (YGO-289): far above any real list (a deck is at most 90 cards, a
+     * card's name under 100 characters), and they bound the work. A line no card matches is checked against every
+     * card's name for suggestions, so without them a list of junk lines tied up a server thread and a database
+     * connection for minutes.
+     */
+    static final int MAX_IMPORT_LINES = 500;
+    static final int MAX_IMPORT_LINE = 200;
+    /** Unmatched lines that come back with suggestions; the rest are listed without (it's a pass over every card). */
+    static final int MAX_SUGGESTED = 50;
     /** Sanity limits on a saved list, far above any real deck; the game's own limits are checks, not refusals. */
     static final int MAX_ROWS = 200;
     static final int MAX_COPIES = 60;
@@ -1202,6 +1212,11 @@ public class DeckService {
     private Resolved resolve(String content) {
         if (content == null || content.isBlank()) throw bad("Paste a deck list or choose a .ydk file");
         if (content.length() > MAX_IMPORT_CHARS) throw bad("That list is too long to be a deck");
+        List<String> lines = content.lines().toList();
+        if (lines.size() > MAX_IMPORT_LINES) throw bad("That list is too long to be a deck: at most " + MAX_IMPORT_LINES + " lines");
+        for (int i = 0; i < lines.size(); i++) {
+            if (lines.get(i).length() > MAX_IMPORT_LINE) throw bad("Line " + (i + 1) + " is too long to be a card");
+        }
         Parsed parsed = DeckLists.parse(content);
         List<IndexCard> catalog = jdbc.sql("select id, name, card_type, passcodes from card")
                 .query((rs, n) -> new IndexCard(rs.getLong(1), rs.getString(2), rs.getString(3),
@@ -1219,6 +1234,7 @@ public class DeckService {
         List<Problem> problems = new ArrayList<>();
         parsed.junk().forEach(l -> problems.add(new Problem(l.number(), l.text(), "Not a passcode", List.of())));
         List<Placed> placed = new ArrayList<>();
+        int suggested = 0;
         for (Line l : parsed.cards()) {
             if (l.copies() <= 0) {
                 problems.add(new Problem(l.number(), l.text(), "No copies", List.of()));
@@ -1235,11 +1251,14 @@ public class DeckService {
                 }
                 passcode = l.passcode();
             } else {
-                CardNameIndex.Resolution whole = names.resolve(new CardRef(l.text(), null));
+                // Is the whole line a card's name? Only a match matters here, so no suggestions.
+                CardNameIndex.Resolution whole = names.resolve(new CardRef(l.text(), null), false);
                 if (whole instanceof CardNameIndex.Matched) copies = 1;   // the line is a card's whole name
-                CardNameIndex.Resolution split = whole instanceof CardNameIndex.Matched ? whole : names.resolve(new CardRef(l.name(), null));
+                CardNameIndex.Resolution split = whole instanceof CardNameIndex.Matched ? whole
+                        : names.resolve(new CardRef(l.name(), null), suggested < MAX_SUGGESTED);
                 if (!(split instanceof CardNameIndex.Matched m)) {
                     CardNameIndex.Unmatched u = (CardNameIndex.Unmatched) split;
+                    suggested++;
                     problems.add(new Problem(l.number(), l.text(), "No card with this name", u.suggestions()));
                     continue;
                 }

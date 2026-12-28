@@ -233,12 +233,14 @@ items:
 
   - id: security-review
     title: Security review of the site
-    status: idea
+    status: doing
     epic: platform
     notes: >
       Theo, 2026-12-28: look for vulnerabilities across the site (league access, duels and the duel service, uploads
       and cosmetics, auth and sessions, admin tools, the Worker and hosting) and grade each by severity and by how
       hard it is to exploit and to fix.
+      Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
+      medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports) built.
 
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"

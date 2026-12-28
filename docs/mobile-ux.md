@@ -288,6 +288,8 @@ whole field, both players, the card panel and Battle / End turn fit, and the tap
 
 ## For Theo, all in one place
 
+**Settled (Theo, 28 Dec):** keep all six as built.
+
 1. **YGO-281:** no bell or account menu in a duel on a phone. Should the duel's Menu show notifications?
 2. **YGO-282:** phones narrower than 761 px sideways (the iPhone SE) keep the upright layout; bringing them in is a
    bigger change. And a bot's deck name is hidden in the sideways player strip.
