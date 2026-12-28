@@ -11,13 +11,15 @@ import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
 import { CardReader, Readable, ReaderContext, useReaderValue } from "./CardReader";
+import { Click, click } from "./tapWord";
 import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
 import { chipsOf, frameOf, statsOf } from "./cardFacts";
 import { AceIntro, LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
-  type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
+  type Action, cardActions, leftmostZone, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick,
+  zoneAnswer,
 } from "./prompts";
 import { GROUP_KEYS, type SoundGroup, Sfx, type SoundName } from "./sound";
 import { type Call, type Toss, useBoardAnimations } from "./useBoardAnimations";
@@ -456,7 +458,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             </Readable>
           ))}
         </div>
-        <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : "Click a card to chain it."}</p>
+        <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : `${Click} a card to chain it.`}</p>
         <div className="duel-buttons">
           <button type="button" className="ghost" title={passHint} onClick={pass}>No</button>
         </div>
@@ -484,20 +486,25 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   }
   // YGO-183: cards an effect showed you, once nothing else is asked over the board.
 
+  // YGO-284: the zone prompts' shortcut (Theo: keep asking for a zone, but make it quick on a phone).
+  const freeZone = setting ? leftmostZone(setting.zones, board.seat)
+    : prompt?.kind === "SelectPlace" && prompt.count === 1 && !playing ? leftmostZone(zones, board.seat) : null;
+  const leftmost = freeZone ? () => onZone(freeZone) : null;
   const middle = (
     <MiddleBar prompt={prompt} playing={playing} finished={finished}
       error={error} clearError={clearError}>
       {setting ? (
         <>
-          <span><strong>Set {setting.action.card.name ?? "the card"}</strong> <span className="muted">· click a highlighted zone</span></span>
+          <span><strong>Set {setting.action.card.name ?? "the card"}</strong> <span className="muted">· {click} a highlighted zone</span></span>
           <span className="duel-middle-buttons">
+            {leftmost && <button type="button" className="sm" onClick={leftmost}>Leftmost free</button>}
             <button type="button" className="sm ghost" onClick={() => setSetting(null)}>Cancel</button>
           </span>
         </>
       ) : <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
-        openActions={openActions} />}
+        openActions={openActions} leftmost={leftmost} />}
     </MiddleBar>
   );
 
@@ -820,6 +827,8 @@ function MiddleText(props: {
   elsewhere: Action[]; hasActions: boolean; answer: (a: Answer) => void; setChainPicking: (b: boolean) => void; setAttacking: (b: boolean) => void;
   onHover: (c: CardRef) => void; confirmPicks: () => void; confirmZones: () => void;
   openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+  /** YGO-284: picks the leftmost free zone of a one-zone prompt (null when there's no such prompt). */
+  leftmost: (() => void) | null;
   /** A replay (YGO-125): the bar says what just happened instead of waiting for anyone. */
   replayLine?: string;
   /** A spectator (YGO-193): the bar says whose move it is. */
@@ -852,7 +861,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board)}</strong>{" "}
             <span className="muted">
-              · {props.hasActions ? "click a card with a lit outline"
+              · {props.hasActions ? `${click} a card with a lit outline`
                 : prompt.kind === "SelectBattleCmd" ? "nothing can attack: move on with the phases" : "nothing to play: move on with the phases"}
             </span>
           </span>
@@ -866,10 +875,10 @@ function MiddleText(props: {
           {prompt.forced ? (
             <span>
               <strong>Mandatory effects:</strong>{" "}
-              <span className="muted">click the one to make Chain Link {link}. The last one chained resolves first.</span>
+              <span className="muted">{click} the one to make Chain Link {link}. The last one chained resolves first.</span>
             </span>
           ) : (
-            <span><strong>Click a flashing card to chain it</strong> <span className="muted">· Chain Link {link}</span></span>
+            <span><strong>{Click} a flashing card to chain it</strong> <span className="muted">· Chain Link {link}</span></span>
           )}
           {others}
           {!prompt.forced && (
@@ -884,7 +893,12 @@ function MiddleText(props: {
     case "SelectPlace":
       return (
         <>
-          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click a highlighted zone</span></span>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· {click} a highlighted zone</span></span>
+          {props.leftmost && (
+            <span className="duel-middle-buttons">
+              <button type="button" className="sm" onClick={props.leftmost}>Leftmost free</button>
+            </span>
+          )}
           {prompt.count > 1 && (
             <span className="duel-middle-buttons">
               <button type="button" className="sm primary" disabled={props.pickedZones.length !== prompt.count} onClick={props.confirmZones}>
@@ -897,7 +911,7 @@ function MiddleText(props: {
     case "SelectUnselectCard":
       return (
         <>
-          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click the highlighted cards</span></span>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· {click} the highlighted cards</span></span>
           {(prompt.finishable || prompt.cancelable) && (
             <span className="duel-middle-buttons">
               <button type="button" className="sm" onClick={() => answer({ finish: true })}>{prompt.finishable ? "Done" : "Cancel"}</button>
@@ -914,7 +928,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board, props.attacking)}</strong>{" "}
             <span className="muted">
-              · {spec.status ? spec.status(props.picked) : instant ? "click one" : `${props.picked.length} picked`}
+              · {spec.status ? spec.status(props.picked) : instant ? `${click} one` : `${props.picked.length} picked`}
             </span>
           </span>
           <span className="duel-middle-buttons">
@@ -1256,7 +1270,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
         )}
         {anyActions && (
           <p className="muted">
-            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a lit outline have something you can do now: click one."}
+            {actionMark === "chain" ? `Flashing cards can be chained: ${click} one.` : `Cards with a lit outline have something you can do now: ${click} one.`}
           </p>
         )}
         {onSave && pile === "deck" && (
@@ -1308,7 +1322,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
     return (
       <section className="duel-preview empty">
         <span className="duel-card-back" />
-        <p className="muted">Hover over or tap a card to read it here.</p>
+        <p className="muted">{click === "tap" ? "Tap a card to read it here." : "Hover over a card to read it here."}</p>
       </section>
     );
   }
@@ -1513,7 +1527,7 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
         <input type="checkbox" checked={aceIntros} disabled={!motion} onChange={(e) => setAceIntros(e.target.checked)} />
         <span>Ace intros</span>
       </label>
-      <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; click to skip. Choose the ace in the deck editor.</p>
+      <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; {click} to skip. Choose the ace in the deck editor.</p>
       <label className="duel-settings-check">
         <input type="checkbox" checked={othersUploads === "show"} onChange={(e) => setOthersUploads(e.target.checked ? "show" : "standard")} />
         <span>Other players&apos; uploaded sleeves and mats</span>

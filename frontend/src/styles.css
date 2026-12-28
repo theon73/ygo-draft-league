@@ -4931,3 +4931,26 @@ html .duel-reader-layer .duel-card-text { max-height: none; overflow: visible; f
   html .duel-reader-layer .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { width: min(10.3rem, calc((100dvh - 7rem) * 0.686)); margin: 0;
     position: sticky; top: 0; }
 }
+
+/* ---- A duel upright on a phone, to read and to tap (YGO-284) --------------------------------------------------------
+   Zone captions, pile labels and the phases were 6 to 9px; the hand's cards 33px wide; a lit zone 33px. The labels get
+   short words at a size that can be read, the hand's cards about one and a half zones (overlapping when the hand is long
+   rather than wrapping), and a lit zone a hit area reaching into the gaps around it. */
+.duel-caption-short { display: none; }
+@media (max-width: 760px) {
+  .duel-caption-long { display: none; }
+  .duel-caption-short { display: inline; }
+  html[data-theme] .duel-zone-caption { font-size: 0.56rem; letter-spacing: 0.02em; }
+  html[data-theme] .duel-pile-label { font-size: 0.6rem; padding: 0 0.12rem; }
+  .duel-hand:not(.duel-hand-theirs) { --card-w: calc(var(--zone) * 1.4); flex-wrap: nowrap; max-width: 100%; gap: 0.25rem; }
+  .duel-hand:not(.duel-hand-theirs) > * { flex: 0 1 auto; min-width: 0; }
+  .duel-hand:not(.duel-hand-theirs) > .duel-card { width: calc(var(--card-w) + 0.3rem); overflow: visible; }
+  .duel-zone.pickable { z-index: 2; }
+  .duel-zone.pickable::before { content: ""; position: absolute; inset: calc(-1 * var(--row-gap, 0.2rem) - 2px); }
+  html[data-theme] nav.tabs.duel-tabs button { min-height: 2.5rem; font-size: 0.78rem; }
+  html[data-theme] .duel-phases li > * { font-size: 0.68rem; }
+  .duel-middle button:not(.link) { min-height: 2.75rem; padding-inline: 0.9rem; }
+}
+/* The Battle button off (the opponent's turn, a prompt): plain, so it doesn't look like the move to make. */
+html[data-theme] .duel-action-next:disabled { background-color: var(--surface); background-image: none; color: var(--text-3);
+  border: 1.5px solid var(--border); box-shadow: 0 4px 0 var(--border); }

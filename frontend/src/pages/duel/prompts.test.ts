@@ -7,7 +7,7 @@ vi.hoisted(() => {
   Object.assign(globalThis, { sessionStorage: store(), localStorage: store() });
 });
 import { type Board, type BoardCard, type CardRef, LOCATION, type Prompt, TYPE } from "../../api/duel";
-import { cardActions, phaseMoves, setZones } from "./prompts";
+import { cardActions, leftmostZone, phaseMoves, setZones } from "./prompts";
 
 // YGO-225, player feedback: a card's Activate comes before its Set, and a Set waits for its zone so it can be cancelled.
 
@@ -96,5 +96,21 @@ describe("effects with no text (YGO-265)", () => {
     const labels = (c: CardRef) => cardActions(prompt).filter((a) => a.card === c).map((a) => a.label);
     expect(labels(falcon)).toEqual(["Activate (1 of 2)", "Activate (2 of 2)", "Activate: Add 1 card"]);
     expect(labels(other)).toEqual(["Activate"]);
+  });
+});
+
+describe("leftmostZone (YGO-284)", () => {
+  const key = (player: number, location: number, sequence: number) => `${player}:${location}:${sequence}`;
+  it("takes your lowest Main Monster Zone", () => {
+    expect(leftmostZone([key(0, LOCATION.MZONE, 3), key(0, LOCATION.MZONE, 1), key(0, LOCATION.MZONE, 4)], 0)).toBe(key(0, LOCATION.MZONE, 1));
+  });
+  it("prefers a Main Monster Zone to an Extra Monster Zone", () => {
+    expect(leftmostZone([key(1, LOCATION.MZONE, 5), key(1, LOCATION.MZONE, 2)], 1)).toBe(key(1, LOCATION.MZONE, 2));
+  });
+  it("prefers your side to the opponent's", () => {
+    expect(leftmostZone([key(1, LOCATION.MZONE, 0), key(0, LOCATION.MZONE, 4)], 0)).toBe(key(0, LOCATION.MZONE, 4));
+  });
+  it("is null with nothing to pick", () => {
+    expect(leftmostZone([], 0)).toBeNull();
   });
 });

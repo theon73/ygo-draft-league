@@ -6,6 +6,7 @@ import {
 import CardImage from "../../components/CardImage";
 import { CardFace } from "./Field";
 import { Readable } from "./CardReader";
+import { Click, click } from "./tapWord";
 import { type PickSpec, shownOrder, togglePick } from "./prompts";
 
 /**
@@ -59,7 +60,7 @@ export function DialogBody(props: BodyProps): ReactNode {
   const { prompt, answer } = props;
   switch (prompt.kind) {
     case "SelectEffectYesNo":
-      // YGO-121: like the chain dialog, click the card to use it. Its full text is in the side panel.
+      // YGO-121: like the chain dialog, click the card to use it (or Use it, YGO-284). Its full text is in the side panel.
       return (
         <>
           <div className="duel-picker duel-chain-cards">
@@ -72,9 +73,10 @@ export function DialogBody(props: BodyProps): ReactNode {
             </Readable>
           </div>
           {prompt.descriptionText && <p className="duel-context">{prompt.descriptionText}</p>}
-          <p className="muted">Click the card to use its effect.</p>
+          {/* YGO-284: a button to say yes as well as the card (a phone's players looked for one). */}
           <div className="duel-buttons">
-            <button type="button" className="ghost" onClick={() => answer({ yes: false })}>No</button>
+            <button type="button" className="primary" onClick={() => answer({ yes: true })}>Use it</button>
+            <button type="button" className="ghost" onClick={() => answer({ yes: false })}>Don&apos;t use it</button>
           </div>
         </>
       );
@@ -209,7 +211,7 @@ export function UnselectPicker({ prompt, board, answer, onHover }: {
         ))}
         {prompt.unselect.map((c, i) => (
           <Readable key={`u${i}`} card={c}>
-            <button type="button" className="duel-pick picked" title="Picked: click to take it back"
+            <button type="button" className="duel-pick picked" title={`Picked: ${click} to take it back`}
               onClick={() => answer({ card: prompt.select.length + i })} onMouseEnter={() => onHover(c)}>
               <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">picked</small>
             </button>
@@ -241,8 +243,8 @@ function SortPicker({ prompt, answer, onHover }: {
     <>
       <p className="muted">
         {prompt.chain
-          ? "Click them in the order to apply them: 1 is applied first."
-          : "Click them in order: 1 is drawn first."}
+          ? `${Click} them in the order to apply them: 1 is applied first.`
+          : `${Click} them in order: 1 is drawn first.`}
       </p>
       <div className="duel-picker">
         {prompt.cards.map((c, i) => {

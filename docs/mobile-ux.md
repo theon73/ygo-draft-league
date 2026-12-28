@@ -57,7 +57,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 | YGO-281 | A duel on a phone goes full screen: no site top bar or footer, the duel's own slim line with a menu | committed |
 | YGO-282 | A layout for phones held sideways, the lit phase following a resize, a one-time tip to turn the phone | committed |
 | YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | committed |
-| YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click" | planned |
+| YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click", Leftmost free, Use it | committed |
 | YGO-285 | Taps and small text across the rest of the site on phones | planned |
 
 Theo's calls before the work (28 Dec):
@@ -158,3 +158,38 @@ phone) closes it.
   beside the field shows the text. Say if you'd rather have the sheet there too.
 - **Hold time:** about half a second (450 ms), the usual press-and-hold length. Easy to change (`HOLD_MS` in
   `CardReader.tsx`).
+
+### YGO-284: a duel upright that can be read and tapped
+
+**Problem:**
+- Zone captions were 6 px and pile labels 7 px.
+- Hand cards were 33 × 41 px to tap, lit zones 33 px.
+- Every summon asked for a zone, and every hint said "click".
+- An optional effect had no Yes button: you tapped the card.
+- The Battle button stayed gold while it was off.
+
+**Change, upright (up to 760 px wide):**
+- **Labels:**
+  - zone captions use one word ("Field", "Pend", "EMZ") at a size that can be read;
+  - pile labels go from 7 to 9 px ("GY 3");
+  - the side panel's tabs are 40 px tall.
+- **Hand:** cards are 1.4 zones wide, 50 × 76 px on a 390 px phone. A long hand overlaps, as on a desktop, instead of
+  wrapping to a second row.
+- **Zone picks:**
+  - a lit zone's hit area reaches into the gaps around it, and it sits above its neighbours;
+  - the bar's buttons are 44 px tall.
+
+**Change, everywhere:**
+- **"Leftmost free":** the button is in the bar whenever one zone is asked for, a Set included. It picks your leftmost
+  free Main Monster or Spell & Trap Zone; an Extra Monster or Pendulum Zone comes only after those
+  (`leftmostZone`, with tests).
+- **"Tap" on touch screens:** every duel hint that said "click" says "tap" there (`tapWord.ts`). The empty card panel
+  says "Tap a card to read it here" on a phone and "Hover over a card…" with a mouse.
+- **Optional effects:** the dialog has Use it and Don't use it buttons. Tapping the card still uses it.
+- **The Battle button off:** it's plain (no gold, no stripes) while you can't use it.
+
+**For Theo:**
+- **"EMZ" and "Pend":** the captions use the community's short names, as the piles already did with "GY" and "Ban".
+  Desktop keeps "Extra Monster Zone".
+- **"Leftmost free" on desktops too:** it's useful with a mouse as well. Say if it should be phones only.
+- **"Use it" and "Don't use it"** replace the old "No" (the folded dialog already said "Don't use it").

@@ -117,6 +117,21 @@ export function pickableZones(prompt: Prompt | null): Set<string> {
 }
 
 /** A picked zone's key back into the answer's shape. */
+/**
+ * The zone "Leftmost free" picks (YGO-284, a phone's shortcut for a zone prompt): yours before the opponent's, a Main
+ * Monster or Spell & Trap Zone (sequence 0 to 4, numbered left to right on your side) before an Extra Monster or
+ * Pendulum Zone, then the lowest number. Null when none can be picked.
+ */
+export function leftmostZone(zones: Iterable<string>, seat: number): string | null {
+  const rank = (key: string) => {
+    const { player, sequence } = zoneAnswer(key);
+    return (player === seat ? 0 : 100) + (sequence <= 4 ? 0 : 10) + sequence;
+  };
+  let best: string | null = null;
+  for (const key of zones) if (best === null || rank(key) < rank(best)) best = key;
+  return best;
+}
+
 export function zoneAnswer(key: string): { player: number; location: number; sequence: number } {
   const [player, location, sequence] = key.split(":").map(Number);
   return { player, location, sequence };
