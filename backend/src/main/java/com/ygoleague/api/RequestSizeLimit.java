@@ -18,10 +18,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * A cap on request bodies (YGO-289). Spring limits multipart uploads (spring.servlet.multipart, a sleeve or mat) but
  * nothing else: a JSON body was read whole before any check ran, so a few 100 MB bodies sent at once ran the server out
  * of memory. Every request body here is far smaller: the largest, a pasted deck list, is at most 50,000 characters.
- * Admin tools get more room. Runs first, before sign-in, so a body too large is refused before anything reads it.
+ * Admin tools get more room. Runs before sign-in (just after {@link OriginSecret}), so a body too large is refused
+ * before anything reads it.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class RequestSizeLimit extends OncePerRequestFilter {
 
     static final long LIMIT = 1L << 20;          // 1 MB

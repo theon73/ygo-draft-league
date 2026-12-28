@@ -232,6 +232,14 @@ if [ -n "$BACKEND_ORIGIN" ]; then
   req "$BACKEND_ORIGIN/actuator/health"
   check "Backend health, database included (Railway's own check)" "expected 200 \"status\":\"UP\", $(got)" \
     eval 'is "$CODE" 200 && is "$(json_field status)" UP'
+  # Everything else on that address needs the Worker's secret header (YGO-296, api/OriginSecret). Until ORIGIN_SECRET
+  # is set (docs/deploy.md section 4) the backend still answers there, which is only a note.
+  req "$BACKEND_ORIGIN/api/health"
+  if is "$CODE" 200; then
+    note "the Railway address answers without the site (ORIGIN_SECRET not set yet, docs/deploy.md section 4)"
+  else
+    check "The Railway address refuses requests that skip the site" "expected 404, $(got)" is "$CODE" 404
+  fi
 fi
 
 # ---- 4. card images ------------------------------------------------------------------------------------------------

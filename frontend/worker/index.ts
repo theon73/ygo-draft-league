@@ -13,6 +13,9 @@ interface Env {
   BACKEND_ORIGIN: string; // e.g. https://ygo-backend-production.up.railway.app
   CANONICAL_HOST: string; // ygodraftduel.com
   DUEL_ORIGIN?: string; // the duel service's public Railway domain; unset, there are no duels
+  // Proves to the backend that a request came through here (YGO-296): a Worker secret (`wrangler secret put
+  // ORIGIN_SECRET`), never in wrangler.jsonc. The backend's own ORIGIN_SECRET must accept it (docs/deploy.md section 4).
+  ORIGIN_SECRET?: string;
 }
 
 export default {
@@ -89,6 +92,10 @@ function toBackend(request: Request, url: URL, env: Env): Promise<Response> {
   headers.set("Forwarded", `proto=${proto};host="${url.host}"`);
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Proto", proto);
+  // The backend answers only requests carrying this (YGO-296): its Railway address is public, and a request sent
+  // there straight would skip Cloudflare and could claim any X-Forwarded-* it liked.
+  headers.delete("x-origin-secret");
+  if (env.ORIGIN_SECRET) headers.set("X-Origin-Secret", env.ORIGIN_SECRET);
   return fetch(new URL(url.pathname + url.search, env.BACKEND_ORIGIN), {
     method: request.method,
     headers,

@@ -241,7 +241,7 @@ items:
       hard it is to exploit and to fix.
       Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
       medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards), YGO-292 (membership and records),
-      YGO-293 (duel service under load), YGO-294 (hosting hardening) and YGO-295 (names and Discord text) built. Left
+      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built. Left
       for Theo: database roles and secrets in the Railway, Cloudflare and GitHub dashboards (the report lists them).
 
   - id: cosmetics-titles
