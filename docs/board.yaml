@@ -240,7 +240,7 @@ items:
       and cosmetics, auth and sessions, admin tools, the Worker and hosting) and grade each by severity and by how
       hard it is to exploit and to fix.
       Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
-      medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits) and YGO-291 (hidden cards) built.
+      medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards) and YGO-292 (membership and records) built.
 
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"

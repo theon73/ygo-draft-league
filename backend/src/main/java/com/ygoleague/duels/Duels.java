@@ -158,6 +158,12 @@ public class Duels {
     @org.springframework.transaction.annotation.Transactional
     public void delete(UUID duel, long userId) {
         seat(duel, userId);   // 404 unless it's theirs
+        // YGO-292: a game against a person belongs to its match: deleting a seat dropped it from the match's games and
+        // its wins, and both seats of an unfinished game voided it unnoticed. A casual match's unfinished game is
+        // deleted through the match (Matches.deleteGame); a league or Gauntlet match's is conceded.
+        if (db.sql("select match_id is not null from player_duel where duel_id = ? and user_id = ?").params(duel, userId)
+                .query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A game against a person stays with its match");
         boolean others = db.sql("select count(*) from player_duel where duel_id = ? and user_id <> ?")
                 .params(duel, userId).query(Integer.class).single() > 0;
         if (!others) service.delete(duel);   // first: if the duel service can't be reached, nothing is deleted

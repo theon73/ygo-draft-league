@@ -24,10 +24,12 @@ public class DuelController {
     public record Started(UUID id) {}
 
     private final Duels duels;
+    private final com.ygoleague.duels.GauntletBotDuels botDuels;
     private final Practice practice;
     private final LobbyMemory lobbies;
 
-    public DuelController(Duels duels, Practice practice, LobbyMemory lobbies) {
+    public DuelController(Duels duels, Practice practice, LobbyMemory lobbies, com.ygoleague.duels.GauntletBotDuels botDuels) {
+        this.botDuels = botDuels;
         this.duels = duels;
         this.practice = practice;
         this.lobbies = lobbies;
@@ -43,7 +45,7 @@ public class DuelController {
     @org.springframework.web.bind.annotation.DeleteMapping("/{id}")
     @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser user) {
-        duels.delete(id, user.userId());
+        botDuels.delete(id, user.userId());   // a Gauntlet bot duel unfinished is a loss (YGO-292)
     }
 
     /** Your decks to practice with: finished Gauntlet decks, and your editor decks and their variants (YGO-132). */

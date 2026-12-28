@@ -230,6 +230,10 @@ class ResultApiTest {
         // Either player can report again after a dispute; an unanswered report confirms itself after 48 hours.
         report(kaiba, kj, 2, 1).andExpect(status().isNoContent());
         Assertions.assertEquals(0, results.autoConfirmDue(java.time.Instant.now().plus(java.time.Duration.ofHours(47))));
+        // YGO-292: an archived league stays as it was.
+        jdbc.update("update league set archived_at = now()");
+        Assertions.assertEquals(0, results.autoConfirmDue(java.time.Instant.now().plus(java.time.Duration.ofHours(49))));
+        jdbc.update("update league set archived_at = null");
         Assertions.assertEquals(1, results.autoConfirmDue(java.time.Instant.now().plus(java.time.Duration.ofHours(49))));
         mvc.perform(get(s("/schedule")).with(as(joey)))
                 .andExpect(jsonPath("$.weeks[*].matches[?(@.id == '" + kj.id() + "')].result.status").value("CONFIRMED"))

@@ -186,6 +186,13 @@ public class LeagueMembership {
         // Commissioning a season isn't history the way playing is; it just ends.
         jdbc.sql("delete from season_commissioner where league_member_id = :m").param("m", target.getId()).update();
         invites.deleteByMemberId(target.getId());
+        // YGO-292: and the site invites they hold for it are closed (as archiving closes them), so none brings them back.
+        if (target.getUser() != null) {
+            jdbc.sql("""
+                            update site_invite set status = 'CLOSED', answered_at = now()
+                            where league_id = :l and invitee_id = :u and status = 'PENDING'""")
+                    .param("l", league.getId()).param("u", target.getUser().getId()).update();
+        }
         members.delete(target);
     }
 

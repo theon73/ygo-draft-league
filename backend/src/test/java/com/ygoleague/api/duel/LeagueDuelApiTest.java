@@ -273,6 +273,18 @@ class LeagueDuelApiTest {
         assertThat((Object) scheduleMatch(joey, match, "$.result.byCommissioner")).isEqualTo(true);
     }
 
+    /** YGO-292: an archived league is read-only for its site matches too: no game started, no result recorded. */
+    @Test
+    void anArchivedLeaguesMatchStopsAndRecordsNothing() throws Exception {
+        String match = kaibaJoey();
+        String code = read(start(kaiba, match, kaibaDeck), "$.code");
+        join(joey, code, joeyDeck);
+        game(code, kaiba, joey, 0);
+        jdbc.update("update league set archived_at = now()");
+        send(post("/api/duels/matches/" + code + "/choose"), joey, "{\"goFirst\": true}").andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from match_report", Integer.class)).isZero();
+    }
+
     @Test
     void matchesOutsideALeagueKeepTheirRules() throws Exception {
         // A Player Duel can't ask for a league's every-game-played length, nor a best of 5.

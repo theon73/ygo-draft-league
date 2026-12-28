@@ -171,6 +171,9 @@ class MatchApiTest {
 
         // Kaiba wins game 1: Yugi, who lost, chooses who goes first.
         finish(first, 1);
+        // YGO-292: a game against a person stays with its match: deleting it as a duel is refused.
+        send(delete("/api/duels/" + first), yugi, null).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from player_duel where duel_id = ?", Integer.class, UUID.fromString(first))).isEqualTo(2);
         send(get("/api/duels/matches/" + code), kaiba, null)
                 .andExpect(jsonPath("$.status").value("DECIDING"))
                 .andExpect(jsonPath("$.guestWins").value(1))

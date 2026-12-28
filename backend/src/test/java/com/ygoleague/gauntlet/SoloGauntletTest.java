@@ -53,12 +53,14 @@ class SoloGauntletTest {
     @Autowired GauntletLadder ladder;
     @Autowired AppUserRepository users;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.ygoleague.duels.GauntletBotDuels botDuels;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean com.ygoleague.duels.DuelServiceClient service;
 
     CurrentUser alice, bob;
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate gauntlet_bot_duel, gauntlet_match_report, gauntlet_match, gauntlet_offer, gauntlet_player, gauntlet, "
+        jdbc.execute("truncate player_duel, gauntlet_bot_duel, gauntlet_match_report, gauntlet_match, gauntlet_offer, gauntlet_player, gauntlet, "
                 + "card_print, card_text_version, card, card_set, catalog_sync, user_identity, app_user restart identity cascade");
         for (int i = 1; i <= 12; i++) card("Monster " + i, 1000 + i, "Effect Monster");
         for (int i = 1; i <= 6; i++) card("Spell " + i, 2000 + i, "Spell Card");
@@ -132,6 +134,38 @@ class SoloGauntletTest {
         gauntlets.delete(id, alice);
         assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet", Integer.class));
         assertEquals(0, jdbc.queryForObject("select count(*) from gauntlet_match", Integer.class));
+    }
+
+    /** YGO-292 (Theo): deleting a bot duel before it's over is a loss, as conceding is; once recorded, a delete changes nothing. */
+    @Test
+    void deletingAnUnfinishedBotDuelIsALoss() {
+        String id = gauntlets.create(new CreateRequest("Solo", CUTOFF, null, SMALL, true), alice);
+        draftAll(id, alice);
+        long g = jdbc.queryForObject("select id from gauntlet where name = 'Solo'", Long.class);
+        long me = jdbc.queryForObject("select p.id from gauntlet_player p join app_user u on u.id = p.user_id where u.display_name = 'Alice'", Long.class);
+        long bot = jdbc.queryForObject("select p.id from gauntlet_player p join app_user u on u.id = p.user_id where u.system_key = 'gauntlet-bot'", Long.class);
+        UUID playing = botDuel(g, me, bot), won = botDuel(g, me, bot);
+        org.mockito.Mockito.when(service.get(playing)).thenReturn(new com.ygoleague.duels.DuelServiceClient.Summary(playing, "ACTIVE", null, 4));
+        org.mockito.Mockito.when(service.get(won)).thenReturn(new com.ygoleague.duels.DuelServiceClient.Summary(won, "FINISHED",
+                new com.ygoleague.duel.api.DuelResult(0, com.ygoleague.duel.api.DuelResult.Reason.LP, 1, 5, List.of(8000, 0)), 40));
+
+        assertEquals(HttpStatus.NOT_FOUND, status(() -> botDuels.delete(playing, bob.userId())), "only hers");
+        botDuels.delete(playing, alice.userId());
+        botDuels.delete(won, alice.userId());   // finished but not yet recorded: recorded as it ended
+        List<MatchView> ms = results.results(id, alice).matches();
+        assertEquals(2, ms.size());
+        assertEquals(1, ms.stream().filter(m -> m.gamesA() == 0 && m.gamesB() == 1).count(), "the deleted one lost");
+        assertEquals(1, ms.stream().filter(m -> m.gamesA() == 1 && m.gamesB() == 0).count(), "the finished one won");
+        assertEquals(0, jdbc.queryForObject("select count(*) from player_duel", Integer.class));
+        org.mockito.Mockito.verify(service).delete(playing);
+    }
+
+    UUID botDuel(long g, long me, long bot) {
+        UUID duel = UUID.randomUUID();
+        jdbc.update("insert into player_duel (duel_id, player, user_id, purpose) values (?, 0, ?, 'PRACTICE')", duel, alice.userId());
+        jdbc.update("insert into gauntlet_bot_duel (duel_id, gauntlet_id, player_id, bot_player_id, user_id) values (?, ?, ?, ?, ?)",
+                duel, g, me, bot, alice.userId());
+        return duel;
     }
 
     @Test

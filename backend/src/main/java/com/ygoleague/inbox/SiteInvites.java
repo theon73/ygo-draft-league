@@ -193,6 +193,15 @@ public class SiteInvites {
     public Joined accept(String inviteId, CurrentUser user) {
         Invite i = mine(inviteId, user);
         if (i.status().equals("DECLINED")) throw new ResponseStatusException(HttpStatus.CONFLICT, "You declined this invite");
+        if (!i.status().equals("PENDING")) {
+            // YGO-292: an invite joins once. Used before, it ran the join again, so a removed member was back in with a
+            // click; closed ones (an archived league, a removal) worked too. Accepting again while still in is fine.
+            if (i.status().equals("ACCEPTED")) {
+                Joined still = stillIn(i, user.userId());
+                if (still != null) return still;
+            }
+            throw new ResponseStatusException(HttpStatus.GONE, "This invite can't be used any more: ask for a new one");
+        }
         if (i.gauntletId() != null && !jdbc.sql("""
                         select status = 'OPEN' and archived_at is null from gauntlet where id = :g""")
                 .param("g", i.gauntletId()).query(Boolean.class).single()
@@ -204,13 +213,23 @@ public class SiteInvites {
         Joined joined = i.gauntletId() != null
                 ? new Joined(gauntlets.joinByInvite(i.gauntletId(), user.userId()), null)
                 : new Joined(null, membership.joinByInvite(i.leagueId(), user.userId()));
-        if (i.status().equals("PENDING")) {
-            close(i.id(), "ACCEPTED");
-            String link = joined.gauntletId() != null ? "/gauntlets/" + joined.gauntletId() : "/leagues/" + joined.leagueId();
-            inbox.send(i.inviter(), Note.of(Kind.INVITE_ACCEPTED, user.userId(), user.displayName() + " joined " + i.name(),
-                    i.gauntletId() != null ? "They accepted your invite to the Gauntlet." : "They accepted your invite to the league.", link));
-        }
+        close(i.id(), "ACCEPTED");
+        String link = joined.gauntletId() != null ? "/gauntlets/" + joined.gauntletId() : "/leagues/" + joined.leagueId();
+        inbox.send(i.inviter(), Note.of(Kind.INVITE_ACCEPTED, user.userId(), user.displayName() + " joined " + i.name(),
+                i.gauntletId() != null ? "They accepted your invite to the Gauntlet." : "They accepted your invite to the league.", link));
         return joined;
+    }
+
+    /** Where an accepted invite took you, if you're still there; else null. */
+    private Joined stillIn(Invite i, long userId) {
+        if (i.gauntletId() != null) {
+            boolean in = jdbc.sql("select exists (select 1 from gauntlet_player where gauntlet_id = :g and user_id = :u)")
+                    .param("g", i.gauntletId()).param("u", userId).query(Boolean.class).single();
+            return in ? new Joined(ids.encode(PublicIdType.GAUNTLET, i.gauntletId()), null) : null;
+        }
+        boolean in = jdbc.sql("select exists (select 1 from league_member where league_id = :l and user_id = :u)")
+                .param("l", i.leagueId()).param("u", userId).query(Boolean.class).single();
+        return in ? new Joined(null, ids.encode(PublicIdType.LEAGUE, i.leagueId())) : null;
     }
 
     @Transactional
