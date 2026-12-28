@@ -27,6 +27,7 @@ import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import HeaderMenu, { type HeaderMenuItem } from "../../components/HeaderMenu";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useSession } from "../../auth/session";
 // The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
@@ -132,6 +133,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
+  useDuelScreen();
   const [theme, setTheme] = useTheme();   // the site's theme, dark or light (YGO-238, YGO-246)
   // YGO-240: from tablet width up the board has a left column (the players, the turn, and the phases when the field's
   // middle row holds Extra Monster Zones). The same breakpoint as the stylesheet's workspace rules.
@@ -526,6 +528,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     return <button type="button" className="link duel-report" onClick={() => void onReport()} title={`Report ${name}'s uploaded ${what}`}>Report picture</button>;
   };
 
+  const canConcede = !finished && inSeat && !hand.handTest;
+  const askConcede = async () => {
+    if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
+  };
+
   return (
     <SidesContext.Provider value={sides}>
     <LooksContext.Provider value={duelLooks.looks}>
@@ -563,14 +570,10 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           </span>
         )}
         {inSeat && hand.summary?.purpose === "PRACTICE" && <WatchLink duelId={duelId} />}
-        {!finished && inSeat && !hand.handTest && (
-          <button type="button" className="link duel-concede"
-            onClick={async () => {
-              if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
-            }}>
-            Concede
-          </button>
-        )}
+        {canConcede && <button type="button" className="link duel-concede" onClick={() => void askConcede()}>Concede</button>}
+        {/* YGO-281: on a phone the site's top bar is gone during a duel; this menu holds what it and this line had. */}
+        <DuelMenu duelId={inSeat && hand.summary?.purpose === "PRACTICE" ? duelId : null}
+                  onConcede={canConcede ? () => void askConcede() : undefined} />
       </div>
 
       <div className="duel-layout">
@@ -1030,9 +1033,10 @@ function WatchResult({ state, watch }: { state: DuelState; watch: Watching }) {
  * A practice duel's "Copy link to watch" (YGO-194): its own link, which anyone else signed in opens as a spectator
  * (neither hand nor Set card shown; the bot's moves played out like a person's).
  */
-function WatchLink({ duelId }: { duelId: string }) {
+function useCopyWatchLink(duelId: string | null) {
   const toast = useToast();
-  const copy = async () => {
+  return async () => {
+    if (!duelId) return;
     const link = `${location.origin}/duels/${duelId}`;
     try {
       await navigator.clipboard.writeText(link);
@@ -1041,6 +1045,46 @@ function WatchLink({ duelId }: { duelId: string }) {
       toast(`Couldn't copy: the link is ${link}`, "bad");
     }
   };
+}
+
+/**
+ * While a duel is open (YGO-281): on a phone, held either way, the site's top bar and footer give their room to the
+ * board (the stylesheet, `html.duel-screen`); the duel's own line and its menu take their place.
+ */
+function useDuelScreen() {
+  useEffect(() => {
+    document.documentElement.classList.add("duel-screen");
+    return () => document.documentElement.classList.remove("duel-screen");
+  }, []);
+}
+
+/**
+ * The duel's menu on a phone (YGO-281, Theo: the duel goes full screen there): the duel's own actions (copy the watch
+ * link, concede) and the site's main pages, which the hidden top bar had. Wider screens keep the top bar, and the
+ * line's own links, and never show it.
+ */
+function DuelMenu({ duelId, onConcede }: { duelId: string | null; onConcede?: () => void }) {
+  const copy = useCopyWatchLink(duelId);
+  const items: HeaderMenuItem[] = [];
+  if (duelId) items.push({ kind: "button", label: "Copy link to watch", hint: "Anyone signed in can watch, without seeing your hand", onClick: () => void copy() });
+  if (onConcede) items.push({ kind: "button", label: "Concede", hint: "It counts as a loss", danger: true, onClick: onConcede });
+  if (items.length) items.push({ kind: "divider" });
+  // The top bar's pages (App.tsx), in its order.
+  items.push(
+    { kind: "link", to: "/", label: "Home" },
+    { kind: "link", to: "/gauntlets", label: "Gauntlet" },
+    { kind: "link", to: "/duels", label: "Bot Duel" },
+    { kind: "link", to: "/duels/players", label: "Player Duel" },
+    { kind: "link", to: "/leagues", label: "Leagues" },
+    { kind: "link", to: "/decks", label: "Decks" },
+    { kind: "link", to: "/cards", label: "Card Database" },
+  );
+  return <HeaderMenu className="duel-phone-menu" label="Menu" align="right" items={items}
+                     trigger={<>Menu <span className="menu-caret" aria-hidden="true" /></>} />;
+}
+
+function WatchLink({ duelId }: { duelId: string }) {
+  const copy = useCopyWatchLink(duelId);
   return (
     <button type="button" className="link sm duel-share" onClick={() => void copy()}
             title="Anyone signed in with the link can watch this duel live, without seeing your hand">

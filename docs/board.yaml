@@ -219,6 +219,25 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
+  - id: mobile-ux
+    title: "Mobile UX: YGO-281 to YGO-285 (docs/mobile-ux.md)"
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-28: players find phones "playable but poorly optimized". Built overnight, committed and not pushed,
+      one ticket each: 281 the duel full screen on a phone, 282 a sideways layout, 283 reading cards (tap menu, Read,
+      press and hold), 284 reading and tapping the duel upright, 285 taps and text across the site. The audit, the
+      changes and the calls for Theo are in docs/mobile-ux.md.
+
+  - id: security-review
+    title: Security review of the site
+    status: idea
+    epic: platform
+    notes: >
+      Theo, 2026-12-28: look for vulnerabilities across the site (league access, duels and the duel service, uploads
+      and cosmetics, auth and sessions, admin tools, the Worker and hosting) and grade each by severity and by how
+      hard it is to exploit and to fix.
+
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"
     status: idea

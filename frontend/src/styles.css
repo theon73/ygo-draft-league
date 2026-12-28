@@ -3867,6 +3867,32 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-preview, html.workspace .duel-preview.empty { display: flex; flex-direction: column; text-align: center; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back { width: 100%; }
 }
+/* ---- A duel on a phone (YGO-281, Theo: the duel goes full screen there) ----------------------------------------------
+   Upright (up to 760px wide) or sideways (a short screen with a finger for a pointer, so a short desktop window keeps
+   its top bar): the site's top bar and footer give their room to the board. The duel's own line is the bar: back, the
+   turn, and a menu with what the top bar and the line's links had. A challenge arriving still shows: its toasts live in
+   the top bar, so the bar stays, empty, and lets them through. */
+.duel-phone-menu { display: none; }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  html.duel-screen .topbar { position: static; border: 0; background: none; backdrop-filter: none; }
+  html.duel-screen .topbar .wrap { min-height: 0; padding: 0; }
+  html.duel-screen .topbar .wrap > :not(.challenge-toasts) { display: none; }
+  html.duel-screen .site-footer { display: none; }
+  html.duel-screen main.wrap { padding-top: 0.35rem; padding-bottom: 0.75rem; }
+  /* Back, the turn and the menu on the first line; anything else (a replay's controls, badges) on the next. */
+  html.duel-screen .duel-topline { margin-bottom: 0.35rem; gap: 0.25rem 0.6rem; }
+  html.duel-screen .duel-topline > * { order: 1; }
+  html.duel-screen .duel-topline > :is(a:first-child, .duel-turn) { order: -2; }
+  html.duel-screen .duel-topline > a:first-child { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  html.duel-screen .duel-topline > .duel-phone-menu { order: -1; display: inline-flex; margin-left: auto; }
+  html.duel-screen .duel-topline :is(.duel-share, .duel-concede) { display: none; }
+  .duel-phone-menu .header-menu-button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--surface); }
+  .duel-phone-menu .header-menu-list { top: calc(100% + 0.35rem); }
+  .duel-phone-menu .header-menu-list :is(a, button) { min-height: 2.75rem; padding: 0.6rem 0.75rem; font-size: 1rem; }
+  .duel-phone-menu .header-menu-list { white-space: normal; width: min(20rem, calc(100vw - 1.5rem)); }
+}
+
 /* ---- The Arena field (YGO-239) ----------------------------------------------------------------------------------
    A night sky behind the board and a floor grid under the mat; the mat tilted away from tablet width up (flat on a
    phone, where every pixel of a zone counts); each side's zones lit in its player's colour; the card back; your

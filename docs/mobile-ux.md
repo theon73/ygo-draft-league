@@ -1,0 +1,87 @@
+# Mobile UX (YGO-281 to YGO-285)
+
+Theo's players, December 2026: on a phone the site is "playable but poorly optimized: hard to interact with and read
+text". This is what a phone-sized audit found, what each ticket changed, and the calls that came up on the way.
+
+**Audited:** 28 Dec 2026, overnight. A live practice duel against the bot, on a phone held upright (390 × 844) and
+sideways (844 × 390), with touch on. Also Home, Bot Duel, a league's Overview, a draft, Decks and the Card Database.
+Two things were measured on every screen:
+- **Small taps:** anything to tap that's under 44 px either way. That's Apple's minimum; Android's is 48.
+- **Small text:** anything under 12 px.
+
+## What the audit found
+
+### The duel, upright
+
+- **Room:** the site's top bar stays pinned at the top during a duel, about 150 px of an 844 px screen. The duel's own
+  line under it adds about 100 more, and "Concede" wraps onto a line of its own. Once you scroll, the bar hides the
+  opponent's half.
+- **Tiny text:**
+  - Zone captions ("Field Zone") are 5.8 px, pile labels ("GY 0", "Deck 35") 7.3 px and phase names 8.7 px.
+  - The "commissioner" / status badges elsewhere on the site are 10 px.
+- **Tiny taps:**
+  - Hand cards are 33 × 41 px; zones and piles 33 × 33.
+  - Copy link to watch and Concede are 15 px tall.
+  - The tabs are 24 px tall.
+- **Reading a card:** its text is in the side panel, which on a phone is about a screen and a half below the board,
+  under Battle / End turn and the tabs. While a choice sheet is open (a search, a target), that panel is covered, so
+  the cards you're choosing between can't be read at all.
+- **Choosing a zone:** every summon asks for a zone, on 33 px targets. The bar says "click a highlighted zone" on a
+  touch screen; elsewhere it says "click a card with a lit outline", and prompt sheets say "Click the card to use its
+  effect".
+- **The lit phase:** the highlight behind the current phase ends up between two phases after the screen changes size
+  (turning the phone, the keyboard). It's placed after each move, never on a resize.
+
+### The duel, sideways
+
+The phone gets the desktop layout: it goes by width alone, and a phone on its side is 844 px wide. Squeezed into 390 px
+of height:
+- the turn marker and the column of phases sit on top of both players' panels, hiding both Life Point totals and Bob's
+  name;
+- pile labels run into each other ("Banished 0 eyard 0", "Gravey Banished 0");
+- the top of the field (the opponent's hand) and the bottom (the prompt bar) are cut off;
+- the card panel shows only the top of the card's picture, and its text is out of sight.
+
+### Elsewhere
+
+The league pages, decks and the Card Database read reasonably upright. Their problems are small taps:
+- the top bar's links are 14 px tall;
+- `sm` buttons ("Report", "Full schedule") are 26 px tall;
+- info tips and checkboxes are 15 px;
+- the messages bubble covers the right edge of match cards.
+
+## The tickets
+
+| Ticket | What | Status |
+|---|---|---|
+| YGO-281 | A duel on a phone goes full screen: no site top bar or footer, the duel's own slim line with a menu | committed |
+| YGO-282 | A layout for phones held sideways, and the lit phase following a resize | planned |
+| YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | planned |
+| YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click" | planned |
+| YGO-285 | Taps and small text across the rest of the site on phones | planned |
+
+Theo's calls before the work (28 Dec):
+- hide the top bar in duels on phones;
+- make sideways the best phone layout while still fixing upright, with a one-time tip suggesting it;
+- for reading cards, do all three: the menu, a Read button and press-and-hold;
+- keep asking for zones, with bigger targets and a "Leftmost free" shortcut.
+
+### YGO-281: the duel full screen on a phone
+
+**Problem:** the top bar took about a fifth of an upright phone, all duel long, and covered the opponent's half when
+scrolled.
+
+**Change:** on a phone, held either way, the top bar and footer are gone during a duel (`html.duel-screen`).
+- The duel's line is the bar: "← Duels" (or the match), the turn, and a Menu button.
+- The menu has Copy link to watch and Concede (each with a one-line hint), then the site's pages: Home, Gauntlet, Bot
+  Duel, Player Duel, Leagues, Decks and Card Database.
+- Its items are 44 px tall.
+- Desktops and tablets keep everything as it was.
+- A challenge from another player still pops up: its toasts live in the top bar, which stays in the page, empty.
+
+**Phone means** up to 760 px wide, or sideways: a screen under 500 px tall with a finger for a pointer, so a short
+desktop window keeps its top bar.
+
+**For Theo:**
+- **No bell or account menu in a duel:** both are gone on a phone, so there's no way to see notifications without
+  leaving. The menu could show them if you'd like.
