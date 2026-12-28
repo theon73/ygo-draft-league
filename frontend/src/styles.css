@@ -4954,3 +4954,29 @@ html .duel-reader-layer .duel-card-text { max-height: none; overflow: visible; f
 /* The Battle button off (the opponent's turn, a prompt): plain, so it doesn't look like the move to make. */
 html[data-theme] .duel-action-next:disabled { background-color: var(--surface); background-image: none; color: var(--text-3);
   border: 1.5px solid var(--border); box-shadow: 0 4px 0 var(--border); }
+
+/* ---- Touch screens across the site (YGO-285) --------------------------------------------------------------------------
+   With a finger for a pointer, what's tapped is at least about 40px tall, or (for the top bar's links, info tips and
+   the bell, where a taller box would move the page around) has a hit area that reaches that far without changing the
+   layout. On a phone, badges and pills are read at 11 to 12px, not 10, and the page leaves room under its end for the
+   messages bubble. */
+@media (pointer: coarse) {
+  button.sm, a.button.sm { min-height: 2.75rem; padding-block: 0.4rem; }
+  nav.tabs > :is(a, button) { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  nav.tabs.small > :is(a, button) { min-height: 2.5rem; }
+  button.chip { min-height: 2.5rem; }
+  input[type="checkbox"], input[type="radio"] { width: 1.3rem; height: 1.3rem; vertical-align: -0.3rem; }
+  label.check { padding: 0.45rem 0; }
+  :is(.topnav > a, .topnav button.header-menu-button, button.info-tip, .bell-button, .league-bar .crumb) { position: relative; }
+  :is(.topnav > a, .topnav button.header-menu-button, .bell-button, .league-bar .crumb)::after { content: ""; position: absolute;
+    inset: -0.75rem -0.4rem; }
+  button.info-tip::after { content: ""; position: absolute; inset: -0.75rem; border-radius: 50%; }
+  .layout-toggle > button { min-height: 2.5rem; }
+  button.menu-button { min-width: 2.75rem; min-height: 2.75rem; }
+  .site-footer nav a { display: inline-block; padding-block: 0.55rem; }
+}
+@media (max-width: 760px) {
+  .badge { font-size: 0.78rem; }
+  .pill { font-size: 0.8rem; }
+  body:has(.chat-bubble) main.wrap { padding-bottom: 5.5rem; }
+}

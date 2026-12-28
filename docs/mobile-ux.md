@@ -58,7 +58,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 | YGO-282 | A layout for phones held sideways, the lit phase following a resize, a one-time tip to turn the phone | committed |
 | YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | committed |
 | YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click", Leftmost free, Use it | committed |
-| YGO-285 | Taps and small text across the rest of the site on phones | planned |
+| YGO-285 | Taps and small text across the rest of the site on phones | committed |
 
 Theo's calls before the work (28 Dec):
 - hide the top bar in duels on phones;
@@ -193,3 +193,55 @@ phone) closes it.
   Desktop keeps "Extra Monster Zone".
 - **"Leftmost free" on desktops too:** it's useful with a mouse as well. Say if it should be phones only.
 - **"Use it" and "Don't use it"** replace the old "No" (the folded dialog already said "Don't use it").
+
+### YGO-285: taps and small text across the site
+
+**Problem:**
+- The top bar's links were 14 to 22 px tall, small buttons ("Report", "Full schedule") 26 px, tabs 25 px, tick boxes
+  and info tips 15 px.
+- Badges ("commissioner") and pills ("In progress") were 10 px.
+- The messages bubble covered the end of the page.
+
+**Change:**
+- **With a finger for a pointer** (any width, tablets included):
+  - small buttons, page tabs and ⋯ menus are at least 40 px tall;
+  - chips and toggles ("Bot decks / Your decks") are 36 px;
+  - tick boxes are 19 px, with more room around their labels;
+  - the footer's links are taller.
+- **Hit areas that change nothing on screen:** the top bar's links, the bell, the breadcrumb and info tips reach about
+  12 px further than they're drawn. A taller top bar would have pushed every page down.
+- **On a phone:**
+  - badges and pills are 11 to 12 px;
+  - pages with the messages bubble leave room under their end, so the last card can scroll clear of it.
+
+Desktops with a mouse are unchanged.
+
+**For Theo:**
+- **40 px, not 44:** Apple's minimum is 44 px. At 44 the league pages' rows of "Report" buttons and the tab track got
+  bulky; 40 is what Material's dense layouts use. Easy to raise in the `(pointer: coarse)` block at the end of
+  styles.css.
+- **Not changed:**
+  - inline links in sentences (exempt from tap-size guidance, and growing them moves text);
+  - the Card Database's long filter lists, which are taller now (each tick box row is 36 px) but stay folded inside
+    "More filters".
+
+## For Theo, all in one place
+
+1. **YGO-281:** no bell or account menu in a duel on a phone. Should the duel's Menu show notifications?
+2. **YGO-282:** phones narrower than 761 px sideways (the iPhone SE) keep the upright layout; bringing them in is a
+   bigger change. And a bot's deck name is hidden in the sideways player strip.
+3. **YGO-283:** the tap menu is a text sheet only when upright; sideways it stays the small menu, with the text in the
+   panel beside the field. Hold time is 450 ms.
+4. **YGO-284:**
+   - the "EMZ" and "Pend" captions on phones;
+   - "Leftmost free" shows on desktops too;
+   - the effect dialog says "Use it / Don't use it".
+5. **YGO-285:** taps are 40 px rather than Apple's 44.
+
+**Not done:** a turn passing unseen when you've scrolled away from the board upright. With the top bar gone in a duel
+(YGO-281), the board fills more of the screen, so I left it. It's worth asking players whether it still happens.
+
+**How it was checked:** each ticket was screenshotted on a phone held upright (390 × 844) and sideways (844 × 390, and
+780 × 330 for a browser's bars), with touch on, plus a desktop (1280 × 800). The duels were live ones against the bot:
+Master Rule 5 and Master Rule 3, the latter for a board with no Extra Monster Zones. Everything ran on a copy of the dev
+database, on my own ports. The frontend tests and build pass after each ticket.
