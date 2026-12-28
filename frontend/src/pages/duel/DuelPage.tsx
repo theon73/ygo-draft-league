@@ -36,6 +36,9 @@ import { currentAttack } from "./quietBattle";
 import { CardBack, LooksContext, backSeat } from "../../components/Look";
 import { type OthersUploads, useDuelLooks, useOthersUploadsSetting } from "./looks";
 
+/** A phone held sideways (YGO-282): a short, wide screen with a finger for a pointer. Mirrored in styles.css. */
+const SIDEWAYS = "(min-width: 761px) and (max-height: 500px) and (pointer: coarse)";
+
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a lit outline opens a menu
  * of its actions where you click it; cards you can pick light up where they are; questions that aren't about a card on
@@ -138,6 +141,9 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // YGO-240: from tablet width up the board has a left column (the players, the turn, and the phases when the field's
   // middle row holds Extra Monster Zones). The same breakpoint as the stylesheet's workspace rules.
   const wide = useMediaQuery("(min-width: 761px)");
+  // YGO-282: a phone held sideways. What's asked moves from under your hand to the right-hand column, so the field
+  // gets the screen's whole height. The same query as the stylesheet's sideways rules.
+  const sideways = useMediaQuery(SIDEWAYS);
   const { session } = useSession();
   const confirm = useConfirm();
   const watching = watch !== undefined;
@@ -575,6 +581,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         <DuelMenu duelId={inSeat && hand.summary?.purpose === "PRACTICE" ? duelId : null}
                   onConcede={canConcede ? () => void askConcede() : undefined} />
       </div>
+      <RotateTip />
 
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
@@ -584,7 +591,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} extra={reportFor(1 - board.seat, players.them.name)} />
           <TurnMarker turn={board.turn} whose={turnLine} mine={myTurn} rail={rail ? phases : undefined} />
           <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={setting ? setting.zones : zones} pickedZones={new Set(pickedZones)} onCard={onCard}
-            onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
+            onHover={setHovered} onZone={onZone} middle={sideways ? null : middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={rail ? undefined : phases} />
           <PlayerPanel player={players.me} mine seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]}
@@ -614,6 +621,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {fx.ending && <EndOverlay state={state} />}
         </div>
 
+        {sideways && <div className="duel-side-ask">{middle}</div>}
         <aside className="duel-sidebar">
           <nav className="tabs small duel-tabs" aria-label="Side panel" role="tablist">
             {(hand.handTest && !replay ? HAND_TEST_TABS : SIDE_TABS).map(([id, label]) => (
@@ -731,18 +739,31 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
   const list = useRef<HTMLOListElement>(null);
   const light = useRef<HTMLLIElement>(null);
   const placed = useRef(false);
-  useLayoutEffect(() => {
+  // `jump`: no slide (the first place, or the strip changed size, as when a phone turns: YGO-282).
+  const place = useCallback((jump: boolean) => {
     const el = light.current, cur = list.current?.querySelector<HTMLElement>("li.current");
     if (!el) return;
     if (!cur) { el.style.opacity = "0"; return; }
-    if (!placed.current) el.style.transition = "none"; // the first place: no slide in from the left
+    if (jump) el.style.transition = "none";
     el.style.opacity = "1";
     // A column of phases (YGO-154) or a row: the light follows either way.
     el.style.width = `${cur.offsetWidth}px`;
     el.style.height = `${cur.offsetHeight}px`;
     el.style.transform = `translate(${cur.offsetLeft}px, ${cur.offsetTop}px)`;
-    if (!placed.current) { void el.offsetWidth; el.style.transition = ""; placed.current = true; }
+    if (jump) { void el.offsetWidth; el.style.transition = ""; }
+  }, []);
+  useLayoutEffect(() => {
+    place(!placed.current);
+    placed.current = true;
   });
+  // Measured after each render, the light stayed where the phase had been when the screen changed size (YGO-282).
+  useEffect(() => {
+    const strip = list.current;
+    if (!strip || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => place(true));
+    watch.observe(strip);
+    return () => watch.disconnect();
+  }, [place]);
   return (
     <ol ref={list} className={`duel-phases ${mine ? "mine" : "theirs"}`} aria-label="Phases">
       <li ref={light} className="duel-phase-light" aria-hidden="true" />
@@ -1082,6 +1103,30 @@ function DuelMenu({ duelId, onConcede }: { duelId: string | null; onConcede?: ()
   return <HeaderMenu className="duel-phone-menu" label="Menu" align="right" items={items}
                      trigger={<>Menu <span className="menu-caret" aria-hidden="true" /></>} />;
 }
+
+/**
+ * Once, on a phone held upright (YGO-282, Theo: "landscape best"): the board is bigger sideways. Only where turning the
+ * phone gets the sideways layout (a screen at least 761px long); turning it, or the ✕, puts the tip away for good.
+ */
+function RotateTip() {
+  const upright = useMediaQuery(UPRIGHT_PHONE);
+  const sideways = useMediaQuery(SIDEWAYS);
+  const [seen, setSeen] = useStored(ROTATE_TIP_KEY, readSeen, writeSeen);
+  useEffect(() => { if (sideways && !seen) setSeen(true); }, [sideways, seen, setSeen]);
+  const roomy = Math.max(window.screen.width, window.screen.height) >= 761;
+  if (seen || !upright || !roomy) return null;
+  return (
+    <p className="duel-rotate-tip" role="note">
+      <span className="duel-rotate-icon" aria-hidden="true">⟳</span>
+      <span>Turn your phone for a bigger board</span>
+      <button type="button" className="link" onClick={() => setSeen(true)} aria-label="Hide this tip">✕</button>
+    </p>
+  );
+}
+const UPRIGHT_PHONE = "(max-width: 760px) and (pointer: coarse) and (orientation: portrait)";
+const ROTATE_TIP_KEY = "duel.rotateTip";
+const readSeen = (s: string | null) => s === "seen";
+const writeSeen = (v: boolean) => (v ? "seen" : "");
 
 function WatchLink({ duelId }: { duelId: string }) {
   const copy = useCopyWatchLink(duelId);

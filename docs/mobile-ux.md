@@ -55,7 +55,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 | Ticket | What | Status |
 |---|---|---|
 | YGO-281 | A duel on a phone goes full screen: no site top bar or footer, the duel's own slim line with a menu | committed |
-| YGO-282 | A layout for phones held sideways, and the lit phase following a resize | planned |
+| YGO-282 | A layout for phones held sideways, the lit phase following a resize, a one-time tip to turn the phone | committed |
 | YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | planned |
 | YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click" | planned |
 | YGO-285 | Taps and small text across the rest of the site on phones | planned |
@@ -85,3 +85,45 @@ desktop window keeps its top bar.
 **For Theo:**
 - **No bell or account menu in a duel:** both are gone on a phone, so there's no way to see notifications without
   leaving. The menu could show them if you'd like.
+
+### YGO-282: a phone held sideways
+
+**Problem:** sideways, a phone got the desktop layout squeezed into 390 px of height.
+- The turn and the phases sat on top of both players' Life Points.
+- Pile labels ran together.
+- The top and bottom of the field were cut off.
+- The card panel's text was out of sight.
+
+**Change:** a layout of its own for a short, wide screen with a finger for a pointer. The field takes the screen's
+whole height.
+- **Left column:** each player is a strip (name, picture, Life Points, bar), with the turn as a tag and the phases in a
+  tight column between them.
+- **Field:** zones are 41 px on an 844 × 390 phone, against 33 px upright. Piles use their short labels ("GY 3").
+- **Right column, top to bottom:**
+  - "← Duels" and the Menu;
+  - what's asked (the bar that sat under your hand);
+  - the card panel, with a small picture and the text beside and under it, scrolling on its own;
+  - Battle and End turn side by side.
+- **Shorter screens:** at 360 px or less (a browser's bars showing) the left column tightens further. Checked at
+  780 × 330.
+- **Pre-Master Rule 4 duels** (the 2008 format, no Extra Monster Zones): the phases stay a row across the field's
+  middle, and the left column holds the players and the turn.
+- **How:** `.duel-layout` becomes `display: contents`, so the page itself is the grid and the duel's line sits over
+  the right-hand column only. The bar of what's asked is rendered in that column, not in the field
+  (`SIDEWAYS` in DuelPage.tsx, the same query as the stylesheet's).
+
+**The lit phase** now follows a resize (a ResizeObserver on the strip). It had stayed where the phase was before the
+phone turned.
+
+**The tip:** on a phone held upright, once: "Turn your phone for a bigger board", with a ✕. Turning the phone counts as
+seeing it. It's stored in this browser (`duel.rotateTip`).
+
+**For Theo:**
+- **Small phones:** the sideways layout starts at 761 px wide, where the site's desktop rules start. Phones narrower
+  than that when sideways (iPhone SE 667 × 375, iPhone 12/13 mini 812 × 375 is fine) keep the upright layout, and the
+  tip doesn't show on them. Bringing them in means moving the desktop rules off a width-only breakpoint, a bigger
+  change. It's worth it only if your players have such phones.
+- **The opponent's deck name is hidden sideways:** a bot's "Skill Drain (March 2008)" line didn't fit the strip. It's
+  still in the log and upright.
+- **Dialogs cover the field:** a choice sheet sideways sits over the field, not in the right-hand column. YGO-283's Read
+  button makes the cards in it readable.
