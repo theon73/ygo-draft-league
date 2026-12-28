@@ -10,6 +10,7 @@ import {
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
+import { CardReader, Readable, ReaderContext, useReaderValue } from "./CardReader";
 import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
 import { chipsOf, frameOf, statsOf } from "./cardFacts";
@@ -306,6 +307,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     send(a);
   }, [send]);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // YGO-283: a card full screen (held, or its Read strip in a sheet), over the board and any sheet.
+  const [reading, setReading] = useState<CardRef | null>(null);
+  const openReader = useCallback((c: CardRef) => { setMenu(null); setReading(c); }, []);
+  const closeReader = useCallback(() => setReading(null), []);
+  const reader = useReaderValue(openReader);
 
   const actions = useMemo(() => cardActions(prompt), [prompt]);
   const spec = useMemo(() => pickSpec(prompt), [prompt]);
@@ -344,9 +350,10 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const elsewhere = actions.filter((a) => spotOf(a.card, board).kind === "none");
 
   function openActions(card: CardRef, e: MouseEvent, list: Action[], extra: MenuItem[] = []) {
-    if (!list.length && !extra.length) return;
+    // YGO-283: on a phone held upright the menu is a sheet with the card's text, so any card you know opens it.
+    if (!list.length && !extra.length && (wide || !card.code)) return;
     const name = card.code ? card.name ?? "Card" : "Face-down card";
-    setMenu(menuAt(e, name, [...list.map((a) => ({
+    setMenu(menuAt(e, name, card, [...list.map((a) => ({
       label: a.label,
       onSelect: () => {
         if (a.attack) {
@@ -431,7 +438,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         <ChainContext board={board} last={log[0]?.text} />
         <div className="duel-picker duel-chain-cards">
           {cards.map(({ card, list }) => (
-            <button key={cardKey(card)} type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
+            <Readable key={cardKey(card)} card={card}>
+            <button type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
               onMouseEnter={() => setHovered(card)} onFocus={() => setHovered(card)}
               onClick={(e) => (list.length === 1 ? answer(list[0].answer) : openActions(card, e, list))}>
               <span className="duel-pick-art">
@@ -445,6 +453,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
               <small>{card.name ?? "Face-down card"}</small>
               {aimed.has(cardKey(card)) && <small className="duel-pick-aimed">Targeted by Chain Link {aimed.get(cardKey(card))!.join(", ")}</small>}
             </button>
+            </Readable>
           ))}
         </div>
         <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : "Click a card to chain it."}</p>
@@ -542,6 +551,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   return (
     <SidesContext.Provider value={sides}>
     <LooksContext.Provider value={duelLooks.looks}>
+    <ReaderContext.Provider value={reader}>
     <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
         {head}
@@ -641,8 +651,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         </aside>
         {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} />}
       </div>
-      {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
+      {menu && <ActionMenu menu={menu} onClose={closeMenu} sheet={!wide}
+        read={!wide && menu.card?.code ? <CardPreview card={menu.card} board={board} /> : undefined} />}
+      {reading && <CardReader onClose={closeReader}><CardPreview card={reading} board={board} /></CardReader>}
     </div>
+    </ReaderContext.Provider>
     </LooksContext.Provider>
     </SidesContext.Provider>
   );
@@ -1227,7 +1240,8 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
             {[...cards].reverse().map((c) => {
               const own = ownActions(c);
               return (
-                <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
+                <Readable key={c.sequence} card={c}>
+                <button type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
                   {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. Your own
                       Extra Deck shows every card's face, the face-up ones (Pendulum Monsters, YGO-188) marked. */}
@@ -1235,6 +1249,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
                   <small>{!c.known ? "Face-down card" : ownExtra ? `${c.name}${isFaceDown(c.position) ? "" : " (face-up)"}`
                     : `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}`}</small>
                 </button>
+                </Readable>
               );
             })}
           </div>

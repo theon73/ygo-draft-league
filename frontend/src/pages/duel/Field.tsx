@@ -5,6 +5,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
   scaleLabel } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
+import { useReader } from "./CardReader";
 import { fanOf } from "./fan";
 import { backingFor, rgbTriple } from "../../components/ColourChoice";
 import { CardBack, LookFill, LooksContext, backSeat } from "../../components/Look";
@@ -264,6 +265,7 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
   // An unknown card is a back too: the hidden rest of an opponent's hand that is partly public (YGO-183, Mind on Air).
   const faceDown = (onField && isFaceDown(card.position)) || !card.known;
   const peek = faceDown ? props.peeks?.get(cardKey(card)) : undefined;
+  const reader = useReader();   // YGO-283: a finger held on the card opens it full screen
   // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
   const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
   // The animations find cards on the field by place (not in your hand: its cards shift as it changes).
@@ -284,6 +286,7 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
       data-anchor={anchor}
       style={props.fan}
       onClick={(e) => props.onCard(card, e)}
+      {...reader.hold(peek ?? card)}
       onMouseEnter={() => props.onHover(peek ?? card)}
       onFocus={() => props.onHover(peek ?? card)}
       aria-label={label}

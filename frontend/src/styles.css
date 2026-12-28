@@ -4241,15 +4241,18 @@ html[data-theme] .duel-action-next:active:not(:disabled) { box-shadow: 0 2px 0 v
 
   /* The card panel: a small picture with the text beside and under it, scrolling on its own. */
   html[data-theme] .duel-tabs button { padding: 0.35rem 0.2rem; font-size: 0.72rem; }
-  html.workspace .duel-preview, html.workspace .duel-preview.empty { display: block; padding: 0.5rem 0.6rem; text-align: left; }
-  html.workspace .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { float: left; width: 4.2rem; max-width: none; margin: 0 0.55rem 0.3rem 0; }
-  html.workspace .duel-preview.empty .duel-card-back { width: 2.2rem; }
-  html.workspace[data-theme] .duel-preview h3 { margin-bottom: 0.3rem; font-size: 0.92rem; }
-  html.workspace[data-theme] .duel-card-chips { gap: 0.2rem; }
-  html.workspace[data-theme] .duel-card-chips li { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
-  html.workspace[data-theme] .duel-card-stats { clear: both; gap: 0.3rem; margin-bottom: 0.4rem; }
-  html.workspace[data-theme] .duel-card-stats > div { padding: 0.2rem 0.45rem; }
-  html.workspace[data-theme] .duel-card-stats dd { font-size: 1rem; }
+  html.workspace .duel-sidebar .duel-preview, html.workspace .duel-sidebar .duel-preview.empty { display: block; padding: 0.5rem 0.6rem; text-align: left; }
+  html.workspace .duel-sidebar .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { float: left; width: 4.2rem; max-width: none;
+    margin: 0 0.55rem 0.3rem 0; }
+  html.workspace .duel-sidebar .duel-preview.empty .duel-card-back { width: 2.2rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-preview h3 { margin-bottom: 0.3rem; font-size: 0.92rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-chips { gap: 0.2rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-chips li { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats { clear: both; gap: 0.3rem; margin-bottom: 0.4rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats > div { padding: 0.2rem 0.45rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats dd { font-size: 1rem; }
+  /* A sheet's cards scroll inside a list short enough to leave its buttons in sight. */
+  .duel-dialog .duel-picker { max-height: calc(100dvh - 11rem); }
 
   /* Battle and End turn side by side under the panel. */
   html[data-theme] .duel-actions button, html[data-theme] .duel-action-next { min-height: 2.75rem; font-size: 0.85rem; letter-spacing: 0.06em;
@@ -4883,3 +4886,48 @@ dialog.look-crop { width: min(36rem, calc(100vw - 2 * var(--gutter))); }
 /* Artworks of the chosen card, in the look's shape. */
 dialog.look-picker .avatar-arts button { border-radius: var(--radius-sm); }
 dialog.look-picker .avatar-arts .look-preview-mat { width: 7.5rem; }
+
+/* ---- Reading a card on a phone (YGO-283) -----------------------------------------------------------------------------
+   Upright, a tapped card's menu is a sheet along the bottom with the card's text above its moves. A card in a choice sheet
+   has a Read strip under it (touch screens only), and a card held for a moment, anywhere, opens the reader: the card full
+   screen. With a mouse, hovering shows a card in the side panel, as before. */
+html[data-theme] .duel-menu.sheet { left: 0.5rem; right: 0.5rem; bottom: max(0.5rem, env(safe-area-inset-bottom)); top: auto;
+  max-width: none; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0.45rem; box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.45); }
+html[data-theme] .duel-menu.sheet button { min-height: 2.75rem; font-size: 1rem; }
+html[data-theme] .duel-menu.sheet .duel-menu-title { font-size: 0.85rem; }
+.duel-menu-read { margin-bottom: 0.3rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--border); }
+.duel-menu-read .duel-preview { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.6rem; align-items: start;
+  max-height: 46dvh; overflow-y: auto; padding: 0.3rem 0.35rem; border: 0; background: none; }
+html[data-theme] .duel-menu-read .duel-preview { border: 0; background: none; }
+.duel-menu-read .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { width: 5.5rem; }
+.duel-menu-read .duel-card-text { max-height: none; overflow: visible; font-size: 0.92rem; }
+
+/* A card in a sheet and its Read strip. */
+.duel-pick-wrap { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.duel-pick-wrap > .duel-pick { flex: 1; }
+.duel-pick-read { min-height: 2.2rem; padding: 0 0.4rem; border: 1.5px solid var(--border); border-radius: 9px; background: var(--surface);
+  color: var(--text); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (hover: hover) and (pointer: fine) { .duel-pick-read { display: none; } }
+
+/* Holding a card mustn't select it or bring up the browser's own picture menu. */
+:is(.duel-card, .duel-pick, .duel-pick-wrap) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* The reader: the card's picture large, its text under it, scrolling. */
+.duel-reader-layer { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem max(0.6rem, env(safe-area-inset-bottom)); background: rgba(6, 4, 20, 0.72); }
+.duel-reader { display: flex; flex-direction: column; gap: 0.5rem; width: min(26rem, 100%); max-height: 100%; padding: 0.6rem;
+  border: 2px solid var(--accent); border-radius: 16px; background: var(--surface); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+html .duel-reader-layer .duel-preview { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.2rem; border: 0;
+  background: none; text-align: left; }
+html[data-theme] .duel-reader-layer .duel-preview { border: 0; background: none; }
+html .duel-reader-layer .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { display: block; width: min(15rem, 62vw); max-width: none;
+  margin: 0 auto 0.6rem; float: none; }
+html .duel-reader-layer .duel-card-text { max-height: none; overflow: visible; font-size: 0.95rem; }
+.duel-reader-close { flex: none; min-height: 2.75rem; }
+/* Sideways the card goes beside its text. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .duel-reader { width: min(44rem, 100%); }
+  html .duel-reader-layer .duel-preview { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem; align-items: start; }
+  html .duel-reader-layer .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { width: min(10.3rem, calc((100dvh - 7rem) * 0.686)); margin: 0;
+    position: sticky; top: 0; }
+}

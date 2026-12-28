@@ -56,7 +56,7 @@ The league pages, decks and the Card Database read reasonably upright. Their pro
 |---|---|---|
 | YGO-281 | A duel on a phone goes full screen: no site top bar or footer, the duel's own slim line with a menu | committed |
 | YGO-282 | A layout for phones held sideways, the lit phase following a resize, a one-time tip to turn the phone | committed |
-| YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | planned |
+| YGO-283 | Reading cards on a phone: the text in the tap menu, a Read button in choice sheets, press and hold for a full-screen card | committed |
 | YGO-284 | A duel that's easier to read and tap upright: label sizes, bigger hand cards and zones, "tap" in place of "click" | planned |
 | YGO-285 | Taps and small text across the rest of the site on phones | planned |
 
@@ -120,10 +120,41 @@ seeing it. It's stored in this browser (`duel.rotateTip`).
 
 **For Theo:**
 - **Small phones:** the sideways layout starts at 761 px wide, where the site's desktop rules start. Phones narrower
-  than that when sideways (iPhone SE 667 × 375, iPhone 12/13 mini 812 × 375 is fine) keep the upright layout, and the
-  tip doesn't show on them. Bringing them in means moving the desktop rules off a width-only breakpoint, a bigger
+  than that when sideways keep the upright layout, and the tip doesn't show on them. The iPhone SE (667 × 375) is one;
+  the iPhone 12/13 mini (812 × 375) gets the new layout. Bringing them in means moving the desktop rules off a width-only breakpoint, a bigger
   change. It's worth it only if your players have such phones.
 - **The opponent's deck name is hidden sideways:** a bot's "Skill Drain (March 2008)" line didn't fit the strip. It's
   still in the log and upright.
 - **Dialogs cover the field:** a choice sheet sideways sits over the field, not in the right-hand column. YGO-283's Read
   button makes the cards in it readable.
+
+### YGO-283: reading cards on a phone
+
+**Problem:** upright, a card's text was in the side panel, a screen and a half below the board, and a choice sheet
+covered it. The cards in a search or a cost couldn't be read before choosing.
+
+**Change:** all three of Theo's ways.
+- **Tapping a card, upright:** its menu is a sheet along the bottom of the screen, with the card above its moves:
+  - the picture, type, stats and full text (scrolling if long);
+  - then Normal Summon / Set / … as 44 px rows, and Cancel.
+
+  A card with no move to make (an opponent's face-up card, yours on their turn) opens the same sheet with its text and
+  Close. Desktops and sideways phones keep the small menu at the pointer: there the panel beside the board has the text.
+- **Read, in a sheet:** every card in a choice sheet (a search, a cost, a chain, a pile, an effect's yes/no) has a
+  Read strip under it on touch screens. It opens the reader over the sheet. Screens with a mouse don't show it: hovering
+  still fills the panel.
+- **Press and hold any card** (on the field, in a hand, in a sheet) for about half a second: the reader opens, with a
+  short buzz where the phone supports it. The finger lifting doesn't count as a tap, so the card's menu doesn't open
+  too.
+- **The reader:** the card full screen, large picture and full text, with Close. A tap outside it or Escape also
+  closes it. Sideways, the picture goes beside the text.
+
+**Fixed on the way:** the card menu closed whenever the window changed size. A phone's browser does that when its address bar
+slides in or out on a scroll, so the menu could close under your finger. Now only a change of width (turning the
+phone) closes it.
+
+**For Theo:**
+- **The tap menu sideways:** I kept the small menu at the pointer there, with no text in it: the card panel right
+  beside the field shows the text. Say if you'd rather have the sheet there too.
+- **Hold time:** about half a second (450 ms), the usual press-and-hold length. Easy to change (`HOLD_MS` in
+  `CardReader.tsx`).
