@@ -22,8 +22,10 @@ const STARTING_LP = 8000;
  * the panel flashes red (or green for a gain), the number counts to its new value, and the bar keeps the lost part
  * lit for a moment before it drains, as a fighting game's health bar does.
  */
-export function PlayerPanel({ player, mine, seat, lp, active, pops, countMs }: {
+export function PlayerPanel({ player, mine, seat, lp, active, pops, countMs, extra }: {
   player: Player; mine: boolean; seat: number; lp: number; active: boolean;
+  /** Under the name: the Report button for a player's uploaded sleeve or mat (YGO-279). */
+  extra?: ReactNode;
   pops: { id: number; seat: number; change: number }[];
   /** How long the LP take to count to a new value; 0 jumps (a skip, or animations off). */
   countMs: number;
@@ -46,6 +48,7 @@ export function PlayerPanel({ player, mine, seat, lp, active, pops, countMs }: {
       <div className="duel-player-who">
         <span className="duel-player-name" title={player.name}>{player.name}</span>
         {player.sub && <span className="duel-player-sub" title={player.sub}>{player.sub}</span>}
+        {extra}
       </div>
       <strong data-anchor={anchors.lp(seat)} className="duel-lp" aria-label={`${shown} Life Points`}>
         {shown} <small aria-hidden="true">LP</small>

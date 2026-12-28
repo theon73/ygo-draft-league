@@ -773,6 +773,13 @@ class Running {
     if (look.faceDown || !look.code) {
       const back = document.createElement("span");
       back.className = "duel-card-back";
+      // YGO-279: in its owner's sleeve, copied from one of their backs on the board (their Deck has one while it holds cards).
+      const sleeved = look.seat === undefined ? null
+        : this.board.querySelector<HTMLElement>(`.duel-card-back.sleeved[data-seat="${look.seat}"]`);
+      if (sleeved) {
+        back.classList.add(...[...sleeved.classList].filter((c) => c === "sleeved" || c.startsWith("look-")));
+        back.innerHTML = sleeved.innerHTML;
+      }
       g.append(back);
     } else if (this.images && look.token && !hasOwnCard(look.code)) {
       g.append(tokenElement(look.code, look.name));

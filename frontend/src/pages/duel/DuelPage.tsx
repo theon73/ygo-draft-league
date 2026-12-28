@@ -32,6 +32,8 @@ import { useSession } from "../../auth/session";
 // The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
 import { THEME_OPTIONS, type ThemeSetting, useTheme } from "../../theme";
 import { currentAttack } from "./quietBattle";
+import { CardBack, LooksContext, backSeat } from "../../components/Look";
+import { type OthersUploads, useDuelLooks, useOthersUploadsSetting } from "./looks";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a lit outline opens a menu
@@ -234,6 +236,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const quiet = quietBattle !== null && quietBattle === battle && (board?.chain.length ?? 0) === 0;
   const banner = useTurnBanner(board, sfx, sides);
   usePhaseSound(board, sfx);
+  // YGO-279: each player's sleeve and mat, as you see them (your Settings, and the uploads you've reported hidden).
+  const [othersUploads, setOthersUploads] = useOthersUploadsSetting();
+  // The looks come by the league app's player; the board's seats are the engine's, and differ when player 1 goes first.
+  const mySeat = board?.seat ?? 0;
+  const duelLooks = useDuelLooks(duelId, { player: state?.player ?? 0, seat: mySeat }, watching ? null : mySeat, othersUploads);
 
   // A new prompt starts fresh. A forced chain (simultaneous mandatory effects) skips the question: one must be chained.
   useEffect(() => {
@@ -498,9 +505,30 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // a rail in the left column from tablet width up and a column in your side's corner on a phone.
   const phases = <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />;
   const rail = wide && hasExtraMonsterZones(state.ruleset);
+  // YGO-279: a Report button under a player's name while they show an upload (yours never; a spectator's for both).
+  const reportFor = (seat: number, name: string) => {
+    const theirs = duelLooks.reportable.filter((r) => r.seat === seat);
+    if (theirs.length === 0) return undefined;
+    const what = theirs.map((r) => r.what).join(" and ");
+    const onReport = async () => {
+      if (!(await confirm({
+        title: `Report ${name}'s ${what}?`,
+        message: `It's hidden for you on this device from now on, in every duel. A site admin looks at every report and takes down pictures that shouldn't be here.`,
+        confirmLabel: "Report",
+      }))) return;
+      try {
+        for (const r of theirs) await duelLooks.report(r.key);
+        toast("Reported. Thanks for telling us.", "good");
+      } catch (e) {
+        toast(e instanceof Error ? `Hidden for you, but the report didn't send: ${e.message}` : "The report didn't send", "bad");
+      }
+    };
+    return <button type="button" className="link duel-report" onClick={() => void onReport()} title={`Report ${name}'s uploaded ${what}`}>Report picture</button>;
+  };
 
   return (
     <SidesContext.Provider value={sides}>
+    <LooksContext.Provider value={duelLooks.looks}>
     <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
         {head}
@@ -550,14 +578,15 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {/* YGO-242: specks of light drifting up the sky behind the field (the stylesheet moves them; none when animations are off). */}
           <div className="duel-motes" aria-hidden="true">{MOTES.map((i) => <i key={i} />)}</div>
           <PlayerPanel player={players.them} mine={false} seat={1 - board.seat} lp={fx.lp[1 - board.seat] ?? board.lp[1 - board.seat]}
-            active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+            active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} extra={reportFor(1 - board.seat, players.them.name)} />
           <TurnMarker turn={board.turn} whose={turnLine} mine={myTurn} rail={rail ? phases : undefined} />
           <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={setting ? setting.zones : zones} pickedZones={new Set(pickedZones)} onCard={onCard}
             onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={rail ? undefined : phases} />
           <PlayerPanel player={players.me} mine seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]}
-            active={myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} />
+            active={myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0}
+            extra={watching ? reportFor(board.seat, players.me.name) : undefined} />
           <div className="duel-fx" ref={fxRef} aria-hidden="true" />
           <LifeChanges pops={fx.pops} seat={board.seat} />
           {pile && (
@@ -595,7 +624,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {tab === "hand" && <HandTestPanel duelId={duelId} dealing={hand.dealing} onDeal={(h, second) => void hand.newHand({ hand: h, second })} />}
           {tab === "card" && <CardPreview card={hovered} board={board} />}
           {tab === "log" && <EventLog entries={log} />}
-          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme }}
+          {tab === "settings" && <Settings {...{ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme, othersUploads, setOthersUploads }}
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={(n: SoundName = "summon") => sfx.play(n)} />}
         </aside>
@@ -603,6 +632,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
     </div>
+    </LooksContext.Provider>
     </SidesContext.Provider>
   );
 }
@@ -1112,7 +1142,7 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
                   {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. Your own
                       Extra Deck shows every card's face, the face-up ones (Pendulum Monsters, YGO-188) marked. */}
-                  {isFaceDown(c.position) && pile !== "deck" && !ownExtra ? <span className="duel-card-back" /> : <CardFace card={c} />}
+                  {isFaceDown(c.position) && pile !== "deck" && !ownExtra ? <CardBack seat={backSeat(c)} /> : <CardFace card={c} />}
                   <small>{!c.known ? "Face-down card" : ownExtra ? `${c.name}${isFaceDown(c.position) ? "" : " (face-up)"}`
                     : `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}`}</small>
                 </button>
@@ -1183,7 +1213,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
   if (!code) {
     return (
       <section className="duel-preview">
-        <span className="duel-card-back" />
+        <CardBack seat={backSeat(card)} />
         <div><h3>Face-down card</h3><p className="muted">{where(card, board)}</p></div>
       </section>
     );
@@ -1330,8 +1360,9 @@ const SIDE_TABS: [SideTab, string][] = [["card", "Card"], ["log", "Log"], ["sett
 /** A hand test (YGO-137) adds its own tab: the opening hand's slots and turn order. */
 const HAND_TEST_TABS: [SideTab, string][] = [...SIDE_TABS, ["hand", "Hand test"]];
 
-function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme, preview, respond }: {
+function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake, setShake, aceIntros, setAceIntros, theme, setTheme, othersUploads, setOthersUploads, preview, respond }: {
   speed: number; setSpeed: (n: number) => void; motion: boolean; setMotion: (on: boolean) => void;
+  othersUploads: OthersUploads; setOthersUploads: (v: OthersUploads) => void;
   aceIntros: boolean; setAceIntros: (on: boolean) => void;
   theme: ThemeSetting; setTheme: (t: ThemeSetting) => void;
   volume: number; setVolume: (n: number) => void; shake: boolean; setShake: (on: boolean) => void; preview: (n?: SoundName) => void;
@@ -1379,6 +1410,11 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
         <span>Ace intros</span>
       </label>
       <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; click to skip. Choose the ace in the deck editor.</p>
+      <label className="duel-settings-check">
+        <input type="checkbox" checked={othersUploads === "show"} onChange={(e) => setOthersUploads(e.target.checked ? "show" : "standard")} />
+        <span>Other players&apos; uploaded sleeves and mats</span>
+      </label>
+      <p className="muted">Off shows the standard look in their place. Card art and designs always show. Choose your own on your profile.</p>
       <h3 className="duel-settings-group">Sound</h3>
       <label className="duel-settings-sound">
         <span className="duel-settings-label">Master volume <strong>{volume ? `${volume}%` : "Off"}</strong></span>

@@ -40,6 +40,19 @@ public final class WebpEncoder {
         }
     }
 
+    /**
+     * A decoded picture as a lossy WebP (YGO-279: a player's sleeve or mat, already cut to shape). It must be plain RGB.
+     *
+     * @throws IllegalStateException if WebP can't be written (no encoder: the native library didn't load)
+     */
+    public static byte[] fromImage(BufferedImage rgb, float quality) {
+        try {
+            return encode(rgb(rgb), quality);
+        } catch (IOException e) {
+            throw new IllegalStateException("Couldn't make a WebP: " + e.getMessage(), e);
+        }
+    }
+
     private static byte[] encode(BufferedImage image, float quality) throws IOException {
         Iterator<ImageWriter> writers = ImageIO.getImageWritersByMIMEType("image/webp");
         if (!writers.hasNext()) throw new IllegalStateException("No WebP encoder (webp-imageio not on the classpath)");

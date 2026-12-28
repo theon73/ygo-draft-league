@@ -44,9 +44,10 @@ public class SecurityConfig {
     @Order(1)
     SecurityFilterChain cardImages(HttpSecurity http) throws Exception {
         http
-                .securityMatcher("/api/card-images/**")
+                .securityMatcher("/api/card-images/**", "/api/cosmetic-files/**")
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/card-images/**").permitAll()
+                        // Players' sleeve and mat files (YGO-279) too: shown to spectators, reached only by random key.
+                        .requestMatchers(HttpMethod.GET, "/api/card-images/**", "/api/cosmetic-files/**").permitAll()
                         .anyRequest().denyAll())
                 .csrf(csrf -> csrf.disable())            // read-only: nothing to forge
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

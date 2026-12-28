@@ -219,14 +219,14 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: cosmetics
-    title: "Cosmetics: duel mats, card sleeves, titles"
+  - id: cosmetics-titles
+    title: "Cosmetics: titles by the player's name"
     status: idea
     epic: platform
+    needs: [YGO-279]
     notes: >
-      Theo, 2026-12-17, heavily requested by players: custom duel mats, card sleeves, and a title shown by the player's
-      name. A set to pick from (like Dueling Nexus; Theo can share examples), and uploading your own file. To decide:
-      who sees uploads (the opponent, spectators), moderation, sizes and storage (R2), and how titles are earned.
+      Theo, 2026-12-27: earned from records (League champion, Gauntlet winner, a win streak...) plus titles a site
+      admin grants by hand; no free text. Pick one to show by your name.
 
   - id: cosmetic-animations
     title: "Cosmetics: choose your own destroy and Tribute animations"
@@ -257,15 +257,6 @@ items:
       whole (art never cropped to a shape), cutouts would be a mix of cut and framed aces, and each new ace would need
       the tool run on Theo's Mac and his look. A stronger intro, if wanted, would leave the art alone (a push-in, a
       light sweep, the player's colour behind the frame).
-
-  - id: YGO-278
-    title: Loading skeletons on My leagues and a league's Overview
-    status: doing
-    epic: platform
-    notes: >
-      Cold visits drew "Loading..." once per layout (league, season, tab). Now the league bar, the season's pills and
-      tabs and Overview draw their outline in turn, sized like the real page, and Overview's sections appear together.
-      Coming from Home or My leagues, the kept list gives the league's name at once and the right Overview shape.
 
   - id: loading-leftovers
     title: Loading polish leftovers
