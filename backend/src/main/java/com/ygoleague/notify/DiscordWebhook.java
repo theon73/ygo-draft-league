@@ -48,18 +48,29 @@ public class DiscordWebhook {
         this.http = RestClient.builder().requestFactory(factory).defaultHeader("User-Agent", "ygo-draft-league/1.0").build();
     }
 
+    /** Discord's message flag for "no link previews". */
+    static final int SUPPRESS_EMBEDS = 1 << 2;
+
     public static boolean isWebhookUrl(String url) {
         return url != null && WEBHOOK.matcher(url).matches();
     }
 
-    /** The JSON body: the message, the name it's posted under, and mentions only for these user ids. */
+    /**
+     * The JSON body: the message, the name it's posted under, and mentions only for these user ids. YGO-295: no link
+     * previews (flag 4, SUPPRESS_EMBEDS), so a name can't put a picture or a site's card in the channel; and a name
+     * Discord refuses (with "discord" or "clyde" in it, or "everyone" / "here") posts as "Draft league" rather than
+     * failing.
+     */
     static Map<String, Object> payload(String username, String content, java.util.List<String> pingUserIds) {
         String name = username == null || username.isBlank() ? "Draft league" : username.strip();
         if (name.length() > 80) name = name.substring(0, 80);
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("discord") || lower.contains("clyde") || lower.equals("everyone") || lower.equals("here")) name = "Draft league";
         String text = content.length() > MAX_CONTENT ? content.substring(0, MAX_CONTENT - 1) + "…" : content;
         java.util.List<String> users = pingUserIds == null ? java.util.List.of()
                 : pingUserIds.stream().filter(id -> id != null && id.matches("[0-9]{17,20}")).distinct().limit(100).toList();
-        return Map.of("content", text, "username", name, "allowed_mentions", Map.of("parse", java.util.List.of(), "users", users));
+        return Map.of("content", text, "username", name, "allowed_mentions", Map.of("parse", java.util.List.of(), "users", users),
+                "flags", SUPPRESS_EMBEDS);
     }
 
     public Delivery post(String url, String username, String content) {

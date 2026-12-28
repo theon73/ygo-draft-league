@@ -80,8 +80,17 @@ public class ExploreController {
     private static final String OFFICIAL_LISTS_GROUP =
             " group by l.id, l.name, l.effective_date, r.id, r.revision, r.note order by l.effective_date desc";
 
-    @GetMapping("/summary")
+    /**
+     * The catalog at a glance, for anyone. A failed sync's error (an exception's text: hosts, paths) only for site
+     * admins, who see it in their tools (YGO-295); everyone else gets its status and time.
+     */
     public Summary summary() {
+        return summary(null);
+    }
+
+    @GetMapping("/summary")
+    public Summary summary(@org.springframework.security.core.annotation.AuthenticationPrincipal com.ygoleague.auth.CurrentUser user) {
+        boolean admin = user != null && user.admin();
         long cards = jdbc.sql("select count(*) from card").query(Long.class).single();
         long sets = jdbc.sql("select count(*) from card_set").query(Long.class).single();
         long prints = jdbc.sql("select count(*) from card_print").query(Long.class).single();
@@ -93,7 +102,7 @@ public class ExploreController {
                 .query((rs, i) -> new SyncInfo(rs.getString("status"), rs.getString("trigger"),
                         instant(rs.getTimestamp("started_at")), instant(rs.getTimestamp("finished_at")),
                         rs.getString("source_version"), (Integer) rs.getObject("cards_added"),
-                        (Integer) rs.getObject("cards_updated"), rs.getString("error")))
+                        (Integer) rs.getObject("cards_updated"), admin ? rs.getString("error") : null))
                 .optional().orElse(null);
         List<BanListInfo> banLists = jdbc.sql(OFFICIAL_LISTS + OFFICIAL_LISTS_GROUP)
                 .query((rs, i) -> banListInfo(rs)).list();

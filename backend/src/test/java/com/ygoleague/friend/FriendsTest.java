@@ -42,7 +42,7 @@ class FriendsTest {
 
     @BeforeEach
     void seed() {
-        jdbc.execute("truncate friendship, league_member, league, user_identity, app_user restart identity cascade");
+        jdbc.execute("truncate notification, friendship, league_member, league, user_identity, app_user restart identity cascade");
         alice = user("Alice");
         bob = user("Bob");
         carol = user("Carol");
@@ -119,6 +119,14 @@ class FriendsTest {
         friends.request(id(carol), alice);
         friends.remove(id(carol), alice);   // Alice cancels
         assertTrue(friends.incoming(carol).isEmpty());
+        // YGO-295: asking again and again rings Carol's bell once a day, not every time.
+        friends.request(id(carol), alice);
+        friends.remove(id(carol), alice);
+        friends.request(id(carol), alice);
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'FRIEND_REQUEST'",
+                Integer.class, carol.userId()));
+        assertEquals(1, friends.incoming(carol).size(), "the request itself stands");
+        friends.remove(id(carol), alice);
 
         friends.request(id(bob), alice);
         friends.accept(id(alice), bob);
