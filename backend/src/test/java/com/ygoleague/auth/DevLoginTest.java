@@ -2,7 +2,6 @@ package com.ygoleague.auth;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,14 +68,9 @@ class DevLoginTest {
     }
 
     @Test
-    void sessionIsStoredInPostgresWithLongLivedLockedDownCookie() throws Exception {
-        MvcResult result = loginResult("carol");
-        String setCookie = result.getResponse().getHeader("Set-Cookie");
-        assertNotNull(setCookie);
-        assertTrue(setCookie.startsWith("SESSION="), setCookie);
-        assertTrue(setCookie.contains("Max-Age=7776000"), setCookie);   // 90 days
-        assertTrue(setCookie.contains("HttpOnly"), setCookie);
-        assertTrue(setCookie.contains("SameSite=Lax"), setCookie);
+    void sessionIsStoredInPostgresWithA30DayIdleTimeout() throws Exception {
+        // The cookie's own attributes: SessionCookieTest (MockMvc doesn't apply them since Spring Boot 4.0.x).
+        login("carol");
 
         String userId = jdbc.queryForObject("""
                 select u.id::text from app_user u join user_identity i on i.user_id = u.id

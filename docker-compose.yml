@@ -5,8 +5,9 @@ services:
       POSTGRES_DB: ygoleague
       POSTGRES_USER: ygoleague
       POSTGRES_PASSWORD: ygoleague
+    # This machine only (YGO-294): the password is in this file, and a copy of production may be restored here.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

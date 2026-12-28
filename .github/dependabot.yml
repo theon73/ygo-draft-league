@@ -1,0 +1,25 @@
+# Dependency updates as pull requests (YGO-294, from the security review): each week, a few at a time, grouped so a
+# week's patches come as one PR per ecosystem. Security fixes come as soon as they're published, whatever the day.
+# Merge them like any other PR once CI passes; a major version (Spring Boot 5, React 20) gets a look first.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      patches: { update-types: [patch] }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      patches: { update-types: [patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+  - package-ecosystem: docker
+    directories: [/backend, /backend/duel-service, /backup]
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3

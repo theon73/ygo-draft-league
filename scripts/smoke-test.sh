@@ -131,6 +131,9 @@ check "www. redirects to the bare domain, keeping path and query" "expected 301 
 req "$SITE/"
 check "Home page is the app" "expected 200 text/html with <div id=\"root\">, $(got)" \
   eval 'is "$CODE" 200 && contains "$(header content-type)" text/html && body_has "<div id=\"root\">"'
+check "Pages carry the security headers (YGO-294, worker/index.ts)" \
+  "expected a Content-Security-Policy with frame-ancestors and nosniff, got CSP: $(header content-security-policy)" \
+  eval 'contains "$(header content-security-policy)" frame-ancestors && contains "$(header x-content-type-options)" nosniff'
 bundle=$(sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' "$TMP/b" | head -1)
 
 req "$SITE/leagues/smoke-test"

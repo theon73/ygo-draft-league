@@ -32,7 +32,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       # Caches Gradle's dependencies and wrapper between runs.
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4, pinned (YGO-294)
       # Testcontainers starts Postgres in the runner's Docker, which ubuntu-latest has.
       - run: ./gradlew test
       - name: Upload test report
@@ -66,7 +66,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4, pinned (YGO-294)
       # The pinned checkouts (CardScripts alone is over 100 MB), fetched again only when a pin changes.
       - uses: actions/cache@v4
         with:
@@ -84,8 +84,8 @@ jobs:
       - uses: actions/checkout@v4
       # Layers are cached in GitHub's Actions cache (YGO-97), so the dependency download only reruns when build.gradle
       # changes: downloading everything on every run got CI rate-limited by Maven Central (429).
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0 (YGO-294)
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2 (YGO-294)
         with:
           context: backend
           tags: ygo-draft-duel:ci
@@ -93,7 +93,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
       # The duel service's image (YGO-111): it fetches the pinned engine sources and builds the core for Linux, so that
       # stage is cached on its own and only reruns when fetch-vendor.sh or build-core.sh change.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2 (YGO-294)
         with:
           context: backend
           file: backend/duel-service/Dockerfile
@@ -101,7 +101,7 @@ jobs:
           cache-from: type=gha,scope=duel-service
           cache-to: type=gha,mode=max,scope=duel-service
       # The nightly backup's image (backup/, YGO-93), a Railway cron service.
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2 (YGO-294)
         with:
           context: backup
           tags: ygo-backup:ci
