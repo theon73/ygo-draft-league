@@ -6,6 +6,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
 import { fanOf } from "./fan";
+import { backingFor, rgbTriple } from "../../components/ColourChoice";
 import { CardBack, LookFill, LooksContext, backSeat } from "../../components/Look";
 
 /** A place on the field, as prompts name it: whose (seat), which location, which zone. */
@@ -79,6 +80,7 @@ export function hasExtraMonsterZones(ruleset?: string) {
 export default function Field(props: Props) {
   const { board } = props;
   const me = board.seat, them = 1 - board.seat;
+  const looks = useContext(LooksContext);
 
   // YGO-242: a light runs along the line between the sides each time the phase changes (its key restarts it), from
   // the turn player's end.
@@ -111,7 +113,8 @@ export default function Field(props: Props) {
             const seq = mine || !theirs ? i : 11 - i;
             return (
               // YGO-239: an Extra Monster Zone is nobody's until a monster stands in it; then it takes its side's colour.
-              <span key={i} className={`duel-extra-zone ${mine ? "mine" : theirs ? "theirs" : ""}`}>
+              <span key={i} className={`duel-extra-zone ${mine ? "mine" : theirs ? "theirs" : ""}`}
+                    style={mine || theirs ? sideInk(looks.seats[seat]?.matColour ?? null) : undefined}>
                 {i === 6 && <span className="duel-zone-spacer" />}
                 <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
               </span>
@@ -155,6 +158,7 @@ function Banished(props: Props & { side: Side; seat: number }) {
 
 function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   const { side, seat, mine } = props;
+  const ink = useContext(LooksContext).seats[seat]?.matColour ?? null;
   // Banished is a column beyond the Graveyard (YGO-154, Theo); an empty column on the other edge matches it, so the two
   // sides' zones still line up once the opponent's rows are mirrored (9 columns).
   // Zones run 0..4 left to right from their owner's seat. The opponent sits across the table, so their rows are
@@ -202,11 +206,16 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
     </div>
   );
   return (
-    <div className={`duel-side ${mine ? "duel-side-mine" : "duel-side-theirs"}`}>
+    <div className={`duel-side ${mine ? "duel-side-mine" : "duel-side-theirs"} ${ink ? "inked" : ""}`} style={sideInk(ink)}>
       <SideMat seat={seat} />
       {mine ? <>{monsters}{spells}</> : <>{spells}{monsters}</>}
     </div>
   );
+}
+
+/** A player's own colour for their half (YGO-280): its outlines, tints and labels, as the side's `--side`. */
+function sideInk(ink: string | null): CSSProperties | undefined {
+  return ink ? { "--side": rgbTriple(ink), "--side-backing": backingFor(ink) } as CSSProperties : undefined;
 }
 
 /**

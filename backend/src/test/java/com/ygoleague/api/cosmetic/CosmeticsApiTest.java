@@ -157,6 +157,28 @@ class CosmeticsApiTest {
     }
 
     @Test
+    void eachLookHasItsOwnColourStandardLookIncluded() throws Exception {
+        // YGO-280: accounts from before have no colours (the site's own).
+        mvc.perform(get("/api/me/cosmetics").with(as(yugi, false)))
+                .andExpect(jsonPath("$.sleeveColour").doesNotExist()).andExpect(jsonPath("$.matColour").doesNotExist());
+        choose(yugi, "sleeve", "{\"kind\":\"design\",\"design\":\"royal\",\"colour\":\"#FFD84A\"}").andExpect(status().isOk());
+        choose(yugi, "mat", "{\"kind\":\"standard\",\"colour\":\"#ff5533\"}").andExpect(status().isOk());
+        choose(yugi, "mat", "{\"kind\":\"standard\",\"colour\":\"red\"}").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/me/cosmetics").with(as(yugi, false)))
+                .andExpect(jsonPath("$.sleeveColour").value("#ffd84a")).andExpect(jsonPath("$.matColour").value("#ff5533"))
+                .andExpect(jsonPath("$.mat").doesNotExist());
+
+        UUID duel = UUID.randomUUID();
+        jdbc.update("insert into player_duel (duel_id, player, user_id, purpose) values (?, 0, ?, 'PRACTICE')", duel, yugi.getId());
+        mvc.perform(get("/api/duels/" + duel + "/looks").with(as(kaiba, false)))
+                .andExpect(jsonPath("$['0'].sleeveColour").value("#ffd84a")).andExpect(jsonPath("$['0'].matColour").value("#ff5533"));
+
+        // Saving a look without a colour puts back the site's own.
+        choose(yugi, "sleeve", "{\"kind\":\"design\",\"design\":\"royal\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/me/cosmetics").with(as(yugi, false))).andExpect(jsonPath("$.sleeveColour").doesNotExist());
+    }
+
+    @Test
     void aDuelShowsEachPersonsLookBySeat() throws Exception {
         choose(yugi, "sleeve", "{\"kind\":\"design\",\"design\":\"nebula\"}").andExpect(status().isOk());
         UUID pvp = UUID.randomUUID(), practice = UUID.randomUUID();

@@ -24,6 +24,13 @@ describe("seenLooks", () => {
     expect(p1?.sleeve?.key).toBe("theirs");
   });
 
+  it("keeps each player's colours, whatever the uploads setting (YGO-280)", () => {
+    const withColours: DuelLooks = { ...raw, "1": { ...raw["1"]!, sleeveColour: "#ffd84a", matColour: "#ff4d5e" } };
+    const [, b] = seenLooks(withColours, AT0, 0, "standard", []);
+    expect(b?.sleeveColour).toBe("#ffd84a");
+    expect(b?.matColour).toBe("#ff4d5e");
+  });
+
   it("shows everyone's uploads by default", () => {
     const [a, b] = seenLooks(raw, AT0, 0, "show", []);
     expect(a?.sleeve?.key).toBe("mine");

@@ -89,13 +89,24 @@ public class Cosmetics {
 
     /** Your own: what you show, your uploads of each kind (newest first) and what's on offer. */
     public record Mine(LookView sleeve, LookView mat, List<UploadView> sleeves, List<UploadView> mats, int uploadsEach,
-                       List<String> designs) {}
+                       List<String> designs, String sleeveColour, String matColour) {}
 
     /** What to show: {@code kind} null (or {@code standard}) for the standard look, else as {@link LookView}. */
-    public record LookRequest(String kind, String key, Long passcode, String design, Frame frame) {}
+    public record LookRequest(String kind, String key, Long passcode, String design, Frame frame, String colour) {}
 
-    /** One seat's sleeve and mat in a duel; null for each that's the standard look. */
-    public record SeatLooks(LookView sleeve, LookView mat) {}
+    /**
+     * One seat's sleeve and mat in a duel; null for each that's the standard look. The colours (YGO-280): the sleeve's
+     * border and the outlines and text of the player's half of the field, {@code #rrggbb}; null is the site's own.
+     */
+    public record SeatLooks(LookView sleeve, LookView mat, String sleeveColour, String matColour) {}
+
+    /** A colour as stored: {@code #rrggbb} in lower case; null or blank is the site's own. */
+    static String colour(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String c = raw.strip().toLowerCase(Locale.ROOT);
+        if (!c.matches("#[0-9a-f]{6}")) throw bad("A colour is written #rrggbb");
+        return c;
+    }
 
     /** An upload someone reported, for a site admin: who it's from, how many reported it, when first. */
     public record ReportedUpload(String key, String url, String name, CosmeticKind kind, String ownerId, String owner, int reports,
@@ -121,10 +132,10 @@ public class Cosmetics {
 
     @Transactional(readOnly = true)
     public Mine mine(long userId) {
-        String[] chosen = jdbc.sql("select sleeve, mat from app_user where id = :u").param("u", userId)
-                .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2)}).single();
+        String[] chosen = jdbc.sql("select sleeve, mat, sleeve_colour, mat_colour from app_user where id = :u").param("u", userId)
+                .query((rs, n) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)}).single();
         return new Mine(view(chosen[0]), view(chosen[1]), uploads(userId, CosmeticKind.SLEEVE), uploads(userId, CosmeticKind.MAT),
-                CosmeticKind.UPLOADS_EACH, DESIGNS);
+                CosmeticKind.UPLOADS_EACH, DESIGNS, chosen[2], chosen[3]);
     }
 
     private List<UploadView> uploads(long userId, CosmeticKind kind) {
@@ -190,15 +201,18 @@ public class Cosmetics {
     }
 
     /**
-     * Sets what you show for a kind.
+     * Sets what you show for a kind, and its colour ({@code colour}: the sleeve's border or the mat's outlines and text;
+     * missing is the site's own).
      *
      * @throws ResponseStatusException 400 for an upload that isn't yours (or of another kind), a passcode that's no
-     *     card's artwork, or a design that doesn't exist
+     *     card's artwork, a design that doesn't exist, or a colour that isn't {@code #rrggbb}
      */
     @Transactional
     public LookView choose(long userId, CosmeticKind kind, LookRequest body) {
         String stored = stored(userId, kind, body);
-        jdbc.sql("update app_user set " + kind.column() + " = :v where id = :u").param("v", stored).param("u", userId).update();
+        String colour = colour(body == null ? null : body.colour());
+        jdbc.sql("update app_user set " + kind.column() + " = :v, " + kind.column() + "_colour = :c where id = :u")
+                .param("v", stored).param("c", colour).param("u", userId).update();
         return view(stored);
     }
 
@@ -237,9 +251,12 @@ public class Cosmetics {
     @Transactional(readOnly = true)
     public Map<Integer, SeatLooks> duelLooks(UUID duel) {
         Map<Integer, SeatLooks> out = new HashMap<>();
-        jdbc.sql("select d.player, u.sleeve, u.mat from player_duel d join app_user u on u.id = d.user_id where d.duel_id = :d")
+        jdbc.sql("""
+                        select d.player, u.sleeve, u.mat, u.sleeve_colour, u.mat_colour
+                        from player_duel d join app_user u on u.id = d.user_id where d.duel_id = :d""")
                 .param("d", duel)
-                .query((rs, n) -> out.put(rs.getInt(1), new SeatLooks(view(rs.getString(2)), view(rs.getString(3))))).list();
+                .query((rs, n) -> out.put(rs.getInt(1), new SeatLooks(view(rs.getString(2)), view(rs.getString(3)),
+                        rs.getString(4), rs.getString(5)))).list();
         return out;
     }
 

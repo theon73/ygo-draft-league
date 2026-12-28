@@ -23,6 +23,8 @@ ticket (board: `cosmetics-titles`).
   same day after seeing it, preferring this "for now".
 - **Uploads can be named** (Theo, after trying uploads: "the opportunity to name the custom sleeves or the mats would
   be nice"). The name is optional, set when uploading and changeable later.
+- **Colours of your own** (YGO-280, Theo, 2026-12-28): the border of your card sleeves, and the outlines and text of
+  your half of the field. Ideally from a colour wheel with a hex box; swatches would do. Both are offered.
 - **Designs use the site's purples.** The first set, flat gradient patterns in the player's colour alone, looked basic
   and ignored the purple (Theo). The current eight are drawn in the Arena look's indigos, violets and gold, with the
   player's colour as the highlight: Arena, Nebula, Sigil, Scales, Circuit, Sunburst, Night tide and Royal.
@@ -37,7 +39,7 @@ ticket (board: `cosmetics-titles`).
 | Report | The **Report picture** button under a player's name in a duel, shown while they show an upload |
 | Hide others' uploads | The duel's Settings tab: "Other players' uploaded sleeves and mats" |
 | Takedown | Admin page → **Reported pictures** (`pages/admin/ReportedUploads.tsx`) |
-| Backend | `cosmetic/Cosmetics` (rules), `cosmetic/CosmeticImages` (re-encoding), `api/cosmetic/CosmeticsController`, `api/admin/AdminCosmeticsController`, migrations `V80__cosmetics.sql`, `V81__cosmetic_upload_names.sql` |
+| Backend | `cosmetic/Cosmetics` (rules), `cosmetic/CosmeticImages` (re-encoding), `api/cosmetic/CosmeticsController`, `api/admin/AdminCosmeticsController`, migrations `V80__cosmetics.sql`, `V81__cosmetic_upload_names.sql`, `V82__look_colours.sql` |
 
 ## API
 
@@ -50,7 +52,8 @@ ticket (board: `cosmetics-titles`).
 - `PUT /api/me/cosmetics/{sleeve|mat}`, with one of these bodies: `{kind: "standard"}`, `{kind: "upload", key}`,
   `{kind: "card", passcode, frame?}` or `{kind: "design", design}`. A `frame` is `{x, y, w}`: the cut's top left
   corner and its width, as fractions of the art's width and height. Its height follows from the shape. Without a
-  frame, the art shows its middle, as large as fits.
+  frame, the art shows its middle, as large as fits. `colour` (optional, `#rrggbb`) is the kind's colour (YGO-280): the
+  sleeve's border or the mat's outlines and text. Left out, it's the site's own, so saving always sends it.
 - `GET /api/duels/{id}/looks`: `{ "0": {sleeve, mat}, "1": … }` for each person's seat, by the league app's player
   number (`player_duel.player`). A bot's seat is left out, so it gets the standard look.
 - `POST /api/cosmetics/reports {key}`: reports someone else's upload. Reporting the same one twice counts once.
@@ -100,6 +103,18 @@ ticket (board: `cosmetics-titles`).
   seats whoever goes first at 0 (`DuelEngine.start`). The page turns one into the other with the state's `player` and
   the board's `seat` (`pages/duel/seenLooks.ts`). The first version used the backend's numbers as seats, which put a
   player's sleeve and mat on the bot's side whenever the bot went first (Theo found it; fixed before merge).
+- **Colours** (YGO-280) are `app_user.sleeve_colour` and `app_user.mat_colour`, `#rrggbb` in lower case, or null
+  for the site's own. They go with any look, the standard one included, and the "standard look for others' uploads"
+  setting leaves them alone, since they're not pictures.
+  - A sleeve's colour is the back's `--card-back-edge`, set on every back of that player's (`CardBack`). The flying
+    ghost copies it too.
+  - A mat's colour replaces `--side` on the player's half and on an Extra Monster Zone they hold. That colours the
+    zone outlines, tints, glows and empty piles, and the half's zone captions and pile labels (`.duel-side.inked`).
+    Everyone sees the player's colour there, in place of the usual blue-for-you and pink-for-them.
+  - To keep any colour readable in both themes, labels sit on a backing chosen by the colour's brightness: dark for
+    a light colour, light for a dark one (`backingFor` in `components/ColourChoice.tsx`).
+  - The picker offers swatches, the browser's own colour picker (`<input type="color">`: the macOS colour wheel in
+    Safari, Chrome's picker with a hex field and an eyedropper) and a hex box.
 - **Upload names** are seen only by their owner, and by a site admin for a reported upload. Opponents and spectators
   see the picture alone, so names need no moderation of their own. At most 40 characters; spaces are trimmed. The
   crop dialog suggests the file's name.

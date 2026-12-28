@@ -34,10 +34,13 @@ export interface MyLooks {
   mats: UploadView[];
   uploadsEach: number;
   designs: string[];
+  /** YGO-280: the sleeve's border, and the outlines and text of your half of the field: `#rrggbb`, absent for the site's own. */
+  sleeveColour?: string | null;
+  matColour?: string | null;
 }
 
 /** A seat's looks in a duel. A seat that isn't there is a bot's (or a duel from before YGO-279): the standard look. */
-export interface SeatLooks { sleeve: LookView | null; mat: LookView | null }
+export interface SeatLooks { sleeve: LookView | null; mat: LookView | null; sleeveColour?: string | null; matColour?: string | null }
 export type DuelLooks = Partial<Record<"0" | "1", SeatLooks>>;
 
 export interface ReportedUpload {
@@ -64,7 +67,8 @@ export const cosmeticsApi = {
     apiUpload<UploadView>(`/me/cosmetics/${kind}/uploads`, picture, `${kind}.jpg`, "file", { name }),
   rename: (key: string, name: string) => apiPatch<UploadView>(`/me/cosmetics/uploads/${key}`, { name }),
   deleteUpload: (key: string) => apiDelete(`/me/cosmetics/uploads/${key}`),
-  choose: (kind: LookKind, choice: LookChoice) => apiPut<LookView | null>(`/me/cosmetics/${kind}`, choice),
+  /** `colour`: the sleeve's border or the mat's outlines and text (YGO-280); null for the site's own. */
+  choose: (kind: LookKind, choice: LookChoice, colour: string | null) => apiPut<LookView | null>(`/me/cosmetics/${kind}`, { ...choice, colour }),
   duel: (duelId: string) => apiGet<DuelLooks>(`/duels/${duelId}/looks`),
   report: (key: string) => apiPost("/cosmetics/reports", { key }),
   reports: () => apiGet<ReportedUpload[]>("/admin/cosmetics/reports"),
