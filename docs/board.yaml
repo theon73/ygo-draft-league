@@ -114,18 +114,34 @@ items:
       setting a Scale for next turn only, and destroying a weak Scale on purpose to make room for a better one in hand.
       Worth doing if Pendulum decks' duels show them: the YGO-275 sweep (Igknights, Metalfoes) didn't.
 
+  - id: bots-2017-shared-staples
+    title: Fiendish Chain, Abyss Dweller, Lavalval Chain
+    status: idea
+    epic: bots-2017
+    needs: [YGO-277]
+    notes: >
+      The 2017 cards on the fallback that several of the 2017 test decks play (2026-12-27). Fiendish Chain first: the
+      tag reader misses its activation (aux.AddPersistentProcedure; reading it tags every Trap built on that helper),
+      then YGO-277's negate rule plus one case, its opponent's Effect Monster attacking and winning the battle, the
+      attacker the target. Abyss Dweller: tag what its lock stops (Graveyard effects, as no-spell-trap does for Spells
+      and Traps), used early in the opponent's turn when their Graveyard holds a card that can act there; open is
+      whether to wait until the reader marks Graveyard effects or settle for "a monster in their Graveyard". Lavalval
+      Chain: a deck rule, the reader seeing its two modes (SelectEffect); default for a deck without a plan, send a
+      card with a Graveyard effect, else a spare copy, and never the top-of-Deck mode. Gameplay calls are Theo's.
+
   - id: bots-2017-card-rules-rest
     title: The rest of the 2017 fallback
     status: idea
     epic: bots-2017
     needs: [YGO-277]
     notes: >
-      What YGO-277 left: the other locks on players (Abyss Dweller and the Graveyard, Forced Ceasefire, a named
-      card's or monsters' effects; Spell and Trap locks are done), the 77 Level changes (a Synchro or Xyz needs them), Continuous Spells and
-      Traps, Fusion Spells (Polymerization's rule measured neutral, so they're still used when offered), and the 384
-      cards that only Special Summon (used at once, mostly right). Order by the pool check's "Used by the fallback"
-      list or the 2017 bot decks' duels. Also the 19 cards with targets in two places (FurtherTargetsTest.NOT_COUNTED)
-      and pools/tags-review.md.
+      Left as is on purpose (Theo, 2026-12-27): 1,492 cards, mostly ones nobody drafts or where "used when offered" is
+      about right. Come back when a deck rule turns out to be a good general rule, or once a 2017 Gauntlet has tiers to
+      order by (as 2008 got to none); new 2017 decks: check their cards against pools/rule-coverage.md (2 to 6 a deck).
+      What's in it: the other locks on players (Forced Ceasefire, a named card's or monsters' effects; Spell and Trap
+      locks are done), the 72 Level changes (a Synchro or Xyz needs them), Continuous Spells and Traps (383 that place
+      themselves), Fusion Spells (Polymerization's rule measured neutral), the 320 cards that only Special Summon.
+      Also the 19 cards with targets in two places (FurtherTargetsTest.NOT_COUNTED) and pools/tags-review.md.
 
   - id: bot-decks-2017
     title: Bot decks for March 2017
@@ -228,23 +244,36 @@ items:
   # ---- The Arena look for the duel screen (one batch: stacked branches, merged together) ----
   - id: arena-cutouts
     title: "Arena 11: monsters cut out of their card art for the ace intro"
-    status: next
+    status: idea
     epic: duel-arena
     needs: [YGO-243]
     notes: >
-      Last, and can follow the switch-over (Theo). Tested 2026-12-23: macOS's built-in subject lifting (Vision,
-      from a Swift script) cut the monster out cleanly on about 10 of 12 cached art crops in 2 seconds each; one
-      had no subject, Exodia fills its frame. A tool run on the Mac for the cards chosen as aces, the cutouts
-      stored beside the card images, a list to look through before they ship, and the slanted card art kept for
-      any card without a good one.
+      Parked indefinitely (Theo, 2026-12-27): only if he brings it up again. Tested on 8 bosses' full 624 px
+      YGOPRODeck art crops with macOS's subject lifting (Vision, a Swift script, 0.4 to 1.3 s each): 5 clean (Blue-Eyes,
+      Dark Magician, Red-Eyes, Black Luster Soldier - Envoy, Demise), 2 usable with leftovers (Stardust Dragon's
+      background sparkles, Utopia's smudges), 1 poor (Cyber End Dragon: flames kept, a hole cut in it). Worse, the
+      square crop cuts many monsters off at its edges, so their cutouts end in straight lines. The subject's share of
+      the frame flagged the bad one (85%; clean ones 43 to 62%). Why parked: the slanted frame already shows every card
+      whole (art never cropped to a shape), cutouts would be a mix of cut and framed aces, and each new ace would need
+      the tool run on Theo's Mac and his look. A stronger intro, if wanted, would leave the art alone (a push-in, a
+      light sweep, the player's colour behind the frame).
+
+  - id: YGO-278
+    title: Loading skeletons on My leagues and a league's Overview
+    status: doing
+    epic: platform
+    notes: >
+      Cold visits drew "Loading..." once per layout (league, season, tab). Now the league bar, the season's pills and
+      tabs and Overview draw their outline in turn, sized like the real page, and Overview's sections appear together.
+      Coming from Home or My leagues, the kept list gives the league's name at once and the right Overview shape.
 
   - id: loading-leftovers
     title: Loading polish leftovers
     status: idea
     epic: platform
     notes: >
-      From YGO-215 and YGO-216: skeletons on other landing pages (My leagues, a league's Overview) that still show
-      "Loading..." on a cold visit; Cloudflare's Smart Tiered Cache (a free dashboard switch, halves an image's first
+      From YGO-215 and YGO-216 (the skeletons on My leagues and a league's Overview are YGO-278): Cloudflare's Smart
+      Tiered Cache (a free dashboard switch, halves an image's first
       load at a cold location); styles.css (230 KB, one file) split per page like the scripts.
 
   - id: ai-connector

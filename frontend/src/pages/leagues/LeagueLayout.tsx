@@ -1,9 +1,12 @@
 import { createContext, useContext } from "react";
-import { Link, NavLink, Outlet, useParams } from "react-router-dom";
-import type { LeagueDetail } from "../../api/client";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router-dom";
+import type { LeagueDetail, LeagueSummary } from "../../api/client";
+import { peek } from "../../api/cache";
 import { useSession } from "../../auth/session";
 import { useApi } from "../../hooks/useApi";
-import { EmptyState, Loading } from "../../components/Feedback";
+import { signedInHint } from "../../auth/signedInHint";
+import { EmptyState, Loading, Skeleton } from "../../components/Feedback";
+import { OverviewSkeleton, SeasonHeadSkeleton, opensOverview } from "./LeagueSkeletons";
 
 // The shell for everything under /leagues/:leagueId. It loads the league once and renders the
 // league-level tabs; the pages below it get the loaded league, plus a reload() to call after
@@ -36,11 +39,14 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { m
 export default function LeagueLayout() {
   const { leagueId } = useParams();
   const { session } = useSession();
+  const { pathname } = useLocation();
   const user = session?.user;
   const league = useApi<LeagueDetail>(user && leagueId ? `/leagues/${encodeURIComponent(leagueId)}` : null, user?.identity);
 
-  if (!session) return <Loading />;
-  if (!user) {
+  // Until the session and the league answer, the league's outline (YGO-278): for a browser that was signed in last
+  // time (signedInHint), like Home's dashboard; otherwise "Loading…", since the answer may be "sign in".
+  if (!session && !signedInHint()) return <Loading />;
+  if (session && !user) {
     return <EmptyState title="Sign in to see this league"><p>Leagues are private to their members.</p></EmptyState>;
   }
   if (league.status === 404) {
@@ -51,33 +57,52 @@ export default function LeagueLayout() {
     );
   }
   if (league.error) return <p className="bad">Couldn't load the league ({league.error})</p>;
-  if (!league.data) return <Loading what="the league" />;
 
   const l = league.data;
-  // The league's name leads back to its current season; its own pages sit on the right.
+  // Coming from Home or My leagues, the list kept from there already has the league's name and its season's status:
+  // the bar shows the name at once, and the outline takes the season's shape.
+  const listed = l ? null : peek<LeagueSummary[]>("/leagues")?.find((x) => x.id === leagueId) ?? null;
+  // One tree while it loads and once it has, so the bar is updated in place rather than drawn again.
   return (
     <section>
-      <div className="league-bar">
-        <div className="league-name">
-          <Link to="/leagues" className="crumb">Leagues</Link>
-          <span className="sep" aria-hidden="true">/</span>
-          <h1><Link to={`/leagues/${l.id}`}>{l.name}</Link></h1>
-        </div>
-        {l.myRole === "OWNER" && !l.archivedAt && (
-          <NavLink to="settings" className="button sm ghost league-settings-link"><GearIcon /> Settings</NavLink>
-        )}
-      </div>
-      {l.archivedAt && (
+      <LeagueBar league={l ?? listed} />
+      {l?.archivedAt && (
         // Kept for its results (YGO-103, like a deleted Gauntlet): members can look back, nobody can change anything.
         <p className="panel archived-note small">
           This league was deleted on {fmtDate(l.archivedAt)}. It's kept read-only so its members can look back at its
           seasons, drafts and results; nothing in it can be changed.
         </p>
       )}
-      <LeagueCtx.Provider value={{ league: l, reload: league.reload }}>
-        <Outlet />
-      </LeagueCtx.Provider>
+      {l ? (
+        <LeagueCtx.Provider value={{ league: l, reload: league.reload }}>
+          <Outlet />
+        </LeagueCtx.Provider>
+      ) : (
+        <>
+          <SeasonHeadSkeleton />
+          {opensOverview(pathname) && <OverviewSkeleton status={listed?.currentSeason?.status ?? null} manages={listed?.myRole === "OWNER"} />}
+        </>
+      )}
     </section>
+  );
+}
+
+/**
+ * The league's name, leading back to its current season, and its own pages on the right. A summary (from the kept
+ * list of your leagues) while the league loads; null when not even that is known.
+ */
+function LeagueBar({ league: l }: { league: LeagueDetail | LeagueSummary | null }) {
+  return (
+    <div className="league-bar">
+      <div className="league-name">
+        <Link to="/leagues" className="crumb">Leagues</Link>
+        <span className="sep" aria-hidden="true">/</span>
+        <h1>{l ? <Link to={`/leagues/${l.id}`}>{l.name}</Link> : <Skeleton className="skeleton-title" />}</h1>
+      </div>
+      {l?.myRole === "OWNER" && !l.archivedAt && (
+        <NavLink to="settings" className="button sm ghost league-settings-link"><GearIcon /> Settings</NavLink>
+      )}
+    </div>
   );
 }
 
