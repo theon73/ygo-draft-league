@@ -251,7 +251,32 @@ public class Duels {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel didn't finish: it was stopped to be played again, or the duel engine changed since");
         if (!"FINISHED".equals(v.status()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
-        return service.replay(duel, v.player(), turn);
+        String sealed = sealedUntil(duel);
+        String replay = service.replay(duel, v.player(), turn, sealed != null);
+        if (sealed == null) return replay;
+        tools.jackson.databind.node.ObjectNode out = (tools.jackson.databind.node.ObjectNode) json.readTree(replay);
+        out.put("sealed", sealed);
+        return json.writeValueAsString(out);
+    }
+
+    /**
+     * Why a finished game's replay shows only what its player saw live, and only their own deck (YGO-291, Theo), or null
+     * when it shows everything: {@code "match"} while the game's match (a best-of-3, a league match) is still being
+     * played, {@code "gauntlet"} while the game's Gauntlet keeps its picks private. Game 1's replay used to hand over the
+     * opponent's whole deck before game 2, and a Gauntlet duel conceded on turn 1 a rival's private picks.
+     */
+    String sealedUntil(UUID duel) {
+        return db.sql("""
+                        select case
+                          when exists (select 1 from player_duel d join duel_match m on m.id = d.match_id
+                                       where d.duel_id = :d and m.status not in ('FINISHED', 'CANCELLED')) then 'match'
+                          when exists (select 1 from gauntlet g where g.status <> 'ENDED'
+                                         and coalesce((g.settings ->> 'picksPublic')::boolean, false) = false
+                                         and (g.id in (select m.gauntlet_id from player_duel d join duel_match m on m.id = d.match_id
+                                                       where d.duel_id = :d)
+                                              or g.id in (select b.gauntlet_id from gauntlet_bot_duel b where b.duel_id = :d))) then 'gauntlet'
+                        end""")
+                .param("d", duel).query(String.class).optional().orElse(null);
     }
 
     /** The user's duel, with its status and result as the duel service reports them (and remembered here). */

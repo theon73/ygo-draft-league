@@ -242,6 +242,29 @@ class DuelSocketTest {
         replayed.remove("opponent");
         live.remove("opponent");
         assertThat(replayed).isEqualTo(live);
+
+        // YGO-291: sealed (the match or Gauntlet still on), each step is what the player saw live, and only their own
+        // deck is listed.
+        JsonNode sealed = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=1&sealed=true", null, 200);
+        assertThat(sealed.get("sealed").booleanValue()).isTrue();
+        assertThat(sealed.at("/decks/me/main").size()).isEqualTo(spec.players().get(0).deck().main().size());
+        assertThat(sealed.at("/decks/opponent").isMissingNode()).isTrue();
+        java.util.Set<String> own = new java.util.HashSet<>();
+        spec.players().get(0).deck().main().forEach(c -> own.add(String.valueOf(c)));
+        spec.players().get(0).deck().extra().forEach(c -> own.add(String.valueOf(c)));
+        assertThat(sealed.get("names").propertyNames()).as("named: only your own deck's cards").isSubsetOf(own);
+        for (JsonNode step : sealed.get("steps")) {
+            assertThat(step.at("/board/opponent/deck").isMissingNode()).isTrue();
+            assertThat(step.at("/board/me/deck").size()).isEqualTo(step.at("/board/me/deckCount").intValue());
+            assertThat(step.at("/board/opponent/hand").size()).as("hidden, as live").isZero();
+        }
+        JsonNode sealedEnd = internal("GET", "/internal/duels/" + id + "/replay?player=0&turn=" + turns + "&sealed=true", null, 200);
+        ObjectNode sealedLast = (ObjectNode) sealedEnd.get("steps").get(sealedEnd.get("steps").size() - 1).get("board").deepCopy();
+        sealedLast.remove("recent");
+        ((ObjectNode) sealedLast.get("me")).remove("deck");
+        ObjectNode liveAgain = (ObjectNode) state.get("board").deepCopy();
+        liveAgain.remove("recent");
+        assertThat(sealedLast).as("the board as it was live, opponent's side and all").isEqualTo(liveAgain);
     }
 
     @Test

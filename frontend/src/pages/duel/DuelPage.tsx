@@ -575,7 +575,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           if (await confirm({ title: "Claim the win?", message: `${opponentName} left the duel. It counts as a win for you.`,
             confirmLabel: "Claim the win" })) live.claim();
         }} />}
-        {replay && <ReplayBar controls={replayed.controls} />}
+        {replay && <ReplayBar controls={replayed.controls} sealed={replayed.sealed} />}
         {connection === "reconnecting" && <span className="duel-badge warn">Reconnecting…</span>}
         {playing && <button type="button" className="sm ghost" onClick={skip}>Skip ▸▸</button>}
         {hand.handTest && !replay && <span className="duel-badge">Hand test</span>}
@@ -619,7 +619,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {pile && (
             <PileDialog board={board} {...pile} actions={actions} actionMark={actionMark} onClose={() => setPile(null)}
               onHover={setHovered} openActions={openActions} names={replayed.names}
-              onSave={replay && replayed.decks ? () => void saveDeck(pile.seat === board.seat ? "me" : "opponent") : undefined} />
+              onSave={replay && replayed.decks?.[pile.seat === board.seat ? "me" : "opponent"]
+                ? () => void saveDeck(pile.seat === board.seat ? "me" : "opponent") : undefined} />
           )}
           {dialog && !pile && <div className="duel-dialog-layer">{dialog}</div>}
           {banner && (
@@ -680,7 +681,7 @@ function watchLine(state: DuelState, playing: boolean, sides: Sides): string {
  * A replay's controls (YGO-125): back and forward a step, play or pause (playing goes on into the next turn), and a turn
  * to jump to. Space plays or pauses; the arrow keys step.
  */
-function ReplayBar({ controls: c }: { controls: ReplayControls }) {
+function ReplayBar({ controls: c, sealed }: { controls: ReplayControls; sealed?: "match" | "gauntlet" | null }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -708,6 +709,8 @@ function ReplayBar({ controls: c }: { controls: ReplayControls }) {
         of {c.turns}
       </label>
       <span className="muted small">step {c.steps ? c.step + 1 : 0}/{c.steps}</span>
+      {/* YGO-291 (Theo): what the opponent never showed stays hidden while the match, or the Gauntlet, goes on. */}
+      {sealed && <span className="muted small">As you saw it: the rest shows once the {sealed === "match" ? "match" : "Gauntlet"} is over</span>}
     </span>
   );
 }

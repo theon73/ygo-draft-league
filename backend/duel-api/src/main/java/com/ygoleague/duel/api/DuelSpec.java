@@ -17,16 +17,31 @@ import java.util.Objects;
  * @param firstPlayer 0 or 1: who takes the first turn; {@code null} tosses a coin from the seed
  * @param reveal      a human facing a bot sees what the bot knows (YGO-151, site admins checking the bot's plays): its
  *                    hand, face-down cards and Extra Deck, never its deck. Absent: false. Replays always show this.
+ * @param shuffle     how the seed becomes the duel's randomness (YGO-291). {@value #LEGACY_SHUFFLE} (absent, every spec
+ *                    before it): the Main Decks shuffled by one {@code java.util.Random} from the seed, whose state a
+ *                    player could work out from their own draws, and with it both decks' order. {@value #SECURE_SHUFFLE}:
+ *                    each deck shuffled, and the core seeded, from HMAC-SHA256 of the seed, so nothing seen reveals it.
+ *                    A spec keeps its own, so old duels replay as they were played; duels against people use the second.
  */
-public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer, Boolean reveal) {
+public record DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer, Boolean reveal, Integer shuffle) {
+
+    public static final int LEGACY_SHUFFLE = 1, SECURE_SHUFFLE = 2;
 
     /** A duel without the reveal. */
     public DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer) {
-        this(seed, rules, players, firstPlayer, null);
+        this(seed, rules, players, firstPlayer, null, null);
+    }
+
+    /** A duel with the legacy shuffle (bot benches and tests: their seeds deal as they always have). */
+    public DuelSpec(Long seed, Rules rules, List<Player> players, Integer firstPlayer, Boolean reveal) {
+        this(seed, rules, players, firstPlayer, reveal, null);
     }
 
     public DuelSpec {
         reveal = Boolean.TRUE.equals(reveal);
+        shuffle = shuffle == null ? LEGACY_SHUFFLE : shuffle;
+        if (shuffle != LEGACY_SHUFFLE && shuffle != SECURE_SHUFFLE)
+            throw new IllegalArgumentException("shuffle must be " + LEGACY_SHUFFLE + ", " + SECURE_SHUFFLE + " or absent, got " + shuffle);
         Objects.requireNonNull(seed, "seed is required");
         rules = rules == null ? Rules.DEFAULT : rules;
         players = players == null ? List.of() : List.copyOf(players);

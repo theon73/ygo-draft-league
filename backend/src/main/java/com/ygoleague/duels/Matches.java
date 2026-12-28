@@ -767,7 +767,7 @@ public class Matches {
         DuelSpec spec = new DuelSpec(RANDOM.nextLong(), rules, List.of(
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, hostDeck, null, null, null, null, null),
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, guestDeck, null, null, null, null, null)),
-                m.decision.first());
+                m.decision.first(), null, DuelSpec.SECURE_SHUFFLE);   // YGO-291
         m.duelId = duels.startMatchGame(spec, m.id, m.hostId, hostName, m.hostDeck, m.guestId, guestName, m.guestDeck);
         m.status = "PLAYING";
         m.replay = null;   // a request about the last game lapses once the next one starts

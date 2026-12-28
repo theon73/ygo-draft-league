@@ -533,6 +533,11 @@ class PracticeApiTest {
         send(get("/api/decks/with-card").param("q", "Dark Magician").header("X-Deck-Library", "bots"), kaiba, null).andExpect(jsonPath("$.length()").value(0));
         send(get("/api/decks/" + deck), kaiba, null).andExpect(status().isNotFound());
         send(get("/api/decks/" + deck + "/deck.ydk"), kaiba, null).andExpect(status().isNotFound());
+        // YGO-291: nor with a letter of its id percent-encoded, which the hidden-deck check used to pass by.
+        String encoded = "%" + String.format("%02X", (int) deck.charAt(0)) + deck.substring(1);
+        send(get(java.net.URI.create("/api/decks/" + encoded)), kaiba, null).andExpect(status().isNotFound());
+        send(get(java.net.URI.create("/api/decks/" + encoded + "/deck.ydk")), kaiba, null).andExpect(status().isNotFound());
+        admin(get(java.net.URI.create("/api/decks/" + encoded)), kaiba, null).andExpect(status().isOk());
         // An admin's own deck isn't a bot deck.
         String own = JsonPath.read(admin(post("/api/decks/import"), yugi, "{\"name\": \"Mine\", \"content\": \"3 Dark Magician\"}")
                 .andReturn().getResponse().getContentAsString(), "$.id");
@@ -545,6 +550,12 @@ class PracticeApiTest {
                 .andExpect(jsonPath("$[?(@.source == 'BOT')].name").value(org.hamcrest.Matchers.contains("Chaos (hidden)")));
         send(get("/api/duels/practice/check?deck=" + mine + "&random=BOT&botFolder=" + goat), kaiba, null)
                 .andExpect(jsonPath("$.randomDecks").value(0));
+        // YGO-291: nor by its id: a duel against it, or a check of it, as if there were no such deck.
+        String hiddenBot = botDeckOf(deck);
+        send(post("/api/duels/practice"), kaiba, "{\"deck\": \"" + mine + "\", \"opponent\": \"" + hiddenBot + "\"}")
+                .andExpect(status().isNotFound());
+        send(get("/api/duels/practice/check?deck=" + mine + "&opponent=" + hiddenBot), kaiba, null).andExpect(status().isNotFound());
+        admin(get("/api/duels/practice/check?deck=" + mine + "&opponent=" + hiddenBot), kaiba, null).andExpect(status().isOk());
         send(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), kaiba, "{\"hidden\": false}").andExpect(status().isForbidden());
         admin(put("/api/admin/bot-decks/decks/" + deck + "/hidden"), yugi, "{\"hidden\": false}").andExpect(status().isNoContent());
         send(get("/api/duels/practice/opponents?deck=" + mine), kaiba, null)

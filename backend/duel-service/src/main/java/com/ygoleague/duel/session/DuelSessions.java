@@ -475,10 +475,21 @@ public class DuelSessions {
      * lists as they brought them ({@code {"me"|"opponent": {"main", "extra"}}}, passcodes), with {@code "names"} naming
      * every passcode in either.
      *
+     * <p>
+     * YGO-291, {@code sealed} (Theo): a game whose match, or whose Gauntlet, isn't over yet. Each step is what the player
+     * saw live (the opponent's hand, face-down cards and Extra Deck hidden, as in {@link Views#state}), and only the
+     * player's own deck is listed: the opponent's whole list, before game 2 of a best-of-3, was more than side-decking
+     * would ever show.
+     *
      * @throws NotFound for an unknown duel
      * @throws NotOver  for a duel still being played
      */
     public tools.jackson.databind.node.ObjectNode replay(UUID id, int player, int turn) {
+        return replay(id, player, turn, false);
+    }
+
+    /** {@link #replay(UUID, int, int)}, sealed or not. */
+    public tools.jackson.databind.node.ObjectNode replay(UUID id, int player, int turn, boolean sealed) {
         DuelStore.Row row = store.find(id).orElseThrow(() -> new NotFound("no duel " + id));
         if (row.status() != Status.FINISHED || row.result() == null) throw new NotOver("duel " + id + " isn't over");
         if (player < 0 || player > 1) throw new IllegalArgumentException("no player " + player);
@@ -496,22 +507,22 @@ public class DuelSessions {
             int t = d.board(player).turn();
             if (t > wanted) throw new Past();
             if (t < wanted) return;
-            tools.jackson.databind.node.ObjectNode s = Views.state(json, texts, id, d, player, Status.ACTIVE.name(), null, true);
+            tools.jackson.databind.node.ObjectNode s = Views.state(json, texts, id, d, player, Status.ACTIVE.name(), null, !sealed);
             s.putNull("prompt");
             s.putNull("waitingFor");
             String sig = Steps.signature(s);
             if (sig.equals(last[0])) return;
             last[0] = sig;
-            withDecks(s, d, player, texts);
+            withDecks(s, d, player, texts, sealed);
             steps.add(s);
         };
         LiveDuel duel = null;
         try {
             duel = LiveDuel.replay(row.spec(), store.answers(id), engine.get(), take);
             if (wanted == turns) {   // the end: the finished state, with its result (a concession included)
-                tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result(), true);
+                tools.jackson.databind.node.ObjectNode end = Views.state(json, texts, id, duel, player, Status.FINISHED.name(), row.result(), !sealed);
                 end.putNull("waitingFor");
-                withDecks(end, duel, player, texts);
+                withDecks(end, duel, player, texts, sealed);
                 if (!steps.isEmpty() && Steps.signature(steps.getLast()).equals(Steps.signature(end))) steps.removeLast();
                 steps.add(end);
             }
@@ -530,7 +541,8 @@ public class DuelSessions {
         com.ygoleague.duel.engine.DuelEngine eng = engine.get();
         tools.jackson.databind.node.ObjectNode decks = out.putObject("decks");
         tools.jackson.databind.node.ObjectNode names = out.putObject("names");
-        for (int p : new int[] {player, 1 - player}) {
+        if (sealed) out.put("sealed", true);
+        for (int p : sealed ? new int[] {player} : new int[] {player, 1 - player}) {
             DuelSpec.Deck deck = spec.players().get(p).deck();
             tools.jackson.databind.node.ObjectNode d = decks.putObject(p == player ? "me" : "opponent");
             deck.main().forEach(d.putArray("main")::add);
@@ -548,10 +560,10 @@ public class DuelSessions {
         return out;
     }
 
-    /** Adds the Main Decks' order to a replay step (YGO-154): catalog passcodes, bottom first. */
-    private static void withDecks(tools.jackson.databind.node.ObjectNode step, LiveDuel duel, int player, Views.Texts texts) {
+    /** Adds the Main Decks' order to a replay step (YGO-154): catalog passcodes, bottom first. Sealed: the player's own only. */
+    private static void withDecks(tools.jackson.databind.node.ObjectNode step, LiveDuel duel, int player, Views.Texts texts, boolean sealed) {
         JsonNode board = step.get("board");
-        for (int p : new int[] {player, 1 - player}) {
+        for (int p : sealed ? new int[] {player} : new int[] {player, 1 - player}) {
             if (!(board.get(p == player ? "me" : "opponent") instanceof tools.jackson.databind.node.ObjectNode side)) continue;
             var order = side.putArray("deck");
             for (int code : duel.deckOrder(p)) order.add(texts.catalogCode(code));

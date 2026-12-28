@@ -55,6 +55,16 @@ class DuelSpecTest {
                 new DuelSpec.Player(null, null, null, null, null, null, null, null)), null))).get("reveal").booleanValue()).isFalse();
     }
 
+    /** YGO-291: specs saved before the secure shuffle replay the old way; nothing else is taken. */
+    @Test
+    void aSpecFromBeforeTheSecureShuffleKeepsTheOldOne() {
+        assertThat(json.readValue("{\"seed\": 1, \"players\": [{}, {}]}", DuelSpec.class).shuffle()).isEqualTo(DuelSpec.LEGACY_SHUFFLE);
+        assertThat(json.readValue("{\"seed\": 1, \"players\": [{}, {}], \"shuffle\": 2}", DuelSpec.class).shuffle())
+                .isEqualTo(DuelSpec.SECURE_SHUFFLE);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> json.readValue("{\"seed\": 1, \"players\": [{}, {}], \"shuffle\": 3}",
+                DuelSpec.class)).hasStackTraceContaining("shuffle must be");
+    }
+
     @Test
     void aPlayerSavedBeforePersonalitiesPlaysBalanced() {
         // YGO-186: specs saved before the field read without one; a blank one is none.

@@ -148,6 +148,16 @@ class GauntletDuelApiTest {
                 .andExpect(jsonPath("$.standings[0].player.name").value("Kaiba"))
                 .andExpect(jsonPath("$.standings[0].gamesWon").value(1));
         assertThat(jdbc.queryForObject("select count(*) from gauntlet_match", Integer.class)).isOne();
+        // YGO-291: the match is over, but Battle City keeps its picks private: the replay is as Yugi saw it, until the
+        // Gauntlet ends or shows its picks.
+        when(service.replay(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("{\"turns\": 3, \"turn\": 1, \"steps\": []}");
+        send(get("/api/duels/" + duel + "/replay?turn=1"), yugi, null).andExpect(jsonPath("$.sealed").value("gauntlet"));
+        jdbc.update("update gauntlet set settings = '{\"picksPublic\": true}'");
+        send(get("/api/duels/" + duel + "/replay?turn=1"), yugi, null).andExpect(jsonPath("$.sealed").doesNotExist());
+        jdbc.update("update gauntlet set settings = '{}', status = 'ENDED'");
+        send(get("/api/duels/" + duel + "/replay?turn=1"), yugi, null).andExpect(jsonPath("$.sealed").doesNotExist());
+        jdbc.update("update gauntlet set status = 'OPEN'");
 
         // Play again: Kaiba asks; Yugi asking too finds the same match, reserved for him.
         String again = JsonPath.read(send(post("/api/duels/matches/" + code + "/rematch"), kaiba, null)

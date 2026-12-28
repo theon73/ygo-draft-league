@@ -50,6 +50,15 @@ class EngineDuelTest {
         assertThat(play(other).fingerprint).isNotEqualTo(play(spec).fingerprint);
     }
 
+    /** YGO-291: the secure shuffle replays as surely as the old one, and is a different duel from the same seed. */
+    @Test
+    void theSecureShuffleIsAsRepeatable() throws Exception {
+        DuelSpec legacy = gauntletSpec();
+        DuelSpec secure = new DuelSpec(legacy.seed(), legacy.rules(), legacy.players(), legacy.firstPlayer(), legacy.reveal(),
+                DuelSpec.SECURE_SHUFFLE);
+        assertThat(play(secure).fingerprint).isEqualTo(play(secure).fingerprint).isNotEqualTo(play(legacy).fingerprint);
+    }
+
     @Test
     void firstPlayerTakesTheFirstTurn() {
         for (int first : new int[]{0, 1}) {

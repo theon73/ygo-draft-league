@@ -84,7 +84,7 @@ public class DuelController {
                                         @org.springframework.web.bind.annotation.RequestParam(required = false) Long banList,
                                         @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean botFormat,
                                         @AuthenticationPrincipal CurrentUser user) {
-        return practice.check(user.userId(), deck, opponent, random, botFolder, banList, botFormat);
+        return practice.check(user.userId(), deck, opponent, random, botFolder, banList, botFormat, user.admin());
     }
 
     /**
