@@ -10,13 +10,16 @@ import {
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
 import ActionMenu, { type MenuAt, type MenuItem, menuAt } from "./ActionMenu";
+import { CardReader, Readable, ReaderContext, useReaderValue } from "./CardReader";
+import { Click, click } from "./tapWord";
 import { BANNER_MS, bannerWait, freshEvents, plan, prefersReducedMotion, speedScale } from "./animations";
 import Field, { CardFace, type Mark, type Pile, cardKey, hasExtraMonsterZones } from "./Field";
 import { chipsOf, frameOf, statsOf } from "./cardFacts";
 import { AceIntro, LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
-  type Action, cardActions, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick, zoneAnswer,
+  type Action, cardActions, leftmostZone, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick,
+  zoneAnswer,
 } from "./prompts";
 import { GROUP_KEYS, type SoundGroup, Sfx, type SoundName } from "./sound";
 import { type Call, type Toss, useBoardAnimations } from "./useBoardAnimations";
@@ -27,6 +30,7 @@ import Select from "../../components/Select";
 import { deckApi } from "../../api/decks";
 import { numberOptions } from "../../components/selectOptions";
 import { useWorkspace } from "../../hooks/useWorkspace";
+import HeaderMenu, { type HeaderMenuItem } from "../../components/HeaderMenu";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useSession } from "../../auth/session";
 // The Arena's two typefaces (YGO-238), served from the site; loaded with this page only.
@@ -34,6 +38,9 @@ import { THEME_OPTIONS, type ThemeSetting, useTheme } from "../../theme";
 import { currentAttack } from "./quietBattle";
 import { CardBack, LooksContext, backSeat } from "../../components/Look";
 import { type OthersUploads, useDuelLooks, useOthersUploadsSetting } from "./looks";
+
+/** A phone held sideways (YGO-282): a short, wide screen with a finger for a pointer. Mirrored in styles.css. */
+const SIDEWAYS = "(min-width: 761px) and (max-height: 500px) and (pointer: coarse)";
 
 /**
  * The duel screen (YGO-112, reworked in YGO-114). You act on the board itself: a card with a lit outline opens a menu
@@ -132,10 +139,14 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   // The duel screen is a workspace (YGO-202, docs/ux-guidelines.md §3): from tablet width up it fills the window and the
   // board's zones size to the space left, so nothing scrolls but the side panel.
   useWorkspace();
+  useDuelScreen();
   const [theme, setTheme] = useTheme();   // the site's theme, dark or light (YGO-238, YGO-246)
   // YGO-240: from tablet width up the board has a left column (the players, the turn, and the phases when the field's
   // middle row holds Extra Monster Zones). The same breakpoint as the stylesheet's workspace rules.
   const wide = useMediaQuery("(min-width: 761px)");
+  // YGO-282: a phone held sideways. What's asked moves from under your hand to the right-hand column, so the field
+  // gets the screen's whole height. The same query as the stylesheet's sideways rules.
+  const sideways = useMediaQuery(SIDEWAYS);
   const { session } = useSession();
   const confirm = useConfirm();
   const watching = watch !== undefined;
@@ -298,6 +309,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     send(a);
   }, [send]);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // YGO-283: a card full screen (held, or its Read strip in a sheet), over the board and any sheet.
+  const [reading, setReading] = useState<CardRef | null>(null);
+  const openReader = useCallback((c: CardRef) => { setMenu(null); setReading(c); }, []);
+  const closeReader = useCallback(() => setReading(null), []);
+  const reader = useReaderValue(openReader);
 
   const actions = useMemo(() => cardActions(prompt), [prompt]);
   const spec = useMemo(() => pickSpec(prompt), [prompt]);
@@ -336,9 +352,10 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const elsewhere = actions.filter((a) => spotOf(a.card, board).kind === "none");
 
   function openActions(card: CardRef, e: MouseEvent, list: Action[], extra: MenuItem[] = []) {
-    if (!list.length && !extra.length) return;
+    // YGO-283: on a phone held upright the menu is a sheet with the card's text, so any card you know opens it.
+    if (!list.length && !extra.length && (wide || !card.code)) return;
     const name = card.code ? card.name ?? "Card" : "Face-down card";
-    setMenu(menuAt(e, name, [...list.map((a) => ({
+    setMenu(menuAt(e, name, card, [...list.map((a) => ({
       label: a.label,
       onSelect: () => {
         if (a.attack) {
@@ -423,7 +440,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         <ChainContext board={board} last={log[0]?.text} />
         <div className="duel-picker duel-chain-cards">
           {cards.map(({ card, list }) => (
-            <button key={cardKey(card)} type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
+            <Readable key={cardKey(card)} card={card}>
+            <button type="button" className="duel-pick" title={list.map((a) => a.label).join("\n")}
               onMouseEnter={() => setHovered(card)} onFocus={() => setHovered(card)}
               onClick={(e) => (list.length === 1 ? answer(list[0].answer) : openActions(card, e, list))}>
               <span className="duel-pick-art">
@@ -437,9 +455,10 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
               <small>{card.name ?? "Face-down card"}</small>
               {aimed.has(cardKey(card)) && <small className="duel-pick-aimed">Targeted by Chain Link {aimed.get(cardKey(card))!.join(", ")}</small>}
             </button>
+            </Readable>
           ))}
         </div>
-        <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : "Click a card to chain it."}</p>
+        <p className="muted">{cards.length === 0 ? "Nothing of yours can be chained now." : `${Click} a card to chain it.`}</p>
         <div className="duel-buttons">
           <button type="button" className="ghost" title={passHint} onClick={pass}>No</button>
         </div>
@@ -467,20 +486,25 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   }
   // YGO-183: cards an effect showed you, once nothing else is asked over the board.
 
+  // YGO-284: the zone prompts' shortcut (Theo: keep asking for a zone, but make it quick on a phone).
+  const freeZone = setting ? leftmostZone(setting.zones, board.seat)
+    : prompt?.kind === "SelectPlace" && prompt.count === 1 && !playing ? leftmostZone(zones, board.seat) : null;
+  const leftmost = freeZone ? () => onZone(freeZone) : null;
   const middle = (
     <MiddleBar prompt={prompt} playing={playing} finished={finished}
       error={error} clearError={clearError}>
       {setting ? (
         <>
-          <span><strong>Set {setting.action.card.name ?? "the card"}</strong> <span className="muted">· click a highlighted zone</span></span>
+          <span><strong>Set {setting.action.card.name ?? "the card"}</strong> <span className="muted">· {click} a highlighted zone</span></span>
           <span className="duel-middle-buttons">
+            {leftmost && <button type="button" className="sm" onClick={leftmost}>Leftmost free</button>}
             <button type="button" className="sm ghost" onClick={() => setSetting(null)}>Cancel</button>
           </span>
         </>
       ) : <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
-        openActions={openActions} />}
+        openActions={openActions} leftmost={leftmost} />}
     </MiddleBar>
   );
 
@@ -526,9 +550,15 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     return <button type="button" className="link duel-report" onClick={() => void onReport()} title={`Report ${name}'s uploaded ${what}`}>Report picture</button>;
   };
 
+  const canConcede = !finished && inSeat && !hand.handTest;
+  const askConcede = async () => {
+    if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
+  };
+
   return (
     <SidesContext.Provider value={sides}>
     <LooksContext.Provider value={duelLooks.looks}>
+    <ReaderContext.Provider value={reader}>
     <div className={`duel-page ${watching ? "watching" : ""}`}>
       <div className="duel-topline">
         {head}
@@ -563,15 +593,12 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           </span>
         )}
         {inSeat && hand.summary?.purpose === "PRACTICE" && <WatchLink duelId={duelId} />}
-        {!finished && inSeat && !hand.handTest && (
-          <button type="button" className="link duel-concede"
-            onClick={async () => {
-              if (await confirm({ title: "Concede this duel?", message: "It counts as a loss.", confirmLabel: "Concede", danger: true })) concede();
-            }}>
-            Concede
-          </button>
-        )}
+        {canConcede && <button type="button" className="link duel-concede" onClick={() => void askConcede()}>Concede</button>}
+        {/* YGO-281: on a phone the site's top bar is gone during a duel; this menu holds what it and this line had. */}
+        <DuelMenu duelId={inSeat && hand.summary?.purpose === "PRACTICE" ? duelId : null}
+                  onConcede={canConcede ? () => void askConcede() : undefined} />
       </div>
+      <RotateTip />
 
       <div className="duel-layout">
         <div className={`duel-board ${animate ? "" : "still"}`} ref={boardRef} style={{ "--fx-scale": scale } as CSSProperties}>
@@ -581,7 +608,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             active={!myTurn} pops={fx.pops} countMs={animate && !instant ? 500 * scale : 0} extra={reportFor(1 - board.seat, players.them.name)} />
           <TurnMarker turn={board.turn} whose={turnLine} mine={myTurn} rail={rail ? phases : undefined} />
           <Field board={board} ruleset={state.ruleset} spectator={watch ? { bottom: watch.host, top: watch.guest } : undefined} marks={marks} pickableZones={setting ? setting.zones : zones} pickedZones={new Set(pickedZones)} onCard={onCard}
-            onHover={setHovered} onZone={onZone} middle={middle} links={fx.links} peeks={peeks}
+            onHover={setHovered} onZone={onZone} middle={sideways ? null : middle} links={fx.links} peeks={peeks}
             linked={hovered ? relatedKeys(board, cardKey(hovered)) : undefined} targeted={chainTargets(board)}
             onPile={togglePile} phases={rail ? undefined : phases} />
           <PlayerPanel player={players.me} mine seat={board.seat} lp={fx.lp[board.seat] ?? board.lp[board.seat]}
@@ -611,6 +638,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
           {fx.ending && <EndOverlay state={state} />}
         </div>
 
+        {sideways && <div className="duel-side-ask">{middle}</div>}
         <aside className="duel-sidebar">
           <nav className="tabs small duel-tabs" aria-label="Side panel" role="tablist">
             {(hand.handTest && !replay ? HAND_TEST_TABS : SIDE_TABS).map(([id, label]) => (
@@ -630,8 +658,11 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
         </aside>
         {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} />}
       </div>
-      {menu && <ActionMenu menu={menu} onClose={closeMenu} />}
+      {menu && <ActionMenu menu={menu} onClose={closeMenu} sheet={!wide}
+        read={!wide && menu.card?.code ? <CardPreview card={menu.card} board={board} /> : undefined} />}
+      {reading && <CardReader onClose={closeReader}><CardPreview card={reading} board={board} /></CardReader>}
     </div>
+    </ReaderContext.Provider>
     </LooksContext.Provider>
     </SidesContext.Provider>
   );
@@ -728,18 +759,31 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
   const list = useRef<HTMLOListElement>(null);
   const light = useRef<HTMLLIElement>(null);
   const placed = useRef(false);
-  useLayoutEffect(() => {
+  // `jump`: no slide (the first place, or the strip changed size, as when a phone turns: YGO-282).
+  const place = useCallback((jump: boolean) => {
     const el = light.current, cur = list.current?.querySelector<HTMLElement>("li.current");
     if (!el) return;
     if (!cur) { el.style.opacity = "0"; return; }
-    if (!placed.current) el.style.transition = "none"; // the first place: no slide in from the left
+    if (jump) el.style.transition = "none";
     el.style.opacity = "1";
     // A column of phases (YGO-154) or a row: the light follows either way.
     el.style.width = `${cur.offsetWidth}px`;
     el.style.height = `${cur.offsetHeight}px`;
     el.style.transform = `translate(${cur.offsetLeft}px, ${cur.offsetTop}px)`;
-    if (!placed.current) { void el.offsetWidth; el.style.transition = ""; placed.current = true; }
+    if (jump) { void el.offsetWidth; el.style.transition = ""; }
+  }, []);
+  useLayoutEffect(() => {
+    place(!placed.current);
+    placed.current = true;
   });
+  // Measured after each render, the light stayed where the phase had been when the screen changed size (YGO-282).
+  useEffect(() => {
+    const strip = list.current;
+    if (!strip || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => place(true));
+    watch.observe(strip);
+    return () => watch.disconnect();
+  }, [place]);
   return (
     <ol ref={list} className={`duel-phases ${mine ? "mine" : "theirs"}`} aria-label="Phases">
       <li ref={light} className="duel-phase-light" aria-hidden="true" />
@@ -783,6 +827,8 @@ function MiddleText(props: {
   elsewhere: Action[]; hasActions: boolean; answer: (a: Answer) => void; setChainPicking: (b: boolean) => void; setAttacking: (b: boolean) => void;
   onHover: (c: CardRef) => void; confirmPicks: () => void; confirmZones: () => void;
   openActions: (card: CardRef, e: MouseEvent, list: Action[]) => void;
+  /** YGO-284: picks the leftmost free zone of a one-zone prompt (null when there's no such prompt). */
+  leftmost: (() => void) | null;
   /** A replay (YGO-125): the bar says what just happened instead of waiting for anyone. */
   replayLine?: string;
   /** A spectator (YGO-193): the bar says whose move it is. */
@@ -815,7 +861,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board)}</strong>{" "}
             <span className="muted">
-              · {props.hasActions ? "click a card with a lit outline"
+              · {props.hasActions ? `${click} a card with a lit outline`
                 : prompt.kind === "SelectBattleCmd" ? "nothing can attack: move on with the phases" : "nothing to play: move on with the phases"}
             </span>
           </span>
@@ -829,10 +875,10 @@ function MiddleText(props: {
           {prompt.forced ? (
             <span>
               <strong>Mandatory effects:</strong>{" "}
-              <span className="muted">click the one to make Chain Link {link}. The last one chained resolves first.</span>
+              <span className="muted">{click} the one to make Chain Link {link}. The last one chained resolves first.</span>
             </span>
           ) : (
-            <span><strong>Click a flashing card to chain it</strong> <span className="muted">· Chain Link {link}</span></span>
+            <span><strong>{Click} a flashing card to chain it</strong> <span className="muted">· Chain Link {link}</span></span>
           )}
           {others}
           {!prompt.forced && (
@@ -847,7 +893,12 @@ function MiddleText(props: {
     case "SelectPlace":
       return (
         <>
-          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click a highlighted zone</span></span>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· {click} a highlighted zone</span></span>
+          {props.leftmost && (
+            <span className="duel-middle-buttons">
+              <button type="button" className="sm" onClick={props.leftmost}>Leftmost free</button>
+            </span>
+          )}
           {prompt.count > 1 && (
             <span className="duel-middle-buttons">
               <button type="button" className="sm primary" disabled={props.pickedZones.length !== prompt.count} onClick={props.confirmZones}>
@@ -860,7 +911,7 @@ function MiddleText(props: {
     case "SelectUnselectCard":
       return (
         <>
-          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· click the highlighted cards</span></span>
+          <span><strong>{promptTitle(prompt, board)}</strong> <span className="muted">· {click} the highlighted cards</span></span>
           {(prompt.finishable || prompt.cancelable) && (
             <span className="duel-middle-buttons">
               <button type="button" className="sm" onClick={() => answer({ finish: true })}>{prompt.finishable ? "Done" : "Cancel"}</button>
@@ -877,7 +928,7 @@ function MiddleText(props: {
           <span>
             <strong>{promptTitle(prompt, board, props.attacking)}</strong>{" "}
             <span className="muted">
-              · {spec.status ? spec.status(props.picked) : instant ? "click one" : `${props.picked.length} picked`}
+              · {spec.status ? spec.status(props.picked) : instant ? `${click} one` : `${props.picked.length} picked`}
             </span>
           </span>
           <span className="duel-middle-buttons">
@@ -1030,9 +1081,10 @@ function WatchResult({ state, watch }: { state: DuelState; watch: Watching }) {
  * A practice duel's "Copy link to watch" (YGO-194): its own link, which anyone else signed in opens as a spectator
  * (neither hand nor Set card shown; the bot's moves played out like a person's).
  */
-function WatchLink({ duelId }: { duelId: string }) {
+function useCopyWatchLink(duelId: string | null) {
   const toast = useToast();
-  const copy = async () => {
+  return async () => {
+    if (!duelId) return;
     const link = `${location.origin}/duels/${duelId}`;
     try {
       await navigator.clipboard.writeText(link);
@@ -1041,6 +1093,70 @@ function WatchLink({ duelId }: { duelId: string }) {
       toast(`Couldn't copy: the link is ${link}`, "bad");
     }
   };
+}
+
+/**
+ * While a duel is open (YGO-281): on a phone, held either way, the site's top bar and footer give their room to the
+ * board (the stylesheet, `html.duel-screen`); the duel's own line and its menu take their place.
+ */
+function useDuelScreen() {
+  useEffect(() => {
+    document.documentElement.classList.add("duel-screen");
+    return () => document.documentElement.classList.remove("duel-screen");
+  }, []);
+}
+
+/**
+ * The duel's menu on a phone (YGO-281, Theo: the duel goes full screen there): the duel's own actions (copy the watch
+ * link, concede) and the site's main pages, which the hidden top bar had. Wider screens keep the top bar, and the
+ * line's own links, and never show it.
+ */
+function DuelMenu({ duelId, onConcede }: { duelId: string | null; onConcede?: () => void }) {
+  const copy = useCopyWatchLink(duelId);
+  const items: HeaderMenuItem[] = [];
+  if (duelId) items.push({ kind: "button", label: "Copy link to watch", hint: "Anyone signed in can watch, without seeing your hand", onClick: () => void copy() });
+  if (onConcede) items.push({ kind: "button", label: "Concede", hint: "It counts as a loss", danger: true, onClick: onConcede });
+  if (items.length) items.push({ kind: "divider" });
+  // The top bar's pages (App.tsx), in its order.
+  items.push(
+    { kind: "link", to: "/", label: "Home" },
+    { kind: "link", to: "/gauntlets", label: "Gauntlet" },
+    { kind: "link", to: "/duels", label: "Bot Duel" },
+    { kind: "link", to: "/duels/players", label: "Player Duel" },
+    { kind: "link", to: "/leagues", label: "Leagues" },
+    { kind: "link", to: "/decks", label: "Decks" },
+    { kind: "link", to: "/cards", label: "Card Database" },
+  );
+  return <HeaderMenu className="duel-phone-menu" label="Menu" align="right" items={items}
+                     trigger={<>Menu <span className="menu-caret" aria-hidden="true" /></>} />;
+}
+
+/**
+ * Once, on a phone held upright (YGO-282, Theo: "landscape best"): the board is bigger sideways. Only where turning the
+ * phone gets the sideways layout (a screen at least 761px long); turning it, or the ✕, puts the tip away for good.
+ */
+function RotateTip() {
+  const upright = useMediaQuery(UPRIGHT_PHONE);
+  const sideways = useMediaQuery(SIDEWAYS);
+  const [seen, setSeen] = useStored(ROTATE_TIP_KEY, readSeen, writeSeen);
+  useEffect(() => { if (sideways && !seen) setSeen(true); }, [sideways, seen, setSeen]);
+  const roomy = Math.max(window.screen.width, window.screen.height) >= 761;
+  if (seen || !upright || !roomy) return null;
+  return (
+    <p className="duel-rotate-tip" role="note">
+      <span className="duel-rotate-icon" aria-hidden="true">⟳</span>
+      <span>Turn your phone for a bigger board</span>
+      <button type="button" className="link" onClick={() => setSeen(true)} aria-label="Hide this tip">✕</button>
+    </p>
+  );
+}
+const UPRIGHT_PHONE = "(max-width: 760px) and (pointer: coarse) and (orientation: portrait)";
+const ROTATE_TIP_KEY = "duel.rotateTip";
+const readSeen = (s: string | null) => s === "seen";
+const writeSeen = (v: boolean) => (v ? "seen" : "");
+
+function WatchLink({ duelId }: { duelId: string }) {
+  const copy = useCopyWatchLink(duelId);
   return (
     <button type="button" className="link sm duel-share" onClick={() => void copy()}
             title="Anyone signed in with the link can watch this duel live, without seeing your hand">
@@ -1138,7 +1254,8 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
             {[...cards].reverse().map((c) => {
               const own = ownActions(c);
               return (
-                <button key={c.sequence} type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
+                <Readable key={c.sequence} card={c}>
+                <button type="button" className={`duel-pick ${own.length ? actionMark : ""}`}
                   onMouseEnter={() => onHover(c)} onClick={(e) => { onHover(c); openActions(c, e, own); }}>
                   {/* Banished face-down (Different Dimension Capsule, YGO-141): a card back; yours keeps its name. Your own
                       Extra Deck shows every card's face, the face-up ones (Pendulum Monsters, YGO-188) marked. */}
@@ -1146,13 +1263,14 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
                   <small>{!c.known ? "Face-down card" : ownExtra ? `${c.name}${isFaceDown(c.position) ? "" : " (face-up)"}`
                     : `${c.name}${isFaceDown(c.position) && pile !== "deck" ? " (face-down)" : ""}`}</small>
                 </button>
+                </Readable>
               );
             })}
           </div>
         )}
         {anyActions && (
           <p className="muted">
-            {actionMark === "chain" ? "Flashing cards can be chained: click one." : "Cards with a lit outline have something you can do now: click one."}
+            {actionMark === "chain" ? `Flashing cards can be chained: ${click} one.` : `Cards with a lit outline have something you can do now: ${click} one.`}
           </p>
         )}
         {onSave && pile === "deck" && (
@@ -1204,7 +1322,7 @@ function CardPreview({ card, board }: { card: CardRef | null; board: Board }) {
     return (
       <section className="duel-preview empty">
         <span className="duel-card-back" />
-        <p className="muted">Hover over or tap a card to read it here.</p>
+        <p className="muted">{click === "tap" ? "Tap a card to read it here." : "Hover over a card to read it here."}</p>
       </section>
     );
   }
@@ -1409,7 +1527,7 @@ function Settings({ speed, setSpeed, motion, setMotion, volume, setVolume, shake
         <input type="checkbox" checked={aceIntros} disabled={!motion} onChange={(e) => setAceIntros(e.target.checked)} />
         <span>Ace intros</span>
       </label>
-      <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; click to skip. Choose the ace in the deck editor.</p>
+      <p className="muted">A deck&apos;s ace is announced the first time it&apos;s summoned; {click} to skip. Choose the ace in the deck editor.</p>
       <label className="duel-settings-check">
         <input type="checkbox" checked={othersUploads === "show"} onChange={(e) => setOthersUploads(e.target.checked ? "show" : "standard")} />
         <span>Other players&apos; uploaded sleeves and mats</span>

@@ -3867,6 +3867,38 @@ button.plan-name { display: block; padding: 0; text-align: left; overflow: hidde
   html.workspace .duel-preview, html.workspace .duel-preview.empty { display: flex; flex-direction: column; text-align: center; }
   html.workspace .duel-preview .card-image-full, html.workspace .duel-preview > .duel-card-back { width: 100%; }
 }
+/* ---- A duel on a phone (YGO-281, Theo: the duel goes full screen there) ----------------------------------------------
+   Upright (up to 760px wide) or sideways (a short screen with a finger for a pointer, so a short desktop window keeps
+   its top bar): the site's top bar and footer give their room to the board. The duel's own line is the bar: back, the
+   turn, and a menu with what the top bar and the line's links had. A challenge arriving still shows: its toasts live in
+   the top bar, so the bar stays, empty, and lets them through. */
+.duel-phone-menu { display: none; }
+/* YGO-282: the one-time tip on a phone held upright. */
+.duel-rotate-tip { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.4rem; padding: 0 0 0 0.75rem; border: 1px solid var(--accent-line);
+  border-radius: 999px; background: var(--accent-wash); font-size: 0.9rem; }
+.duel-rotate-tip > span:nth-child(2) { flex: 1; }
+.duel-rotate-icon { font-size: 1.1rem; line-height: 1; }
+.duel-rotate-tip button { min-width: 2.75rem; min-height: 2.75rem; padding: 0; text-decoration: none; }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  html.duel-screen .topbar { position: static; border: 0; background: none; backdrop-filter: none; }
+  html.duel-screen .topbar .wrap { min-height: 0; padding: 0; }
+  html.duel-screen .topbar .wrap > :not(.challenge-toasts) { display: none; }
+  html.duel-screen .site-footer { display: none; }
+  html.duel-screen main.wrap { padding-top: 0.35rem; padding-bottom: 0.75rem; }
+  /* Back, the turn and the menu on the first line; anything else (a replay's controls, badges) on the next. */
+  html.duel-screen .duel-topline { margin-bottom: 0.35rem; gap: 0.25rem 0.6rem; }
+  html.duel-screen .duel-topline > * { order: 1; }
+  html.duel-screen .duel-topline > :is(a:first-child, .duel-turn) { order: -2; }
+  html.duel-screen .duel-topline > a:first-child { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  html.duel-screen .duel-topline > .duel-phone-menu { order: -1; display: inline-flex; margin-left: auto; }
+  html.duel-screen .duel-topline :is(.duel-share, .duel-concede) { display: none; }
+  .duel-phone-menu .header-menu-button { min-height: 2.75rem; padding: 0 0.9rem; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--surface); }
+  .duel-phone-menu .header-menu-list { top: calc(100% + 0.35rem); }
+  .duel-phone-menu .header-menu-list :is(a, button) { min-height: 2.75rem; padding: 0.6rem 0.75rem; font-size: 1rem; }
+  .duel-phone-menu .header-menu-list { white-space: normal; width: min(20rem, calc(100vw - 1.5rem)); }
+}
+
 /* ---- The Arena field (YGO-239) ----------------------------------------------------------------------------------
    A night sky behind the board and a floor grid under the mat; the mat tilted away from tablet width up (flat on a
    phone, where every pixel of a zone counts); each side's zones lit in its player's colour; the card back; your
@@ -4150,6 +4182,91 @@ html[data-theme] .duel-action-next:active:not(:disabled) { box-shadow: 0 2px 0 v
   html.workspace[data-theme] .duel-layout > .duel-board { grid-column: 1; grid-row: 1; }
   html.workspace[data-theme] .duel-layout > .duel-actions { grid-column: 1; grid-row: 2; flex-direction: row; padding-bottom: 5px; }
   html.workspace[data-theme] .duel-layout > .duel-sidebar { grid-column: 1; grid-row: 3; }
+}
+
+/* ---- A phone held sideways (YGO-282, Theo: "landscape best") --------------------------------------------------------
+   The board takes the screen's whole height: on its left a narrow column (both players' Life Points as strips, the
+   turn and the phases), the field in the middle, and on the right a column with the duel's line (back, the menu),
+   what's asked, the card panel, and Battle and End turn side by side. The page is the grid: its layout box steps aside
+   (display: contents) so the line can sit over the right-hand column only. Same query as SIDEWAYS in DuelPage.tsx. */
+@media (min-width: 761px) and (max-height: 500px) and (pointer: coarse) {
+  html.workspace main.wrap:has(.duel-page) { padding: 0.3rem max(0.4rem, env(safe-area-inset-right)) 0.3rem max(0.4rem, env(safe-area-inset-left)); }
+  html.workspace .duel-page { --side-w: clamp(12rem, 27vw, 16rem); display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w);
+    grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "board top" "board ask" "board side" "board actions";
+    gap: 0.35rem 0.45rem; }
+  html.workspace .duel-page > .duel-layout { display: contents; }
+  html.workspace .duel-page > .duel-topline { grid-area: top; margin: 0; min-height: 0; }
+  html.workspace[data-theme] .duel-layout > .duel-board { grid-area: board; min-height: 0; padding: 0.35rem 0.45rem; column-gap: 0.45rem;
+    --hud-w: 7.4rem; --board-fixed: 2.4rem; }
+  /* The piles' short labels ("GY 3"), as on a phone held upright: the long ones ran into each other. */
+  .duel-pile-long { display: none; }
+  .duel-pile-short { display: inline; }
+  html.workspace[data-theme] .duel-board:has(.duel-middle-phases) { --board-fixed: 4.6rem; }
+  html.workspace[data-theme] .duel-layout > .duel-side-ask { grid-area: ask; min-width: 0; }
+  html.workspace[data-theme] .duel-layout > .duel-sidebar { grid-area: side; gap: 0.35rem; }
+  html.workspace[data-theme] .duel-layout > .duel-actions { grid-area: actions; flex-direction: row; gap: 0.4rem; padding-bottom: 4px; }
+
+  /* The players: a strip each, the picture beside the name and the Life Points under them. */
+  html[data-theme] .duel-player { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "who who" "pic lp" "bar bar";
+    align-items: center; column-gap: 0.35rem; row-gap: 0.2rem;
+    margin: 0; padding: 0.3rem 0.45rem 0.45rem; border-radius: 12px; }
+  html[data-theme] .duel-player.mine { margin: 0 0 4px; }
+  html[data-theme] .duel-player .player-avatar { position: static; width: 1.75rem; height: 1.75rem; font-size: 0.7rem; border-width: 2px; }
+  html[data-theme] .duel-player .player-avatar { grid-area: pic; }
+  html[data-theme] .duel-player-who { grid-area: who; margin-left: 0; min-height: 0; }
+  html[data-theme] .duel-player-name { padding: 0.05rem 0.3rem; font-size: 0.75rem; letter-spacing: 0; }
+  html[data-theme] .duel-player-sub { display: none; }
+  html[data-theme] .duel-player .duel-lp { grid-area: lp; }
+  html[data-theme] .duel-player .duel-lp-bar { grid-area: bar; }
+  html[data-theme] .duel-player .duel-lp { font-size: 1.45rem; line-height: 1; }
+  html[data-theme] .duel-lp-bar { height: 6px; }
+
+  /* The turn as a tag (as beside a rail), and the phases under it in a tight column. */
+  html[data-theme] .duel-turn-marker { gap: 0.35rem; padding: 0.3rem 0; }
+  html[data-theme] .duel-turn-marker .duel-turn-gem { width: auto; height: auto; flex-direction: row; align-items: baseline; gap: 0.35rem; padding: 0.25rem 0.7rem; }
+  html[data-theme] .duel-turn-marker .duel-turn-gem::before { inset: 0; transform: none; border-width: 2px; border-radius: 10px; box-shadow: none; }
+  html[data-theme] .duel-turn-marker .duel-turn-gem span { font-size: 0.75rem; letter-spacing: 0.1em; color: var(--text); }
+  html[data-theme] .duel-turn-marker .duel-turn-gem strong { font-size: 1rem; }
+  html[data-theme] .duel-turn-marker .duel-turn-whose { display: none; }
+  html[data-theme] .duel-turn-marker .duel-phases { gap: 0.2rem; margin-top: 0; }
+  html[data-theme] .duel-turn-marker .duel-phases li > * { min-width: 0; width: 6.2rem; padding: 0.22rem 0.3rem; font-size: 0.72rem; }
+
+  /* What's asked: the bar from under the hand, now a box at the top of the right-hand column. */
+  .duel-side-ask > .duel-middle { flex-direction: column; align-items: stretch; gap: 0.35rem; min-height: 0; max-height: 40dvh; overflow-y: auto;
+    padding: 0.4rem 0.55rem; font-size: 0.85rem; line-height: 1.3; box-sizing: border-box; }
+  .duel-side-ask .duel-middle-buttons { margin-left: 0; }
+  html[data-theme] .duel-side-ask > .duel-middle { border: 1.5px solid var(--border); border-radius: 12px; background-color: var(--surface);
+    background-image: repeating-linear-gradient(135deg, var(--panel-tex) 0 2px, transparent 2px 8px); }
+  html[data-theme] .duel-side-ask > .duel-middle.asking { border-color: var(--accent); box-shadow: 0 0 14px rgba(var(--glow), 0.25); }
+
+  /* The card panel: a small picture with the text beside and under it, scrolling on its own. */
+  html[data-theme] .duel-tabs button { padding: 0.35rem 0.2rem; font-size: 0.72rem; }
+  html.workspace .duel-sidebar .duel-preview, html.workspace .duel-sidebar .duel-preview.empty { display: block; padding: 0.5rem 0.6rem; text-align: left; }
+  html.workspace .duel-sidebar .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { float: left; width: 4.2rem; max-width: none;
+    margin: 0 0.55rem 0.3rem 0; }
+  html.workspace .duel-sidebar .duel-preview.empty .duel-card-back { width: 2.2rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-preview h3 { margin-bottom: 0.3rem; font-size: 0.92rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-chips { gap: 0.2rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-chips li { padding: 0.1rem 0.45rem; font-size: 0.75rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats { clear: both; gap: 0.3rem; margin-bottom: 0.4rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats > div { padding: 0.2rem 0.45rem; }
+  html.workspace[data-theme] .duel-sidebar .duel-card-stats dd { font-size: 1rem; }
+  /* A sheet's cards scroll inside a list short enough to leave its buttons in sight. */
+  .duel-dialog .duel-picker { max-height: calc(100dvh - 11rem); }
+
+  /* Battle and End turn side by side under the panel. */
+  html[data-theme] .duel-actions button, html[data-theme] .duel-action-next { min-height: 2.75rem; font-size: 0.85rem; letter-spacing: 0.06em;
+    border-radius: 12px; }
+}
+/* A shorter sideways screen (a browser's bars showing): the left column's pieces tighten so the three still fit. */
+@media (min-width: 761px) and (max-height: 360px) and (pointer: coarse) {
+  html[data-theme] .duel-player { row-gap: 0.1rem; padding: 0.2rem 0.4rem 0.35rem; }
+  html[data-theme] .duel-player .duel-lp { font-size: 1.2rem; }
+  html[data-theme] .duel-player .player-avatar { width: 1.4rem; height: 1.4rem; }
+  html[data-theme] .duel-turn-marker { gap: 0.2rem; padding: 0.15rem 0; }
+  html[data-theme] .duel-turn-marker .duel-turn-gem { padding: 0.1rem 0.6rem; }
+  html[data-theme] .duel-turn-marker .duel-phases { gap: 0.12rem; }
+  html[data-theme] .duel-turn-marker .duel-phases li > * { padding: 0.12rem 0.3rem; font-size: 0.68rem; }
 }
 
 /* ---- The Arena panels (YGO-241) --------------------------------------------------------------------------------
@@ -4769,3 +4886,97 @@ dialog.look-crop { width: min(36rem, calc(100vw - 2 * var(--gutter))); }
 /* Artworks of the chosen card, in the look's shape. */
 dialog.look-picker .avatar-arts button { border-radius: var(--radius-sm); }
 dialog.look-picker .avatar-arts .look-preview-mat { width: 7.5rem; }
+
+/* ---- Reading a card on a phone (YGO-283) -----------------------------------------------------------------------------
+   Upright, a tapped card's menu is a sheet along the bottom with the card's text above its moves. A card in a choice sheet
+   has a Read strip under it (touch screens only), and a card held for a moment, anywhere, opens the reader: the card full
+   screen. With a mouse, hovering shows a card in the side panel, as before. */
+html[data-theme] .duel-menu.sheet { left: 0.5rem; right: 0.5rem; bottom: max(0.5rem, env(safe-area-inset-bottom)); top: auto;
+  max-width: none; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0.45rem; box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.45); }
+html[data-theme] .duel-menu.sheet button { min-height: 2.75rem; font-size: 1rem; }
+html[data-theme] .duel-menu.sheet .duel-menu-title { font-size: 0.85rem; }
+.duel-menu-read { margin-bottom: 0.3rem; padding-bottom: 0.3rem; border-bottom: 1.5px solid var(--border); }
+.duel-menu-read .duel-preview { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.6rem; align-items: start;
+  max-height: 46dvh; overflow-y: auto; padding: 0.3rem 0.35rem; border: 0; background: none; }
+html[data-theme] .duel-menu-read .duel-preview { border: 0; background: none; }
+.duel-menu-read .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { width: 5.5rem; }
+.duel-menu-read .duel-card-text { max-height: none; overflow: visible; font-size: 0.92rem; }
+
+/* A card in a sheet and its Read strip. */
+.duel-pick-wrap { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.duel-pick-wrap > .duel-pick { flex: 1; }
+.duel-pick-read { min-height: 2.2rem; padding: 0 0.4rem; border: 1.5px solid var(--border); border-radius: 9px; background: var(--surface);
+  color: var(--text); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+@media (hover: hover) and (pointer: fine) { .duel-pick-read { display: none; } }
+
+/* Holding a card mustn't select it or bring up the browser's own picture menu. */
+:is(.duel-card, .duel-pick, .duel-pick-wrap) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* The reader: the card's picture large, its text under it, scrolling. */
+.duel-reader-layer { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center;
+  padding: max(0.6rem, env(safe-area-inset-top)) 0.6rem max(0.6rem, env(safe-area-inset-bottom)); background: rgba(6, 4, 20, 0.72); }
+.duel-reader { display: flex; flex-direction: column; gap: 0.5rem; width: min(26rem, 100%); max-height: 100%; padding: 0.6rem;
+  border: 2px solid var(--accent); border-radius: 16px; background: var(--surface); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
+html .duel-reader-layer .duel-preview { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.2rem; border: 0;
+  background: none; text-align: left; }
+html[data-theme] .duel-reader-layer .duel-preview { border: 0; background: none; }
+html .duel-reader-layer .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { display: block; width: min(15rem, 62vw); max-width: none;
+  margin: 0 auto 0.6rem; float: none; }
+html .duel-reader-layer .duel-card-text { max-height: none; overflow: visible; font-size: 0.95rem; }
+.duel-reader-close { flex: none; min-height: 2.75rem; }
+/* Sideways the card goes beside its text. */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .duel-reader { width: min(44rem, 100%); }
+  html .duel-reader-layer .duel-preview { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.8rem; align-items: start; }
+  html .duel-reader-layer .duel-preview > :is(.card-image-full, .token-card, .duel-card-back) { width: min(10.3rem, calc((100dvh - 7rem) * 0.686)); margin: 0;
+    position: sticky; top: 0; }
+}
+
+/* ---- A duel upright on a phone, to read and to tap (YGO-284) --------------------------------------------------------
+   Zone captions, pile labels and the phases were 6 to 9px; the hand's cards 33px wide; a lit zone 33px. The labels get
+   short words at a size that can be read, the hand's cards about one and a half zones (overlapping when the hand is long
+   rather than wrapping), and a lit zone a hit area reaching into the gaps around it. */
+.duel-caption-short { display: none; }
+@media (max-width: 760px) {
+  .duel-caption-long { display: none; }
+  .duel-caption-short { display: inline; }
+  html[data-theme] .duel-zone-caption { font-size: 0.56rem; letter-spacing: 0.02em; }
+  html[data-theme] .duel-pile-label { font-size: 0.6rem; padding: 0 0.12rem; }
+  .duel-hand:not(.duel-hand-theirs) { --card-w: calc(var(--zone) * 1.4); flex-wrap: nowrap; max-width: 100%; gap: 0.25rem; }
+  .duel-hand:not(.duel-hand-theirs) > * { flex: 0 1 auto; min-width: 0; }
+  .duel-hand:not(.duel-hand-theirs) > .duel-card { width: calc(var(--card-w) + 0.3rem); overflow: visible; }
+  .duel-zone.pickable { z-index: 2; }
+  .duel-zone.pickable::before { content: ""; position: absolute; inset: calc(-1 * var(--row-gap, 0.2rem) - 2px); }
+  html[data-theme] nav.tabs.duel-tabs button { min-height: 2.5rem; font-size: 0.78rem; }
+  html[data-theme] .duel-phases li > * { font-size: 0.68rem; }
+  .duel-middle button:not(.link) { min-height: 2.75rem; padding-inline: 0.9rem; }
+}
+/* The Battle button off (the opponent's turn, a prompt): plain, so it doesn't look like the move to make. */
+html[data-theme] .duel-action-next:disabled { background-color: var(--surface); background-image: none; color: var(--text-3);
+  border: 1.5px solid var(--border); box-shadow: 0 4px 0 var(--border); }
+
+/* ---- Touch screens across the site (YGO-285) --------------------------------------------------------------------------
+   With a finger for a pointer, what's tapped is at least about 40px tall, or (for the top bar's links, info tips and
+   the bell, where a taller box would move the page around) has a hit area that reaches that far without changing the
+   layout. On a phone, badges and pills are read at 11 to 12px, not 10, and the page leaves room under its end for the
+   messages bubble. */
+@media (pointer: coarse) {
+  button.sm, a.button.sm { min-height: 2.75rem; padding-block: 0.4rem; }
+  nav.tabs > :is(a, button) { min-height: 2.75rem; display: inline-flex; align-items: center; }
+  nav.tabs.small > :is(a, button) { min-height: 2.5rem; }
+  button.chip { min-height: 2.5rem; }
+  input[type="checkbox"], input[type="radio"] { width: 1.3rem; height: 1.3rem; vertical-align: -0.3rem; }
+  label.check { padding: 0.45rem 0; }
+  :is(.topnav > a, .topnav button.header-menu-button, button.info-tip, .bell-button, .league-bar .crumb) { position: relative; }
+  :is(.topnav > a, .topnav button.header-menu-button, .bell-button, .league-bar .crumb)::after { content: ""; position: absolute;
+    inset: -0.75rem -0.4rem; }
+  button.info-tip::after { content: ""; position: absolute; inset: -0.75rem; border-radius: 50%; }
+  .layout-toggle > button { min-height: 2.5rem; }
+  button.menu-button { min-width: 2.75rem; min-height: 2.75rem; }
+  .site-footer nav a { display: inline-block; padding-block: 0.55rem; }
+}
+@media (max-width: 760px) {
+  .badge { font-size: 0.78rem; }
+  .pill { font-size: 0.8rem; }
+  body:has(.chat-bubble) main.wrap { padding-bottom: 5.5rem; }
+}

@@ -5,6 +5,8 @@ import {
 } from "../../api/duel";
 import CardImage from "../../components/CardImage";
 import { CardFace } from "./Field";
+import { Readable } from "./CardReader";
+import { Click, click } from "./tapWord";
 import { type PickSpec, shownOrder, togglePick } from "./prompts";
 
 /**
@@ -58,20 +60,23 @@ export function DialogBody(props: BodyProps): ReactNode {
   const { prompt, answer } = props;
   switch (prompt.kind) {
     case "SelectEffectYesNo":
-      // YGO-121: like the chain dialog, click the card to use it. Its full text is in the side panel.
+      // YGO-121: like the chain dialog, click the card to use it (or Use it, YGO-284). Its full text is in the side panel.
       return (
         <>
           <div className="duel-picker duel-chain-cards">
-            <button type="button" className="duel-pick" onMouseEnter={() => props.onHover(prompt.card)}
-              onClick={() => answer({ yes: true })}>
-              <CardFace card={prompt.card} />
-              <small>{prompt.card.name}</small>
-            </button>
+            <Readable card={prompt.card}>
+              <button type="button" className="duel-pick" onMouseEnter={() => props.onHover(prompt.card)}
+                onClick={() => answer({ yes: true })}>
+                <CardFace card={prompt.card} />
+                <small>{prompt.card.name}</small>
+              </button>
+            </Readable>
           </div>
           {prompt.descriptionText && <p className="duel-context">{prompt.descriptionText}</p>}
-          <p className="muted">Click the card to use its effect.</p>
+          {/* YGO-284: a button to say yes as well as the card (a phone's players looked for one). */}
           <div className="duel-buttons">
-            <button type="button" className="ghost" onClick={() => answer({ yes: false })}>No</button>
+            <button type="button" className="primary" onClick={() => answer({ yes: true })}>Use it</button>
+            <button type="button" className="ghost" onClick={() => answer({ yes: false })}>Don&apos;t use it</button>
           </div>
         </>
       );
@@ -171,12 +176,14 @@ export function CardPicker({ spec, picked, setPicked, board, answer, onHover }: 
     <>
       <div className="duel-picker">
         {shownOrder(spec.cards).map((i) => [spec.cards[i], i] as const).map(([c, i]) => (
-          <button key={i} type="button" className={`duel-pick ${picked.includes(i) ? "picked" : ""}`}
-            onClick={() => setPicked(togglePick(picked, i, spec.max))} onMouseEnter={() => onHover(c)}>
-            <CardFace card={c} />
-            <small>{c.name ?? "Face-down card"}</small>
-            <small className="muted">{where(c, board)}{spec.notes?.[i] ? ` · ${spec.notes[i]}` : ""}</small>
-          </button>
+          <Readable key={i} card={c}>
+            <button type="button" className={`duel-pick ${picked.includes(i) ? "picked" : ""}`}
+              onClick={() => setPicked(togglePick(picked, i, spec.max))} onMouseEnter={() => onHover(c)}>
+              <CardFace card={c} />
+              <small>{c.name ?? "Face-down card"}</small>
+              <small className="muted">{where(c, board)}{spec.notes?.[i] ? ` · ${spec.notes[i]}` : ""}</small>
+            </button>
+          </Readable>
         ))}
       </div>
       {spec.status && <p className="muted">{spec.status(picked)}</p>}
@@ -196,15 +203,19 @@ export function UnselectPicker({ prompt, board, answer, onHover }: {
     <>
       <div className="duel-picker">
         {shownOrder(prompt.select).map((i) => [prompt.select[i], i] as const).map(([c, i]) => (
-          <button key={`s${i}`} type="button" className="duel-pick" onClick={() => answer({ card: i })} onMouseEnter={() => onHover(c)}>
-            <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">{where(c, board)}</small>
-          </button>
+          <Readable key={`s${i}`} card={c}>
+            <button type="button" className="duel-pick" onClick={() => answer({ card: i })} onMouseEnter={() => onHover(c)}>
+              <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">{where(c, board)}</small>
+            </button>
+          </Readable>
         ))}
         {prompt.unselect.map((c, i) => (
-          <button key={`u${i}`} type="button" className="duel-pick picked" title="Picked: click to take it back"
-            onClick={() => answer({ card: prompt.select.length + i })} onMouseEnter={() => onHover(c)}>
-            <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">picked</small>
-          </button>
+          <Readable key={`u${i}`} card={c}>
+            <button type="button" className="duel-pick picked" title={`Picked: ${click} to take it back`}
+              onClick={() => answer({ card: prompt.select.length + i })} onMouseEnter={() => onHover(c)}>
+              <CardFace card={c} /><small>{c.name ?? "Face-down card"}</small><small className="muted">picked</small>
+            </button>
+          </Readable>
         ))}
       </div>
       {(prompt.finishable || prompt.cancelable) && (
@@ -232,19 +243,21 @@ function SortPicker({ prompt, answer, onHover }: {
     <>
       <p className="muted">
         {prompt.chain
-          ? "Click them in the order to apply them: 1 is applied first."
-          : "Click them in order: 1 is drawn first."}
+          ? `${Click} them in the order to apply them: 1 is applied first.`
+          : `${Click} them in order: 1 is drawn first.`}
       </p>
       <div className="duel-picker">
         {prompt.cards.map((c, i) => {
           const place = sequence.indexOf(i);
           return (
-            <button key={i} type="button" className={`duel-pick ${place >= 0 ? "picked" : ""}`} onClick={() => click(i)}
-              onMouseEnter={() => onHover(c)}>
-              {place >= 0 && <span className="duel-sort-badge">{place + 1}</span>}
-              <CardFace card={c} />
-              <small>{c.name ?? "Card"}</small>
-            </button>
+            <Readable key={i} card={c}>
+              <button type="button" className={`duel-pick ${place >= 0 ? "picked" : ""}`} onClick={() => click(i)}
+                onMouseEnter={() => onHover(c)}>
+                {place >= 0 && <span className="duel-sort-badge">{place + 1}</span>}
+                <CardFace card={c} />
+                <small>{c.name ?? "Card"}</small>
+              </button>
+            </Readable>
           );
         })}
       </div>

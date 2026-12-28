@@ -5,6 +5,7 @@ import { type Board, type BoardCard, type CardRef, LOCATION, type Side, TYPE, co
   scaleLabel } from "../../api/duel";
 import type { LinkBadge } from "./useBoardAnimations";
 import { anchors } from "./animations";
+import { useReader } from "./CardReader";
 import { fanOf } from "./fan";
 import { backingFor, rgbTriple } from "../../components/ColourChoice";
 import { CardBack, LookFill, LooksContext, backSeat } from "../../components/Look";
@@ -116,7 +117,7 @@ export default function Field(props: Props) {
               <span key={i} className={`duel-extra-zone ${mine ? "mine" : theirs ? "theirs" : ""}`}
                     style={mine || theirs ? sideInk(looks.seats[seat]?.matColour ?? null) : undefined}>
                 {i === 6 && <span className="duel-zone-spacer" />}
-                <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} {...props} />
+                <Zone card={mine ?? theirs} zone={placeKey(seat, LOCATION.MZONE, seq)} label="Extra Monster" caption={"Extra\nMonster\nZone"} short="EMZ" {...props} />
               </span>
             );
           })}
@@ -172,12 +173,12 @@ function SideRows(props: Props & { side: Side; seat: number; mine: boolean }) {
   // Zones: the left one beside the Field Zone, the right one beside the Deck, in the corners the modern mat leaves empty.
   const pendulumZones = props.ruleset === "MR3" || !!side.spells[6] || !!side.spells[7];
   const pendulum = (i: 6 | 7) => pendulumZones
-    ? <Zone card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Pendulum" caption={"Pendulum\nZone"} {...props} />
+    ? <Zone card={side.spells[i]} zone={placeKey(seat, LOCATION.SZONE, i)} label="Pendulum" caption={"Pendulum\nZone"} short="Pend" {...props} />
     : <span className="duel-zone-spacer" />;
   const monsters = (
     <div className="duel-row">
       {pendulum(6)}
-      <Zone card={side.spells[5]} zone={placeKey(seat, LOCATION.SZONE, 5)} label="Field" caption={"Field\nZone"} {...props} />
+      <Zone card={side.spells[5]} zone={placeKey(seat, LOCATION.SZONE, 5)} label="Field" caption={"Field\nZone"} short="Field" {...props} />
       {order.map((i) => (
         <Zone key={i} card={side.monsters[i]} zone={placeKey(seat, LOCATION.MZONE, i)} label="Monster" {...props} />
       ))}
@@ -231,7 +232,9 @@ function SideMat({ seat }: { seat: number }) {
 
 function Zone(props: Props & { card: BoardCard | null | undefined; zone: string; label: string;
   /** Shown faintly in the zone while it's empty (YGO-154: the Field and Extra Monster Zones); "\n" breaks a line. */
-  caption?: string }) {
+  caption?: string;
+  /** YGO-284: a phone's zone is too small for the caption at a size that can be read: this word instead (CSS picks). */
+  short?: string }) {
   const { card, zone } = props;
   if (card) return <CardSlot {...props} card={card} />;
   const pickable = props.pickableZones.has(zone);
@@ -245,7 +248,12 @@ function Zone(props: Props & { card: BoardCard | null | undefined; zone: string;
       onClick={() => props.onZone(zone)}
       aria-label={pickable ? `Pick this ${props.label} Zone` : `Empty ${props.label} Zone`}
     >
-      {props.caption && <span className="duel-zone-caption" aria-hidden="true">{props.caption}</span>}
+      {props.caption && (
+        <span className="duel-zone-caption" aria-hidden="true">
+          {props.short ? <><span className="duel-caption-long">{props.caption}</span><span className="duel-caption-short">{props.short}</span></>
+            : props.caption}
+        </span>
+      )}
     </button>
   );
 }
@@ -264,6 +272,7 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
   // An unknown card is a back too: the hidden rest of an opponent's hand that is partly public (YGO-183, Mind on Air).
   const faceDown = (onField && isFaceDown(card.position)) || !card.known;
   const peek = faceDown ? props.peeks?.get(cardKey(card)) : undefined;
+  const reader = useReader();   // YGO-283: a finger held on the card opens it full screen
   // A face-down card is a card back for everyone, yours included: hover shows yours in the side panel.
   const label = faceDown ? (card.known ? `${card.name} (Set)` : "Face-down card") : card.known ? card.name : "Card";
   // The animations find cards on the field by place (not in your hand: its cards shift as it changes).
@@ -284,6 +293,7 @@ function CardSlot(props: Props & { card: BoardCard; fan?: CSSProperties }) {
       data-anchor={anchor}
       style={props.fan}
       onClick={(e) => props.onCard(card, e)}
+      {...reader.hold(peek ?? card)}
       onMouseEnter={() => props.onHover(peek ?? card)}
       onFocus={() => props.onHover(peek ?? card)}
       aria-label={label}
