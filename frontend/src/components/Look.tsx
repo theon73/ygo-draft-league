@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type HTMLAttributes } from "react";
+import { type CSSProperties, createContext, useContext, useEffect, useState, type HTMLAttributes } from "react";
 import type { LookView, SeatLooks } from "../api/cosmetics";
 import { cardImageRetryUrl, cardImageUrl, useCardImages } from "./CardImage";
 import { DESIGN_LABELS, DesignArt } from "./LookDesigns";
@@ -87,16 +87,19 @@ export const LooksContext = createContext<Looks>({ seats: [null, null], me: 0 })
  * A card back (YGO-279): in its owner's sleeve when they chose one. `seat` is whose card it is (its owner, else its
  * controller); none, or `mine` for your own when the seat isn't to hand, else the standard back.
  */
-export function CardBack({ seat, mine, className = "", ...rest }: { seat?: number; mine?: boolean; className?: string }
+export function CardBack({ seat, mine, className = "", style, ...rest }: { seat?: number; mine?: boolean; className?: string }
   & Omit<HTMLAttributes<HTMLSpanElement>, "className">) {
   const looks = useContext(LooksContext);
   const images = useCardImages();
   const whose = seat ?? (mine ? looks.me : undefined);
   const chosen = whose === undefined ? null : looks.seats[whose]?.sleeve ?? null;
   const sleeve = chosen?.kind === "card" && !images ? null : chosen;
+  // YGO-280: the border in the player's colour, on any back of theirs (the standard one too).
+  const edge = whose === undefined ? null : looks.seats[whose]?.sleeveColour ?? null;
   return (
     <span className={`duel-card-back ${className} ${sleeve ? `sleeved ${whose === looks.me ? "look-mine" : "look-theirs"}` : ""}`}
-          data-seat={sleeve ? whose : undefined} {...rest}>
+          data-seat={sleeve || edge ? whose : undefined}
+          style={edge ? { ...style, "--card-back-edge": edge } as CSSProperties : style} {...rest}>
       {sleeve && <LookFill look={sleeve} />}
     </span>
   );

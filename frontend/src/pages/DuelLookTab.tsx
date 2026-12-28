@@ -28,7 +28,7 @@ export default function DuelLookTab() {
         return (
           <section key={kind} className={`panel duel-look-item duel-look-${kind}`}>
             <h2>{kind === "sleeve" ? "Card sleeve" : "Duel mat"}</h2>
-            <LookPreview kind={kind} look={look} size="lg" />
+            <LookPreview kind={kind} look={look} colour={kind === "sleeve" ? m.sleeveColour : m.matColour} size="lg" />
             <div className="duel-look-info">
               <strong>{describe(look, kind === "sleeve" ? m.sleeves : m.mats)}</strong>
               <p className="muted small">

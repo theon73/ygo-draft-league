@@ -29,7 +29,9 @@ export function seenLooks(raw: DuelLooks, at: Seated, ownSeat: number | null, ot
     const l = raw[String(player) as "0" | "1"];
     if (!l) return null;
     const own = s === ownSeat;
-    return { sleeve: shown(l.sleeve, own, others, hidden), mat: shown(l.mat, own, others, hidden) };
+    // Colours (YGO-280) aren't pictures: they always show.
+    return { sleeve: shown(l.sleeve, own, others, hidden), mat: shown(l.mat, own, others, hidden),
+      sleeveColour: l.sleeveColour ?? null, matColour: l.matColour ?? null };
   };
   return [seat(0), seat(1)];
 }

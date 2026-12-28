@@ -775,10 +775,13 @@ class Running {
       back.className = "duel-card-back";
       // YGO-279: in its owner's sleeve, copied from one of their backs on the board (their Deck has one while it holds cards).
       const sleeved = look.seat === undefined ? null
-        : this.board.querySelector<HTMLElement>(`.duel-card-back.sleeved[data-seat="${look.seat}"]`);
+        : this.board.querySelector<HTMLElement>(`.duel-card-back[data-seat="${look.seat}"]`);
       if (sleeved) {
         back.classList.add(...[...sleeved.classList].filter((c) => c === "sleeved" || c.startsWith("look-")));
         back.innerHTML = sleeved.innerHTML;
+        // YGO-280: the player's border colour too.
+        const edge = sleeved.style.getPropertyValue("--card-back-edge");
+        if (edge) back.style.setProperty("--card-back-edge", edge);
       }
       g.append(back);
     } else if (this.images && look.token && !hasOwnCard(look.code)) {

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { apiGet, type CardPage } from "../api/client";
 import { cosmeticsApi, type LookChoice, type LookKind, type LookView, type MyLooks, NAME_MAX, type UploadView } from "../api/cosmetics";
 import CardImage from "./CardImage";
+import ColourChoice, { rgbTriple } from "./ColourChoice";
 import { useConfirm } from "./Feedback";
 import { DESIGN_LABELS, LookFill, useCardArt } from "./Look";
 import LookCrop from "./LookCrop";
@@ -41,17 +42,24 @@ export const UPLOAD_GUIDE: Record<LookKind, string> = {
   mat: "Best: a wide picture, about 3½ times as wide as it is tall, at least 1600 × 450 pixels.",
 };
 
-/** A look in its shape: a card back for a sleeve, a strip of field (with its zones drawn over it) for a mat. */
-export function LookPreview({ kind, look, size = "md" }: { kind: LookKind; look: LookView | null; size?: "sm" | "md" | "lg" }) {
+/**
+ * A look in its shape: a card back for a sleeve, a strip of field (with its zones drawn over it) for a mat. `colour`
+ * (YGO-280): the sleeve's border, or the mat's zone outlines.
+ */
+export function LookPreview({ kind, look, colour = null, size = "md" }: {
+  kind: LookKind; look: LookView | null; colour?: string | null; size?: "sm" | "md" | "lg";
+}) {
   if (kind === "sleeve") {
     return (
       <span className={`look-preview look-preview-sleeve ${size}`}>
-        <span className={`duel-card-back ${look ? "sleeved look-mine" : ""}`}>{look && <LookFill look={look} />}</span>
+        <span className={`duel-card-back ${look ? "sleeved look-mine" : ""}`}
+              style={colour ? { "--card-back-edge": colour } as CSSProperties : undefined}>{look && <LookFill look={look} />}</span>
       </span>
     );
   }
   return (
-    <span className={`look-preview look-preview-mat ${size} ${look ? "" : "standard"}`}>
+    <span className={`look-preview look-preview-mat ${size} ${look ? "" : "standard"}`}
+          style={colour ? { "--you-rgb": rgbTriple(colour) } as CSSProperties : undefined}>
       {look && <LookFill look={look} wide className="look-mine" />}
       <span className="look-preview-zones" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</span>
     </span>
@@ -70,6 +78,8 @@ export default function LookPicker({ kind, mine, onChanged, onClose }: {
   const current = choiceOf(kind === "sleeve" ? mine.sleeve : mine.mat);
   const uploads = kind === "sleeve" ? mine.sleeves : mine.mats;
   const [choice, setChoice] = useState<LookChoice>(current);
+  const currentColour = (kind === "sleeve" ? mine.sleeveColour : mine.matColour) ?? null;
+  const [colour, setColour] = useState<string | null>(currentColour);
   const [source, setSource] = useState<Source>(current.kind === "card" ? "card" : current.kind === "design" ? "designs" : "uploads");
   const [cropping, setCropping] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -139,7 +149,7 @@ export default function LookPicker({ kind, mine, onChanged, onClose }: {
     setBusy(true);
     setError(null);
     try {
-      await cosmeticsApi.choose(kind, choice);
+      await cosmeticsApi.choose(kind, choice, colour);
       onChanged();
       onClose();
     } catch (e) {
@@ -165,7 +175,7 @@ export default function LookPicker({ kind, mine, onChanged, onClose }: {
             {framing && art && choice.kind === "card" ? (
               <LookFrame key={choice.passcode} src={art} kind={kind} frame={choice.frame} label={`The art, framed as your ${kind}`}
                          onChange={(frame) => setChoice({ kind: "card", passcode: choice.passcode, frame })} />
-            ) : <LookPreview kind={kind} look={shown} size="lg" />}
+            ) : <LookPreview kind={kind} look={shown} colour={colour} size="lg" />}
             <p className="muted small">
               {framing ? "Drag the art to choose which part shows; zoom with the slider or your mouse wheel. " : ""}
               {kind === "sleeve" ? "On the back of every card of yours that's face down, in every duel you play."
@@ -267,12 +277,21 @@ export default function LookPicker({ kind, mine, onChanged, onClose }: {
             </div>
           )}
 
+          {/* YGO-280: a colour of your own, whatever the look (the standard one too). */}
+          {kind === "sleeve" ? (
+            <ColourChoice label="Border colour" value={colour} onChange={setColour} standard="var(--card-back-edge)"
+                          hint="The edge around every one of your card backs." />
+          ) : (
+            <ColourChoice label="Outline and text colour" value={colour} onChange={setColour} standard="var(--you)"
+                          hint="Your half's zone outlines and labels. Standard is each side's player colour; a colour of your own is what everyone sees." />
+          )}
+
           {error && <p className="bad">{error}</p>}
           <div className="dialog-actions">
-            <button type="button" className="ghost" disabled={busy || choice.kind === "standard"} onClick={() => setChoice({ kind: "standard" })}
+            <button type="button" className="ghost" disabled={busy || (choice.kind === "standard" && colour === null)} onClick={() => { setChoice({ kind: "standard" }); setColour(null); }}
                     style={{ marginRight: "auto" }}>Standard look</button>
             <button type="button" className="ghost" onClick={onClose}>Cancel</button>
-            <button type="button" className="primary" disabled={busy || same(choice, current)} onClick={() => void save()}>
+            <button type="button" className="primary" disabled={busy || (same(choice, current) && colour === currentColour)} onClick={() => void save()}>
               Save {kind}
             </button>
           </div>
