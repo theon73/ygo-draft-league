@@ -38,7 +38,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-database-postgresql'
     runtimeOnly 'org.postgresql:postgresql'
-    implementation 'org.xerial:sqlite-jdbc:3.50.3.0'   // reads EDOPro's cards.cdb (engine.CardDb)
+    implementation 'org.xerial:sqlite-jdbc:3.55.0.0'   // reads EDOPro's cards.cdb (engine.CardDb)
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.boot:spring-boot-testcontainers'
