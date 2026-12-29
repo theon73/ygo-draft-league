@@ -64,6 +64,7 @@ public final class Views {
      * <pre>{"type": "state", "duel": id, "seat": 0|1, "seq": answers so far, "status": "ACTIVE"|"FINISHED", "ruleset": "MR5",
      *  "board": {...}, "prompt": {"kind": "SelectCard", ...} or null, "waitingFor": "you"|"opponent"|null,
      *  "result": {...} or null}</pre>
+     * The board's {@code me.deckCards} (YGO-305) is what's left of your Main Deck, sorted: every card, never its order.
      * An answer must echo {@code seq}, so a resent or stale answer is refused rather than applied twice.
      */
     public static ObjectNode state(JsonMapper json, Texts texts, UUID id, LiveDuel duel, int player, String status,
@@ -90,6 +91,8 @@ public final class Views {
         out.put("ruleset", duel.spec().rules().ruleset().name());
         out.put("status", status);
         out.set("board", board(json, board));
+        // YGO-305: what's left of your own Main Deck, sorted (a replay has it in order instead, YGO-154).
+        if (!replay && out.get("board").get("me") instanceof ObjectNode me) me.set("deckCards", json.valueToTree(duel.deckContents(player)));
         boolean active = "ACTIVE".equals(status);   // a conceded duel's engine still has a prompt waiting
         out.set("prompt", active ? duel.promptFor(player).map(p -> masked(json, message(json, p), board)).orElse(null) : null);
         // What a card pick is for (YGO-121), e.g. 501 discard: the page words it in the prompt's title.

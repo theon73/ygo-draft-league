@@ -190,6 +190,28 @@ class LiveDuelTest {
         }
     }
 
+    /**
+     * YGO-305: your state has what's left of your Main Deck, every card and only those, sorted so it never says where
+     * they lie; not the opponent's, not in a replay's state (which has the order instead) or a spectator's.
+     */
+    @Test
+    void yourStateHasWhatsLeftOfYourDeckSortedAndNothingElse() {
+        try (LiveDuel live = LiveDuel.start(humanVsBot(0), TestEngine.get())) {
+            var id = java.util.UUID.randomUUID();
+            var state = Views.state(JSON, ViewsTest.TEXTS, id, live, 0, "ACTIVE", null);
+            var me = state.get("board").get("me");
+            List<Integer> codes = new ArrayList<>();
+            List<Integer> sequences = new ArrayList<>();
+            me.get("deckCards").forEach(c -> { codes.add(c.get("code").intValue()); sequences.add(c.get("sequence").intValue()); });
+            assertThat(codes).hasSize(me.get("deckCount").intValue()).isNotEmpty().isSorted()
+                    .containsExactlyInAnyOrderElementsOf(live.deckOrder(0).stream().map(ViewsTest.TEXTS::catalogCode).toList());
+            assertThat(sequences).as("numbered as sorted, not by place").isEqualTo(range(codes.size()));
+            assertThat(state.get("board").get("opponent").has("deckCards")).isFalse();
+            assertThat(Views.state(JSON, ViewsTest.TEXTS, id, live, 0, "FINISHED", null, true).get("board").get("me").has("deckCards")).isFalse();
+            assertThat(Views.spectatorState(JSON, ViewsTest.TEXTS, id, live, "ACTIVE", null).get("board").get("me").has("deckCards")).isFalse();
+        }
+    }
+
     static DuelSpec humanVsBot(int firstPlayer) {
         try {
             Path decks = Path.of("src/spike/decks");

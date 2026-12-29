@@ -435,6 +435,11 @@ public final class LiveDuel implements AutoCloseable {
         return duel.neutralBoard(duel.seatOf(0));
     }
 
+    /** What's left of {@code player}'s Main Deck, sorted, not in order ({@link EngineDuel#deckContents}, YGO-305). */
+    public List<Board.Card> deckContents(int player) {
+        return duel.deckContents(duel.seatOf(player));
+    }
+
     /** {@code player}'s Main Deck in order, bottom first ({@link EngineDuel#deckOrder}): replays only (YGO-154). */
     public List<Integer> deckOrder(int player) {
         return duel.deckOrder(duel.seatOf(player));

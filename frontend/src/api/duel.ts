@@ -339,6 +339,11 @@ export interface Side {
   extra?: BoardCard[]; // your own Extra Deck (YGO-123); of the opponent's, its face-up cards (YGO-188: Pendulums)
   /** Replays only (YGO-154): the Main Deck in order, catalog passcodes, bottom first (the last is drawn next). */
   deck?: number[];
+  /**
+   * Live, your own side only (YGO-305): what's left of your Main Deck, every card, sorted by the server so it never says
+   * where one lies (sequences are its own numbering). Not in a replay (which has `deck`) or a spectator's view.
+   */
+  deckCards?: BoardCard[];
   deckTop?: BoardCard | null; // the Main Deck's top card while face-up (YGO-183: Convulsion of Nature)
 }
 

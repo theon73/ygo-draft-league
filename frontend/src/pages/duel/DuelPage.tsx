@@ -5,7 +5,7 @@ import { usePlayingDuel } from "./duelFocus";
 import { ApiError, apiGet, type CardDetail } from "../../api/client";
 import {
   ATTRIBUTES, type Answer, type Board, type BoardCard, type CardRef, type DuelEvent, type DuelState, type DuelSummary, LOCATION, MSG, type Prompt, REASON,
-  RACES, bitNames, counterLabel, declared, duelApi, isFaceDown, matchApi, materialNames, phaseName,
+  RACES, TYPE, bitNames, counterLabel, declared, duelApi, isFaceDown, matchApi, materialNames, phaseName,
 } from "../../api/duel";
 import CardImage, { useCardImages } from "../../components/CardImage";
 import { TokenFace, drawnAsToken, useOwnTokenCards } from "./TokenCard";
@@ -1235,8 +1235,11 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
   const sides = useContext(SidesContext);
   const side = seat === board.seat ? board.me : board.opponent;
   const xyz = pile === "materials" ? side.monsters.find((c) => c && cardKey(c) === of) ?? null : null;
+  // Your Deck, live (YGO-305): what's left, sorted like the deck editor; a replay's is in order instead (YGO-154).
+  const contents = pile === "deck" && !side.deck;
   const cards = pile === "graveyard" ? side.graveyard : pile === "banished" ? side.banished : pile === "deck"
-    ? deckCards(side.deck ?? [], seat, names) : pile === "materials" ? materialCards(xyz) : side.extra ?? [];
+    ? (contents ? editorOrder(side.deckCards ?? []) : deckCards(side.deck ?? [], seat, names))
+    : pile === "materials" ? materialCards(xyz) : side.extra ?? [];
   const what = pile === "graveyard" ? "Graveyard" : pile === "banished" ? "banished cards" : pile === "deck" ? "Deck"
     : "Extra Deck";
   // The opponent's Extra Deck shows its face-up cards only (YGO-188: Pendulum Monsters); the count is the whole pile's.
@@ -1259,12 +1262,14 @@ function PileDialog({ board, seat, pile, of, actions, actionMark, onClose, onHov
           <h2>{title}</h2>
           <button type="button" className="link" onClick={onClose}>Close</button>
         </header>
-        {pile === "deck" && cards.length > 0 && <p className="muted small">In order: the first card is drawn next.</p>}
+        {pile === "deck" && cards.length > 0 && <p className="muted small">{contents
+          ? "Sorted like the deck editor, not in Deck order."
+          : "In order: the first card is drawn next."}</p>}
         {pile === "materials" && cards.length > 1 && <p className="muted small">The top material first.</p>}
         {hidden > 0 && <p className="muted small">Face-up cards only: {hidden} face-down {hidden === 1 ? "card stays" : "cards stay"} hidden.</p>}
         {cards.length === 0 ? <p className="muted">Empty.</p> : (
           <div className="duel-picker">
-            {[...cards].reverse().map((c) => {
+            {(contents ? cards : [...cards].reverse()).map((c) => {
               const own = ownActions(c);
               return (
                 <Readable key={c.sequence} card={c}>
@@ -1305,6 +1310,16 @@ function materialCards(xyz: BoardCard | null): BoardCard[] {
     position: 0x1, known: true,
     type: 0, level: 0, attribute: 0, race: 0, attack: 0, defense: 0, monster: true, spell: false, trap: false,
   })).reverse();
+}
+
+/**
+ * What's left of your Deck (YGO-305) in the deck editor's order (decks/editor/deckState `sorted`): monsters, Spells,
+ * Traps; higher Level or Rank first; then by name.
+ */
+function editorOrder(cards: BoardCard[]): BoardCard[] {
+  const kind = (c: BoardCard) => (c.type & TYPE.MONSTER ? 0 : c.type & TYPE.SPELL ? 1 : 2);
+  return [...cards].sort((a, b) => kind(a) - kind(b) || b.level - a.level || (a.name ?? "").localeCompare(b.name ?? "")
+    || a.code - b.code || a.sequence - b.sequence);
 }
 
 /** A replay's deck order (YGO-154), passcodes bottom first, as pile cards (the dialog lists a pile top first). */

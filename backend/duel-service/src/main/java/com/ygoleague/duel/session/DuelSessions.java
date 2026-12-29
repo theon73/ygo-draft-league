@@ -828,6 +828,8 @@ public class DuelSessions {
                 tools.jackson.databind.node.ObjectNode s = (tools.jackson.databind.node.ObjectNode) state(live, p);
                 s.putNull("prompt");   // a step is to watch, never to answer (a "respond?" passed for you may be open)
                 if (p != DuelTokens.SPECTATOR) s.put("waitingFor", "opponent");
+                // What's left of your Deck (YGO-305) comes with the state that follows: a step needn't carry it.
+                if (s.get("board").get("me") instanceof tools.jackson.databind.node.ObjectNode me) me.remove("deckCards");
                 String sig = signature(s);
                 if (sig.equals(last.get(p))) continue;
                 last.put(p, sig);
@@ -865,8 +867,11 @@ public class DuelSessions {
             }
             board.remove("recent");
             board.remove("phase");
-            for (String side : new String[] {"me", "opponent"}) {   // a replay's deck order (YGO-154) isn't a change to show
-                if (board.get(side) instanceof tools.jackson.databind.node.ObjectNode o) o.remove("deck");
+            for (String side : new String[] {"me", "opponent"}) {   // a Deck's order (YGO-154) or contents (YGO-305) aren't a change to show
+                if (board.get(side) instanceof tools.jackson.databind.node.ObjectNode o) {
+                    o.remove("deck");
+                    o.remove("deckCards");
+                }
             }
             return board + "#" + events + "#" + state.get("status").asString();
         }
