@@ -23,7 +23,7 @@ dependencies {
     implementation 'org.flywaydb:flyway-database-postgresql'
     implementation 'org.sqids:sqids:0.1.0'
     // WebP card images (YGO-215): an ImageIO plugin around libwebp, its native code inside the jar for Linux and macOS.
-    implementation 'com.github.usefulness:webp-imageio:0.10.0'
+    implementation 'com.github.usefulness:webp-imageio:0.11.0'
     runtimeOnly 'org.postgresql:postgresql'
 
     // Card images in Cloudflare R2 through its S3-compatible API (image.R2ImageStore). The JDK's own HTTP client,
