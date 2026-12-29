@@ -330,5 +330,9 @@ function CardNamePicker({ answer, declarable, search }: {
 /** Where a card is, from your side: "your hand", "opponent's Graveyard". */
 export function where(c: CardRef, board: Board): string {
   const whose = c.controller === board.seat ? "your" : "opponent's";
+  if (c.location & 0x80) {   // YGO-300: an Xyz Monster's material, named by its monster's zone
+    const xyz = (c.controller === board.seat ? board.me : board.opponent).monsters[c.sequence];
+    return xyz?.name ? `material of ${whose} ${xyz.name}` : `${whose} Xyz material`;
+  }
   return `${whose} ${LOCATION_NAMES[c.location & 0x7f] ?? "card"}`;
 }

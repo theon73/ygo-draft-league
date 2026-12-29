@@ -86,7 +86,11 @@ export function setZones(a: Action, board: Board): Set<string> | null {
 export type Spot = { kind: "board" } | { kind: "pile"; key: string } | { kind: "none" };
 
 export function spotOf(c: CardRef, board: Board): Spot {
-  const location = c.location & 0x7f; // without the overlay bit
+  // YGO-300: an Xyz Monster's material (the overlay bit) is named by its monster's zone, so on the board every material
+  // of one monster was the monster itself: clicking picked the first one again (Utopia the Lightning's "detach 2" never
+  // reached 2). Materials are picked from the list instead, which tells them apart.
+  if (c.location & 0x80) return { kind: "none" };
+  const location = c.location & 0x7f;
   if (location === LOCATION.MZONE || location === LOCATION.SZONE) return { kind: "board" };
   if (location === LOCATION.HAND && c.controller === board.seat) return { kind: "board" };
   if (location === LOCATION.GRAVE) return { kind: "pile", key: pileKey(c.controller, "graveyard") };
@@ -275,7 +279,7 @@ function handLimitDiscard(prompt: Extract<Prompt, { kind: "SelectCard" }>, board
 const PICK_PURPOSE: Record<number, string> = {
   500: "to Tribute", 501: "to discard", 502: "to destroy", 503: "to banish", 504: "to send to the Graveyard",
   505: "to return to the hand", 506: "to add to your hand", 507: "to return to the Deck", 508: "to Normal Summon",
-  509: "to Special Summon", 510: "to Set", 518: "to equip", 520: "to take control of", 521: "to destroy instead",
+  509: "to Special Summon", 510: "to Set", 513: "to attach as material", 518: "to equip", 519: "to detach", 520: "to take control of", 521: "to destroy instead",
   526: "to reveal", 527: "to place on the field", 528: "to change the position of", 531: "to Tribute",
   549: "to attack", 550: "whose effect to use", 551: "to target", 562: "whose Attribute to use", 563: "whose Type to use",
   564: "to name", 575: "to negate",
