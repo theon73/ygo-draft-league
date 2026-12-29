@@ -70,7 +70,13 @@ public final class Plans {
                             + "Crystal Promise on Ruby Carbuncle; Crystal Tree at 2 counters; Crystal Beacon, Abundance and "
                             + "Shield Crush when they pay; Rainbow Ruins halves only the biggest hit "
                             + "(docs/deck-plans/crystal-beasts.md)", "deck"),
-                    CrystalBeastsPlan::new));
+                    CrystalBeastsPlan::new),
+            new Entry(new Info(MachinesPlan.ID, "Machines",
+                    "Power Bond only when its monster attacks and the bot survives the damage; Chimeratech Overdragon only "
+                            + "when it's worth what it sends away; Future Fusion for Cyber Twin Dragon or as a mill for "
+                            + "Overload Fusion; Limiter Removal for lethal or with Cyber Valley; Frontline Base completes "
+                            + "XYZ-Dragon Cannon (docs/deck-plans/machines.md)", "deck"),
+                    MachinesPlan::new));
 
     private static final Map<String, Entry> BY_ID = Map.copyOf(ALL.stream()
             .collect(java.util.stream.Collectors.toMap(e -> e.info().id(), e -> e)));
