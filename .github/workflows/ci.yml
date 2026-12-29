@@ -68,7 +68,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4, pinned (YGO-294)
       # The pinned checkouts (CardScripts alone is over 100 MB), fetched again only when a pin changes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: backend/duel-service/vendor
           key: engine-vendor-${{ runner.os }}-${{ hashFiles('backend/duel-service/fetch-vendor.sh') }}
