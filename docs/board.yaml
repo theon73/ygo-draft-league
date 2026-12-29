@@ -249,11 +249,11 @@ items:
       Theo, 2026-12-28: look for vulnerabilities across the site (league access, duels and the duel service, uploads
       and cosmetics, auth and sessions, admin tools, the Worker and hosting) and grade each by severity and by how
       hard it is to exploit and to fix.
-      Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
-      medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards), YGO-292 (membership and records),
-      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built,
-      the duel service's own database role done (YGO-297), and the report committed with it. Left: finding 16 (Theo's
-      call) and moving the Cloudflare token into the GitHub production environment.
+      Review done 28 Dec (YGO-288, docs/security-review.md); fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards), YGO-292 (membership and records),
+      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built, and
+      the duel service's own database role (Theo, in Railway; YGO-297 documents it): every high and medium finding is
+      fixed, and the report is committed (with YGO-297). Left: finding 16 (Theo's call), the Cloudflare token in the
+      GitHub production environment, and in time a non-superuser role for the league backend too.
 
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"
