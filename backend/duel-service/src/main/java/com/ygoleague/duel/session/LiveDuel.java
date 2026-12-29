@@ -221,7 +221,7 @@ public final class LiveDuel implements AutoCloseable {
             int player = duel.playerAt(p.player());
             if (bots[player] == null) {
                 // A "respond?" not worth asking: pass for them, as EDOPro's client does, so the opponent's turn isn't
-                // split into a round trip per moment; and a pick between identical mandatory effects (YGO-235). Logged
+                // split into a round trip per moment; and a mandatory effect with no choice to make (YGO-235, YGO-303). Logged
                 // like any answer, so replays don't depend on this rule.
                 byte[] given = forThem(p, respond[player]);
                 if (given == null) break;
@@ -291,25 +291,32 @@ public final class LiveDuel implements AutoCloseable {
      * the moment. The core counts those in {@code specialCount}: optional triggers, effects whose hint timing matches
      * (a Trap that answers attacks, at an attack), and every effect during a chain or at an attack declaration. EDOPro's
      * client passes the same ones by default; otherwise a card that could be activated at any moment (a free-chain Trap)
-     * asks at every step of every phase. A forced chain (mandatory effects) is always asked.
+     * asks at every step of every phase. A forced chain (mandatory effects) isn't a "respond?": see {@link #noChoice}.
      */
     static boolean notWorthAsking(SelectChain c) {
         return !c.forced() && (c.chains().isEmpty() || c.specialCount() == 0);
     }
 
     /**
-     * What the service answers for a person at {@code p}, or null to ask them: a "respond?" their setting passes, or
-     * the next of several mandatory effects when they're all the same card's same effect (YGO-235: three Robbin'
-     * Goblins asked twice which to chain first, though the order can't matter).
+     * What the service answers for a person at {@code p}, or null to ask them: a "respond?" their setting passes, or a
+     * mandatory effect when there's no choice to make: the only one (YGO-303: Venom Swamp's End Phase counters waited
+     * for a click), or the next of several that are all the same card's same effect (YGO-235: three Robbin' Goblins
+     * asked twice which to chain first, though the order can't matter). Different mandatory effects at once are still
+     * asked: their order is the player's.
      */
     static byte[] forThem(Prompt p, Respond respond) {
         if (!(p instanceof SelectChain c)) return null;
-        if (c.forced()) return sameEffects(c) ? Answers.index(0) : null;
+        if (c.forced()) return noChoice(c) ? Answers.index(0) : null;
         return switch (respond) {
             case NEVER -> Answers.none();
             case EVERY -> null;
             case AUTOMATIC -> notWorthAsking(c) ? Answers.none() : null;
         };
+    }
+
+    /** Whether a mandatory chain leaves nothing to choose: one effect, or copies of one card's one effect. */
+    static boolean noChoice(SelectChain c) {
+        return c.chains().size() == 1 || sameEffects(c);
     }
 
     /** Whether a chain's options are all one card's one effect (copies of it): which goes first can't matter. */

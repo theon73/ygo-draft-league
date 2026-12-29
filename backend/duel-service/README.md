@@ -105,8 +105,10 @@ like a bot's. Nothing else changes in the protocol; these are added:
   socket's address) asks the player every "respond?", even those Automatic passes; `passable: true` in the state marks
   those (the screen's Bluff setting passes them after a random pause; Always shows them). `"never"` passes every one
   that isn't mandatory; `"auto"` goes back to Automatic. The older `{"type": "respond", "every": true}` still works. Not
-  saved: the screen sends it. In any mode, a pick between mandatory effects that are all one card's one effect (three
-  Robbin' Goblins) is answered for the player, and logged like any answer.
+  saved: the screen sends it. In any mode, a mandatory effect with no choice to make is chained for the player, and
+  logged like any answer: the only one offered (YGO-303: at a phase the engine asks even then, as for Venom Swamp's
+  End Phase counters), or one of several that are all one card's one effect (three Robbin' Goblins). Different
+  mandatory effects at once are still the player's to order.
   On replay, a pass the player gave by hand to a passable prompt keeps its "what happened" as a pass given for them would
   (views only; the duel is the same).
 - **The state** carries `player` (your player in the spec, for the result; a person's opponent may be player 0) and
