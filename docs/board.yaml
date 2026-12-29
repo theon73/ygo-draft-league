@@ -294,6 +294,16 @@ items:
       the tool run on Theo's Mac and his look. A stronger intro, if wanted, would leave the art alone (a push-in, a
       light sweep, the player's colour behind the frame).
 
+  - id: YGO-305
+    title: See what's left in your Deck
+    status: doing
+    epic: duel-arena
+    notes: >
+      Theo, 2026-12-28: for fairness, let players look through what's left of their own Deck, in the deck editor's
+      order. Safe: every card that leaves your Deck lands where you see it (your own face-down banished cards too), so
+      the contents are what you could work out anyway. Your own Deck only, live; never its order. Spectators don't get
+      it; replays keep showing both Decks in order (YGO-154).
+
   - id: loading-leftovers
     title: Loading polish leftovers
     status: idea

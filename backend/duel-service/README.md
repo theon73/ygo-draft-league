@@ -73,7 +73,11 @@ prompts are seats (0 went first); `seat` says which is yours. Cards on the field
 (`type`, `count`), `equippedTo` (the Equip Card's monster), `targets` (continuing targets: Call of the Haunted's monster)
 and `turnCounter` (Wave-Motion Cannon's turns, kept by `EngineDuel` from the core's card hints); chain links carry
 their `targets`, from the core's target messages; your side carries your Extra Deck's cards in `extra`. These are
-places (code 0): the screen finds the cards on the board.
+places (code 0): the screen finds the cards on the board. Your side also carries what's left of your Main Deck in
+`deckCards` (YGO-305): every card, sorted by code and numbered in that order, so it never says where one lies. It
+tells you nothing you couldn't work out (every card leaving your Deck lands where you see it, your own face-down
+banished cards included), and it isn't in `Board`, so bots don't see it; nor in `steps`, a replay's states (they have
+`deck`, the order) or a spectator's.
 
 | Variable | Default | What |
 |---|---|---|

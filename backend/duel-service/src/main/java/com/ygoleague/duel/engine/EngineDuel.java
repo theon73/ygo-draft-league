@@ -437,6 +437,24 @@ public final class EngineDuel implements AutoCloseable {
         return out;
     }
 
+    /**
+     * A seat's Main Deck, what's left of it (YGO-305: its player can look through it): every card, sorted by code and
+     * numbered in that order, so it says what is there and never where. It tells the player nothing they can't work
+     * out from their decklist and the cards of theirs they see.
+     */
+    public List<Board.Card> deckContents(int seat) {
+        List<Board.Card> deck = new ArrayList<>(cards(seat, Ocg.LOCATION_DECK, true));
+        deck.removeIf(java.util.Objects::isNull);
+        deck.sort(java.util.Comparator.comparingInt(Board.Card::code));
+        List<Board.Card> out = new ArrayList<>(deck.size());
+        for (int i = 0; i < deck.size(); i++) {
+            Board.Card c = deck.get(i);
+            out.add(new Board.Card(c.code(), c.controller(), c.location(), i, Board.POS_FACEDOWN_DEFENSE, true, c.type(), c.level(),
+                    c.attribute(), c.race(), c.attack(), c.defense(), List.of(), null, List.of(), 0, List.of(), 0, 0, c.owner()));
+        }
+        return out;
+    }
+
     private Board.Side side(int player, int viewer) {
         boolean mine = player == viewer;
         List<Board.Card> monsters = cards(player, Ocg.LOCATION_MZONE, mine);

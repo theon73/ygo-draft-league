@@ -236,6 +236,9 @@ class DuelSocketTest {
         replayed.remove("recent");
         live.remove("recent");
         ((ObjectNode) replayed.get("me")).remove("deck");
+        // Live, your Deck's contents (YGO-305); a replay has its order instead.
+        assertThat(((ObjectNode) live.get("me")).remove("deckCards")).hasSize(live.at("/me/deckCount").intValue());
+        assertThat(replayed.get("me").has("deckCards")).isFalse();
         assertThat(replayed.get("me")).isEqualTo(live.get("me"));
         assertThat(replayed.at("/opponent/handCount")).isEqualTo(live.at("/opponent/handCount"));
         assertThat(replayed.at("/opponent/graveyard")).isEqualTo(live.at("/opponent/graveyard"));
