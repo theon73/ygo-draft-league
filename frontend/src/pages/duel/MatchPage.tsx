@@ -614,10 +614,11 @@ function JoinForm({ m, busy, act }: { m: MatchView; busy: boolean; act: Act }) {
   const [decks, setDecks] = useState<PracticeDeck[] | null>(null);
   const [deck, setDeck] = useState("");
   useEffect(() => {
-    duelApi.practiceDecks().then((list) => {
+    // The deck you last duelled with (YGO-299, as in the lobbies, YGO-159): an invite's link lands here.
+    Promise.all([duelApi.practiceDecks(), duelApi.recentDecks().catch(() => [] as string[])]).then(([list, recent]) => {
       setDecks(list);
-      const first = list.find((d) => d.cards > 0);
-      if (first) setDeck(first.id);
+      const chosen = lastUsed(list, recent);
+      if (chosen) setDeck(chosen.id);
     }).catch(() => setDecks([]));
   }, []);
   const mine = decks?.find((d) => d.id === deck);
