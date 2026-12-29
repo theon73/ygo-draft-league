@@ -12,6 +12,22 @@ means giving that name a recording; nothing else changes. Credits are at the end
 The duel's Settings has three volumes: master, **Tunes** (`yourTurn`, `theirTurn`, `ace`, `victory`, `defeat`) and **Card
 sounds** (everything else). Tunes and Card sounds are shares of the master volume, and the draft room follows them too.
 
+## Levels (YGO-304)
+
+The sounds are levelled against each other in three tiers, each with its own loudness (`frontend/src/pages/duel/levels.ts`):
+**moments** (a hit, a summon, a Spell or Trap, a card breaking or Tributed, a negation, Life Points changing, a card
+landing) at -27, **small sounds** (a draw, a Set, a flip, the attack's swing, a card to the Graveyard, a shuffle, dice,
+a coin, a chain link, a phase, a turn) at -35, and the **tunes** at -29. Loudness is the loudest 100 ms, K-weighted (as
+LUFS is), at the default volume. Before this the recordings had been set to match the made sounds they replaced, which
+spread them over almost 30 dB: the hit, which every attack plays, was the loudest by far.
+
+`cd frontend && npm run sound-levels` measures every sound (the real player into an offline context, in headless Chrome;
+`CHROME=<path>` picks the browser) and prints, for each, its loudness, its tier's, and the level to set: a recording's
+`gain` in `recordings.ts`, or a made sound's in `MADE_LEVEL`. A new sound: give it a tier in `TIER`, run it, set what it
+says. No sound is raised more than 6 dB in one go, and the held ones aren't raised at all: `land`, `damage` and
+`yourTurn`, which Theo turned down by ear, and the eight raised partway in YGO-304 (`trap`, `tribute`, `attack`,
+`toGrave`, `shuffle`, `dice`, `phase`, `turn`), so the rest of their way is by ear too.
+
 ## What to look for
 
 - **Licence.** CC0 (public domain) is simplest. A licence that asks for attribution is fine, but note the

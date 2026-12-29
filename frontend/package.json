@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sound-levels": "node tools/sound-levels/run.mjs"
   },
   "dependencies": {
     "@fontsource-variable/oxanium": "^5.3.1",

@@ -87,16 +87,6 @@ epics:
 
 items:
   # ---- Bot duels for March 2008 ----
-  - id: YGO-301
-    title: The Machines deck plan
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-28: a game plan for his Machines deck (Cyber Dragon fusions and the union cannons). The five
-      rules are Claude's proposals, taken as they stand: Power Bond, Chimeratech Overdragon, Future Fusion, Limiter
-      Removal, the cannons via Frontline Base.
-    links: [docs/deck-plans/machines.md]
-
   - id: bots-fusion-general
     title: Overdragon, Power Bond and "?" ATK for every deck
     status: idea
