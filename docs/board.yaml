@@ -219,6 +219,15 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
+  - id: YGO-303
+    title: A lone mandatory effect chains itself
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-28: Venom Swamp's End Phase counters needed a click. At a phase the engine asks for a mandatory
+      effect even when it's the only one; the duel service now chains it for you (as it did for copies of one effect,
+      YGO-235). Different mandatory effects at once still ask, their order being yours.
+
   - id: mobile-ux
     title: "Mobile UX: YGO-281 to YGO-287 (docs/mobile-ux.md)"
     status: doing
