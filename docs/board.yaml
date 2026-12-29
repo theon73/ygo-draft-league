@@ -219,6 +219,16 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
+  - id: YGO-302
+    title: The bot is thinking
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-28: after End turn the hard bot thinks for a while and nothing on screen says the click took. The
+      duel service replies only once the bot has played, so the page now counts an answer as sent until then. The
+      button pressed stays down with a spinner, its phase pulses on the track, your prompt's controls go off, and
+      after 600 ms the middle bar says "Your opponent is thinking" ("Sending" against a person).
+
   - id: mobile-ux
     title: "Mobile UX: YGO-281 to YGO-287 (docs/mobile-ux.md)"
     status: doing

@@ -7,7 +7,7 @@ vi.hoisted(() => {
   Object.assign(globalThis, { sessionStorage: store(), localStorage: store() });
 });
 import { type Board, type BoardCard, type CardRef, LOCATION, type Prompt, TYPE } from "../../api/duel";
-import { cardActions, leftmostZone, phaseMoves, setZones } from "./prompts";
+import { cardActions, leftmostZone, phaseMoveOf, phaseMoves, setZones } from "./prompts";
 
 // YGO-225, player feedback: a card's Activate comes before its Set, and a Set waits for its zone so it can be cancelled.
 
@@ -78,6 +78,17 @@ describe("phaseMoves", () => {
   it("goes to Main Phase 2 or ends the turn from the Battle Phase", () => {
     const battle = { kind: "SelectBattleCmd", canMain2: true, canEnd: true } as unknown as Prompt;
     expect(phaseMoves(battle)).toEqual({ BP: null, M2: { action: 2 }, EP: { action: 3 } });
+  });
+
+  it("tells which phase move an answer sent was (YGO-302), and nothing for any other answer", () => {
+    expect(phaseMoveOf(idle(true, true), { action: 7 })).toBe("EP");
+    expect(phaseMoveOf(idle(true, true), { action: 6 })).toBe("BP");
+    expect(phaseMoveOf(idle(true, true), { action: 2, index: 0 })).toBeNull();   // a position change, not Main Phase 2
+    expect(phaseMoveOf(idle(true, false), { action: 7 })).toBeNull();
+    const battle = { kind: "SelectBattleCmd", canMain2: true, canEnd: true } as unknown as Prompt;
+    expect(phaseMoveOf(battle, { action: 2 })).toBe("M2");
+    expect(phaseMoveOf(battle, { action: 3 })).toBe("EP");
+    expect(phaseMoveOf(battle, null)).toBeNull();
   });
 });
 

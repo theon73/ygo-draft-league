@@ -381,3 +381,18 @@ export function phaseMoves(prompt: Prompt | null): { BP: Answer | null; M2: Answ
     EP: idle?.canEnd ? { action: 7 } : battle?.canEnd ? { action: 3 } : null,
   };
 }
+
+/**
+ * Which of `prompt`'s phase moves `answer` is (YGO-302: the button you pressed shows it's on its way while the
+ * opponent thinks), or null for any other answer.
+ */
+export function phaseMoveOf(prompt: Prompt | null, answer: Answer | null): "BP" | "M2" | "EP" | null {
+  if (!answer) return null;
+  const go = phaseMoves(prompt);
+  const sent = JSON.stringify(answer);
+  for (const k of ["BP", "M2", "EP"] as const) {
+    const move = go[k];
+    if (move && JSON.stringify(move) === sent) return k;
+  }
+  return null;
+}

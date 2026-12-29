@@ -18,7 +18,7 @@ import { chipsOf, frameOf, statsOf } from "./cardFacts";
 import { AceIntro, LifeChanges, type Player, PlayerPanel, TurnMarker } from "./Hud";
 import { CardPicker, Dialog, DialogBody, positionCard, UnselectPicker, where } from "./PromptDialog";
 import {
-  type Action, cardActions, leftmostZone, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick,
+  type Action, cardActions, leftmostZone, phaseMoveOf, phaseMoves, pickSpec, pickableZones, promptTitle, setZones, spotOf, togglePick,
   zoneAnswer,
 } from "./prompts";
 import { GROUP_KEYS, type SoundGroup, Sfx, type SoundName } from "./sound";
@@ -179,6 +179,9 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const replayed = useDuelReplay(duelId, replay, speed, holdFor);
   const { state, instant, error, connection, answer: send, concede, playing, animating, skip, cut, declarable, searchDeclarable,
     clearError } = replay ? replayed : live;
+  // YGO-302: your answer is on its way and the duel service hasn't replied: with the hard bot, while it plays its turn.
+  const sent = !replay && live.sent;
+  const thinking = !replay && live.thinking;
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
   const cardImages = useCardImages();
@@ -232,7 +235,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   }, [tab, newestId]);
   const unseen = log.filter((e) => e.id > seenId).length;
 
-  const prompt = playing || animating ? null : state?.prompt ?? null;
+  const prompt = playing || animating || sent ? null : state?.prompt ?? null;
   const board = state?.board ?? null;
   /**
    * "No" during an attack (YGO-121): the battle as it stood, during which "respond?" stays quiet until it changes. A
@@ -303,9 +306,13 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
     return () => document.removeEventListener("keydown", onKey);
   }, [setting]);
 
+  /** The last answer you gave by hand: while it's on its way, the phase button that sent it says so (YGO-302). */
+  const [lastAnswer, setLastAnswer] = useState<Answer | null>(null);
+  const pressed = sent ? phaseMoveOf(state?.prompt ?? null, lastAnswer) : null;
   const answer = useCallback((a: Answer) => {
     setMenu(null);
     setPile(null);
+    setLastAnswer(a);
     send(a);
   }, [send]);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -501,7 +508,8 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             <button type="button" className="sm ghost" onClick={() => setSetting(null)}>Cancel</button>
           </span>
         </>
-      ) : <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
+      ) : <MiddleText replayLine={replay ? log[0]?.text ?? "" : undefined} watchLine={watch ? watchLine(state, playing, sides) : undefined}
+        waitLine={sent ? (thinking ? (person ? "Sending" : "Your opponent is thinking") : "") : undefined} {...{ prompt, board, playing, finished, attacking, chainPicking, pickOnBoard, spec, picked, pickedZones,
         hasDialog: dialog !== null, elsewhere, hasActions: actions.length > 0, answer, setChainPicking, setAttacking, onHover: setHovered }}
         confirmPicks={() => answer({ cards: picked })} confirmZones={() => answer({ zones: pickedZones.map(zoneAnswer) })}
         openActions={openActions} leftmost={leftmost} />}
@@ -527,7 +535,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
   const turnLine = watching ? `${whoIs(sides, myTurn)}'s turn` : myTurn ? "Your turn" : person ? `${opponentName}'s turn` : "Opponent's turn";
   // The phases: on the line between the sides, or (Master Rule 4 and 5, whose middle row holds the Extra Monster Zones)
   // a rail in the left column from tablet width up and a column in your side's corner on a phone.
-  const phases = <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} />;
+  const phases = <PhaseStrip board={board} prompt={playing ? null : prompt} answer={answer} pressed={pressed} />;
   const rail = wide && hasExtraMonsterZones(state.ruleset);
   // YGO-279: a Report button under a player's name while they show an upload (yours never; a spectator's for both).
   const reportFor = (seat: number, name: string) => {
@@ -657,7 +665,7 @@ function DuelScreen({ duelId, replay, watch, onWatch, head }: {
             respond={inSeat ? { mode: respondMode, set: setRespond, person } : undefined}
             preview={(n: SoundName = "summon") => sfx.play(n)} />}
         </aside>
-        {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} />}
+        {inSeat && !finished && <PhaseActions prompt={playing ? null : prompt} answer={answer} pressed={pressed} />}
       </div>
       {menu && <ActionMenu menu={menu} onClose={closeMenu} sheet={!wide}
         read={!wide && menu.card?.code ? <CardPreview card={menu.card} board={board} /> : undefined} />}
@@ -731,17 +739,26 @@ const PHASES: { name: string; word: string; short: string; is: (p: number) => bo
  * The two moves a turn is made of, as big buttons (YGO-240): on to the Battle Phase (or, from it, to Main Phase 2), and
  * ending the turn. The same moves as the phase track's buttons; greyed while they can't be made.
  */
-function PhaseActions({ prompt, answer }: { prompt: Prompt | null; answer: (a: Answer) => void }) {
+function PhaseActions({ prompt, answer, pressed }: {
+  prompt: Prompt | null; answer: (a: Answer) => void;
+  /** The move just sent (YGO-302): its button stays lit, busy, until the duel service replies. */
+  pressed: "BP" | "M2" | "EP" | null;
+}) {
   const go = phaseMoves(prompt);
-  const inBattle = prompt?.kind === "SelectBattleCmd";
+  const inBattle = prompt?.kind === "SelectBattleCmd" || pressed === "M2";
   const next = inBattle ? go.M2 : go.BP;
+  const nextSent = pressed === (inBattle ? "M2" : "BP");
+  const busy = <span className="spinner" aria-hidden="true" />;
   return (
     <div className="duel-actions">
-      <button type="button" className="duel-action-next" disabled={!next} onClick={() => next && answer(next)}
-        title={inBattle ? "Go to Main Phase 2" : "Go to the Battle Phase"}>
-        {inBattle ? "Main 2" : "Battle"}
+      <button type="button" className={`duel-action-next${nextSent ? " sent" : ""}`} disabled={!next} aria-busy={nextSent || undefined}
+        onClick={() => next && answer(next)} title={inBattle ? "Go to Main Phase 2" : "Go to the Battle Phase"}>
+        {nextSent && busy}{inBattle ? "Main 2" : "Battle"}
       </button>
-      <button type="button" className="duel-action-end" disabled={!go.EP} onClick={() => go.EP && answer(go.EP)}>End turn</button>
+      <button type="button" className={`duel-action-end${pressed === "EP" ? " sent" : ""}`} disabled={!go.EP}
+        aria-busy={pressed === "EP" || undefined} onClick={() => go.EP && answer(go.EP)}>
+        {pressed === "EP" && busy}End turn
+      </button>
     </div>
   );
 }
@@ -755,7 +772,9 @@ function phaseLabel(p: { word: string; short: string }) {
  * The turn's phases, the current one lit. On your turn the ones you can move to are buttons: Battle Phase from Main
  * Phase 1, Main Phase 2 from the Battle Phase, and End Phase (ending your turn) from either.
  */
-function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | null; answer: (a: Answer) => void }) {
+function PhaseStrip({ board, prompt, answer, pressed }: {
+  board: Board; prompt: Prompt | null; answer: (a: Answer) => void; pressed: "BP" | "M2" | "EP" | null;
+}) {
   const go = phaseMoves(prompt);
   const mine = board.turnPlayer === board.seat;
   // A light behind the current phase that slides to the next (YGO-116), measured after each render.
@@ -795,7 +814,7 @@ function PhaseStrip({ board, prompt, answer }: { board: Board; prompt: Prompt | 
         const to = (go as Record<string, Answer | null>)[p.short] ?? null;
         const label = p.short === "EP" ? "End your turn" : `Go to the ${p.name}`;
         return (
-          <li key={p.short} className={current ? "current" : ""} aria-current={current ? "step" : undefined}>
+          <li key={p.short} className={`${current ? "current" : ""}${pressed === p.short ? " sent" : ""}`} aria-current={current ? "step" : undefined}>
             {to ? (
               <button type="button" onClick={() => answer(to)} title={label} aria-label={label}>{phaseLabel(p)}</button>
             ) : (
@@ -836,12 +855,24 @@ function MiddleText(props: {
   replayLine?: string;
   /** A spectator (YGO-193): the bar says whose move it is. */
   watchLine?: string;
+  /**
+   * Your answer is on its way (YGO-302): the bar says the bot is thinking (against a person, that it's sending) once
+   * the wait shows; empty until then, so a quick reply doesn't flicker.
+   */
+  waitLine?: string;
 }) {
   const { prompt, board, answer } = props;
   if (props.finished) return <strong>Duel over</strong>;
   if (props.replayLine !== undefined) return <span className="muted">{props.replayLine || "Replay"}</span>;
   if (props.watchLine !== undefined) return <span className="muted">{props.watchLine}</span>;
   if (props.playing) return <span className="muted">{board.turnPlayer === board.seat ? "Your opponent responds…" : "Your opponent's move…"}</span>;
+  if (props.waitLine !== undefined) {
+    return (
+      <span className="duel-thinking" role="status">
+        {props.waitLine ? <>{props.waitLine}<span className="duel-thinking-dots" aria-hidden="true"><i /><i /><i /></span></> : "\u00a0"}
+      </span>
+    );
+  }
   if (!prompt) return <span className="muted">Waiting for your opponent…</span>;
   if (props.hasDialog) return <span className="muted">{promptTitle(prompt, board, props.attacking)}</span>;
 

@@ -4965,6 +4965,29 @@ html .duel-reader-layer .duel-card-text { max-height: none; overflow: visible; f
 html[data-theme] .duel-action-next:disabled { background-color: var(--surface); background-image: none; color: var(--text-3);
   border: 1.5px solid var(--border); box-shadow: 0 4px 0 var(--border); }
 
+/* An answer on its way (YGO-302): the duel service replies once the bot has played its moves, which takes the hard bot
+   seconds. The button pressed stays down and lit, with a spinner, until then; the phase it moves to pulses on the
+   track; the middle bar says the opponent is thinking once the wait shows. */
+html[data-theme] .duel-actions button.sent { opacity: 1; cursor: progress; display: inline-flex; align-items: center; justify-content: center;
+  gap: 0.5rem; transform: translateY(3px); }
+html[data-theme] .duel-action-next.sent:disabled { color: var(--hot-ink); border: 0; background-color: var(--hot);
+  background-image: repeating-linear-gradient(110deg, rgba(255, 255, 255, 0.3) 0 10px, transparent 10px 26px); box-shadow: 0 2px 0 var(--hot-low); }
+html[data-theme] .duel-action-end.sent:disabled { color: var(--text); border-color: var(--text-3); background-color: var(--surface-2);
+  box-shadow: 0 1px 0 var(--border); }
+.duel-actions .spinner { flex: none; width: 0.85rem; height: 0.85rem; border-color: currentColor; border-top-color: transparent; }
+.duel-phases li.sent > * { border: 1px dashed var(--accent-line); border-radius: var(--radius-sm); animation: duel-sent-pulse 1.2s ease-in-out infinite; }
+@keyframes duel-sent-pulse { 50% { opacity: 0.45; } }
+.duel-thinking { display: inline-flex; align-items: center; }
+.duel-thinking-dots { display: inline-flex; gap: 3px; margin-left: 5px; }
+.duel-thinking-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: duel-thinking-dot 1.2s ease-in-out infinite; }
+.duel-thinking-dots i:nth-child(2) { animation-delay: 0.2s; }
+.duel-thinking-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes duel-thinking-dot { 0%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .duel-phases li.sent > *, .duel-thinking-dots i { animation: none; }
+  .duel-thinking-dots i { opacity: 0.7; }
+}
+
 /* ---- Touch screens across the site (YGO-285) --------------------------------------------------------------------------
    With a finger for a pointer, what's tapped is at least about 40px tall, or (for the top bar's links, info tips and
    the bell, where a taller box would move the page around) has a hit area that reaches that far without changing the
