@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@fontsource-variable/oxanium": "^5.3.1",
-    "@fontsource-variable/rubik": "^5.3.1",
+    "@fontsource-variable/rubik": "^6.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.0.0"
