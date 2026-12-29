@@ -238,7 +238,13 @@ public class Friends {
         }
         jdbc.sql("insert into friendship (requester_id, addressee_id, status) values (:a, :b, 'PENDING')")
                 .param("a", me).param("b", other).update();
-        inbox.send(other, Note.of(Kind.FRIEND_REQUEST, me, user.displayName() + " wants to be friends",
+        // YGO-295: asking, taking it back and asking again rang their bell each time. Once a day is enough; the
+        // request itself is on their Friends page either way.
+        boolean toldToday = jdbc.sql("""
+                        select exists (select 1 from notification where user_id = :b and actor_id = :a and kind = :k
+                                       and created_at > now() - interval '1 day')""")
+                .param("a", me).param("b", other).param("k", Kind.FRIEND_REQUEST.name()).query(Boolean.class).single();
+        if (!toldToday) inbox.send(other, Note.of(Kind.FRIEND_REQUEST, me, user.displayName() + " wants to be friends",
                 "Accept or decline on your Friends page.", "/friends"));
         return Relation.OUTGOING;
     }

@@ -94,6 +94,9 @@ class CosmeticsApiTest {
         for (int i = 0; i < 6; i++) upload(yugi, "mat", png(2000, 600));
         mvc.perform(multipart("/api/me/cosmetics/mat/uploads").file(file(png(2000, 600))).with(csrf()).with(as(yugi, false)))
                 .andExpect(status().isConflict());
+        // YGO-289: full slots are refused before the file is even read, a picture or not.
+        mvc.perform(multipart("/api/me/cosmetics/mat/uploads").file(new MockMultipartFile("file", "x.txt", "text/plain", "hello".getBytes()))
+                .with(csrf()).with(as(yugi, false))).andExpect(status().isConflict());
         upload(yugi, "sleeve", png(300, 440));   // the other kind has its own six
         mvc.perform(multipart("/api/me/cosmetics/sleeve/uploads").file(new MockMultipartFile("file", "x.txt", "text/plain", "hello".getBytes()))
                 .with(csrf()).with(as(yugi, false))).andExpect(status().isBadRequest());
@@ -125,6 +128,15 @@ class CosmeticsApiTest {
         mvc.perform(delete("/api/me/cosmetics/uploads/" + key).with(csrf()).with(as(yugi, false))).andExpect(status().isNoContent());
         mvc.perform(get("/api/me/cosmetics").with(as(yugi, false))).andExpect(jsonPath("$.sleeve").doesNotExist())
                 .andExpect(jsonPath("$.sleeves.length()").value(0));
+        mvc.perform(get("/api/cosmetic-files/" + key)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aFileIsServedOnlyWhileItsUploadIsListed() throws Exception {
+        // YGO-289: the store's copy is deleted after the row; if that delete failed, the file was still served.
+        String key = upload(yugi, "sleeve", png(240, 350));
+        mvc.perform(get("/api/cosmetic-files/" + key)).andExpect(status().isOk());
+        jdbc.update("delete from cosmetic_upload where file_key = ?", key);   // the row gone, the file left behind
         mvc.perform(get("/api/cosmetic-files/" + key)).andExpect(status().isNotFound());
     }
 

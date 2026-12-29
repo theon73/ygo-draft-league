@@ -17,7 +17,9 @@ file="/tmp/$name"
 
 # Custom format: compressed, and pg_restore can restore all of it or single tables. Restore with --no-owner --no-acl
 # (pg_dump ignores those for this format) so it goes into any database whatever its user is called: docs/deploy.md.
-pg_dump --format=custom --file="$file" "$DATABASE_URL"
+# Sign-in sessions aren't dumped, only their tables (YGO-294): a session id in a dump signs anyone in as that user,
+# with no Google login. Restored, everyone signs in again.
+pg_dump --format=custom --exclude-table-data='spring_session*' --file="$file" "$DATABASE_URL"
 size=$(wc -c < "$file")
 [ "$size" -gt 0 ] || { echo "pg_dump wrote an empty file" >&2; exit 1; }
 

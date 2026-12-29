@@ -36,6 +36,42 @@ class CosmeticImagesTest {
     }
 
     @Test
+    void aNarrowPictureIsCutBeforeItIsScaled() throws Exception {
+        // YGO-289: scaling the whole of a 1 × 500 px picture to cover a mat made it 1600 × 800,000 px (5 GB) and the
+        // server ran out of memory. Cut first, it's a 1 × 1 middle scaled to the mat.
+        assertSize(CosmeticImages.toWebp(png(1, 500, Color.RED), CosmeticKind.MAT), 1600, 450);
+        assertSize(CosmeticImages.toWebp(png(1, 20_000, Color.RED), CosmeticKind.SLEEVE), 240, 350);
+        assertSize(CosmeticImages.toWebp(png(20_000, 1, Color.RED), CosmeticKind.MAT), 1600, 450);
+    }
+
+    @Test
+    void theMiddleIsTheKindsShape() {
+        Assertions.assertEquals(new java.awt.Rectangle(330, 0, 240, 350), CosmeticImages.middle(900, 350, CosmeticKind.SLEEVE));
+        Assertions.assertEquals(new java.awt.Rectangle(0, 0, 1600, 450), CosmeticImages.middle(1600, 450, CosmeticKind.MAT));
+        Assertions.assertEquals(new java.awt.Rectangle(0, 249, 1, 1), CosmeticImages.middle(1, 500, CosmeticKind.MAT));
+    }
+
+    @Test
+    void onlyPngJpegAndWebpAndUnderSixteenMegapixels() throws Exception {
+        BufferedImage red = new BufferedImage(240, 350, BufferedImage.TYPE_INT_RGB);
+        for (String format : new String[] {"tiff", "bmp"}) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Assertions.assertTrue(ImageIO.write(red, format, out), format);
+            IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> CosmeticImages.toWebp(out.toByteArray(), CosmeticKind.SLEEVE), format);
+            Assertions.assertTrue(e.getMessage().contains("PNG, JPEG or WebP"), e.getMessage());
+        }
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(red, "jpeg", jpeg);
+        assertSize(CosmeticImages.toWebp(jpeg.toByteArray(), CosmeticKind.SLEEVE), 240, 350);
+        byte[] webp = CosmeticImages.toWebp(png(240, 350, Color.RED), CosmeticKind.SLEEVE);
+        assertSize(CosmeticImages.toWebp(webp, CosmeticKind.SLEEVE), 240, 350);   // WebP in, too
+        IllegalArgumentException big = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> CosmeticImages.toWebp(png(4001, 4001, Color.RED), CosmeticKind.MAT));
+        Assertions.assertTrue(big.getMessage().contains("16 megapixels"), big.getMessage());
+    }
+
+    @Test
     void anythingButAPictureIsRefused() {
         IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
                 () -> CosmeticImages.toWebp("not a picture".getBytes(), CosmeticKind.SLEEVE));

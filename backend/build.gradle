@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '4.0.0'
+    id 'org.springframework.boot' version '4.0.11'   // YGO-294: patches; Dependabot (.github/dependabot.yml) proposes the next
     id 'io.spring.dependency-management' version '1.1.7'
 }
 

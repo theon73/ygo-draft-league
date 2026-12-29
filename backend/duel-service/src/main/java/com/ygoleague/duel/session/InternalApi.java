@@ -86,8 +86,14 @@ public class InternalApi {
     /** One turn of a finished duel as {@code player} saw it (YGO-125): {@link DuelSessions#replay}. */
     @GetMapping("/{id}/replay")
     public tools.jackson.databind.JsonNode replay(@PathVariable UUID id, @org.springframework.web.bind.annotation.RequestParam int player,
-                                                  @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int turn) {
-        return sessions.replay(id, player, turn);
+                                                  @org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int turn,
+                                                  @org.springframework.web.bind.annotation.RequestParam(defaultValue = "false") boolean sealed) {
+        return sessions.replay(id, player, turn, sealed);
+    }
+
+    @ExceptionHandler(DuelSessions.Busy.class)
+    ResponseEntity<Map<String, String>> busy(DuelSessions.Busy e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "2").body(Map.of("error", e.getMessage()));
     }
 
     @ExceptionHandler(DuelSessions.NotOver.class)

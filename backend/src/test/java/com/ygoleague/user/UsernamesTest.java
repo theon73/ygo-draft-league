@@ -21,6 +21,19 @@ class UsernamesTest {
         assertNotNull(Usernames.problem(null));
     }
 
+    /** YGO-295: lookalikes. */
+    @Test
+    void namesThatLookLikeOthersAreRefused() {
+        assertNotNull(Usernames.problem("K\u0430iba"), "a Cyrillic a among Latin letters");
+        assertNull(Usernames.problem("\u041a\u0430\u0439\u0431\u0430"), "all Cyrillic is fine");
+        assertNull(Usernames.problem("\u904a\u622f Yugi"), "Japanese with Latin is fine");
+        assertEquals("Kaiba", Usernames.normalize("\uff2b\uff41\uff49\uff42\uff41"), "full-width letters become plain");
+        assertNotNull(Usernames.problem("Admin"));
+        assertNotNull(Usernames.problem("ygo_draft.duel"), "reserved, ignoring separators");
+        assertNull(Usernames.problem("Admiral"));
+        assertEquals("Player", Usernames.suggest("Support"));
+    }
+
     @Test
     void suggestionsFromSignInNames() {
         assertEquals("Theo Novak", Usernames.suggest("Theo Novak"));

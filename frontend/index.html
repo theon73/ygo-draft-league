@@ -11,16 +11,9 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#130d33" />
     <!-- The theme (YGO-246), before the first paint so a light page never flashes dark. src/theme.ts takes over
-         once the app starts: keep the key and the rule the same there. -->
-    <script>
-      try {
-        var t = localStorage.getItem("theme");
-        if (t === "light" || (t === "device" && matchMedia("(prefers-color-scheme: light)").matches)) {
-          document.documentElement.dataset.theme = "light";
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", "#e6e1f7");
-        }
-      } catch (e) { /* no storage: dark */ }
-    </script>
+         once the app starts: keep the key and the rule the same there. A file, not inline, so the pages' script
+         policy can refuse every inline script (YGO-294, worker/index.ts). -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

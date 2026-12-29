@@ -66,6 +66,21 @@ class ExploreControllerTest {
         assertEquals(List.of(1L, 2L, 1L), List.of(goat.forbidden(), goat.limited(), goat.semiLimited()));
     }
 
+    /** YGO-295: a failed sync's error is for admins; anyone sees that it failed, and when. */
+    @Test
+    void aSyncErrorIsForAdminsOnly() {
+        jdbc.update("insert into catalog_sync (status, trigger, finished_at, error) values ('FAILED', 'MANUAL', now(), 'java.net.ConnectException: db.internal:5432')");
+        try {
+            ExploreController.SyncInfo anyone = explore.summary().lastSync();
+            assertEquals("FAILED", anyone.status());
+            assertNull(anyone.error());
+            com.ygoleague.auth.CurrentUser admin = new com.ygoleague.auth.CurrentUser(1, "Admin", null, "dev", "a", true);
+            assertEquals("java.net.ConnectException: db.internal:5432", explore.summary(admin).lastSync().error());
+        } finally {
+            jdbc.update("delete from catalog_sync");
+        }
+    }
+
     @Test
     void searchIsCaseInsensitiveAndTreatsWildcardsLiterally() {
         assertEquals(List.of("Dark Magician"), names(explore.cards("magic", 0)));

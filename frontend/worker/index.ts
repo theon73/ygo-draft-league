@@ -13,6 +13,9 @@ interface Env {
   BACKEND_ORIGIN: string; // e.g. https://ygo-backend-production.up.railway.app
   CANONICAL_HOST: string; // ygodraftduel.com
   DUEL_ORIGIN?: string; // the duel service's public Railway domain; unset, there are no duels
+  // Proves to the backend that a request came through here (YGO-296): a Worker secret (`wrangler secret put
+  // ORIGIN_SECRET`), never in wrangler.jsonc. The backend's own ORIGIN_SECRET must accept it (docs/deploy.md section 4).
+  ORIGIN_SECRET?: string;
 }
 
 export default {
@@ -24,10 +27,39 @@ export default {
     }
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return toBackend(request, url, env);
     if (url.pathname === "/duel-socket") return toDuelService(request, url, env);
-    if (url.pathname.startsWith("/assets/")) return assetFile(request, env);
-    return env.ASSETS.fetch(request);
+    if (url.pathname.startsWith("/assets/")) return withSecurityHeaders(await assetFile(request, env), url);
+    return withSecurityHeaders(await env.ASSETS.fetch(request), url);
   },
 };
+
+// The site's own pages and files carry these (YGO-294, from the security review). The API's answers have Spring's.
+//   - The policy lets pages run only the site's own scripts (no inline ones: the theme script is a file), load
+//     images from here, the card image domain and Google's profile pictures, and talk only to this host.
+//   - No other site may frame a page (frame-ancestors), so none can lay its own buttons over ours.
+// A new outside source (fonts, an embed) must be added here, or the browser refuses it: the console says so.
+function withSecurityHeaders(res: Response, url: URL): Response {
+  const out = new Response(res.body, res);
+  out.headers.set("Content-Security-Policy", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'", // React's style attributes
+    "img-src 'self' data: blob: https://cards.ygodraftduel.com https://*.googleusercontent.com",
+    "font-src 'self' data:",
+    "media-src 'self' blob: data:",
+    `connect-src 'self' wss://${url.host}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; "));
+  out.headers.set("Strict-Transport-Security", "max-age=31536000");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  out.headers.set("X-Frame-Options", "DENY");
+  out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  out.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  return out;
+}
 
 // Vite names every file under /assets/ by a hash of its contents, so a given address never changes: browsers may keep
 // it for a year without asking again (the default made them check on every visit). index.html itself keeps the
@@ -51,6 +83,8 @@ async function assetFile(request: Request, env: Env): Promise<Response> {
 
 function toBackend(request: Request, url: URL, env: Env): Promise<Response> {
   const headers = new Headers(request.headers);
+  // Only this Worker says where the request came from (YGO-294): whatever a browser sent as X-Forwarded-* goes.
+  for (const name of [...headers.keys()]) if (name.startsWith("x-forwarded-")) headers.delete(name);
   const proto = url.protocol.replace(":", "");
   // Tell Spring the address the browser used (server.forward-headers-strategy: framework), so redirects and
   // Google's sign-in callback point at ygodraftduel.com, not at Railway. The standard Forwarded header wins in
@@ -58,6 +92,10 @@ function toBackend(request: Request, url: URL, env: Env): Promise<Response> {
   headers.set("Forwarded", `proto=${proto};host="${url.host}"`);
   headers.set("X-Forwarded-Host", url.host);
   headers.set("X-Forwarded-Proto", proto);
+  // The backend answers only requests carrying this (YGO-296): its Railway address is public, and a request sent
+  // there straight would skip Cloudflare and could claim any X-Forwarded-* it liked.
+  headers.delete("x-origin-secret");
+  if (env.ORIGIN_SECRET) headers.set("X-Origin-Secret", env.ORIGIN_SECRET);
   return fetch(new URL(url.pathname + url.search, env.BACKEND_ORIGIN), {
     method: request.method,
     headers,
@@ -69,10 +107,14 @@ function toBackend(request: Request, url: URL, env: Env): Promise<Response> {
 
 // A duel's WebSocket (YGO-111). Same origin for the browser, so the duel service's origin check sees the site; the
 // token in the query string says which duel and player. Passing the request on keeps the Upgrade, and Cloudflare
-// joins the two sockets.
+// joins the two sockets. The browser's cookies and any Authorization stay here (YGO-294): the duel service never
+// needs the site's session, so it never sees it.
 function toDuelService(request: Request, url: URL, env: Env): Promise<Response> | Response {
   if (!env.DUEL_ORIGIN) return new Response("Duels aren't set up", { status: 503 });
   if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
     return new Response("Expected a WebSocket", { status: 426 });
-  return fetch(new Request(new URL(url.pathname + url.search, env.DUEL_ORIGIN), request));
+  const headers = new Headers(request.headers);
+  headers.delete("Cookie");
+  headers.delete("Authorization");
+  return fetch(new Request(new URL(url.pathname + url.search, env.DUEL_ORIGIN), new Request(request, { headers })));
 }

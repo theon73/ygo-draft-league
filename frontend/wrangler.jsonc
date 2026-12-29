@@ -20,6 +20,10 @@
     // The duel service's public Railway domain (YGO-111, docs/deploy.md section 9). Empty: no duels, /duel-socket answers 503.
     "DUEL_ORIGIN": "https://duel-service-production.up.railway.app"
   },
+  // Only on the site's own domain (YGO-294): no ygo-draft-duel.<account>.workers.dev copy, nor preview addresses,
+  // where Google's sign-in doesn't work and the page's rules (worker/index.ts) would hold under another name.
+  "workers_dev": false,
+  "preview_urls": false,
   "routes": [
     { "pattern": "ygodraftduel.com", "custom_domain": true },
     { "pattern": "www.ygodraftduel.com", "custom_domain": true }

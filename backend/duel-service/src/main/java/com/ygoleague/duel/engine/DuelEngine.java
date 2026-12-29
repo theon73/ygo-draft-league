@@ -133,11 +133,18 @@ public final class DuelEngine {
         int first = spec.firstPlayer() != null ? spec.firstPlayer() : new SplittableRandom(spec.seed()).nextInt(2);
         int[] playerAt = {first, 1 - first};
         List<Placed> cards = new ArrayList<>();
-        Random shuffle = new Random(spec.seed());   // the host shuffles the Main Decks; the core doesn't
-        for (int seat = 0; seat < 2; seat++) cards.addAll(place(spec.players().get(playerAt[seat]), playerAt[seat], seat, shuffle));
+        // The host shuffles the Main Decks; the core doesn't. YGO-291: from the seed's HMAC streams, one per deck, unless
+        // the spec is from before them (it replays as it was played).
+        boolean secure = spec.shuffle() == DuelSpec.SECURE_SHUFFLE;
+        Random legacy = new Random(spec.seed());
+        for (int seat = 0; seat < 2; seat++) {
+            int player = playerAt[seat];
+            cards.addAll(place(spec.players().get(player), player, seat, secure ? SeedStream.deck(spec.seed(), player) : legacy));
+        }
 
         Player p0 = spec.players().get(playerAt[0]), p1 = spec.players().get(playerAt[1]);
-        Duel duel = new Duel(ocg, db, scripts, spec.seed(), flags(spec.rules().ruleset()), team(p0, spec), team(p1, spec));
+        long[] coreSeed = secure ? SeedStream.core(spec.seed()) : Duel.legacySeed(spec.seed());
+        Duel duel = new Duel(ocg, db, scripts, coreSeed, flags(spec.rules().ruleset()), team(p0, spec), team(p1, spec));
         try {
             for (Placed c : cards) duel.addCard(c.seat, c.code, c.location, c.sequence, c.position);
             duel.start();

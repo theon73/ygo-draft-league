@@ -113,10 +113,21 @@ public class BotLibraryFilter extends OncePerRequestFilter {
         return "bots".equals(request.getHeader(HEADER));
     }
 
-    /** The deck {@code /api/decks/{id}/...} names, if any. */
+    /**
+     * The deck {@code /api/decks/{id}/...} names, if any. Decoded as Spring decodes it for the controller (YGO-291): the
+     * raw URI's {@code %43S4…} didn't decode to a deck here, so the hidden-deck check passed it by, while the controller
+     * read {@code CS4…} and served the deck.
+     */
     private Optional<Long> deckInPath(HttpServletRequest request) {
         String[] parts = request.getRequestURI().split("/");
         // "", "api", "decks", "{id}", ...
-        return parts.length > 3 && "decks".equals(parts[2]) ? ids.decode(PublicIdType.DECK, parts[3]) : Optional.empty();
+        if (parts.length <= 3 || !"decks".equals(parts[2])) return Optional.empty();
+        String id;
+        try {
+            id = org.springframework.web.util.UriUtils.decode(parts[3], java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return ids.decode(PublicIdType.DECK, id);
     }
 }

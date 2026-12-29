@@ -50,7 +50,9 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
   const [jumps, setJumps] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** Both decks as brought, and their cards' names (YGO-154): the same in every turn. */
-  const [decks, setDecks] = useState<{ me: BroughtDeck; opponent: BroughtDeck } | null>(null);
+  const [decks, setDecks] = useState<{ me: BroughtDeck; opponent?: BroughtDeck } | null>(null);
+  /** YGO-291: why the opponent's unseen cards are hidden (the match or the Gauntlet isn't over), if they are. */
+  const [sealed, setSealed] = useState<"match" | "gauntlet" | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   /** Where a turn's steps should start once loaded: its first step, or its last (stepping back into it). */
   const startAt = useRef<"first" | "last">("first");
@@ -65,6 +67,7 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
         setTurns(r.turns);
         setSteps(r.steps);
         if (r.decks) setDecks(r.decks);
+        setSealed(r.sealed ?? null);
         if (r.names) setNames((n) => ({ ...n, ...r.names }));
         setLoadedTurn(r.turn);
         setIndex(startAt.current === "last" ? Math.max(0, r.steps.length - 1) : 0);
@@ -176,6 +179,7 @@ export function useDuelReplay(duelId: string, enabled: boolean, speed = 100,
     clearError: () => setError(null),
     controls,
     decks,
+    sealed,
     names,
   };
 }

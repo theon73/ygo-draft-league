@@ -194,17 +194,18 @@ public class Practice {
 
     /** The lobby's check: your deck and the bot's (or the random category's) against the ban list {@code banListId}. */
     public Check check(long userId, String deckId, String opponentId, Source random, Long banListId) {
-        return check(userId, deckId, opponentId, random, null, banListId, false);
+        return check(userId, deckId, opponentId, random, null, banListId, false, false);
     }
 
     /**
      * The lobby's check, the random bot decks drawn from the folder {@code botFolder} (null: all of them), or with
      * {@code botFormat} from the folders whose ban list is {@code banListId} (YGO-159).
      */
-    public Check check(long userId, String deckId, String opponentId, Source random, String botFolder, Long banListId, boolean botFormat) {
+    public Check check(long userId, String deckId, String opponentId, Source random, String botFolder, Long banListId, boolean botFormat,
+                       boolean admin) {
         Loaded mine = load(userId, deckId).orElseThrow(Practice::noDeck);
         Map<Long, BanStatus> list = banList(banListId);
-        Loaded theirs = opponentId == null ? null : opponent(userId, mine, opponentId);
+        Loaded theirs = opponentId == null ? null : opponent(userId, mine, opponentId, admin);
         Optional<Map<Integer, DuelServiceClient.CardSupport>> support = support(theirs == null ? List.of(mine) : List.of(mine, theirs));
         List<String> pools = support.isPresent() ? testedPools : List.of();
         if (theirs == null) {
@@ -237,14 +238,16 @@ public class Practice {
         range("The starting hand", s.startingHand(), 0, MAX_HAND);
         range("Cards drawn per turn", s.drawPerTurn(), 0, MAX_DRAW);
         if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
+        fits("Your", mine);
         Map<Long, BanStatus> list = banList(s.banList());
 
         List<Violation> yours = violations(mine, list);
         if (!yours.isEmpty()) throw bad("Your deck breaks the ban list: " + describe(yours));
         Loaded theirs;
         if (s.opponent() != null) {
-            theirs = opponent(userId, mine, s.opponent());
+            theirs = opponent(userId, mine, s.opponent(), admin);
             if (theirs.main().isEmpty()) throw bad("The bot's deck has no Main Deck cards");
+            fits("The bot's", theirs);
             List<Violation> broken = violations(theirs, list);
             if (!broken.isEmpty()) throw bad("The bot's deck breaks the ban list: " + describe(broken));
         } else {
@@ -276,7 +279,7 @@ public class Practice {
                 new DuelSpec.Player(DuelSpec.Controller.HUMAN, null, duelDeck(mine, support), null, null, null, null, null),
                 new DuelSpec.Player(DuelSpec.Controller.BOT, s.hardBot() ? HARD_BOT : null, duelDeck(theirs, support), botLp, null, null,
                         null, null, plan)), first,
-                s.reveal());
+                s.reveal(), DuelSpec.SECURE_SHUFFLE);   // YGO-291
         return duels.start(userId, spec, Duels.PRACTICE, theirs.label(), s.deck());
     }
 
@@ -291,6 +294,7 @@ public class Practice {
     public DuelSpec.Deck personDeck(long userId, String deckId, Long banListId, String whose) {
         Loaded d = load(userId, deckId).orElseThrow(Practice::noDeck);
         if (d.main().isEmpty()) throw bad(whose + " deck has no Main Deck cards");
+        fits(whose, d);
         List<Violation> broken = violations(d, banList(banListId));
         if (!broken.isEmpty()) throw bad(whose + " deck breaks the ban list: " + describe(broken));
         Map<Integer, DuelServiceClient.CardSupport> support = support(List.of(d)).orElse(null);
@@ -352,6 +356,7 @@ public class Practice {
         if (!service.configured()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Duels aren't set up on this server");
         Loaded mine = load(userId, t.deck()).orElseThrow(Practice::noDeck);
         if (mine.main().isEmpty()) throw bad("Your deck has no Main Deck cards");
+        fits("Your", mine);
         if (t.hand().size() > t.handSize()) throw bad("Choose at most " + t.handSize() + " cards for your opening hand");
         // The chosen copies leave the deck for the hand.
         List<Card> rest = new ArrayList<>(mine.main()), chosen = new ArrayList<>();
@@ -374,7 +379,7 @@ public class Practice {
                         t.handSize() - chosen.size(), null, null, hand),
                 new DuelSpec.Player(DuelSpec.Controller.BOT, PASSIVE_BOT,
                         new DuelSpec.Deck(java.util.Collections.nCopies(FODDER_COPIES, FODDER), List.of()), null, null, null, null, null)),
-                0);
+                0, null, DuelSpec.SECURE_SHUFFLE);   // YGO-291
         // The earlier hand tests go first, so the cap on unfinished duels never counts them.
         for (UUID old : duels.handTests(userId)) duels.delete(old, userId);
         UUID id = duels.start(userId, spec, Duels.HAND_TEST, mine.label(), t.deck());
@@ -425,7 +430,7 @@ public class Practice {
     }
 
     /** A deck the bot may play against {@code mine}: one of {@link #opponents}. 404 otherwise. */
-    private Loaded opponent(long userId, Loaded mine, String opponentId) {
+    private Loaded opponent(long userId, Loaded mine, String opponentId, boolean admin) {
         Optional<Long> player = ids.decode(PublicIdType.GAUNTLET_PLAYER, opponentId);
         if (player.isPresent()) {
             // YGO-212: a Gauntlet's own bots, for its players whose decks are done (as two players may duel then).
@@ -442,6 +447,9 @@ public class Practice {
             return gauntlet(player.get());
         }
         if (bots.isBotDeckId(opponentId)) {
+            // YGO-291: a hidden one (new, or kept out of the lobby) only for site admins, as the lobby lists them; its id
+            // alone was enough before.
+            if (!admin && bots.hidden(opponentId)) throw noOpponent();
             return bots.list(opponentId).map(l -> listed(opponentId, Source.BOT, l, null)).orElseThrow(Practice::noOpponent);
         }
         return decks.duelList(userId, opponentId).map(l -> editor(opponentId, l, null)).orElseThrow(Practice::noOpponent);
@@ -684,6 +692,14 @@ public class Practice {
 
     private static ResponseStatusException noDeck() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "No such deck of yours");
+    }
+
+    /** 400 for a deck bigger than a duel takes (YGO-293; the duel service refuses one too). */
+    private static void fits(String whose, Loaded d) {
+        if (d.main().size() > DuelSpec.MAX_MAIN)
+            throw bad(whose + " deck has " + d.main().size() + " Main Deck cards: a duel takes at most " + DuelSpec.MAX_MAIN);
+        if (d.extra().size() > DuelSpec.MAX_EXTRA)
+            throw bad(whose + " deck has " + d.extra().size() + " Extra Deck cards: a duel takes at most " + DuelSpec.MAX_EXTRA);
     }
 
     private static ResponseStatusException noOpponent() {

@@ -75,8 +75,14 @@ public class Profiles {
         return mine(user);
     }
 
-    /** Why someone can't have this username: its format, or it's someone else's. Your own name (any case) is fine. */
+    /**
+     * Why someone can't have this username: its format, or it's someone else's. Your own name (any case) is fine, and
+     * keeping the one you have is too, even where a later rule (YGO-295) wouldn't allow it now.
+     */
     private String problem(String name, long userId) {
+        boolean same = jdbc.sql("select display_name = :n from app_user where id = :u").param("n", name).param("u", userId)
+                .query(Boolean.class).optional().orElse(false);
+        if (same) return null;
         String p = Usernames.problem(name);
         if (p != null) return p;
         boolean taken = jdbc.sql("select exists (select 1 from app_user where lower(display_name) = lower(:n) and id <> :u)")
@@ -84,10 +90,15 @@ public class Profiles {
         return taken ? "That username is taken" : null;
     }
 
-    /** A first or last name: trimmed, at most {@value #MAX_NAME} characters; blank clears it. */
+    /**
+     * A first or last name: NFKC, trimmed, at most {@value #MAX_NAME} characters; blank clears it. YGO-295: no control or
+     * invisible characters (zero-width, or ones that flip the text's direction around it).
+     */
     private static String name(String raw, String which) {
-        String s = raw.strip();
+        String s = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC).strip();
         if (s.length() > MAX_NAME) throw bad("Keep your " + which + " name to " + MAX_NAME + " characters");
+        if (s.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL || Character.getType(c) == Character.FORMAT))
+            throw bad("Your " + which + " name has an invisible or control character in it");
         return s.isEmpty() ? null : s;
     }
 

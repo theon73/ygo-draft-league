@@ -1,6 +1,9 @@
 # Local development only: `./gradlew bootRun -Pdev`. Enables the dev login (auth.DevLoginController)
 # and seeds test users plus a sample league (auth.DevSeed) and the "[Demo] …" leagues (auth.DevDemoLeagues). auth.DevProfileGuard refuses to start
 # this profile against a non-local database or together with `prod`.
+# This machine only (YGO-294): the dev login signs anyone in, as admin alice too. The Vite proxy reaches it here.
+server:
+  address: 127.0.0.1
 app:
   auth:
     # Seeded user alice is a site admin, on top of anyone in APP_ADMINS.

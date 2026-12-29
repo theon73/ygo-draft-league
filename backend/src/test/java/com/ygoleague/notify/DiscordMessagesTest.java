@@ -53,7 +53,25 @@ class DiscordMessagesTest {
     void namesCantInjectMarkdown() {
         assertEquals("\\*\\*Joey\\*\\* \\_W\\_", DiscordText.escape("**Joey** _W_"));
         assertEquals("Blue-Eyes White Dragon (Alt)", DiscordText.escape("Blue-Eyes White Dragon (Alt)"));
-        assertEquals("\\[free cards\\](https://x.io)", DiscordText.escape("[free cards](https://x.io)"));
+        assertEquals("\\[free cards\\](https:\u200B//x.io)", DiscordText.escape("[free cards](https://x.io)"));
+    }
+
+    /** YGO-295: a name can't mention a role or channel, nor become a link. */
+    @Test
+    void namesCantMentionOrLink() {
+        assertEquals("\\<@&123456789012345678> fans", DiscordText.escape("<@&123456789012345678> fans"));
+        assertEquals("\\<#123456789012345678>", DiscordText.escape("<#123456789012345678>"));
+        assertEquals("https:\u200B//evil.example/free", DiscordText.escape("https://evil.example/free"));
+    }
+
+    /** YGO-295: no link previews; a name Discord refuses posts under the default instead of failing. */
+    @Test
+    void webhookNamesDiscordRefusesAreReplacedAndPreviewsAreOff() {
+        assertEquals(DiscordWebhook.SUPPRESS_EMBEDS, DiscordWebhook.payload("Battle City", "hi", List.of()).get("flags"));
+        assertEquals("Draft league", DiscordWebhook.payload("Discord Duelists", "hi", List.of()).get("username"));
+        assertEquals("Draft league", DiscordWebhook.payload("CLYDE cup", "hi", List.of()).get("username"));
+        assertEquals("Draft league", DiscordWebhook.payload("everyone", "hi", List.of()).get("username"));
+        assertEquals("Everyone's league", DiscordWebhook.payload("Everyone's league", "hi", List.of()).get("username"));
     }
 
     @Test

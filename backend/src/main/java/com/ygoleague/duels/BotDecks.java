@@ -150,6 +150,12 @@ public class BotDecks {
                 .map(l -> new DeckService.DuelList(r.name() + " (" + r.folderName() + ")", l.main(), l.extra(), List.of(), l.aceCardId())));
     }
 
+    /** Whether a bot deck is out of non-admins' lobbies (YGO-153); true for no such deck. */
+    @Transactional(readOnly = true)
+    public boolean hidden(String botDeckId) {
+        return row(botDeckId).map(r -> !r.shown()).orElse(true);
+    }
+
     /** A bot deck's game plan (YGO-152), or null for none or no such deck. */
     @Transactional(readOnly = true)
     public String plan(String botDeckId) {

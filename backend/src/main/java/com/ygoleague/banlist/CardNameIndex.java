@@ -27,15 +27,21 @@ public final class CardNameIndex {
     public record Unmatched(CardRef ref, String reason, List<String> suggestions) implements Resolution {}
 
     private final List<CatalogCard> cards;
+    /** Each card's name normalized, in the order of {@link #cards}: done once, not again for every suggestion (YGO-289). */
+    private final List<String> normalized;
     private final Map<String, List<CatalogCard>> byName = new HashMap<>();
     private final Map<Long, CatalogCard> byPasscode = new HashMap<>();
 
     public CardNameIndex(List<CatalogCard> cards) {
         this.cards = List.copyOf(cards);
-        for (CatalogCard c : cards) {
-            byName.computeIfAbsent(normalize(c.name()), k -> new ArrayList<>()).add(c);
+        List<String> names = new ArrayList<>(cards.size());
+        for (CatalogCard c : this.cards) {
+            String n = normalize(c.name());
+            names.add(n);
+            byName.computeIfAbsent(n, k -> new ArrayList<>()).add(c);
             for (Long p : c.passcodes()) byPasscode.put(p, c);
         }
+        this.normalized = List.copyOf(names);
     }
 
     public boolean isEmpty() {
@@ -43,10 +49,15 @@ public final class CardNameIndex {
     }
 
     public Resolution resolve(CardRef ref) {
+        return resolve(ref, true);
+    }
+
+    /** @param suggest whether an unmatched name comes back with the closest catalog names (a pass over every card) */
+    public Resolution resolve(CardRef ref, boolean suggest) {
         String key = normalize(ref.name());
         if (ref.passcode() != null) {
             CatalogCard c = byPasscode.get(ref.passcode());
-            if (c == null) return new Unmatched(ref, "no card has passcode " + ref.passcode(), suggest(key));
+            if (c == null) return new Unmatched(ref, "no card has passcode " + ref.passcode(), suggest ? suggest(key) : List.of());
             if (!normalize(c.name()).equals(key)) {
                 return new Unmatched(ref, "passcode " + ref.passcode() + " is '" + c.name() + "'", List.of(c.name()));
             }
@@ -58,7 +69,7 @@ public final class CardNameIndex {
             return new Unmatched(ref, "name is ambiguous; add a passcode",
                     hits.stream().map(c -> c.name() + " " + c.passcodes()).toList());
         }
-        return new Unmatched(ref, "no card with this name", suggest(key));
+        return new Unmatched(ref, "no card with this name", suggest ? suggest(key) : List.of());
     }
 
     /** Lowercase, ASCII quotes/dashes, no accents, single spaces. */
@@ -72,9 +83,12 @@ public final class CardNameIndex {
     private List<String> suggest(String key) {
         record Scored(String name, int distance) {}
         int limit = Math.max(3, key.length() / 3);
-        return cards.stream()
-                .map(c -> new Scored(c.name(), levenshtein(key, normalize(c.name()), limit)))
-                .filter(s -> s.distance() <= limit)
+        List<Scored> close = new ArrayList<>();
+        for (int i = 0; i < cards.size(); i++) {
+            int d = levenshtein(key, normalized.get(i), limit);
+            if (d <= limit) close.add(new Scored(cards.get(i).name(), d));
+        }
+        return close.stream()
                 .sorted(Comparator.comparingInt(Scored::distance).thenComparing(Scored::name))
                 .limit(3)
                 .map(Scored::name)

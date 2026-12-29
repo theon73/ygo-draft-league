@@ -210,6 +210,9 @@ public final class Views {
             CardRef ref = new CardRef(o.get("code").intValue(), o.get("controller").intValue(), o.get("location").intValue(),
                     o.get("sequence").intValue(), o.has("position") ? o.get("position").intValue() : 0);
             if (!visible(ref, board)) o.put("code", 0);
+            // YGO-291: a card in a deck says which deck, not where in it. A search listed each card's real position, which
+            // told a player where their cards lay; answers go by the list's index, so nothing needs it.
+            if ((ref.location() & 0x7f) == 0x01) o.put("sequence", 0);   // LOCATION_DECK
             return;
         }
         for (Map.Entry<String, JsonNode> e : o.properties()) mask(e.getValue(), board);

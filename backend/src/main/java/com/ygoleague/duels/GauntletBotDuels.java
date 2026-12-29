@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -79,6 +80,30 @@ public class GauntletBotDuels {
     }
 
     private record Open(UUID duel, long gauntlet, long player, long bot, long user) {}
+
+    /**
+     * Deletes a duel of the user's (as {@link Duels#delete}); one against a Gauntlet's bot not yet recorded is recorded
+     * first. YGO-292 (Theo, 28 Dec): unfinished, it's a loss, as conceding is. Deleting it before the bot's last hit
+     * used to record nothing, so a player could try again until they won.
+     */
+    @Transactional
+    public void delete(UUID duel, long userId) {
+        Open o = db.sql("""
+                        select duel_id, gauntlet_id, player_id, bot_player_id, user_id from gauntlet_bot_duel
+                        where duel_id = ? and user_id = ? and recorded_at is null for update""")
+                .params(duel, userId)
+                .query((rs, n) -> new Open(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)))
+                .optional().orElse(null);
+        if (o != null) {
+            Duels.View v = duels.refresh(duel);
+            boolean playing = v == null || "ACTIVE".equals(v.status());
+            Integer winner = playing ? Integer.valueOf(1)   // the bot's seat
+                    : "FINISHED".equals(v.status()) && v.result() != null ? v.result().winner() : null;
+            if (winner != null) results.recordBotGame(o.gauntlet(), o.player(), o.bot(), winner == 0, duel, userId);
+            db.sql("update gauntlet_bot_duel set recorded_at = now() where duel_id = ?").params(duel).update();
+        }
+        duels.delete(duel, userId);
+    }
 
     /**
      * Records every duel against a bot that has ended since it was last looked at: a win or a loss as a game in its

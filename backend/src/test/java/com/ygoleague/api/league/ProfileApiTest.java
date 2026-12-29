@@ -62,6 +62,9 @@ class ProfileApiTest {
                 .andExpect(jsonPath("$.username").value("King of Games"));
         update(yugi, "{\"lastName\":\"\"}").andExpect(jsonPath("$.lastName").doesNotExist()).andExpect(jsonPath("$.firstName").value("Yugi"));
         update(yugi, "{\"firstName\":\"" + "x".repeat(41) + "\"}").andExpect(status().isBadRequest());
+        // YGO-295: nothing invisible, nor text that flips direction.
+        update(yugi, "{\"firstName\":\"Yu\u200Bgi\"}").andExpect(status().isBadRequest());
+        update(yugi, "{\"lastName\":\"\u202Eotum\"}").andExpect(status().isBadRequest());
     }
 
     @Test

@@ -350,8 +350,16 @@ export interface Replay {
   turns: number;
   turn: number;
   steps: DuelState[];
-  /** YGO-154; absent from duel services before it: both decks as brought, and the names of their cards by passcode. */
-  decks?: { me: BroughtDeck; opponent: BroughtDeck };
+  /**
+   * YGO-154; absent from duel services before it: both decks as brought, and the names of their cards by passcode. A
+   * sealed replay (YGO-291) has only your own.
+   */
+  decks?: { me: BroughtDeck; opponent?: BroughtDeck };
+  /**
+   * YGO-291 (Theo): the game's match, or its Gauntlet, isn't over, so the replay shows only what you saw live and only
+   * your own deck. Absent once it's over.
+   */
+  sealed?: "match" | "gauntlet";
   names?: Record<string, string>;
 }
 

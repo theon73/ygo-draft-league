@@ -79,20 +79,31 @@ public class Duels {
      *                                 test duels)
      */
     UUID start(long userId, DuelSpec spec, String purpose, String opponent, String deck) {
-        if (!TEST.equals(purpose)) {
-            long unfinished = list(userId).stream()
-                    .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
-            if (unfinished >= MAX_UNFINISHED)
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + unfinished
-                        + " unfinished duels. Finish or delete one to start another: in Duels, or in Player Duel for a game against a person.");
+        // YGO-293: one start at a time per user, so a burst of them can't all pass the count below before any is
+        // recorded. The league app runs as one instance, so a lock here is enough.
+        java.util.concurrent.locks.ReentrantLock lock = STARTING[(int) Math.floorMod(userId, (long) STARTING.length)];
+        lock.lock();
+        try {
+            if (!TEST.equals(purpose)) {
+                long unfinished = list(userId).stream()
+                        .filter(v -> "ACTIVE".equals(v.status()) && !TEST.equals(v.purpose())).count();
+                if (unfinished >= MAX_UNFINISHED)
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + unfinished
+                            + " unfinished duels. Finish or delete one to start another: in Duels, or in Player Duel for a game against a person.");
+            }
+            UUID id = service.start(spec);
+            // YGO-269: against the hard bot, so lists and replays can say so.
+            boolean hard = spec.players().stream().anyMatch(p -> p.controller() == DuelSpec.Controller.BOT && Practice.HARD_BOT.equals(p.bot()));
+            db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck, hard_bot) values (?, 0, ?, ?, ?, ?, ?)")
+                    .params(id, userId, purpose, opponent, deck, hard).update();
+            return id;
+        } finally {
+            lock.unlock();
         }
-        UUID id = service.start(spec);
-        // YGO-269: against the hard bot, so lists and replays can say so.
-        boolean hard = spec.players().stream().anyMatch(p -> p.controller() == DuelSpec.Controller.BOT && Practice.HARD_BOT.equals(p.bot()));
-        db.sql("insert into player_duel (duel_id, player, user_id, purpose, opponent, deck, hard_bot) values (?, 0, ?, ?, ?, ?, ?)")
-                .params(id, userId, purpose, opponent, deck, hard).update();
-        return id;
     }
+
+    private static final java.util.concurrent.locks.ReentrantLock[] STARTING = java.util.stream.IntStream.range(0, 64)
+            .mapToObj(i -> new java.util.concurrent.locks.ReentrantLock()).toArray(java.util.concurrent.locks.ReentrantLock[]::new);
 
     /**
      * A game of a match against a person (YGO-148): the spec's player 0 is {@code hostId}, player 1 {@code guestId}; each
@@ -158,6 +169,12 @@ public class Duels {
     @org.springframework.transaction.annotation.Transactional
     public void delete(UUID duel, long userId) {
         seat(duel, userId);   // 404 unless it's theirs
+        // YGO-292: a game against a person belongs to its match: deleting a seat dropped it from the match's games and
+        // its wins, and both seats of an unfinished game voided it unnoticed. A casual match's unfinished game is
+        // deleted through the match (Matches.deleteGame); a league or Gauntlet match's is conceded.
+        if (db.sql("select match_id is not null from player_duel where duel_id = ? and user_id = ?").params(duel, userId)
+                .query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A game against a person stays with its match");
         boolean others = db.sql("select count(*) from player_duel where duel_id = ? and user_id <> ?")
                 .params(duel, userId).query(Integer.class).single() > 0;
         if (!others) service.delete(duel);   // first: if the duel service can't be reached, nothing is deleted
@@ -251,7 +268,32 @@ public class Duels {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel didn't finish: it was stopped to be played again, or the duel engine changed since");
         if (!"FINISHED".equals(v.status()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
-        return service.replay(duel, v.player(), turn);
+        String sealed = sealedUntil(duel);
+        String replay = service.replay(duel, v.player(), turn, sealed != null);
+        if (sealed == null) return replay;
+        tools.jackson.databind.node.ObjectNode out = (tools.jackson.databind.node.ObjectNode) json.readTree(replay);
+        out.put("sealed", sealed);
+        return json.writeValueAsString(out);
+    }
+
+    /**
+     * Why a finished game's replay shows only what its player saw live, and only their own deck (YGO-291, Theo), or null
+     * when it shows everything: {@code "match"} while the game's match (a best-of-3, a league match) is still being
+     * played, {@code "gauntlet"} while the game's Gauntlet keeps its picks private. Game 1's replay used to hand over the
+     * opponent's whole deck before game 2, and a Gauntlet duel conceded on turn 1 a rival's private picks.
+     */
+    String sealedUntil(UUID duel) {
+        return db.sql("""
+                        select case
+                          when exists (select 1 from player_duel d join duel_match m on m.id = d.match_id
+                                       where d.duel_id = :d and m.status not in ('FINISHED', 'CANCELLED')) then 'match'
+                          when exists (select 1 from gauntlet g where g.status <> 'ENDED'
+                                         and coalesce((g.settings ->> 'picksPublic')::boolean, false) = false
+                                         and (g.id in (select m.gauntlet_id from player_duel d join duel_match m on m.id = d.match_id
+                                                       where d.duel_id = :d)
+                                              or g.id in (select b.gauntlet_id from gauntlet_bot_duel b where b.duel_id = :d))) then 'gauntlet'
+                        end""")
+                .param("d", duel).query(String.class).optional().orElse(null);
     }
 
     /** The user's duel, with its status and result as the duel service reports them (and remembered here). */

@@ -48,6 +48,8 @@ management:
         include: health,info
 
 app:
+  # Requests must carry the site Worker's secret header (YGO-296, api/OriginSecret); empty = off, as locally.
+  origin-secret: ${ORIGIN_SECRET:}
   duels:
     # The duel service (backend/duel-service, YGO-111) and the secret shared with it (its DUEL_SERVICE_SECRET).
     # Without the secret, duel endpoints answer 503 and the rest of the site works as before.

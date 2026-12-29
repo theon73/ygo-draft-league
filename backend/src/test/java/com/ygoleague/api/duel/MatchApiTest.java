@@ -135,6 +135,7 @@ class MatchApiTest {
         verify(service).start(spec.capture());
         assertThat(spec.getValue().firstPlayer()).isZero();
         assertThat(spec.getValue().rules().turnSeconds()).isEqualTo(120);
+        assertThat(spec.getValue().shuffle()).as("YGO-291").isEqualTo(DuelSpec.SECURE_SHUFFLE);
         // YGO-159: each player's deck goes with their game, and is the deck their duel lobby preselects next.
         send(get("/api/duels/practice/recent"), yugi, null).andExpect(jsonPath("$[0]").value(yugiDeck));
         send(get("/api/duels/practice/recent"), kaiba, null).andExpect(jsonPath("$[0]").value(kaibaDeck));
@@ -170,12 +171,21 @@ class MatchApiTest {
 
         // Kaiba wins game 1: Yugi, who lost, chooses who goes first.
         finish(first, 1);
+        // YGO-292: a game against a person stays with its match: deleting it as a duel is refused.
+        send(delete("/api/duels/" + first), yugi, null).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from player_duel where duel_id = ?", Integer.class, UUID.fromString(first))).isEqualTo(2);
         send(get("/api/duels/matches/" + code), kaiba, null)
                 .andExpect(jsonPath("$.status").value("DECIDING"))
                 .andExpect(jsonPath("$.guestWins").value(1))
                 .andExpect(jsonPath("$.decision.method").value("CHOICE"))
                 .andExpect(jsonPath("$.decision.chooser").value(0));
         choose(kaiba, code, true).andExpect(status().isConflict());
+        // YGO-291: game 1's replay, mid-match, is as each saw it: no look at the other's deck before game 2.
+        when(service.replay(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn("{\"turns\": 3, \"turn\": 1, \"steps\": []}");
+        send(get("/api/duels/" + first + "/replay?turn=1"), yugi, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sealed").value("match")).andExpect(jsonPath("$.turns").value(3));
+        verify(service).replay(UUID.fromString(first), 0, 1, true);
         choose(yugi, code, false).andExpect(jsonPath("$.status").value("PLAYING"));
         verify(service, times(2)).start(spec.capture());
         assertThat(spec.getValue().firstPlayer()).as("Yugi goes second").isOne();
@@ -203,6 +213,10 @@ class MatchApiTest {
                 .andExpect(jsonPath("$.games[2].winner").value(1))
                 .andExpect(jsonPath("$.games[2].reason").value("LP"));
         send(get("/api/duels/matches"), kaiba, null).andExpect(jsonPath("$[0].code").value(code));
+        // The match over, game 1 replays in full.
+        send(get("/api/duels/" + first + "/replay?turn=1"), kaiba, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.sealed").doesNotExist());
+        verify(service).replay(UUID.fromString(first), 1, 1, false);
     }
 
     @Test

@@ -131,6 +131,9 @@ check "www. redirects to the bare domain, keeping path and query" "expected 301 
 req "$SITE/"
 check "Home page is the app" "expected 200 text/html with <div id=\"root\">, $(got)" \
   eval 'is "$CODE" 200 && contains "$(header content-type)" text/html && body_has "<div id=\"root\">"'
+check "Pages carry the security headers (YGO-294, worker/index.ts)" \
+  "expected a Content-Security-Policy with frame-ancestors and nosniff, got CSP: $(header content-security-policy)" \
+  eval 'contains "$(header content-security-policy)" frame-ancestors && contains "$(header x-content-type-options)" nosniff'
 bundle=$(sed -n 's/.*src="\(\/assets\/[^"]*\.js\)".*/\1/p' "$TMP/b" | head -1)
 
 req "$SITE/leagues/smoke-test"
@@ -229,6 +232,14 @@ if [ -n "$BACKEND_ORIGIN" ]; then
   req "$BACKEND_ORIGIN/actuator/health"
   check "Backend health, database included (Railway's own check)" "expected 200 \"status\":\"UP\", $(got)" \
     eval 'is "$CODE" 200 && is "$(json_field status)" UP'
+  # Everything else on that address needs the Worker's secret header (YGO-296, api/OriginSecret). Until ORIGIN_SECRET
+  # is set (docs/deploy.md section 4) the backend still answers there, which is only a note.
+  req "$BACKEND_ORIGIN/api/health"
+  if is "$CODE" 200; then
+    note "the Railway address answers without the site (ORIGIN_SECRET not set yet, docs/deploy.md section 4)"
+  else
+    check "The Railway address refuses requests that skip the site" "expected 404, $(got)" is "$CODE" 404
+  fi
 fi
 
 # ---- 4. card images ------------------------------------------------------------------------------------------------

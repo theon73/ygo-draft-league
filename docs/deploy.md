@@ -33,7 +33,7 @@ Where the first deploy stands. A new session starts here: the code is merged, an
 | 8 | Nightly backups: `db-backups` bucket, lifecycle rule, Railway cron service (YGO-93) | Done (2026-12-04; first backup ran) |
 | 9 | Duel service: `railway config apply`, variables, domain, `DUEL_ORIGIN`, backend variables, test duel (YGO-111) | Done except the test duel (2026-12-06): service at `duel-service-production.up.railway.app`, smoke test's duel socket check passes. Test duel: once YGO-112 is deployed, play a practice duel from **Duels** (step 7) |
 
-**Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests (PLANNING.md §2).
+**Optional hardening:** a shared-secret header from the Worker so the Railway domain refuses direct requests: built (YGO-296), turned on by the steps under "Only through the Worker" in section 4.
 
 **Your local data:** production starts with an empty database. Your dev data is in the `ygo-draft-league_pgdata` Docker volume, exported to `backend/data/backups/ygoleague-2026-12-04.dump` (gitignored; restore with `docker compose exec -T db pg_restore -U ygoleague -d ygoleague --clean --if-exists < backend/data/backups/ygoleague-2026-12-04.dump`). Never run `docker compose down -v`.
 
@@ -106,6 +106,22 @@ A separate client from the dev one, so its secret rotates on its own and it neve
 3. `npm run deploy` builds the frontend with `.env.production` and deploys the Worker. Wrangler attaches `ygodraftduel.com` and `www.ygodraftduel.com` to it and creates their DNS records.
 
 Redeploy the frontend the same way after frontend changes. YGO-93 moves this into CI.
+
+**Only through the Worker (YGO-296).** The backend's Railway address is public, and a request sent there straight skips
+Cloudflare and the Worker (which alone sets the forwarded headers Spring trusts). With a shared secret, the Worker adds
+an `X-Origin-Secret` header and the backend answers 404 to anything without it, except Railway's health check
+(`/actuator/health`). Both sides are off until set, so the order matters: Worker first, or the site goes down.
+
+1. Make a secret: `openssl rand -hex 32`. Keep it out of the repo and chat.
+2. `cd frontend && npx wrangler secret put ORIGIN_SECRET`, and paste it. That takes effect at once; the backend
+   ignores the header until step 3.
+3. Railway → backend service → Variables: `ORIGIN_SECRET` = the same value. It redeploys.
+4. Check: `scripts/smoke-test.sh` now passes "The Railway address refuses requests that skip the site" (before
+   step 3 it only notes the address still answers), and `curl -i https://ygo-draft-league-production.up.railway.app/api/health`
+   is a 404.
+
+To change the secret without a gap: set the backend's `ORIGIN_SECRET` to `old,new` (both accepted), then put `new` on
+the Worker, then set the backend to `new` alone.
 
 **Caching and deploys (YGO-213).** Each page's code is its own file under `/assets/`, named by a hash of its contents, and loaded when the page is first opened (`frontend/src/lazyPages.tsx`). The Worker serves those files with a one-year immutable `Cache-Control`; `index.html` is rechecked on every visit, so a deploy reaches everyone on their next page load. A deploy removes the previous build's files: a tab opened before it gets a 404 for a page it hasn't loaded yet, and reloads once to pick up the new build.
 

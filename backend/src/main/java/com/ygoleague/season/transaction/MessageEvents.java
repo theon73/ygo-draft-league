@@ -32,7 +32,7 @@ public class MessageEvents {
 
     /** Opens a stream for a season. The caller has already checked the viewer is a member. */
     public SseEmitter subscribe(long seasonId, long userId, boolean commissioner) {
-        return streams.open(seasonId, new Viewer(userId, commissioner), "messages", new Changed());
+        return streams.open(seasonId, userId, new Viewer(userId, commissioner), "messages", new Changed());
     }
 
     /**

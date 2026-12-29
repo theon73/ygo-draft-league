@@ -57,6 +57,25 @@ final class Duel implements AutoCloseable {
 
     /** An empty duel: add cards with {@link #addCard}, then {@link #start()}. */
     Duel(Ocg ocg, CardDb db, Scripts scripts, long seed, long flags, Team team0, Team team1) {
+        this(ocg, db, scripts, legacySeed(seed), flags, team0, team1);
+    }
+
+    /** The core's RNG wants 256 bits of seed: the legacy way spreads one long with SplitMix64, so neighbouring seeds differ. */
+    static long[] legacySeed(long seed) {
+        long[] out = new long[4];
+        long s = seed;
+        for (int i = 0; i < 4; i++) {
+            s += 0x9E3779B97F4A7C15L;
+            long z = s;
+            z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+            z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+            out[i] = z ^ (z >>> 31);
+        }
+        return out;
+    }
+
+    /** An empty duel with the core seeded by these 256 bits ({@link #legacySeed}, or YGO-291's {@link SeedStream#core}). */
+    Duel(Ocg ocg, CardDb db, Scripts scripts, long[] seed, long flags, Team team0, Team team1) {
         this.ocg = ocg;
         this.db = db;
         this.scripts = scripts;
@@ -72,15 +91,7 @@ final class Duel implements AutoCloseable {
                     MethodType.methodType(void.class, MemorySegment.class, MemorySegment.class, int.class)).bindTo(this), Ocg.LOG_HANDLER, arena);
 
             MemorySegment opts = arena.allocate(Ocg.DUEL_OPTIONS);
-            // The core's RNG wants 256 bits of seed; spread one long with SplitMix64 so neighbouring seeds differ.
-            long s = seed;
-            for (int i = 0; i < 4; i++) {
-                s += 0x9E3779B97F4A7C15L;
-                long z = s;
-                z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-                z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-                opts.set(JAVA_LONG, 8L * i, z ^ (z >>> 31));
-            }
+            for (int i = 0; i < 4; i++) opts.set(JAVA_LONG, 8L * i, seed[i]);
             opts.set(JAVA_LONG, off("flags"), flags);
             Team[] teams = {team0, team1};
             for (int t = 0; t < 2; t++) {

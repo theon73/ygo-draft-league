@@ -114,6 +114,7 @@ class CardImageApiTest {
         upstream.calls.clear();
         upstream.behaviour.clear();
         upstream.gate = null;
+        images.limits(CardImageService.MAX_WAITING, CardImageService.MAX_QUEUED);
         try (Stream<Path> files = Files.walk(imageDir)) {
             files.sorted((a, b) -> b.getNameCount() - a.getNameCount()).filter(p -> !p.equals(imageDir)).forEach(p -> p.toFile().delete());
         }
@@ -211,6 +212,47 @@ class CardImageApiTest {
             pool.shutdownNow();
         }
         assertEquals(1, upstream.calls(ImageVariant.FULL, 55144522L));
+    }
+
+    @Test
+    void pastTheWaitingLimitARequestIsToldToRetryAtOnceWhileItsFetchGoesOn() throws Exception {
+        // YGO-290: each wait holds a server thread; requests for many new images used to hold every one.
+        images.limits(1, CardImageService.MAX_QUEUED);
+        upstream.gate = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> first = pool.submit(() -> mvc.perform(get("/api/card-images/full/55144522.jpg")).andReturn().getResponse().getStatus());
+            for (int i = 0; i < 50 && upstream.calls(ImageVariant.FULL, 55144522L) == 0; i++) Thread.sleep(20);
+            long start = System.nanoTime();
+            mvc.perform(get("/api/card-images/full/46986414.jpg")).andExpect(status().isServiceUnavailable())
+                    .andExpect(header().string("Retry-After", "5"));
+            assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2), "refused without waiting");
+            upstream.gate.countDown();
+            assertEquals(200, first.get(10, TimeUnit.SECONDS));
+            for (int i = 0; i < 50 && !Files.exists(imageDir.resolve("full/46986414.jpg")); i++) Thread.sleep(50);
+            mvc.perform(get("/api/card-images/full/46986414.jpg")).andExpect(status().isOk());   // the retry finds it stored
+            assertEquals(1, upstream.calls(ImageVariant.FULL, 46986414L));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void pastTheQueueLimitAFetchIsRefusedWithoutQueueing() throws Exception {
+        images.limits(CardImageService.MAX_WAITING, 1);
+        upstream.gate = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> first = pool.submit(() -> mvc.perform(get("/api/card-images/full/55144522.jpg")).andReturn().getResponse().getStatus());
+            for (int i = 0; i < 50 && upstream.calls(ImageVariant.FULL, 55144522L) == 0; i++) Thread.sleep(20);
+            mvc.perform(get("/api/card-images/full/46986414.jpg")).andExpect(status().isServiceUnavailable());
+            upstream.gate.countDown();
+            assertEquals(200, first.get(10, TimeUnit.SECONDS));
+            Thread.sleep(300);
+            assertEquals(0, upstream.calls(ImageVariant.FULL, 46986414L), "never queued");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

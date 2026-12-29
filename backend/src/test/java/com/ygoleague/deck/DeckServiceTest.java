@@ -154,6 +154,17 @@ class DeckServiceTest {
     }
 
     @Test
+    void anImportIsBoundedInLinesLengthAndSuggestions() {
+        // YGO-289: a list of junk lines tied up the server, each checked against every card's name for suggestions.
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.preview("Sangan\n".repeat(501))), "too many lines");
+        assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.preview("Sangan\n" + "a".repeat(201))), "a line too long");
+        ImportPreview p = decks.preview("Sangan\n".repeat(3) + "Dark Magican\n".repeat(60));
+        assertEquals(60, p.problems().size(), "every unmatched line is still listed");
+        assertEquals(50, p.problems().stream().filter(x -> !x.suggestions().isEmpty()).count(), "the first 50 come with suggestions");
+        assertEquals(List.of("Dark Magician"), p.problems().getFirst().suggestions());
+    }
+
+    @Test
     void anImportWithNoCardsIsRefused() {
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.importDeck("X", null, "Nothing here\nat all", alice)));
         assertEquals(HttpStatus.BAD_REQUEST, status(() -> decks.importDeck("X", null, "  ", alice)));

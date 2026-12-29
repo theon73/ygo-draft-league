@@ -51,6 +51,7 @@ class InboxTest {
 
     @Autowired Inbox inbox;
     @Autowired SiteInvites invites;
+    @Autowired com.ygoleague.league.LeagueMembership membership;
     @Autowired Friends friends;
     @Autowired GauntletService gauntlets;
     @Autowired GauntletResults results;
@@ -177,6 +178,30 @@ class InboxTest {
         assertEquals(lid, invites.accept(invite.invite().id(), carol).leagueId());
         assertEquals(1, jdbc.queryForObject("select count(*) from league_member where league_id = ? and user_id = ?", Integer.class,
                 league, carol.userId()));
+        // YGO-292: accepting again while in is fine, and joins nobody twice.
+        assertEquals(lid, invites.accept(invite.invite().id(), carol).leagueId());
+        assertEquals(1, jdbc.queryForObject("select count(*) from notification where user_id = ? and kind = 'INVITE_ACCEPTED'",
+                Integer.class, alice.userId()), "told once");
+
+        // Removed, the old invite doesn't bring her back.
+        membership.removeMember(lid, memberId(league, carol), alice);
+        assertEquals(HttpStatus.GONE, status(() -> invites.accept(invite.invite().id(), carol)));
+        assertEquals(0, jdbc.queryForObject("select count(*) from league_member where league_id = ? and user_id = ?", Integer.class,
+                league, carol.userId()));
+
+        // Nor does one still waiting when she's removed (Dave joined by a link meanwhile): removing closes it.
+        befriend(alice, dave);
+        invites.inviteToLeague(lid, new SendRequest(List.of(id(dave))), alice);
+        jdbc.update("insert into league_member (league_id, user_id, display_name, role) values (?, ?, 'Dave', 'MEMBER')", league, dave.userId());
+        Item toDave = inbox.view(dave).items().stream().filter(i -> i.kind() == Kind.LEAGUE_INVITE).findFirst().orElseThrow();
+        membership.removeMember(lid, memberId(league, dave), alice);
+        assertEquals(HttpStatus.GONE, status(() -> invites.accept(toDave.invite().id(), dave)));
+        assertTrue(invites.pending(dave).isEmpty());
+    }
+
+    String memberId(long league, CurrentUser user) {
+        return ids.encode(PublicIdType.LEAGUE_MEMBER, jdbc.queryForObject("select id from league_member where league_id = ? and user_id = ?",
+                Long.class, league, user.userId()));
     }
 
     @Test

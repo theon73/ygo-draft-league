@@ -13,6 +13,8 @@
 #   DUEL_SERVICE_URL, DUEL_SERVICE_SECRET    the duel service on the private network, e.g.
 #                                            http://duel-service.railway.internal:8090, and the secret shared with it;
 #                                            without them, duel endpoints answer 503 (YGO-111)
+#   ORIGIN_SECRET                            the Worker's ORIGIN_SECRET: requests without it get 404 (YGO-296;
+#                                            set the Worker's first, docs/deploy.md section 4)
 
 spring:
   datasource:

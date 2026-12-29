@@ -96,12 +96,16 @@ public class DuelServiceClient {
 
     /**
      * One turn of a finished duel as {@code player} saw it (YGO-125), as the duel service's JSON: {@code {"turns",
-     * "turn", "steps"}}. 409 for a duel that isn't over.
+     * "turn", "steps"}}. 409 for a duel that isn't over. {@code sealed} (YGO-291): only what the player saw live, and only
+     * their own deck listed.
      */
-    public String replay(UUID duel, int player, int turn) {
-        return call(() -> http.get().uri("/internal/duels/{id}/replay?player={p}&turn={t}", duel, player, turn).retrieve()
+    public String replay(UUID duel, int player, int turn, boolean sealed) {
+        return call(() -> http.get().uri("/internal/duels/{id}/replay?player={p}&turn={t}&sealed={s}", duel, player, turn, sealed).retrieve()
                 .onStatus(HttpStatus.CONFLICT::equals, (req, res) -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "This duel can't be replayed until it's over");
+                })
+                .onStatus(HttpStatus.SERVICE_UNAVAILABLE::equals, (req, res) -> {   // YGO-293: a few replays at once
+                    throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Replays are busy: try again in a moment");
                 }).body(String.class));
     }
 

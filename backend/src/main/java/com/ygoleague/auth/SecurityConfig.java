@@ -1,6 +1,7 @@
 package com.ygoleague.auth;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -61,7 +63,12 @@ public class SecurityConfig {
     @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             ObjectProvider<ClientRegistrationRepository> clientRegistrations,
-                                            ObjectProvider<GoogleLogin.GoogleUserService> googleUsers) throws Exception {
+                                            ObjectProvider<GoogleLogin.GoogleUserService> googleUsers,
+                                            AdminAllowlist admins,
+                                            @Value("${app.auth.recheck-admins:true}") boolean recheckAdmins) throws Exception {
+        // YGO-292: the session's admin flag, checked against the allowlist on each request. Tests sign in made-up
+        // admins, so they turn it off (test application.properties) except where it's what's tested.
+        if (recheckAdmins) http.addFilterBefore(new AdminRecheck(admins), AuthorizationFilter.class);
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

@@ -12,12 +12,16 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -118,10 +122,18 @@ public class Cosmetics {
     private final UploadStore store;
     private final PublicIds ids;
 
-    public Cosmetics(JdbcClient jdbc, UploadStore store, PublicIds ids) {
+    /**
+     * Pictures decoded at once (YGO-289): each can take tens of MB while it's decoded, so a burst of uploads queues here
+     * instead of running the server out of memory.
+     */
+    private static final Semaphore DECODING = new Semaphore(3);
+    private final TransactionTemplate tx;
+
+    public Cosmetics(JdbcClient jdbc, UploadStore store, PublicIds ids, PlatformTransactionManager txManager) {
         this.jdbc = jdbc;
         this.store = store;
         this.ids = ids;
+        this.tx = new TransactionTemplate(txManager);
     }
 
     public static String fileUrl(String key) {
@@ -149,25 +161,50 @@ public class Cosmetics {
      *
      * @param name what to call it (optional, see {@link #name(String)})
      * @throws ResponseStatusException 400 if it isn't a usable picture or the name is too long, 409 when all of this
-     *     kind's slots are taken
+     *     kind's slots are taken, 503 when too many pictures are being made at once
      */
-    @Transactional
     public UploadView upload(long userId, CosmeticKind kind, byte[] file, String name) {
         String named = name(name);
-        byte[] webp;
-        try {
-            webp = CosmeticImages.toWebp(file, kind);
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
-        }
-        // The player's row, locked: two uploads at once can't both take the last slot.
-        jdbc.sql("select id from app_user where id = :u for update").param("u", userId).query(Long.class).single();
+        // YGO-289: the slots are checked before the picture is decoded (and again, locked, before it's stored), and
+        // decoding happens outside the transaction, so it holds no database connection.
+        requireFreeSlot(userId, kind);
+        byte[] webp = decodeOne(file, kind);
+        return tx.execute(status -> {
+            // The player's row, locked: two uploads at once can't both take the last slot.
+            jdbc.sql("select id from app_user where id = :u for update").param("u", userId).query(Long.class).single();
+            requireFreeSlot(userId, kind);
+            return store(userId, kind, webp, named);
+        });
+    }
+
+    private void requireFreeSlot(long userId, CosmeticKind kind) {
         int have = jdbc.sql("select count(*) from cosmetic_upload where user_id = :u and kind = :k")
                 .param("u", userId).param("k", kind.name()).query(Integer.class).single();
         if (have >= CosmeticKind.UPLOADS_EACH) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You have " + CosmeticKind.UPLOADS_EACH + " "
                     + (kind == CosmeticKind.SLEEVE ? "sleeves" : "mats") + " already: delete one to upload another.");
         }
+    }
+
+    private static byte[] decodeOne(byte[] file, CosmeticKind kind) {
+        boolean turn;
+        try {
+            turn = DECODING.tryAcquire(15, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            turn = false;
+        }
+        if (!turn) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Lots of pictures are being uploaded right now: try again in a minute.");
+        try {
+            return CosmeticImages.toWebp(file, kind);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } finally {
+            DECODING.release();
+        }
+    }
+
+    private UploadView store(long userId, CosmeticKind kind, byte[] webp, String named) {
         String key = newKey();
         store.put(key, webp);
         try {
@@ -260,10 +297,16 @@ public class Cosmetics {
         return out;
     }
 
-    /** An upload's file, for {@code /api/cosmetic-files/<key>}; empty once it's deleted or removed. */
+    /**
+     * An upload's file, for {@code /api/cosmetic-files/<key>}; empty once it's deleted or removed. Its row is checked as
+     * well as the store (YGO-289): the file is deleted from the store after the row, and if that delete failed, the
+     * file would otherwise still be served, and couldn't be removed again.
+     */
     public Optional<byte[]> file(String key) {
         if (key == null || !UploadStore.KEY.matcher(key).matches()) return Optional.empty();
-        return store.get(key);
+        boolean listed = jdbc.sql("select exists (select 1 from cosmetic_upload where file_key = :k)").param("k", key)
+                .query(Boolean.class).single();
+        return listed ? store.get(key) : Optional.empty();
     }
 
     // ---- reports ------------------------------------------------------------------------------------

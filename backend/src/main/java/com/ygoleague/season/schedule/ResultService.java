@@ -242,7 +242,9 @@ public class ResultService {
         List<Due> pending = jdbc.sql("""
                         select r.id, r.season_id, r.match_id, r.reported_at, m.week, r.games_a, r.games_b
                         from match_report r join season_match m on m.id = r.match_id
-                        where r.status = 'PENDING' order by r.reported_at""")
+                          join season s on s.id = r.season_id join league l on l.id = s.league_id
+                        where r.status = 'PENDING' and l.archived_at is null   -- YGO-292: an archived league stays as it was
+                        order by r.reported_at""")
                 .query((rs, n) -> new Due(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getTimestamp(4).toInstant(), (Integer) rs.getObject(5),
                         rs.getInt(6), rs.getInt(7)))
                 .list();
@@ -306,7 +308,7 @@ public class ResultService {
         if (seasonId == null) return Optional.empty();
         Season season = seasons.findById(seasonId).orElseThrow();
         Match m = matchById(season, matchId);
-        if (season.getStatus() != SeasonStatus.ACTIVE || m.b() == null || m.aUser() == null || m.bUser() == null) return Optional.empty();
+        if (!takesResults(season, m)) return Optional.empty();
         if (!m.bracket() && playoffsStarted(season)) return Optional.empty();
         return Optional.of(siteMatch(season, m));
     }
@@ -335,7 +337,7 @@ public class ResultService {
         Season season = seasons.findById(seasonId).orElseThrow();
         lock(season);
         Match m = matchById(season, matchId);
-        if (season.getStatus() != SeasonStatus.ACTIVE || m.b() == null || m.aUser() == null || m.bUser() == null) return false;
+        if (!takesResults(season, m)) return false;
         if (!m.bracket() && playoffsStarted(season)) return false;
         Optional<Report> live = live(m);
         if (live.filter(r -> r.status().equals("CONFIRMED")).isPresent()) return false;
@@ -530,6 +532,16 @@ public class ResultService {
 
     private void open(Season season) {
         if (season.getStatus() != SeasonStatus.ACTIVE) throw conflict("Results are reported once the draft is done, until the league is over");
+        if (season.getLeague().isArchived()) throw conflict("This league is archived: it's read-only");   // YGO-292
+    }
+
+    /**
+     * Whether a league match can take a result from a site match now. YGO-292: not in an archived league, which the
+     * archive guard (on /api/leagues/** only) didn't cover here: a site match played on and recorded a confirmed result.
+     */
+    private static boolean takesResults(Season season, Match m) {
+        return season.getStatus() == SeasonStatus.ACTIVE && !season.getLeague().isArchived()
+                && m.b() != null && m.aUser() != null && m.bUser() != null;
     }
 
     private void lock(Season season) {
