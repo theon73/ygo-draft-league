@@ -87,16 +87,6 @@ epics:
 
 items:
   # ---- Bot duels for March 2008 ----
-  - id: YGO-301
-    title: The Machines deck plan
-    status: doing
-    epic: bot-duels-2008
-    notes: >
-      Theo, 2026-12-28: a game plan for his Machines deck (Cyber Dragon fusions and the union cannons). The five
-      rules are Claude's proposals, taken as they stand: Power Bond, Chimeratech Overdragon, Future Fusion, Limiter
-      Removal, the cannons via Frontline Base.
-    links: [docs/deck-plans/machines.md]
-
   - id: bots-fusion-general
     title: Overdragon, Power Bond and "?" ATK for every deck
     status: idea
@@ -241,14 +231,15 @@ items:
     notes: Titles, win rates, head-to-head across leagues; most drafted and most traded cards.
 
   # ---- Platform and integrations ----
-  - id: YGO-303
-    title: A lone mandatory effect chains itself
+  - id: YGO-302
+    title: The bot is thinking
     status: doing
     epic: platform
     notes: >
-      Theo, 2026-12-28: Venom Swamp's End Phase counters needed a click. At a phase the engine asks for a mandatory
-      effect even when it's the only one; the duel service now chains it for you (as it did for copies of one effect,
-      YGO-235). Different mandatory effects at once still ask, their order being yours.
+      Theo, 2026-12-28: after End turn the hard bot thinks for a while and nothing on screen says the click took. The
+      duel service replies only once the bot has played, so the page now counts an answer as sent until then. The
+      button pressed stays down with a spinner, its phase pulses on the track, your prompt's controls go off, and
+      after 600 ms the middle bar says "Your opponent is thinking" ("Sending" against a person).
 
   - id: security-review
     title: Security review of the site
@@ -272,16 +263,6 @@ items:
     notes: >
       Theo, 2026-12-27: earned from records (League champion, Gauntlet winner, a win streak...) plus titles a site
       admin grants by hand; no free text. Pick one to show by your name.
-
-  - id: YGO-304
-    title: Sounds at comparable volumes
-    status: doing
-    epic: platform
-    notes: >
-      Theo, 2026-12-28: players say the attack sound is far too loud; all sounds should be of a comparable volume.
-      Measured: the hit was 10 dB over a summon, and the sounds spread over almost 30 dB. Levelled in three tiers
-      (moments, small sounds, tunes), with npm run sound-levels to measure them; Theo tunes by ear after.
-    links: [docs/sounds.md]
 
   - id: cosmetic-animations
     title: "Cosmetics: choose your own destroy and Tribute animations"
