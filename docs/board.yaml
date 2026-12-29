@@ -264,6 +264,16 @@ items:
       Theo, 2026-12-27: earned from records (League champion, Gauntlet winner, a win streak...) plus titles a site
       admin grants by hand; no free text. Pick one to show by your name.
 
+  - id: YGO-304
+    title: Sounds at comparable volumes
+    status: doing
+    epic: platform
+    notes: >
+      Theo, 2026-12-28: players say the attack sound is far too loud; all sounds should be of a comparable volume.
+      Measured: the hit was 10 dB over a summon, and the sounds spread over almost 30 dB. Levelled in three tiers
+      (moments, small sounds, tunes), with npm run sound-levels to measure them; Theo tunes by ear after.
+    links: [docs/sounds.md]
+
   - id: cosmetic-animations
     title: "Cosmetics: choose your own destroy and Tribute animations"
     status: idea

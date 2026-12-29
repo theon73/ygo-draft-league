@@ -1,3 +1,4 @@
+import { MADE_LEVEL } from "./levels";
 import { RECORDED } from "./recordings";
 
 /**
@@ -71,6 +72,14 @@ export class Sfx {
     const rec = this.recorded.get(name), level = RECORDED[name]?.gain;
     // A recording grows more gently with the size of the blow than a made sound: a big hit is louder, not jarring.
     if (rec && level) return this.sample(t, rec, level * Math.sqrt(strength));
+    // A made sound's level against the others (YGO-304, levels.ts).
+    const made = MADE_LEVEL[name];
+    if (made !== undefined && made !== 1) {
+      const g = ctx.createGain();
+      g.gain.value = made;
+      g.connect(this.out);
+      this.out = g;
+    }
     switch (name) {
       case "spell": return this.play("land", strength);
       case "trap": return this.play("flip", strength);
