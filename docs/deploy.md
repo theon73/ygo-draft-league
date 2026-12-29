@@ -200,6 +200,17 @@ A Railway cron service (`backup/`: `pg_dump`, then an upload to R2) runs every n
 
 - Into your local Postgres, to look at production data: `docker compose exec -T db createdb -U ygoleague prodcopy`, then `docker compose exec -T db pg_restore -U ygoleague -d prodcopy --no-owner --no-acl < ygoleague-….dump`. Point a backend at it with `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/prodcopy`.
 - Into production, after losing data: stop the backend first (Railway → backend → Settings → scale to 0 replicas, or remove its deployment) so nothing writes meanwhile. Then, with the database's public URL (Postgres service → **Variables → DATABASE_PUBLIC_URL**, enabling its TCP proxy under Settings → Networking if needed): `pg_restore --clean --if-exists --no-owner --no-acl -d "<DATABASE_PUBLIC_URL>" ygoleague-….dump`, using pg_restore 18 or newer (`docker run --rm -i postgres:18-alpine pg_restore …` if yours is older). Start the backend again, and turn the TCP proxy back off.
+  `--no-owner` leaves every restored table owned by `postgres`, which locks the duel service out of its own (its
+  role, section 9 step 3). Give them back before starting it, in Postgres → **Database → Query**:
+
+  ```sql
+  ALTER SCHEMA duel OWNER TO duel_service;
+  DO $$ DECLARE t text; BEGIN
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'duel' LOOP
+      EXECUTE format('ALTER TABLE duel.%I OWNER TO duel_service', t);
+    END LOOP;
+  END $$;
+  ```
 
 The dumps hold users' data: delete local copies when you're done with them.
 
@@ -211,15 +222,27 @@ browsers reach a duel's WebSocket through the Worker at `/duel-socket`. Its tabl
 `duel`, so the nightly backups cover them. Until these steps are done the site works as before, and duel endpoints
 answer 503.
 
-1. **A secret** both services share, from your terminal: `openssl rand -base64 48`. Keep it for steps 3 and 5 only.
+1. **Two secrets**, from your terminal: one both services share, `openssl rand -base64 48`, for steps 3 and 5; and the
+   duel service's database password, `openssl rand -hex 32` (letters and digits, so it needs no escaping), for step 3.
 2. **Create the service** from the repo root: `railway config plan`. It should only **add** `duel-service`; if it
    shows anything removed or changed that you didn't expect, stop and ask. Then `railway config apply`.
-3. duel-service → **Variables** (Raw Editor):
+3. **A database role of its own** (YGO-297, security review finding 10). The duel service runs a C++ engine and card
+   scripts on what players send, so it signs in as a role that owns schema `duel` and nothing else: not as `postgres`,
+   the superuser, which can read every league table and session and run commands on the database host. Postgres →
+   **Database → Query**, with the password from step 1:
+
+   ```sql
+   CREATE ROLE duel_service LOGIN PASSWORD '<password>' NOSUPERUSER NOCREATEDB NOCREATEROLE;
+   CREATE SCHEMA duel AUTHORIZATION duel_service;   -- the duel service's Flyway fills it on first start
+   REVOKE CREATE ON SCHEMA public FROM PUBLIC;      -- only the owner makes tables in the league's schema
+   ```
+
+   Then duel-service → **Variables** (Raw Editor):
 
    ```
    DB_URL=jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}
-   DB_USER=${{Postgres.PGUSER}}
-   DB_PASSWORD=${{Postgres.PGPASSWORD}}
+   DB_USER=duel_service
+   DB_PASSWORD=<the database password from step 1>
    DUEL_SERVICE_SECRET=<step 1>
    DUEL_ALLOWED_ORIGINS=https://ygodraftduel.com
    PORT=8090

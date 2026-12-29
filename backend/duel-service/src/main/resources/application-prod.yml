@@ -2,7 +2,9 @@
 # environment variables.
 #
 # Required (startup fails with "Could not resolve placeholder" if one is missing, rather than running half-configured):
-#   DB_URL, DB_USER, DB_PASSWORD   the league's database (the same as the league app's); tables go in schema duel
+#   DB_URL, DB_USER, DB_PASSWORD   the league's database (the same as the league app's); tables go in schema duel.
+#                                  DB_USER is duel_service, a role owning only that schema, never postgres
+#                                  (YGO-297, docs/deploy.md section 9 step 3)
 #   DUEL_SERVICE_SECRET            shared with the league app (its DUEL_SERVICE_SECRET): a long random string
 #   DUEL_ALLOWED_ORIGINS           the site, e.g. https://ygodraftduel.com: browsers elsewhere can't open a socket
 # Optional:

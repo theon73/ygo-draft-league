@@ -241,8 +241,10 @@ items:
       hard it is to exploit and to fix.
       Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
       medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards), YGO-292 (membership and records),
-      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built. Left
-      for Theo: database roles and secrets in the Railway, Cloudflare and GitHub dashboards (the report lists them).
+      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built, and
+      the duel service's own database role (Theo, in Railway; YGO-297 documents it): every high and medium finding is
+      fixed. Left: committing the report (Theo's call), the Cloudflare token in the GitHub production environment, and
+      in time a non-superuser role for the league backend too.
 
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"
