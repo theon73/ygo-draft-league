@@ -7,7 +7,7 @@ vi.hoisted(() => {
   Object.assign(globalThis, { sessionStorage: store(), localStorage: store() });
 });
 import { type Board, type BoardCard, type CardRef, LOCATION, type Prompt, TYPE } from "../../api/duel";
-import { cardActions, leftmostZone, phaseMoveOf, phaseMoves, setZones } from "./prompts";
+import { cardActions, leftmostZone, phaseMoveOf, phaseMoves, setZones, spotOf } from "./prompts";
 
 // YGO-225, player feedback: a card's Activate comes before its Set, and a Set waits for its zone so it can be cancelled.
 
@@ -123,5 +123,16 @@ describe("leftmostZone (YGO-284)", () => {
   });
   it("is null with nothing to pick", () => {
     expect(leftmostZone([], 0)).toBeNull();
+  });
+});
+
+describe("Xyz materials (YGO-300)", () => {
+  // Utopia the Lightning detaching 2: both materials sit at its zone, so the board can't tell them apart.
+  const material = (i: number): CardRef => ({ code: 2000 + i, controller: 0, location: LOCATION.MZONE | 0x80, sequence: 2, position: i } as CardRef);
+  it("are picked from the list, not the board", () => {
+    const b = board([]);
+    expect(spotOf(material(0), b).kind).toBe("none");
+    expect(spotOf(material(1), b).kind).toBe("none");
+    expect(spotOf({ ...material(0), location: LOCATION.MZONE } as CardRef, b).kind).toBe("board");
   });
 });

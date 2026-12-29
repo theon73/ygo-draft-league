@@ -41,7 +41,7 @@ epics:
     goal: >
       Finish the practice product that's built: enough curated bot decks for the 2008 format that practice doesn't
       repeat, each played sensibly. Bots cover every 2008 card (no fallback cards left since YGO-185).
-    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198, YGO-199, YGO-207, YGO-208, YGO-209, YGO-210, YGO-211]
+    built: [YGO-150, YGO-152, YGO-153, YGO-159, YGO-162, YGO-181, YGO-182, YGO-185, YGO-186, YGO-195, YGO-196, YGO-197, YGO-198, YGO-199, YGO-207, YGO-208, YGO-209, YGO-210, YGO-211, YGO-301]
 
   - id: gauntlet-2008
     title: Gauntlet March 2008, calibrated
@@ -87,6 +87,28 @@ epics:
 
 items:
   # ---- Bot duels for March 2008 ----
+  - id: YGO-301
+    title: The Machines deck plan
+    status: doing
+    epic: bot-duels-2008
+    notes: >
+      Theo, 2026-12-28: a game plan for his Machines deck (Cyber Dragon fusions and the union cannons). The five
+      rules are Claude's proposals, taken as they stand: Power Bond, Chimeratech Overdragon, Future Fusion, Limiter
+      Removal, the cannons via Frontline Base.
+    links: [docs/deck-plans/machines.md]
+
+  - id: bots-fusion-general
+    title: Overdragon, Power Bond and "?" ATK for every deck
+    status: idea
+    epic: bot-duels-2008
+    needs: [YGO-301]
+    notes: >
+      From the Machines plan (docs/deck-plans/machines.md "General-rule candidates"). The generic rules value
+      Chimeratech Overdragon by its printed "?" ATK, and put it on top of the bot's own fusion monsters. A monster
+      with "?" ATK summoned by an effect goes into Defense Position (its ATK isn't set yet), and is then Tributed as
+      a weak monster. After Power Bond, nothing makes the doubled monster attack before its End Phase damage. The
+      plan's fixes could be general rules; gameplay calls are Theo's.
+
   - id: gauntlet-2008-rerate
     title: Re-rating pass from the evidence
     status: idea
@@ -229,18 +251,6 @@ items:
       button pressed stays down with a spinner, its phase pulses on the track, your prompt's controls go off, and
       after 600 ms the middle bar says "Your opponent is thinking" ("Sending" against a person).
 
-  - id: mobile-ux
-    title: "Mobile UX: YGO-281 to YGO-287 (docs/mobile-ux.md)"
-    status: doing
-    epic: platform
-    notes: >
-      Theo, 2026-12-28: players find phones "playable but poorly optimized". Built overnight and pushed (stacked
-      ygo-281 → ygo-285 on ygo-280), one ticket each: 281 the duel full screen on a phone, 282 a sideways layout, 283
-      reading cards (tap menu, Read, press and hold), 284 reading and tapping the duel upright, 285 taps and text across
-      the site. 286 (on ygo-285): fixes from Theo's phone, the Play menu's descriptions and sideways on an iPhone with a
-      notch (viewport-fit). 287 (on 286): sideways with Safari's bars showing (100vh minimum, a tighter layout under
-      320 px tall). The audit, the changes and the calls for Theo are in docs/mobile-ux.md.
-
   - id: security-review
     title: Security review of the site
     status: doing
@@ -251,8 +261,9 @@ items:
       hard it is to exploit and to fix.
       Review done 28 Dec (YGO-288): the report stays local and uncommitted (docs/security-review.md) until its high and
       medium findings are fixed; fix tickets are listed at its end. YGO-289 (uploads and imports), YGO-290 (card image waits), YGO-291 (hidden cards), YGO-292 (membership and records),
-      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built. Left
-      for Theo: database roles and secrets in the Railway, Cloudflare and GitHub dashboards (the report lists them).
+      YGO-293 (duel service under load), YGO-294 (hosting hardening), YGO-295 (names and Discord text) and YGO-296 (only through the Worker) built,
+      the duel service's own database role done (YGO-297), and the report committed with it. Left: finding 16 (Theo's
+      call) and moving the Cloudflare token into the GitHub production environment.
 
   - id: cosmetics-titles
     title: "Cosmetics: titles by the player's name"

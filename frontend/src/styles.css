@@ -2506,22 +2506,26 @@ ul.hand-test-cards .card-image-small { width: 100%; }
    It goes by the side a card stands on, not its owner: a monster taken with Creature Swap turns with its new side. The
    separate `rotate` property adds to Defense Position's `transform` and the animations' own transforms. Their stats,
    badges and pile labels stay upright. The animations read --turn to fly and shatter a card the same way round. */
-.duel-side-theirs, .duel-extra-zone.theirs { --turn: 180deg; }
-.duel-card > :is(.duel-card-face, .duel-card-back, .duel-peek), .duel-xyz-under, .duel-pile > .duel-card-face { rotate: var(--turn, 0deg); }
+.duel-side-theirs, .duel-extra-zone.theirs { --turn: 180deg; --toward: -1; }
+.duel-card > :is(.duel-card-face, .duel-card-back, .duel-peek), .duel-pile > .duel-card-face { rotate: var(--turn, 0deg); }
 .duel-card-face { display: inline-block; vertical-align: top; line-height: 0; }
 /* YGO-236: iPhone Safari drew nothing for a board card's image (the flying copy, a plain sized box, showed fine): the
    image box had to take its height from its aspect ratio inside a flex box. The board's boxes get their height from
    their width instead, and the image fills them. */
 .duel-card .card-image-small, .duel-pile .card-image-small, .duel-hand-peek .card-image-small { height: auto; aspect-ratio: auto; }
 .duel-card .card-image-small { height: calc(var(--card-w) * 86 / 59); }
-/* YGO-188: an Xyz Monster's materials peek out under it, each a step further down and to the left. */
+/* YGO-188: an Xyz Monster's materials peek out under it, each a step further down and to the left: on the opponent's
+   side, up and to the right, as their player sees it (--toward). YGO-298: their upside-down turn goes in the transform,
+   after the offset. As the separate `rotate` property it came first and spun the offset too, which put the materials a
+   card's length away, over the middle of the board. */
 .duel-card > .duel-card-face, .duel-card > .duel-card-back { position: relative; z-index: 1; }
 .duel-xyz-under { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; line-height: 0;
   --step: max(2px, calc(var(--card-w) * 0.07));
-  transform: translate(calc(-50% - var(--step) * var(--layer)), calc(-50% + var(--step) * var(--layer)));
+  --offset: calc(var(--step) * var(--layer) * var(--toward, 1));
+  transform: translate(calc(-50% - var(--offset)), calc(-50% + var(--offset))) rotate(var(--turn, 0deg));
   filter: brightness(calc(0.95 - 0.1 * var(--layer))); }
 .duel-xyz-under .card-image-small { border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
-.duel-card.defense .duel-xyz-under { transform: translate(calc(-50% - var(--step) * var(--layer)), calc(-50% + var(--step) * var(--layer))) rotate(90deg); }
+.duel-card.defense .duel-xyz-under { transform: translate(calc(-50% - var(--offset)), calc(-50% + var(--offset))) rotate(calc(var(--turn, 0deg) + 90deg)); }
 .duel-stats > span { display: inline-block; }
 .duel-stats { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); font-size: 0.68rem; font-weight: 600;
   background: var(--scrim); color: var(--text); padding: 0 0.3rem; border-radius: 4px; white-space: nowrap;
