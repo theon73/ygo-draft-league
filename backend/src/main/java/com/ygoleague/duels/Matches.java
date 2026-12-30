@@ -1078,13 +1078,14 @@ public class Matches {
                 .optional().orElseThrow(Matches::notFound);
     }
 
+    /** Writes back everything a match can change, both decks included (YGO-307: the host's deck change was lost). */
     private void save(M m) {
         Long forfeiter = m.forfeitedBy == null ? null : m.forfeitedBy == 0 ? m.hostId : m.guestId;
         db.sql("""
-                        update duel_match set guest_id = ?, guest_deck = ?, status = ?, host_wins = ?, guest_wins = ?,
+                        update duel_match set host_deck = ?, guest_id = ?, guest_deck = ?, status = ?, host_wins = ?, guest_wins = ?,
                                decision = ?::jsonb, duel_id = ?, forfeited_by = ?, replay_request = ?::jsonb, updated_at = now()
                         where id = ?""")
-                .params(m.guestId, m.guestDeck, m.status, m.hostWins, m.guestWins,
+                .params(m.hostDeck, m.guestId, m.guestDeck, m.status, m.hostWins, m.guestWins,
                         m.decision == null ? null : json.writeValueAsString(m.decision), m.duelId, forfeiter,
                         m.replay == null ? null : json.writeValueAsString(m.replay), m.id)
                 .update();
