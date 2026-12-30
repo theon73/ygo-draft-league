@@ -219,6 +219,33 @@ class MatchApiTest {
         verify(service).replay(UUID.fromString(first), 1, 1, false);
     }
 
+    /**
+     * YGO-307: players said that after losing rock-paper-scissors their deck went back to the one they played before.
+     * The host's deck change was shown but never saved, so the next step (a hand played) read the old deck back.
+     */
+    @Test
+    void aDeckChangedBetweenGamesStaysChangedForTheHostAndTheGuest() throws Exception {
+        String yugiDragons = editorDeck(yugi, "Borrowed dragons", "3 Blue-Eyes White Dragon");
+        String kaibaMagicians = editorDeck(kaiba, "Borrowed magicians", "3 Dark Magician");
+        String code = create(yugi, yugiDeck, "{\"bestOf\": 3}");
+        send(post("/api/duels/matches/" + code + "/join"), kaiba, "{\"deck\": \"" + kaibaDeck + "\"}").andExpect(status().isOk());
+        send(post("/api/duels/matches/" + code + "/deck"), yugi, "{\"deck\": \"" + yugiDragons + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.yourDeckId").value(yugiDragons));
+        send(post("/api/duels/matches/" + code + "/deck"), kaiba, "{\"deck\": \"" + kaibaMagicians + "\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.yourDeckId").value(kaibaMagicians));
+        play(yugi, code, "ROCK");
+        play(kaiba, code, "PAPER");   // Yugi lost
+        send(get("/api/duels/matches/" + code), yugi, null).andExpect(jsonPath("$.yourDeckId").value(yugiDragons))
+                .andExpect(jsonPath("$.yourDeck").value(org.hamcrest.Matchers.containsString("Borrowed dragons")));
+        send(get("/api/duels/matches/" + code), kaiba, null).andExpect(jsonPath("$.yourDeckId").value(kaibaMagicians));
+        choose(kaiba, code, true).andExpect(jsonPath("$.status").value("PLAYING"));
+        // The game is played with the decks chosen: Yugi's Blue-Eyes, Kaiba's Dark Magicians.
+        ArgumentCaptor<com.ygoleague.duel.api.DuelSpec> spec = ArgumentCaptor.forClass(com.ygoleague.duel.api.DuelSpec.class);
+        org.mockito.Mockito.verify(service).start(spec.capture());
+        assertThat(spec.getValue().players().get(0).deck().main()).containsOnly(89631139);
+        assertThat(spec.getValue().players().get(1).deck().main()).containsOnly(46986414);
+    }
+
     @Test
     void theHostCallsTheCoinAndTheTossWinnerChooses() throws Exception {
         String code = create(yugi, yugiDeck, "{\"firstTurn\": \"COIN\"}");
